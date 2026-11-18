@@ -350,7 +350,9 @@ each opening an 8 MiB push at once, where the kernel killed it (Risks).
 the hosted 384, two thirds of it Serial GC's old generation, 116 MiB), Netty's direct buffers at most 32 MB, the code
 cache at most 64 MB; compact object headers (JDK 27's default) keep the live heap about 15 % smaller than without. The
 JVM exits on its first OutOfMemoryError (Docker restarts it) and hands freed native memory back every 30 s. Metaspace,
-threads and the JVM's own memory take about 80 MB idle and 120 MB after the sync load.
+threads and the JVM's own memory take about 80 MB idle and 120 MB after the sync load. HotSpot's AVX-512 Base64
+decoder, which writes out of bounds on malformed input (CVE-2026-114938), is off (`-XX:-UseBASE64Intrinsics`) until
+the image's JDK has the fix.
 
 Under load the heap fills to its cap. Up to JDK 22, Serial followed every young collection that had grown the old
 generation for what it promoted with a full collection, which kept the old generation near what was alive (265 full

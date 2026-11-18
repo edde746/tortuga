@@ -27,8 +27,9 @@ services:
       # which Serial GC on JDK 27 fills to its cap under load, direct buffers at most 32 MB, the code cache at most
       # 64 MB; beside the full heap the rest (metaspace, threads, the JIT's and glibc's memory, socket buffers) took up to
       # 162 MiB in the load runs (16 Oct), the container's peak 336 MiB. The JIT's freed native memory goes back to the
-      # system every 30 s (glibc keeps it otherwise).
-      JAVA_OPTS: -XX:MaxRAMPercentage=45 -XX:MaxDirectMemorySize=32m -XX:ReservedCodeCacheSize=64m -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError -XX:TrimNativeHeapInterval=30000
+      # system every 30 s (glibc keeps it otherwise). -XX:-UseBASE64Intrinsics: CVE-2026-114938, as in the Dockerfile,
+      # which says when it goes.
+      JAVA_OPTS: -XX:MaxRAMPercentage=45 -XX:MaxDirectMemorySize=32m -XX:ReservedCodeCacheSize=64m -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError -XX:TrimNativeHeapInterval=30000 -XX:-UseBASE64Intrinsics
       TORTUGA_DATABASE_PASSWORD_FILE: /run/secrets/postgres-password
       TORTUGA_APPLE_PRIVATE_KEY_FILE: /run/secrets/apple-signin-key
       TORTUGA_GITHUB_CLIENT_SECRET_FILE: /run/secrets/github-client-secret

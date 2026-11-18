@@ -36,8 +36,11 @@ RUN apt-get update \
 COPY --from=dist / /opt/tortuga-server
 USER 10001:10001
 # The JVM's whole footprint fits a container of 384 MB or more with headroom (server/README.md, Memory).
+# -XX:-UseBASE64Intrinsics turns off HotSpot's AVX-512 Base64 decoder, which writes past its output on malformed input
+# (CVE-2026-114938, "Java4Shell") on this runtime image's JDK 27+35. Remove it, here and in compose.hosted.yaml, once the
+# runtime image's digest moves to a Temurin 27 with the fix (27.0.1.1 or later).
 ENV TORTUGA_PORT=8080 \
-    JAVA_OPTS="-XX:MaxRAMPercentage=45 -XX:MaxDirectMemorySize=32m -XX:ReservedCodeCacheSize=64m -XX:+ExitOnOutOfMemoryError"
+    JAVA_OPTS="-XX:MaxRAMPercentage=45 -XX:MaxDirectMemorySize=32m -XX:ReservedCodeCacheSize=64m -XX:+ExitOnOutOfMemoryError -XX:-UseBASE64Intrinsics"
 EXPOSE 8080
 # curl, not a second JVM: a JVM per check costs about half a CPU-second and 45 MB in the server's cgroup.
 HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --start-interval=2s --retries=3 \
