@@ -21,8 +21,12 @@ val mainClassName = "com.edde746.tortuga.desktop.MainKt"
 val nativeAccess = "--enable-native-access=ALL-UNNAMED"
 // The app's JVM flags: FFM, and the AWT internals that reach each window's native window (its HWND, or its X window
 // and AWT's X connection) for its dark title bar and frame (mpv-jvm's DesktopWindow.useDarkChrome).
+// -XX:-UseBASE64Intrinsics turns off HotSpot's AVX-512 Base64 decoder, which writes past its output on malformed input
+// (CVE-2026-114938, "Java4Shell") on the shipped 25.0.4 runtimes. Remove it once both runtimes (Temurin on Windows,
+// JetBrains Runtime on Linux, both pinned in .github/workflows/build.yml) are a build with the fix: 25.0.5.1 or later.
 val appJvmFlags = listOf(
     nativeAccess,
+    "-XX:-UseBASE64Intrinsics",
     "--add-exports=java.desktop/sun.awt=ALL-UNNAMED",
     "--add-exports=java.desktop/sun.awt.${if (isLinux) "X11" else "windows"}=ALL-UNNAMED",
 )
