@@ -55,7 +55,7 @@ class MainActivity : ComponentActivity() {
         tortuga.platform.activity = this
         // Before the activity starts: a player app's or the document picker's result reaches the launcher this
         // activity registers, also one started from an activity this one replaces.
-        tortuga.platform.playerApps.attach(this)
+        tortuga.platform.playerApps?.attach(this)
         tortuga.platform.files.attach(this)
         pictureInPicture = PictureInPicture(this, tortuga.platform, tortuga.platform.mediaControls).also {
             tortuga.platform.pictureInPicture = it
@@ -159,7 +159,7 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         val tortuga = tortuga
         pictureInPicture?.detach()
-        tortuga.platform.playerApps.detach(this)
+        tortuga.platform.playerApps?.detach(this)
         tortuga.platform.files.detach(this)
         if (tortuga.platform.pictureInPicture === pictureInPicture) tortuga.platform.pictureInPicture = null
         if (tortuga.platform.playerOrientation === playerOrientation) tortuga.platform.playerOrientation = null

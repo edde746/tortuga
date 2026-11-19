@@ -79,6 +79,8 @@ class FolderStore internal constructor(
     private val hiddenTitles: Flow<Set<String>> = flowOf(emptySet()),
     /** The cards show their titles under the artwork ([MetaCard.caption]). */
     private val posterCaptions: Flow<Boolean> = flowOf(true),
+    /** The cards may offer trailers that open outside the app (`BuildFlavor.opensVideoInOtherApps`). */
+    private val opensVideoInOtherApps: Boolean = true,
 ) {
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
 
@@ -242,7 +244,7 @@ class FolderStore internal constructor(
             val state = CollectionSources.resolve(source, addons, trackers, traktLists)
             val feed = (state as? SourceState.Ready)?.feed
             val row = feed?.let { previous.firstOrNull { it.row?.feed == feed }?.row }
-                ?: feed?.let { FeedRow(it, scope, aggregator, kids, { leftOut }, ::publish) }
+                ?: feed?.let { FeedRow(it, scope, aggregator, opensVideoInOtherApps, kids, { leftOut }, ::publish) }
             Source(source, state, row)
         }
         val kept = sources.mapNotNullTo(HashSet()) { it.row }

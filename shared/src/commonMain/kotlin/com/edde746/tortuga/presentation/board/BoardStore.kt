@@ -149,6 +149,8 @@ class BoardStore internal constructor(
     private val collections: Flow<List<Collection>> = flowOf(emptyList()),
     /** Trakt's public lists, where this build has Trakt: a collection's Trakt lists show without a Trakt account. */
     private val traktLists: TraktLists? = null,
+    /** The rows' cards may offer trailers that open outside the app (`BuildFlavor.opensVideoInOtherApps`). */
+    private val opensVideoInOtherApps: Boolean = true,
 ) {
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
 
@@ -163,7 +165,7 @@ class BoardStore internal constructor(
         feed: RowFeed?,
         val lists: TrackerSection? = null,
         var collection: Collection? = null,
-    ) : FeedRow(feed, scope, aggregator, kids, { leftOut }, ::publish) {
+    ) : FeedRow(feed, scope, aggregator, opensVideoInOtherApps, kids, { leftOut }, ::publish) {
         var tiles: List<FolderTile> = emptyList()
 
         /** [cut]'s last answer and the items it was cut from: an unchanged row stays the same list. */

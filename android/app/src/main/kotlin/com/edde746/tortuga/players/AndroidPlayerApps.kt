@@ -309,7 +309,8 @@ internal class AndroidPlayerApps(context: Context) : PlayerAppLauncher {
 
 /**
  * Shares a download's file and its saved subtitles with the player app it is handed to: only those, each to that app
- * alone, read-only (`res/xml/player_files.xml` names the download directories). Its own class, so no library's
- * FileProvider entry in the merged manifest collides with it.
+ * alone, read-only (`src/handoff/res/xml/player_files.xml` names the download directories). Its own class, so no
+ * library's FileProvider entry in the merged manifest collides with it. Only the builds that hand video to player apps
+ * declare it (src/handoff/AndroidManifest.xml).
  */
 class PlayerFiles : FileProvider()

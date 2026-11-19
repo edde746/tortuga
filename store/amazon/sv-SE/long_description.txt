@@ -11,7 +11,6 @@ Spelaren
 • Inbäddade undertexter och undertexter från tillägg, matchade mot filen. Dina val av ljud och undertexter följer med till nästa avsnitt.
 • Kapitel på tidslinjen. Hoppa över intron, sammanfattningar och eftertexter med en knapp eller automatiskt.
 • Nedräkning till nästa avsnitt, byte till föregående eller nästa avsnitt, uppspelningshastighet samt undertext- och ljudfördröjning.
-• Vill du hellre använda en annan spelare? Skicka videon till en annan spelarapp på din Fire TV.
 
 Ditt bibliotek
 • Tittarförlopp och markering av sedda titlar, med Fortsätt titta på Hem så att du kommer tillbaka dit du slutade.

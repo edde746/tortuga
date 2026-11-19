@@ -11,7 +11,6 @@ The player
 • Embedded and addon subtitles, matched to the file. Your audio and subtitle choices carry to the next episode.
 • Chapters on the scrub bar. Skip intros, recaps and credits with a button or automatically.
 • Up next, previous and next episode, playback speed, and subtitle and audio delay.
-• Rather use another player? Send the video to another player app on your Fire TV.
 
 Your library
 • Progress and watched marks, with Continue Watching on Home to take you back in.

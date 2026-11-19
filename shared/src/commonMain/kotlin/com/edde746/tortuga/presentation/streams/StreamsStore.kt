@@ -64,8 +64,9 @@ import kotlin.coroutines.cancellation.CancellationException
  *   order, and the addons still answering or failed follow with their headings. Their text is the addon's, tidied
  *   ([StreamText]: the padding addons write for Stremio's own layout goes, a name is one line); badges come from it
  *   ([StreamBadgeParser]), less the ones the text already shows. The filters and the sort go by every badge read.
- * - Only streams this app can act on are listed: HTTP streams play, `externalUrl`/YouTube streams open outside.
- *   Streams that aren't direct links are hidden, and counted in a note where [policy] allows it.
+ * - Only streams this app can act on are listed: HTTP streams play, `externalUrl`/YouTube streams open outside where the
+ *   build opens video in other apps ([opensVideoInOtherApps]). Streams that aren't direct links are hidden, and
+ *   counted in a note where [policy] allows it; so are the ones that open outside in a build that doesn't.
  * - The profile's stream filters ([StreamFilter], from [settings]) hide streams too: the list as a whole says how many,
  *   and each group too when more than one hides some (one group's count would only repeat the list's) or when the
  *   filters hide every stream it lists (the count is all it shows), and [toggleFiltered] shows them for this list
@@ -124,6 +125,8 @@ class StreamsStore internal constructor(
      * languages and sort).
      */
     private val picks: StreamPicks? = null,
+    /** Streams may open outside the app ([com.edde746.tortuga.app.BuildFlavor.opensVideoInOtherApps]). */
+    private val opensVideoInOtherApps: Boolean = true,
 ) {
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
 
@@ -611,7 +614,7 @@ class StreamsStore internal constructor(
         val listed = mutableListOf<PreparedStream>()
         var unplayable = 0
         streams.forEachIndexed { index, stream ->
-            val playability = stream.playability
+            val playability = stream.playability.forBuild(opensVideoInOtherApps)
             if (playability is StreamPlayability.Unsupported) {
                 unplayable++
                 return@forEachIndexed

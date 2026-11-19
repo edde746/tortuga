@@ -1,5 +1,6 @@
 package com.edde746.tortuga.presentation.menu
 
+import com.edde746.tortuga.app.BuildFlavor
 import com.edde746.tortuga.data.TestClock
 import com.edde746.tortuga.data.library.MetaSnapshot
 import com.edde746.tortuga.data.library.TitleMark
@@ -182,12 +183,18 @@ class MediaMenuTest {
     @Test
     fun aCatalogItemOffersItsTrailerOnlyWhereItNamesOneThisAppOpens() {
         val item = MetaItemPreview(id = "tt1", type = "movie", name = "One")
-        fun offersTrailer(vararg streams: Stream) = TRAILER in item.copy(trailerStreams = streams.toList()).toCard().menu.actions()
+        fun offersTrailer(vararg streams: Stream, flavor: BuildFlavor = BuildFlavor.SIDELOADED) =
+            TRAILER in item.copy(trailerStreams = streams.toList()).toCard(flavor.opensVideoInOtherApps).menu.actions()
         val unplayable = Stream(StreamSource.Url("rtmp://cdn.example/live/trailer"))
+        val youTube = Stream(StreamSource.YouTube("abc"))
+        val http = Stream(StreamSource.Url("https://cdn.example/trailer.mp4"))
         assertFalse(offersTrailer(), "none named: nothing is asked of the network for one")
         assertFalse(offersTrailer(unplayable))
-        assertTrue(offersTrailer(Stream(StreamSource.YouTube("abc"))))
-        assertTrue(offersTrailer(unplayable, Stream(StreamSource.Url("https://cdn.example/trailer.mp4"))))
+        assertTrue(offersTrailer(youTube))
+        assertTrue(offersTrailer(unplayable, http))
+        // Amazon's build plays trailers in the player only.
+        assertFalse(offersTrailer(youTube, Stream(StreamSource.External(externalUrl = "https://example.com/trailer")), flavor = BuildFlavor.AMAZON))
+        assertTrue(offersTrailer(youTube, http, flavor = BuildFlavor.AMAZON))
     }
 
     @Test

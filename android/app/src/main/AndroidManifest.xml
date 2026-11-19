@@ -20,8 +20,8 @@
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
-    <!-- Package visibility (API 30+): whether a browser can open a sign-in page or a link, and which player apps play
-         video (AndroidPlayerApps: a stream at an http(s) URL, a download's content:// URI). -->
+    <!-- Package visibility (API 30+): whether a browser can open a sign-in page or a link. Which player apps play video
+         is in sight only in the builds that hand video to them (src/handoff/AndroidManifest.xml). -->
     <queries>
         <intent>
             <action android:name="android.intent.action.VIEW" />
@@ -30,18 +30,6 @@
         </intent>
         <intent>
             <action android:name="android.support.customtabs.action.CustomTabsService" />
-        </intent>
-        <intent>
-            <action android:name="android.intent.action.VIEW" />
-            <data android:mimeType="video/*" />
-        </intent>
-        <intent>
-            <action android:name="android.intent.action.VIEW" />
-            <data android:scheme="http" android:mimeType="video/*" />
-        </intent>
-        <intent>
-            <action android:name="android.intent.action.VIEW" />
-            <data android:scheme="https" android:mimeType="video/*" />
         </intent>
     </queries>
 
@@ -131,17 +119,6 @@
         <receiver
             android:name=".downloads.android.DownloadActionReceiver"
             android:exported="false" />
-        <!-- A download's file and its saved subtitles, read-only for the player app they are handed to
-             (AndroidPlayerApps). -->
-        <provider
-            android:name=".players.PlayerFiles"
-            android:authorities="${applicationId}.playerfiles"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/player_files" />
-        </provider>
         <!-- The home screen's word that the user removed one of this app's Watch Next rows (WatchNext). Sent by the
              system, so exported. -->
         <receiver

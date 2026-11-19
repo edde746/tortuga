@@ -11,7 +11,6 @@ O player
 • Legendas embutidas e de addons, correspondentes ao arquivo. Suas escolhas de áudio e legenda passam para o próximo episódio.
 • Capítulos na barra de progresso. Pule aberturas, resumos e créditos com um botão ou automaticamente.
 • Tempo até o próximo episódio com contagem regressiva, episódio anterior e próximo, velocidade de reprodução e atraso da legenda e do áudio.
-• Prefere usar outro player? Envie o vídeo para outro player instalado no seu Fire TV.
 
 Sua biblioteca
 • Progresso e títulos marcados como assistidos, com Continuar assistindo no Início para você voltar de onde parou.

@@ -10,6 +10,11 @@
 // release build's com.edde746.tortuga: a device keeps its owner's release app and its data through every harness run.
 // The device test harness installs, stops, clears and uninstalls only that package.
 //
+// src/handoff holds what only a build that opens video in other apps ships (BuildFlavor.opensVideoInOtherApps): the
+// manifest's package-visibility queries for video players and the provider that hands a download to one, with its
+// paths. Every flavor's build merges it but amazon's (androidComponents, below), whose APK also drops the player apps'
+// code: AndroidPlatform makes none on BuildConfig.OPENS_VIDEO_IN_OTHER_APPS, so R8 finds AndroidPlayerApps unused.
+//
 // The Baseline Profile (src/main/generated/baselineProfiles: baseline-prof.txt, which ART compiles ahead of time, and
 // startup-prof.txt, which R8 lays the primary DEX file out by) comes from android/baselineprofile/'s journeys on the
 // harness build, whose dev session reaches Home without an account. It is merged into main, so release and harness both
@@ -38,6 +43,9 @@ plugins {
 val uploadKeystore = providers.fileContents(layout.projectDirectory.file("key.properties")).asText.orNull
     ?.let { text -> Properties().apply { load(text.reader()) } }
 
+// BuildFlavor.opensVideoInOtherApps (shared/…/app/AppGraph.kt), which only the amazon flavor turns off.
+val opensVideoInOtherApps = project.extra["tortuga.flavor"] != "AMAZON"
+
 android {
     namespace = "com.edde746.tortuga"
     compileSdk = 37
@@ -49,8 +57,10 @@ android {
         versionCode = project.extra["tortuga.build"] as Int
         versionName = project.extra["tortuga.version"] as String
         // BuildFlavor's name (settings.gradle.kts): the release workflow builds the Play bundle with
-        // -Ptortuga.flavor=store and the GitHub release's APKs as sideloaded, the default.
+        // -Ptortuga.flavor=store, Amazon's APKs with amazon and the GitHub release's APKs as sideloaded, the default.
         buildConfigField("String", "BUILD_FLAVOR", "\"${project.extra["tortuga.flavor"]}\"")
+        // That flavor's BuildFlavor.opensVideoInOtherApps, a constant R8 folds (TortugaApplication checks they agree).
+        buildConfigField("boolean", "OPENS_VIDEO_IN_OTHER_APPS", opensVideoInOtherApps.toString())
         // The launcher's label (the manifest's android:label); the test builds' own below.
         manifestPlaceholders["appLabel"] = "Tortuga"
     }
@@ -298,6 +308,10 @@ androidComponents {
         for (output in variant.outputs) {
             val abi = output.filters.find { it.filterType == FilterConfiguration.FilterType.ABI }?.identifier ?: continue
             output.versionCode.set(project.extra["tortuga.build"] as Int * 10 + abiDigits.getValue(abi))
+        }
+        if (opensVideoInOtherApps) {
+            variant.sources.manifests.addStaticManifestFile("src/handoff/AndroidManifest.xml")
+            variant.sources.res?.addStaticSourceDirectory("src/handoff/res")
         }
         val name = variant.name.replaceFirstChar(Char::uppercase)
         val texts = tasks.register<LicenseTexts>("copy${name}LicenseTexts") { groups.from(licenseGroups) }

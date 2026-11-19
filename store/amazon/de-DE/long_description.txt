@@ -11,7 +11,6 @@ Der Player
 • Eingebettete und Add-on-Untertitel, passend zur Datei. Ihre Audio- und Untertitelauswahl wird für die nächste Folge übernommen.
 • Kapitel auf der Fortschrittsleiste. Intros, Rückblicke und Abspann per Schaltfläche oder automatisch überspringen.
 • Countdown zur nächsten Folge, vorherige und nächste Folge, Geschwindigkeit sowie Untertitel- und Audioversatz.
-• Lieber einen anderen Player nutzen? Senden Sie das Video an eine andere Player-App auf Ihrem Fire TV.
 
 Ihre Bibliothek
 • Fortschritt und Gesehen-Markierungen, dazu „Weiterschauen“ auf der Startseite für den Wiedereinstieg.

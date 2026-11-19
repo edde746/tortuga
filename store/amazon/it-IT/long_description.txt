@@ -11,7 +11,6 @@ Il player
 • Sottotitoli integrati e degli add-on, abbinati al file. Le tue scelte di audio e sottotitoli passano all'episodio successivo.
 • Capitoli sulla barra di avanzamento. Salta intro, riepiloghi e titoli di coda con un pulsante o automaticamente.
 • Avvio dell'episodio successivo, passaggio all'episodio precedente o successivo, velocità di riproduzione, ritardo sottotitoli e ritardo audio.
-• Preferisci un altro player? Invia il video a un'altra app di riproduzione su Fire TV.
 
 La tua libreria
 • Avanzamento e titoli segnati come visti, con Continua a guardare nella Home per riprendere da dove eri rimasto.

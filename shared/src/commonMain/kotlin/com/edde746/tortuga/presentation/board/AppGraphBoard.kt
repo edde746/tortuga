@@ -54,6 +54,7 @@ fun AppGraph.boardStore(
     posterCaptions = posterCaptions(profileId),
     collections = data.collections.observe(profileId),
     traktLists = trackers?.traktLists,
+    opensVideoInOtherApps = flavor.opensVideoInOtherApps,
 )
 
 /**

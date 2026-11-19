@@ -6,8 +6,9 @@ run-name: ${{ inputs.release_tag != '' && format('Release {0}', inputs.release_t
 #
 #   Android    APKs per ABI (arm64-v8a, armeabi-v7a, x86_64) for the release, and as artifacts only the AAB for Google
 #              Play and the Amazon Appstore's APKs (armeabi-v7a, arm64-v8a); all signed with the upload keystore. The AAB
-#              and Amazon's APKs are store builds, the release's APKs sideloaded ones (-Ptortuga.flavor,
-#              settings.gradle.kts: what the stream list may show).
+#              is the store build, Amazon's APKs the amazon one (a store build without player apps or streams and
+#              trailers that open in other apps) and the release's APKs sideloaded ones (-Ptortuga.flavor,
+#              settings.gradle.kts: what the stream list may show and what may leave for other apps).
 #   iOS, tvOS  unsigned IPAs, for the release.
 #   macOS      the Developer ID-signed, notarized DMG and its Sparkle signature; the release carries the DMG and
 #              appcast.xml (the feed the app reads, apple/Tortuga/Shared/Info.plist's SUFeedURL).
@@ -145,7 +146,7 @@ jobs:
           EOF
 
       # Three builds: AGP refuses to build the bundle while the per-ABI APK splits are on. The bundle is for Google
-      # Play, the store APKs for the Amazon Appstore, the sideloaded APKs are installed by hand. Each runs R8 once;
+      # Play, the amazon APKs for the Amazon Appstore, the sideloaded APKs are installed by hand. Each runs R8 once;
       # bugs.plezy.app takes no mapping, so each mapping file is kept as r8-mappings/<uuid>.txt, by the UUID its app
       # carries and its reports name (assets/sentry-debug-meta.properties, android/app/build.gradle.kts).
       - name: Build the Play bundle
@@ -157,13 +158,13 @@ jobs:
           mkdir -p r8-mappings
           cp android/app/build/outputs/mapping/release/mapping.txt "r8-mappings/$uuid.txt"
 
-      # Amazon's: the store build per ABI, each APK with a versionCode of its own (android/app/build.gradle.kts), as the
+      # Amazon's: the amazon build per ABI, each APK with a versionCode of its own (android/app/build.gradle.kts), as the
       # Appstore requires of a listing's APKs. Fire devices are armeabi-v7a or arm64-v8a; no Amazon device runs x86_64
       # since the Windows Subsystem for Android ended (March 2025), so that APK stays out. Copied out before the
       # sideloaded build writes the same paths.
       - name: Build the Amazon APKs
         run: |
-          ./gradlew --console=plain -Ptortuga.flavor=store -Ptortuga.abiSplits=true :app-android:assembleRelease
+          ./gradlew --console=plain -Ptortuga.flavor=amazon -Ptortuga.abiSplits=true :app-android:assembleRelease
           uuid=$(unzip -p android/app/build/outputs/apk/release/app-android-arm64-v8a-release.apk \
             assets/sentry-debug-meta.properties | sed -n 's/^io\.sentry\.ProguardUuids=//p')
           [[ -n $uuid ]] || { echo "The Amazon APKs name no R8 mapping UUID." >&2; exit 1; }

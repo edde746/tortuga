@@ -28,6 +28,14 @@ sealed interface StreamPlayability {
     /** Not playable by this client, and never handed to any resolver. */
     data class Unsupported(val reason: UnsupportedSource) : StreamPlayability
 
+    /**
+     * This, in a build that may or may not open video in other apps
+     * ([com.edde746.tortuga.app.BuildFlavor.opensVideoInOtherApps]): where it may not, a stream that opens outside the
+     * player ([YouTube], [External]) can't be played ([UnsupportedSource.OTHER]), as any other source it can't play.
+     */
+    fun forBuild(opensVideoInOtherApps: Boolean): StreamPlayability =
+        if (opensVideoInOtherApps || this is Playable || this is Unsupported) this else Unsupported(UnsupportedSource.OTHER)
+
     companion object {
         fun of(source: StreamSource): StreamPlayability = when (source) {
             is StreamSource.Url -> when (WebUrl.scheme(source.url)) {
@@ -58,8 +66,9 @@ sealed interface StreamPlayability {
 
 /**
  * Why a stream can't be played. [OTHER]: a URL scheme other than HTTP(S) (`rtmp:`, `file:`), an external link that is
- * neither HTTP(S) nor `stremio:` (`file:`, a Windows path, another app's scheme), or an external link only for another
- * platform (`androidTvUrl`, `tizenUrl`, `webosUrl`). [PEER_TO_PEER] includes a peer-to-peer link. [REGION]: its
+ * neither HTTP(S) nor `stremio:` (`file:`, a Windows path, another app's scheme), an external link only for another
+ * platform (`androidTvUrl`, `tizenUrl`, `webosUrl`), or a stream that opens outside the player in a build that opens no
+ * video in other apps ([StreamPlayability.forBuild]). [PEER_TO_PEER] includes a peer-to-peer link. [REGION]: its
  * `countryWhitelist` leaves out the device's region.
  */
 enum class UnsupportedSource { PEER_TO_PEER, NNTP, ARCHIVE, OTHER, REGION }

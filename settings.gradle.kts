@@ -67,13 +67,14 @@ val appVersion = providers.fileContents(layout.rootDirectory.file("version.xccon
 val marketingVersion = checkNotNull(appVersion["MARKETING_VERSION"]) { "version.xcconfig: no MARKETING_VERSION" }
 val buildNumber = checkNotNull(appVersion["CURRENT_PROJECT_VERSION"]) { "version.xcconfig: no CURRENT_PROJECT_VERSION" }
 
-// Where the Android and desktop builds are distributed (the shared BuildFlavor): store for Google
-// Play, Amazon and the Microsoft Store, sideloaded (the default) for the GitHub release's APKs and Flatpaks. Set with
+// Where the Android and desktop builds are distributed (the shared BuildFlavor): store for Google Play and the Microsoft
+// Store, amazon for the Amazon Appstore (a store build that opens no video in other apps: no player apps, no streams or
+// trailers that open outside the app), sideloaded (the default) for the GitHub release's APKs and Flatpaks. Set with
 // -Ptortuga.flavor=store or TORTUGA_FLAVOR=store; `tortuga.flavor` is the BuildFlavor constant's name. The Apple apps
 // are always APPLE (apple/Tortuga/Shared/App/AppLaunch.swift).
 val flavor = providers.gradleProperty("tortuga.flavor").orElse(providers.environmentVariable("TORTUGA_FLAVOR"))
     .getOrElse("sideloaded")
-check(flavor == "store" || flavor == "sideloaded") { "tortuga.flavor must be store or sideloaded, not '$flavor'" }
+check(flavor in setOf("store", "amazon", "sideloaded")) { "tortuga.flavor must be store, amazon or sideloaded, not '$flavor'" }
 
 gradle.beforeProject {
     extensions.extraProperties["tortuga.android"] = androidEnabled

@@ -11,7 +11,6 @@ De speler
 • Ingebedde ondertiteling en ondertiteling van add-ons, afgestemd op het bestand. Je keuzes voor audio en ondertiteling gaan mee naar de volgende aflevering.
 • Hoofdstukken op de tijdbalk. Sla intro's, samenvattingen en aftiteling over met een knop of automatisch.
 • Aftellen naar de volgende aflevering, vorige en volgende aflevering, afspeelsnelheid, en ondertitel- en audiovertraging.
-• Liever een andere speler? Stuur de video naar een andere spelerapp op je Fire TV.
 
 Jouw bibliotheek
 • Voortgang en markeringen als bekeken, met Verder kijken op Home om verder te gaan waar je was gebleven.

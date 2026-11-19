@@ -21,6 +21,10 @@ Routes (the addon protocol; ids are URL-decoded):
   /stream/movie/tt0111161.json       the same streams for a Cinemeta movie (Detail → Streams)
   /meta/movie/tortuga-4x3.json       a 4:3 movie (the player's fit modes and zoom), its poster served by this addon
   /stream/movie/tortuga-4x3.json     h264-4x3.mkv (H.264 1440x1080 with an English SRT line throughout)
+  /meta/movie/tortuga-outside.json   a movie with two trailers: h264-sdr.mkv, which plays in the player, and a YouTube
+                                     video, which opens outside the app
+  /stream/movie/tortuga-outside.json h264-sdr.mkv, then streams that open outside the app: a web page (externalUrl), a
+                                     YouTube video (ytId) and a stremio: link to the remux movie's Detail
   /meta/movie/tortuga-portrait.json  a movie taller than wide (the iPhone's player follows the device for it)
   /stream/movie/tortuga-portrait.json h264-portrait.mkv (H.264 720x1280, a phone's upright video)
   /meta/series/tortuga-portrait-series.json  two episodes: the first taller than wide; the second's binge-group stream
@@ -687,6 +691,11 @@ SIGNIN_HOLD_LIMIT = 120
 
 # A 4:3 movie (h264-4x3.mkv): the player's fit modes and zoom differ visibly on any wide screen.
 FOUR_THREE_ID = "tortuga-4x3"
+
+# A movie whose trailers and streams include ones that open outside the app (outside_meta, outside_streams): a build
+# that opens no video in other apps offers only the ones that play in its player.
+OUTSIDE_ID = "tortuga-outside"
+OUTSIDE_YOUTUBE_ID = "aqz-KE-bpKQ"
 
 # A movie taller than wide (h264-portrait.mkv): the iPhone's player releases its landscape lock for it.
 PORTRAIT_ID = "tortuga-portrait"
@@ -1878,6 +1887,29 @@ def four_three(media):
     }
 
 
+def outside_meta(base, media):
+    """OUTSIDE_ID's meta: the movie with a trailer in its player (h264-sdr.mkv) and one outside it (YouTube)."""
+    found = meta(base, OUTSIDE_ID, "Tortuga Outside Test",
+                 "A movie whose trailers and streams include ones that open outside the app.")
+    found["meta"]["trailerStreams"] = [
+        {"title": "Trailer", "url": f"{media}/h264-sdr.mkv"},
+        {"title": "Trailer", "ytId": OUTSIDE_YOUTUBE_ID},
+    ]
+    return found
+
+
+def outside_streams(media):
+    """OUTSIDE_ID's streams: h264-sdr.mkv, then a web page, a YouTube video and a stremio: link, all outside the app."""
+    return {"streams": [
+        {"name": "Tortuga Test\nIn the player", "description": "h264-sdr.mkv", "url": f"{media}/h264-sdr.mkv",
+         "behaviorHints": {"filename": "h264-sdr.mkv"}},
+        {"name": "Tortuga Test\nWeb page", "description": "externalUrl https:", "externalUrl": "https://example.com/tortuga-outside"},
+        {"name": "Tortuga Test\nYouTube", "description": "ytId", "ytId": OUTSIDE_YOUTUBE_ID},
+        {"name": "Tortuga Test\nStremio link", "description": "externalUrl stremio:",
+         "externalUrl": f"stremio:///detail/movie/{MOVIE_ID}"},
+    ]}
+
+
 def portrait(media):
     """h264-portrait.mkv: a picture taller than wide, a phone's upright video."""
     return {
@@ -2281,6 +2313,8 @@ def main():
         f"/stream/movie/{COMMON_STREAMS_ID}.json": lambda base: common_streams(media),
         f"/meta/movie/{FOUR_THREE_ID}.json": lambda base: meta(base, FOUR_THREE_ID, "Tortuga 4:3 Test"),
         f"/stream/movie/{FOUR_THREE_ID}.json": lambda base: {"streams": [four_three(media)]},
+        f"/meta/movie/{OUTSIDE_ID}.json": lambda base: outside_meta(base, media),
+        f"/stream/movie/{OUTSIDE_ID}.json": lambda base: outside_streams(media),
         f"/meta/movie/{PORTRAIT_ID}.json": lambda base: meta(
             base, PORTRAIT_ID, "Tortuga Portrait Test", "A 20-second movie taller than wide, as a phone films upright."),
         f"/stream/movie/{PORTRAIT_ID}.json": lambda base: {"streams": [portrait(media)]},

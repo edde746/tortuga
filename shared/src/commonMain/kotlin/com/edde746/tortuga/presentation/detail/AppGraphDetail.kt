@@ -68,5 +68,6 @@ fun AppGraph.detailStore(
         titleMarks = data.library.observeMarks(profileId),
         actions = mediaActions(profileId),
         kids = kidsGate(profileId),
+        opensVideoInOtherApps = flavor.opensVideoInOtherApps,
     )
 }

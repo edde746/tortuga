@@ -29,12 +29,14 @@ sealed interface RowFeed {
  * ([load]), the pages after it ([more]), without the titles the screen leaves out ([leftOut]: the hidden watched
  * titles) and, on a kids profile ([kids]), as its gate's paging lets them through ([paging]). Without a [feed] (a
  * tracker whose lists couldn't be read, a collection's row) it has no titles and loads nothing. [onChange] follows
- * each answer. Call everything on the main thread.
+ * each answer. Its cards offer the trailers the build opens ([opensVideoInOtherApps], [toCard]). Call everything on
+ * the main thread.
  */
 internal open class FeedRow(
     var feed: RowFeed?,
     private val scope: CoroutineScope,
     private val aggregator: AddonAggregator,
+    private val opensVideoInOtherApps: Boolean,
     private val kids: KidsGate?,
     private val leftOut: () -> Set<String>,
     private val onChange: () -> Unit,
@@ -50,7 +52,7 @@ internal open class FeedRow(
     private var next: String? = null
 
     /** The pages after the first. */
-    val more = RowPages(scope, aggregator, onChange)
+    val more = RowPages(scope, aggregator, opensVideoInOtherApps, onChange)
     private var job: Job? = null
 
     /** Its last answer was empty (also while it loads again). */
@@ -66,7 +68,7 @@ internal open class FeedRow(
         status = RowStatus.Loading
         job = when (feed) {
             is RowFeed.Addon -> scope.launch {
-                aggregator.load(listOf(feed.planned), ContentKind.METAS) { _, items -> items.toCards() }.collect { states ->
+                aggregator.load(listOf(feed.planned), ContentKind.METAS) { _, items -> items.toCards(opensVideoInOtherApps) }.collect { states ->
                     val state = states.single().state
                     if (state == Loadable.Loading) return@collect
                     status = if (state is Loadable.Error) RowStatus.Failed(state.error.message) else RowStatus.Ready(loadingMore = false)
@@ -80,7 +82,7 @@ internal open class FeedRow(
             is RowFeed.Tracker -> scope.launch {
                 try {
                     val page = feed.source.page(feed.catalog)
-                    val cards = page.items.toCards()
+                    val cards = page.items.toCards(opensVideoInOtherApps)
                     status = RowStatus.Ready(loadingMore = false)
                     empty = cards.isEmpty()
                     items = cards

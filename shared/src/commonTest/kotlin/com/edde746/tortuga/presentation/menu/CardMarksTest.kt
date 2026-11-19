@@ -85,7 +85,7 @@ class CardMarksTest {
         val detail = app.detailStore(Route.Detail(SHOW.type, SHOW.id))
         h.settle()
 
-        val card = SHOW.preview.toCard()
+        val card = SHOW.preview.toCard(opensVideoInOtherApps = true)
         val text = T.mediaMenu.markFailed(isolate(SHOW.name))
         val screens = listOf<Pair<String, () -> Unit>>(
             "Home" to { board.menuAction(card, MediaAction.MARK_WATCHED) },
@@ -130,9 +130,9 @@ class CardMarksTest {
         val library = app.libraryStore()
         h.settle()
 
-        board.menuAction(shows[0].preview.toCard(), MediaAction.MARK_WATCHED)
-        discover.menuAction(shows[1].preview.toCard(), MediaAction.MARK_WATCHED)
-        search.menuAction(shows[2].preview.toCard(), MediaAction.MARK_WATCHED)
+        board.menuAction(shows[0].preview.toCard(opensVideoInOtherApps = true), MediaAction.MARK_WATCHED)
+        discover.menuAction(shows[1].preview.toCard(opensVideoInOtherApps = true), MediaAction.MARK_WATCHED)
+        search.menuAction(shows[2].preview.toCard(opensVideoInOtherApps = true), MediaAction.MARK_WATCHED)
         library.menuAction(shows[3].id, MediaAction.MARK_WATCHED)
         h.settle()
         // A profile switch or a sign-out while the details load: the session releases its screens' stores.

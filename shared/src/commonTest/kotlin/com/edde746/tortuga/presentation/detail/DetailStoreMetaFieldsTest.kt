@@ -3,6 +3,7 @@ package com.edde746.tortuga.presentation.detail
 import com.edde746.tortuga.addons.AddonAggregator
 import com.edde746.tortuga.addons.AddonTransport
 import com.edde746.tortuga.addons.json
+import com.edde746.tortuga.app.BuildFlavor
 import com.edde746.tortuga.data.LocalData
 import com.edde746.tortuga.data.inMemoryDatabase
 import com.edde746.tortuga.data.settings.AutoPlayMode
@@ -98,7 +99,13 @@ class DetailStoreMetaFieldsTest {
         val host = Host()
         val aggregator = AddonAggregator(AddonTransport(http.client, parseDispatcher = StandardTestDispatcher(scope.testScheduler)))
 
-        fun store(type: String, id: String, sharing: Boolean = true, videoAction: DetailVideoAction = DetailVideoAction.STREAMS) = DetailStore(
+        fun store(
+            type: String,
+            id: String,
+            sharing: Boolean = true,
+            videoAction: DetailVideoAction = DetailVideoAction.STREAMS,
+            opensVideoInOtherApps: Boolean = true,
+        ) = DetailStore(
             profileId = "p",
             type = type,
             id = id,
@@ -118,6 +125,7 @@ class DetailStoreMetaFieldsTest {
             network = MutableStateFlow(NetworkState.ONLINE),
             sharing = sharing,
             videoAction = videoAction,
+            opensVideoInOtherApps = opensVideoInOtherApps,
         )
     }
 
@@ -214,6 +222,19 @@ class DetailStoreMetaFieldsTest {
         assertEquals(listOf("ch1" to "https://cdn.example/trailer.mp4"), f.host.played.map { it.videoId to it.url })
         assertTrue(f.host.played.all { it.purpose == PlayPurpose.TRAILER })
         assertEquals(listOf("https://www.youtube.com/watch?v=t1"), f.host.urls)
+    }
+
+    @Test
+    fun amazonBuildsOfferOnlyTheTrailersThatPlayInThePlayer() = runTest {
+        val f = Fixture(this, listOf(meta))
+        val everywhere = f.store("channel", "ch1")
+        val amazon = f.store("channel", "ch1", opensVideoInOtherApps = BuildFlavor.AMAZON.opensVideoInOtherApps)
+        runCurrent()
+        assertEquals(listOf("Trailer"), amazon.state.value.trailers.map { it.label })
+        // Each trailer the other builds offer, the YouTube one too: the HTTP one plays, nothing opens outside.
+        everywhere.state.value.trailers.forEach { amazon.openTrailer(it.id) }
+        assertEquals(listOf("ch1" to "https://cdn.example/trailer.mp4"), f.host.played.map { it.videoId to it.url })
+        assertEquals(emptyList(), f.host.urls)
     }
 
     @Test

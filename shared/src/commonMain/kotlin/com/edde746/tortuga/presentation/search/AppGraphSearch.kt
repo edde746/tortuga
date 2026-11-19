@@ -24,4 +24,5 @@ fun AppGraph.searchStore(profileId: String, query: String?, host: SearchHost): S
     actions = mediaActions(profileId),
     kids = kidsGate(profileId),
     posterCaptions = posterCaptions(profileId),
+    opensVideoInOtherApps = flavor.opensVideoInOtherApps,
 )

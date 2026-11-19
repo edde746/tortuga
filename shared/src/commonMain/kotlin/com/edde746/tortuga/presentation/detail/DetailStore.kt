@@ -253,6 +253,11 @@ class DetailStore internal constructor(
     private val actions: MediaActions? = null,
     /** The profile's kids rules; without them the page stays as it is. */
     private val kids: KidsGate? = null,
+    /**
+     * Trailers may open outside the app ([com.edde746.tortuga.app.BuildFlavor.opensVideoInOtherApps]); else only the
+     * ones that play in the player are offered, on the page and on the related titles' cards.
+     */
+    private val opensVideoInOtherApps: Boolean = true,
 ) {
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
 
@@ -920,7 +925,10 @@ class DetailStore internal constructor(
         }
     }
 
-    /** Opens a [DetailTrailer] of the title: outside the app (YouTube, a web page), or in the player (an HTTP stream). */
+    /**
+     * Opens a [DetailTrailer] of the title: outside the app (YouTube, a web page) where the build may, or in the player
+     * (an HTTP stream).
+     */
     fun openTrailer(id: String) {
         val meta = meta ?: return
         val stream = id.removePrefix(TRAILER_PREFIX).toIntOrNull()?.let { meta.preview.trailerStreams.getOrNull(it) } ?: return
@@ -937,7 +945,7 @@ class DetailStore internal constructor(
 
     private fun playTrailer(meta: MetaItem, videoId: String, stream: Stream) {
         videoActionDone = true
-        when (val playability = stream.playability) {
+        when (val playability = stream.playability.forBuild(opensVideoInOtherApps)) {
             is StreamPlayability.Playable -> {
                 cancelPick()
                 val addon = meta.addon
@@ -1415,7 +1423,7 @@ class DetailStore internal constructor(
         relatedJob = scope.launch {
             titles.related(addons, meta).collect {
                 related = it
-                relatedCards = (it as? RelatedTitles.Result.Answered)?.titles?.map { title -> title.toCard() }.orEmpty()
+                relatedCards = (it as? RelatedTitles.Result.Answered)?.titles?.map { title -> title.toCard(opensVideoInOtherApps) }.orEmpty()
                 publish()
             }
         }
@@ -1857,11 +1865,11 @@ class DetailStore internal constructor(
     }
 
     /**
-     * [streams] as trailers to offer (the title's, or an episode's), in the addon's order: those that play (HTTP) or
-     * open outside the app (YouTube, a web page).
+     * [streams] as trailers to offer (the title's, or an episode's), in the addon's order: those that play (HTTP) or,
+     * where the build may ([opensVideoInOtherApps]), open outside the app (YouTube, a web page).
      */
     internal fun trailers(streams: List<Stream>): List<DetailTrailer> {
-        val offered = streams.withIndex().filter { it.value.playability !is StreamPlayability.Unsupported }
+        val offered = streams.withIndex().filter { it.value.playability.forBuild(opensVideoInOtherApps) !is StreamPlayability.Unsupported }
         return offered.mapIndexed { position, (index, _) ->
             DetailTrailer(TRAILER_PREFIX + index, if (offered.size == 1) T.detail.trailer else T.detail.trailerNumbered((position + 1).toString()))
         }

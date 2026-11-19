@@ -11,7 +11,6 @@ El reproductor
 • Subtítulos integrados y de los complementos, que coinciden con el archivo. Tus elecciones de audio y subtítulos se mantienen en el siguiente episodio.
 • Capítulos en la barra de progreso. Salta intros, resúmenes y créditos con un botón o automáticamente.
 • Temporizador del siguiente episodio, episodio anterior y siguiente, velocidad de reproducción, y retraso de subtítulos y de audio.
-• ¿Prefieres usar otro reproductor? Envía el video a otro reproductor instalado en tu Fire TV.
 
 Tu biblioteca
 • Progreso y marcas de visto, con Seguir viendo en Inicio para retomar lo que estabas viendo.

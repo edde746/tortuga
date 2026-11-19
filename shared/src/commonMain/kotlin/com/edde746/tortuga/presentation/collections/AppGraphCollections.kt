@@ -31,6 +31,7 @@ fun AppGraph.folderStore(profileId: String, collectionId: String, folderId: Stri
         kids = kidsGate(profileId),
         hiddenTitles = hiddenWatchedTitles(profileId),
         posterCaptions = posterCaptions(profileId),
+        opensVideoInOtherApps = flavor.opensVideoInOtherApps,
     )
 
 /** Importing collections into [profileId]; [offersFiles]: the platform has file dialogs (Open file). */

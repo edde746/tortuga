@@ -26,11 +26,13 @@ const val SHELF_LOAD_AHEAD: Int = 8
  * tracker list's by the service's cursor. A page that fails is dropped, so asking again (the row scrolled to its end
  * once more) loads it again; an empty addon page, one that adds no title the row doesn't have (Cinemeta's search
  * answers every skip with its first page), or a tracker page without a next cursor, ends the row. [onChange] follows
- * each answer. Call everything on the main thread.
+ * each answer. Its cards offer the trailers the build opens ([opensVideoInOtherApps], [toCard]). Call everything on
+ * the main thread.
  */
 internal class RowPages(
     private val scope: CoroutineScope,
     private val aggregator: AddonAggregator,
+    private val opensVideoInOtherApps: Boolean,
     private val onChange: () -> Unit,
 ) {
     /** The items of the pages loaded, in order. */
@@ -75,7 +77,7 @@ internal class RowPages(
         loading = true
         asked++
         job = scope.launch {
-            aggregator.load(request, planned.addon.manifest.name, ContentKind.METAS) { it.toCards() }.collect { state ->
+            aggregator.load(request, planned.addon.manifest.name, ContentKind.METAS) { it.toCards(opensVideoInOtherApps) }.collect { state ->
                 when (state) {
                     Loadable.Loading -> return@collect
                     is Loadable.Ready -> {
@@ -107,7 +109,7 @@ internal class RowPages(
         job = scope.launch {
             try {
                 val page = source.page(catalog, at)
-                cards = cards + page.items.toCards()
+                cards = cards + page.items.toCards(opensVideoInOtherApps)
                 cursor = page.next
                 turned = true
             } catch (e: CancellationException) {

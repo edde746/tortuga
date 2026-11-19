@@ -302,8 +302,12 @@ class AppSession internal constructor(
     /** The PIN pads' wrong PINs on this device, kept across launches: the gate's, which the profile picker counts in too. */
     private val parentPins = profileAccount?.gate?.pinThrottle ?: PinThrottle(graph.data.deviceSettings, pinClock)
 
-    /** This device's player apps, where the platform has them ([AppPlatform.playerApps]). */
-    internal val playerApps: PlayerAppCatalog? = platform.playerApps?.let { graph.playerAppCatalog(it, scope) }
+    /**
+     * This device's player apps, where the platform has them ([AppPlatform.playerApps]) and the build opens video in
+     * other apps ([BuildFlavor.opensVideoInOtherApps]).
+     */
+    internal val playerApps: PlayerAppCatalog? =
+        platform.playerApps?.takeIf { graph.flavor.opensVideoInOtherApps }?.let { graph.playerAppCatalog(it, scope) }
 
     /** The hand-offs to [playerApps] that [playback] makes instead of opening the player. */
     internal val playerAppHandoff: PlayerAppHandoff? = playerApps?.let { graph.playerAppHandoff(profileId, it, PlayerAppHost()) }

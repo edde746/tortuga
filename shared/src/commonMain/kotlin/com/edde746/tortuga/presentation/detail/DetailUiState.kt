@@ -29,7 +29,8 @@ import com.edde746.tortuga.trackers.ratings.RatingSource
  * @param watched a movie watched at least once; for a series, every episode out so far marked watched.
  * @param watchedActionText the label of [DetailStore.markWatched] with `!watched`.
  * @param trailers the trailers to offer (one opens at once, [singleTrailer]; several open a menu), in the addon's order:
- *   YouTube videos and web pages open outside the app, HTTP streams play in the player ([DetailStore.openTrailer]).
+ *   YouTube videos and web pages open outside the app where the build may, HTTP streams play in the player
+ *   ([DetailStore.openTrailer]).
  * @param trailerActionText the label of the trailer action: "Trailer" for one, "Trailers" for several.
  * @param seasons the seasons, in the title's order (specials last), as a row of chips on every UI; empty for items
  *   without seasons. On a TV (a D-pad) a season's chip selects its season as focus moves onto it

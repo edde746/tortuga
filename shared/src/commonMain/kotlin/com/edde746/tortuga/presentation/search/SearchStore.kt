@@ -93,6 +93,8 @@ class SearchStore internal constructor(
     private val kids: KidsGate? = null,
     /** The results show their titles under the artwork ([MetaCard.caption]). */
     private val posterCaptions: Flow<Boolean> = flowOf(true),
+    /** The results may offer trailers that open outside the app (`BuildFlavor.opensVideoInOtherApps`). */
+    private val opensVideoInOtherApps: Boolean = true,
 ) {
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
     private val recentSetting = RecentSearches(profileId)
@@ -330,12 +332,12 @@ class SearchStore internal constructor(
         resultsKnown = false
         val addons = addons ?: return // searched once the installed addons are read
         plan = AggrRequest.search(query).plan(addons)
-        pages = plan.map { RowPages(scope, aggregator, ::publish) }
+        pages = plan.map { RowPages(scope, aggregator, opensVideoInOtherApps, ::publish) }
         paging = plan.map { KidsGate.Paging<MetaCard>(kids) }
         keys = rowKeys(plan)
         titles = groupTitles(plan)
         searchJob = scope.launch {
-            aggregator.load(plan, ContentKind.METAS) { _, items -> items.toCards() }.collect { states ->
+            aggregator.load(plan, ContentKind.METAS) { _, items -> items.toCards(opensVideoInOtherApps) }.collect { states ->
                 results = states
                 resultsKnown = true
                 publish()

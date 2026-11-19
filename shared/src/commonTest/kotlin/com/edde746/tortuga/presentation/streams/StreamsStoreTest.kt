@@ -103,6 +103,7 @@ class StreamsStoreTest {
         cache: AddonResponseCache? = null,
         val data: LocalData = testData(scope),
         context: PickContext = PickContext(DeviceClass.TV, metered = false, hdrDisplay = true, dolbyVisionDisplay = false, hardwareCodecs = emptySet()),
+        opensVideoInOtherApps: Boolean = true,
     ) {
         private var cachedAnswers = 0
         private var fadingAnswers = 0
@@ -181,6 +182,7 @@ class StreamsStoreTest {
             notice = notice,
             fromStart = fromStart,
             picks = picks,
+            opensVideoInOtherApps = opensVideoInOtherApps,
         )
     }
 
@@ -331,6 +333,31 @@ class StreamsStoreTest {
         assertNull(group.unplayableNote)
         assertEquals(listOf("[⚡] Hosted 2160p", "[⚡] Hosted 1080p", "Trailer"), group.streams.map { it.name })
         assertEquals("Instant", group.streams[0].badges.single { it.kind == BadgeKind.CACHED }.text, "the instant state stays")
+    }
+
+    @Test
+    fun amazonBuildsHideTheStreamsThatOpenOutsideTheAppAsUnplayableSources() = runTest {
+        val amazon = BuildFlavor.AMAZON
+        val f = Fixture(this, amazon.streamListPolicy, listOf(slow, hosted), opensVideoInOtherApps = amazon.opensVideoInOtherApps)
+        advanceTimeBy(6.seconds)
+        runCurrent()
+        val groups = f.store.state.value.groups
+        // The YouTube trailer and the stremio: link are gone, without a note.
+        assertEquals(listOf(listOf("slow"), listOf("[⚡] Hosted 2160p", "[⚡] Hosted 1080p")), groups.map { group -> group.streams.map { it.name } })
+        assertEquals(listOf(null, null), groups.map { it.unplayableNote })
+        val rows = groups.flatMap { it.streams }
+        assertTrue(rows.none { it.external })
+        rows.forEach { f.store.pick(it.id) }
+        assertEquals(3, f.host.played.size)
+        assertEquals(emptyList(), f.host.urls)
+        assertEquals(emptyList(), f.host.links)
+
+        // A YouTube channel's video carries only its YouTube stream: nothing to list.
+        val video = Video(id = "yt_id:UC1:abc123", title = "A video")
+        val channel = MetaItem(MetaItemPreview(id = "yt_id:UC1", type = "channel", name = "A channel"), listOf(video), addon = addon("channels", resources = """["meta"]"""))
+        val youTube = Fixture(this, amazon.streamListPolicy, emptyList(), meta = channel, videoId = video.id, opensVideoInOtherApps = amazon.opensVideoInOtherApps)
+        runCurrent()
+        assertEquals(emptyList(), youTube.store.state.value.groups.flatMap { it.streams })
     }
 
     @Test

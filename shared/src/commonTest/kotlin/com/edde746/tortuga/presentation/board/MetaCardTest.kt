@@ -65,7 +65,7 @@ class MetaCardTest {
             AddonResponse.decode(
                 """{"metas":[{"id":"tt1","type":"movie","name":"X","links":[{"name":"8.6","category":"$category","url":"https://imdb.com/title/tt1"}]}]}""",
             ).content as ResourceContent.Metas
-            ).items.single().toCard()
+            ).items.single().toCard(opensVideoInOtherApps = true)
         assertEquals("8.6", card("imdb").rating)
         assertEquals("8.6", card("IMDb").rating)
         assertEquals("8.6", card(" IMDB ").rating)

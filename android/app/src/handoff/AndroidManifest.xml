@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What a build that hands video to player apps adds to the manifest (BuildFlavor.opensVideoInOtherApps): every flavor
+     but amazon merges it (android/app/build.gradle.kts). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Package visibility (API 30+): which player apps play video (AndroidPlayerApps: a stream at an http(s) URL, a
+         download's content:// URI). -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="video/*" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="http" android:mimeType="video/*" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" android:mimeType="video/*" />
+        </intent>
+    </queries>
+
+    <application>
+        <!-- A download's file and its saved subtitles, read-only for the player app they are handed to
+             (AndroidPlayerApps). -->
+        <provider
+            android:name=".players.PlayerFiles"
+            android:authorities="${applicationId}.playerfiles"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/player_files" />
+        </provider>
+    </application>
+</manifest>

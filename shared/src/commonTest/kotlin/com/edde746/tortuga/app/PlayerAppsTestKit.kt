@@ -90,11 +90,15 @@ internal class FakePlayerLauncher(
 }
 
 /**
- * A running app ([open]) whose platform has [launcher]'s player apps, over a graph on the test's scheduler with a mock
- * HTTP world ([routes] by host, 404 otherwise), recording what sync is told ([sync]), what the trackers hear
- * ([observer], all hand-offs; [handoffObservers], one each) and the hand-offs' threshold events ([events]).
+ * A running app ([open]) whose platform has [launcher]'s player apps, over a graph of [flavor] on the test's scheduler
+ * with a mock HTTP world ([routes] by host, 404 otherwise), recording what sync is told ([sync]), what the trackers
+ * hear ([observer], all hand-offs; [handoffObservers], one each) and the hand-offs' threshold events ([events]).
  */
-internal class PlayerAppsWorld(val scope: TestScope, val launcher: FakePlayerLauncher = FakePlayerLauncher()) {
+internal class PlayerAppsWorld(
+    val scope: TestScope,
+    val launcher: FakePlayerLauncher = FakePlayerLauncher(),
+    flavor: BuildFlavor = BuildFlavor.SIDELOADED,
+) {
     val profileId = "profile-1"
     val routes = mutableMapOf<String, suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData>()
     val http = FakeHttp(scope) { request -> routes[request.url.host]?.invoke(this, request) ?: respond("", HttpStatusCode.NotFound) }
@@ -104,7 +108,7 @@ internal class PlayerAppsWorld(val scope: TestScope, val launcher: FakePlayerLau
         data = data,
         secrets = MemorySecretStore(),
         sync = sync,
-        flavor = BuildFlavor.SIDELOADED,
+        flavor = flavor,
         device = DeviceDescriptor("Test device", DevicePlatform.LINUX),
         appVersion = "test",
         http = http.client,

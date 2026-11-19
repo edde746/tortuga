@@ -137,12 +137,17 @@ internal class AndroidPlatform(context: Context) : TortugaPlatform {
 
     override fun videoCapabilities(): VideoCapabilities = DeviceOutput.videoCapabilities(context)
 
-    /** Player apps: every app that plays video, started with its intent extras; results come back to [MainActivity]. */
-    override val playerApps: AndroidPlayerApps = AndroidPlayerApps(this.context)
+    /**
+     * Player apps: every app that plays video, started with its intent extras; results come back to [MainActivity].
+     * None in a build that opens no video in other apps, whose APK leaves [AndroidPlayerApps] out (R8).
+     */
+    override val playerApps: AndroidPlayerApps? = if (BuildConfig.OPENS_VIDEO_IN_OTHER_APPS) AndroidPlayerApps(this.context) else null
 
     /** An installed player app's launcher icon; nothing for the chooser and custom players. */
     @Composable
-    override fun PlayerAppIcon(playerId: String, modifier: Modifier) = playerApps.Icon(playerId, modifier)
+    override fun PlayerAppIcon(playerId: String, modifier: Modifier) {
+        playerApps?.Icon(playerId, modifier)
+    }
 
     /**
      * mpv's video and subtitle planes ([MpvVideoView]) under the player's controls, one view per engine. The view stays
@@ -194,9 +199,9 @@ internal class AndroidPlatform(context: Context) : TortugaPlatform {
 
     /**
      * Opens the web link [url] in the app that handles it: YouTube links in the YouTube app where it claims them, the
-     * rest in the browser ([opens]). A TV without a browser may still have YouTube, which takes `vnd.youtube:` links;
-     * with no app at all it returns false, and the app shows the link as a QR code for a phone. Anything but an
-     * `http`/`https` link is refused ([WebUrl.isWeb]).
+     * rest in the browser ([opens]). A TV without a browser may still have YouTube, which takes `vnd.youtube:` links,
+     * but for a build that opens no video in other apps; with no app at all it returns false, and the app shows the link
+     * as a QR code for a phone. Anything but an `http`/`https` link is refused ([WebUrl.isWeb]).
      */
     override fun openUrl(url: String): Boolean {
         if (!WebUrl.isWeb(url)) {
@@ -205,8 +210,10 @@ internal class AndroidPlatform(context: Context) : TortugaPlatform {
         }
         val activity = activity ?: return false
         if (opens(activity, Intent(Intent.ACTION_VIEW, Uri.parse(url)))) return true
-        val youTube = youTubeId(url)
-        if (youTube != null && start(activity, Intent(Intent.ACTION_VIEW, Uri.parse("vnd.youtube:$youTube")))) return true
+        if (BuildConfig.OPENS_VIDEO_IN_OTHER_APPS) {
+            val youTube = youTubeId(url)
+            if (youTube != null && start(activity, Intent(Intent.ACTION_VIEW, Uri.parse("vnd.youtube:$youTube")))) return true
+        }
         // The URL itself may carry an addon's key: log only where it points.
         Log.w(TAG) { "No app opens ${Uri.parse(url).scheme}://${Uri.parse(url).host}" }
         return false

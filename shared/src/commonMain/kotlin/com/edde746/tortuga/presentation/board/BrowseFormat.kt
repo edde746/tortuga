@@ -86,7 +86,11 @@ internal fun rowKeys(plan: List<PlannedRequest>): List<String> {
     }
 }
 
-internal fun MetaItemPreview.toCard(): MetaCard = MetaCard(
+/**
+ * The catalog item as a card; its menu offers a trailer that plays in the player, or one that opens outside the app
+ * where the build may ([opensVideoInOtherApps]: [com.edde746.tortuga.app.BuildFlavor.opensVideoInOtherApps]).
+ */
+internal fun MetaItemPreview.toCard(opensVideoInOtherApps: Boolean): MetaCard = MetaCard(
     id = id,
     type = type,
     title = name.trim(),
@@ -97,11 +101,12 @@ internal fun MetaItemPreview.toCard(): MetaCard = MetaCard(
     posterShape = posterShape,
     backgroundUrl = background,
     preview = this,
-    trailer = trailerStreams.any { it.playability !is StreamPlayability.Unsupported },
+    trailer = trailerStreams.any { it.playability.forBuild(opensVideoInOtherApps) !is StreamPlayability.Unsupported },
 )
 
-/** Cards for a catalog page; an id listed twice is shown once, where it first appears. */
-internal fun List<MetaItemPreview>.toCards(): List<MetaCard> = distinctBy { it.id }.map { it.toCard() }
+/** Cards for a catalog page ([toCard]); an id listed twice is shown once, where it first appears. */
+internal fun List<MetaItemPreview>.toCards(opensVideoInOtherApps: Boolean): List<MetaCard> =
+    distinctBy { it.id }.map { it.toCard(opensVideoInOtherApps) }
 
 /**
  * The cards with their titles' library state from [marks] ([MetaCard.watched], [MetaCard.inLibrary]), their

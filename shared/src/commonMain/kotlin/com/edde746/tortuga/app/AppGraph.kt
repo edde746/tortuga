@@ -86,16 +86,25 @@ import kotlin.time.TimeSource
  * @param streamListPolicy how the stream list treats unplayable sources and instant badges.
  * @param addonCatalogs Settings' Addons section browses the addons that installed addons list (Cinemeta's Official and
  *   Community catalogs). Not in the App Store build, which has no in-app community addon list.
+ * @param opensVideoInOtherApps a video or a stream may leave for another app: player apps (Settings → Player, "Play
+ *   with…", a download played elsewhere), streams that open outside the app (an addon's `externalUrl` or `stremio:`
+ *   link, a YouTube video) and trailers that do (YouTube, a web page). Off, none of them is offered: player apps are
+ *   never looked for, those streams are unplayable sources ([com.edde746.tortuga.model.StreamPlayability.forBuild]),
+ *   and only trailers that play in Tortuga's player are offered. Android builds without it also leave the code and
+ *   manifest entries that start other apps out of the APK (android/app/build.gradle.kts).
  */
-enum class BuildFlavor(val streamListPolicy: StreamListPolicy, val addonCatalogs: Boolean) {
+enum class BuildFlavor(val streamListPolicy: StreamListPolicy, val addonCatalogs: Boolean, val opensVideoInOtherApps: Boolean) {
     /** App Store, TestFlight and every other Apple channel: no unplayable note, no instant badge, no addon browsing. */
-    APPLE(StreamListPolicy(unplayableNote = false, cacheBadge = false), addonCatalogs = false),
+    APPLE(StreamListPolicy(unplayableNote = false, cacheBadge = false), addonCatalogs = false, opensVideoInOtherApps = true),
 
-    /** Google Play, Amazon and the Microsoft Store: unplayable sources are hidden without a note. */
-    STORE(StreamListPolicy(unplayableNote = false, cacheBadge = true), addonCatalogs = true),
+    /** Google Play and the Microsoft Store: unplayable sources are hidden without a note. */
+    STORE(StreamListPolicy(unplayableNote = false, cacheBadge = true), addonCatalogs = true, opensVideoInOtherApps = true),
+
+    /** The Amazon Appstore: [STORE], but no video leaves for another app. */
+    AMAZON(StreamListPolicy(unplayableNote = false, cacheBadge = true), addonCatalogs = true, opensVideoInOtherApps = false),
 
     /** Builds installed by hand (the GitHub release's APKs, Flatpaks): may say how many streams they can't play. */
-    SIDELOADED(StreamListPolicy(unplayableNote = true, cacheBadge = true), addonCatalogs = true),
+    SIDELOADED(StreamListPolicy(unplayableNote = true, cacheBadge = true), addonCatalogs = true, opensVideoInOtherApps = true),
 }
 
 /**
@@ -269,6 +278,7 @@ class AppGraph internal constructor(
         playerApps = playerApps,
         fromStart = fromStart,
         picks = picks,
+        opensVideoInOtherApps = flavor.opensVideoInOtherApps,
     )
 
     /**

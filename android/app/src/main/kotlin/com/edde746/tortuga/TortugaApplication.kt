@@ -36,8 +36,15 @@ class TortugaApplication : Application() {
     /** As shown in About. */
     internal val version: String by lazy { packageManager.getPackageInfo(packageName, 0).versionName ?: "dev" }
 
-    /** Where this build is distributed: -Ptortuga.flavor (android/app/build.gradle.kts). */
-    internal val flavor: BuildFlavor = BuildFlavor.valueOf(BuildConfig.BUILD_FLAVOR)
+    /**
+     * Where this build is distributed: -Ptortuga.flavor (android/app/build.gradle.kts), whose
+     * BuildConfig.OPENS_VIDEO_IN_OTHER_APPS must be the flavor's own: it decides what the APK holds.
+     */
+    internal val flavor: BuildFlavor = BuildFlavor.valueOf(BuildConfig.BUILD_FLAVOR).also {
+        check(it.opensVideoInOtherApps == BuildConfig.OPENS_VIDEO_IN_OTHER_APPS) {
+            "BuildConfig.OPENS_VIDEO_IN_OTHER_APPS is ${BuildConfig.OPENS_VIDEO_IN_OTHER_APPS}, $it's is ${it.opensVideoInOtherApps}"
+        }
+    }
 
     // A debug launch may slow the product's start; the download worker's product starts as the product does.
     private val productApp = lazy { ProductApp(this, platform, signIn, version, flavor, network, downloads, testLaunch?.slowStartMillis ?: 0) }

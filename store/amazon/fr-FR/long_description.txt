@@ -11,7 +11,6 @@ Le lecteur
 • Sous-titres intégrés et sous-titres des add-ons, correspondant au fichier. Vos choix de piste audio et de sous-titres sont repris à l’épisode suivant.
 • Chapitres sur la barre de progression. Passez les intros, les récapitulatifs et les génériques d’une pression sur un bouton ou automatiquement.
 • Compte à rebours de l’épisode suivant, passage à l’épisode précédent ou suivant, vitesse de lecture, décalage des sous-titres et décalage audio.
-• Vous préférez un autre lecteur ? Envoyez la vidéo vers une autre application de lecture sur votre Fire TV.
 
 Votre bibliothèque
 • Progression de lecture et titres marqués comme vus, avec « Continuer à regarder » sur l’Accueil pour reprendre là où vous en étiez.

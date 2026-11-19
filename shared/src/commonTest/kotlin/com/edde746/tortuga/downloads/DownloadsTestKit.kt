@@ -164,7 +164,7 @@ internal class FakeDownloadPlatform(
  * Call [install] (after setting up what the launch should find), then drive it with [settle] and [advance].
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-internal class DownloadsHarness(val scope: TestScope, fake: Boolean = false) {
+internal class DownloadsHarness(val scope: TestScope, fake: Boolean = false, flavor: BuildFlavor = BuildFlavor.SIDELOADED) {
     val root: Path = Path(SystemTemporaryDirectory, "tortuga-downloads-" + Random.nextLong().toULong())
     val routes = mutableMapOf<String, suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData>()
     val http = FakeHttp(scope) { request -> routes[request.url.host]?.invoke(this, request) ?: respond("", HttpStatusCode.NotFound) }
@@ -180,7 +180,7 @@ internal class DownloadsHarness(val scope: TestScope, fake: Boolean = false) {
         data = data,
         secrets = MemorySecretStore(),
         sync = SyncTrigger.None,
-        flavor = BuildFlavor.SIDELOADED,
+        flavor = flavor,
         device = DeviceDescriptor("Test device", DevicePlatform.LINUX),
         appVersion = "test",
         http = http.client,
@@ -299,9 +299,9 @@ internal fun MockRequestHandleScope.serveVideo(request: HttpRequestData, file: B
     return respondRange(file, first, last, size, HttpHeaders.ETag to etag)
 }
 
-/** A test over a fresh [DownloadsHarness] (its profile created; its directory deleted after). */
-internal fun downloadsTest(fake: Boolean = false, block: suspend TestScope.(DownloadsHarness) -> Unit) = runTest(timeout = 60.seconds) {
-    val h = DownloadsHarness(this, fake)
+/** A test over a fresh [DownloadsHarness] of [flavor] (its profile created; its directory deleted after). */
+internal fun downloadsTest(fake: Boolean = false, flavor: BuildFlavor = BuildFlavor.SIDELOADED, block: suspend TestScope.(DownloadsHarness) -> Unit) = runTest(timeout = 60.seconds) {
+    val h = DownloadsHarness(this, fake, flavor)
     try {
         h.createProfile()
         block(h)

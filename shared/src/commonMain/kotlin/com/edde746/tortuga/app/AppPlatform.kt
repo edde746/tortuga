@@ -74,7 +74,8 @@ interface AppPlatform {
 
     /**
      * Player apps on this device ([PlayerAppLauncher]): Settings → Player and "Play with…" offer them, and a play hands
-     * off to one instead of opening the player. Null where the platform has none (tests, tools).
+     * off to one instead of opening the player. Null where the platform has none (tests, tools, an Android build that
+     * opens no video in other apps); a build that opens none ([BuildFlavor.opensVideoInOtherApps]) never uses it.
      */
     val playerApps: PlayerAppLauncher? get() = null
 
