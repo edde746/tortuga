@@ -1,0 +1,2 @@
+• Spårningsinställningarna synkas nu till alla enheter i en profil: vilka tjänster som får tittarhistoriken och om det gäller filmer, serier eller anime.
+• Korrigeringar för nedladdningar, Titta tillsammans, barnprofiler, tv-tablån, val av ljud och undertexter, språk som skrivs från höger till vänster och inloggning.

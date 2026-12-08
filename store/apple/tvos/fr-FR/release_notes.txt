@@ -1,0 +1,2 @@
+• Les réglages des services de suivi se synchronisent désormais sur tous les appareils d’un profil : quels services reçoivent ce qu’il regarde, et pour quels contenus (films, séries, animés).
+• Corrections dans les téléchargements, Regarder ensemble, les profils enfant, le Guide TV, le choix de l’audio et des sous-titres, les langues écrites de droite à gauche et la connexion.

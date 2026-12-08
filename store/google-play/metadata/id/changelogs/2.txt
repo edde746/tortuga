@@ -1,0 +1,2 @@
+• Pengaturan Pelacak kini disinkronkan ke semua perangkat dalam satu profil: layanan mana yang menerima riwayat tontonan, serta apakah untuk film, serial, atau anime.
+• Perbaikan pada unduhan, Tonton Bersama, profil anak, Panduan TV, pilihan audio dan subtitel, bahasa yang ditulis dari kanan ke kiri, dan proses masuk.

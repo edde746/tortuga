@@ -34,6 +34,11 @@
     <content_attribute id="social-info">mild</content_attribute>
   </content_rating>
   <releases>
+    <release version="1.0.1" date="2026-12-08">
+      <description>
+        <ul><li>The Trackers settings now sync to all of a profile's devices: which services get its watch history, and whether for movies, series or anime.</li><li>Fixes for downloads, Watch Together, kids profiles, the TV Guide, audio and subtitle choices, right-to-left languages and sign-in.</li></ul>
+      </description>
+    </release>
     <release version="1.0.0" date="2026-10-24">
       <description>
         <p>The first release of Tortuga: browse your addons' catalogs, play their streams, download for offline,

@@ -1,0 +1,2 @@
+• Los ajustes de Seguimiento ahora se sincronizan en todos los dispositivos de un perfil: qué servicios reciben lo que ve el perfil y si eso incluye películas, series o anime.
+• Correcciones en descargas, Ver juntos, perfiles infantiles, la Guía de TV, la elección de audio y subtítulos, los idiomas de derecha a izquierda y el inicio de sesión.

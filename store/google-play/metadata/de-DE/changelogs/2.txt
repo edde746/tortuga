@@ -1,0 +1,2 @@
+• Die Tracker-Einstellungen werden jetzt auf allen Geräten eines Profils synchronisiert: welche Dienste erfahren, was das Profil ansieht, und ob bei Filmen, Serien oder Anime.
+• Fehlerbehebungen bei Downloads, „Gemeinsam schauen“, Kinderprofilen, dem TV-Programm, der Wahl von Audio und Untertiteln, Sprachen mit Schrift von rechts nach links und der Anmeldung.

@@ -1,0 +1,2 @@
+• De Trackers-instellingen worden nu gesynchroniseerd op alle apparaten van een profiel: welke diensten de kijkgeschiedenis krijgen, en of dat voor films, series of anime is.
+• Verbeteringen aan downloads, Samen kijken, kinderprofielen, de tv-gids, de keuze van audio en ondertiteling, talen die van rechts naar links worden geschreven en inloggen.

@@ -1,0 +1,2 @@
+• As configurações de Rastreadores agora sincronizam em todos os dispositivos de um perfil: quais serviços recebem o que o perfil assiste e se isso vale para filmes, séries ou animes.
+• Correções em downloads, Assistir juntos, perfis infantis, Guia de TV, escolha de áudio e legendas, idiomas escritos da direita para a esquerda e login.

@@ -1,0 +1,2 @@
+• Nastavení sledovacích služeb se nyní synchronizuje na všechna zařízení profilu: které služby dostávají historii sledování a zda u filmů, seriálů nebo anime.
+• Opravy stahování, společného sledování, dětských profilů, TV programu, výběru zvuku a titulků, jazyků psaných zprava doleva a přihlašování.

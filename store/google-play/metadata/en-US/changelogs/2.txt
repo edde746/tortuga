@@ -1,0 +1,2 @@
+• The Trackers settings now sync to all of a profile's devices: which services get its watch history, and whether for movies, series or anime.
+• Fixes for downloads, Watch Together, kids profiles, the TV Guide, audio and subtitle choices, right-to-left languages and sign-in.

@@ -1,0 +1,2 @@
+• Ustawienia śledzenia synchronizują się teraz na wszystkich urządzeniach profilu: które serwisy otrzymują historię oglądania i czy dotyczy to filmów, seriali czy anime.
+• Poprawki w pobieraniu, wspólnym oglądaniu, profilach dziecięcych, programie TV, wyborze dźwięku i napisów, językach pisanych od prawej do lewej oraz logowaniu.

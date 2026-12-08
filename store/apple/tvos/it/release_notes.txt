@@ -1,0 +1,2 @@
+• Le impostazioni dei Tracker ora si sincronizzano su tutti i dispositivi di un profilo: quali servizi ricevono ciò che il profilo guarda e se per film, serie o anime.
+• Correzioni a download, Guarda insieme, profili bambini, Guida TV, scelta di audio e sottotitoli, lingue da destra a sinistra e accesso.
