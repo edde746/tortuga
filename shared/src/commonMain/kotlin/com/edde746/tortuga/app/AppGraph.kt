@@ -85,7 +85,7 @@ import kotlin.time.TimeSource
  *
  * @param streamListPolicy how the stream list treats unplayable sources and instant badges.
  * @param addonCatalogs Settings' Addons section browses the addons that installed addons list (Cinemeta's Official and
- *   Community catalogs). Not in the App Store build, which has no in-app community addon list.
+ *   Community catalogs). Not in the App Store and Amazon builds, which have no in-app community addon list.
  * @param opensVideoInOtherApps a video or a stream may leave for another app: player apps (Settings → Player, "Play
  *   with…", a download played elsewhere), streams that open outside the app (an addon's `externalUrl` or `stremio:`
  *   link, a YouTube video) and trailers that do (YouTube, a web page). Off, none of them is offered: player apps are
@@ -100,8 +100,8 @@ enum class BuildFlavor(val streamListPolicy: StreamListPolicy, val addonCatalogs
     /** Google Play and the Microsoft Store: unplayable sources are hidden without a note. */
     STORE(StreamListPolicy(unplayableNote = false, cacheBadge = true), addonCatalogs = true, opensVideoInOtherApps = true),
 
-    /** The Amazon Appstore: [STORE], but no video leaves for another app. */
-    AMAZON(StreamListPolicy(unplayableNote = false, cacheBadge = true), addonCatalogs = true, opensVideoInOtherApps = false),
+    /** The Amazon Appstore: [APPLE]'s stream list and no addon browsing, and no video leaves for another app. */
+    AMAZON(StreamListPolicy(unplayableNote = false, cacheBadge = false), addonCatalogs = false, opensVideoInOtherApps = false),
 
     /** Builds installed by hand (the GitHub release's APKs, Flatpaks): may say how many streams they can't play. */
     SIDELOADED(StreamListPolicy(unplayableNote = true, cacheBadge = true), addonCatalogs = true, opensVideoInOtherApps = true),

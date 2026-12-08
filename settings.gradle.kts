@@ -68,8 +68,9 @@ val marketingVersion = checkNotNull(appVersion["MARKETING_VERSION"]) { "version.
 val buildNumber = checkNotNull(appVersion["CURRENT_PROJECT_VERSION"]) { "version.xcconfig: no CURRENT_PROJECT_VERSION" }
 
 // Where the Android and desktop builds are distributed (the shared BuildFlavor): store for Google Play and the Microsoft
-// Store, amazon for the Amazon Appstore (a store build that opens no video in other apps: no player apps, no streams or
-// trailers that open outside the app), sideloaded (the default) for the GitHub release's APKs and Flatpaks. Set with
+// Store, amazon for the Amazon Appstore (no addon browsing and no instant badges, as in the App Store build, and no video
+// opened in other apps: no player apps, no streams or trailers that open outside the app), sideloaded (the default) for
+// the GitHub release's APKs and Flatpaks. Set with
 // -Ptortuga.flavor=store or TORTUGA_FLAVOR=store; `tortuga.flavor` is the BuildFlavor constant's name. The Apple apps
 // are always APPLE (apple/Tortuga/Shared/App/AppLaunch.swift).
 val flavor = providers.gradleProperty("tortuga.flavor").orElse(providers.environmentVariable("TORTUGA_FLAVOR"))

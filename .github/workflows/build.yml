@@ -6,8 +6,8 @@ run-name: ${{ inputs.release_tag != '' && format('Release {0}', inputs.release_t
 #
 #   Android    APKs per ABI (arm64-v8a, armeabi-v7a, x86_64) for the release, and as artifacts only the AAB for Google
 #              Play and the Amazon Appstore's APKs (armeabi-v7a, arm64-v8a); all signed with the upload keystore. The AAB
-#              is the store build, Amazon's APKs the amazon one (a store build without player apps or streams and
-#              trailers that open in other apps) and the release's APKs sideloaded ones (-Ptortuga.flavor,
+#              is the store build, Amazon's APKs the amazon one (no addon browsing, instant badges, player apps, or
+#              streams and trailers that open in other apps) and the release's APKs sideloaded ones (-Ptortuga.flavor,
 #              settings.gradle.kts: what the stream list may show and what may leave for other apps).
 #   iOS, tvOS  unsigned IPAs, for the release.
 #   macOS      the Developer ID-signed, notarized DMG and its Sparkle signature; the release carries the DMG and
