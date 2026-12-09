@@ -64,11 +64,35 @@ internal object DownloadNames {
 
     fun tag(type: String, metaId: String, videoId: String): String = hex32(fnv32("$type:$metaId:$videoId"))
 
-    /** A name safe as one path component on every platform. */
+    /**
+     * A name safe as one path component on every platform, at most [MAX_COMPONENT_BYTES] bytes of UTF-8 cut between
+     * characters: with the episode code, the tag, the extension and a part file's suffixes around it, a file's name
+     * stays under the 255 bytes APFS, ext4 and f2fs allow, whatever its script.
+     */
     fun clean(name: String): String {
         val replaced = name.replace(":", " -").replace(INVALID, "").replace(SPACES, " ").trim().trimEnd('.', ' ')
-        val short = if (replaced.length > MAX_COMPONENT) replaced.take(MAX_COMPONENT).trimEnd('.', ' ') else replaced
+        val short = utf8Prefix(replaced, MAX_COMPONENT_BYTES).let { if (it.length < replaced.length) it.trimEnd('.', ' ') else it }
         return if (short.uppercase().substringBefore('.') in RESERVED) "_$short" else short
+    }
+
+    /** The longest start of [text] that is at most [maxBytes] bytes of UTF-8, never splitting a surrogate pair. */
+    private fun utf8Prefix(text: String, maxBytes: Int): String {
+        var bytes = 0
+        var end = 0
+        while (end < text.length) {
+            val char = text[end]
+            val pair = char.isHighSurrogate() && end + 1 < text.length && text[end + 1].isLowSurrogate()
+            val size = when {
+                pair -> 4
+                char.code < 0x80 -> 1
+                char.code < 0x800 -> 2
+                else -> 3
+            }
+            if (bytes + size > maxBytes) break
+            bytes += size
+            end += if (pair) 2 else 1
+        }
+        return text.substring(0, end)
     }
 
     private fun withYear(name: String, year: Int?) = if (year != null) "$name ($year)" else name
@@ -97,8 +121,8 @@ internal object DownloadNames {
 
     private fun hex64(value: ULong) = value.toString(16).padStart(16, '0')
 
-    private const val MAX_COMPONENT = 80
-    private val INVALID = Regex("""[\\/*?"<>|\u0000-\u001F]""")
+    private const val MAX_COMPONENT_BYTES = 120
+    private val INVALID = Regex("""[\\/*?"<>|\u0000-\u001F\u007F]""")
     private val SPACES = Regex("""\s+""")
     private val VIDEO_EXTENSIONS = setOf(
         "mkv", "mp4", "m4v", "webm", "avi", "mov", "ts", "m2ts", "mts", "wmv", "flv", "mpg", "mpeg", "ogv", "3gp",
