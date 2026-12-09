@@ -595,6 +595,44 @@ final class DetailTests: TortugaUITestCase {
         if !problems.isEmpty { fail(problems.joined(separator: "\n")) }
     }
 
+    /// The More panel of a movie whose overview is taller than the screen, with links under it and without: Down
+    /// brings the overview's end onto the screen (and then, with links, focus onto the first), Up its start again.
+    func testTheMorePanelShowsALongOverviewWhole() throws {
+        var problems: [String] = []
+        for id in ["tortuga-long-overview", "tortuga-long-overview-plain"] {
+            try launchDev(addon: true, open: ["detail:movie:\(id)"])
+            requireFocus("detail.play", timeout: 60, "Play has focus once \(id)'s details show")
+            moveFocus(to: "detail.more", with: .up, limit: 3, "Up from the actions reaches More")
+            press(.select)
+            require("detail.morePanel", timeout: 5, "Select on More opens the side panel")
+            let overview = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Sentence 1 of")).firstMatch
+            if !overview.exists(within: 5) { return fail("\(id): the panel shows no overview") }
+            screenSettles()
+            let screen = app.frame
+            var sawEnd = false
+            for _ in 0..<15 where !sawEnd {
+                press(.down)
+                sawEnd = overview.frame.maxY <= screen.maxY
+            }
+            shot("\(id): after Down")
+            if !sawEnd { problems.append("\(id): Down never brings the overview's end on screen (it ends at \(Int(overview.frame.maxY)))") }
+            if id == "tortuga-long-overview" {
+                for _ in 0..<3 where focusedId?.hasPrefix("detail.link.") != true { press(.down) }
+                if focusedId?.hasPrefix("detail.link.") != true {
+                    problems.append("\(id): Down past the overview's end leaves focus on \(focusedId ?? "nothing"), not on a link")
+                }
+            }
+            var sawStart = false
+            for _ in 0..<20 where !sawStart {
+                press(.up)
+                sawStart = overview.frame.minY >= screen.minY
+            }
+            shot("\(id): after Up")
+            if !sawStart { problems.append("\(id): Up never brings the overview's start back on screen (it starts at \(Int(overview.frame.minY)))") }
+        }
+        if !problems.isEmpty { fail(problems.joined(separator: "; ")) }
+    }
+
     func testDownFromEveryActionLandsOnMarkAsWatched() throws {
         try launchDev(
             addon: true,

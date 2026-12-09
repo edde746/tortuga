@@ -922,30 +922,115 @@ private struct DetailTvCastRow: View {
 /// The rest of the title's information, opened by More, in a side panel (`detail.morePanel`): the whole description,
 /// then the information block (`DetailInformation`: the facts, the genres, cast, directors and writers as links). The
 /// panel scrolls as focus moves down its links; opening one closes the panel (`onOpenLink`). Without a link it holds
-/// focus itself, so the remote's Menu closes it.
+/// focus itself, so the remote's Menu closes it. A title and overview taller than the panel (tvOS 18 and later) are one
+/// focus stop, focused as the panel opens, that Down and Up scroll by half the panel (`MorePanelPaging`): the focus engine
+/// scrolls only to what it can focus, so the overview's end, or with links its start, was out of reach. The links take
+/// focus from it once its end shows.
 private struct DetailTvMorePanel: View {
     let header: DetailHeader
     let onOpenLink: (String) -> Void
 
+    /// The title and overview's frame in the panel's visible area, and that area's height.
+    @State private var overview: CGRect = .zero
+    @State private var viewport: CGFloat = 0
+    @State private var turn = PageTurn()
+    @FocusState private var overviewFocused: Bool
+
+    /// The title and overview don't fit the panel: Down and Up turn their pages.
+    private var paged: Bool {
+        if #available(tvOS 18, *) { return viewport > 0 && overview.height > viewport }
+        return false
+    }
+
     var body: some View {
+        let endShown = overview.maxY <= viewport + 1
         ScrollView {
             VStack(alignment: .leading, spacing: 32) {
-                Text(header.title)
-                    .font(.title3.weight(.semibold))
-                    .accessibilityAddTraits(.isHeader)
-                if let overview = header.overview {
-                    Text(overview)
-                        .font(.body)
-                        .foregroundStyle(Palette.onSurfaceVariant)
-                        .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: 32) {
+                    Text(header.title)
+                        .font(.title3.weight(.semibold))
+                        .accessibilityAddTraits(.isHeader)
+                    if let overview = header.overview {
+                        Text(overview)
+                            .font(.body)
+                            .foregroundStyle(Palette.onSurfaceVariant)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .scrollView) } action: { overview = $0 }
+                .focusable(paged)
+                .focused($overviewFocused)
+                .focusEffectDisabled()
+                .onMoveCommand { direction in
+                    if direction == .down, !endShown { turn.ask(down: true) }
+                    if direction == .up, overview.minY < 0 { turn.ask(down: false) }
                 }
                 DetailInformation(header: header, onOpenLink: onOpenLink)
+                    // While the overview's end is still to come, Down turns its page rather than leaving it.
+                    .disabled(paged && overviewFocused && !endShown)
             }
             .padding(.trailing, 48)
             .padding(.vertical, 48)
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewport = $0 }
+        .modifier(MorePanelPaging(turn: turn))
         .scrollClipDisabled()
-        .holdsBackFocus(header.linkGroups.isEmpty)
+        .task(id: paged) { if paged { overviewFocused = true } }
+        .holdsBackFocus(header.linkGroups.isEmpty && !paged)
+    }
+}
+
+/// A page turn the More panel's overview asks for: how many so far, and whether the last goes down.
+private struct PageTurn: Equatable {
+    private(set) var count = 0
+    private(set) var down = true
+
+    mutating func ask(down: Bool) {
+        count += 1
+        self.down = down
+    }
+}
+
+/// Turns the panel's scroll view by half its height at each `turn` (tvOS 18: `ScrollPosition`); before, nothing.
+private struct MorePanelPaging: ViewModifier {
+    let turn: PageTurn
+
+    func body(content: Content) -> some View {
+        if #available(tvOS 18, *) {
+            content.modifier(ScrollPaging(turn: turn))
+        } else {
+            content
+        }
+    }
+}
+
+@available(tvOS 18, *)
+private struct ScrollPaging: ViewModifier {
+    let turn: PageTurn
+
+    @State private var position = ScrollPosition()
+    @State private var metrics = Metrics()
+
+    private struct Metrics: Equatable {
+        var offset: CGFloat = 0
+        var viewport: CGFloat = 0
+        var height: CGFloat = 0
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .scrollPosition($position)
+            .onScrollGeometryChange(for: Metrics.self) {
+                Metrics(offset: $0.contentOffset.y + $0.contentInsets.top, viewport: $0.containerSize.height, height: $0.contentSize.height)
+            } action: { _, now in
+                metrics = now
+            }
+            .onChange(of: turn) {
+                let end = max(metrics.height - metrics.viewport, 0)
+                let step = metrics.viewport / 2
+                let next = turn.down ? min(metrics.offset + step, end) : max(metrics.offset - step, 0)
+                withAnimation(.easeOut(duration: 0.15)) { position.scrollTo(y: next) }
+            }
     }
 }
 #endif

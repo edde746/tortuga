@@ -87,6 +87,9 @@ Routes (the addon protocol; ids are URL-decoded):
   /frame/<bright|dark>.png                 those frames, 1920x1080 vertical gradients (PlayerTests' glass shots)
   /meta/series/tortuga-frames-series.json  a series of one episode whose one stream is the dark frame: the title and the
   /stream/series/tortuga-frames-series:1:1.json  episode line over near black (PlayerTests' white controls)
+  /meta/movie/tortuga-long-overview.json   a movie whose overview is taller than the screen, its sentences numbered,
+                                           with genres and cast (links under it in Apple TV's More panel); and
+  /meta/movie/tortuga-long-overview-plain.json  the same overview alone, no links (tvOS DetailTests)
   /meta/series/tortuga-unnumbered.json     a series of three episodes without season or episode numbers, as some
   /stream/series/tortuga-unnumbered:<n>.json  addons' are, with Cast & crew under them: no season chips over them
                                            (tvOS DetailTests), and no streams for any ({"streams": []}: the empty
@@ -457,6 +460,10 @@ FRAMES_ID = "tortuga-frames"
 FRAMES = {"bright": ((250, 250, 248), (214, 222, 232)), "dark": ((8, 10, 14), (34, 36, 44))}
 # A series of one episode on the dark frame: the player's title with its episode line over near black.
 FRAMES_SERIES_ID = "tortuga-frames-series"
+# Movies whose overview is taller than the screen, with links under it and without (Apple TV's More panel).
+LONG_OVERVIEW_ID = "tortuga-long-overview"
+LONG_OVERVIEW_PLAIN_ID = "tortuga-long-overview-plain"
+LONG_OVERVIEW = " ".join(f"Sentence {n} of the long overview, which runs on past the screen's height." for n in range(1, 61))
 # A series whose episodes carry no season or episode numbers, with cast and a director, and whose streams answer none.
 UNNUMBERED_ID = "tortuga-unnumbered"
 UNNUMBERED_EPISODES = 3
@@ -1225,6 +1232,15 @@ def unnumbered_meta(base):
     for index, video in enumerate(found["meta"]["videos"], 1):
         video["id"] = f"{UNNUMBERED_ID}:{index}"
         del video["season"], video["episode"]
+    return found
+
+
+def long_overview_meta(base, links):
+    """A movie whose overview is LONG_OVERVIEW; with `links`, genres and cast too."""
+    found = meta(base, LONG_OVERVIEW_ID if links else LONG_OVERVIEW_PLAIN_ID, "Tortuga Long Overview Test", LONG_OVERVIEW)
+    if links:
+        found["meta"]["genres"] = ["Drama", "Mystery"]
+        found["meta"]["cast"] = ["Ada Lovelace", "Alan Turing"]
     return found
 
 
@@ -2272,6 +2288,8 @@ def main():
         f"/stream/series/{FRAMES_SERIES_ID}:1:1.json": lambda base: {"streams": [
             {"name": "Tortuga Test\ndark", "description": "dark.png, a still frame", "url": f"{base}/frame/dark.png"}
         ]},
+        f"/meta/movie/{LONG_OVERVIEW_ID}.json": lambda base: long_overview_meta(base, True),
+        f"/meta/movie/{LONG_OVERVIEW_PLAIN_ID}.json": lambda base: long_overview_meta(base, False),
         f"/meta/series/{UNNUMBERED_ID}.json": unnumbered_meta,
         f"/meta/movie/{MISSING_ID}.json": lambda base: meta(
             base, MISSING_ID, "Tortuga Missing File Test", "missing.mkv: the media server answers 404."),
