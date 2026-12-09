@@ -12,6 +12,9 @@ struct DesktopControls: View {
     /// How far the title row's buttons and the title's text reach from the overlay's leading side, as they lay out: the
     /// messages at the top go on the row where they clear them (`PlayerOverlay`).
     let onTopRowLeading: (CGFloat) -> Void
+    /// The bottom of the title row in global coordinates, as it last laid out: how far the scrim's top edge reaches
+    /// (`PlayerScrim`).
+    @State private var titleBottom: CGFloat?
 
     var body: some View {
         let store = playback.store
@@ -22,7 +25,7 @@ struct DesktopControls: View {
             GeometryReader { proxy in
                 let titleBar = proxy.safeAreaInsets.top
                 ZStack {
-                    PlayerScrim()
+                    PlayerScrim(titleBottom: titleBottom)
                     VStack(spacing: 0) {
                         DesktopTitleBar(
                             state: state,
@@ -32,6 +35,7 @@ struct DesktopControls: View {
                             onReach: onTopRowLeading
                         )
                         .controlRegion(store)
+                        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { titleBottom = $0 }
                         Spacer(minLength: 0)
                         // Over the error, the title row alone (`showsPlaybackControls`).
                         if state.showsPlaybackControls {

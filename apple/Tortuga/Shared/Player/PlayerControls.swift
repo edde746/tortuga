@@ -478,7 +478,8 @@ struct PlayerOverlay: View {
 }
 
 /// The title and the episode line: under it, beside it on the Mac's title bar, above it on tvOS (AVKit's place, the
-/// title on up to two lines there, 871 pt across as AVKit's).
+/// title on up to two lines there, 871 pt across as AVKit's). On iOS and the Mac the episode line is the title's white,
+/// over the scrim's edge that reaches in under them (`PlayerScrim`).
 struct PlayerTitle: View {
     let state: PlayerUiState
 
@@ -511,7 +512,7 @@ struct PlayerTitle: View {
     private var lines: some View {
         Text(state.title).font(PlayerMetrics.titleFont)
         if let subtitle = state.subtitle {
-            Text(subtitle).font(PlayerMetrics.subtitleFont).playerMuted()
+            Text(subtitle).font(PlayerMetrics.subtitleFont)
         }
     }
     #endif

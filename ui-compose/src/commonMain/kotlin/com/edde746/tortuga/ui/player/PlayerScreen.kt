@@ -38,6 +38,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
@@ -404,9 +405,16 @@ internal fun Modifier.beyond(insets: WindowInsets): Modifier = layout { measurab
     layout(placeable.width - left - right, placeable.height - top - bottom) { placeable.place(-left, -top) }
 }
 
-/** The scrim behind the controls, over the whole video, by whether the picture is HDR ([ControlsScrim]). */
-private val Scrim = listOf(false, true).associateWith { hdr ->
-    Brush.verticalGradient(*ControlsScrim.stops(hdr).map { it.position to Color.Black.copy(alpha = it.alpha) }.toTypedArray())
+/**
+ * The scrim behind the controls, over the whole video, by whether the picture is HDR ([ControlsScrim]): eased from black
+ * at the top and bottom edges, the top reaching far enough under the title lines (whose far side is [titleBottom]
+ * pixels down, 0 before the top bar lays out) that they read over a white frame.
+ */
+private fun Modifier.scrim(hdr: Boolean, titleBottom: Float): Modifier = drawWithCache {
+    val top = ControlsScrim.reach(titleBottom, size.height)
+    val bottom = ControlsScrim.reach(0f, size.height)
+    val brush = Brush.verticalGradient(*ControlsScrim.stops(hdr, top, bottom).map { it.position to Color.Black.copy(alpha = it.alpha) }.toTypedArray())
+    onDrawBehind { drawRect(brush) }
 }
 
 /**
@@ -487,7 +495,7 @@ private fun BoxScope.PlayerOverlays(
     val overError = state.error != null
     AnimatedVisibility(state.controlsVisible, Modifier.zIndex(if (overError) 1f else 0f), enter = fadeIn(tween(150)), exit = fadeOut(tween(250))) {
         Box(Modifier.fillMaxSize().then(underMenu)) {
-            if (!overError) Box(Modifier.fillMaxSize().beyond(videoInsets).background(Scrim.getValue(state.hdrPicture)))
+            if (!overError) Box(Modifier.fillMaxSize().beyond(videoInsets).scrim(state.hdrPicture, topReach?.let { it.bottom + videoTop.toFloat() } ?: 0f))
             PlayerTopBar(
                 state = state,
                 buttons = focus.menuButtons,

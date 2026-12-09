@@ -25,6 +25,9 @@ struct TouchControls: View {
     let onTopRowTrailing: (CGFloat) -> Void
     /// The centre transport's frame in global coordinates, as it lays out; nil once it is gone.
     let onTransport: (CGRect?) -> Void
+    /// The top of the title lines in global coordinates, as they last laid out: how far the scrim's bottom edge reaches
+    /// (`PlayerScrim`).
+    @State private var titleTop: CGFloat?
 
     @Environment(\.verticalSizeClass) private var heightClass
 
@@ -38,7 +41,7 @@ struct TouchControls: View {
         let store = playback.store
         if state.controlsVisible || pictureInPicture {
             ZStack {
-                PlayerScrim()
+                PlayerScrim(titleTop: centreAlone || pictureInPicture ? nil : titleTop)
                 VStack(spacing: 0) {
                     HStack(alignment: .top, spacing: 12) {
                         HStack(spacing: 0) {
@@ -82,6 +85,7 @@ struct TouchControls: View {
                                 PlayerTitle(state: state)
                             }
                             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxX } action: { onTitleTrailing($0) }
+                            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { titleTop = $0 }
                             // Live without a window: the label where the timeline row starts, the row's height kept.
                             Group {
                                 if !state.showsTimeline {

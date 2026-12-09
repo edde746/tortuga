@@ -1,16 +1,20 @@
 package com.edde746.tortuga.presentation.player
 
+import kotlin.math.max
 import kotlin.math.pow
 
 /**
  * What the player's controls draw behind themselves over the video (their scrim, the black in a glass), one rule for
  * every UI.
  *
- * The scrim is one gradient over the whole player, top to bottom, [EDGE] black at the top and bottom edges, clear from
- * [REACH] of the player's height in from each, straight in alpha between; every UI draws it from [stops] except
- * Apple TV, which draws AVKit's bottom ramp (clear down to 35 % of the height, 56 % black from 95 %; `PlayerScrim` in
- * SwiftUI) through [alpha]. Other blacks (a glass's, a message's pill) are each UI's own alphas for an SDR picture;
- * while [PlayerUiState.hdrPicture] each goes through [alpha].
+ * The scrim is one gradient over the whole player, down from its top edge and up from its bottom edge, smooth and
+ * full width, with no edge of its own: [EASE]'s black at each edge thinning on an eased curve to clear at the edge's
+ * reach. Each edge reaches [REACH] of the player's height in, or further where the title lines sit at that edge
+ * ([reach]): far enough that their far side is [TEXT_DEPTH] of the way in, where the scrim is still 57 % black or
+ * more, so the title and the episode line, in the title's white, read at 4.5:1 or more over a white frame. Every UI
+ * draws it from [stops] except Apple TV, which draws AVKit's bottom ramp (clear down to 35 % of the height, 56 % black
+ * from 95 %; `PlayerScrim` in SwiftUI) through [alpha]. Other blacks (a glass's, a message's pill) are each UI's own
+ * alphas for an SDR picture; while [PlayerUiState.hdrPicture] each goes through [alpha].
  *
  * The controls are SDR: their white is the display's SDR white (Windows' SDR content brightness, the EDR reference
  * white on Apple, Android's SDR level), while an HDR picture behind them reaches the display's peak: 5.8 times that
@@ -21,29 +25,51 @@ import kotlin.math.pow
  * of a 460 cd/m² peak, 2.9:1), hence the sixth.
  */
 object ControlsScrim {
-    /** Black at the player's top and bottom edges. */
-    private const val EDGE = 0.7f
-    /** How far in from each edge the scrim reaches, as a fraction of the player's height. */
+    /** Each edge's curve: black alpha by the fraction of the edge's reach in from it, eased out to clear. */
+    private val EASE = listOf(0f to 0.72f, 0.25f to 0.62f, 0.47f to 0.42f, 0.72f to 0.18f, 0.89f to 0.05f, 1f to 0f)
+    /** How far in from each edge the scrim reaches at least, as a fraction of the player's height. */
     private const val REACH = 0.2f
+    /** Where the far side of the title lines sits in their edge's reach (57.5 % black there). */
+    private const val TEXT_DEPTH = 0.3f
     private const val HDR_POWER = 6
-    /** Straight segments of each of the scrim's ramps over an HDR picture: enough to follow its curve. */
-    private const val HDR_STOPS = 8
 
     /** [alpha] of black over the video, as an SDR picture takes it, for the picture at hand. */
     fun alpha(alpha: Float, hdr: Boolean): Float = if (hdr) 1f - (1f - alpha).pow(HDR_POWER) else alpha
 
-    /** The scrim's gradient stops down the player, for the picture at hand. */
-    fun stops(hdr: Boolean): List<ScrimStop> {
-        val segments = if (hdr) HDR_STOPS else 1
-        val top = (0..segments).map { i ->
-            val t = i.toFloat() / segments
-            ScrimStop(REACH * t, alpha(EDGE * (1f - t), hdr))
+    /**
+     * How far an edge's scrim reaches, as a fraction of the player's [height]: [REACH], or further where text lines sit
+     * at that edge and their far side is [text] from it (the same unit as [height]; 0 for none), up to the whole height.
+     */
+    fun reach(text: Float, height: Float): Float =
+        if (height <= 0f) REACH else max(REACH, text / height / TEXT_DEPTH).coerceAtMost(1f)
+
+    /**
+     * The scrim's gradient stops down the player (positions 0 at its top edge, 1 at its bottom), for the picture at
+     * hand: from the top edge in to [top] and from the bottom edge in to [bottom] (fractions of the height, as [reach]
+     * gives them). Where the two reaches overlap (a short player with a tall title) their blacks compound, as two layers
+     * would, in one gradient.
+     */
+    fun stops(hdr: Boolean, top: Float, bottom: Float): List<ScrimStop> {
+        val positions = (listOf(0f, 1f) + EASE.flatMap { (t, _) -> listOf(top * t, 1f - bottom * t) })
+            .filter { it in 0f..1f }.distinct().sorted()
+        return positions.map { p ->
+            val through = (1f - edge(p, top)) * (1f - edge(1f - p, bottom))
+            ScrimStop(p, alpha(1f - through, hdr))
         }
-        return top + top.asReversed().map { ScrimStop(1f - it.position, it.alpha) }
+    }
+
+    /** An edge's black [from] its edge (a fraction of the height) with the edge reaching [reach]: [EASE], straight between. */
+    private fun edge(from: Float, reach: Float): Float {
+        if (reach <= 0f || from >= reach) return 0f
+        val t = from / reach
+        val after = EASE.indexOfFirst { it.first >= t }
+        if (after <= 0) return EASE.first().second
+        val (a, b) = EASE[after - 1] to EASE[after]
+        return a.second + (b.second - a.second) * (t - a.first) / (b.first - a.first)
     }
 
     /**
-     * Whether the controls' muted text over the video (the episode line, why the controls are off) stays muted. Over
+     * Whether the controls' muted text over the video (why the controls are off, the time left) stays muted. Over
      * an HDR picture it draws at the full text colour: muted text lets the video through it, and a highlight there left
      * the time left, when muted, at 2.1:1 under the darker scrim (a Windows HDR display, 465 cd/m² behind it).
      */

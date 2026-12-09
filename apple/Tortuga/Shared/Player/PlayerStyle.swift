@@ -328,25 +328,35 @@ private struct PlayerMutedText: ViewModifier {
 }
 
 /// Darkens the video behind the controls, so white glyphs and text read over bright video: `ControlsScrim`'s gradient
-/// over the whole player, top to bottom, on iOS and macOS; on tvOS AVKit's (measured 21 Oct): clear down to 35 % of
-/// the height, then straight to 56 % black at 95 % and on to the bottom. Over an HDR picture darker, through
-/// `ControlsScrim.alpha`.
+/// over the whole player, top to bottom, on iOS and macOS, its edge nearest the title lines reaching far enough under
+/// them that they read over a white frame (`ControlsScrim.reach`): the bottom on iOS, from the title's top (`titleTop`,
+/// global), the top on the Mac, from the title's bottom (`titleBottom`, global). On tvOS AVKit's (measured 21 Oct):
+/// clear down to 35 % of the height, then straight to 56 % black at 95 % and on to the bottom. Over an HDR picture
+/// darker, through `ControlsScrim.alpha`.
 struct PlayerScrim: View {
+    var titleTop: CGFloat?
+    var titleBottom: CGFloat?
     @Environment(\.hdrPicture) private var hdr
 
     var body: some View {
-        LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom)
-            .ignoresSafeArea()
-            .allowsHitTesting(false)
+        GeometryReader { proxy in
+            LinearGradient(stops: stops(in: proxy.frame(in: .global)), startPoint: .top, endPoint: .bottom)
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
     }
 
-    private var stops: [Gradient.Stop] {
+    private func stops(in frame: CGRect) -> [Gradient.Stop] {
         #if os(tvOS)
         // Enough stops for the HDR curve to follow the ramp.
         let ramp: [(position: CGFloat, alpha: Float)] = [(0, 0), (0.35, 0), (0.5, 0.14), (0.65, 0.28), (0.8, 0.42), (0.95, 0.56), (1, 0.56)]
         return ramp.map { .init(color: .black.opacity(Double(ControlsScrim.shared.alpha(alpha: $0.alpha, hdr: hdr))), location: $0.position) }
         #else
-        return ControlsScrim.shared.stops(hdr: hdr).map { .init(color: .black.opacity(Double($0.alpha)), location: CGFloat($0.position)) }
+        let scrim = ControlsScrim.shared
+        let height = Float(frame.height)
+        let top = scrim.reach(text: titleBottom.map { Float($0 - frame.minY) } ?? 0, height: height)
+        let bottom = scrim.reach(text: titleTop.map { Float(frame.maxY - $0) } ?? 0, height: height)
+        return scrim.stops(hdr: hdr, top: top, bottom: bottom).map { .init(color: .black.opacity(Double($0.alpha)), location: CGFloat($0.position)) }
         #endif
     }
 }

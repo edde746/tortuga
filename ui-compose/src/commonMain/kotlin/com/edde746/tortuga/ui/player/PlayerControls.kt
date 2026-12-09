@@ -185,11 +185,11 @@ internal class MenuButtons {
 /**
  * The top bar's row as it last laid out with the controls up, in pixels: how far close and the title's text (its lines'
  * own width, not the room they have) reach in from the bar's leading side, how far the session indicator reaches in
- * from its trailing side (0 without one), and close's middle, down from the bar's top. The messages at the top go
- * between the two, level with close (PlayerOverlays).
+ * from its trailing side (0 without one), close's middle and the title lines' bottom, down from the bar's top. The
+ * messages at the top go between the two, level with close; the scrim reaches under the title lines (PlayerOverlays).
  */
 @Immutable
-internal data class TopBarReach(val leading: Int, val trailing: Int, val middle: Int)
+internal data class TopBarReach(val leading: Int, val trailing: Int, val middle: Int, val bottom: Int)
 
 /**
  * The bottom bar as it last laid out, in pixels: its top row's top (the timeline row's; live, the buttons'), up from the
@@ -249,7 +249,7 @@ internal fun PlayerTopBar(
         // The title's lines follow close: as far as they reach, so does close.
         val leading = if (ltr) title.right else width - title.left
         val trailing = parts.bounds(INDICATOR)?.let { if (ltr) width - it.left else it.right } ?: 0f
-        onReach(TopBarReach(leading.roundToInt(), trailing.roundToInt(), close.center.y.roundToInt()))
+        onReach(TopBarReach(leading.roundToInt(), trailing.roundToInt(), close.center.y.roundToInt(), title.bottom.roundToInt()))
     }
     // A part that goes (the session indicator, as the room ends) lays nothing out: it's left out from the next frame.
     SideEffect { report() }
@@ -280,7 +280,7 @@ internal fun PlayerTopBar(
                     Text(
                         it,
                         style = if (metrics.tv) typography.bodyMedium else typography.bodySmall,
-                        color = mutedText(state.hdrPicture),
+                        color = TortugaColors.OnVideo,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
