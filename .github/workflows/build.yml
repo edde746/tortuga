@@ -85,14 +85,48 @@ env:
   SENTRY_PROJECT: tortuga
 
 jobs:
+  # Before any build, so a wrong ref or tag fails at once instead of after every platform has built.
   validate-trusted-ref:
     name: Validate trusted build ref
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      build_number: ${{ steps.version.outputs.build_number }}
     steps:
       - name: Require the protected main branch
         run: |
           if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
             echo "Release builds may only run from refs/heads/main." >&2
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            version.xcconfig
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Read version from version.xcconfig
+        id: version
+        run: |
+          version=$(sed -n 's/^MARKETING_VERSION *= *\([^ ]*\) *$/\1/p' version.xcconfig)
+          build_number=$(sed -n 's/^CURRENT_PROJECT_VERSION *= *\([^ ]*\) *$/\1/p' version.xcconfig)
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "MARKETING_VERSION is not major.minor.patch: $version" >&2; exit 1; }
+          [[ $build_number =~ ^[1-9][0-9]*$ ]] || { echo "CURRENT_PROJECT_VERSION is not a positive integer: $build_number" >&2; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "build_number=$build_number" >> "$GITHUB_OUTPUT"
+
+      - name: Validate release tag
+        if: ${{ inputs.release_tag != '' }}
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if [[ "$RELEASE_TAG" != "$VERSION" ]]; then
+            echo "Release tag $RELEASE_TAG does not match MARKETING_VERSION $VERSION in version.xcconfig." >&2
             exit 1
           fi
 
@@ -743,33 +777,6 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          sparse-checkout: |
-            version.xcconfig
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-
-      - name: Read version from version.xcconfig
-        id: version
-        run: |
-          echo "version=$(sed -n 's/^MARKETING_VERSION *= *\([^ ]*\) *$/\1/p' version.xcconfig)" >> "$GITHUB_OUTPUT"
-          echo "build_number=$(sed -n 's/^CURRENT_PROJECT_VERSION *= *\([^ ]*\) *$/\1/p' version.xcconfig)" >> "$GITHUB_OUTPUT"
-
-      - name: Validate release tag
-        env:
-          RELEASE_TAG: ${{ inputs.release_tag }}
-          VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          if [[ ! "$RELEASE_TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "Release tag must use semantic versioning: $RELEASE_TAG" >&2
-            exit 1
-          fi
-          if [[ "$RELEASE_TAG" != "$VERSION" ]]; then
-            echo "Release tag $RELEASE_TAG does not match MARKETING_VERSION $VERSION in version.xcconfig." >&2
-            exit 1
-          fi
-
       - name: Download Android artifacts
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
@@ -819,8 +826,8 @@ jobs:
       # the installed app's CFBundleVersion (CURRENT_PROJECT_VERSION).
       - name: Generate appcast.xml
         env:
-          VERSION: ${{ steps.version.outputs.version }}
-          BUILD_NUMBER: ${{ steps.version.outputs.build_number }}
+          VERSION: ${{ needs.validate-trusted-ref.outputs.version }}
+          BUILD_NUMBER: ${{ needs.validate-trusted-ref.outputs.build_number }}
         run: |
           SIGNATURE=$(cat artifacts/macos-dmg/macos-ed-signature.txt)
           LENGTH=$(cat artifacts/macos-dmg/macos-dmg-size.txt)
