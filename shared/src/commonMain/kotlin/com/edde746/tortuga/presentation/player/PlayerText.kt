@@ -18,8 +18,12 @@ internal object PlayerText {
     fun delay(seconds: Double): String =
         signed(seconds, threshold = 0.0005, T.player.format.seconds(decimal(abs(seconds), 1, 2)))
 
-    /** "+1:20", "−0:30", "0:00": a scrub preview's distance from where it started. Timecodes count whole seconds. */
-    fun offset(seconds: Double): String = signed(seconds, threshold = 1.0, formatTimecode(abs(seconds)))
+    /**
+     * "+1:20", "−0:30": a scrub preview's distance from where it started, always signed, so it never reads as a second
+     * time beside the preview's ("+0:00" within a second of the start). Timecodes count whole seconds.
+     */
+    fun offset(seconds: Double): String =
+        if (seconds <= -1.0) T.player.format.negative(formatTimecode(-seconds)) else T.player.format.positive(formatTimecode(abs(seconds)))
 
     /** "−49:29": the time left. */
     fun remaining(seconds: Double): String = T.player.remaining(formatTimecode(seconds))

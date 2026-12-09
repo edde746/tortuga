@@ -29,7 +29,8 @@ class PlayerTextTest {
     fun timeLabels() {
         assertEquals("+1:20", PlayerText.offset(80.0))
         assertEquals("−1:02:03", PlayerText.offset(-3723.0))
-        assertEquals("0:00", PlayerText.offset(-0.4))
+        // Within a second of the scrub's start the offset is signed too: a bare "0:00" reads as a second time.
+        assertEquals(listOf("+0:00", "+0:00", "−0:01"), listOf(-0.4, 0.9, -1.0).map(PlayerText::offset))
         assertEquals("−49:29", PlayerText.remaining(2969.0))
         val timeline = PlayerStates.timeline(position = 10.6, duration = 60.2, cacheEnd = 40.6, chapters = emptyList(), scrub = null, motion = null)
         // Position and remaining time always add up to the duration shown.
