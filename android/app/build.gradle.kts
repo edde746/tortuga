@@ -173,8 +173,10 @@ dependencies {
     // The development session and the test report's model (:dev), for the test builds' launch extras (src/debug).
     debugImplementation(project(":dev"))
     "harnessImplementation"(project(":dev"))
-    // Unit tests (src/test): Android TV's Watch Next rules (watchnext/WatchNextRows), on JUnit 4 as AGP runs them.
+    // Unit tests (src/test): Android TV's Watch Next rules (watchnext/WatchNextRows), on JUnit 4 as AGP runs them, and the
+    // download worker's transfers (downloads/android/TransferHost) over Ktor's mock engine.
     testImplementation(kotlin("test-junit"))
+    testImplementation(libs.ktor.client.mock)
 }
 
 // The modules the release build ships, a group:name per line, for which :shared's ThirdPartyNoticesCoverageTest finds a

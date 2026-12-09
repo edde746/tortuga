@@ -5,14 +5,17 @@ import com.edde746.tortuga.downloads.KtorTransport
 import com.edde746.tortuga.downloads.TransferListener
 import com.edde746.tortuga.downloads.TransferRequest
 import com.edde746.tortuga.downloads.TransferResult
+import com.edde746.tortuga.log.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -113,29 +116,39 @@ internal class TransferHost {
 
     /**
      * Under [lock]. Atomic start: a transfer launched into a worker that is just being cancelled still runs up to its
-     * first suspension, so it reports [TransferResult.Stopped] rather than nothing.
+     * first suspension, so it reports [TransferResult.Stopped] rather than nothing. One run of a key at a time, as
+     * [KtorTransport.start] runs them: a start while the key's stopped run still unwinds (a write held up by a slow
+     * volume) waits for that run to end, so two runs never write one `.part` file.
      */
     @OptIn(DelicateCoroutinesApi::class)
     private fun launch(scope: CoroutineScope, transfer: Transfer) {
-        jobs[transfer.key] = scope.launch(start = CoroutineStart.ATOMIC) { run(transfer) }
+        val previous = jobs[transfer.key]
+        jobs[transfer.key] = scope.launch(start = CoroutineStart.ATOMIC) { run(transfer, previous) }
         mutableRunning.value += transfer
     }
 
     /**
      * [KtorTransport.transfer] turns every failure into a result; cancelling it (a stop, the worker ending) is
-     * [TransferResult.Stopped].
+     * [TransferResult.Stopped]. A run that a newer one of its key replaced reports no result, so its late
+     * [TransferResult.Stopped] never ends the new one, and leaves the newer one's job for [stop].
      */
-    private suspend fun run(transfer: Transfer) {
+    private suspend fun run(transfer: Transfer, previous: Job?) {
         val id = transfer.request.id
         val result = try {
+            previous?.join()
             transfer.owner.ktor.transfer(transfer.request, transfer)
         } catch (_: CancellationException) {
             TransferResult.Stopped
         }
-        synchronized(lock) {
-            jobs.remove(transfer.key)
+        val run = currentCoroutineContext().job
+        val current = synchronized(lock) {
             mutableRunning.value -= transfer
+            (jobs[transfer.key] === run).also { if (it) jobs.remove(transfer.key) }
         }
-        transfer.onResult(id, result)
+        if (current) {
+            transfer.onResult(id, result)
+        } else {
+            Log.d("downloads") { "transfer $id: a newer run took its place; its ${result::class.simpleName} goes unreported" }
+        }
     }
 }
