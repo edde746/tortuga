@@ -245,15 +245,15 @@ fun TortugaToggleSurface(
 
 /**
  * The switch at the end of a toggle row ([TortugaToggleSurface]): it shows the state, the row is the control. On a
- * light fill (the focused row: its content colour turns dark) its colours invert, so its track never vanishes into
- * the row.
+ * light fill (the focused row: its content colour turns dark) its track takes an outline in the row's content colour,
+ * so it never vanishes into the row, and an on switch keeps its rest colours (the primary track, its dark thumb at the
+ * end), so it still reads as on.
  */
 @Composable
 fun RowSwitch(checked: Boolean, enabled: Boolean = true) {
     val colors = if (LocalContentColor.current.luminance() < 0.5f) {
         SwitchDefaults.colors(
-            checkedThumbColor = MaterialTheme.colorScheme.primary,
-            checkedTrackColor = TortugaColors.OnPrimary,
+            checkedBorderColor = TortugaColors.OnPrimary,
             uncheckedThumbColor = TortugaColors.OnPrimary,
             uncheckedTrackColor = Color.Transparent,
             uncheckedBorderColor = TortugaColors.OnPrimary,
@@ -266,7 +266,7 @@ fun RowSwitch(checked: Boolean, enabled: Boolean = true) {
 
 /**
  * The tick box at the end of a tick box row ([TortugaToggleSurface] with [Role.Checkbox]): it shows the state, the row
- * is the control. On a light fill (the focused row) its colours invert, as [RowSwitch]'s do.
+ * is the control. On a light fill (the focused row) its colours invert.
  */
 @Composable
 fun RowCheckbox(checked: Boolean) {
