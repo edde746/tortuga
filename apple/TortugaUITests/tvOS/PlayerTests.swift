@@ -625,6 +625,78 @@ final class PlayerTests: TortugaUITestCase {
         requireFocus("player.scrub", "the timeline has focus with the paused video's controls up")
     }
 
+    /// The remote's Play/Pause, wherever focus is, pauses the playing 4:3 clip and plays it again: once per press. The
+    /// press reaches the app both as the focused screen's press and as the command center's play/pause; both taken,
+    /// one press toggled twice and nothing seemed to happen.
+    func testPlayPauseOnTheRemoteTogglesOncePerPress() throws {
+        try launchDev(addon: true, open: ["streams:movie:tortuga-4x3:tortuga-4x3"])
+        requireFocus("streams.row.0", timeout: 60, "the 4:3 clip has focus once the Streams screen lists it")
+        press(.select)
+        require("player.video", "Select on the 4:3 clip opens the player")
+        requirePlayback(2, timeout: 90)
+        XCUIRemote.shared.press(.playPause)
+        requireNowPlaying("state=paused", "Play/Pause pauses the playing clip")
+        if !holds(for: 2, { nowPlayingHolds("state=paused") }) { fail("one Play/Pause pauses the clip and plays it again") }
+        shot("paused by play/pause")
+        XCUIRemote.shared.press(.playPause)
+        requireNowPlaying("state=playing", "Play/Pause plays the paused clip again")
+        if !holds(for: 2, { nowPlayingHolds("state=playing") }) { fail("one Play/Pause plays the clip and pauses it again") }
+    }
+
+    /// The remux's audio menu (three tracks, the delay after a divider) is a card as tall as its rows: the card's
+    /// height past the rows' is its title's and its padding's alone, not a 600 pt list mostly empty.
+    func testTheAudioMenuIsAsTallAsItsRows() throws {
+        try launchDev(addon: true, open: ["streams:movie:tt0111161:tt0111161"])
+        requireFocus("streams.row.0", timeout: 60, "the remux stream has focus once the Streams screen lists them")
+        press(.select)
+        require("player.video", "Select on the remux stream opens the player")
+        requirePlayback(1, timeout: 90)
+        putAwaySkipButton()
+        pauseWithSelect()
+        walkControls(to: "player.audio", "the remote reaches the audio button")
+        press(.select)
+        let menu = require("player.menu", timeout: 5, "Select on the audio button opens its menu")
+        let first = require("player.menu.item.0", timeout: 5, "the audio menu lists the tracks")
+        let last = require("player.menu.delay", timeout: 5, "the audio menu ends with its delay")
+        screenSettles()
+        shot("audio menu")
+        let rows = last.frame.maxY - first.frame.minY
+        let extra = menu.frame.height - rows
+        if extra > 140 {
+            fail("the audio menu's card is \(Int(menu.frame.height)) pt tall around \(Int(rows)) pt of rows: \(Int(extra)) pt past them")
+        }
+    }
+
+    /// The subtitle delay's Reset, picked, disables itself (the delay back at zero): focus moves on to a control of the
+    /// card, never to nothing, and the remote still moves it.
+    func testResetOfTheSubtitleDelayLeavesFocusInTheCard() throws {
+        try launchDev(addon: true, open: ["streams:movie:tt0111161:tt0111161"])
+        requireFocus("streams.row.0", timeout: 60, "the remux stream has focus once the Streams screen lists them")
+        press(.select)
+        require("player.video", "Select on the remux stream opens the player")
+        requirePlayback(1, timeout: 90)
+        putAwaySkipButton()
+        pauseWithSelect()
+        walkControls(to: "player.subtitles", "the remote reaches the subtitle button")
+        press(.select)
+        require("player.menu", timeout: 5, "Select on the subtitle button opens its menu")
+        walkFocus(to: "player.menu.delay", limit: 12, "the remote reaches the subtitle delay")
+        press(.select)
+        requireFocus("player.delay.decrease", "the delay opens with focus on −")
+        press(.select)
+        moveFocus(to: "player.delay.reset", with: .down, limit: 2, "Down reaches Reset")
+        press(.select)
+        if !waitUntil(5, { !element("player.delay.reset").isEnabled }) { fail("Reset doesn't put the delay back at zero") }
+        if !waitUntil(3, { (focusedId ?? "").hasPrefix("player.delay.") }) {
+            shot("after reset")
+            fail("after Reset focus is on \(focusedId ?? "nothing"), not on the delay's controls")
+        }
+        press(.up)
+        if !waitUntil(3, { (focusedId ?? "").hasPrefix("player.delay.") }) {
+            fail("Up after Reset leaves focus on \(focusedId ?? "nothing"), not on the delay's − or +")
+        }
+    }
+
     /// The Options tab's sleep timer at 5 minutes on the paused 4:3 clip, which the dev session's fast timers
     /// (`player.fastTimers`) make 30 s: the option counts it down, and once it runs out "Still watching?" comes up as a
     /// card in up next's place with focus on Continue, counting down to a pause; Continue puts it away and starts the 5
@@ -970,6 +1042,12 @@ final class PlayerTests: TortugaUITestCase {
         if !waitUntil(10, { probe.exists && (probe.value as? String)?.contains(text) == true }) {
             fail("\(what): Now Playing holds '\(probe.value as? String ?? "nothing")', not '\(text)'")
         }
+    }
+
+    /// The debug Now Playing probe holds `text` now.
+    private func nowPlayingHolds(_ text: String) -> Bool {
+        let probe = element("player.nowPlaying")
+        return probe.exists && (probe.value as? String)?.contains(text) == true
     }
 
     /// Waits for the debug keep-awake probe (the app's idle timer as the playback read it back) to read `disabled`, and

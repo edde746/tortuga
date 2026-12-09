@@ -26,6 +26,8 @@ struct PlayerTVPanel: View {
 
     /// AVKit's menus are 450 pt across; the options' rows hold a symbol, a label and a value, so a little wider.
     static let menuWidth: CGFloat = 520
+    /// The card's rows' height, as they last measured (`rows`).
+    @State private var rowsHeight: CGFloat?
 
     var body: some View {
         if tab == .info {
@@ -48,7 +50,8 @@ struct PlayerTVPanel: View {
                     .accessibilityIdentifier("player.info.panel")
             }
         } else {
-            VStack(alignment: .leading, spacing: 8) {
+            // The first row's focus lift keeps clear of the title.
+            VStack(alignment: .leading, spacing: 16) {
                 Text(state.menu.map { state.menuTitle(menu: $0) } ?? "")
                     .font(.callout.weight(.semibold))
                     .foregroundStyle(Palette.onVideoSecondary)
@@ -73,83 +76,73 @@ struct PlayerTVPanel: View {
         case .audioDelay:
             DelayControl(delay: state.audioDelay, store: store, focus: focus)
         case .options:
-            ScrollView {
-                VStack(alignment: .leading, spacing: 4) {
-                    PanelRow(label: T.shared.player.info.title, detail: nil, symbol: "info.circle", selected: false) {
-                        // The info shows before the options go, so the panel never closes on the way; focus stays on
-                        // the panel, on its Info tab.
-                        if !state.infoVisible { store.dispatch(command: PlayerCommandToggleInfo.shared) }
-                        store.dispatch(command: PlayerCommandCloseMenu.shared)
-                        focus.wrappedValue = .infoPanelTab
-                    }
-                    .focused(focus, equals: .optionInfo)
-                    .accessibilityIdentifier("player.more.info")
-                    Divider().padding(.vertical, 8)
-                    ForEach(Array(state.options.enumerated()), id: \.offset) { _, option in
-                        PanelRow(
-                            label: option.label,
-                            detail: nil,
-                            value: option.value,
-                            symbol: option.id.systemImage,
-                            chevron: option.page != nil,
-                            selected: false
-                        ) {
-                            if let page = option.page {
-                                store.dispatch(command: PlayerCommandOpenMenu(menu: page))
-                            } else if let toggle = option.toggle {
-                                store.dispatch(command: toggle)
-                            }
-                        }
-                        .focused(focus, equals: .option(option.id))
-                        .accessibilityIdentifier(option.id.identifier)
-                    }
+            rows {
+                PanelRow(label: T.shared.player.info.title, detail: nil, symbol: "info.circle", selected: false) {
+                    // The info shows before the options go, so the panel never closes on the way; focus stays on
+                    // the panel, on its Info tab.
+                    if !state.infoVisible { store.dispatch(command: PlayerCommandToggleInfo.shared) }
+                    store.dispatch(command: PlayerCommandCloseMenu.shared)
+                    focus.wrappedValue = .infoPanelTab
                 }
-                // Rows in from the card's edges, as AVKit's menus have them.
-                .padding(.horizontal, 12)
+                .focused(focus, equals: .optionInfo)
+                .accessibilityIdentifier("player.more.info")
+                Divider().padding(.vertical, 8)
+                ForEach(Array(state.options.enumerated()), id: \.offset) { _, option in
+                    PanelRow(
+                        label: option.label,
+                        detail: nil,
+                        value: option.value,
+                        symbol: option.id.systemImage,
+                        chevron: option.page != nil,
+                        selected: false
+                    ) {
+                        if let page = option.page {
+                            store.dispatch(command: PlayerCommandOpenMenu(menu: page))
+                        } else if let toggle = option.toggle {
+                            store.dispatch(command: toggle)
+                        }
+                    }
+                    .focused(focus, equals: .option(option.id))
+                    .accessibilityIdentifier(option.id.identifier)
+                }
             }
-            .frame(maxHeight: 600)
         case .watchTogether:
             if let watch = state.watch {
                 PlayerTVWatchPanel(watch: watch, store: store, focus: focus)
             }
         case .some(let menu):
             let content = PlayerMenuContent(menu, state: state, store: store)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(Array(content.entries.enumerated()), id: \.offset) { index, entry in
-                        PanelRow(
-                            label: entry.label,
-                            detail: entry.detail,
-                            value: entry.value,
-                            selected: entry.selected,
-                            second: entry.second,
-                            hold: entry.hold,
-                            action: entry.perform
-                        )
-                        .focused(focus, equals: .menuItem(index))
-                        .accessibilityIdentifier("player.menu.item.\(index)")
-                    }
-                    if content.more != nil || content.delay != nil {
-                        Divider().padding(.vertical, 8)
-                    }
-                    if let more = content.more {
-                        PanelRow(label: T.shared.player.menu.moreSubtitles, detail: nil, value: more, symbol: "plus.bubble", selected: false) {
-                            store.dispatch(command: PlayerCommandOpenMenu(menu: .moreSubtitles))
-                        }
-                        .focused(focus, equals: .moreSubtitles)
-                        .accessibilityIdentifier("player.menu.more")
-                    }
-                    if let delay = content.delay {
-                        PanelRow(label: delay.title, detail: nil, value: delay.label, symbol: "timer", selected: false) {
-                            store.dispatch(command: PlayerCommandOpenMenu(menu: delay.menu))
-                        }
-                        .accessibilityIdentifier("player.menu.delay")
-                    }
+            rows {
+                ForEach(Array(content.entries.enumerated()), id: \.offset) { index, entry in
+                    PanelRow(
+                        label: entry.label,
+                        detail: entry.detail,
+                        value: entry.value,
+                        selected: entry.selected,
+                        second: entry.second,
+                        hold: entry.hold,
+                        action: entry.perform
+                    )
+                    .focused(focus, equals: .menuItem(index))
+                    .accessibilityIdentifier("player.menu.item.\(index)")
                 }
-                // Rows in from the card's edges, as AVKit's menus have them.
-                .padding(.horizontal, 12)
+                if content.more != nil || content.delay != nil {
+                    Divider().padding(.vertical, 8)
+                }
+                if let more = content.more {
+                    PanelRow(label: T.shared.player.menu.moreSubtitles, detail: nil, value: more, symbol: "plus.bubble", selected: false) {
+                        store.dispatch(command: PlayerCommandOpenMenu(menu: .moreSubtitles))
+                    }
+                    .focused(focus, equals: .moreSubtitles)
+                    .accessibilityIdentifier("player.menu.more")
+                }
+                if let delay = content.delay {
+                    PanelRow(label: delay.title, detail: nil, value: delay.label, symbol: "timer", selected: false) {
+                        store.dispatch(command: PlayerCommandOpenMenu(menu: delay.menu))
+                    }
+                    .accessibilityIdentifier("player.menu.delay")
+                }
             }
-            .frame(maxHeight: 600)
             // Each page's rows are its own: a page opens scrolled to its top, and focus set on its row lands on a new
             // row (a row kept from the page before, relabelled, looked focused while no element reported focus).
             .id(menu)
@@ -157,6 +150,21 @@ struct PlayerTVPanel: View {
             // The playback info: the info panel (`body`).
             EmptyView()
         }
+    }
+
+    /// The most a card's rows take before they scroll.
+    private static let maxRowsHeight: CGFloat = 600
+
+    /// A card's rows, in from its edges as AVKit's menus have them: the card as tall as its rows (`rowsHeight`), scrolling
+    /// only past `maxRowsHeight`. A scroll view takes all the height it is offered: an audio menu of three tracks stood
+    /// 600 pt tall, mostly empty.
+    private func rows<Rows: View>(@ViewBuilder _ rows: () -> Rows) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 4) { rows() }
+                .padding(.horizontal, 12)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rowsHeight = $0 }
+        }
+        .frame(height: min(rowsHeight ?? Self.maxRowsHeight, Self.maxRowsHeight))
     }
 }
 
@@ -188,7 +196,8 @@ struct PanelTabStyle: ButtonStyle {
 }
 
 /// A row of the panel: a check on the current choice (the "2" badge on the second subtitle's), the label and its detail
-/// line; or a row's own `symbol` with a value, and a chevron for a row that opens more. Under focus it turns white with
+/// line; or a row's own `symbol` with a value, and a chevron for a row that opens more. A value too long to sit beside
+/// the label goes under it, so neither is cut short. Under focus it turns white with
 /// black text, as the system player's rows do; a click shrinks it a little (`tvPressed`). A row with a `hold` runs it on
 /// a held Select (`PanelRowStyle`), the click that ends the press doing nothing, and offers it to VoiceOver by its name.
 struct PanelRow: View {
@@ -214,15 +223,14 @@ struct PanelRow: View {
                     .font(.body.weight(.semibold))
                     .opacity(selected || second || symbol != nil ? 1 : 0)
                     .frame(width: 36)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(label).font(.body).lineLimit(1)
-                    if let detail {
-                        Text(detail).font(.caption).opacity(0.7).lineLimit(1)
+                // Label and value on one line where both fit whole; else the value under the label.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 16) {
+                        texts(value: nil)
+                        Spacer(minLength: 16)
+                        if let value { valueText(value) }
                     }
-                }
-                Spacer(minLength: 16)
-                if let value {
-                    Text(value).font(.body.monospacedDigit()).opacity(0.7)
+                    texts(value: value).frame(maxWidth: .infinity, alignment: .leading)
                 }
                 if value != nil, chevron {
                     Image(systemName: "chevron.forward").font(.body.weight(.semibold)).opacity(0.7)
@@ -239,6 +247,21 @@ struct PanelRow: View {
         .accessibilityActions {
             if let hold, let name = hold.name { Button(name, action: hold.perform) }
         }
+    }
+
+    /// The label over `value` (where it doesn't fit beside it) and the detail.
+    private func texts(value: String?) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label).font(.body).lineLimit(1)
+            if let value { valueText(value) }
+            if let detail {
+                Text(detail).font(.caption).opacity(0.7).lineLimit(1)
+            }
+        }
+    }
+
+    private func valueText(_ value: String) -> some View {
+        Text(value).font(.body.monospacedDigit()).opacity(0.7).lineLimit(1)
     }
 
     /// The value, the badge's name and the detail. Both value and detail: the Make host row's value is the action, its
@@ -290,7 +313,8 @@ struct PanelRowStyle: ButtonStyle {
 }
 
 /// A delay: − value + (disabled at the ends of the range; VoiceOver names them by the way they move the delay,
-/// "Subtitle delay: earlier") and Reset, disabled at zero, under the card's title, the delay's name.
+/// "Subtitle delay: earlier") and Reset, disabled at zero, under the card's title, the delay's name. Each line is a focus
+/// section across the card: Down from − or + reaches Reset, which lies between them, and Up from Reset comes back.
 private struct DelayControl: View {
     let delay: DelayState
     let store: PlayerStore
@@ -312,10 +336,14 @@ private struct DelayControl: View {
                 }
                 .disabled(!delay.canIncrease)
             }
+            .frame(maxWidth: .infinity)
+            .focusSection()
             Button(T.shared.player.menu.reset) { store.dispatch(command: delay.reset) }
                 .playerActionStyle()
                 .disabled(!delay.canReset)
                 .accessibilityIdentifier("player.delay.reset")
+                .frame(maxWidth: .infinity)
+                .focusSection()
         }
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity)
