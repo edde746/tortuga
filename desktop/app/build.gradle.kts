@@ -11,6 +11,7 @@
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
+import org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
@@ -232,6 +233,13 @@ compose.desktop.application {
 }
 
 tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(packagedResources) }
+
+// Compose's packaging tasks (createDistributable and the rest) copy prepareAppResources' folder into the image but mark
+// it @Internal, so a changed resource (libmpv, a licence text) left the image up to date with the old one. The folder's
+// contents are their input here.
+tasks.withType<AbstractJPackageTask>().configureEach {
+    inputs.files(tasks.named("prepareAppResources")).withPropertyName("appResources").withPathSensitivity(PathSensitivity.RELATIVE)
+}
 
 // About's version (Main.kt reads it from the jar's manifest), and the BuildFlavor's name from -Ptortuga.flavor
 // (settings.gradle.kts; Bootstrap.kt reads it): the release workflow builds the MSIX as store, the Flatpaks as
