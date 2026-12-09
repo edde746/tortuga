@@ -58,6 +58,8 @@ import XCTest
 /// (`testDelayPopoverReadsOverABrightPartOfTheVideo`).
 /// On the paused remux the scrub's preview, held at the timeline's middle, reads whole above the timeline's capsule and
 /// clear of the transport (`testScrubPreviewShowsAboveTheTimelineAndTheTransport`).
+/// On an iPhone in landscape the timeline steps aside while the options menu runs down over it
+/// (`testTimelineStepsAsideUnderAMenuOnAPhoneInLandscape`).
 /// Last (XCTest runs a class's tests in name order), the Playback menu's items are enabled while the player is up, its
 /// play/pause pausing on a typed Space, a hardware keyboard's Space pauses and K plays again, and K on a
 /// Russian layout (typing "л") pauses as the key in its place on a US keyboard: once a hardware key has been typed the
@@ -1585,6 +1587,36 @@ extension PlayerTests {
             showControls(video)
             requireScrubPreview(above: ready("player.scrub").frame.minY, clearOf: Self.transport, name)
         }
+    }
+
+    /// On an iPhone in landscape the system's menus run down from the top bar as far as the screen goes, over the
+    /// timeline: its capsule steps aside while one is open. With the options menu open over the paused remux, at least a
+    /// tenth of the timeline's leading part, clear of the menu at the trailing side, changes from before the menu opened
+    /// (its bar and its glass gone, 18 %; drawn on under the menu, nothing changes); with the menu closed the timeline is
+    /// back. Shot with the menu open.
+    func testTimelineStepsAsideUnderAMenuOnAPhoneInLandscape() throws {
+        guard !isPad else { throw XCTSkip("an iPad's menus end above the timeline") }
+        try launchDev(addon: true, open: ["streams:movie:tt0111161:tt0111161"])
+        ready(require("streams.row.0", timeout: 60, "the Streams screen lists the test addon's streams")).tap()
+        let video = require("player.video", "a tap on the remux stream opens the player")
+        requirePlayback(1, timeout: 90)
+        pauseWithTheControls(video, "play/pause doesn't pause the remux")
+        showControls(video)
+        let scrub = ready("player.scrub").frame
+        let leading = CGRect(x: scrub.minX, y: scrub.minY, width: scrub.width * 0.3, height: scrub.height)
+        screenSettles(XCUIScreen.main)
+        guard let closed = ScreenPixels() else { return fail("no screenshot of the timeline before the menu") }
+        ready("player.more").tap()
+        let entry = menuEntry("Aspect ratio", "the options menu opens in landscape")
+        screenSettles(XCUIScreen.main)
+        guard let open = ScreenPixels() else { return fail("no screenshot of the timeline under the menu") }
+        screenShot("options menu over the timeline")
+        let changed = open.changedShare(in: leading, from: closed)
+        keep("the timeline's leading part \(leading): \(Int(changed * 100)) % of it changed with the menu open", "timeline under the menu")
+        if changed < 0.1 { fail("with the options menu open \(Int(changed * 100)) % of the timeline's leading part changed: the timeline still shows under the menu") }
+        video.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.5)).tap()
+        if !waitUntil(5, { menuClosed(entry) }) { fail("a tap beside the options menu didn't close it") }
+        if !waitUntil(5, { element("player.scrub").isHittable }) { fail("the timeline isn't back once the options menu closed") }
     }
 
     /// The orientations the player shows a wide video in, by name and as the device is held: an iPad's portrait and

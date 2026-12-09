@@ -24,6 +24,14 @@ struct TouchControls: View {
     /// The centre transport's frame in global coordinates, as it lays out; nil once it is gone.
     let onTransport: (CGRect?) -> Void
 
+    @Environment(\.verticalSizeClass) private var heightClass
+
+    /// An iPhone on its side: the system's menus (options, speed, the tracks) run down from the top bar as far as the
+    /// screen goes, over the timeline's capsule, which steps aside while one is open.
+    private var menuOverTimeline: Bool {
+        heightClass == .compact && state.menu?.isNativeMenu == true
+    }
+
     var body: some View {
         let store = playback.store
         if state.controlsVisible || pictureInPicture {
@@ -84,6 +92,8 @@ struct TouchControls: View {
                                         .frame(minHeight: 44)
                                         .playerGlass(in: Capsule())
                                         .scrubBubbleGlass()
+                                        .opacity(menuOverTimeline ? 0 : 1)
+                                        .animation(.easeOut(duration: 0.2), value: menuOverTimeline)
                                 }
                             }
                             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { onTimelineTop($0) }
