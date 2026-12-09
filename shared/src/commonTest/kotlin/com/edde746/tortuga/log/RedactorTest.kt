@@ -25,6 +25,30 @@ class RedactorTest {
         assertEquals("magnet:…", Redactor.redact("magnet:?xt=example"))
     }
 
+    /** Paths as the app and mpv log them (downloads, quoted file names, database and cache paths). */
+    @Test
+    fun homeDirectoriesLoseTheAccountName() {
+        val named = listOf(
+            "Deleted subtitles: /Users/jane/Movies/Tortuga/subs" to "Deleted subtitles: ~/Movies/Tortuga/subs",
+            "Opening failed: '/Users/jane.doe/Downloads/a.mkv'" to "Opening failed: '~/Downloads/a.mkv'",
+            "db at /home/jane/.local/share/tortuga/tortuga.db" to "db at ~/.local/share/tortuga/tortuga.db",
+            "db at /var/home/jane/.local/share/tortuga/tortuga.db" to "db at ~/.local/share/tortuga/tortuga.db",
+            "{\"path\":\"/home/jane\"}" to "{\"path\":\"~\"}",
+            """reading C:\Users\Jane Doe\AppData\Roaming\Tortuga\tortuga.db""" to """reading ~\AppData\Roaming\Tortuga\tortuga.db""",
+            "open c:/users/jane doe/Videos/a.mkv" to "open ~/Videos/a.mkv",
+            """{"dir":"D:\\Users\\Jane\\Videos"}""" to """{"dir":"~\\Videos"}""",
+            """loadfile C\:/Users/Jane/Videos/a.mkv""" to "loadfile ~/Videos/a.mkv",
+        )
+        for ((line, redacted) in named) assertEquals(redacted, Redactor.redact(line))
+
+        val notHomes = listOf(
+            "GET /api/v2/home/users/switch",
+            "/Users/Shared/Tortuga/cache",
+            "/storage/emulated/0/Movies/Tortuga/a.mkv",
+        )
+        for (line in notHomes) assertEquals(line, Redactor.redact(line))
+    }
+
     /** mpv's and FFmpeg's log lines as the engines get them (mpv `stream.c`, `loadfile.c`; FFmpeg `hls.c`, `http.c`). */
     @Test
     fun mpvLogLinesKeepNoKey() {
