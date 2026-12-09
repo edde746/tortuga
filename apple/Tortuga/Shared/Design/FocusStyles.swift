@@ -87,9 +87,32 @@ extension View {
 extension View {
     /// The app's own tvOS button styles' answer to a click, as the system's buttons give one: while Select is down on
     /// the focused control it shrinks to 96 % of the size its focus look gives it, and comes back as Select is let go.
+    /// A hold that opens the control's context menu leaves the style's press set after the menu has closed (tvOS 26.5),
+    /// so a press held past `menuHold` counts as the menu's long press and the control comes back at once.
     func tvPressed(_ pressed: Bool) -> some View {
-        scaleEffect(pressed ? 0.96 : 1)
-            .animation(.easeOut(duration: 0.1), value: pressed)
+        modifier(TvPressed(pressed: pressed))
+    }
+}
+
+private struct TvPressed: ViewModifier {
+    let pressed: Bool
+
+    /// Under the system's long press that opens a context menu.
+    private static let menuHold: Duration = .milliseconds(400)
+
+    @State private var held = false
+
+    func body(content: Content) -> some View {
+        let shrunk = pressed && !held
+        content
+            .scaleEffect(shrunk ? 0.96 : 1)
+            .animation(.easeOut(duration: 0.1), value: shrunk)
+            .task(id: pressed) {
+                held = false
+                guard pressed else { return }
+                do { try await Task.sleep(for: Self.menuHold) } catch { return }
+                held = true
+            }
     }
 }
 #endif
