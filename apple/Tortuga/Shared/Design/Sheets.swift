@@ -251,8 +251,9 @@ enum SheetSize {
 extension View {
     /// The sheet at `size` (`SheetSize`), its content told it is in a sheet (`isInSheet`); on iOS for the presenting
     /// window's form factor and without the vertical bar (`verticalBarDisabled`), resizable ones in a compact window
-    /// with the grabber (`sheetHasGrabber`); on Apple TV, whose forms cover the screen or show in a `TrailingPanel`, the
-    /// view as it is.
+    /// with the grabber (`sheetHasGrabber`) but in a short one (an iPhone turned), where the sheet covers the screen and
+    /// the grabber has nothing to pull: there it has Close; on Apple TV, whose forms cover the screen or show in a
+    /// `TrailingPanel`, the view as it is.
     func sheetFrame(_ size: SheetSize) -> some View {
         #if os(macOS)
         let sizes = size.frame
@@ -278,10 +279,11 @@ private struct PhoneSheetFrame: ViewModifier {
     let size: SheetSize
 
     @Environment(\.formFactor) private var formFactor
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     func body(content: Content) -> some View {
         let detents = size.detents(compact: formFactor == .compact)
-        let grabber = formFactor == .compact && detents.count > 1
+        let grabber = formFactor == .compact && verticalSizeClass != .compact && detents.count > 1
         content
             .verticalBarDisabled()
             .presentationDetents(detents)

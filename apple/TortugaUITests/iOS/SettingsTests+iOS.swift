@@ -6,8 +6,23 @@ import XCTest
 /// pattern editor (auto-play off at the start; an invalid pattern flagged while typed and on its row, Cancel keeping
 /// it, Clear removing it), the profile editor's Kids profile section on a new profile (blocked, ready, on with the
 /// highest rating, unrated titles, the starter catalogs and no titles yet; Little, unrated and no catalog picked) at the
-/// default text size and the largest, and a launch that can't start saying so in the interface language.
+/// default text size and the largest, and a launch that can't start saying so in the interface language. On an iPhone
+/// turned, a resizable sheet (Playback's Player page) covers the screen with nothing for a grabber to pull: it has Close.
 extension SettingsTests {
+    func testTurnedPhoneSheetHasClose() throws {
+        try XCTSkipIf(isPad, "iPad's sheets have Close in every orientation")
+        try launchDev()
+        addTeardownBlock { XCUIDevice.shared.orientation = .portrait }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        openPlayerPage("turned, Settings → Playback → Player")
+        let close = element("settings.player.close")
+        let shown = close.exists(within: 5)
+        shot("player page, turned")
+        if !shown { return fail("the Player page on an iPhone turned has no Close: a grabber alone, with nothing to pull") }
+        activate(close)
+        requireGone("settings.player.option.tortuga", "Close closes the Player page")
+    }
+
     func testTabBarHasFiveTabsAndAddonsOpensFromSettings() throws {
         try launchDev()
         if !waitUntil(20, { !tabIds().isEmpty }) { fail("the tab bar shows no tabs") }
