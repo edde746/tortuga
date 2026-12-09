@@ -355,9 +355,29 @@ internal class AndroidPlatform(context: Context) : TortugaPlatform {
     }
 }
 
-/** Android TV and Fire TV: the television UI mode. */
-internal fun isTelevision(context: Context): Boolean =
-    context.getSystemService(UiModeManager::class.java)?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
+/**
+ * Android TV and Fire TV: the television UI mode, or a TV's system feature where a box or projector runs in the normal
+ * UI mode ([isTelevision] of its features).
+ */
+internal fun isTelevision(context: Context): Boolean {
+    val packages = context.packageManager
+    return isTelevision(
+        televisionUiMode = context.getSystemService(UiModeManager::class.java)?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION,
+        features = (TV_FEATURES + PackageManager.FEATURE_AUTOMOTIVE).filterTo(mutableSetOf(), packages::hasSystemFeature),
+    )
+}
+
+/**
+ * A TV: the television UI mode, or one of [TV_FEATURES] among the system's [features]; never a car
+ * ([PackageManager.FEATURE_AUTOMOTIVE]), whose image can carry a stray leanback flag. A missing touchscreen alone says
+ * nothing: desktops and other remote-less hardware have none either.
+ */
+internal fun isTelevision(televisionUiMode: Boolean, features: Set<String>): Boolean =
+    PackageManager.FEATURE_AUTOMOTIVE !in features && (televisionUiMode || TV_FEATURES.any { it in features })
+
+/** The system features only a TV declares: Android TV's leanback, the television type, Amazon's Fire TV. */
+@Suppress("DEPRECATION")
+private val TV_FEATURES = listOf(PackageManager.FEATURE_LEANBACK, PackageManager.FEATURE_TELEVISION, "amazon.hardware.fire_tv")
 
 /** A browser is installed (TVs often have none): an app other than Android TV's framework stubs ([isTvStub]) opens [BROWSER_PROBE]. */
 internal fun hasBrowser(context: Context): Boolean =
