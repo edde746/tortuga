@@ -24,6 +24,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Shape
@@ -71,7 +72,9 @@ class OrderedRowActions(
  * follows it, then ⋮ at the row's end opens the menu, as do a right click and the Menu key. A long press opens nothing,
  * as on iPhone and iPad. Delete runs Remove. With [controlsBelow] (a row too narrow for its text beside its controls)
  * [content] takes the row's whole width, and the controls are a line of their own under it: [controlsBelow]'s own
- * content at its start (the drag handle), [control] and ⋮ at its end.
+ * content at its start (the drag handle), [control] and ⋮ at its end. The control and ⋮ lie inside the row, where an
+ * arrow key's search from the row never looks: Right from the row goes to the first of them, Left from it back to the
+ * row (the other way round right to left).
  *
  * TV (a D-pad, no pointer): [control] and round ↑ and ↓ buttons follow the row beside it, in that order, so Right
  * from the row reaches them one by one ([MovableRow]); Select (where [onClick] is null), the Menu key or a held
@@ -115,11 +118,17 @@ fun OrderedRow(
         }
     }
     val more = !tv && entries.isNotEmpty()
+    val row = remember { FocusRequester() }
+    // The first stop at the row's end off TV: its control, else ⋮.
+    val trailing = remember { FocusRequester() }
+    val linked = !tv && (control != null || more)
+    val back = Modifier.focusRequester(trailing).focusProperties { start = row }
     val surface = @Composable { placement: Modifier ->
         TortugaSurface(
             onClick = onClick ?: { if (entries.isNotEmpty()) menu = true },
             modifier = placement
                 .fillMaxWidth()
+                .then(if (linked) Modifier.focusRequester(row).focusProperties { end = trailing } else Modifier)
                 .then(surfaceModifier)
                 .semantics { customActions = accessibility }
                 .menuGestures { if (entries.isNotEmpty()) menu = true }
@@ -134,7 +143,13 @@ fun OrderedRow(
         ) {
             val padding = Modifier.padding(start = horizontalPadding, end = if (more) 4.dp else horizontalPadding, top = verticalPadding)
             val moreButton = @Composable {
-                TortugaIconButton(TortugaIcons.MoreVert, moreLabel, { menu = true }, Modifier.layoutProbe("$probe.more"), style = IconButtonStyle.PLAIN)
+                TortugaIconButton(
+                    TortugaIcons.MoreVert,
+                    moreLabel,
+                    { menu = true },
+                    Modifier.layoutProbe("$probe.more").then(if (control == null) back else Modifier),
+                    style = IconButtonStyle.PLAIN,
+                )
             }
             if (controlsBelow != null && !tv) {
                 Column(padding) {
@@ -150,14 +165,14 @@ fun OrderedRow(
                     ) {
                         controlsBelow()
                         Spacer(Modifier.weight(1f))
-                        control?.invoke()
+                        control?.let { Box(back) { it() } }
                         if (more) moreButton()
                     }
                 }
             } else {
                 Row(padding.padding(bottom = verticalPadding), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     content()
-                    if (!tv) control?.invoke()
+                    if (!tv) control?.let { Box(back) { it() } }
                     if (more) moreButton()
                 }
             }
