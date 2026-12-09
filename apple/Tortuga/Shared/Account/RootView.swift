@@ -8,7 +8,10 @@ struct RootView: View {
 
     var body: some View {
         let screen = onEnum(of: root.screen.state)
-        let shell = if case .main = screen { true } else { false }
+        let barless = switch screen {
+        case .signIn, .profiles: true
+        case .starting, .main: false
+        }
         Group {
             switch screen {
             case .starting:
@@ -23,15 +26,16 @@ struct RootView: View {
                     .id(ObjectIdentifier(app))
             }
         }
-        // Before the shell the vertical bar would hold the status bar alone.
-        .verticalBarDisabled(!shell)
+        // On sign-in and the profiles the vertical bar would hold the status bar alone; the splash keeps it as the launch
+        // screen does, the status bar in its column (`verticalBarDisabled`).
+        .verticalBarDisabled(barless)
         .task { await root.screen.observe() }
         .task { await root.gateState.observe() }
     }
 }
 
-/// The splash, while the app starts: the loader in the middle of the screen, whatever its safe areas (the status bar at
-/// the top of the iPhone Duo, whose vertical bar is off before the shell, put it 53 pt low) and, under it, the step the
+/// The splash, while the app starts: the loader in the middle of the screen, whatever its safe areas (the vertical bar's
+/// column at a side of the iPhone Duo's screens) and, under it, the step the
 /// start is on (`StartupUiState.status`: none until the start has taken half a second). The loader stays where it is
 /// when the line comes. `startup` is nil before the launch has read its options, and for a `--dev` session.
 struct StartingView: View {

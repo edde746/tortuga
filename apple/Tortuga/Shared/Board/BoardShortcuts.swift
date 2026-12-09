@@ -41,6 +41,7 @@ struct BoardShortcuts: View {
         }
         .scrollIndicators(.hidden)
         .scrollClipDisabled()
+        .clearOfVerticalBar()
         .shelfFocusSection()
         #if os(tvOS)
         .defaultFocus(focus, shortcuts.first.map(Self.focusKey), priority: .userInitiated)

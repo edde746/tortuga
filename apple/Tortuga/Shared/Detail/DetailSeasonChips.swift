@@ -105,6 +105,7 @@ struct DetailSeasonChips: View {
             }
             .scrollIndicators(.hidden)
             .scrollClipDisabled()
+            .clearOfVerticalBar()
             .onAppear { proxy.scrollTo(selected) }
         }
         .shelfFocusSection()

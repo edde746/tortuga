@@ -17,8 +17,10 @@ extension View {
     /// Duo's screens and adds the column's width to that side's safe area alone: under a sheet's navigation bar too, and
     /// in a cover that hides the status bar, which left their content off-centre beside an empty strip. Without the bar
     /// the sides' safe areas are the same and the status bar runs along the top, as on an iPhone. For the player's
-    /// cover, sheets (`sheetFrame`) and the screens before the app's shell (the splash, sign-in, the profiles), whose
-    /// column holds the status bar alone.
+    /// cover, sheets (`sheetFrame`) and the screens before the app's shell where the user acts (sign-in, the profiles),
+    /// whose column would hold the status bar alone. The splash keeps the bar, its column holding the status bar as the
+    /// launch screen's does, so the status bar stays in the column from the launch on rather than move to a row along
+    /// the top and back as the shell comes.
     @ViewBuilder
     func verticalBarDisabled(_ disabled: Bool = true) -> some View {
         #if os(iOS)
@@ -34,7 +36,9 @@ extension View {
     }
 
     /// Sets `verticalBarEdge` for everything below from the window's traits (`UITraitCollection.verticalBarEdge`: set
-    /// where the system places the bar, whether or not a presentation turns it off), kept as they change (a fold).
+    /// where the system places the bar), kept as they change (a fold). The window's own, which a presentation turning the
+    /// bar off leaves alone: under sign-in or the profiles, which turn it off at the window's root, a view's trait stays
+    /// unset for a few frames after the shell's first, which laid the shell out without the bar and then again with it.
     @ViewBuilder
     func verticalBarEnvironment() -> some View {
         #if os(iOS)
@@ -46,6 +50,44 @@ extension View {
         #else
         self
         #endif
+    }
+
+    /// A view that scrolls sideways (a shelf, Home's shortcuts, a folder's tabs, Detail's season chips, the guide's
+    /// chips) ends at the safe area beside iOS 27.1's vertical bar (`verticalBarEdge`) and draws nothing past it there:
+    /// a scroll view reaches into the safe area along the axis it scrolls, so its content ran on under the bar's column,
+    /// its clock and its buttons. At its other sides it draws as before, past its bounds where it doesn't clip its content
+    /// (`scrollClipDisabled`: a card's lift and focus ring). Without the bar the view as it is.
+    func clearOfVerticalBar() -> some View {
+        modifier(ClearOfVerticalBar())
+    }
+}
+
+/// `clearOfVerticalBar`: the view's frame ends that side's safe area short of the bar's edge (the view inset by the safe
+/// area there and laid out over it, so none of it is left inside the view to reach into), its drawing cut there; `room`
+/// past its other sides for what it draws outside them.
+private struct ClearOfVerticalBar: ViewModifier {
+    @Environment(\.verticalBarEdge) private var bar
+    @State private var inset: CGFloat = 0
+
+    private let room: CGFloat = 200
+
+    func body(content: Content) -> some View {
+        if let bar {
+            let edge: Edge.Set = bar == .leading ? .leading : .trailing
+            content
+                .mask {
+                    Rectangle().padding(EdgeInsets(
+                        top: -room, leading: bar == .leading ? 0 : -room, bottom: -room, trailing: bar == .trailing ? 0 : -room
+                    ))
+                }
+                .padding(edge, inset)
+                .ignoresSafeArea(.container, edges: edge)
+                .onGeometryChange(for: CGFloat.self) { proxy in
+                    bar == .leading ? proxy.safeAreaInsets.leading : proxy.safeAreaInsets.trailing
+                } action: { inset = $0 }
+        } else {
+            content
+        }
     }
 }
 
@@ -76,26 +118,35 @@ private struct VerticalBarEdge: UIViewRepresentable {
     final class EdgeView: UIView {
         var report: ((HorizontalEdge?) -> Void)?
         private var reported: HorizontalEdge??
+        /// The window watched for its traits' changes.
+        private var watched: (window: UIWindow, registration: any UITraitChangeRegistration)?
 
         override init(frame: CGRect) {
             super.init(frame: frame)
             isUserInteractionEnabled = false
-            registerForTraitChanges(UITraitCollection.systemTraitsAffectingVerticalBarEdge) { (view: EdgeView, _: UITraitCollection) in
-                view.update()
-            }
         }
 
         required init?(coder: NSCoder) { nil }
 
         override func didMoveToWindow() {
             super.didMoveToWindow()
+            if let watched, watched.window !== window {
+                watched.window.unregisterForTraitChanges(watched.registration)
+                self.watched = nil
+            }
+            if let window, watched == nil {
+                let registration = window.registerForTraitChanges(UITraitCollection.systemTraitsAffectingVerticalBarEdge) {
+                    [weak self] (_: UIWindow, _: UITraitCollection) in self?.update()
+                }
+                watched = (window, registration)
+            }
             update()
         }
 
         func update() {
-            guard window != nil else { return }
+            guard let window else { return }
             // The trait's sides are the layout direction's, as SwiftUI's are.
-            let edge: HorizontalEdge? = switch traitCollection.verticalBarEdge {
+            let edge: HorizontalEdge? = switch window.traitCollection.verticalBarEdge {
             case .leading: .leading
             case .trailing: .trailing
             default: nil

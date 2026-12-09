@@ -56,6 +56,7 @@ struct ShelfRow<Data: RandomAccessCollection, ID: Hashable, Action: View, Conten
                 .padding(.vertical, dimens.focusRoom)
             }
             .scrollClipDisabled()
+            .clearOfVerticalBar()
             .shelfFocusSection()
         }
     }

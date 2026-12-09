@@ -181,6 +181,7 @@ private struct FolderTabs: View {
         }
         .scrollIndicators(.hidden)
         .scrollClipDisabled()
+        .clearOfVerticalBar()
         .padding(.vertical, 4)
         .shelfFocusSection()
         #if os(tvOS)

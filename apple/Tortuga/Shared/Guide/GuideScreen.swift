@@ -399,6 +399,7 @@ private struct GuideChips: View {
         }
         .scrollIndicators(.hidden)
         .scrollClipDisabled()
+        .clearOfVerticalBar()
         .shelfFocusSection()
     }
 
@@ -686,6 +687,7 @@ private struct GuideGrid: View {
                 .id(contentID)
             }
             .scrollClipDisabled()
+            .clearOfVerticalBar()
             #if os(tvOS)
             .scrollIndicators(.hidden)
             #endif
