@@ -85,6 +85,7 @@ import java.util.concurrent.atomic.AtomicInteger
  *
  * @param extraOptions more mpv options applied last, before `mpv_initialize` (test runs pass `ao=null`); they also win
  *   over a [LoadRequest]'s options of the same name.
+ * @param tv the device is a TV box: the subtitle plane's timing depends on it ([osdPlaneOptions]).
  * @param events told `load` as [load] is entered, `loadfile` once a file's loadfile command is issued, `playing` at a
  *   load's first playback restart (its first frame) and `terminate` as a released engine starts terminating mpv, its
  *   host's Surfaces already let go: a debug launch's perf marks and the device tests. Called on the caller's thread,
@@ -93,6 +94,7 @@ import java.util.concurrent.atomic.AtomicInteger
 class MpvPlayerEngine(
     context: Context,
     private val extraOptions: Map<String, String> = emptyMap(),
+    private val tv: Boolean = false,
     private val events: ((String) -> Unit)? = null,
 ) : PlayerEngine {
     companion object {
@@ -933,6 +935,8 @@ class MpvPlayerEngine(
                 setOption("opengl-es", "yes")
                 setOption("vd-lavc-o", decoderOptions(Build.VERSION.SDK_INT))
                 setOption("hwdec-codecs", HWDEC_CODECS)
+                val soc = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Build.SOC_MANUFACTURER else null
+                for ((name, value) in osdPlaneOptions(soc, tv)) setOption(name, value)
                 for ((name, value) in DECODER_QUEUE_OPTIONS) setOption(name, value)
                 // AV1 film grain stays in the decoder: gpu-next's GLES raster grain renders luma upside-down.
                 setOption("vd-lavc-film-grain", "cpu")

@@ -28,6 +28,7 @@ android {
 dependencies {
     api(project(":shared"))
     implementation(project.extra["mpv.aar"] as String)
+    testImplementation(kotlin("test-junit"))
     androidTestImplementation(kotlin("test-junit"))
     androidTestImplementation(libs.androidx.test.runner)
 }

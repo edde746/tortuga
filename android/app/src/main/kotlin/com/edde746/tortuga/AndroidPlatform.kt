@@ -122,7 +122,7 @@ internal class AndroidPlatform(context: Context) : TortugaPlatform {
         private set
 
     override fun createPlayback(): PlatformPlayback {
-        val mpv = MpvPlayerEngine(context, mpvOptions, mpvEvents)
+        val mpv = MpvPlayerEngine(context, mpvOptions, isTelevision, mpvEvents)
         val playback = object : PlatformPlayback {
             override val engine: PlayerEngine = mpv
             override val hardwareDecoder = HardwareDecoder.ANDROID
