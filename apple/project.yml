@@ -4,8 +4,8 @@
 # tools/set_native_revision.sh keeps the MPVKit pin below equal to mpv-build.lock.json's apple commit by rewriting one
 # line (the Gradle build fails when they differ). A committed project.pbxproj would carry a second copy of that pin
 # for the script to miss. Apple's pin is ahead of Android's, which stays below mpv-build's pull request #14 until
-# mpv-build fixes subtitles showing a refresh early on MediaTek boxes; then one plain
-# `tools/set_native_revision.sh <rev>` puts every platform on one revision again.
+# the Android engine sets vo-mediacodec-osd-vsync-delay=1 on MediaTek boxes (subtitles show a refresh early there
+# otherwise); then one plain `tools/set_native_revision.sh <rev>` puts every platform on one revision again.
 name: Tortuga
 
 options:
@@ -53,7 +53,7 @@ packages:
   # (MPVKit__MPVKit.bundle, which the apps embed) the licence texts of every component it links.
   MPVKit:
     url: https://github.com/edde746/mpv-build
-    revision: 16c95c3114f385b6d265d1d3fae0e26c200ab91f # mpv-build pin
+    revision: e5dac97857aa1ea4d4acbbd9d5ba28fc405ff52e # mpv-build pin
   # Image loading and caching for posters and backgrounds: image loading is native, not in the shared core.
   Nuke:
     url: https://github.com/kean/Nuke
