@@ -56,11 +56,6 @@ final class GitHubTests: TortugaUITestCase {
         press(.select)
         publish("github-code-2", code: requireCode("deviceCode.code", timeout: 60, "GitHub's device flow shows its code"), to: exchange)
         openProfile("signed in with GitHub")
-        // The tab bar a sign-in brings after the first in one process carries no `nav.*` identifiers on tvOS (as the one
-        // a stack's first top-level destination brings, DetailTests): a relaunch, still signed in, brings Home with them.
-        app.terminate()
-        launchProduct()
-        openProfile("relaunched after signing in with GitHub")
         openSection("account")
         if !github.exists(within: 30) { fail("signed in with GitHub, the account's sign-ins don't list GitHub") }
         // Two sign-ins, each removable: GitHub's and Dex's, the account GitHub was linked to.

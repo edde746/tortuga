@@ -73,8 +73,6 @@ final class ScreenshotTour: TourTestCase {
         shot("profiles over the running profile")
         press(.menu)
         require("settings.profile.edit", timeout: 30, "Menu closes the picker, back to Settings")
-        // Down along Settings to Account: the tab bar the picker gives back, the second in the process, carries no nav.*
-        // identifiers on tvOS (GitHubTests), which openSection walks by.
         moveFocus(to: "settings.section.account", with: .down, limit: 12, "Down reaches Account in Settings")
         press(.select)
         require("settings.account.signOut", timeout: 30, "the account section offers Sign out")
@@ -91,15 +89,7 @@ final class ScreenshotTour: TourTestCase {
         walkFocus(to: alex.identifier, "the remote reaches Alex")
         press(.select)
         requireFocus("board.row.0.item.0", timeout: 90, "Alex's profile opens on the Board")
-        // Deleted, so the next run signs up afresh. A relaunch first, still signed in: deleting walks the tab bar by its
-        // nav.* identifiers, which this one, the third in the process, lacks.
-        app.terminate()
-        launchProduct()
-        if !waitUntil(60, { alex.exists || element("board.row.0.item.0").exists }) { fail("relaunched signed in, the app shows neither the picker nor Home") }
-        if alex.exists {
-            walkFocus(to: alex.identifier, "relaunched, the remote reaches Alex")
-            press(.select)
-        }
+        // Deleted, so the next run signs up afresh.
         deleteAccount()
     }
 

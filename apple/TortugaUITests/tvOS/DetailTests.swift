@@ -648,13 +648,11 @@ final class DetailTests: TortugaUITestCase {
         require("detail.morePanel", timeout: 5, "Select on More opens the side panel again")
         walkFocus(to: "detail.link.0.0", limit: 14, "focus reaches the panel's first genre link")
         press(.select)
-        // The genre's Discover screen comes under the tab bar. (Tab bar buttons that appear once the stack gets a
-        // top-level destination carry no `nav.*` identifiers on tvOS: the bar is found by focus.)
-        if !app.tabBars.firstMatch.exists(within: 20) { fail("a genre link doesn't open Discover under the tab bar") }
-        for _ in 0..<8 where !focusInTabBar { press(.up) }
-        if !focusInTabBar { fail("Up doesn't reach the tab bar; focus is on \(focusedId ?? "nothing")") }
-        for _ in 0..<6 where !element("library.view").exists { press(.right) }
-        require("library.view", timeout: 5, "Right along the tab bar reaches Library")
+        // The genre's Discover screen comes under the tab bar, a bar made anew whose buttons carry their identifiers.
+        require("nav.discover", timeout: 20, "a genre link opens Discover under the tab bar")
+        moveFocus(to: "nav.discover", with: .up, "Up reaches the tab bar's Discover")
+        moveFocus(to: "nav.library", with: Self.rightToLeft ? .left : .right, limit: 4, "Right along the tab bar reaches Library")
+        require("library.view", timeout: 5, "the Library tab shows Library")
         // One row above the grid, looked at while the tab bar has focus (a focused capsule or poster grows): the view
         // menu as tall as the sort filter beside it, starting where the posters do, read once each holds still.
         require("library.item.0", "the Library lists the movie")

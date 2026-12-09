@@ -184,7 +184,8 @@ struct AppShell: View {
             // identifiers there, and the player's overlay loses the keyboard to it.
             splitChrome(stack: stack, destinations: destinations, selected: selected)
             #else
-            // A `Tab` carries its accessibility identifier to the tab bar's button (`nav.board`).
+            // A `Tab` carries its accessibility identifier to the tab bar's button (`nav.board`), but only some of the
+            // time: Debug builds put it there from each tab's content too (`TabBarIdentifiers`).
             if #available(iOS 18, tvOS 18, *) {
                 #if os(iOS)
                 let settled = tabsSettled
@@ -195,6 +196,9 @@ struct AppShell: View {
                     ForEach(destinations, id: \.self) { destination in
                         Tab(value: destination) {
                             tabScreen(destination, selected: selected, screens: stack, settled: settled)
+                                #if DEBUG
+                                .background { TabBarIdentifiers(destinations: destinations).frame(width: 0, height: 0).accessibilityHidden(true) }
+                                #endif
                                 #if os(iOS)
                                 // The screens keep the app's tint under the chrome's own (below).
                                 .tint(Palette.primary)
@@ -247,7 +251,7 @@ struct AppShell: View {
     }
 
     /// Before iOS 18 and tvOS 18: the split view on iPad, a tab bar elsewhere. An identifier on a `tabItem` label
-    /// reaches the button on tvOS but not on iOS, so iOS 17 goes without.
+    /// reaches the button on tvOS but not on iOS, so iOS 17 has them from Debug builds' `TabBarIdentifiers` alone.
     @ViewBuilder
     private func legacyChrome(stack: [any Route], destinations: [TopLevelDestination], selected: TopLevelDestination) -> some View {
         switch formFactor {
@@ -257,6 +261,9 @@ struct AppShell: View {
             TabView(selection: tabBinding(selected)) {
                 ForEach(destinations, id: \.self) { destination in
                     tabScreen(destination, selected: selected, screens: stack)
+                        #if DEBUG && !os(macOS)
+                        .background { TabBarIdentifiers(destinations: destinations).frame(width: 0, height: 0).accessibilityHidden(true) }
+                        #endif
                         .tabItem {
                             tabLabelView(destination)
                                 .accessibilityIdentifier(destination.accessibilityId)

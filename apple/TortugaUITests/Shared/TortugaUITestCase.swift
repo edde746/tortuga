@@ -1072,22 +1072,17 @@ class TortugaUITestCase: XCTestCase {
     /// The tabs' destinations, in order (Addons is a section of Settings).
     static let phoneTabs = ["nav.board", "nav.discover", "nav.search", "nav.library", "nav.settings"]
 
-    /// The tab `id` (`nav.settings`): by its identifier (iPhone's tab bar, iPad's floating one), or on iPhone by its
-    /// place among the five when the tab bar came up without its buttons' identifiers (it sometimes does on iOS 27, most
-    /// often after a relaunch). On iPad the floating tab bar is first paged to it where it lies behind the bar's arrow
-    /// (`pageFloatingTabBar`).
+    /// The tab `id` (`nav.settings`) by its identifier (iPhone's tab bar, iPad's floating one). On iPad the floating tab
+    /// bar is first paged to it where it lies behind the bar's arrow (`pageFloatingTabBar`). Fails when it doesn't show
+    /// within 20 s.
     func phoneTab(_ id: String) -> XCUIElement {
-        let byId = element(id)
-        if byId.exists(within: 5) {
-            if isPad { pageFloatingTabBar(to: id) }
-            return byId
+        let tab = element(id)
+        if !tab.exists(within: 20) {
+            fail("the tab bar has no \(id) (tabs: \(tabIds()))")
+            return tab
         }
-        let buttons = app.tabBars.firstMatch.buttons
-        guard let index = Self.phoneTabs.firstIndex(of: id), buttons.firstMatch.exists(within: 15), buttons.count == 5 else {
-            fail("the tab bar has no \(id) (\(app.tabBars.firstMatch.buttons.count) tabs)")
-            return byId
-        }
-        return buttons.element(boundBy: index)
+        if isPad { pageFloatingTabBar(to: id) }
+        return tab
     }
 
     /// Pages iPad's floating tab bar to the tab `id` by the bar's arrows, as a person does, where the tab lies behind
@@ -1125,9 +1120,8 @@ class TortugaUITestCase: XCTestCase {
         fail("\(id) stays behind the floating tab bar's arrow after four pages")
     }
 
-    /// The tabs' identifiers, in order: the iPhone tab bar's buttons (an empty one where iOS 27 left a button without
-    /// its identifier), or iPad's floating tab bar's, which XCUITest doesn't see as a tab bar, left to right. Empty
-    /// while no tabs show.
+    /// The tabs' identifiers, in order: the iPhone tab bar's buttons, or iPad's floating tab bar's, which XCUITest
+    /// doesn't see as a tab bar, left to right. Empty while no tabs show.
     func tabIds() -> [String] {
         let bar = app.tabBars.firstMatch
         if bar.exists, bar.buttons.count > 0 {
@@ -1250,7 +1244,6 @@ class TortugaUITestCase: XCTestCase {
     /// row), with no title repeating the tab's name and on iPhone no navigation bar at all; but Settings, a settings page
     /// as iOS has them, whose navigation bar is titled with the tab's name.
     func requireTabScreen(_ id: String, _ what: String) {
-        // By its place when iOS 27 left the tab bar's buttons without their identifiers (`phoneTab`).
         let label = phoneTab(id).label
         let screens = [
             "nav.discover": "discover.catalog", "nav.search": "search.field", "nav.library": "library.view",

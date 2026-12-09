@@ -12,10 +12,8 @@ extension SettingsTests {
         try launchDev()
         if !waitUntil(20, { !tabIds().isEmpty }) { fail("the tab bar shows no tabs") }
         let ids = tabIds()
-        // Five tabs, no More; the buttons that carry identifiers (iOS 27 at times leaves some without) carry their
-        // destination's, in order.
-        let inOrder = zip(ids, Self.phoneTabs).allSatisfy { id, expected in id.isEmpty || id == expected }
-        if ids.count != 5 || !inOrder { fail("the tab bar has \(ids), not \(Self.phoneTabs)") }
+        // Five tabs, no More, each button carrying its destination's identifier, in order.
+        if ids != Self.phoneTabs { fail("the tab bar has \(ids), not \(Self.phoneTabs)") }
         let settings = phoneTab("nav.settings")
         ready(settings).tap()
         if !waitUntil(5, { settings.isSelected }) { fail("a tap on Settings doesn't select it") }
