@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -804,6 +805,8 @@ private fun ScrubBubble(scrub: ScrubState, anchorX: Dp, maxWidth: Dp) {
         color = TortugaColors.SurfaceHigh,
         contentColor = TortugaColors.OnVideo,
         modifier = Modifier
+            // Its own height, not the bar's: the chapter's line and a large font's time fit, and it's lifted by as much.
+            .wrapContentHeight(unbounded = true)
             .onSizeChanged { bubble = it }
             // Centered over the preview, kept inside the bar, above it.
             .offset {
