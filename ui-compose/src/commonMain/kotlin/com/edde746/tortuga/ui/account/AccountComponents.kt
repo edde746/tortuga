@@ -41,6 +41,8 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.VerbatimTtsAnnotation
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -147,10 +149,21 @@ fun ProgressLine(text: String?, modifier: Modifier = Modifier) {
     }
 }
 
-/** A short code to read out or type elsewhere (`ABCD-EFGH`), large and monospaced. */
+/**
+ * A short code to read out or type elsewhere (`ABCD-EFGH`), large and monospaced; screen readers spell it out one
+ * character at a time rather than read it as words.
+ */
 @Composable
 fun CodeText(code: String, modifier: Modifier = Modifier) {
-    Text(code, modifier = modifier, style = MaterialTheme.typography.displaySmall.copy(fontFamily = FontFamily.Monospace, letterSpacing = 4.sp))
+    Text(
+        buildAnnotatedString {
+            pushTtsAnnotation(VerbatimTtsAnnotation(code))
+            append(code)
+            pop()
+        },
+        modifier = modifier,
+        style = MaterialTheme.typography.displaySmall.copy(fontFamily = FontFamily.Monospace, letterSpacing = 4.sp),
+    )
 }
 
 /**

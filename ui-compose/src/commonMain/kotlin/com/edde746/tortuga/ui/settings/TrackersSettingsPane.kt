@@ -35,6 +35,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.VerbatimTtsAnnotation
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -330,7 +332,12 @@ private fun ConnectDetails(step: TrackerConnectStep, large: Boolean, scanHint: S
             val style = (if (large) MaterialTheme.typography.displayMedium else MaterialTheme.typography.displaySmall)
                 .copy(fontFamily = FontFamily.Monospace, letterSpacing = 6.sp)
             Text(
-                code.userCode,
+                // Screen readers spell the code out one character at a time rather than read it as words.
+                buildAnnotatedString {
+                    pushTtsAnnotation(VerbatimTtsAnnotation(code.userCode))
+                    append(code.userCode)
+                    pop()
+                },
                 autoSize = TextAutoSize.StepBased(minFontSize = 16.sp, maxFontSize = style.fontSize, stepSize = 1.sp),
                 style = style,
                 textAlign = TextAlign.Center,
