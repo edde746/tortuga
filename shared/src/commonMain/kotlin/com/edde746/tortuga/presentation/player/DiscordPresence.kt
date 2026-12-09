@@ -243,8 +243,10 @@ interface DiscordPresenceHost {
  * goes to the [host] whenever it shows something new; off, paused, stopped or [release]d, the activity is taken down.
  *
  * Discord takes at most [UPDATES] activity updates per [WINDOW]: one beyond that waits for its turn, and then the
- * newest activity goes out (none if it is what Discord shows already). Taking the activity down never waits: the host
- * disconnects, and an activity still waiting never goes out.
+ * newest activity goes out (none if it is what Discord shows already). A seek (only the times moved) goes out at once,
+ * then at most one per [SEEK_INTERVAL] while seeks go on, the newest each time: a run of skips spends the updates no
+ * faster than Discord gives them back, so the times it shows stay at most that late. Taking the activity down never
+ * waits: the host disconnects, and an activity still waiting never goes out.
  *
  * Main thread; [release] ends it.
  */
@@ -273,7 +275,7 @@ class DiscordPresence internal constructor(
             wanted.collectLatest { next ->
                 if (shows(next)) return@collectLatest
                 if (next != null) {
-                    awaitTurn()
+                    awaitTurn(next)
                     sent.addLast(timeSource.markNow())
                 }
                 published = next
@@ -295,7 +297,17 @@ class DiscordPresence internal constructor(
         return if (activity == null || shown == null) activity == shown else activity.sameAs(shown)
     }
 
-    private suspend fun awaitTurn() {
+    /** When the last seek went out. */
+    private var lastSeek: TimeMark? = null
+
+    private suspend fun awaitTurn(next: DiscordActivity) {
+        val shown = published
+        val seek = shown != null && next.copy(startSeconds = shown.startSeconds, endSeconds = shown.endSeconds) == shown &&
+            (next.startSeconds == null) == (shown.startSeconds == null) && (next.endSeconds == null) == (shown.endSeconds == null)
+        if (seek) {
+            lastSeek?.elapsedNow()?.let { since -> if (since < SEEK_INTERVAL) delay(SEEK_INTERVAL - since) }
+            lastSeek = timeSource.markNow()
+        }
         while (sent.size >= UPDATES) {
             val wait = WINDOW - sent.first().elapsedNow()
             if (wait > Duration.ZERO) delay(wait) else sent.removeFirst()
@@ -305,5 +317,6 @@ class DiscordPresence internal constructor(
     internal companion object {
         const val UPDATES = 5
         val WINDOW = 20.seconds
+        val SEEK_INTERVAL = WINDOW / UPDATES
     }
 }

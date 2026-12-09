@@ -183,23 +183,38 @@ class DiscordPresenceTest {
     @Test
     fun updatesBeyondDiscordsLimitWaitAndOnlyTheNewestGoesOut() = presenceTest {
         player.playing(position = 0.0, duration = 6000.0)
-        repeat(9) { player.position(600.0 * (it + 1)) }
+        repeat(9) { part -> player.sessionInfo { it.copy(subtitle = "Part ${part + 1}") } }
         assertEquals(DiscordPresence.UPDATES, host.published.size, "five updates go out at once")
-        val end = nowSeconds + 600
 
-        // The video plays on while the rest wait.
-        repeat(20) {
-            player.advance(1.seconds)
-            player.position(5400.0 + it + 1)
-        }
+        player.advance(DiscordPresence.WINDOW)
         assertEquals(DiscordPresence.UPDATES + 1, host.published.size, "then the newest of those waiting")
-        assertTrue(abs(assertNotNull(last?.endSeconds) - end) <= DiscordActivity.TIMESTAMP_SLACK_SECONDS, "the last seek: 5400 s of 6000")
+        assertEquals("Part 9", last?.state)
+    }
+
+    @Test
+    fun aRunOfSeeksGoesOutAtOnceThenItsNewestAtMostASeekIntervalLate() = presenceTest {
+        player.playing(position = 0.0, duration = 6000.0)
+        player.advance(DiscordPresence.WINDOW)
+        val published = host.published.size
+        repeat(5) { player.position(100.0 * (it + 1)) }
+        assertEquals(published + 1, host.published.size, "the first seek at once, the rest folded into the newest")
+        assertEquals(nowSeconds + 5900, last?.endSeconds)
+
+        // A skip a second for half a minute: Discord's times stay at most a seek interval behind.
+        var end = 0L
+        repeat(30) {
+            player.advance(1.seconds)
+            player.position(600.0 + 100.0 * it)
+            end = nowSeconds + 6000 - (600 + 100 * it)
+        }
+        player.advance(DiscordPresence.SEEK_INTERVAL)
+        assertTrue(abs(assertNotNull(last?.endSeconds) - end) <= DiscordActivity.TIMESTAMP_SLACK_SECONDS, "the last skip: 3500 s of 6000")
     }
 
     @Test
     fun theSettingOffTakesTheActivityDownAtOnceBeyondDiscordsLimit() = presenceTest {
         player.playing(position = 0.0, duration = 6000.0)
-        repeat(6) { player.position(600.0 * (it + 1)) }
+        repeat(6) { part -> player.sessionInfo { it.copy(subtitle = "Part ${part + 1}") } }
         assertEquals(DiscordPresence.UPDATES, host.published.size, "the sixth update waits for its turn")
         setEnabled(false)
         assertNull(last, "off: down without waiting for a turn")
