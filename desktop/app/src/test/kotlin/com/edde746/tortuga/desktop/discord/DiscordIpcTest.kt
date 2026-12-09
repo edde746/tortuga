@@ -262,13 +262,23 @@ class DiscordIpcTest {
             start()
         }
 
+        /**
+         * Reads the client without blocking, as the client reads Discord: on Windows a blocking read on a Unix socket
+         * can stay blocked after the client has closed it, so the disconnect would go unseen and the test would wait.
+         */
         private fun serve(client: SocketChannel) {
             val reader = DiscordFrameReader()
             val buffer = ByteBuffer.allocate(4096)
             try {
+                client.configureBlocking(false)
                 while (true) {
                     buffer.clear()
-                    if (client.read(buffer) < 0) break
+                    val count = client.read(buffer)
+                    if (count < 0) break
+                    if (count == 0) {
+                        Thread.sleep(READ_POLL_MILLIS)
+                        continue
+                    }
                     for (frame in reader.add(buffer.array(), buffer.position())) {
                         received += frame
                         if (frame.op == DiscordRpc.OP_HANDSHAKE && answers) {
@@ -387,5 +397,8 @@ class DiscordIpcTest {
 
         /** What [FakeDiscord] records when a client disconnects. */
         val CLOSED = DiscordFrame(-1, "")
+
+        /** How often [FakeDiscord] looks for what the client sent. */
+        const val READ_POLL_MILLIS = 5L
     }
 }
