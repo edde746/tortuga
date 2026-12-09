@@ -10,11 +10,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.ComposeWindow
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.window.WindowExceptionHandler
 import com.edde746.tortuga.app.AppBootstrap
 import com.edde746.tortuga.app.AppSession
 import com.edde746.tortuga.app.BundledText
@@ -185,6 +187,16 @@ internal fun runApp(cli: Cli, test: TestLaunch?) {
 }
 
 /**
+ * The app's window, whose Compose frames report an exception (in layout, drawing or input) where an uncaught one on the
+ * UI thread goes (stderr, crash reports) and go on drawing: thrown on, it would end the window's frame loop, leaving a
+ * window that never paints again while the app runs on.
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+internal fun appWindow(): ComposeWindow = ComposeWindow().apply {
+    exceptionHandler = WindowExceptionHandler { e -> Thread.currentThread().let { it.uncaughtExceptionHandler.uncaughtException(it, e) } }
+}
+
+/**
  * The window, with the splash ([StartingScreen], naming [startup]'s step; a test session's has none; its first frame is
  * [test]'s `firstFrame`): the theme's background (what Swing paints where the window grows before Compose catches up,
  * and Skiko's clear colour on Linux; the look and feel's light grey otherwise), a 16:9 content area (or [windowSize])
@@ -195,7 +207,7 @@ internal fun runApp(cli: Cli, test: TestLaunch?) {
  * fitted size on a work area smaller than that. Closing it does nothing until [DesktopApp] takes it, and fills it.
  */
 private fun openWindow(windowSize: Pair<Int, Int>?, startup: Startup?, test: TestLaunch?): ComposeWindow {
-    val window = ComposeWindow()
+    val window = appWindow()
     val scale = DesktopWindow.uiScale
     window.title = T.app.name
     window.background = Color(TortugaColors.Background.toArgb())
