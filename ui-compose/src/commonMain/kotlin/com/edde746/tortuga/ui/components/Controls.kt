@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
@@ -52,6 +53,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -60,6 +62,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.edde746.tortuga.ui.focus.focusGrowth
@@ -374,7 +377,7 @@ fun TortugaButton(
                 Text(
                     text,
                     Modifier.weight(1f, fill = false),
-                    autoSize = TextAutoSize.StepBased(minFontSize = MIN_LABEL_SIZE, maxFontSize = label.fontSize, stepSize = 0.5.sp),
+                    autoSize = LabelAutoSize(label.fontSize),
                     style = textStyle,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -392,6 +395,24 @@ fun TortugaButton(
 
 /** The smallest a [TortugaButton]'s label shrinks to before it is cut short. */
 internal val MIN_LABEL_SIZE = 11.sp
+
+/**
+ * A [TortugaButton] label's size: the largest from [max] down to [MIN_LABEL_SIZE], in half points, at which the whole
+ * label fits the width it has, else [MIN_LABEL_SIZE], where it ends in "…". Compose's step-based sizing never steps a
+ * one-line label down: it takes the line cut short with "…" for one that fits.
+ */
+private data class LabelAutoSize(val max: TextUnit) : TextAutoSize {
+    override fun TextAutoSizeLayoutScope.getFontSize(constraints: Constraints, text: AnnotatedString): TextUnit {
+        if (!constraints.hasBoundedWidth) return max
+        var size = max.value
+        while (size > MIN_LABEL_SIZE.value) {
+            // Laid out on an unbounded width, the label is its whole line, never cut short.
+            if (performLayout(Constraints(), text, size.sp).size.width <= constraints.maxWidth) return size.sp
+            size -= 0.5f
+        }
+        return MIN_LABEL_SIZE
+    }
+}
 
 /**
  * How far inside a [TortugaButton] without icons its label starts (and ends): a text button lines its label up with

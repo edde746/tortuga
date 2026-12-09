@@ -635,7 +635,9 @@ private fun ActionRow(state: DetailUiState, focus: FocusMemory, intents: DetailI
                 if (fit.more.isNotEmpty()) OverflowButton(fit.more, state, focus, intents)
             }
         }.single().measure(Constraints())
-        val playPlaced = play?.measure(Constraints(maxWidth = (constraints.maxWidth - buttons.width - gap).coerceAtLeast(0)))
+        val room = (constraints.maxWidth - buttons.width - gap).coerceAtLeast(0)
+        // A Play without room for its label's full width takes all the row leaves it, its label shrunk to fit there.
+        val playPlaced = play?.measure(if (play.maxIntrinsicWidth(constraints.maxHeight) > room) Constraints.fixedWidth(room) else Constraints(maxWidth = room))
         val start = if (playPlaced == null) 0 else playPlaced.width + gap
         val height = maxOf(playPlaced?.height ?: 0, buttons.height)
         layout(constraints.constrainWidth(start + buttons.width), height) {
