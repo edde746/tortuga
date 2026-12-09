@@ -22,6 +22,8 @@ internal data class TestOptions(
     val exitAfterSeconds: Double? = null,
     /** Crash the app (an uncaught exception carrying an addon URL) this many seconds after the start. */
     val crashAfterSeconds: Double? = null,
+    /** Halt the process this many seconds after the start, as a kill does: no shutdown hook runs. */
+    val killAfterSeconds: Double? = null,
     /** PlayerEngine setting calls to make during the run. */
     val engineSets: List<EngineSet> = emptyList(),
     /**
@@ -119,6 +121,7 @@ internal data class TestOptions(
               --exit-after  quit after this many seconds
               --crash-after crash the app this many seconds after the start: an uncaught exception whose message
                             carries an addon URL with a made-up API key, which no crash report may hold
+              --kill-after  halt the process this many seconds after the start, as a kill does: no shutdown hook runs
               --engine-set  repeatable: call a PlayerEngine setter (speed, sub-delay, audio-delay, volume, mute=yes|no)
                             on the first playback's engine at its start, or <seconds> after startup (e.g. speed=1.5@8)
               --data-dir    run as a device of its own: the database in this directory and the secrets under a name
@@ -141,6 +144,7 @@ internal data class TestOptions(
             var report: Path? = null
             var exitAfter: Double? = null
             var crashAfter: Double? = null
+            var killAfter: Double? = null
             val engineSets = mutableListOf<EngineSet>()
             var dataDir: Path? = null
             var windowSize: Pair<Int, Int>? = null
@@ -149,6 +153,7 @@ internal data class TestOptions(
                     "--report" -> report = Path.of(value())
                     "--exit-after" -> exitAfter = value().toDoubleOrNull()?.takeIf { it > 0 } ?: throw Cli.Error("--exit-after needs a positive number")
                     "--crash-after" -> crashAfter = value().toDoubleOrNull()?.takeIf { it > 0 } ?: throw Cli.Error("--crash-after needs a positive number")
+                    "--kill-after" -> killAfter = value().toDoubleOrNull()?.takeIf { it > 0 } ?: throw Cli.Error("--kill-after needs a positive number")
                     "--engine-set" -> engineSets += engineSet(value())
                     "--data-dir" -> dataDir = Path.of(value())
                     "--window-size" -> windowSize = windowSize(value())
@@ -169,7 +174,7 @@ internal data class TestOptions(
             if (dev.signInServer != null) throw Cli.Error("--dev-sign-in-server: the desktop's sign-in screen starts on the hosted server, or one the person picks")
             if (dataDir != null && dev.data != null) throw Cli.Error("--data-dir and --dev-data both keep the dev session's database: pass one")
             val devData = dev.data?.let { DatabaseFactory.defaultDirectory().resolve("dev-data").resolve(it) }
-            return cli to TestOptions(dev, report, exitAfter, crashAfter, engineSets, dataDir ?: devData, windowSize)
+            return cli to TestOptions(dev, report, exitAfter, crashAfter, killAfter, engineSets, dataDir ?: devData, windowSize)
         }
 
         /** `<width>x<height>` in dp, at least [MinimumWindowSize]. */

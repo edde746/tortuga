@@ -53,6 +53,13 @@ fun main(args: Array<String>) {
     runApp(cli, launch)
     options.exitAfterSeconds?.let(launch::exitAfter)
     options.crashAfterSeconds?.let(::crashAfter)
+    options.killAfterSeconds?.let { seconds ->
+        Thread({
+            Thread.sleep((seconds * 1000).toLong())
+            launch.finish("killed")
+            Runtime.getRuntime().halt(9)
+        }, "kill-after").apply { isDaemon = true; start() }
+    }
 }
 
 /** `--crash-after`: throws a [DevCrashException] on a thread of its own [seconds] from now, which nothing catches. */

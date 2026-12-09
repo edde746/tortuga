@@ -111,7 +111,11 @@ internal class WindowsDisplayMatching(
         val recovered = recovery.recover()
         if (recovered.isEmpty()) return@post
         Log.i(TAG) { "put back what an earlier run left switched: $recovered" }
-        onEvent("displayRecovered", mapOf("switches" to recovered.map { mapOf("hdr" to it.hdr, "mode" to it.savedMode?.toDisplayMode()?.describe()) }))
+        val switches = recovered.map {
+            val display = WindowsDisplay.withMonitor(it.monitor)
+            mapOf("device" to display?.device, "hdr" to it.hdr, "mode" to it.savedMode?.toDisplayMode()?.describe(), "hdrEnabled" to display?.hdr()?.enabled)
+        }
+        onEvent("displayRecovered", mapOf("switches" to switches))
     }
 
     /** Puts the display back as it was before a playback switched it (the app is closing), then stops the thread. */
