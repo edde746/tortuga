@@ -226,6 +226,25 @@ enum FocusRestore {
             }
         }
     }
+
+    /// Apple TV's tab bar holds focus the user put there (a move since launch): the user is moving along the tabs, each
+    /// tab's screen showing as its tab takes focus, and a screen taking focus as it shows would pull it off the bar. The
+    /// system's own first focus on the bar at launch doesn't count.
+    static var tabBarHasFocus: Bool {
+        userMoves > 0 && focusInTabBar
+    }
+
+    /// Apple TV's tab bar, shown, holds focus, whoever put it there. A hidden one (under Detail) doesn't count.
+    static var focusInTabBar: Bool {
+        let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+        guard let window = windows.first(where: \.isKeyWindow) ?? windows.first,
+              var node: (any UIFocusEnvironment)? = UIFocusSystem.focusSystem(for: window)?.focusedItem else { return false }
+        while let current = node {
+            if let bar = current as? UITabBar { return !bar.isHidden }
+            node = current.parentFocusEnvironment
+        }
+        return false
+    }
     #endif
 
     /// Moves focus to `target` unless an element of `focus` has it (with `replacing`, unless `target` has it), until one

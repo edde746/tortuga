@@ -1,8 +1,9 @@
 import SwiftUI
 import TortugaKit
 
-/// Content is on its way: a spinner, with `text` under it when the store has one. Fills the space it is given, and on
-/// a pushed tvOS screen holds focus (`holdsBackFocus`).
+/// Content is on its way: a spinner, with `text` under it when the store has one. Fills the space it is given, on Apple
+/// TV reaching under the bars (the top tab bar) as the splash does, so a screen's spinner sits where the splash's was and
+/// stays there as the tab bar comes in; on a pushed tvOS screen it holds focus (`holdsBackFocus`).
 struct LoadingStateView: View {
     var text: String?
 
@@ -20,6 +21,9 @@ struct LoadingStateView: View {
         }
         .padding(dimens.screenPadding)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        #if os(tvOS)
+        .ignoresSafeArea()
+        #endif
         .holdsBackFocus()
     }
 }
@@ -45,7 +49,9 @@ extension ProgressView {
 }
 
 /// Something failed: `message` (worded by the store) and, with `onRetry`, a retry button that takes focus so a remote
-/// or keyboard user can act at once; without one, on a pushed tvOS screen the view holds focus (`holdsBackFocus`).
+/// or keyboard user can act at once, but on Apple TV while the user has focus on the tab bar (a tab's screen showing as
+/// its tab takes focus keeps focus on the bar); without one, on a pushed tvOS screen the view holds focus
+/// (`holdsBackFocus`).
 struct ErrorStateView: View {
     let message: String
     var title: String?
@@ -62,7 +68,12 @@ struct ErrorStateView: View {
                 }
                 .glassButtonStyle()
                 .focused($retryFocused)
-                .onAppear { retryFocused = true }
+                .onAppear {
+                    #if os(tvOS)
+                    if FocusRestore.tabBarHasFocus { return }
+                    #endif
+                    retryFocused = true
+                }
             }
         }
     }
@@ -137,6 +148,8 @@ struct BlockedStateView: View {
     }
 }
 
+/// On tvOS the whole area it fills is a focus section, so a move into it from anywhere above or beside (a filter far
+/// from the centred actions' column) lands on its actions.
 private struct MessageStateView<Actions: View>: View {
     let systemImage: String
     let title: String?
@@ -168,6 +181,9 @@ private struct MessageStateView<Actions: View>: View {
         .frame(maxWidth: 480)
         .padding(dimens.screenPadding)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        #if os(tvOS)
+        .focusSection()
+        #endif
         .holdsBackFocus(holdsFocus)
     }
 }

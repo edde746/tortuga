@@ -352,6 +352,32 @@ final class BrowseTests: TortugaUITestCase {
         requireFocus(prefix: "board.row.0.item.", "Up from Retry comes back to the shelf above")
     }
 
+    /// Discover on a catalog that fails, shown again as focus moves along the tab bar onto its tab: focus stays on the
+    /// bar, the failure's Retry taking it only from a press into the screen.
+    func testDiscoversFailureLeavesFocusOnTheTabBar() throws {
+        let failing = try failingAddonURL
+        launch(["--dev", "--dev-addons-only", "--dev-addon", failing] + Self.harnessSettings.flatMap { ["--dev-setting", $0] })
+        requireFocus("board.row.0.item.0", timeout: 90, "the first card has focus once the Board's shelves load")
+        guard let manifest = failing.addingPercentEncoding(withAllowedCharacters: .alphanumerics),
+              let link = URL(string: "stremio:///discover/\(manifest)/movie/tortuga-failing") else {
+            return fail("no Discover link for \(failing)")
+        }
+        openFromOutside(link)
+        require("discover.catalog", timeout: 15, "the catalog's link opens Discover")
+        // Discover's Retry, not the failed shelf's on Home (`board.row.1.retry`).
+        let retry = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND NOT (identifier BEGINSWITH %@)", "Retry", "board.")).firstMatch
+        if !retry.exists(within: 30) { return fail("the failing catalog's link doesn't show Discover's failure with Retry") }
+        focusTabBar()
+        moveFocus(to: "nav.search", with: Self.rightToLeft ? .left : .right, limit: 2, "the remote reaches Search's tab")
+        moveFocus(to: "nav.discover", with: Self.rightToLeft ? .right : .left, limit: 2, "the remote reaches Discover's tab again")
+        if !retry.exists(within: 10) { return fail("Discover shown again doesn't show its failure") }
+        requireFocusStaysInTabBar("Discover's failure shown again as focus moved along the tab bar")
+        shot("discover failed, tab bar focused")
+        // Down onto the filters, then on into the failure's focus section, whose Retry lies far right of them.
+        for _ in 0..<3 where !retry.hasFocus { press(.down) }
+        if !retry.hasFocus { fail("Down from the tab bar leaves focus on \(focusedId ?? "nothing"), not on Retry") }
+    }
+
     func testDownFromDiscoversLastRowReachesItsRetry() throws {
         let failing = try failingAddonURL
         launch(["--dev", "--dev-addons-only", "--dev-addon", failing] + Self.harnessSettings.flatMap { ["--dev-setting", $0] })
