@@ -36,16 +36,29 @@ internal class PlaybackNotification(private val context: Context) {
         )
     }
 
-    fun build(now: NowPlaying, artwork: Bitmap?, session: MediaSession.Token, open: PendingIntent): Notification {
+    /**
+     * What the notification shows of [now]: the position only where the header counts the time played (playing at
+     * normal speed), so a paused seek changes nothing in it.
+     */
+    fun content(now: NowPlaying): Content = Content(
+        title = now.title,
+        subtitle = now.subtitle,
+        playing = now.playing,
+        canSkipPrevious = now.canSkipPrevious,
+        canSkipNext = now.canSkipNext,
+        playedMillis = if (now.status == NowPlayingStatus.PLAYING && now.rate == 1.0) (now.positionSeconds * 1000).roundToLong() else null,
+    )
+
+    fun build(content: Content, artwork: Bitmap?, session: MediaSession.Token, open: PendingIntent): Notification {
         val actions = buildList {
-            if (now.canSkipPrevious) add(action(PREVIOUS, R.drawable.ic_media_previous, T.player.previousEpisode))
-            add(if (now.playing) action(PAUSE, R.drawable.ic_media_pause, T.player.pause) else action(PLAY, R.drawable.ic_media_play, T.player.play))
-            if (now.canSkipNext) add(action(NEXT, R.drawable.ic_media_next, T.player.nextEpisode))
+            if (content.canSkipPrevious) add(action(PREVIOUS, R.drawable.ic_media_previous, T.player.previousEpisode))
+            add(if (content.playing) action(PAUSE, R.drawable.ic_media_pause, T.player.pause) else action(PLAY, R.drawable.ic_media_play, T.player.play))
+            if (content.canSkipNext) add(action(NEXT, R.drawable.ic_media_next, T.player.nextEpisode))
         }
         val builder = Notification.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(now.title)
-            .setContentText(now.subtitle)
+            .setContentTitle(content.title)
+            .setContentText(content.subtitle)
             .setLargeIcon(artwork)
             .setContentIntent(open)
             .setDeleteIntent(broadcast(STOP))
@@ -57,14 +70,25 @@ internal class PlaybackNotification(private val context: Context) {
             .setActions(*actions.toTypedArray())
             .setStyle(Notification.MediaStyle().setMediaSession(session).setShowActionsInCompactView(*actions.indices.toList().toIntArray()))
         // The time played in the header while it plays at normal speed (releases before Android 13 show it).
-        if (now.status == NowPlayingStatus.PLAYING && now.rate == 1.0) {
-            builder.setWhen(System.currentTimeMillis() - (now.positionSeconds * 1000).roundToLong()).setShowWhen(true).setUsesChronometer(true)
+        val played = content.playedMillis
+        if (played != null) {
+            builder.setWhen(System.currentTimeMillis() - played).setShowWhen(true).setUsesChronometer(true)
         } else {
             builder.setShowWhen(false)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
         return builder.build()
     }
+
+    /** What a notification shows ([content]); [playedMillis] the time played its header counts from, null for none. */
+    data class Content(
+        val title: String,
+        val subtitle: String?,
+        val playing: Boolean,
+        val canSkipPrevious: Boolean,
+        val canSkipNext: Boolean,
+        val playedMillis: Long?,
+    )
 
     /** Takes the notification away: one left in the shade outlives the service that showed it. */
     fun cancel() {

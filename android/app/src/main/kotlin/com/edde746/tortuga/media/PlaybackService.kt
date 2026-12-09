@@ -41,14 +41,15 @@ class PlaybackService : Service() {
     }
 
     /**
-     * Shows [notification], in the foreground when [foreground]. From the background Android 12+ may refuse the
-     * foreground (no user action led there): the notification is then shown as it is, the service staying where it is.
+     * Shows [notification], in the foreground when [foreground]; returns whether the service is in the foreground. From
+     * the background Android 12+ may refuse the foreground (no user action led there): the notification is then shown
+     * as it is, the service staying where it is.
      */
-    internal fun show(notification: Notification, foreground: Boolean) {
+    internal fun show(notification: Notification, foreground: Boolean): Boolean {
         if (foreground) {
             try {
                 ServiceCompat.startForeground(this, PlaybackNotification.ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
-                return
+                return true
             } catch (e: IllegalStateException) {
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || e !is ForegroundServiceStartNotAllowedException) throw e
                 Log.w(TAG, "Not allowed into the foreground now; the notification shows without it", e)
@@ -57,6 +58,7 @@ class PlaybackService : Service() {
         // The notification first, then out of the foreground: the other order can drop this update.
         getSystemService(NotificationManager::class.java).notify(PlaybackNotification.ID, notification)
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_DETACH)
+        return false
     }
 
     private companion object {

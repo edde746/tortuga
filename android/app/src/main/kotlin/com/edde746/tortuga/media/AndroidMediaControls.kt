@@ -69,6 +69,9 @@ internal class AndroidMediaControls(context: Context, private val seekStepSecond
     private var artwork: Bitmap? = null
     private var artworkRequest: Disposable? = null
     private var metadata: Metadata? = null
+
+    /** What the notification was last posted with, to [service]; null before the first post. */
+    private var posted: Posted? = null
     private val open = PendingIntent.getActivity(
         this.context,
         0,
@@ -136,6 +139,7 @@ internal class AndroidMediaControls(context: Context, private val seekStepSecond
         artworkUrl = null
         artwork = null
         metadata = null
+        posted = null
         focus.release()
         context.stopService(Intent(context, PlaybackService::class.java))
         notification.cancel()
@@ -183,6 +187,7 @@ internal class AndroidMediaControls(context: Context, private val seekStepSecond
             return
         }
         this.service = service
+        posted = null
         showNotification()
     }
 
@@ -238,11 +243,21 @@ internal class AndroidMediaControls(context: Context, private val seekStepSecond
         showNotification()
     }
 
+    /**
+     * Posts the notification, unless it would look as the last post did and the service is where it should be: each post
+     * is a notification and foreground-service update, which on a Fire TV delays the frame of a paused seek. A
+     * foreground Android refused is asked again with the next post.
+     */
     private fun showNotification() {
         val service = service ?: return
         val session = session ?: return
         val now = nowPlaying ?: return
-        service.show(notification.build(now, artwork, session.sessionToken, open), now.playing || lingering)
+        val content = notification.content(now)
+        val foreground = now.playing || lingering
+        val last = posted
+        if (last != null && last.content == content && last.artwork === artwork && last.foreground == foreground) return
+        val reached = service.show(notification.build(content, artwork, session.sessionToken, open), foreground)
+        posted = Posted(content, artwork, reached)
     }
 
     /** Loads [url] (the UI's image loader: its cache, the app's HTTP client) for the metadata and the notification. */
@@ -270,6 +285,9 @@ internal class AndroidMediaControls(context: Context, private val seekStepSecond
 
     /** What the session's metadata was last built from. */
     private data class Metadata(val title: String, val subtitle: String?, val durationMs: Long, val artworkUrl: String?, val artwork: Bitmap?)
+
+    /** What the notification was posted with, and whether the service then was in the foreground. */
+    private class Posted(val content: PlaybackNotification.Content, val artwork: Bitmap?, val foreground: Boolean)
 
     private companion object {
         const val TAG = "MediaControls"
