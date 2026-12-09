@@ -110,4 +110,7 @@ private val KEYS: Map<Key, InputKey> = buildMap {
     put(Key.MediaPrevious, InputKey.MEDIA_PREVIOUS)
     put(Key.MediaFastForward, InputKey.MEDIA_FAST_FORWARD)
     put(Key.MediaRewind, InputKey.MEDIA_REWIND)
+    // Some remotes and headsets send skip forward and back for the same buttons.
+    put(Key.MediaSkipForward, InputKey.MEDIA_FAST_FORWARD)
+    put(Key.MediaSkipBackward, InputKey.MEDIA_REWIND)
 }

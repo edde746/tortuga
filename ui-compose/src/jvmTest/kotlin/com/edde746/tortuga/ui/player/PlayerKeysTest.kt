@@ -14,7 +14,7 @@ import com.edde746.tortuga.model.FormFactor
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** The keys a desktop keyboard gives the player's store, on layouts where they sit on other keys. */
+/** The keys a keyboard, a remote or a headset gives the player's store, whichever key the device sends for them. */
 @OptIn(ExperimentalTestApi::class, InternalComposeUiApi::class)
 class PlayerKeysTest {
     /**
@@ -32,5 +32,20 @@ class PlayerKeysTest {
         onRoot().performKeyPress(KeyEvent(Key.Eight, KeyEventType.KeyDown, codePoint = '['.code, isCtrlPressed = true, isAltPressed = true))
         onRoot().performKeyPress(KeyEvent(Key.Eight, KeyEventType.KeyUp))
         runOnIdle { assertEquals(listOf(InputEvent.KeyDown(InputKey.BRACKET_LEFT), InputEvent.KeyUp(InputKey.BRACKET_LEFT)), keys) }
+    }
+
+    /** A remote's or headset's skip forward and back buttons seek as its fast-forward and rewind do. */
+    @Test
+    fun skipButtonsSeekAsFastForwardAndRewind() = runComposeUiTest {
+        val keys = mutableListOf<InputKey>()
+        player(FormFactor.TV, onInput = { event ->
+            if (event is InputEvent.KeyDown) keys += event.key
+            true
+        }) { testPlayerState() }
+        for (key in listOf(Key.MediaSkipForward, Key.MediaSkipBackward)) {
+            onRoot().performKeyPress(KeyEvent(key, KeyEventType.KeyDown))
+            onRoot().performKeyPress(KeyEvent(key, KeyEventType.KeyUp))
+        }
+        runOnIdle { assertEquals(listOf(InputKey.MEDIA_FAST_FORWARD, InputKey.MEDIA_REWIND), keys) }
     }
 }
