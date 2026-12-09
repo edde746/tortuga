@@ -42,7 +42,11 @@ import com.edde746.tortuga.presentation.player.PlayerConfig
 import com.edde746.tortuga.presentation.settings.DeviceFeatures
 import com.edde746.tortuga.sync.api.DeviceDescriptor
 import com.edde746.tortuga.sync.api.DevicePlatform
+import com.edde746.tortuga.testmain.MainSwitch
 import com.edde746.tortuga.ui.library.LibraryScreen
+import kotlinx.coroutines.asCoroutineDispatcher
+import java.util.concurrent.Executors
+import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -58,9 +62,21 @@ import kotlin.test.assertTrue
  */
 @OptIn(ExperimentalTestApi::class)
 class LaunchFocusTest {
-    /** The system's settings, as a platform reports them before it builds a core. */
+    /** The app graph's scope runs on Main: a thread of its own. */
+    private val main = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+
     @BeforeTest
-    fun reportSystemInputs() = SystemInputs.report(listOf("en"), region = null, captions = false, audioDescriptions = false)
+    fun setUp() {
+        MainSwitch.use(main)
+        // The system's settings, as a platform reports them before it builds a core.
+        SystemInputs.report(listOf("en"), region = null, captions = false, audioDescriptions = false)
+    }
+
+    @AfterTest
+    fun tearDown() {
+        MainSwitch.reset()
+        main.close()
+    }
 
     /**
      * On a tablet the first card, focused as Library opens, is drawn exactly as it is without focus: no ring and no

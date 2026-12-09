@@ -8,13 +8,12 @@ import com.edde746.tortuga.presentation.player.PlayerConfig
 import com.edde746.tortuga.presentation.settings.DeviceFeatures
 import com.edde746.tortuga.sync.api.DeviceDescriptor
 import com.edde746.tortuga.sync.api.DevicePlatform
+import com.edde746.tortuga.testmain.MainSwitch
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
 import java.net.InetSocketAddress
 import java.nio.file.Files
@@ -54,7 +53,7 @@ class DevStartTest {
 
     @BeforeTest
     fun setUp() {
-        Dispatchers.setMain(main)
+        MainSwitch.use(main)
         // The system's settings, as a platform reports them before it builds a core.
         SystemInputs.report(listOf("en"), region = null, captions = false, audioDescriptions = false)
     }
@@ -62,7 +61,7 @@ class DevStartTest {
     @AfterTest
     fun tearDown() {
         addon.stop(0)
-        Dispatchers.resetMain()
+        MainSwitch.reset()
         main.close()
     }
 

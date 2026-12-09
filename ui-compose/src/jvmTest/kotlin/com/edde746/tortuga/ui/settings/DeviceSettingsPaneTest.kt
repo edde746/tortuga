@@ -17,13 +17,11 @@ import com.edde746.tortuga.presentation.settings.DeviceFeatures
 import com.edde746.tortuga.presentation.settings.deviceSettingsStore
 import com.edde746.tortuga.sync.api.DeviceDescriptor
 import com.edde746.tortuga.sync.api.DevicePlatform
+import com.edde746.tortuga.testmain.MainSwitch
 import com.edde746.tortuga.ui.adaptive.AdaptiveLayout
 import com.edde746.tortuga.ui.theme.TortugaTheme
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
 import java.util.concurrent.Executors
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -36,14 +34,14 @@ class DeviceSettingsPaneTest {
 
     @BeforeTest
     fun setUp() {
-        Dispatchers.setMain(main)
+        MainSwitch.use(main)
         // The system's settings, as a platform reports them before it builds a core.
         SystemInputs.report(listOf("en"), region = null, captions = false, audioDescriptions = false)
     }
 
     @AfterTest
     fun tearDown() {
-        Dispatchers.resetMain()
+        MainSwitch.reset()
         main.close()
     }
 

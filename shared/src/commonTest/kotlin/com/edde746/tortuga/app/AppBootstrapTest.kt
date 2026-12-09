@@ -7,17 +7,15 @@ import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.secrets.MemorySecretStore
 import com.edde746.tortuga.sync.api.DeviceDescriptor
 import com.edde746.tortuga.sync.api.DevicePlatform
+import com.edde746.tortuga.testmain.MainSwitch
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -28,12 +26,12 @@ class AppBootstrapTest {
     @AfterTest
     fun restore() {
         Log.sink = originalSink
-        Dispatchers.resetMain()
+        MainSwitch.reset()
     }
 
     @Test
     fun aStoresCoroutineThatThrowsIsLoggedAndTheProductRunsOn() = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        MainSwitch.use(StandardTestDispatcher(testScheduler))
         // The system's settings, as a platform reports them before it builds a core.
         SystemInputs.report(listOf("en"), region = null, captions = false, audioDescriptions = false)
         val errors = mutableListOf<String>()

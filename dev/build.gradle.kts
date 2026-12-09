@@ -95,9 +95,13 @@ kotlin {
         commonTest.dependencies {
             implementation(kotlin("test"))
         }
-        // DevStartTest's graph runs on Dispatchers.Main (AppBootstrap.local's MainScope), which the test sets.
-        jvmTest.dependencies {
-            implementation(libs.kotlinx.coroutines.test)
+        // DevStartTest's graph runs on Dispatchers.Main (AppBootstrap.local's MainScope), which the test selects with
+        // shared's MainSwitch.
+        jvmTest {
+            kotlin.srcDir("../shared/src/commonTest/kotlin/com/edde746/tortuga/testmain")
+            dependencies {
+                implementation(libs.kotlinx.coroutines.test)
+            }
         }
     }
 }

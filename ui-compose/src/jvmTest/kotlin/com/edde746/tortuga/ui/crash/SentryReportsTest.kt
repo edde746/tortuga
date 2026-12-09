@@ -11,6 +11,7 @@ import com.edde746.tortuga.data.settings.DeviceSetting
 import com.edde746.tortuga.secrets.SecretStore
 import com.edde746.tortuga.sync.api.DeviceDescriptor
 import com.edde746.tortuga.sync.api.DevicePlatform
+import com.edde746.tortuga.testmain.MainSwitch
 import io.sentry.Breadcrumb
 import io.sentry.Hint
 import io.sentry.ISerializer
@@ -21,7 +22,6 @@ import io.sentry.transport.ITransport
 import io.sentry.transport.RateLimiter
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -29,8 +29,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
@@ -87,7 +85,7 @@ class SentryReportsTest {
 
     @BeforeTest
     fun setUp() {
-        Dispatchers.setMain(main)
+        MainSwitch.use(main)
         // The system's settings, as a platform reports them before it builds a core.
         SystemInputs.report(listOf("en"), region = null, captions = false, audioDescriptions = false)
     }
@@ -95,7 +93,7 @@ class SentryReportsTest {
     @AfterTest
     fun closeSentry() {
         Sentry.close()
-        Dispatchers.resetMain()
+        MainSwitch.reset()
         main.close()
     }
 

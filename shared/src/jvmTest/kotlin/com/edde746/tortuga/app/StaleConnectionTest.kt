@@ -5,13 +5,11 @@ package com.edde746.tortuga.app
 import com.edde746.tortuga.data.inMemoryDatabase
 import com.edde746.tortuga.sync.api.DeviceDescriptor
 import com.edde746.tortuga.sync.api.DevicePlatform
+import com.edde746.tortuga.testmain.MainSwitch
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import java.net.InetAddress
 import java.net.ServerSocket
@@ -35,7 +33,7 @@ class StaleConnectionTest {
 
     @BeforeTest
     fun start() {
-        Dispatchers.setMain(StandardTestDispatcher())
+        MainSwitch.use(StandardTestDispatcher())
         SystemInputs.report(listOf("en"), region = null, captions = false, audioDescriptions = false)
         // The first connection answers one request, then goes silent; every later one answers each request.
         thread(isDaemon = true) {
@@ -52,7 +50,7 @@ class StaleConnectionTest {
     fun stop() {
         server.close()
         synchronized(held) { held.forEach { it.close() } }
-        Dispatchers.resetMain()
+        MainSwitch.reset()
     }
 
     private fun serve(socket: Socket, answers: Int) {

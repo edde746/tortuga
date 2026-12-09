@@ -55,10 +55,14 @@ kotlin {
         commonTest.dependencies {
             implementation(kotlin("test"))
         }
-        jvmTest.dependencies {
-            // BoardScreenTest composes screens through Compose's UI test API, on this host's Skia build.
-            implementation(libs.compose.ui.test)
-            implementation(compose.desktop.currentOs)
+        jvmTest {
+            // Dispatchers.Main for the tests that build an app graph (shared's MainSwitch).
+            kotlin.srcDir("../shared/src/commonTest/kotlin/com/edde746/tortuga/testmain")
+            dependencies {
+                // BoardScreenTest composes screens through Compose's UI test API, on this host's Skia build.
+                implementation(libs.compose.ui.test)
+                implementation(compose.desktop.currentOs)
+            }
         }
     }
 }
