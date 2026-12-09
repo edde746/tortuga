@@ -13,6 +13,7 @@ import com.edde746.tortuga.playback.SubtitleFrame
 import com.edde746.tortuga.playback.Track
 import com.edde746.tortuga.playback.TrackKind
 import com.edde746.tortuga.playback.VideoInfo
+import kotlin.math.abs
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -132,10 +133,13 @@ object MpvState {
         }
 
     /**
-     * The shown video from `video-params` (its size and `rotate`) and the selected video track (codec, `demux-fps`,
-     * `dolby-vision-profile`). Null until the video output is configured (`video-params` has a size and a pixel
-     * format): before the first frame mpv reports the container's size alone, without the transfer, which would read an
-     * HDR file as SDR (and a display switched for that would switch again).
+     * The shown video from `video-params` (its size and `rotate`) and the selected video track (codec,
+     * `dolby-vision-profile`), at the rate the player presents it: the track's `demux-fps` times [rateFactor]
+     * ([presentedRateFactor]); without one (a Matroska track with no DefaultDuration), the [standardRate] mpv's measured
+     * output rate ([estimatedFps], `estimated-vf-fps`) identifies, already the presented one. Null until the video output
+     * is configured (`video-params` has a size and a pixel format): before the first frame mpv reports the container's
+     * size alone, without the transfer, which would read an HDR file as SDR (and a display switched for that would
+     * switch again).
      *
      * Dynamic range: Dolby Vision when the track carries a Dolby Vision configuration record or the frames are in
      * Dolby Vision's colour system (`colormatrix=dolbyvision`, profile 5 decoded with its RPU); otherwise the
@@ -144,7 +148,7 @@ object MpvState {
     internal fun videoInfo(videoParams: String?, trackList: String?): VideoInfo? =
         obj(videoParams)?.let { videoInfo(it, array(trackList)) }
 
-    internal fun videoInfo(videoParams: JsonObject, trackList: JsonArray?): VideoInfo? {
+    internal fun videoInfo(videoParams: JsonObject, trackList: JsonArray?, rateFactor: Double = 1.0, estimatedFps: Double? = null): VideoInfo? {
         val params = videoParams.takeIf { it.string("pixelformat") != null } ?: return null
         val width = params.long("w")?.toInt()?.takeIf { it > 0 } ?: return null
         val height = params.long("h")?.toInt()?.takeIf { it > 0 } ?: return null
@@ -158,12 +162,53 @@ object MpvState {
             width = width,
             height = height,
             codec = track?.string("codec"),
-            fps = track?.double("demux-fps")?.takeIf { it > 0 },
+            fps = track?.double("demux-fps")?.takeIf { it > 0 }?.let { it * rateFactor } ?: standardRate(estimatedFps),
             dynamicRange = range,
             doviProfile = doviProfile.takeIf { range == DynamicRange.DOLBY_VISION },
             rotation = params.long("rotate")?.toInt() ?: 0,
         )
     }
+
+    /**
+     * What the player presents of a video whose track declares [trackFps], as a multiple of it: one frame per field
+     * doubles it. A display mode picked for the track's rate (25 Hz for 25i live TV) would drop every other frame of a
+     * field-rate picture.
+     *
+     * Once mpv measures the output cadence ([estimatedFps], `estimated-vf-fps`) it decides: fields when it is the
+     * track's doubled, which is all that tells a decoder that deinterlaces by itself (MediaCodec on Tegra, MediaTek,
+     * Amlogic), and not when it matches a track rate that already counts fields. Before that, mpv's own deinterlacer
+     * running ([deinterlaceActive], `deinterlace-active`: every deinterlacer `deinterlace=auto` picks emits fields)
+     * does. The band absorbs Matroska's millisecond timestamps (a 16.68 ms field reads as 16 or 17 ms) and one
+     * duplicated timestamp in ten frames (10/9 × 2 = 2.22), and rejects a duplicate of every frame (3×), a dropped one
+     * (0.5×) and 3:2 pulldown (1.25×).
+     */
+    fun presentedRateFactor(trackFps: Double?, estimatedFps: Double?, deinterlaceActive: Boolean): Double {
+        if (trackFps == null || trackFps <= 0) return 1.0
+        val fields = if (estimatedFps == null || estimatedFps <= 0) deinterlaceActive else (estimatedFps / trackFps).let { it > 1.7 && it < 2.3 }
+        return if (fields) 2.0 else 1.0
+    }
+
+    /** The rates [standardRate] may identify. */
+    private val STANDARD_RATES = doubleArrayOf(
+        24000.0 / 1001, 24.0, 25.0, 30000.0 / 1001, 30.0, 48000.0 / 1001, 48.0, 50.0, 60000.0 / 1001, 60.0, 100.0,
+        120000.0 / 1001, 120.0,
+    )
+
+    /**
+     * The standard rate (23.976 to 120) nearest a measured [fps], or null when none lies within what millisecond
+     * timestamps blur: ten frames' span, to a millisecond. Ten 24 fps frames may read as 23.976's 417 ms (one repeated
+     * frame every ~42 s rather than 3:2 judder); variable-rate content or a misdetected 24.417 matches nothing, so
+     * nothing switches for it.
+     */
+    fun standardRate(fps: Double?): Double? {
+        if (fps == null || fps <= 0) return null
+        val span = STANDARD_SPAN_FRAMES / fps
+        val nearest = STANDARD_RATES.minBy { abs(STANDARD_SPAN_FRAMES / it - span) }
+        return nearest.takeIf { abs(STANDARD_SPAN_FRAMES / it - span) <= STANDARD_SPAN_TOLERANCE_SECONDS }
+    }
+
+    private const val STANDARD_SPAN_FRAMES = 10
+    private const val STANDARD_SPAN_TOLERANCE_SECONDS = 0.001
 
     /** The transfer (`gamma`) of `video-params`: `pq`, `hlg`, `bt.1886`…; null before the output is configured. */
     internal fun transfer(videoParams: String?): String? = obj(videoParams)?.let(::transfer)

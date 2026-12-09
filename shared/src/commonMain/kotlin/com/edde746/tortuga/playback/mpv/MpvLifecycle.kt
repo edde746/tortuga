@@ -88,6 +88,15 @@ class MpvLifecycle {
     /** The current file's last `demuxer-cache-state`, which [EngineState.cacheEndSeconds] reads with the duration. */
     private var cacheState: JsonObject? = null
 
+    /**
+     * What the presented rate of [EngineState.video] comes from besides the track ([MpvState.presentedRateFactor]):
+     * `estimated-vf-fps` and `deinterlace-active` as last reported, and the factor they make, which changes the video
+     * only when it changes (the estimate moves at every frame).
+     */
+    private var estimatedFps: Double? = null
+    private var deinterlaceActive = false
+    private var rateFactor = 1.0
+
     /** The state the engine's listener got last ([publishable]). */
     private var published: EngineState? = null
 
@@ -258,6 +267,8 @@ class MpvLifecycle {
                 "seeking" -> s.also { seeking = value as Boolean? ?: false }
                 "eof-reached" -> s.copy(eof = value as Boolean? ?: false)
                 "seekable" -> s.copy(seekable = value as Boolean? ?: false)
+                "estimated-vf-fps" -> s.also { estimatedFps = value as Double? }.withRateFactor()
+                "deinterlace-active" -> s.also { deinterlaceActive = value as Boolean? ?: false }.withRateFactor()
                 "hwdec-current" -> s.copy(hwdec = value as String?)
                 "audio-out-params/format" -> s.copy(audioPassthrough = MpvState.audioPassthrough(value as String?))
                 "audio-device" -> s.copy(audioDevice = value as String? ?: "auto")
@@ -305,10 +316,26 @@ class MpvLifecycle {
         return read(node)
     }
 
-    private fun EngineState.withMedia() = copy(
-        video = videoParams?.let { MpvState.videoInfo(it, trackList) },
-        audio = audioParams?.let { MpvState.audioInfo(it, trackList) },
-    )
+    private fun EngineState.withMedia(): EngineState {
+        rateFactor = MpvState.presentedRateFactor(selectedTrackFps(), estimatedFps, deinterlaceActive)
+        return copy(
+            video = videoParams?.let { MpvState.videoInfo(it, trackList, rateFactor, estimatedFps) },
+            audio = audioParams?.let { MpvState.audioInfo(it, trackList) },
+        )
+    }
+
+    /**
+     * The video again when the presented rate's factor changed, or the rate rests on mpv's measured one alone (no track
+     * rate: [MpvState.standardRate]) and that names another; the same state otherwise.
+     */
+    private fun EngineState.withRateFactor(): EngineState {
+        val trackFps = selectedTrackFps()
+        val factor = MpvState.presentedRateFactor(trackFps, estimatedFps, deinterlaceActive)
+        val measuredOnly = trackFps == null && video != null && video.fps != MpvState.standardRate(estimatedFps)
+        return if (factor == rateFactor && !measuredOnly) this else withMedia()
+    }
+
+    private fun selectedTrackFps(): Double? = videoTracks.firstOrNull { it.selected }?.fps
 
     private fun newFile(from: EngineState) {
         frameShown = false
@@ -318,6 +345,8 @@ class MpvLifecycle {
         errorLine = null
         videoTracks = emptyList()
         cacheState = null
+        // The last file's cadence says nothing of this one's, and the next frames report it anew.
+        estimatedFps = null
         set(
             from.copy(
                 positionSeconds = 0.0,
@@ -355,11 +384,14 @@ class MpvLifecycle {
     private enum class Format { DOUBLE, FLAG, TEXT }
 
     companion object {
-        /** The properties every engine observes as doubles (`MPV_FORMAT_DOUBLE`), each read by [double]. */
-        val DOUBLES: List<String> = listOf("time-pos", "duration", "speed", "sub-delay", "audio-delay", "volume")
+        /**
+         * The properties every engine observes as doubles (`MPV_FORMAT_DOUBLE`), each read by [double]; the output's
+         * measured frame rate makes the presented one ([MpvState.presentedRateFactor]).
+         */
+        val DOUBLES: List<String> = listOf("time-pos", "duration", "speed", "sub-delay", "audio-delay", "volume", "estimated-vf-fps")
 
         /** The properties every engine observes as flags (`MPV_FORMAT_FLAG`), each read by [flag]. */
-        val FLAGS: List<String> = listOf("pause", "paused-for-cache", "seeking", "eof-reached", "mute", "seekable")
+        val FLAGS: List<String> = listOf("pause", "paused-for-cache", "seeking", "eof-reached", "mute", "seekable", "deinterlace-active")
 
         /**
          * The properties every engine observes as text (`MPV_FORMAT_STRING`), each read by [text]: the node properties
