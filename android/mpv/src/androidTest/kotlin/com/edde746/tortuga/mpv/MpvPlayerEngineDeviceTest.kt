@@ -2,6 +2,8 @@ package com.edde746.tortuga.mpv
 
 import android.graphics.ImageFormat
 import android.media.ImageReader
+import android.media.MediaCodec
+import android.media.MediaFormat
 import android.os.Handler
 import android.os.HandlerThread
 import android.util.Log
@@ -349,11 +351,12 @@ class MpvPlayerEngineDeviceTest {
 
     /**
      * About 30 Mb/s of AV1 film grain at 1080p24 keeps up on a hardware AV1 decoder: over 15 s of playback mpv drops
-     * or shows late at most one frame in twenty. Tensor's decoder, given no operating rate, ran it at 5-8 fps.
+     * or shows late at most one frame in twenty. Tensor's decoder, given no operating rate, ran it at 5-8 fps. Only on
+     * a decoder whose input buffers take the file's largest frames ([assumeHardwareAv1TakesTheGrainFile]).
      */
     @Test
     fun heavyAv1KeepsUpInHardware() {
-        assumeTrue("no hardware AV1 decoder", MediaCodecQuery.hardwareAv1)
+        assumeHardwareAv1TakesTheGrainFile()
         load(AV1_GRAIN_PATH)
         await("the AV1 file to play in hardware", timeoutSeconds = 30) { it.loaded && it.positionSeconds > 2.0 && it.hwdec == "mediacodec" }
         val before = dropped()
@@ -367,11 +370,12 @@ class MpvPlayerEngineDeviceTest {
     /**
      * Hardware AV1 survives the video Surface coming and going (Home and back, a lock): each hand-off rebuilds the video
      * output, and the file goes on decoding in hardware. On a Pixel's BigOcean decoder an unparked rebuild killed the
-     * codec service and left software decoding (or a green line).
+     * codec service and left software decoding (or a green line). Only on a decoder whose input buffers take the file's
+     * largest frames ([assumeHardwareAv1TakesTheGrainFile]).
      */
     @Test
     fun hardwareAv1SurvivesSurfaceHandOffs() {
-        assumeTrue("no hardware AV1 decoder", MediaCodecQuery.hardwareAv1)
+        assumeHardwareAv1TakesTheGrainFile()
         val consumer = HandlerThread("test-surface").apply { start() }
         val reader = ImageReader.newInstance(1920, 1080, ImageFormat.PRIVATE, 3)
         val frames = AtomicInteger()
@@ -469,6 +473,31 @@ class MpvPlayerEngineDeviceTest {
         }
     }
 
+    /**
+     * Skips a test of [AV1_GRAIN_PATH] without a hardware AV1 decoder, or on one whose input buffers are smaller than the
+     * file's largest frame ([AV1_GRAIN_LARGEST_FRAME]): its frames run to 5 MB, past what AV1's level 4.0 allows a
+     * 1080p frame, and FFmpeg drops a frame its input buffer can't hold and flushes the decoder, so such a decoder (the
+     * Amlogic S905X4's, 2 MB) shows the file in pieces between keyframes. The buffer is the size the decoder takes when
+     * configured as FFmpeg configures it: `max-input-size` at three quarters of a byte per pixel, or its own if larger.
+     */
+    private fun assumeHardwareAv1TakesTheGrainFile() {
+        val decoder = MediaCodecQuery.findHardwareDecoder(AV1_MIME)
+        assumeTrue("no hardware AV1 decoder", decoder != null)
+        val codec = MediaCodec.createByCodecName(decoder!!.name)
+        val capacity = try {
+            val format = MediaFormat.createVideoFormat(AV1_MIME, 1920, 1080).apply { setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 1920 * 1080 * 3 / 4) }
+            codec.configure(format, null, null, 0)
+            codec.inputFormat.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE)
+        } finally {
+            codec.release()
+        }
+        Log.i(TAG, "${decoder.name}: $capacity-byte input buffers for 1080p AV1")
+        assumeTrue(
+            "${decoder.name}'s $capacity-byte input buffers can't hold the grain file's $AV1_GRAIN_LARGEST_FRAME-byte frames",
+            capacity >= AV1_GRAIN_LARGEST_FRAME,
+        )
+    }
+
     private fun await(what: String, timeoutSeconds: Long = 20, predicate: (EngineState) -> Boolean): EngineState {
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(timeoutSeconds)
         synchronized(lock) {
@@ -492,6 +521,10 @@ class MpvPlayerEngineDeviceTest {
         /** MPEG-2 Main 1080p24 (20 s) and AV1 at about 30 Mb/s of film grain (1080p24, 30 s), from the media matrix. */
         const val MPEG2_PATH = "/matrix/mpeg2.mkv"
         const val AV1_GRAIN_PATH = "/matrix/av1-grain.mkv"
+
+        /** [AV1_GRAIN_PATH]'s largest frame, in bytes; 15 of its frames are over 2 MiB. */
+        const val AV1_GRAIN_LARGEST_FRAME = 4_965_460
+        const val AV1_MIME = "video/av01"
 
         /** The media server's live HLS (h264-sdr's 2-s segments, 12 s of them listed), every third segment 3 s late. */
         const val LATE_LIVE_PATH = "/matrix/h264-sdr.live.m3u8?late=3"
