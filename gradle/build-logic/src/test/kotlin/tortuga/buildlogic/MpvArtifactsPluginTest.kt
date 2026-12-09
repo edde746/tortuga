@@ -130,7 +130,8 @@ class MpvArtifactsPluginTest {
         assertEquals(TaskOutcome.SUCCESS, gradle("help", "--configuration-cache").task(":help")?.outcome)
         val failed = GradleRunner.create().withProjectDir(dir).withPluginClasspath()
             .withArguments("fetchMpvX8664", "--configuration-cache", "--no-watch-fs").buildAndFail()
-        assertTrue("Missing " in failed.output && "apple/project.yml" in failed.output, failed.output)
+        // Gradle names the missing file with the host's separator (apple\project.yml on Windows).
+        assertTrue("Missing " in failed.output && File("apple", "project.yml").path in failed.output, failed.output)
         assertTrue(requests.isEmpty(), "nothing fetched: $requests")
     }
 
