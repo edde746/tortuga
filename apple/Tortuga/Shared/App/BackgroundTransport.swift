@@ -1,5 +1,4 @@
 #if !os(tvOS)
-import CryptoKit
 import Foundation
 import OSLog
 import TortugaKit
@@ -8,19 +7,21 @@ private let log = Logger(subsystem: "com.edde746.tortuga", category: "downloads"
 
 /// The shared core's `DownloadTransport` on iPhone, iPad and the Mac: background `URLSession` download tasks, which go
 /// on while the app is suspended or killed (the system moves the bytes) and relaunch it in the background when they end
-/// (iOS: `AppDelegate`'s background-events hook). Two sessions, the same but for the network they may use: a task made
-/// from resume data takes its session's rules, which only a new request could set.
+/// (iOS: `AppDelegate`'s background-events hook). Two sessions, the same but for the network they may use.
 ///
 /// A task's body arrives as a file of its own: it moves beside the part file at once (the system deletes it when the
-/// delegate call returns) as `<part>.incoming`, which `TransferFiles.adopt` puts into the part file with the task's
-/// first answer. A task resumed from resume data delivers its whole body from the request's offset, so its first
-/// answer is that of the task it continues.
+/// delegate call returns) as `<part>.incoming`, which `TransferFiles.adopt` puts into the part file with the answer
+/// that describes it (`Answer.describing`).
 ///
 /// Stopping (and a failed task that left resume data) puts the bytes the system kept into the part file (`salvage`),
 /// so the next start continues from the part's size with `Range` and `If-Range` whatever its URL (a hosted link
-/// resolved again after it expired is another; resume data only resumes the URL it came from). When the system's file
-/// can't be found, the resume data is kept beside the part file instead (`<part>.resume`): the next start for the same
-/// URL from the same offset continues from it.
+/// resolved again after it expired is another). Resume data is never kept: it archives the task's request, whose URL
+/// and headers carry API keys. Bytes that can't go into the part file are dropped with it, and the next start asks
+/// again from the part file's end.
+///
+/// Before each `StorageFloor.SAMPLE_BYTES` a task receives, the volume is looked at: a task that would leave less than
+/// `StorageFloor.BYTES` free stops as a full disk, what it received put into the part file. The system also writes
+/// while the app is suspended, when nothing looks.
 ///
 /// A link that dies mid-transfer leaves nothing to salvage: the system asks it for the rest by itself, gets the 403 and
 /// ends the task with that answer, deleting what it had received. After such a loss the download's tasks ask for
@@ -103,12 +104,17 @@ final class BackgroundTransport: NSObject, DownloadTransport, @unchecked Sendabl
         queue.async {
             guard let transfer = self.transfers[id], transfer.record.outcome == nil, !transfer.stopping,
                   let task = transfer.task as? URLSessionDownloadTask else { return }
-            transfer.stopping = true
-            task.cancel { data in
-                self.queue.async {
-                    if let data { self.keep(data, of: transfer) }
-                    self.finish(transfer, .stopped)
-                }
+            self.halt(transfer, task, .stopped)
+        }
+    }
+
+    /// Cancels `transfer`'s task, puts what it received into the part file (`salvage`) and ends it as `outcome`.
+    private func halt(_ transfer: Transfer, _ task: URLSessionDownloadTask, _ outcome: Outcome) {
+        transfer.stopping = true
+        task.cancel { data in
+            self.queue.async {
+                if let data { self.salvage(data, of: transfer) }
+                self.finish(transfer, outcome)
             }
         }
     }
@@ -128,35 +134,28 @@ final class BackgroundTransport: NSObject, DownloadTransport, @unchecked Sendabl
 
     // MARK: Transfers
 
-    /// Starts `request`: from the resume data kept for its URL and offset, else as a new task, which asks for one
-    /// chunk when the download lost bytes before (`chunks`). `delivered`: what the URL gave the chunks before this one.
+    /// Starts `request` as a new task, which asks for one chunk when the download lost bytes before (`chunks`).
+    /// `delivered`: what the URL gave the chunks before this one.
     private func begin(_ request: TransferRequest, _ listener: any TransferListener, delivered: Int64 = 0) {
         if let previous = transfers.removeValue(forKey: request.id) { previous.task?.cancel() }
+        // Resume data an earlier version kept beside the part file: its request holds the URL and its keys.
+        try? FileManager.default.removeItem(atPath: request.partPath + ".resume")
         let identifier = request.wifiOnly ? Self.unmetered : Self.anyNetwork
         guard let session = sessions[identifier] else { return }
-        let urlHash = Self.hash(request.url)
-        let task: URLSessionDownloadTask
-        var answer: Answer?
-        var last: Int64?
-        if let resume = Self.takeResumeFile(request.partPath), resume.urlHash == urlHash, resume.offset == request.offset {
-            task = session.downloadTask(withResumeData: resume.data)
-            answer = resume.answer
-            last = resume.last
-        } else {
-            guard let url = URL(string: request.url) else {
-                saveRecords()
-                return listener.onResult(id: request.id, result: TransferResultNetwork(kind: "BadURL"))
-            }
-            if let chunk = chunks[request.id] {
-                last = min(request.offset + chunk, request.expectedSize?.int64Value ?? .max) - 1
-            }
-            task = session.downloadTask(with: Self.urlRequest(request, url, last: last))
+        guard let url = URL(string: request.url) else {
+            saveRecords()
+            return listener.onResult(id: request.id, result: TransferResultNetwork(kind: "BadURL"))
         }
+        var last: Int64?
+        if let chunk = chunks[request.id] {
+            last = min(request.offset + chunk, request.expectedSize?.int64Value ?? .max) - 1
+        }
+        let task = session.downloadTask(with: Self.urlRequest(request, url, last: last))
         task.taskDescription = request.id
         if let end = last.map({ $0 + 1 }) ?? request.expectedSize?.int64Value, end > request.offset {
             task.countOfBytesClientExpectsToReceive = end - request.offset
         }
-        let transfer = Transfer(Record(request, urlHash: urlHash, session: identifier, task: task.taskIdentifier, last: last, answer: answer))
+        let transfer = Transfer(Record(request, session: identifier, task: task.taskIdentifier, last: last))
         transfer.request = request
         transfer.listener = listener
         transfer.task = task
@@ -220,7 +219,7 @@ final class BackgroundTransport: NSObject, DownloadTransport, @unchecked Sendabl
         listener.onResult(id: id, result: outcome.result)
     }
 
-    /// A link that expired or failed after bytes arrived that nothing salvaged: the download's next tasks ask for
+    /// A link that expired or failed after bytes arrived that nothing kept: the download's next tasks ask for
     /// chunks of half what the link gave before it died (it is expected to give about as much again), from 1 to
     /// 16 MiB, never more than before. Completed, the download no longer does.
     private func updateChunks(_ transfer: Transfer, _ outcome: Outcome) {
@@ -229,10 +228,10 @@ final class BackgroundTransport: NSObject, DownloadTransport, @unchecked Sendabl
         case .completed:
             guard chunks.removeValue(forKey: id) != nil else { return }
         case .http(let status) where Self.expired.contains(status):
-            guard transfer.received > 0, !transfer.salvaged else { return }
+            guard transfer.received > 0, !transfer.kept else { return }
             chunkAfterLoss(transfer)
         case .network:
-            guard transfer.received > 0, !transfer.salvaged else { return }
+            guard transfer.received > 0, !transfer.kept else { return }
             chunkAfterLoss(transfer)
         default:
             return
@@ -285,10 +284,12 @@ final class BackgroundTransport: NSObject, DownloadTransport, @unchecked Sendabl
         for (id, outcome) in ended { listener.onResult(id: id, result: outcome.result) }
     }
 
-    /// Puts the body at `path` into the part file, described by `answer`.
-    private func adopt(_ transfer: Transfer, _ path: String, _ answer: Answer) -> Outcome {
+    /// Puts the body at `path` into the part file, described by `answer`; `last`: the byte the body ends at, nil when
+    /// it was to run to the file's end.
+    private func adopt(_ transfer: Transfer, _ path: String, _ answer: Answer, last: Int64?) -> Outcome {
         let result = TransferFiles.shared.adopt(
             request: transfer.request ?? transfer.record.request,
+            last: last.map { KotlinLong(value: $0) },
             incomingPath: path,
             status: Int32(answer.status),
             contentRange: answer.contentRange,
@@ -299,46 +300,26 @@ final class BackgroundTransport: NSObject, DownloadTransport, @unchecked Sendabl
         return Outcome(result)
     }
 
-    /// Keeps what a stopped or failed task received: its bytes into the part file (`salvage`), else its resume data
-    /// beside the part file.
-    private func keep(_ data: Data, of transfer: Transfer) {
-        if salvage(data, of: transfer) { return }
-        let resume = ResumeFile(
-            data: data, urlHash: transfer.record.urlHash, offset: transfer.record.offset, last: transfer.record.last,
-            answer: transfer.record.answer
-        )
-        let path = Self.absolute(transfer.record.partPath) + ".resume"
-        do {
-            let encoder = PropertyListEncoder()
-            encoder.outputFormat = .binary
-            try encoder.encode(resume).write(to: URL(filePath: path), options: .atomic)
-        } catch {
-            log.error("resume data for \(transfer.record.id, privacy: .public) not kept: \((error as NSError).code)")
-        }
-    }
-
     /// Puts the bytes resume data holds into the part file, so the next start continues from the part's size whatever
     /// its URL. Their file is the system's, named in the resume data, in the app's temporary directory once the task
     /// stopped (the session's download folder while it ran); it holds the bytes from the task's offset, which its first
-    /// answer describes, and goes into the part file by `TransferFiles.adopt`'s rules. False when the file isn't
-    /// there, or the resume data says nothing usable: the resume data is kept instead.
-    private func salvage(_ data: Data, of transfer: Transfer) -> Bool {
+    /// answer describes, and goes into the part file by `TransferFiles.adopt`'s rules. When the file isn't there, or
+    /// the resume data says nothing usable, the resume data and the file are dropped.
+    private func salvage(_ data: Data, of transfer: Transfer) {
         let id = transfer.record.id
         guard let info = ResumeInfo(data) else {
-            log.notice("salvage: \(id, privacy: .public): the resume data doesn't name its file")
-            return false
+            return log.notice("salvage: \(id, privacy: .public): the resume data doesn't name its file; dropped")
         }
         guard let path = Self.systemFile(named: info.file), let size = Self.fileSize(path) else {
-            log.notice("salvage: \(id, privacy: .public): the system's file isn't there; keeping the resume data")
-            return false
+            return log.notice("salvage: \(id, privacy: .public): the system's file isn't there; the resume data dropped")
         }
         if info.bytes == 0 {
             try? FileManager.default.removeItem(atPath: path)
-            return true
+            return
         }
         guard let answer = transfer.record.answer, answer.accepts(offset: transfer.record.offset), size >= info.bytes else {
-            log.notice("salvage: \(id, privacy: .public): \(size) bytes there of \(info.bytes) received, no answer to describe them; keeping the resume data")
-            return false
+            try? FileManager.default.removeItem(atPath: path)
+            return log.notice("salvage: \(id, privacy: .public): \(size) bytes there of \(info.bytes) received, no answer to describe them; dropped")
         }
         if size > info.bytes {
             do {
@@ -346,19 +327,18 @@ final class BackgroundTransport: NSObject, DownloadTransport, @unchecked Sendabl
                 defer { try? handle.close() }
                 try handle.truncate(atOffset: UInt64(info.bytes))
             } catch {
-                log.notice("salvage: \(id, privacy: .public): the system's file can't be cut to its \(info.bytes) bytes; keeping the resume data")
-                return false
+                try? FileManager.default.removeItem(atPath: path)
+                return log.notice("salvage: \(id, privacy: .public): the system's file can't be cut to its \(info.bytes) bytes; dropped")
             }
         }
-        let outcome = adopt(transfer, path, answer)
+        // What the file holds ends at its last byte, whatever the task asked for. It goes into the part file, or is gone.
+        let outcome = adopt(transfer, path, answer, last: transfer.record.offset + info.bytes - 1)
         if case .completed(let bytes, _) = outcome {
-            transfer.salvaged = true
+            transfer.kept = true
             log.notice("salvage: \(id, privacy: .public): \(info.bytes) bytes from \(transfer.record.offset) into the part file, now \(bytes)")
         } else {
             log.notice("salvage: \(id, privacy: .public): the \(info.bytes) bytes don't continue the part file (\(String(describing: outcome), privacy: .public))")
         }
-        // The file went into the part file, or is gone: the resume data has nothing left to resume.
-        return true
     }
 
     /// Where the system keeps a stopped or failed task's file `name`: the app's temporary directory, or the session's
@@ -376,18 +356,16 @@ final class BackgroundTransport: NSObject, DownloadTransport, @unchecked Sendabl
         (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? NSNumber)?.int64Value
     }
 
-    /// The resume data kept beside `partPath`, removed from there: a start uses it, or nothing will. Resume data that
-    /// doesn't decode is logged and dropped: the transfer then asks again from the part file's end.
-    private static func takeResumeFile(_ partPath: String) -> ResumeFile? {
-        let url = URL(filePath: partPath + ".resume")
-        guard let data = try? Data(contentsOf: url) else { return nil }
-        try? FileManager.default.removeItem(at: url)
-        do {
-            return try PropertyListDecoder().decode(ResumeFile.self, from: data)
-        } catch {
-            log.error("resume file of \((partPath as NSString).lastPathComponent, privacy: .public) doesn't decode: \(String(describing: error), privacy: .public)")
-            return nil
+    /// Whether `required` more bytes leave `StorageFloor.BYTES` free on the volume holding `path`: by its plain free
+    /// space, which reads in microseconds, else by its capacity for important usage, which also counts what the system
+    /// purges on demand but takes milliseconds to read.
+    private static func admits(_ required: Int64, atPath path: String) -> Bool {
+        let folder = URL(filePath: path).deletingLastPathComponent()
+        if let free = (try? folder.resourceValues(forKeys: [.volumeAvailableCapacityKey]))?.volumeAvailableCapacity,
+           StorageFloor.shared.fits(free: KotlinLong(value: Int64(free)), required: required) {
+            return true
         }
+        return StorageFloor.shared.fits(free: availableCapacity(atPath: path).map { KotlinLong(value: $0) }, required: required)
     }
 
     // MARK: Failures
@@ -401,7 +379,7 @@ final class BackgroundTransport: NSObject, DownloadTransport, @unchecked Sendabl
             NSURLErrorCannotRemoveFile, NSURLErrorCannotMoveFile,
         ]
         if error.domain == NSURLErrorDomain, fileErrors.contains(error.code) {
-            return (availableCapacity(atPath: partPath) ?? .max) < 64 << 20 ? .diskFull : .writeFailed
+            return admits(0, atPath: partPath) ? .writeFailed : .diskFull
         }
         return .network("\(error.domain) \(error.code)")
     }
@@ -453,10 +431,6 @@ final class BackgroundTransport: NSObject, DownloadTransport, @unchecked Sendabl
         }
     }
 
-    private static func hash(_ url: String) -> String {
-        SHA256.hash(data: Data(url.utf8)).map { String(format: "%02x", $0) }.joined()
-    }
-
     /// Paths in the home directory are kept relative to it: an app's container moves between installs and updates.
     private static let home = NSHomeDirectory()
 
@@ -488,6 +462,15 @@ extension BackgroundTransport: URLSessionDownloadDelegate {
         // An error answer's body isn't the file's (a link that died: the system asked it for the rest by itself).
         guard ((downloadTask.response as? HTTPURLResponse)?.statusCode ?? 0) < 400 else { return }
         transfer.received = totalBytesWritten
+        if totalBytesWritten >= transfer.nextSample, !transfer.stopping {
+            let sample = StorageFloor.shared.SAMPLE_BYTES
+            transfer.nextSample = totalBytesWritten + sample
+            let required = totalBytesExpectedToWrite > 0 ? min(sample, max(totalBytesExpectedToWrite - totalBytesWritten, 0)) : sample
+            if !Self.admits(required, atPath: Self.absolute(transfer.record.partPath)) {
+                log.notice("\(transfer.record.id, privacy: .public): \(required) more bytes would leave the volume below its floor; stopping")
+                return halt(transfer, downloadTask, .diskFull)
+            }
+        }
         guard let listener = transfer.listener else { return }
         let now = DispatchTime.now().uptimeNanoseconds
         guard now - transfer.lastProgress >= Self.progressInterval else { return }
@@ -528,7 +511,7 @@ extension BackgroundTransport: URLSessionDownloadDelegate {
         if let error = error as NSError? {
             // Stopping: the cancel's completion reports it.
             if transfer.stopping { return }
-            if let data = error.userInfo[NSURLSessionDownloadTaskResumeData] as? Data { keep(data, of: transfer) }
+            if let data = error.userInfo[NSURLSessionDownloadTaskResumeData] as? Data { salvage(data, of: transfer) }
             if error.domain == NSURLErrorDomain, error.code == NSURLErrorCancelled,
                error.userInfo[NSURLErrorBackgroundTaskCancelledReasonKey] != nil, transfer.listener == nil {
                 // The system cancelled it while the app wasn't running (quit from the app switcher): no longer running,
@@ -541,7 +524,9 @@ extension BackgroundTransport: URLSessionDownloadDelegate {
         switch arrival {
         case .body(let path, let answer):
             let used = Answer.describing(first: transfer.record.answer, last: answer, bodySize: Self.fileSize(path))
-            let outcome = adopt(transfer, path, used)
+            let outcome = adopt(transfer, path, used, last: transfer.record.last)
+            // A body cut short is in the part file all the same: the link lost nothing.
+            if case .network = outcome { transfer.kept = true }
             // A chunk: the next one follows until the file is whole, unless the transfer is stopping (its task ended
             // before the stop reached it): the chunk is in the part file, and the transfer ends as stopped.
             if case .completed(let bytes, let validator) = outcome, transfer.record.last != nil,
@@ -587,8 +572,10 @@ private final class Transfer: @unchecked Sendable {
     var received: Int64 = 0
     /// What the chunks before this one took from its URL, in this process.
     var delivered: Int64 = 0
-    /// The resume data's bytes went into the part file.
-    var salvaged = false
+    /// What the task received went into the part file (a salvage, a body cut short): nothing was lost to the link.
+    var kept = false
+    /// The bytes received when the volume is next looked at (`StorageFloor.SAMPLE_BYTES`).
+    var nextSample: Int64 = 0
 
     init(_ record: Record) {
         self.record = record
@@ -610,8 +597,6 @@ private struct Record: Codable {
     let validator: String?
     let title: String
     let wifiOnly: Bool
-    /// The URL's SHA-256: resume data is only used for the URL it came from.
-    let urlHash: String
     /// The task's session and identifier.
     let session: String
     let task: Int
@@ -622,7 +607,7 @@ private struct Record: Codable {
     /// How it ended while no listener was attached; `reattach` reports it.
     var outcome: Outcome?
 
-    init(_ request: TransferRequest, urlHash: String, session: String, task: Int, last: Int64?, answer: Answer?) {
+    init(_ request: TransferRequest, session: String, task: Int, last: Int64?) {
         id = request.id
         partPath = BackgroundTransport.portable(request.partPath)
         offset = request.offset
@@ -630,11 +615,9 @@ private struct Record: Codable {
         validator = request.validator
         title = request.title
         wifiOnly = request.wifiOnly
-        self.urlHash = urlHash
         self.session = session
         self.task = task
         self.last = last
-        self.answer = answer
     }
 
     /// The request for `TransferFiles.adopt`, which reads neither URL nor headers.
@@ -692,9 +675,9 @@ private struct Answer: Codable, Equatable {
     /// What a later resume sends as `If-Range`.
     var validator: String? { etag ?? lastModified }
 
-    /// The answer a task's body file is described by. A task resumed from resume data delivers the whole body the
-    /// first answer announced, when the server continued it (its last answer then covers only the rest); a server
-    /// that sent the whole file again instead is described by the last answer.
+    /// The answer a task's body file is described by. A task the system continued by itself after its connection
+    /// dropped delivers the whole body the first answer announced, when the server continued it (its last answer then
+    /// covers only the rest); a server that sent the whole file again instead is described by the last answer.
     static func describing(first: Answer?, last: Answer, bodySize: Int64?) -> Answer {
         guard let first, first != last else { return last }
         if let expected = first.bodyLength { return expected == bodySize ? first : last }
@@ -735,16 +718,6 @@ private enum Outcome: Codable {
         case .stopped: TransferResultStopped.shared
         }
     }
-}
-
-/// Kept beside the part file (`<part>.resume`) when a task stops or fails and its bytes can't be salvaged: its resume
-/// data and what it continues.
-private struct ResumeFile: Codable {
-    let data: Data
-    let urlHash: String
-    let offset: Int64
-    let last: Int64?
-    let answer: Answer?
 }
 
 /// What a task's resume data says of the bytes it kept: the system's file holding them and how many there are.

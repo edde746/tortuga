@@ -56,7 +56,9 @@ import kotlin.time.TimeSource
  * `Proxy-Authorization` go only to the link's own scheme, host and port, and a `Location` from https to http, or out of
  * http(s), ends the transfer as [TransferResult.Http] with the redirect's status.
  *
- * A failed write is [TransferResult.WriteFailed], full volume or not: the OS words its error in the user's language, so
+ * The volume is looked at before each [StorageFloor.SAMPLE_BYTES] written ([freeBytes]): a transfer that would leave
+ * less than [StorageFloor.BYTES] free ends as [TransferResult.DiskFull] before it writes, its part file kept. Another
+ * failed write is [TransferResult.WriteFailed], full volume or not: the OS words its error in the user's language, so
  * the manager tells a full volume by the location's free space ([DownloadWorker]).
  *
  * [start] runs [transfer] in this transport's own scope, one run of an id at a time: a start while the id's stopped run
@@ -69,8 +71,10 @@ class KtorTransport internal constructor(
     private val io: CoroutineContext,
     private val fileSystem: FileSystem,
     private val timeSource: TimeSource,
+    /** Free bytes on the volume holding a path ([DownloadPlatform.freeBytes]). */
+    private val freeBytes: (path: String) -> Long? = { null },
 ) : DownloadTransport {
-    constructor(http: HttpClient) : this(http, Dispatchers.IO, SystemFileSystem, TimeSource.Monotonic)
+    constructor(http: HttpClient, freeBytes: (path: String) -> Long?) : this(http, Dispatchers.IO, SystemFileSystem, TimeSource.Monotonic, freeBytes)
 
     /** [http] leaving redirects to [fetch], which follows them under the resolve's rule. */
     private val unredirected: HttpClient by lazy { http.config { followRedirects = false } }
@@ -121,6 +125,8 @@ class KtorTransport internal constructor(
             throw e
         } catch (_: WriteError) {
             TransferResult.WriteFailed
+        } catch (_: SpaceRefused) {
+            TransferResult.DiskFull
         } catch (e: Exception) {
             when (e) {
                 is HttpRequestTimeoutException, is ConnectTimeoutException, is SocketTimeoutException -> TransferResult.Network("Timeout")
@@ -206,16 +212,31 @@ class KtorTransport internal constructor(
         return TransferResult.Completed(bytes, validator)
     }
 
-    /** Appends [channel] after the [TransferRequest.offset] bytes there; returns the part's size after it. */
+    /**
+     * Appends [channel] after the [TransferRequest.offset] bytes there, looking at the volume before each
+     * [StorageFloor.SAMPLE_BYTES]; returns the part's size after it.
+     */
     private suspend fun append(channel: ByteReadChannel, request: TransferRequest, part: Path, total: Long?, listener: TransferListener): Long {
         var bytes = request.offset
         var reported = timeSource.markNow()
         listener.onProgress(request.id, bytes, total)
         val sink = writing { fileSystem.sink(part, append = true).buffered() }
+        var unsampled = 0L
         try {
             while (!channel.exhausted()) {
                 val chunk = channel.readBuffer(CHUNK_BYTES)
-                bytes += writing { sink.transferFrom(chunk) }
+                if (unsampled <= 0) {
+                    val required = total?.let { minOf(StorageFloor.SAMPLE_BYTES, it - bytes) } ?: StorageFloor.SAMPLE_BYTES
+                    val free = freeBytes(request.partPath)
+                    if (!StorageFloor.fits(free, required)) {
+                        Log.w("downloads") { "transfer ${request.id}: $free bytes free, $required more would leave less than the floor; stopping" }
+                        throw SpaceRefused()
+                    }
+                    unsampled = StorageFloor.SAMPLE_BYTES
+                }
+                val written = writing { sink.transferFrom(chunk) }
+                bytes += written
+                unsampled -= written
                 if (reported.elapsedNow() >= PROGRESS_INTERVAL) {
                     reported = timeSource.markNow()
                     listener.onProgress(request.id, bytes, total)
@@ -264,22 +285,27 @@ object TransferFiles {
      * request's offset (with the expected total), in place of it after a 200 to a request from offset 0 whose
      * [contentLength] is the expected size (or either is unknown). A 200 to a resumed request or of another length, or
      * a 206 that doesn't continue the file, is [TransferResult.Changed] (the part emptied after a 200, as
-     * [KtorTransport] does); another status is [TransferResult.Http]. Only the request's part path, offset and expected
-     * size are read (not its URL or headers).
+     * [KtorTransport] does); another status is [TransferResult.Http]. A 206 to a request for the rest of the file
+     * ([last] null) that leaves the part short of the file's size (the expected one, else the `Content-Range` total)
+     * is [TransferResult.Network] `Truncated`, as [KtorTransport] answers a body ending early, what arrived kept; one
+     * for a range ending at byte [last] is [TransferResult.Completed], the caller asking for what follows. Only the
+     * request's part path, offset and expected size are read (not its URL or headers).
      */
     fun adopt(
         request: TransferRequest,
+        last: Long?,
         incomingPath: String,
         status: Int,
         contentRange: String?,
         contentLength: Long?,
         etag: String?,
         lastModified: String?,
-    ): TransferResult = adopt(SystemFileSystem, request, incomingPath, status, contentRange, contentLength, etag, lastModified)
+    ): TransferResult = adopt(SystemFileSystem, request, last, incomingPath, status, contentRange, contentLength, etag, lastModified)
 
     internal fun adopt(
         fileSystem: FileSystem,
         request: TransferRequest,
+        last: Long?,
         incomingPath: String,
         status: Int,
         contentRange: String?,
@@ -310,7 +336,13 @@ object TransferFiles {
                         fileSystem.sink(part, append = true).buffered().use { sink ->
                             fileSystem.source(incoming).use { source -> sink.transferFrom(source) }
                         }
-                        TransferResult.Completed(fileSystem.metadataOrNull(part)?.size ?: 0L, validator)
+                        val size = fileSystem.metadataOrNull(part)?.size ?: 0L
+                        val total = expected ?: range.total
+                        if (last == null && total != null && size < total) {
+                            TransferResult.Network("Truncated")
+                        } else {
+                            TransferResult.Completed(size, validator)
+                        }
                     }
                 }
                 else -> TransferResult.Http(status)
@@ -331,6 +363,9 @@ object TransferFiles {
 
 /** A write to the part file failed: the transfer ends [TransferResult.WriteFailed]. */
 private class WriteError : Exception()
+
+/** Writing on would leave less than [StorageFloor.BYTES] free: the transfer ends [TransferResult.DiskFull]. */
+private class SpaceRefused : Exception()
 
 /** Runs a file operation, turning its I/O failure into a [WriteError]. */
 private inline fun <T> writing(block: () -> T): T = try {

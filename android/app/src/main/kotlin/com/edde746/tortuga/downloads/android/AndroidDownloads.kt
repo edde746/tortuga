@@ -86,7 +86,7 @@ internal class AndroidDownloads(
      * Main thread.
      */
     fun install(graph: AppGraph, directory: String = DIRECTORY): DownloadManager {
-        val transport = WorkerTransport(KtorTransport(graph.http), host)
+        val transport = WorkerTransport(KtorTransport(graph.http, ::volumeFreeBytes), host)
         val manager = graph.installDownloads(Platform(directory, transport))
         mutableInstalled.value += Installed(graph, manager, transport)
         return manager
@@ -205,15 +205,7 @@ internal class AndroidDownloads(
             }
         }
 
-        /** The free bytes of the volume holding [path] (its nearest directory that exists yet). */
-        override fun freeBytes(path: String): Long? {
-            val existing = generateSequence(File(path)) { it.parentFile }.firstOrNull { it.exists() } ?: return null
-            return try {
-                StatFs(existing.path).availableBytes
-            } catch (_: IllegalArgumentException) {
-                null
-            }
-        }
+        override fun freeBytes(path: String): Long? = volumeFreeBytes(path)
 
         override val wifiOnlyDefault: Boolean = formFactor != FormFactor.TV
 
@@ -233,5 +225,15 @@ internal class AndroidDownloads(
 
         /** Downloads the queue still has to finish: the notification counts them, Pause pauses them. */
         val UNDER_WAY = setOf(DownloadStatus.QUEUED, DownloadStatus.RESOLVING, DownloadStatus.DOWNLOADING)
+
+        /** The free bytes of the volume holding [path] (its nearest directory that exists yet). */
+        private fun volumeFreeBytes(path: String): Long? {
+            val existing = generateSequence(File(path)) { it.parentFile }.firstOrNull { it.exists() } ?: return null
+            return try {
+                StatFs(existing.path).availableBytes
+            } catch (_: IllegalArgumentException) {
+                null
+            }
+        }
     }
 }

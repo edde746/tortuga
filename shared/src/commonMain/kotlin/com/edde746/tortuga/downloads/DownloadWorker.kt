@@ -127,7 +127,7 @@ internal class DownloadWorker(private val env: DownloadEnv, private val transfer
                 startedWith = maxOf(offset, row.downloadedBytes)
                 if (size != null) {
                     val free = env.io { env.platform.freeBytes(directory) }
-                    if (free != null && free < size - offset + SPACE_MARGIN) return Outcome.Failed(DownloadFailureKind.NOT_ENOUGH_SPACE)
+                    if (!StorageFloor.fits(free, size - offset)) return Outcome.Failed(DownloadFailureKind.NOT_ENOUGH_SPACE)
                 }
                 env.repo.setResolved(id, size, stream.videoHash, stream.filename)
                 expected = size
@@ -195,7 +195,7 @@ internal class DownloadWorker(private val env: DownloadEnv, private val transfer
                 TransferResult.DiskFull -> return Outcome.DiskFull
                 TransferResult.WriteFailed -> {
                     val free = env.io { env.platform.freeBytes(directory) }
-                    return if (free != null && free < SPACE_MARGIN) Outcome.DiskFull else Outcome.Failed(DownloadFailureKind.LOCATION_UNAVAILABLE)
+                    return if (!StorageFloor.fits(free, 0)) Outcome.DiskFull else Outcome.Failed(DownloadFailureKind.LOCATION_UNAVAILABLE)
                 }
                 TransferResult.Stopped -> return Outcome.Requeue
             }
@@ -357,13 +357,6 @@ internal class DownloadWorker(private val env: DownloadEnv, private val transfer
         /** How long a resolve is reused for the same download's next attempts (resolved links live for hours). */
         val REUSE_WINDOW: Duration = 30.minutes
         val RETRY_DELAY: Duration = 30.seconds
-
-        /**
-         * Room kept free beyond the file's size (its subtitles and artwork, the database, the system). A transfer of a
-         * known size starts only with this much to spare beyond what it still needs, so a failed write that finds less
-         * than this free is the volume filling up.
-         */
-        const val SPACE_MARGIN: Long = 100L * 1024 * 1024
         private const val MAX_RESTARTS = 3
         private const val RANGE_NOT_SATISFIABLE = 416
         private const val TOO_MANY_REQUESTS = 429

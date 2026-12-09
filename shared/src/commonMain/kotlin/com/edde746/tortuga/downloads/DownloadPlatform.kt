@@ -118,13 +118,16 @@ sealed interface TransferResult {
     /** The connection failed or timed out. [kind] names the exception's class for diagnostics, never its message. */
     data class Network(val kind: String) : TransferResult
 
-    /** Writing failed and the transport knows the volume is full (Apple: the system's out-of-space error codes). */
+    /**
+     * The volume is full (Apple: the system's out-of-space error codes), or writing on would leave less than
+     * [StorageFloor.BYTES] free on it.
+     */
     data object DiskFull : TransferResult
 
     /** Writing failed; the manager tells a full volume from the location's free space, never from the error's text. */
     data object WriteFailed : TransferResult
 
-    /** [DownloadTransport.stop] stopped it; what arrived is kept in [TransferRequest.partPath] (or resume data). */
+    /** [DownloadTransport.stop] stopped it; what arrived is kept in [TransferRequest.partPath]. */
     data object Stopped : TransferResult
 }
 
@@ -135,8 +138,7 @@ interface TransferListener {
 
     /**
      * The server accepted the transfer's request (a 200, or a 206 continuing the file): the bytes arriving now carry
-     * [validator] (`ETag`, else `Last-Modified`), which a later resume sends as `If-Range`. Transports that resume by
-     * other means (Apple's resume data) may skip it.
+     * [validator] (`ETag`, else `Last-Modified`), which a later resume sends as `If-Range`.
      */
     fun onResponse(id: String, validator: String?)
 
@@ -163,4 +165,18 @@ interface DownloadTransport {
     fun reattach(ids: List<String>, listener: TransferListener, done: (running: List<String>) -> Unit) {
         done(emptyList())
     }
+}
+
+/**
+ * The room downloads leave free on a volume, for the database, the downloads' subtitles and artwork, and the system. A
+ * transfer of a known size starts only with this much to spare beyond what it still needs, and every transfer looks at
+ * its volume before each [SAMPLE_BYTES] it writes, ending [TransferResult.DiskFull] before a write that would leave
+ * less: whether its size is known or not, and however many transfers write to the volume at once.
+ */
+object StorageFloor {
+    const val BYTES: Long = 100L * 1024 * 1024
+    const val SAMPLE_BYTES: Long = 1024L * 1024
+
+    /** Whether [required] more bytes leave [BYTES] of a volume's [free] bytes free; a volume that can't be told fits. */
+    fun fits(free: Long?, required: Long): Boolean = free == null || free - required >= BYTES
 }

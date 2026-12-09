@@ -706,7 +706,7 @@ class DownloadManager internal constructor(
         }
     }
 
-    /** [reported]: the bytes the transfer last reported (a platform may keep them as resume data, not in the part). */
+    /** [reported]: the bytes the transfer last reported (a platform may still be moving them into the part). */
     private suspend fun applyStop(id: Long, reason: StopReason, reported: Long?) {
         repo.setTransferring(id, false)
         when (reason) {
@@ -747,7 +747,7 @@ class DownloadManager internal constructor(
 
     /**
      * The download's progress once its transfer stopped: the part file's size, or the bytes the transfer last
-     * [reported] when more (Apple keeps them as resume data until the transfer resumes).
+     * [reported] when more (Apple puts what its task received into the part as the task stops).
      */
     private suspend fun keepProgress(id: Long, reported: Long?) {
         val row = repo.download(id) ?: return

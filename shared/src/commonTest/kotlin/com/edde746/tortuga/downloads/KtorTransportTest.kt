@@ -203,14 +203,14 @@ class KtorTransportTest {
         writeTo(incoming, file.copyOfRange(100_000, file.size))
 
         val range = "bytes 100000-${file.size - 1}/${file.size}"
-        val appended = TransferFiles.adopt(request(offset = 100_000), incoming.toString(), 206, range, file.size - 100_000L, "\"e\"", null)
+        val appended = TransferFiles.adopt(request(offset = 100_000), null, incoming.toString(), 206, range, file.size - 100_000L, "\"e\"", null)
 
         assertEquals(TransferResult.Completed(file.size.toLong(), "\"e\""), appended)
         assertContentEquals(file, read())
         assertFalse(SystemFileSystem.exists(incoming))
 
         writeTo(incoming, file)
-        val replaced = TransferFiles.adopt(request(offset = 0), incoming.toString(), 200, null, file.size.toLong(), null, "Mon, 01 Jan 2024 00:00:00 GMT")
+        val replaced = TransferFiles.adopt(request(offset = 0), null, incoming.toString(), 200, null, file.size.toLong(), null, "Mon, 01 Jan 2024 00:00:00 GMT")
         assertEquals(TransferResult.Completed(file.size.toLong(), "Mon, 01 Jan 2024 00:00:00 GMT"), replaced)
         assertContentEquals(file, read())
         assertFalse(SystemFileSystem.exists(incoming))
@@ -223,13 +223,32 @@ class KtorTransportTest {
         write(file.copyOf(100_000))
         writeTo(incoming, file)
 
-        assertEquals(TransferResult.Changed, TransferFiles.adopt(request(offset = 100_000), incoming.toString(), 200, null, file.size.toLong(), null, null))
+        assertEquals(TransferResult.Changed, TransferFiles.adopt(request(offset = 100_000), null, incoming.toString(), 200, null, file.size.toLong(), null, null))
         assertEquals(0, read().size)
         assertFalse(SystemFileSystem.exists(incoming))
 
         writeTo(incoming, ByteArray(0))
-        assertEquals(TransferResult.Http(410), TransferFiles.adopt(request(offset = 0), incoming.toString(), 410, null, null, null, null))
+        assertEquals(TransferResult.Http(410), TransferFiles.adopt(request(offset = 0), null, incoming.toString(), 410, null, null, null, null))
         assertFalse(SystemFileSystem.exists(incoming))
+    }
+
+    @Test
+    fun adoptCallsAResumedBodyEndingShortOfTheFileTruncatedUnlessItWasAChunk() {
+        SystemFileSystem.createDirectories(directory)
+        val incoming = Path(directory, "video.mkv.part.incoming")
+        val range = "bytes 100000-199999/${file.size}"
+        write(file.copyOf(100_000))
+        writeTo(incoming, file.copyOfRange(100_000, 200_000))
+
+        val resumed = TransferFiles.adopt(request(offset = 100_000), null, incoming.toString(), 206, range, 100_000L, "\"e\"", null)
+
+        assertEquals(TransferResult.Network("Truncated"), resumed)
+        assertContentEquals(file.copyOf(200_000), read(), "what arrived is kept for the next attempt")
+
+        write(file.copyOf(100_000))
+        writeTo(incoming, file.copyOfRange(100_000, 200_000))
+        val chunk = TransferFiles.adopt(request(offset = 100_000), 199_999L, incoming.toString(), 206, range, 100_000L, "\"e\"", null)
+        assertEquals(TransferResult.Completed(200_000L, "\"e\""), chunk)
     }
 
     /** As [KtorTransport] answers a 200 whose length isn't the resolved size: the file changed, the manager restarts it. */
@@ -240,15 +259,42 @@ class KtorTransportTest {
         val other = file.copyOf(file.size - 1_000)
         writeTo(incoming, other)
 
-        val adopted = TransferFiles.adopt(request(offset = 0), incoming.toString(), 200, null, other.size.toLong(), "\"v2\"", null)
+        val adopted = TransferFiles.adopt(request(offset = 0), null, incoming.toString(), 200, null, other.size.toLong(), "\"v2\"", null)
 
         assertEquals(TransferResult.Changed, adopted)
         assertFalse(SystemFileSystem.exists(part) && read().isNotEmpty())
         assertFalse(SystemFileSystem.exists(incoming))
     }
 
-    private fun TestScope.transport(http: FakeHttp) =
-        KtorTransport(http.client, StandardTestDispatcher(testScheduler), SystemFileSystem, testTimeSource)
+    @Test
+    fun aTransferOfUnknownSizeStopsBeforeItLeavesLessThanTheFloorFree() = runTest {
+        val large = lcgBytes(4 shl 20, seed = 4)
+        val http = FakeHttp(this) { respond(large, HttpStatusCode.OK) }
+        var looks = 0
+        // Another download fills the volume once this transfer is under way.
+        val free = { _: String -> if (++looks <= 2) 1L shl 40 else StorageFloor.BYTES + StorageFloor.SAMPLE_BYTES - 1 }
+
+        val result = transport(http, free).transfer(request(offset = 0).copy(expectedSize = null), RecordingListener())
+
+        assertEquals(TransferResult.DiskFull, result)
+        val kept = read().size.toLong()
+        assertTrue(kept >= 2 * StorageFloor.SAMPLE_BYTES && kept < large.size, "what was written before the third look is kept: $kept")
+    }
+
+    @Test
+    fun aTransferWithRoomToSpareLooksAtItsVolumeOncePerSample() = runTest {
+        val large = lcgBytes((3 shl 20) + 1, seed = 3)
+        val http = FakeHttp(this) { request -> serveVideo(request, large) }
+        var looks = 0
+
+        val result = transport(http) { looks++; 1L shl 40 }.transfer(request(offset = 0).copy(expectedSize = large.size.toLong()), RecordingListener())
+
+        assertEquals(TransferResult.Completed(large.size.toLong(), "\"v1\""), result)
+        assertTrue(looks in 3..4, "once per MiB, not per chunk: $looks")
+    }
+
+    private fun TestScope.transport(http: FakeHttp, freeBytes: (String) -> Long? = { null }) =
+        KtorTransport(http.client, StandardTestDispatcher(testScheduler), SystemFileSystem, testTimeSource, freeBytes)
 
     private fun request(offset: Long, validator: String? = null) = TransferRequest(
         id = "1",

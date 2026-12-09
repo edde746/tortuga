@@ -280,7 +280,7 @@ class DownloadManagerTest {
     @Test
     fun aDownloadWithoutRoomForItsSizeFailsBeforeTransferring() = downloadsTest(fake = true) { h ->
         h.serveCdn(bytes)
-        h.platform.free = DownloadWorker.SPACE_MARGIN
+        h.platform.free = StorageFloor.BYTES
         val manager = h.install()
 
         val id = manager.enqueue(h.profileId, FILM, FILM.id, cdnChoice()).id
@@ -312,7 +312,7 @@ class DownloadManagerTest {
         h.settle()
 
         // The OS's error, in the user's language, can't say the disk is full: the space left does.
-        h.platform.free = DownloadWorker.SPACE_MARGIN - 1
+        h.platform.free = StorageFloor.BYTES - 1
         h.fakeTransport.finish(first.toString(), TransferResult.WriteFailed)
         h.settle()
 

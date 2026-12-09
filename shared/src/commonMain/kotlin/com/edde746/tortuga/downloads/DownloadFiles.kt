@@ -21,7 +21,10 @@ internal object DownloadNames {
     const val ARTWORK = "artwork"
     const val PART = ".part"
 
-    /** What sits next to a part file while a platform transport works on it (Apple: resume data, a received body). */
+    /**
+     * What sits next to a part file while a platform transport works on it (Apple: a received body), and the resume
+     * data earlier versions kept there, which goes with the part.
+     */
     val PART_SIDECARS = listOf(".part.resume", ".part.incoming")
 
     /** The video's path under its location, with [extension]. */

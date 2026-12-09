@@ -33,7 +33,7 @@ internal class DesktopDownloads(http: HttpClient, private val root: Path) : Down
     override fun freeBytes(path: String): Long? =
         generateSequence(File(path).absoluteFile) { it.parentFile }.firstOrNull { it.exists() }?.usableSpace
 
-    override val transport: DownloadTransport = KtorTransport(http)
+    override val transport: DownloadTransport = KtorTransport(http, ::freeBytes)
 
     override val wifiOnlyDefault: Boolean? = null
 
