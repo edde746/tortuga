@@ -82,6 +82,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.isBackPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
@@ -95,7 +96,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.edde746.tortuga.model.FormFactor
@@ -253,9 +256,9 @@ internal val LocalOverlayHost = staticCompositionLocalOf<OverlayHost?> { null }
  * [content] with its dialogs and sheets drawn over all of it, newest on top, and the [TopOverlay]s over those. Placed
  * once around the app ([com.edde746.tortuga.ui.app.TortugaFrame]). An overlay that closes gives focus back to the
  * control that opened it ([OverlayHost.closed]). The content and the overlays share the window's Back key press
- * ([LocalBackPress]) and know the press key held down ([LocalHeldSelect]). A screen reader reaches only the newest
- * dialog or sheet: what lies under it (the app, an earlier one) has no semantics while it is open, as the scrim keeps
- * touch and focus from it.
+ * ([LocalBackPress]) and know the press key held down ([LocalHeldSelect]); on the desktop the mouse's back button is
+ * Back as well ([mouseBack]). A screen reader reaches only the newest dialog or sheet: what lies under it (the app, an
+ * earlier one) has no semantics while it is open, as the scrim keeps touch and focus from it.
  */
 @Composable
 internal fun OverlayHostBox(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
@@ -263,7 +266,7 @@ internal fun OverlayHostBox(modifier: Modifier = Modifier, content: @Composable 
     val backPress = remember { BackPress() }
     val heldSelect = remember { HeldSelect() }
     val contentFocused = remember { booleanArrayOf(false) }
-    Box(modifier.then(host.appFocus.modifier).onPreviewKeyEvent(heldSelect::watch)) {
+    Box(modifier.then(host.appFocus.modifier).onPreviewKeyEvent(heldSelect::watch).mouseBack()) {
         CompositionLocalProvider(LocalOverlayHost provides host, LocalBackPress provides backPress, LocalHeldSelect provides heldSelect) {
             Box(
                 Modifier
@@ -288,6 +291,32 @@ internal fun OverlayHostBox(modifier: Modifier = Modifier, content: @Composable 
         // After the overlay has left the layout, and the screens under it have changed with what closed it.
         withFrameNanos { }
         host.settle(contentFocused[0])
+    }
+}
+
+/**
+ * On the desktop, the mouse's back button is the system's back ([SystemBackHandler]: the open dialog or sheet first,
+ * else the screen), once per press, wherever the pointer is: heard before anything under the pointer takes the press.
+ * Android turns the button into its own Back, and TV has no mouse.
+ */
+@Composable
+private fun Modifier.mouseBack(): Modifier {
+    if (LocalWindowLayout.current.formFactor != FormFactor.DESKTOP) return this
+    val dispatcher = LocalNavigationEventDispatcherOwner.current?.navigationEventDispatcher ?: return this
+    val input = remember(dispatcher) { DirectNavigationEventInput() }
+    DisposableEffect(dispatcher, input) {
+        dispatcher.addInput(input)
+        onDispose { dispatcher.removeInput(input) }
+    }
+    return pointerInput(input) {
+        awaitPointerEventScope {
+            var down = false
+            while (true) {
+                val pressed = awaitPointerEvent(PointerEventPass.Initial).buttons.isBackPressed
+                if (pressed && !down) input.backCompleted()
+                down = pressed
+            }
+        }
     }
 }
 
