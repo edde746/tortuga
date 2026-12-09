@@ -107,6 +107,17 @@ class TrackChooserTest {
     }
 
     @Test
+    fun aTitleThatSaysCcCountsAsSdh() {
+        val englishCc = track(7, SUBTITLE, "eng", title = "English (CC)")
+        val plain = subtitles - englishSdh + englishCc
+        assertEquals(englishCc, TrackChooser.subtitle(plain, audioLanguage = "jpn", preferred = listOf("en"), captions = true))
+        assertEquals(englishFull, TrackChooser.subtitle(plain, audioLanguage = "jpn", preferred = listOf("en"), captions = false))
+        // "Accent" holds the letters but not the word.
+        val accent = track(8, SUBTITLE, "eng", title = "English Accent")
+        assertEquals(englishFull, TrackChooser.subtitle(listOf(englishFull, accent), "jpn", listOf("en"), captions = true))
+    }
+
+    @Test
     fun aCarriedPickTakesTheSameTrackWhereverTheNextFileHasIt() {
         val next = EPISODE_2_TRACKS
         assertEquals(next.withId(SUBTITLE, 2), TrackChooser.carried(next, EPISODE_1_TRACKS.withId(SUBTITLE, 5)), "Français, 5th then 2nd")

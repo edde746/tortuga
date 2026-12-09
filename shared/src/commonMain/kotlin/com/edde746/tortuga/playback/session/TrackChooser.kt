@@ -210,7 +210,8 @@ internal object TrackChooser {
     /** Containers often leave the flag unset and say it in the title ("English (Forced)"). */
     private fun Track.isForced() = forced || title.mentions("forced")
 
-    private fun Track.isSdh() = hearingImpaired || title.mentions("sdh")
+    /** Captions for the deaf and hard of hearing: the flag, or a title that says so ("English SDH", "English (CC)"). */
+    private fun Track.isSdh() = hearingImpaired || title.mentions("sdh") || title.mentions("cc")
 
     private fun Track.isCommentary() = title.mentions("commentary")
 
