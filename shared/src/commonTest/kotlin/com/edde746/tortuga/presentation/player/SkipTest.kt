@@ -341,19 +341,15 @@ class SkipTest {
     }
 
     @Test
-    fun stoppingTheCreditsCountdownLeavesThePlainUpNextButtonAndNoSecondCountdown() = playerTest {
+    fun inputKeepsTheCreditsCountingDownToTheNextEpisode() = playerTest {
         modes(credits = SkipMode.AUTO)
         sessionInfo { it.copy(nextEpisode = next) }
         clipAt(44.0)
-        advance(1.seconds)
+        advance(1500.milliseconds)
         input(InputEvent.PointerMove(overControls = false))
-        assertEquals(upNext(progress = null), state.prompt)
-        advance(30.seconds)
-        assertEquals(0, session.nextEpisodes, "auto-play cancelled for the file")
-        engineState { it.copy(positionSeconds = 60.0, eof = true, paused = true) }
-        assertEquals(0, session.nextEpisodes)
-        assertEquals(upNext(progress = null, withControls = true), state.prompt)
-        dispatch(state.prompt!!.command)
+        dispatch(PlayerCommand.ShowControls)
+        assertEquals(0.5f, state.prompt?.progress, "a pointer move and a button keep it counting")
+        advance(1500.milliseconds)
         assertEquals(1, session.nextEpisodes)
     }
 
@@ -368,7 +364,7 @@ class SkipTest {
     }
 
     @Test
-    fun backOnTheCreditsCountdownDismissesUpNextToo() = playerTest(InputProfile.TV) {
+    fun backOnTheCreditsCountdownDismissesUpNextTooAndTheEndStopsOnItsPlainButton() = playerTest(InputProfile.TV) {
         modes(credits = SkipMode.AUTO)
         sessionInfo { it.copy(nextEpisode = next) }
         clipAt(44.0)
@@ -377,6 +373,11 @@ class SkipTest {
         advance(20.seconds)
         assertEquals(0, session.nextEpisodes)
         assertEquals(0, host.closed)
+        engineState { it.copy(positionSeconds = 60.0, eof = true, paused = true) }
+        assertEquals(0, session.nextEpisodes)
+        assertEquals(upNext(progress = null), state.prompt, "the end stops on the plain button")
+        dispatch(state.prompt!!.command)
+        assertEquals(1, session.nextEpisodes)
     }
 
     @Test

@@ -106,10 +106,11 @@ import kotlin.time.TimeSource
  *   (with auto-play on), else as up next does. In a room, only those who may control the playback see the skip button,
  *   and only the host skips on its own.
  * - The skip button and up next are one prompt button ([PromptButton], [PlayerUiState.prompt]), one at a time. Any input
- *   on the player stops its countdown and leaves the plain button: every [onInput] event (taps, clicks, pointer moves,
- *   wheel, pinches, keys, a remote's presses, focus moves) and every command from the views but [PlayerCommand.CloseMenu]
- *   ([dispatch]: buttons, menus, the seek bar's scrubs, the system's media controls). For up next, and for credits
- *   counting down to the next episode, that cancels the auto-play for the rest of the file.
+ *   on the player stops an automatic skip's countdown and leaves the plain button: every [onInput] event (taps, clicks,
+ *   pointer moves, wheel, pinches, keys, a remote's presses, focus moves) and every command from the views but
+ *   [PlayerCommand.CloseMenu] ([dispatch]: buttons, menus, the seek bar's scrubs, the system's media controls). A
+ *   countdown to the next episode (up next's, or the credits' in its place) goes on through all of it, waiting while a
+ *   menu is open: only dismissing the button (Back) cancels the auto-play for the rest of the file.
  * - Play at the end of the file (ended, or the end of the video reached by the sleep timer) starts it over.
  * - A wait the engine reports ([EngineState.buffering]) shows as [PlaybackStatus.BUFFERING], with its spinner, once it
  *   has lasted [BUFFERING_GRACE]: a seek within what is read ahead or a brief stall for the cache shows nothing.
@@ -339,8 +340,8 @@ class PlayerStore(
 
     /**
      * Runs a command from the views: buttons, menus, sliders, the prompt button, the error screen, the system's media
-     * controls. Each is the viewer's doing and stops a prompt's countdown, but for [PlayerCommand.CloseMenu], which views
-     * also send when a menu goes by itself (a room that ended takes its panel along).
+     * controls. Each is the viewer's doing and stops an automatic skip's countdown, but for [PlayerCommand.CloseMenu],
+     * which views also send when a menu goes by itself (a room that ended takes its panel along).
      */
     fun dispatch(command: PlayerCommand) {
         if (command != PlayerCommand.CloseMenu) interruptPrompt()
@@ -418,16 +419,12 @@ class PlayerStore(
     }
 
     /**
-     * Anything the viewer does on the player stops a prompt's countdown: an automatic skip's, and up next's for the rest
-     * of the file, as for credits counting down to the next episode in its place.
+     * Anything the viewer does on the player stops an automatic skip's countdown, but never one to the next episode (up
+     * next's, or credits counting down to it in its place): only dismissing it does ([dismissPrompt]).
      */
     private fun interruptPrompt() {
-        val nextEpisodeCountdown = upNext.counting || skip.counting && skip.segment?.let(::playsNextEpisode) == true
-        if (!skip.counting && !nextEpisodeCountdown) return
-        update {
-            skip.interrupt()
-            if (nextEpisodeCountdown) upNext.interrupt()
-        }
+        if (!skip.counting || skip.segment?.let(::playsNextEpisode) == true) return
+        update { skip.interrupt() }
     }
 
     private fun handleInput(event: InputEvent): Boolean = when (event) {
@@ -1397,7 +1394,7 @@ class PlayerStore(
 
     private fun evaluateSkip() {
         skip.follow(displayPosition(), segments(), info.skipping, ::autoSkipAllowed)
-        skip.tickWhile(playing = !scrubber.active && playingOn())
+        skip.tickWhile(playing = !scrubber.active && menu == null && playingOn())
     }
 
     private fun evaluateUpNext() {
@@ -1413,10 +1410,11 @@ class PlayerStore(
             else -> null
         }
         val countdown = next?.countdownSeconds?.takeIf { next.autoplay }
-        // While the skip button counts down to the next episode, it is up next.
-        val held = skip.counting && skip.segment?.toEnd == true
-        if (upNext.follow(displayPosition(), duration, engineState.eof, start, countdown, held)) playNextEpisode()
-        upNext.tickWhile(playing = !scrubber.active && playingOn())
+        // While the skip button counts down to the next episode, it is up next; while a menu is open, it waits for it to
+        // close, and so does the next episode at the end of the file.
+        val held = skip.counting && skip.segment?.toEnd == true || menu != null
+        if (upNext.follow(displayPosition(), duration, engineState.eof, start, countdown, held) && menu == null) playNextEpisode()
+        upNext.tickWhile(playing = !scrubber.active && menu == null && playingOn())
     }
 
     private fun onUpNextStep(): Unit = update { if (upNext.step()) playNextEpisode() }
@@ -1478,17 +1476,17 @@ class PlayerStore(
     }
 
     /**
-     * Back on the prompt button: up next stays away until the position is back before where it came up, a skip button
-     * until the playback leaves the segment (for credits to the end, up next with it).
+     * Back on the prompt button: up next goes, its auto-play cancelled for this file (the end then stops on its plain
+     * button), a skip button until the playback leaves the segment (for credits to the end, up next with it).
      */
     private fun dismissPrompt() {
         if (upNext.shown) {
-            upNext.finish()
+            upNext.dismiss()
             return
         }
         val segment = skip.segment ?: return
         skip.dismiss()
-        if (segment.toEnd) upNext.finish()
+        if (segment.toEnd) upNext.dismiss()
     }
 
     // Sleep timer

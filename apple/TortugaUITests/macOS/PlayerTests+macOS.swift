@@ -200,14 +200,14 @@ extension PlayerTests {
     }
 
     /// Up next on the test addon's own series (three 20 s episodes; the stream in a binge group, so the next episode
-    /// plays on without asking), 10 s before an episode's end, the pointer out of the window (a pointer moving over the
-    /// player stops a countdown): on the first episode it offers "S1E2 · Episode 2", read as "Play the next episode:
-    /// S1E2 · Episode 2" with its seconds left as its value ("Automatically in 8 seconds"), counting down (shot as
-    /// "upnext-counting"), and with nothing touched plays the second episode, whose own offers the third. There a click
-    /// on the video (which pauses it) stops the countdown: played on by Space, the episode ends with the plain button
-    /// still up, no seconds left in its value, and no other following (shot as "upnext-cancelled"), beside the controls'
-    /// Next episode (both episode buttons enabled) and clear of them; a click on it plays the third episode.
-    func testUpNextCountsDownToTheNextEpisodeAndAClickStopsIt() throws {
+    /// plays on without asking), 10 s before an episode's end, the pointer out of the window: on the first episode it
+    /// offers "S1E2 · Episode 2", read as "Play the next episode: S1E2 · Episode 2" with its seconds left as its value
+    /// ("Automatically in 8 seconds"), counting down (shot as "upnext-counting"), and with nothing touched plays the
+    /// second episode, whose own offers the third. There a click on the video pauses it and Space plays on, the
+    /// countdown going on through both; Escape dismisses it: the episode ends with the plain button up, no seconds left
+    /// in its value, and no other following (shot as "upnext-cancelled"), beside the controls' Next episode (both
+    /// episode buttons enabled) and clear of them; a click on it plays the third episode.
+    func testUpNextCountsDownToTheNextEpisodeAndEscapeDismissesIt() throws {
         try launchDev(addon: true, open: ["board", "detail:series:tortuga-series", "streams:series:tortuga-series:tortuga-series:1:1"])
         ready(require("streams.row.1", timeout: 60, "the first episode's Streams sheet lists the stream in a binge group")).click()
         let video = require("player.video", timeout: 20, "a click on the stream opens the player")
@@ -233,21 +233,27 @@ extension PlayerTests {
         if !waitUntil(40, { promptLabel("player.upNext").contains("S1E3") }) {
             fail("the second episode doesn't offer the third: up next reads '\(promptLabel("player.upNext"))'")
         }
-        // The second episode's up next counts down to its end at 20 s: a click on the video stops it, and pauses.
+        // The second episode's up next counts down to its end at 20 s: a click on the video pauses it and Space plays
+        // on, the countdown still going.
         ready(video).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).click()
         let playPause = element("player.playPause")
         if !waitUntil(5, { playPause.exists && playPause.label == "Play" }) { fail("a click on the video doesn't pause the second episode") }
         app.typeKey(" ", modifierFlags: [])
+        if !promptCountdown("player.upNext").hasPrefix("Automatically in") {
+            fail("after a click and Space up next says '\(promptCountdown("player.upNext"))' as its value: its countdown stopped")
+        }
+        // Escape dismisses it, auto-play of the next episode with it.
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        requireGone("player.upNext", timeout: 5, "Escape dismisses up next")
         var ended = requirePlayback(19, timeout: 20)
         // The episode's end passes (20 s) unless the third follows, which takes the position back; then up next is the
-        // plain S1E3 button and the player is at the end, read once as they show there (the button is made anew as the
-        // countdown turns into it, so it is briefly gone in between).
+        // plain S1E3 button and the player is at the end, read once as they show there.
         _ = holds(for: 3) { (playerPosition() ?? ended) >= 19 }
         ended = playerPosition() ?? ended
         let label = promptLabel("player.upNext"), countdown = promptCountdown("player.upNext")
-        if !label.contains("S1E3") { fail("after a click and the episode's end up next reads '\(label)', not the plain S1E3 button") }
+        if !label.contains("S1E3") { fail("after Escape and the episode's end up next reads '\(label)', not the plain S1E3 button") }
         if !countdown.isEmpty { fail("the plain up next at the episode's end still says '\(countdown)' as its value") }
-        if ended < 19 { fail("after a click on the video up next still played the next episode (the player at \(ended) s)") }
+        if ended < 19 { fail("after Escape on up next it still played the next episode (the player at \(ended) s)") }
         let title = require("player.title", timeout: 5, "at the end of the second episode the controls show the title")
         if !fullText(of: title).contains("S1E2") { fail("at the end of the second episode the title reads '\(fullText(of: title))', not S1E2") }
         requireEpisodeButtons((previous: true, next: true), "the second episode's controls beside up next")

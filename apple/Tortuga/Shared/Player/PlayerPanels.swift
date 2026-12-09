@@ -32,7 +32,8 @@ enum PlayerPanelTab: Hashable {
 /// symbol) or up next (`player.upNext`, "S1E2 · Please Remain Calm" after a skip-next symbol), one capsule on the
 /// player's glass. Pressing it does the store's `PlayerPrompt.command` (skip the segment, play the next episode). While
 /// it counts down (an automatic skip, auto-play of the next episode) a white fill grows from its leading edge, a step
-/// every tenth of a second (`PlayerPrompt.progress`); the store stops that at any input, which leaves the plain button.
+/// every tenth of a second (`PlayerPrompt.progress`); the store stops an automatic skip's at any input, which leaves the
+/// plain button, and up next's only when it is dismissed.
 /// It hugs its label up to the width the corner gives it (`PlayerOverlay`), past which the label's text is cut short
 /// and its lead (the episode's code) never is. It takes focus on tvOS as it comes up by itself (`PlayerFocus.prompt`;
 /// not as it comes back with the controls past its own seconds, `PlayerPrompt.withControls`), where Select presses it

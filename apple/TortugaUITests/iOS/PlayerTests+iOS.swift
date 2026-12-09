@@ -769,13 +769,12 @@ extension PlayerTests {
     /// plays on without asking), 10 s before an episode's end: on the first episode it offers "S1E2 · Episode 2", read
     /// as "Play the next episode: S1E2 · Episode 2" with its seconds left as its value ("Automatically in 8 seconds"),
     /// counting down (shot as "upnext-counting"), and with nothing touched plays the second episode, whose own offers the
-    /// third. There a tap on the video stops the countdown: the plain button stays, no seconds left in its value, the
-    /// episode ends and no other follows (shot as "upnext-cancelled"), the controls' Next episode beside it (both episode
-    /// buttons enabled), the button clear of the controls; a tap on it plays the third episode. On iPad, launched again
-    /// in landscape, the second episode's plain up next is clear of the controls there too (the iPhone's player was in
-    /// landscape already). The device never turns while the player is up (the iPad with iOS 27.0 stalls XCUITest after
-    /// such a turn: `testEpisodeButtonsPlayThePreviousEpisode`).
-    func testUpNextCountsDownToTheNextEpisodeAndATapStopsIt() throws {
+    /// third. There a tap on the video brings the controls up and the countdown goes on: still counting, beside the
+    /// controls' Next episode (both episode buttons enabled) and clear of the controls (shot as "upnext-with-controls"),
+    /// it plays the third episode. On iPad, launched again in landscape, the second episode's counting up next is clear
+    /// of the controls there too (the iPhone's player was in landscape already). The device never turns while the
+    /// player is up (the iPad with iOS 27.0 stalls XCUITest after such a turn: `testEpisodeButtonsPlayThePreviousEpisode`).
+    func testUpNextCountsDownToTheNextEpisodeThroughATap() throws {
         addTeardownBlock { self.turn(to: .portrait) }
         try launchDev(addon: true, open: ["board", "detail:series:tortuga-series", "streams:series:tortuga-series:tortuga-series:1:1"])
         ready(require("streams.row.1", timeout: 60, "the first episode's Streams sheet lists the stream in a binge group")).tap()
@@ -799,29 +798,22 @@ extension PlayerTests {
         if !waitUntil(40, { promptLabel("player.upNext").contains("S1E3") }) {
             fail("the second episode doesn't offer the third: up next reads '\(promptLabel("player.upNext"))' at \(playerPosition() ?? 0) s")
         }
-        // The second episode's up next counts down to its end at 20 s: a tap on the video, clear of the controls
-        // should they show, stops it.
+        // The second episode's up next counts down to its end at 20 s: a tap on the video brings the controls up and
+        // leaves it counting.
         video.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
-        requirePlayback(19, timeout: 20)
-        // Past the episode's end (20 s), unless the stopped countdown plays the next episode anyway, which takes the
-        // position back; then the plain button and the player at the end are read once, as they show there (the
-        // button is made anew as the countdown turns into it, so it is briefly gone in between).
-        _ = holds(for: 3) { (playerPosition() ?? 0) >= 19 }
-        let label = promptLabel("player.upNext"), countdown = promptCountdown("player.upNext"), ended = playerPosition() ?? 0
-        if !label.contains("S1E3") { fail("after a tap and the episode's end up next reads '\(label)', not the plain S1E3 button") }
-        if !countdown.isEmpty { fail("the plain up next at the episode's end still says '\(countdown)' as its value") }
-        if ended < 19 { fail("after a tap on the video up next still played the next episode (the player at \(ended) s)") }
-        let title = require("player.title", timeout: 5, "the controls show the title at the second episode's end")
-        if !text(of: title).contains("S1E2") { fail("at the end of the second episode the title reads '\(text(of: title))', not S1E2") }
+        let title = require("player.title", timeout: 5, "a tap on the video brings the controls up")
+        if !text(of: title).contains("S1E2") { fail("the second episode's title reads '\(text(of: title))', not S1E2") }
+        if !promptCountdown("player.upNext").hasPrefix("Automatically in") {
+            fail("after a tap on the video up next says '\(promptCountdown("player.upNext"))' as its value: its countdown stopped")
+        }
         requireEpisodeButtons((previous: true, next: true), "the second episode's controls beside up next")
-        requireClearOfTheControls("player.upNext", "the plain up next at the episode's end")
-        shot("upnext-cancelled")
-        ready(require("player.upNext", timeout: 5, "the plain up next stays at the episode's end")).tap()
-        pauseOnEpisode("S1E3", video, "a tap on up next")
+        requireClearOfTheControls("player.upNext", "the counting up next with the controls")
+        shot("upnext-with-controls")
+        pauseOnEpisode("S1E3", video, "up next's countdown after a tap")
         // The iPhone's player was in landscape already.
         guard isPad else { return }
         // In landscape the button may reach up beside the transport: clear of it, the second episode's countdown
-        // stopped the same way.
+        // with the controls brought up the same way.
         Self.quitAndTurn(to: .landscapeLeft)
         try launchDev(addon: true, open: ["board", "detail:series:tortuga-series", "streams:series:tortuga-series:tortuga-series:1:2"])
         ready(require("streams.row.1", timeout: 60, "the second episode's Streams sheet lists the stream in a binge group")).tap()
@@ -829,12 +821,9 @@ extension PlayerTests {
         requirePlayback(1, timeout: 90)
         require("player.upNext", timeout: 40, "the second episode's last 10 s bring up next in landscape")
         landscapeVideo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
-        requirePlayback(19, timeout: 20)
-        // Past the episode's end, as above.
-        _ = holds(for: 3) { (playerPosition() ?? 0) >= 19 }
         requireEpisodeButtons((previous: true, next: true), "the second episode's controls beside up next in landscape")
-        requireClearOfTheControls("player.upNext", "the plain up next at the episode's end in landscape")
-        screenShot("upnext-cancelled in landscape")
+        requireClearOfTheControls("player.upNext", "the counting up next with the controls in landscape")
+        screenShot("upnext-with-controls in landscape")
         Self.quitAndTurn(to: .portrait)
     }
 

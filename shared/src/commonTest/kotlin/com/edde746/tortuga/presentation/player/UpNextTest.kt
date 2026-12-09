@@ -54,42 +54,28 @@ class UpNextTest {
     }
 
     @Test
-    fun anyInputCancelsTheAutoPlayForTheFileAndLeavesThePlainButton() = playerTest {
+    fun inputKeepsTheCountdownGoingAndTheEndPlaysTheNextEpisode() = playerTest {
         sessionInfo { it.copy(nextEpisode = next) }
         playing(position = 590.0, duration = 600.0)
         advance(2.seconds)
         input(InputEvent.PointerMove(overControls = false))
-        assertEquals(upNext(progress = null), state.prompt)
-        advance(4.seconds)
-        assertTrue(!state.controlsVisible, "the controls hid")
-        assertNotNull(state.prompt, "the plain button shows for 8 s after the input")
-        advance(4.seconds)
-        assertNull(state.prompt, "then with the controls only")
-        input(InputEvent.PointerMove(overControls = false))
-        assertEquals(upNext(progress = null, withControls = true), state.prompt, "back with the controls, only with them")
-        advance(30.seconds)
-        assertEquals(0, session.nextEpisodes, "cancelled: it doesn't play the next episode on its own")
-
-        engineState { it.copy(positionSeconds = 600.0, eof = true) }
-        assertEquals(0, session.nextEpisodes, "nor at the end of the file")
-        assertEquals(PlaybackStatus.ENDED, state.status)
-        assertEquals(upNext(progress = null, withControls = true), state.prompt, "the end keeps the controls up, and the button with them")
-
-        // Back before its start and through it again, in the same file: still plain.
-        engineState { it.copy(positionSeconds = 300.0, eof = false) }
-        assertNull(state.prompt)
-        position(595.0)
-        assertEquals(upNext(progress = null), state.prompt)
-        dispatch(state.prompt!!.command)
-        assertEquals(1, session.nextEpisodes, "pressed, the plain button plays the next episode")
+        input(InputEvent.Wheel(1.0))
+        press(InputKey.SPACE)
+        press(InputKey.SPACE)
+        assertEquals(upNext(progress = 0.2f, secondsLeft = 8), state.prompt, "a pointer move, the wheel and a pause and play keep it counting")
+        assertTrue(state.controlsVisible)
+        advance(7900.milliseconds)
+        assertEquals(0, session.nextEpisodes)
+        advance(100.milliseconds)
+        assertEquals(1, session.nextEpisodes, "it ran out: the next episode plays")
     }
 
     @Test
     fun theNextFileCountsDownAgain() = playerTest {
         sessionInfo { it.copy(nextEpisode = next) }
         playing(position = 590.0, duration = 600.0)
-        input(InputEvent.PointerMove(overControls = false))
-        assertEquals(null, state.prompt?.progress)
+        dispatch(PlayerCommand.Back)
+        assertNull(state.prompt)
         // The next file: unloaded, then playing to its end.
         engineState { it.copy(loaded = false, positionSeconds = 0.0) }
         playing(position = 590.0, duration = 600.0)
@@ -97,52 +83,47 @@ class UpNextTest {
     }
 
     @Test
-    fun aTapCancelsItOnATouchScreen() = playerTest(InputProfile.TOUCH) {
+    fun aTapKeepsItCountingOnATouchScreen() = playerTest(InputProfile.TOUCH) {
         sessionInfo { it.copy(nextEpisode = next) }
         playing(position = 590.0, duration = 600.0)
         input(InputEvent.Click(0.5f))
-        assertEquals(upNext(progress = null), state.prompt)
-        advance(20.seconds)
-        assertEquals(0, session.nextEpisodes)
-    }
-
-    @Test
-    fun theViewersCommandsCancelItButAMenuClosingByItselfDoesNot() = playerTest {
-        sessionInfo { it.copy(nextEpisode = next) }
-        playing(position = 590.0, duration = 600.0)
-        dispatch(PlayerCommand.CloseMenu)
-        assertEquals(0f, state.prompt?.progress)
-        dispatch(PlayerCommand.OpenMenu(PlayerMenu.SUBTITLES))
-        assertEquals(upNext(progress = null), state.prompt)
-        advance(20.seconds)
-        assertEquals(0, session.nextEpisodes)
-    }
-
-    @Test
-    fun onTvAnyRemotePressCancelsItAndSelectStillPlaysTheNextEpisode() = playerTest(InputProfile.TV) {
-        sessionInfo { it.copy(nextEpisode = next.copy(countdownSeconds = 30)) }
-        playing(position = 575.0, duration = 600.0)
-        advance(5.seconds)
-        assertTrue(!state.controlsVisible)
-        assertTrue(state.prompt?.progress != null)
-        assertTrue(!press(InputKey.UP), "Up is the platform's: nothing above the button")
-        assertEquals(upNext(progress = null), state.prompt)
-        press(InputKey.DOWN)
-        assertTrue(state.controlsVisible, "Down brings the controls up")
-        dispatch(PlayerCommand.HideControls)
-        advance(5.seconds)
-        assertEquals(0, session.nextEpisodes)
-        assertEquals(upNext(progress = null), state.prompt, "the plain button, still in its 8 s")
-        assertTrue(press(InputKey.SELECT))
+        advance(1.seconds)
+        assertEquals(upNext(progress = 0.1f, secondsLeft = 9), state.prompt)
+        advance(9.seconds)
         assertEquals(1, session.nextEpisodes)
     }
 
     @Test
-    fun onTvFocusMovingCancelsIt() = playerTest(InputProfile.TV) {
+    fun anOpenMenuHoldsTheCountdownAndTheEndUntilItCloses() = playerTest {
         sessionInfo { it.copy(nextEpisode = next) }
         playing(position = 590.0, duration = 600.0)
+        advance(2.seconds)
+        dispatch(PlayerCommand.OpenMenu(PlayerMenu.SUBTITLES))
+        advance(20.seconds)
+        assertEquals(0.2f, state.prompt?.progress, "the countdown waits while the viewer picks")
+        engineState { it.copy(positionSeconds = 600.0, eof = true) }
+        assertEquals(0, session.nextEpisodes, "nor does the end of the file play through the menu")
+        dispatch(PlayerCommand.CloseMenu)
+        assertEquals(1, session.nextEpisodes, "the menu closed: the next episode plays")
+    }
+
+    @Test
+    fun onTvRemotePressesAndFocusMovesKeepItCountingAndSelectPlaysTheNextEpisode() = playerTest(InputProfile.TV) {
+        sessionInfo { it.copy(nextEpisode = next.copy(countdownSeconds = 30)) }
+        playing(position = 575.0, duration = 600.0)
+        advance(5.seconds)
+        assertTrue(!state.controlsVisible)
+        assertTrue(!press(InputKey.UP), "Up is the platform's: nothing above the button")
+        press(InputKey.DOWN)
+        assertTrue(state.controlsVisible, "Down brings the controls up")
         input(InputEvent.FocusMove)
-        assertEquals(upNext(progress = null), state.prompt)
+        dispatch(PlayerCommand.HideControls)
+        advance(5.seconds)
+        assertEquals(0, session.nextEpisodes)
+        // Started 25 s before the end: a countdown of 25 s, 10 s of it played.
+        assertEquals(upNext(progress = 0.4f, secondsLeft = 15), state.prompt, "still counting")
+        assertTrue(press(InputKey.SELECT))
+        assertEquals(1, session.nextEpisodes)
     }
 
     /** Focus moving by itself (the controls taking it as they come up) is no input of the viewer's: the countdown goes on. */
@@ -155,7 +136,7 @@ class UpNextTest {
     }
 
     @Test
-    fun onTvBackDismissesItUntilThePositionIsBackBeforeItsStart() = playerTest(InputProfile.TV) {
+    fun onTvBackDismissesItAndTheEndStopsOnThePlainButton() = playerTest(InputProfile.TV) {
         sessionInfo { it.copy(nextEpisode = next.copy(countdownSeconds = 30)) }
         playing(position = 575.0, duration = 600.0)
         advance(5.seconds)
@@ -166,12 +147,15 @@ class UpNextTest {
         assertNull(state.prompt, "dismissed: not even with the controls")
         advance(60.seconds)
         engineState { it.copy(positionSeconds = 600.0, eof = true) }
-        assertEquals(0, session.nextEpisodes)
+        assertEquals(0, session.nextEpisodes, "dismissed: the end doesn't play the next episode")
         assertEquals(PlaybackStatus.ENDED, state.status)
+        assertEquals(upNext(progress = null), state.prompt, "the end stops on the plain button")
 
         engineState { it.copy(positionSeconds = 300.0, eof = false) }
         position(580.0)
-        assertEquals(upNext(progress = null), state.prompt, "back before its start and through it: plain, the press cancelled the auto-play")
+        assertEquals(upNext(progress = null), state.prompt, "back before its start and through it: plain, auto-play stays cancelled")
+        dispatch(state.prompt!!.command)
+        assertEquals(1, session.nextEpisodes, "pressed, the plain button plays the next episode")
     }
 
     @Test
@@ -320,8 +304,8 @@ class UpNextTest {
         assertEquals("Automatically in 2 seconds", state.prompt?.countdown, "rounded up")
         advance(500.milliseconds)
         assertEquals("Automatically in 1 second", state.prompt?.countdown)
-        input(InputEvent.PointerMove(overControls = false))
-        assertNull(state.prompt?.countdown, "the plain button counts nothing")
+        sessionInfo { it.copy(nextEpisode = next.copy(autoplay = false)) }
+        assertNull(state.prompt?.countdown, "auto-play off: the plain button counts nothing")
     }
 
     @Test
