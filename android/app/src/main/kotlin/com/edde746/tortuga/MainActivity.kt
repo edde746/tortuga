@@ -62,8 +62,9 @@ class MainActivity : ComponentActivity() {
             it.attach()
         }
         playerOrientation = PlayerOrientation(this, tortuga.platform.isTelevision).also { tortuga.platform.playerOrientation = it }
-        // A fresh launch starts over; a recreated activity goes on with the launch it showed.
-        if (savedInstanceState == null) {
+        // A fresh launch starts over; a recreated activity goes on with the launch it showed, or in a new process (Android
+        // killed the app in the background) starts it again from its intent.
+        if (savedInstanceState == null || tortuga.testLaunch == null) {
             tortuga.testLaunch?.close()
             tortuga.testLaunch = testLaunch(tortuga, intent)
         }
