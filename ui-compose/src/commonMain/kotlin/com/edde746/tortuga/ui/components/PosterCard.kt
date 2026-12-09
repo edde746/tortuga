@@ -26,7 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusEventModifierNode
 import androidx.compose.ui.focus.FocusState
 import androidx.compose.ui.focus.onFocusChanged
@@ -208,7 +208,8 @@ private class InViewOnFocusNode :
  * How much of an item is watched, over its artwork (a poster, a thumbnail; place it with `matchParentSize()`): a
  * rounded bar 4 dp high (TV 6) inset 8 dp from the left, right and bottom edges (TV 10), white on a 30 % white
  * track, filled from its leading edge (right to left in Arabic), over a scrim darkening the lowest 30 % of the artwork
- * from 60 % black at the bottom edge to none, so the bar reads on light artwork too.
+ * from 60 % black at the bottom edge to none, so the bar reads on light artwork too. Its brush and geometry are made
+ * once per size: a row scrolling or a card growing under focus only draws them again.
  */
 @Composable
 fun ArtworkProgress(progress: Float, modifier: Modifier = Modifier) {
@@ -217,24 +218,27 @@ fun ArtworkProgress(progress: Float, modifier: Modifier = Modifier) {
     val barHeight = if (tv) 6.dp else 4.dp
     val inset = if (tv) 10.dp else 8.dp
     Spacer(
-        modifier.drawBehind {
+        modifier.drawWithCache {
             val scrimTop = size.height * 0.7f
-            drawRect(
-                Brush.verticalGradient(listOf(Color.Transparent, TortugaColors.ArtworkScrim), startY = scrimTop, endY = size.height),
-                topLeft = Offset(0f, scrimTop),
-                size = Size(size.width, size.height - scrimTop),
-            )
+            val scrim = Brush.verticalGradient(ProgressScrim, startY = scrimTop, endY = size.height)
+            val scrimOrigin = Offset(0f, scrimTop)
+            val scrimSize = Size(size.width, size.height - scrimTop)
             val bar = barHeight.toPx()
             val track = Size((size.width - inset.toPx() * 2).coerceAtLeast(0f), bar)
             val origin = Offset(inset.toPx(), size.height - inset.toPx() - bar)
             val radius = CornerRadius(bar / 2)
-            drawRoundRect(TortugaColors.ArtworkProgressTrack, origin, track, radius)
             // A started item shows at least a round dot.
-            if (watched > 0f) {
-                val fill = minOf(maxOf(track.width * watched, bar), track.width)
-                val start = if (layoutDirection == LayoutDirection.Rtl) origin.x + track.width - fill else origin.x
-                drawRoundRect(TortugaColors.ArtworkProgressFill, Offset(start, origin.y), Size(fill, bar), radius)
+            val fill = minOf(maxOf(track.width * watched, bar), track.width)
+            val fillOrigin = Offset(if (layoutDirection == LayoutDirection.Rtl) origin.x + track.width - fill else origin.x, origin.y)
+            val fillSize = Size(fill, bar)
+            onDrawBehind {
+                drawRect(scrim, topLeft = scrimOrigin, size = scrimSize)
+                drawRoundRect(TortugaColors.ArtworkProgressTrack, origin, track, radius)
+                if (watched > 0f) drawRoundRect(TortugaColors.ArtworkProgressFill, fillOrigin, fillSize, radius)
             }
         },
     )
 }
+
+/** [ArtworkProgress]'s scrim, clear to dark down the artwork's lowest part. */
+private val ProgressScrim = listOf(Color.Transparent, TortugaColors.ArtworkScrim)
