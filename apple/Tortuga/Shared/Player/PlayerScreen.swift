@@ -114,9 +114,11 @@ struct PlayerScreen: View {
             #endif
         }
         #if os(iOS)
-        // VoiceOver's escape (a two-finger scrub) backs out as Back does: a menu, the prompt, then the player.
+        // VoiceOver's escape (a two-finger scrub) backs out as Back does: a menu, the prompt, then the player. Its Magic
+        // Tap (a two-finger double tap) plays or pauses as the play button does, wherever its cursor is.
         .accessibilityElement(children: .contain)
         .accessibilityAction(.escape) { store.dispatch(command: PlayerCommandBack.shared) }
+        .accessibilityAction(.magicTap) { store.dispatch(command: PlayerCommandTogglePause.shared) }
         #endif
         .background(.black)
         .environment(\.colorScheme, .dark)
