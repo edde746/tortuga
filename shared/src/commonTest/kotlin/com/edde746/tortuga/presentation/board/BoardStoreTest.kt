@@ -34,6 +34,7 @@ import com.edde746.tortuga.trackers.catalog.TrackerCatalogPage
 import com.edde746.tortuga.trackers.catalog.TrackerCatalogSource
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -107,10 +108,12 @@ class BoardStoreTest {
         remote: Boolean = false,
         hidden: Set<String> = emptySet(),
     ) {
+        /** lists' trending catalog answers with a server error. */
+        var trendingFails = false
         val env = BrowseEnv(scope) { request ->
             when (request.url.host) {
                 "lists.example.com" -> when (request.catalogPath) {
-                    "movie/trending" -> json(
+                    "movie/trending" -> if (trendingFails) respond("", HttpStatusCode.InternalServerError) else json(
                         """{"metas":[
                             {"id":"tt1","type":"movie","name":"One","releaseInfo":"2020","imdbRating":"7.1","poster":"https://img.example/1.jpg"},
                             {"id":"tt1","type":"movie","name":"One again"},
@@ -132,12 +135,14 @@ class BoardStoreTest {
         val layout = MutableStateFlow(layout)
         val network = MutableStateFlow(NetworkState.ONLINE)
         val watching = MutableStateFlow(0)
+        val stale = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
         val store = BoardStore(
             "p", this.addons, env.aggregator, env.data.library, env.data.library.observeContinueWatching("p", BoardStore.CONTINUE_WATCHING_LIMIT),
             this.trackers, this.layout, host, scope.backgroundScope, network, offersDownloads,
             flowOf(emptyList()), watching, flowOf(false), StandardTestDispatcher(scope.testScheduler),
             MediaActions("p", env.data.library, trackerMarks = null, scope.backgroundScope, notice = {}) { _, _ -> null }, remote,
             hiddenTitles = MutableStateFlow(hidden),
+            staleReturns = stale,
         )
     }
 
@@ -702,6 +707,35 @@ class BoardStoreTest {
         f.network.value = NetworkState.ONLINE
         runCurrent()
         assertEquals(2, requests("movie/broken"), "only coming back online reloads")
+    }
+
+    @Test
+    fun backAfterALongTimeAwayTheRowsLoadAgainAndAFailedAnswerLeavesWhatTheyShowed() = runTest {
+        val f = Fixture(this, listOf(lists))
+        runCurrent()
+        fun requests(path: String) = f.env.http.catalogRequests.count { it == "lists.example.com $path" }
+        val shown = f.store.state.value.rows
+        assertEquals(listOf(READY, BROKEN), shown.map { it.status })
+
+        f.trendingFails = true
+        f.stale.tryEmit(Unit)
+        runCurrent()
+        assertEquals(2, requests("movie/trending"), "the loaded row is asked again")
+        assertEquals(2, requests("movie/broken"), "and so is the failed one")
+        assertEquals(shown, f.store.state.value.rows, "the failed answer leaves the row as it was")
+
+        f.trendingFails = false
+        f.network.value = NetworkState.OFFLINE
+        runCurrent()
+        f.stale.tryEmit(Unit)
+        runCurrent()
+        assertEquals(2, requests("movie/trending"), "offline nothing is asked")
+        f.network.value = NetworkState.ONLINE
+        runCurrent()
+        f.stale.tryEmit(Unit)
+        runCurrent()
+        assertEquals(3, requests("movie/trending"))
+        assertEquals(shown, f.store.state.value.rows)
     }
 
     @Test

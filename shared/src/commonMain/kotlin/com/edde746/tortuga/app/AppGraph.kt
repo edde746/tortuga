@@ -74,9 +74,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.TimeSource
 
 /**
@@ -240,6 +243,12 @@ class AppGraph internal constructor(
      * app is the active one. Elsewhere it is [foreground]. Watch together's player follows the room while it is.
      */
     val visible: Flow<Boolean> = combine(foreground, mutableWindowVisible) { foreground, window -> window ?: foreground }.distinctUntilChanged()
+
+    /**
+     * Each time the app can be seen again ([visible]) after [STALE_AFTER] or more out of sight: what Home and Discover
+     * loaded may be out of date (a TV's launcher resumes the process of the day before).
+     */
+    val staleReturns: Flow<Unit> = visible.returnsAfter(STALE_AFTER) { clock.now().toEpochMilliseconds() }
 
     internal fun setWindowVisible(visible: Boolean) {
         mutableWindowVisible.value = visible
@@ -462,3 +471,24 @@ class AppGraph internal constructor(
 
 /** A sleep-timer minute's length in seconds under [AppGraph.fastPlayerTimers]: a tenth of a minute. */
 private const val FAST_SLEEP_TIMER_MINUTE_SECONDS = 6
+
+/** How long out of sight makes what the screens loaded stale ([AppGraph.staleReturns]). */
+internal val STALE_AFTER: Duration = 5.minutes
+
+/**
+ * A [Unit] each time this turns true after being false for [away] or more, timed by [now] (epoch milliseconds): the
+ * wall clock, which counts a device's sleep where a monotonic clock may not. A clock set back meanwhile counts as away
+ * long enough.
+ */
+internal fun Flow<Boolean>.returnsAfter(away: Duration, now: () -> Long): Flow<Unit> = flow {
+    var hiddenAt: Long? = null
+    collect { shown ->
+        if (!shown) {
+            if (hiddenAt == null) hiddenAt = now()
+            return@collect
+        }
+        val at = hiddenAt ?: return@collect
+        hiddenAt = null
+        if (now() - at !in 0 until away.inWholeMilliseconds) emit(Unit)
+    }
+}

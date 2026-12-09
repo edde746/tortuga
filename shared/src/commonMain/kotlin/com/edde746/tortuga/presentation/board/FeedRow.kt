@@ -61,16 +61,21 @@ internal open class FeedRow(
     /** How it pages on a kids profile, and what its last walk over its cards found ([KidsGate.Paging]). */
     val paging = KidsGate.Paging<MetaCard>(kids)
 
-    /** Requests its first page again, dropping what it loaded: nothing without a [feed]. */
-    fun load() {
+    /**
+     * Requests its first page again, dropping what it loaded: nothing without a [feed]. With [keepShown] (a reload the
+     * user didn't ask for) what it shows stays until the answer replaces it, and a failed answer, logged where it
+     * failed, leaves it as it was.
+     */
+    fun load(keepShown: Boolean = false) {
         cancel()
         val feed = feed ?: return
-        status = RowStatus.Loading
+        if (!keepShown) status = RowStatus.Loading
         job = when (feed) {
             is RowFeed.Addon -> scope.launch {
                 aggregator.load(listOf(feed.planned), ContentKind.METAS) { _, items -> items.toCards(opensVideoInOtherApps) }.collect { states ->
                     val state = states.single().state
                     if (state == Loadable.Loading) return@collect
+                    if (keepShown && state is Loadable.Error && state.error != AddonError.EmptyContent) return@collect
                     status = if (state is Loadable.Error) RowStatus.Failed(state.error.message) else RowStatus.Ready(loadingMore = false)
                     empty = (state as? Loadable.Error)?.error == AddonError.EmptyContent
                     items = if (state is Loadable.Ready) state.content else emptyList()
@@ -91,6 +96,7 @@ internal open class FeedRow(
                     throw e
                 } catch (e: Exception) {
                     Log.w(TAG, e) { "${feed.source.service.id} list ${feed.catalog.kind} failed" }
+                    if (keepShown) return@launch
                     status = RowStatus.Failed(trackerErrorText(feed.source.service, e))
                     items = emptyList()
                     next = null

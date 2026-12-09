@@ -48,6 +48,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
@@ -75,6 +76,9 @@ import kotlin.coroutines.cancellation.CancellationException
  *   instead ([DiscoverBody.Empty]).
  * - While the device is offline ([network]) Discover says so ([DiscoverBody.Offline]), pointing to Downloads where
  *   the device has them ([offersDownloads]); once it is back, a page and tracker lists that failed load again.
+ * - Back after a long time out of sight ([staleReturns]), online, a grid of one page loads it again, its cards staying
+ *   until the answer replaces them (a failed answer leaves them); a grid scrolled into further pages keeps them. A page
+ *   and tracker lists that failed load again too.
  * - Every card follows its title's library state ([marks]) and its download's on this device
  *   ([MediaActions.downloadMarks]): watched, in the library, downloaded. [actions] carries out its menu's entries
  *   ([MetaCard.menu]), and says so over the app's screens when one can't be.
@@ -113,6 +117,8 @@ class DiscoverStore internal constructor(
     private val posterCaptions: Flow<Boolean> = flowOf(true),
     /** The cards may offer trailers that open outside the app (`BuildFlavor.opensVideoInOtherApps`). */
     private val opensVideoInOtherApps: Boolean = true,
+    /** Each return of the app after a long time out of sight ([com.edde746.tortuga.app.AppGraph.staleReturns]). */
+    private val staleReturns: Flow<Unit> = emptyFlow(),
 ) {
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
 
@@ -229,6 +235,13 @@ class DiscoverStore internal constructor(
                 val back = state.online && !online
                 online = state.online
                 if (back) reloadFailed()
+                publish()
+            }
+        }
+        scope.launch {
+            staleReturns.collect {
+                if (!online) return@collect
+                reloadStale()
                 publish()
             }
         }
@@ -372,6 +385,13 @@ class DiscoverStore internal constructor(
         retry()
     }
 
+    /** Back after a long time away: a grid of one page loads it again, keeping its cards meanwhile, and what failed. */
+    private fun reloadStale() {
+        val first = pages.singleOrNull()
+        if (first != null && !first.loading && first.error == null) load(first, keepShown = true)
+        reloadFailed()
+    }
+
     /** The catalogs changed: the pickers follow, and the selection moves only if its catalog went away. */
     private fun onCatalogs() {
         entries = addonCatalogs.map { AddonEntry(it.addon, it.catalog, it.request) } + trackers.flatMap { lists ->
@@ -479,7 +499,8 @@ class DiscoverStore internal constructor(
         }
     }
 
-    private fun load(page: Page) {
+    /** Loads [page]; with [keepShown] its cards stay until the answer replaces them, and a failed answer leaves them. */
+    private fun load(page: Page, keepShown: Boolean = false) {
         val entry = selected ?: return
         page.job?.cancel()
         page.loading = true
@@ -492,6 +513,10 @@ class DiscoverStore internal constructor(
                         if (state == Loadable.Loading) return@collect
                         page.loading = false
                         val error = (state as? Loadable.Error)?.error
+                        if (keepShown && error != null && error != AddonError.EmptyContent) {
+                            publish()
+                            return@collect
+                        }
                         page.error = error?.takeIf { it != AddonError.EmptyContent }?.message
                         val cards = if (state is Loadable.Ready) state.content else emptyList()
                         val listed = pages.takeWhile { it !== page }.flatMapTo(HashSet()) { earlier -> earlier.cards.map { it.id } }
@@ -514,7 +539,7 @@ class DiscoverStore internal constructor(
                     throw e
                 } catch (e: Exception) {
                     Log.w(TAG, e) { "${entry.source.service.id} list ${entry.catalog.kind} failed" }
-                    page.error = trackerErrorText(entry.source.service, e)
+                    if (!keepShown) page.error = trackerErrorText(entry.source.service, e)
                 }
                 page.loading = false
                 publish()

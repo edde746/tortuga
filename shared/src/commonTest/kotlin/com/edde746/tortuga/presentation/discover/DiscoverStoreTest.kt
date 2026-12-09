@@ -33,6 +33,7 @@ import com.edde746.tortuga.trackers.catalog.TrackerCatalogSource
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
@@ -79,6 +80,9 @@ class DiscoverStoreTest {
     ) {
         var thirdPageCalls = 0
         var listsCalls = 0
+
+        /** pages' "All" catalog answers its first page with a server error. */
+        var allFails = false
         val env = BrowseEnv(scope) { request ->
             when (request.url.host) {
                 "v3-cinemeta.strem.io" -> when (request.catalogPath) {
@@ -91,7 +95,9 @@ class DiscoverStoreTest {
                 }
                 "other.example.com" -> json(cinemeta("catalog-movie-top.json"))
                 // Three items sent: the first carries a malformed link and a malformed trailer, the last has no id.
-                "pages.example.com" -> if (request.catalogPath == "movie/all") {
+                "pages.example.com" -> if (request.catalogPath == "movie/all" && allFails) {
+                    respond("", HttpStatusCode.InternalServerError)
+                } else if (request.catalogPath == "movie/all") {
                     json(
                         """{"metas":[
                             {"id":"tt1","type":"movie","name":"One","links":[{"name":"x","category":"Genres","url":"not a url"}],"trailerStreams":[{}]},
@@ -109,11 +115,35 @@ class DiscoverStoreTest {
         val host = Host()
         val trackers = MutableStateFlow(trackers)
         val network = MutableStateFlow(NetworkState.ONLINE)
+        val stale = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
         val store = DiscoverStore(
             flowOf(addons), env.aggregator, this.trackers, link, host, scope.backgroundScope, network, offersDownloads = true,
             env.data.library.observeMarks("p"), MediaActions("p", env.data.library, trackerMarks = null, scope.backgroundScope, notice = {}) { _, _ -> null },
+            staleReturns = stale,
         )
         val requests: List<String> get() = env.http.catalogRequests.map { it.substringAfter(' ') }
+    }
+
+    @Test
+    fun backAfterALongTimeAwayAGridOfOnePageLoadsItAgainKeepingItsCardsIfItFails() = runTest {
+        val f = Fixture(this, listOf(pages), link = null)
+        runCurrent()
+        val shown = f.store.state.value.body
+        assertEquals(listOf("tt1", "tt2"), f.store.state.value.items.map { it.id })
+
+        f.allFails = true
+        f.stale.tryEmit(Unit)
+        runCurrent()
+        assertEquals(listOf("movie/all", "movie/all"), f.requests, "the page is asked again")
+        assertEquals(shown, f.store.state.value.body, "the failed answer leaves the grid as it was")
+
+        f.allFails = false
+        f.store.loadNextPage()
+        runCurrent()
+        val asked = f.requests.size
+        f.stale.tryEmit(Unit)
+        runCurrent()
+        assertEquals(asked, f.requests.size, "a grid scrolled into its next pages keeps them")
     }
 
     @Test

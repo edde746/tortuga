@@ -55,6 +55,7 @@ fun AppGraph.boardStore(
     collections = data.collections.observe(profileId),
     traktLists = trackers?.traktLists,
     opensVideoInOtherApps = flavor.opensVideoInOtherApps,
+    staleReturns = staleReturns,
 )
 
 /**

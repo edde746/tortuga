@@ -46,6 +46,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -85,6 +86,9 @@ import kotlin.coroutines.cancellation.CancellationException
  *   ([MetaCard.menu], [ContinueWatchingCard.menu]), and says so over the app's screens when one can't be.
  * - While the device is offline ([network]) the Board says so ([BoardBody.Offline]), pointing to Downloads where
  *   the device has them ([offersDownloads]); once it is back, the rows that failed load again.
+ * - Back after a long time out of sight ([staleReturns]), online, the rows loaded load again, each showing what it has
+ *   until the answer replaces it (a failed answer leaves it), and the failed ones load again too: a TV's launcher
+ *   resumes the process of the day before.
  * - Home's shortcuts ([BoardUiState.shortcuts], [openShortcut]): Watch together, not on a kids profile ([kidsProfile]),
  *   saying how many are in this device's room while it is in one ([watchingTogether]); Downloads where the device has
  *   them ([offersDownloads]), saying how many are on their way and how far while the profile has some
@@ -151,6 +155,8 @@ class BoardStore internal constructor(
     private val traktLists: TraktLists? = null,
     /** The rows' cards may offer trailers that open outside the app (`BuildFlavor.opensVideoInOtherApps`). */
     private val opensVideoInOtherApps: Boolean = true,
+    /** Each return of the app after a long time out of sight ([com.edde746.tortuga.app.AppGraph.staleReturns]). */
+    private val staleReturns: Flow<Unit> = emptyFlow(),
 ) {
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
 
@@ -307,6 +313,13 @@ class BoardStore internal constructor(
                 val back = state.online && !online
                 online = state.online
                 if (back) reloadFailed()
+                publish()
+            }
+        }
+        scope.launch {
+            staleReturns.collect {
+                if (!online) return@collect
+                reloadStale()
                 publish()
             }
         }
@@ -553,6 +566,12 @@ class BoardStore internal constructor(
                 load(row, force = true)
             }
         }
+    }
+
+    /** Back after a long time away: the rows loaded load again, keeping what they show meanwhile, and the failed ones. */
+    private fun reloadStale() {
+        for (row in rows) if (row.status is RowStatus.Ready) row.load(keepShown = true)
+        reloadFailed()
     }
 
     /** Follows Continue Watching while the layout shows it; a hidden one isn't read. */

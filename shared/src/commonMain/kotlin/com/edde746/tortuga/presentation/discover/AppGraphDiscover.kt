@@ -32,4 +32,5 @@ fun AppGraph.discoverStore(profileId: String, link: DeepLink.Discover?, host: Di
     hiddenTitles = hiddenWatchedTitles(profileId),
     posterCaptions = posterCaptions(profileId),
     opensVideoInOtherApps = flavor.opensVideoInOtherApps,
+    staleReturns = staleReturns,
 )
