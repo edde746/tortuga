@@ -198,15 +198,18 @@ private fun startCore(start: CoreStart) {
         System.err.println("tortuga: the start failed: ${e.failure.error}")
         SwingUtilities.invokeLater {
             start.window().setScaledContent {
-                StartupFailureScreen(
-                    e.failure,
-                    onRetry = { startCoreAgain(start) },
-                    onReset = {
-                        withContext(Dispatchers.IO) { AppBootstrap.resetData(Bootstrap.database(test?.dataDir)) }
-                        startCoreAgain(start)
-                    },
-                    copy = { Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(it), null) },
-                )
+                // A test launch's report has the screen's controls, as it has the app's.
+                CompositionLocalProvider(LocalLayoutProbe provides test?.layoutProbe) {
+                    StartupFailureScreen(
+                        e.failure,
+                        onRetry = { startCoreAgain(start) },
+                        onReset = {
+                            withContext(Dispatchers.IO) { AppBootstrap.resetData(Bootstrap.database(test?.dataDir)) }
+                            startCoreAgain(start)
+                        },
+                        copy = { Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(it), null) },
+                    )
+                }
             }
         }
         return
