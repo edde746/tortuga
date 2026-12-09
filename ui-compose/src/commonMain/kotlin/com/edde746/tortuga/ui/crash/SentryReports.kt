@@ -44,14 +44,15 @@ object SentryReports {
         }
 
     /**
-     * The options every platform reports with: [dsn], [CrashReports.releaseName] and [CrashReports.environment], no
-     * personal data, no sessions, tracing or client reports, and the scrubber, which also drops an event that comes
-     * once [reports] is off.
+     * The options every platform reports with: [dsn], [CrashReports.releaseName], [CrashReports.environment] and
+     * [CrashReports.distribution], no personal data, no sessions, tracing or client reports, and the scrubber, which
+     * also drops an event that comes once [reports] is off.
      */
     fun configure(options: SentryOptions, dsn: String, reports: CrashReports) {
         options.dsn = dsn
         options.release = reports.releaseName
         options.environment = reports.environment
+        options.dist = reports.distribution
         options.isSendDefaultPii = false
         // The JVM prints an uncaught exception's stack trace when no handler is set; Sentry's handler does so too.
         options.isPrintUncaughtStackTrace = true

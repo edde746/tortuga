@@ -1,9 +1,11 @@
 package com.edde746.tortuga.crash
 
 import com.edde746.tortuga.app.AppBootstrap
+import com.edde746.tortuga.app.BuildFlavor
 import com.edde746.tortuga.data.settings.DeviceSetting
 import com.edde746.tortuga.data.settings.DeviceSettingsRepository
 import com.edde746.tortuga.log.Redactor
+import com.edde746.tortuga.sync.api.DevicePlatform
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,10 +18,11 @@ import kotlinx.coroutines.flow.stateIn
 
 /**
  * This build's crash-report endpoint: a Sentry DSN, or blank for a build that never sends a report. Only the release
- * workflow builds with one; a DSN ships in the binary, as in every app that reports to Sentry.
+ * workflow builds with one; a DSN ships in the binary, as in every app that reports to Sentry. [commit] is the commit
+ * it was built from (blank where the sources weren't a git checkout), which labels its release ([CrashReports.releaseName]).
  */
-data class CrashReportConfig(val dsn: String = "") {
-    override fun toString(): String = "CrashReportConfig(dsn=${if (dsn.isBlank()) "none" else "set"})"
+data class CrashReportConfig(val dsn: String = "", val commit: String = "") {
+    override fun toString(): String = "CrashReportConfig(dsn=${if (dsn.isBlank()) "none" else "set"}, commit=$commit)"
 }
 
 /**
@@ -29,16 +32,21 @@ data class CrashReportConfig(val dsn: String = "") {
  *
  * The platform starts its crash reporter (Sentry) whenever [active] has a DSN and closes it whenever it has none, so a
  * device that turned reports off records no crash to send later, and drops any event that comes while it has none. It
- * also sends each of [failures] as an error report. Every report says it comes from [releaseName] in [environment], and
- * its text goes through [scrub].
+ * also sends each of [failures] as an error report. Every report says it comes from [releaseName] in [environment], as
+ * the build [distribution], and its text goes through [scrub].
  */
 class CrashReports internal constructor(
     settings: DeviceSettingsRepository,
     dsn: String,
-    /** `tortuga@<version>`, Sentry's release: one per version on every platform (`release` clashes with ObjC's). */
+    /**
+     * Sentry's release, `tortuga@<version>+<commit7>` ([releaseName]): one per version and commit on every platform
+     * (`release` clashes with ObjC's).
+     */
     val releaseName: String,
     /** [PRODUCTION] or [DEVELOPMENT]. */
     val environment: String,
+    /** Sentry's dist, the artifact that sent the report ([distribution]): "store-android", "sideloaded-windows". */
+    val distribution: String,
     scope: CoroutineScope,
     failures: Flow<Throwable>,
 ) {
@@ -66,6 +74,24 @@ class CrashReports internal constructor(
         /** A development session's environment. */
         const val DEVELOPMENT: String = "development"
 
+        /** Sentry's release for [version] built from [commit]: `tortuga@1.0.1+0fd1091`, `tortuga@1.0.1` without one. */
+        internal fun releaseName(version: String, commit: String): String =
+            "tortuga@$version" + if (commit.isBlank()) "" else "+${commit.trim().take(7)}"
+
+        /**
+         * Sentry's dist for a build of [flavor] installed on [platform] ([DevicePlatform]): the artifact, the flavor
+         * and the platform it was built for ("store-android", "amazon-android", "sideloaded-linux", "apple-tvos"). A
+         * phone and a TV run the same APK, an iPhone and an iPad the same app, so each pair has one.
+         */
+        internal fun distribution(flavor: BuildFlavor, platform: String): String {
+            val artifact = when (platform) {
+                DevicePlatform.ANDROID_TV -> DevicePlatform.ANDROID
+                DevicePlatform.IPADOS -> DevicePlatform.IOS
+                else -> platform
+            }
+            return "${flavor.name.lowercase()}-$artifact"
+        }
+
         /**
          * A crash report's free text (exception messages, breadcrumbs, thread names, file paths): the user's [home]
          * directory becomes `~`, so no account name is sent, then [Redactor.redact] removes every URL beyond its origin
@@ -84,10 +110,13 @@ class CrashReports internal constructor(
 }
 
 /**
- * This process's crash reports: to [dsn] (by default this build's) and labelled [environment], while this device's
- * setting is on, with the exceptions its failure boundary survived.
+ * This process's crash reports: to [dsn] (by default this build's) and labelled [environment], this build's release and
+ * distribution, while this device's setting is on, with the exceptions its failure boundary survived.
  */
 fun AppBootstrap.crashReports(
     dsn: String = BuildCrashReportConfig.config.dsn,
     environment: String = CrashReports.PRODUCTION,
-): CrashReports = CrashReports(graph.data.deviceSettings, dsn, "tortuga@${graph.appVersion}", environment, graph.scope, failures.failures)
+): CrashReports = CrashReports(
+    graph.data.deviceSettings, dsn, CrashReports.releaseName(graph.appVersion, BuildCrashReportConfig.config.commit), environment,
+    CrashReports.distribution(graph.flavor, graph.device.platform), graph.scope, failures.failures,
+)

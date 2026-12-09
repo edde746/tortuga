@@ -43,6 +43,7 @@ enum CrashReporting {
         options.dsn = dsn
         options.releaseName = gate.releaseName
         options.environment = gate.environment
+        options.dist = gate.distribution
         options.sendDefaultPii = false
         // Crashes, app hangs and the Kotlin exceptions the app survived only: no sessions, request breadcrumbs, failed
         // requests or client reports (tracing is off without a sample rate).

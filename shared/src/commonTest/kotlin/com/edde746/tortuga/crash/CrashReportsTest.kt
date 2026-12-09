@@ -2,10 +2,12 @@
 
 package com.edde746.tortuga.crash
 
+import com.edde746.tortuga.app.BuildFlavor
 import com.edde746.tortuga.data.LocalData
 import com.edde746.tortuga.data.inMemoryDatabase
 import com.edde746.tortuga.data.settings.DeviceSetting
 import com.edde746.tortuga.data.sync.HybridClock
+import com.edde746.tortuga.sync.api.DevicePlatform
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -32,7 +34,7 @@ class CrashReportsTest {
     @Test
     fun reportsGoToTheDsnWhileTheDeviceSettingIsOn() = runTest {
         val data = data()
-        val reports = CrashReports(data.deviceSettings, dsn, "tortuga@1.0.0", CrashReports.PRODUCTION, backgroundScope, emptyFlow())
+        val reports = CrashReports(data.deviceSettings, dsn, "tortuga@1.0.0", CrashReports.PRODUCTION, "store-android", backgroundScope, emptyFlow())
         runCurrent()
         assertEquals(dsn, reports.active.value, "on while the setting is unset")
 
@@ -50,7 +52,7 @@ class CrashReportsTest {
     fun aBuildWithoutADsnNeverReports() = runTest {
         val data = data()
         data.deviceSettings.set(DeviceSetting.CrashReports, true)
-        val reports = CrashReports(data.deviceSettings, " ", "tortuga@1.0.0", CrashReports.PRODUCTION, backgroundScope, emptyFlow())
+        val reports = CrashReports(data.deviceSettings, " ", "tortuga@1.0.0", CrashReports.PRODUCTION, "store-android", backgroundScope, emptyFlow())
         runCurrent()
         assertNull(reports.active.value)
         data.close()
@@ -61,7 +63,7 @@ class CrashReportsTest {
         val data = data()
         val boundary = FailureBoundary(crash = false)
         val app = CoroutineScope(backgroundScope.coroutineContext + Job(backgroundScope.coroutineContext[Job]) + boundary)
-        val reports = CrashReports(data.deviceSettings, dsn, "tortuga@1.0.0", CrashReports.PRODUCTION, app, boundary.failures)
+        val reports = CrashReports(data.deviceSettings, dsn, "tortuga@1.0.0", CrashReports.PRODUCTION, "store-android", app, boundary.failures)
         val sent = mutableListOf<String?>()
         backgroundScope.launch { reports.failures.collect { sent += it.message } }
         // A store's scope, as every store builds it from the app's.
@@ -92,5 +94,21 @@ class CrashReportsTest {
         assertTrue(linux.startsWith("~/"))
         assertFalse("jane" in CrashReports.scrub("/home/jane/x", "/home/jane"))
         assertEquals("/data/user/0/x", CrashReports.scrub("/data/user/0/x", "/"), "a root home changes nothing")
+    }
+
+    /** A report names the version and commit it was built from, and the store's or download's artifact that sent it. */
+    @Test
+    fun reportsNameTheirCommitAndTheArtifactThatSentThem() {
+        assertEquals("tortuga@1.0.1+0fd1091", CrashReports.releaseName("1.0.1", "0fd1091ab3c2e4f5a6b7c8d9e0f1a2b3c4d5e6f7"))
+        assertEquals("tortuga@1.0.1", CrashReports.releaseName("1.0.1", ""), "sources that weren't a git checkout")
+        assertEquals(
+            listOf("store-android", "store-android", "amazon-android", "sideloaded-android", "apple-ios", "apple-tvos", "apple-macos", "store-windows", "sideloaded-linux"),
+            listOf(
+                BuildFlavor.STORE to DevicePlatform.ANDROID, BuildFlavor.STORE to DevicePlatform.ANDROID_TV, BuildFlavor.AMAZON to DevicePlatform.ANDROID_TV,
+                BuildFlavor.SIDELOADED to DevicePlatform.ANDROID, BuildFlavor.APPLE to DevicePlatform.IPADOS, BuildFlavor.APPLE to DevicePlatform.TVOS,
+                BuildFlavor.APPLE to DevicePlatform.MACOS, BuildFlavor.STORE to DevicePlatform.WINDOWS, BuildFlavor.SIDELOADED to DevicePlatform.LINUX,
+            ).map { (flavor, platform) -> CrashReports.distribution(flavor, platform) },
+            "a phone's and a TV's install of one APK, an iPhone's and an iPad's of one app, are one artifact",
+        )
     }
 }
