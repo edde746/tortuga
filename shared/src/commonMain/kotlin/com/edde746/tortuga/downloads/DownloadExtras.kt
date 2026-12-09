@@ -8,6 +8,7 @@ import com.edde746.tortuga.lang.LanguageTags
 import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.net.readBody
 import com.edde746.tortuga.playback.subtitles.SubtitleRequest
+import com.edde746.tortuga.playback.subtitles.subtitleExtension
 import io.ktor.client.plugins.expectSuccess
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.prepareGet
@@ -160,11 +161,5 @@ internal class DownloadExtras(private val env: DownloadEnv) {
         /** Far past a subtitle file's size, even an ASS file's with its styles. */
         const val MAX_SUBTITLE_BYTES = 16L * 1024 * 1024
         val FETCH_TIMEOUT = 60.seconds
-        val SUBTITLE_EXTENSIONS = setOf("srt", "vtt", "ass", "ssa", "sub", "ttml", "smi")
-
-        /** The subtitle file's extension from its URL; `srt` (what subtitle addons serve) when it names none. */
-        fun subtitleExtension(url: String): String =
-            url.substringBefore('?').substringBefore('#').substringAfterLast('/').substringAfterLast('.', "").lowercase()
-                .takeIf { it in SUBTITLE_EXTENSIONS } ?: "srt"
     }
 }

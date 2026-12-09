@@ -43,6 +43,7 @@ import com.edde746.tortuga.playback.session.SessionConfig
 import com.edde746.tortuga.playback.session.StreamAutoPicker
 import com.edde746.tortuga.playback.session.SyncTrigger
 import com.edde746.tortuga.playback.session.localVideos
+import com.edde746.tortuga.playback.subtitles.SubtitleFiles
 import com.edde746.tortuga.playback.subtitles.SubtitleResolver
 import com.edde746.tortuga.playback.suggest.StreamPicks
 import com.edde746.tortuga.presentation.calendar.EpisodeFeed
@@ -157,6 +158,7 @@ class AppGraph internal constructor(
     val aggregator: AddonAggregator = AddonAggregator(transport)
     val streamResolver: StreamResolver = StreamResolver(http)
     val subtitleResolver: SubtitleResolver = SubtitleResolver(aggregator)
+    private val subtitleFiles: SubtitleFiles by lazy { SubtitleFiles(http) }
 
     private val sessionConfig = SessionConfig(userAgent = TortugaHttpClient.userAgent(appVersion))
     internal val autoPicker = StreamAutoPicker(aggregator, data.streamHistory)
@@ -321,6 +323,7 @@ class AppGraph internal constructor(
         profileId = profileId,
         resolver = streamResolver,
         subtitles = subtitleResolver,
+        subtitleFiles = subtitleFiles,
         binge = binge,
         library = data.library,
         streamHistory = data.streamHistory,

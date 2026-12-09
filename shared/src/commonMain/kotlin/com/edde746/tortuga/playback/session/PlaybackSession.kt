@@ -40,6 +40,7 @@ import com.edde746.tortuga.playback.resolve.StreamHeaders
 import com.edde746.tortuga.playback.resolve.StreamResolver
 import com.edde746.tortuga.playback.subtitles.ExternalSubtitle
 import com.edde746.tortuga.playback.subtitles.FoundSubtitles
+import com.edde746.tortuga.playback.subtitles.SubtitleFiles
 import com.edde746.tortuga.playback.subtitles.SubtitleResolver
 import com.edde746.tortuga.playback.suggest.StreamPicks
 import com.edde746.tortuga.playback.withoutSecrets
@@ -169,6 +170,8 @@ class PlaybackSession internal constructor(
     private val profileId: String,
     private val resolver: StreamResolver,
     private val subtitles: SubtitleResolver,
+    /** The found subtitles' files, which the engine adds instead of their URLs. */
+    private val subtitleFiles: SubtitleFiles,
     private val binge: BingePicker,
     private val library: LibraryRepository,
     streamHistory: StreamHistoryRepository,
@@ -506,7 +509,14 @@ class PlaybackSession internal constructor(
         updateInfo { it.copy(moreSubtitles = now.more) }
         file.userSubtitle = true
         file.requestedSubtitle = subtitle
-        engine.addSubtitle(subtitle.url, subtitle.title, subtitle.language)
+        file.subtitleFetches += scope.launch {
+            val path = subtitleFiles.local(subtitle.url)
+            if (path != null) {
+                engine.addSubtitle(path, subtitle.title, subtitle.language)
+            } else if (file.requestedSubtitle == subtitle) {
+                file.requestedSubtitle = null
+            }
+        }
     }
 
     override fun setAutoPlayNext(enabled: Boolean) {
@@ -684,6 +694,7 @@ class PlaybackSession internal constructor(
     /** Forgets the file in the engine: its reports no longer count. */
     private fun closeFile() {
         file?.hashing?.cancel()
+        file?.cancelSubtitleFetches()
         file?.live?.close()
         file?.lengthWait?.cancel()
         file = null
@@ -833,8 +844,14 @@ class PlaybackSession internal constructor(
         }
         val found = subtitleLookup?.takeIf { it.choice == file.choice }?.found ?: return
         file.subtitlesAdded = true
-        for (subtitle in found.added) engine.addSubtitle(subtitle.url, subtitle.title, subtitle.language)
         updateInfo { it.copy(moreSubtitles = found.more) }
+        // Fetched side by side, added in the found order as each is there; one that fails is left out.
+        file.subtitleFetches += scope.launch {
+            val paths = found.added.map { subtitle -> async { subtitleFiles.local(subtitle.url) } }
+            for ((subtitle, path) in found.added.zip(paths)) {
+                path.await()?.let { engine.addSubtitle(it, subtitle.title, subtitle.language) }
+            }
+        }
     }
 
     // The engine's reports
@@ -978,6 +995,7 @@ class PlaybackSession internal constructor(
         val join = file.live.reopen(behindSeconds) ?: return
         file.loaded = false
         file.subtitlesAdded = false
+        file.cancelSubtitleFetches()
         file.tracks = emptyList()
         file.userAudio = false
         file.userSubtitle = false
@@ -1467,6 +1485,14 @@ class PlaybackSession internal constructor(
 
         /** The subtitle the user added from [SessionInfo.moreSubtitles], until the engine lists it. */
         var requestedSubtitle: ExternalSubtitle? = null
+
+        /** The fetches of the subtitles to add ([SubtitleFiles]): leaving the file, or loading it again, cancels them. */
+        val subtitleFetches = mutableListOf<Job>()
+
+        fun cancelSubtitleFetches() {
+            subtitleFetches.forEach(Job::cancel)
+            subtitleFetches.clear()
+        }
 
         /** The hash's tail request while it runs ([hash]): the file isn't reported open before it ends. */
         var hashing: Job? = null

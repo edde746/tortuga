@@ -39,6 +39,10 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.io.buffered
+import kotlinx.io.files.Path
+import kotlinx.io.files.SystemFileSystem
+import kotlinx.io.readString
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -47,6 +51,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 class PlaybackSessionTest {
@@ -1068,10 +1073,10 @@ class PlaybackSessionTest {
         h.engine.open(duration = 3000.0)
         h.settle()
 
-        assertEquals(listOf<Triple<String, String?, String?>>(Triple("https://subs.example.com/file/1.srt", "Subs", "en")), h.engine.addedSubtitles)
+        assertEquals(listOf<Triple<String, String?, String?>>(Triple("https://subs.example.com/file/1.srt", "Subs", "en")), h.addedSubtitles())
         // Japanese audio, and English subtitles once the addon's arrive.
         assertEquals(listOf<Pair<TrackKind, Long?>>(TrackKind.AUDIO to 2L, TrackKind.SUBTITLE to 2L), h.engine.selections)
-        val lookup = h.http.requests.single { it.url.host == "subs.example.com" }
+        val lookup = h.http.requests.single { it.url.host == "subs.example.com" && !it.url.encodedPath.endsWith(".srt") }
         assertTrue(lookup.url.encodedPath.startsWith("/subtitles/movie/tt2/filename=movie.mkv&videoSize=300000&videoHash="), lookup.url.encodedPath)
 
         // The user turns subtitles off; later tracks don't turn them back on.
@@ -1108,9 +1113,9 @@ class PlaybackSessionTest {
 
         h.advance(10.seconds)
         val hash = OpenSubtitlesHash.compute(file.size.toLong(), file.copyOf(65536), file.copyOfRange(file.size - 65536, file.size))
-        val lookup = h.http.requests.single { it.url.host == "subs.example.com" }
+        val lookup = h.http.requests.single { it.url.host == "subs.example.com" && !it.url.encodedPath.endsWith(".srt") }
         assertTrue("videoHash=$hash" in lookup.url.encodedPath, lookup.url.encodedPath)
-        assertEquals(listOf<Triple<String, String?, String?>>(Triple("https://subs.example.com/file/1.srt", "Subs", "en")), h.engine.addedSubtitles)
+        assertEquals(listOf<Triple<String, String?, String?>>(Triple("https://subs.example.com/file/1.srt", "Subs", "en")), h.addedSubtitles())
         assertEquals(hash, h.session.openedFile.value?.resolved?.videoHash)
         assertEquals(1, h.engine.loads.size)
     }
@@ -1127,7 +1132,7 @@ class PlaybackSessionTest {
         h.settle()
         assertEquals("https://cdn.example/movie.mkv", h.engine.loads.single().url)
         assertNull(h.session.info.value.failure)
-        val lookup = h.http.requests.single { it.url.host == "subs.example.com" }
+        val lookup = h.http.requests.single { it.url.host == "subs.example.com" && !it.url.encodedPath.endsWith(".srt") }
         assertFalse("videoHash" in lookup.url.encodedPath, lookup.url.encodedPath)
         val opened = assertNotNull(h.session.openedFile.value)
         assertNull(opened.resolved.videoHash)
@@ -1147,7 +1152,7 @@ class PlaybackSessionTest {
 
         // As stremio-core asks: the addon's size before the server's; a size alone doesn't spare the hash.
         val hash = OpenSubtitlesHash.compute(file.size.toLong(), file.copyOf(65536), file.copyOfRange(file.size - 65536, file.size))
-        val lookup = h.http.requests.single { it.url.host == "subs.example.com" }
+        val lookup = h.http.requests.single { it.url.host == "subs.example.com" && !it.url.encodedPath.endsWith(".srt") }
         assertEquals("/subtitles/movie/tt2/filename=movie.mkv&videoSize=299999&videoHash=$hash.json", lookup.url.encodedPath)
     }
 
@@ -1508,7 +1513,7 @@ class PlaybackSessionTest {
         h.settle()
         assertEquals(3L, h.engine.selected(TrackKind.SUBTITLE), "the file's own English until the addon's arrive")
         h.advance(5.seconds)
-        assertEquals("https://subs.example.com/tt1:1:2.srt", h.engine.addedSubtitles.last().first)
+        assertEquals("https://subs.example.com/tt1:1:2.srt", h.addedSubtitles().last().first)
         assertEquals(6L, h.engine.selected(TrackKind.SUBTITLE), "the addon's English")
 
         h.session.playPreviousEpisode()
@@ -1544,13 +1549,13 @@ class PlaybackSessionTest {
         h.start(firstEpisode(urlStream("https://addon.example/e1", bingeGroup = "hq")))
         h.engine.open(duration = 3000.0)
         h.settle()
-        assertEquals(listOf("https://subs.example.com/tt1:1:1.en.srt"), h.engine.addedSubtitles.map { it.first })
+        assertEquals(listOf("https://subs.example.com/tt1:1:1.en.srt"), h.addedSubtitles().map { it.first })
         val japanese = h.session.info.value.moreSubtitles.single()
         assertEquals("https://subs.example.com/tt1:1:1.ja.srt" to "ja", japanese.url to japanese.language)
 
         h.session.addSubtitle(japanese.url)
         h.settle()
-        assertEquals(japanese.url, h.engine.addedSubtitles.last().first)
+        assertEquals(japanese.url, h.addedSubtitles().last().first)
         assertEquals(7L, h.engine.selected(TrackKind.SUBTITLE), "the Japanese, once listed")
         assertEquals(emptyList(), h.session.info.value.moreSubtitles)
 
@@ -1561,10 +1566,42 @@ class PlaybackSessionTest {
         h.settle()
         assertEquals(
             listOf("https://subs.example.com/tt1:1:2.ja.srt", "https://subs.example.com/tt1:1:2.en.srt"),
-            h.engine.addedSubtitles.drop(2).map { it.first },
+            h.addedSubtitles().drop(2).map { it.first },
             "the picked language is added before the profile's",
         )
         assertEquals(6L, h.engine.selected(TrackKind.SUBTITLE), "the next episode's Japanese")
+    }
+
+    @Test
+    fun theEngineAddsTheFetchedFileAndPlaysWithoutOneThatStallsOrIsTooLarge() = runTest {
+        val h = SessionHarness(this, addons = listOf(STREAM_ADDON, SUBTITLE_ADDON))
+        h.redirectLinks()
+        h.english()
+        h.routes["subs.example.com"] = { json("""{"subtitles":[{"id":"1","url":"https://subs.example.com/file/1.srt","lang":"eng"}]}""") }
+        h.subtitleFile = { respond("1\n00:00:01,000 --> 00:00:02,000\nHello\n") }
+        h.start(movie())
+        h.engine.open(duration = 3000.0)
+        h.settle()
+        val (path, title, language) = h.engine.addedSubtitles.single()
+        assertFalse(path.startsWith("https://"), "a file on the device, not the URL mpv would read on its command thread")
+        assertEquals("1\n00:00:01,000 --> 00:00:02,000\nHello\n", SystemFileSystem.source(Path(path)).buffered().use { it.readString() })
+        assertEquals("Subs" to "en", title to language)
+
+        // A server that stalls, and one that answers more than a subtitle: the video plays without them.
+        for (answer in listOf<suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData>(
+            { delay(1.minutes); respond("late") },
+            { respond(ByteArray(16 * 1024 * 1024 + 1) { 'a'.code.toByte() }) },
+        )) {
+            val stalled = SessionHarness(this, addons = listOf(STREAM_ADDON, SUBTITLE_ADDON))
+            stalled.redirectLinks()
+            stalled.english()
+            stalled.routes["subs.example.com"] = h.routes.getValue("subs.example.com")
+            stalled.subtitleFile = answer
+            stalled.start(movie())
+            stalled.engine.open(duration = 3000.0)
+            stalled.advance(2.minutes)
+            assertEquals(emptyList(), stalled.engine.addedSubtitles)
+        }
     }
 
     @Test
@@ -1588,7 +1625,7 @@ class PlaybackSessionTest {
         assertNull(h.engine.second(), "no French yet")
 
         val japanese = h.session.info.value.moreSubtitles.single()
-        h.engine.deadSubtitles = setOf(japanese.url)
+        h.subtitleFile = { request -> if (request.url.toString() == japanese.url) respond("", HttpStatusCode.NotFound) else respond(request.url.toString()) }
         h.session.addSubtitle(japanese.url)
         h.settle()
         h.engine.addSubtitle("https://subs.example.com/late.fr.srt", "Late", "fr")

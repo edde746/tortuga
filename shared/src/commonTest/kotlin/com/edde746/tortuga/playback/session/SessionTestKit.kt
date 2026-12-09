@@ -36,6 +36,7 @@ import com.edde746.tortuga.playback.VideoLayout
 import com.edde746.tortuga.playback.resolve.FakeHttp
 import com.edde746.tortuga.playback.resolve.StreamResolver
 import com.edde746.tortuga.playback.resolve.serveFile
+import com.edde746.tortuga.playback.subtitles.SubtitleFiles
 import com.edde746.tortuga.playback.subtitles.SubtitleResolver
 import com.edde746.tortuga.playback.suggest.StreamPicks
 import io.ktor.client.engine.mock.MockRequestHandleScope
@@ -58,6 +59,12 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
+import kotlinx.io.buffered
+import kotlinx.io.files.Path
+import kotlinx.io.files.SystemFileSystem
+import kotlinx.io.files.SystemTemporaryDirectory
+import kotlinx.io.readString
+import kotlin.uuid.Uuid
 
 /**
  * An engine that behaves like mpv towards the session: it reports a new file opening, then open (its first frame up:
@@ -87,9 +94,6 @@ internal class ScriptedEngine : PlayerEngine {
      * ([EngineState.cacheStartSeconds]) lands at its start. Null: every seek lands.
      */
     var seekableEnd: Double? = null
-
-    /** Subtitle URLs that don't load: as mpv's `sub-add` of a dead link, adding one lists no track. */
-    var deadSubtitles: Set<String> = emptySet()
 
     fun report(change: (EngineState) -> EngineState) {
         state = change(state)
@@ -167,7 +171,6 @@ internal class ScriptedEngine : PlayerEngine {
 
     override fun addSubtitle(url: String, title: String?, lang: String?) {
         addedSubtitles += Triple(url, title, lang)
-        if (url in deadSubtitles) return
         report { s ->
             val id = (s.tracks.filter { it.kind == TrackKind.SUBTITLE }.maxOfOrNull { it.id } ?: 0) + 1
             s.copy(tracks = s.tracks + Track(id, TrackKind.SUBTITLE, title, lang, "subrip", selected = false, external = true))
@@ -314,9 +317,16 @@ internal class SessionHarness(val scope: TestScope, addons: List<Descriptor> = l
         HybridClock.DEFAULT_MAX_DRIFT_MILLIS,
     )
     val routes = mutableMapOf<String, suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData>()
+
+    /** What a subtitle file (a `.srt` path on any host) answers: by default its own URL ([addedSubtitles]). */
+    var subtitleFile: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData = { request -> respond(request.url.toString()) }
     val http = FakeHttp(scope) { request ->
+        if (request.url.encodedPath.endsWith(".srt")) return@FakeHttp subtitleFile(this, request)
         routes[request.url.host]?.invoke(this, request) ?: respond("", HttpStatusCode.NotFound)
     }
+
+    /** Where the session's fetched subtitles go: a directory of this harness's own. */
+    val subtitleDirectory = Path(SystemTemporaryDirectory, "tortuga-test-subtitles-${Uuid.random()}")
     val aggregator = AddonAggregator(AddonTransport(http.client, parseDispatcher = StandardTestDispatcher(scope.testScheduler)))
     val installed = addons.toMutableList()
     val engine = ScriptedEngine()
@@ -340,6 +350,7 @@ internal class SessionHarness(val scope: TestScope, addons: List<Descriptor> = l
         profileId = profileId,
         resolver = StreamResolver(http.client),
         subtitles = SubtitleResolver(aggregator),
+        subtitleFiles = SubtitleFiles(http.client, subtitleDirectory, StandardTestDispatcher(scope.testScheduler)),
         binge = BingePicker(aggregator, StreamAutoPicker(aggregator, data.streamHistory)),
         library = data.library,
         streamHistory = data.streamHistory,
@@ -360,6 +371,16 @@ internal class SessionHarness(val scope: TestScope, addons: List<Descriptor> = l
     )
 
     val events = mutableListOf<SessionEvent>()
+
+    /**
+     * The subtitles the engine added, a fetched one by the URL it came from (what [subtitleFile] answers by default),
+     * a file on the device by its path.
+     */
+    fun addedSubtitles(): List<Triple<String, String?, String?>> = engine.addedSubtitles.map { (path, title, lang) ->
+        val file = Path(path)
+        val source = if (file.parent == subtitleDirectory) SystemFileSystem.source(file).buffered().use { it.readString() } else path
+        Triple(source, title, lang)
+    }
 
     init {
         scope.backgroundScope.launch(UnconfinedTestDispatcher(scope.testScheduler)) { session.events.collect { events += it } }

@@ -57,11 +57,11 @@ class LocalPlaybackTest {
         assertEquals(emptyMap(), load.headers)
         assertFalse(h.session.info.value.resolving)
         assertEquals(true, h.session.info.value.stream?.downloaded)
-        assertEquals(emptyList(), h.engine.addedSubtitles, "subtitles come once the file is open")
+        assertEquals(emptyList(), h.addedSubtitles(), "subtitles come once the file is open")
 
         h.engine.open(duration = 3600.0)
         h.settle()
-        assertEquals(listOf(Triple<String, String?, String?>(local.subtitles.single().path, "English", "eng")), h.engine.addedSubtitles)
+        assertEquals(listOf(Triple<String, String?, String?>(local.subtitles.single().path, "English", "eng")), h.addedSubtitles())
         val opened = assertNotNull(h.session.openedFile.value)
         assertEquals(stream, opened.choice)
         assertEquals(ResolvedStream(local.path, emptyMap(), 2_000_000L, "0123456789abcdef", "Movie.mkv"), opened.resolved)
