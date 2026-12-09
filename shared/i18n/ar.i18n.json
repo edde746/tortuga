@@ -51,7 +51,9 @@
     "format": {
       "seconds": "${value} ث",
       "positive": "‎+${value}",
-      "negative": "‎−${value}"
+      "negative": "‎−${value}",
+      "later": "متأخرًا بمقدار ${value}",
+      "earlier": "مبكرًا بمقدار ${value}"
     },
     "speed": {
       "normal": "عادية",

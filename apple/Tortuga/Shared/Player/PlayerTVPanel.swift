@@ -330,7 +330,7 @@ private struct DelayControl: View {
                 .focused(focus, equals: .delayDecrease)
                 Text(delay.label)
                     .font(.title2.monospacedDigit())
-                    .frame(minWidth: 200)
+                    .frame(minWidth: 320)
                 PlayerIconButton(systemImage: "plus", label: delay.increaseLabel, value: delay.label, id: "player.delay.increase") {
                     store.dispatch(command: delay.increase)
                 }

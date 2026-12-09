@@ -835,8 +835,8 @@ private struct DelayPopover: View {
                 .font(.headline)
             Stepper {
                 Text(delay.label)
-                    .font(.title3.monospacedDigit())
-                    .frame(minWidth: 88, alignment: .leading)
+                    .font(.body.monospacedDigit())
+                    .frame(minWidth: 136, alignment: .leading)
             } onIncrement: {
                 guard delay.canIncrease else { return }
                 store.dispatch(command: delay.increase)

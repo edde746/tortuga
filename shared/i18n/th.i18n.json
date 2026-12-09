@@ -51,7 +51,9 @@
     "format": {
       "seconds": "${value} วินาที",
       "positive": "+${value}",
-      "negative": "−${value}"
+      "negative": "−${value}",
+      "later": "ช้าลง ${value}",
+      "earlier": "เร็วขึ้น ${value}"
     },
     "speed": {
       "normal": "ปกติ",

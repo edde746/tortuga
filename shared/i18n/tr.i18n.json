@@ -51,7 +51,9 @@
     "format": {
       "seconds": "${value} sn",
       "positive": "+${value}",
-      "negative": "−${value}"
+      "negative": "−${value}",
+      "later": "${value} geç",
+      "earlier": "${value} erken"
     },
     "speed": {
       "normal": "Normal",

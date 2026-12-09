@@ -265,8 +265,8 @@ class MenusTest {
         engine.echo = false
         repeat(3) { press(InputKey.X) }
         assertEquals(listOf(0.1, 0.2, 0.3), engine.subtitleDelays)
-        assertEquals("+0.3 s", state.subtitleDelay.label)
-        assertEquals("Subtitle delay +0.3 s", state.osd)
+        assertEquals("0.3 s later", state.subtitleDelay.label)
+        assertEquals("Subtitle delay 0.3 s later", state.osd)
         assertTrue(state.subtitleDelay.canReset)
 
         dispatch(PlayerCommand.SetSubtitleDelay(59.95))
@@ -277,13 +277,13 @@ class MenusTest {
 
         dispatch(PlayerCommand.SetSubtitleDelay(-500.0))
         assertEquals(-60.0, engine.subtitleDelays.last())
-        assertEquals("−60.0 s", state.subtitleDelay.label)
+        assertEquals("60.0 s earlier", state.subtitleDelay.label)
         assertFalse(state.subtitleDelay.canDecrease)
 
         input(InputEvent.KeyDown(InputKey.MINUS, KeyModifiers(ctrl = true)))
         input(InputEvent.KeyDown(InputKey.MINUS, KeyModifiers(meta = true), repeat = true))
         assertEquals(listOf(-0.1, -0.2), engine.audioDelays)
-        assertEquals("−0.2 s", state.audioDelay.label)
+        assertEquals("0.2 s earlier", state.audioDelay.label)
         dispatch(PlayerCommand.SetAudioDelay(0.0))
         assertEquals("0.0 s", state.audioDelay.label)
         assertFalse(state.audioDelay.canReset)
@@ -318,7 +318,7 @@ class MenusTest {
             dispatch(delay().increase)
             dispatch(delay().decrease)
             assertEquals(listOf(0.1, 0.2, 0.1), sent())
-            assertEquals("+0.1 s", delay().label)
+            assertEquals("0.1 s later", delay().label)
             assertTrue(delay().canReset, "$kind moved: Reset is enabled")
             dispatch(delay().reset)
             assertEquals(0.0, sent().last())

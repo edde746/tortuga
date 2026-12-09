@@ -51,7 +51,9 @@
     "format": {
       "seconds": "${value} सेकंड",
       "positive": "+${value}",
-      "negative": "−${value}"
+      "negative": "−${value}",
+      "later": "${value} बाद में",
+      "earlier": "${value} पहले"
     },
     "speed": {
       "normal": "सामान्य",

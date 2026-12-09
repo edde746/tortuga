@@ -654,8 +654,9 @@ private fun DelayEntry(delay: DelayState, onCommand: (PlayerCommand) -> Unit) {
 }
 
 /**
- * − value + and Reset ([DelayState]). The buttons disable at the ends of the range, Reset at zero; screen readers name
- * − and + by the way they move the delay ("Subtitle delay: earlier").
+ * − value + and Reset ([DelayState]): the value says the delay in words ("0.3 s later"), so which way − and + move it
+ * reads off the control. The buttons disable at the ends of the range, Reset at zero; screen readers name − and + by the
+ * way they move the delay ("Subtitle delay: earlier").
  */
 @Composable
 private fun DelayControl(delay: DelayState, initial: FocusRequester, onCommand: (PlayerCommand) -> Unit) {
@@ -673,9 +674,10 @@ private fun DelayControl(delay: DelayState, initial: FocusRequester, onCommand: 
             )
             Text(
                 delay.label,
-                style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
+                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                 textAlign = TextAlign.Center,
-                modifier = Modifier.width(112.dp),
+                maxLines = 2,
+                modifier = Modifier.width(144.dp),
             )
             PlayerButton(
                 TortugaIcons.Add,

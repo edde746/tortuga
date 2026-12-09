@@ -51,7 +51,9 @@
     "format": {
       "seconds": "${value} dtk",
       "positive": "+${value}",
-      "negative": "−${value}"
+      "negative": "−${value}",
+      "later": "${value} lebih lambat",
+      "earlier": "${value} lebih awal"
     },
     "speed": {
       "normal": "Normal",

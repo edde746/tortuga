@@ -51,7 +51,9 @@
     "format": {
       "seconds": "${value} giây",
       "positive": "+${value}",
-      "negative": "−${value}"
+      "negative": "−${value}",
+      "later": "muộn hơn ${value}",
+      "earlier": "sớm hơn ${value}"
     },
     "speed": {
       "normal": "Bình thường",
