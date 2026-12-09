@@ -149,6 +149,9 @@ private struct ControlBar: View {
         .padding(.bottom, 10)
         .frame(maxWidth: 720)
         .playerGlass(in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        // The timeline's preview above the bar, clear of its buttons.
+        .scrubBubbleGlass()
+        .scrubBubble()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("player.bar.bottom")
         // The timeline moves as the video plays: followed while the bar shows it.

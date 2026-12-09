@@ -44,6 +44,7 @@ import XCTest
 /// channel plays live (`LiveTestSupport`): the live label right after play/pause in place of the timeline, the arrows
 /// seeking nothing, and nothing kept once it closed (no Resume, no Continue Watching); its Watch together room sheet
 /// stays up on Return and closes on Escape.
+/// On the paused remux the scrub's preview, held at the timeline's middle, reads whole above the control bar.
 /// (The Mac's accessibility tree doesn't carry the debug Now Playing probe's value, so Now Playing isn't read here.)
 extension PlayerTests {
     func testRemuxMenusInfoSeekAndEscapeClosesTheMenuFirst() throws {
@@ -887,6 +888,18 @@ extension PlayerTests {
         if !waitUntil(5, { element("player.mute").label != muteLabel }) { fail("a click on mute leaves it reading \(muteLabel)") }
         let missing = seen.filter { !$0.1 }.map(\.0)
         if !missing.isEmpty { fail("no tooltip comes up beside \(missing.joined(separator: ", ")) (beside \(seen.filter(\.1).map(\.0).joined(separator: ", ")) one does)") }
+    }
+
+    /// The scrub's preview over the paused remux, the timeline dragged from a tenth along it to its middle and held
+    /// there: it reads whole above the control bar, the glass that holds the timeline, over none of its buttons
+    /// (`requireScrubPreview`).
+    func testScrubPreviewShowsAboveTheControlBar() throws {
+        try launchDev(addon: true, open: ["streams:movie:tt0111161:tt0111161"])
+        ready(require("streams.row.0", timeout: 60, "the Streams screen lists the test addon's streams")).click()
+        let video = require("player.video", "a click on the remux stream opens the player")
+        requirePlayback(1, timeout: 90)
+        pause(video)
+        requireScrubPreview(above: ready("player.bar.bottom").frame.minY, clearOf: Self.transport, "the window")
     }
 
     /// The scroll wheel over the video turns the volume, as on Windows and Linux: scrolled one way, then the other, the

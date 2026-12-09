@@ -83,6 +83,7 @@ struct TouchControls: View {
                                         .padding(.horizontal, 18)
                                         .frame(minHeight: 44)
                                         .playerGlass(in: Capsule())
+                                        .scrubBubbleGlass()
                                 }
                             }
                             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { onTimelineTop($0) }
@@ -102,6 +103,8 @@ struct TouchControls: View {
                         .controlRegion(store)
                 }
             }
+            // The timeline's preview over the centre transport too.
+            .scrubBubble()
             .transition(.opacity)
         }
     }

@@ -694,6 +694,58 @@ final class PlayerTests: TortugaUITestCase {
         #endif
     }
 
+    /// On the paused video, the timeline tapped (the Mac: clicked) near its start, then dragged from a tenth along it to
+    /// its middle and held there, the screen sampled meanwhile (`ScreenSampler`): fails with `what` unless a frame
+    /// sampled as it is held shows the scrub's preview, its offset forward ("+0:12") as Vision reads it, whole above
+    /// `top` (the top edge of the glass that holds the timeline), over none of `clearOf` (the transport's buttons) and
+    /// standing out from what is behind it by at least 3:1, as the timeline's own times do
+    /// (`testControlsLegibleOverABrightAndADarkFrame`). That frame is kept as "scrub preview, <what>", the value with it.
+    func requireScrubPreview(above top: CGFloat, clearOf controls: [String], _ what: String) {
+        let scrub = ready("player.scrub")
+        let nearStart = scrub.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.5))
+        #if os(macOS)
+        nearStart.click()
+        #else
+        nearStart.tap()
+        #endif
+        if !waitUntil(8, { (playerPosition() ?? .infinity) < 3 }) { fail("\(what): \(Self.tapping) near the timeline's start left the video at \(playerPosition() ?? 0) s") }
+        let band = scrub.frame
+        let buttons = frames(of: controls)
+        let sampler = ScreenSampler()
+        sampler.start(limit: 15)
+        let start = scrub.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5))
+        let middle = scrub.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        #if os(macOS)
+        start.click(forDuration: 0.1, thenDragTo: middle, withVelocity: .slow, thenHoldForDuration: 3)
+        #else
+        start.press(forDuration: 0.1, thenDragTo: middle, withVelocity: .slow, thenHoldForDuration: 3)
+        #endif
+        let shots = sampler.stop()
+        // The preview's line in the band above the timeline: of the times beside the bar none reads forward ("+").
+        let area = CGRect(x: band.minX - 80, y: top - 160, width: band.width + 160, height: band.maxY - top + 160)
+        // The latest first: the frames after the release show no preview.
+        for shot in shots.suffix(40).reversed() {
+            guard let line = shot.texts(in: area).first(where: { $0.text.range(of: #"\+\s?\d{1,2}:\d{2}"#, options: .regularExpression) != nil })
+            else { continue }
+            let attachment = XCTAttachment(screenshot: shot)
+            attachment.name = "scrub preview, \(what)"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+            if line.frame.maxY > top - 4 {
+                fail("\(what): the scrub's preview '\(line.text)' (\(line.frame)) reaches down to y \(Int(line.frame.maxY)), into the glass that holds the timeline (its top at y \(Int(top)))")
+            }
+            for (id, frame) in buttons where frame.intersects(line.frame) {
+                fail("\(what): the scrub's preview '\(line.text)' (\(line.frame)) lies over \(id) (\(frame))")
+            }
+            guard let pixels = ScreenPixels(shot) else { return fail("\(what): the sampled frame has no pixels to measure the preview on") }
+            let contrast = pixels.contrast(in: line.frame)
+            XCTContext.runActivity(named: String(format: "\(what): the scrub's preview stands out by %.2f:1", contrast)) { _ in }
+            if contrast < 3 { fail(String(format: "\(what): the scrub's preview '\(line.text)' stands out from what is behind it by %.2f:1, under 3:1", contrast)) }
+            return
+        }
+        fail("\(what): none of the \(shots.count) frames sampled while the timeline was held shows the scrub's preview above it")
+    }
+
     /// Opens the native menu of `button` and picks its entry `entry`, which the button's value then shows (on the Mac
     /// the controls brought up again, as they hide on their timer while a video plays). The open menu is shot; on iOS as
     /// "landscape: <button> menu" with the screen where `landscape`, and no software keyboard may come up with it.

@@ -56,6 +56,8 @@ import XCTest
 /// view's controls (`testVoiceOverFindsTheControlsAlone`).
 /// In Arabic the subtitle delay's popover keeps its title legible over the remux's bright bars
 /// (`testDelayPopoverReadsOverABrightPartOfTheVideo`).
+/// On the paused remux the scrub's preview, held at the timeline's middle, reads whole above the timeline's capsule and
+/// clear of the transport (`testScrubPreviewShowsAboveTheTimelineAndTheTransport`).
 /// Last (XCTest runs a class's tests in name order), the Playback menu's items are enabled while the player is up, its
 /// play/pause pausing on a typed Space, a hardware keyboard's Space pauses and K plays again, and K on a
 /// Russian layout (typing "л") pauses as the key in its place on a US keyboard: once a hardware key has been typed the
@@ -1566,6 +1568,23 @@ extension PlayerTests {
         let value = String(format: "%.2f", contrast)
         keep("the popover's title: \(value):1", "subtitle delay's contrast")
         if contrast < 4.5 { fail("over the bright bars the subtitle delay's title stands out by \(value):1, under 4.5:1") }
+    }
+
+    /// The scrub's preview over the paused remux, the timeline dragged from a tenth along it to its middle and held
+    /// there, in each orientation the player shows it in (`playerOrientations`): it reads whole above the timeline's
+    /// capsule, whose top is the timeline's band's, and over none of the transport's buttons (`requireScrubPreview`).
+    func testScrubPreviewShowsAboveTheTimelineAndTheTransport() throws {
+        addTeardownBlock { XCUIDevice.shared.orientation = .portrait }
+        try launchDev(addon: true, open: ["streams:movie:tt0111161:tt0111161"])
+        ready(require("streams.row.0", timeout: 60, "the Streams screen lists the test addon's streams")).tap()
+        let video = require("player.video", "a tap on the remux stream opens the player")
+        requirePlayback(1, timeout: 90)
+        pauseWithTheControls(video, "play/pause doesn't pause the remux")
+        for (name, orientation) in playerOrientations {
+            turn(to: orientation)
+            showControls(video)
+            requireScrubPreview(above: ready("player.scrub").frame.minY, clearOf: Self.transport, name)
+        }
     }
 
     /// The orientations the player shows a wide video in, by name and as the device is held: an iPad's portrait and

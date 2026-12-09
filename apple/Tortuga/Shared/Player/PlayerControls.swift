@@ -861,8 +861,9 @@ private struct ScrubBar: View {
         #endif
     }
 
-    /// The bar and the bubble; `raised` (the Mac's pointer over it) thickens the bar, scrubbing more so. While the video
-    /// plays the played part moves on at each frame between the store's reports (`TimelineState.progressNow`).
+    /// The bar, and where its bubble goes; `raised` (the Mac's pointer over it) thickens the bar, scrubbing more so.
+    /// While the video plays the played part moves on at each frame between the store's reports
+    /// (`TimelineState.progressNow`).
     private func track(raised: Bool) -> some View {
         let scrub = timeline.scrub
         #if os(macOS)
@@ -892,10 +893,9 @@ private struct ScrubBar: View {
             .frame(height: height)
             .clipShape(Capsule())
             .frame(maxHeight: .infinity)
-            .overlay(alignment: .topLeading) {
-                if let scrub {
-                    ScrubBubble(scrub: scrub, anchor: width * clamp(Double(scrub.progress)), width: width)
-                }
+            // The scrub's preview: its bubble drawn over the glass that holds the timeline (`scrubBubble`).
+            .anchorPreference(key: ScrubBubbleKey.self, value: .bounds) { bar in
+                scrub.map { ScrubBubblePlace(scrub: $0, bar: bar) }
             }
         }
         .animation(.easeOut(duration: 0.15), value: height)
@@ -904,11 +904,53 @@ private struct ScrubBar: View {
     private func clamp(_ value: Double) -> CGFloat { CGFloat(min(max(value, 0), 1)) }
 }
 
-/// The scrub preview's time and offset (and its chapter) centred over the preview, kept inside the bar, above it.
+/// Where the timeline's bubble goes: the scrub it shows, the bar's band (`ScrubBar`) and the glass that holds the bar
+/// (`scrubBubbleGlass`).
+private struct ScrubBubblePlace {
+    let scrub: ScrubState
+    let bar: Anchor<CGRect>
+    var glass: Anchor<CGRect>?
+}
+
+private struct ScrubBubbleKey: PreferenceKey {
+    static var defaultValue: ScrubBubblePlace? { nil }
+
+    static func reduce(value: inout ScrubBubblePlace?, nextValue: () -> ScrubBubblePlace?) {
+        value = value ?? nextValue()
+    }
+}
+
+extension View {
+    /// Marks this view as the glass that holds the timeline (iOS's timeline capsule, the Mac's control bar): the
+    /// timeline's bubble goes above its top edge. Drawn inside it, the bubble's own glass washed out in the timeline's
+    /// (iOS) and lay over the control bar's buttons (the Mac).
+    func scrubBubbleGlass() -> some View {
+        transformAnchorPreference(key: ScrubBubbleKey.self, value: .bounds) { place, glass in place?.glass = glass }
+    }
+
+    /// Draws the timeline's bubble over this view and everything in it: called on the controls' container, so no
+    /// control drawn after the timeline (iOS's centre transport) covers it.
+    func scrubBubble() -> some View {
+        overlayPreferenceValue(ScrubBubbleKey.self, alignment: .topLeading) { place in
+            if let place {
+                GeometryReader { proxy in
+                    let bar = proxy[place.bar]
+                    ScrubBubble(scrub: place.scrub, bar: bar, top: place.glass.map { proxy[$0].minY } ?? bar.minY)
+                }
+                .allowsHitTesting(false)
+            }
+        }
+    }
+}
+
+/// The scrub preview's time and offset (and its chapter) centred over the preview, kept within the bar, 8 pt above the
+/// glass that holds the bar.
 private struct ScrubBubble: View {
     let scrub: ScrubState
-    let anchor: CGFloat
-    let width: CGFloat
+    /// The bar's band, in the coordinates of the view the bubble is drawn over.
+    let bar: CGRect
+    /// The top edge of the glass that holds the bar, in the same coordinates.
+    let top: CGFloat
 
     @State private var size = CGSize.zero
 
@@ -928,9 +970,12 @@ private struct ScrubBubble: View {
         .playerGlass(in: Capsule())
         .fixedSize()
         .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
-        .offset(x: min(max(anchor - size.width / 2, 0), max(width - size.width, 0)), y: -(size.height + 12))
+        .offset(x: bar.minX + min(max(anchor - size.width / 2, 0), max(bar.width - size.width, 0)), y: top - size.height - 8)
         .accessibilityHidden(true)
     }
+
+    /// The preview's place along the bar.
+    private var anchor: CGFloat { bar.width * CGFloat(min(max(Double(scrub.progress), 0), 1)) }
 }
 #endif
 
