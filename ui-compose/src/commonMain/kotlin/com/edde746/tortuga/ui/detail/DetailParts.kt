@@ -93,6 +93,7 @@ import com.edde746.tortuga.ui.components.SectionedItemMenu
 import com.edde746.tortuga.ui.components.TortugaButton
 import com.edde746.tortuga.ui.components.TortugaIconButton
 import com.edde746.tortuga.ui.components.TortugaSurface
+import com.edde746.tortuga.ui.components.contentOn
 import com.edde746.tortuga.ui.components.icon
 import com.edde746.tortuga.ui.components.menuGestures
 import com.edde746.tortuga.ui.components.overlayOpener
@@ -589,7 +590,7 @@ internal fun linkLook(interactions: MutableInteractionSource): LinkLook {
         return LinkLook(NoFill, TortugaColors.Text, underlined = hovered || pressed || focusShown)
     }
     val fill = animateColorAsState(if (focusShown) TortugaColors.Primary else TortugaColors.Primary.copy(alpha = 0f), tween(durationMillis = 120), label = "linkFill")
-    return LinkLook(fill, if (focusShown) TortugaColors.OnPrimary else TortugaColors.Text, underlined = false)
+    return LinkLook(fill, contentOn(fill, if (focusShown) TortugaColors.OnPrimary else TortugaColors.Text), underlined = false)
 }
 
 /** A link's fill where links have none. */

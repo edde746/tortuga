@@ -32,7 +32,6 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -44,6 +43,7 @@ import com.edde746.tortuga.ui.adaptive.WidthClass
 import com.edde746.tortuga.ui.adaptive.largeFontScale
 import com.edde746.tortuga.ui.components.ArtworkProgress
 import com.edde746.tortuga.ui.components.ArtworkRow
+import com.edde746.tortuga.ui.components.contentOn
 import com.edde746.tortuga.ui.components.overlayOpener
 import com.edde746.tortuga.ui.focus.isFocusVisible
 import com.edde746.tortuga.ui.icons.TortugaIcons
@@ -78,8 +78,8 @@ internal fun listThumbnailWidth(): Dp = if (LocalWindowLayout.current.widthClass
  * text, the row keeping its size and the artwork no focus of its own. With [artworkFocus] the row draws nothing and
  * [artwork] shows focus itself (it is given whether the row has it), as a TV's episode card does. [dimmed] (an episode
  * not out yet) dims the texts. A click takes focus too (a mouse click doesn't), so focus is on the row once what it
- * opened closes, then does [onClick]; a long press does [onLongClick]. Its fill and its texts' colour animate while
- * drawing, so a focus move redraws the two rows without composing them again. At a large font scale the texts go under
+ * opened closes, then does [onClick]; a long press does [onLongClick]. Its fill animates while drawing, and its content
+ * takes its new colour once in the fade ([contentOn]). At a large font scale the texts go under
  * the artwork, whole, [trailing] at the artwork's end ([ArtworkRow]). [modifier] comes before the row's focus target:
  * its focus memory, harness name, semantics and menu gestures.
  */
@@ -112,14 +112,10 @@ internal fun EpisodeListRow(
         tween(durationMillis = 120),
         label = "episodeFill",
     )
-    val contentTarget = if (filled) TortugaColors.OnPrimary else TortugaColors.Text
-    val content = animateColorAsState(contentTarget, tween(durationMillis = 120), label = "episodeContent")
-    val text = remember(content) { ColorProducer { content.value } }
-    val muted = remember(content) { ColorProducer { content.value.copy(alpha = 0.6f) } }
+    val content = contentOn(fill, if (filled) TortugaColors.OnPrimary else TortugaColors.Text)
     val rowFocus = remember { FocusRequester() }
     val stacked = largeFontScale()
-    // The badge and the trailing button take the new colour at once; the texts follow the animation.
-    CompositionLocalProvider(LocalContentColor provides contentTarget) {
+    CompositionLocalProvider(LocalContentColor provides content) {
         ArtworkRow(
             stacked,
             gap = RowInset,
@@ -155,16 +151,16 @@ internal fun EpisodeListRow(
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                 overflow = TextOverflow.Ellipsis,
                 maxLines = if (stacked) Int.MAX_VALUE else 2,
-                color = text,
+                color = { content },
             )
-            infoLine?.let { BasicText(it, style = MaterialTheme.typography.bodySmall, maxLines = if (stacked) Int.MAX_VALUE else 1, color = muted) }
+            infoLine?.let { BasicText(it, style = MaterialTheme.typography.bodySmall, maxLines = if (stacked) Int.MAX_VALUE else 1, color = { content.copy(alpha = 0.6f) }) }
             badge()
             overview?.let {
                 EpisodeOverview(
                     it,
                     hiddenOverviewLabel,
                     style = MaterialTheme.typography.bodySmall.contentDirection(),
-                    color = muted,
+                    color = { content.copy(alpha = 0.6f) },
                     maxLines = if (stacked) Int.MAX_VALUE else 2,
                     modifier = Modifier.padding(top = 2.dp),
                 )

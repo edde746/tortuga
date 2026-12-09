@@ -29,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -72,7 +73,7 @@ import com.edde746.tortuga.ui.theme.contentDirection
 
 /**
  * The colours a [TortugaSurface] draws with in its current state. [fill] is read while drawing ([surfaceFill]), so its
- * animation only redraws; [content] switches at once, as the content reads it while composing.
+ * animation only redraws; [content] changes once in the fade ([contentOn]), as the content reads it while composing.
  */
 private class SurfaceState(val fill: State<Color>, val content: Color)
 
@@ -106,7 +107,32 @@ private fun surfaceState(interactions: MutableInteractionSource, color: Color, c
         focused && !restsPrimary -> TortugaColors.OnPrimary
         else -> contentColor
     }
-    return SurfaceState(animateColorAsState(target, tween(durationMillis = 120), label = "fill"), content)
+    val fill = animateColorAsState(target, tween(durationMillis = 120), label = "fill")
+    return SurfaceState(fill, contentOn(fill, content))
+}
+
+/**
+ * The content colour over [fill] while it fades to a state whose content is [content]: the colour shown so far stays
+ * until [content] reads at least as well on the fill as it does, so text and icons never fade into the fill on their
+ * way. The fill is read while deriving: the caller composes again only as the colour changes.
+ */
+@Composable
+internal fun contentOn(fill: State<Color>, content: Color): Color {
+    val shown = remember { arrayOf(content) }
+    val now by remember(content) {
+        val from = shown[0]
+        derivedStateOf { if (contrast(content, fill.value) >= contrast(from, fill.value)) content else from }
+    }
+    shown[0] = now
+    return now
+}
+
+/** The contrast ratio of [content] over [fill], a see-through fill taken over the app's black background. */
+private fun contrast(content: Color, fill: Color): Float {
+    val back = fill.compositeOver(TortugaColors.Background)
+    val a = content.compositeOver(back).luminance()
+    val b = back.luminance()
+    return (maxOf(a, b) + 0.05f) / (minOf(a, b) + 0.05f)
 }
 
 /** [fill] in [shape] behind the content, read while drawing. */

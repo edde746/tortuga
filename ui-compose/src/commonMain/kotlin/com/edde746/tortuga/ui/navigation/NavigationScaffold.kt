@@ -94,6 +94,7 @@ import com.edde746.tortuga.ui.adaptive.LocalWindowSize
 import com.edde746.tortuga.ui.adaptive.NavigationKind
 import com.edde746.tortuga.ui.components.LocalOverlayOpeners
 import com.edde746.tortuga.ui.components.TortugaSurface
+import com.edde746.tortuga.ui.components.contentOn
 import com.edde746.tortuga.ui.components.fadeStops
 import com.edde746.tortuga.ui.focus.focusEntry
 import com.edde746.tortuga.ui.focus.isFocusVisible
@@ -450,7 +451,7 @@ private fun RailItem(destination: TopLevelDestination, selected: Boolean, spacin
     val hovered by interactions.collectIsHoveredAsState()
     val pressed by interactions.collectIsPressedAsState()
     val showFocus = focused && isFocusVisible()
-    val pill by animateColorAsState(
+    val pill = animateColorAsState(
         when {
             showFocus -> TortugaColors.Primary
             selected -> TortugaColors.Text.copy(alpha = if (hovered || pressed) 0.24f else 0.16f)
@@ -461,6 +462,7 @@ private fun RailItem(destination: TopLevelDestination, selected: Boolean, spacin
         label = "railPill",
     )
     val content = if (selected) TortugaColors.Text else TortugaColors.TextMuted
+    val tint = contentOn(pill, if (showFocus) TortugaColors.OnPrimary else content)
     Column(
         Modifier
             .width(72.dp)
@@ -470,8 +472,8 @@ private fun RailItem(destination: TopLevelDestination, selected: Boolean, spacin
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(RailLabelGap),
     ) {
-        Box(Modifier.size(width = 52.dp, height = RailPillHeight).background(pill, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(destination.icon, contentDescription = null, Modifier.size(22.dp), tint = if (showFocus) TortugaColors.OnPrimary else content)
+        Box(Modifier.size(width = 52.dp, height = RailPillHeight).background(pill.value, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(destination.icon, contentDescription = null, Modifier.size(22.dp), tint = tint)
         }
         Text(destination.shortLabel, style = MaterialTheme.typography.labelMedium, color = content, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
