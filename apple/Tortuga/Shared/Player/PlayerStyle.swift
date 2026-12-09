@@ -325,7 +325,8 @@ struct PlayerScrim: View {
 /// A round player button with an SF Symbol: `label` for accessibility (and `value`, a menu's current choice), the
 /// Compose player's probe name as its identifier. No background of its own: it sits in a glass group, or the caller
 /// gives it its own glass. `selected` marks an open panel; `busy` puts a spinner in place of the symbol (the button
-/// still acts). tvOS: `PlayerTVButtonStyle`'s round platter, which focus turns white.
+/// still acts). Disabled, its symbol dims inside the glass: Liquid Glass draws at full strength through an opacity
+/// around it. tvOS: `PlayerTVButtonStyle`'s round platter, which focus turns white.
 struct PlayerIconButton: View {
     let systemImage: String
     let label: String
@@ -339,6 +340,7 @@ struct PlayerIconButton: View {
 
     /// The symbol's share of `iconSize` at the text size: 1 at the default, following Dynamic Type as the body does.
     @ScaledMetric(relativeTo: .body) private var symbolScale: CGFloat = 1
+    @Environment(\.isEnabled) private var enabled
 
     var body: some View {
         Button(action: action) {
@@ -350,7 +352,7 @@ struct PlayerIconButton: View {
             #else
             Image(systemName: systemImage)
                 .font(.system(size: iconSize * symbolScale, weight: .semibold))
-                .opacity(busy ? 0 : 1)
+                .opacity(busy ? 0 : enabled ? 1 : 0.45)
                 .overlay {
                     if busy { ProgressView().controlSize(.large) }
                 }

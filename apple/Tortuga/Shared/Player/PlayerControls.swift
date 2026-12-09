@@ -639,7 +639,6 @@ struct PlayerTransport: View {
                     }
                     .transportGlass()
                     .disabled(!state.canControl)
-                    .opacity(state.canControl ? 1 : 0.45)
                 }
                 PlayerIconButton(
                     systemImage: state.paused ? "play.fill" : "pause.fill",
@@ -653,7 +652,6 @@ struct PlayerTransport: View {
                 }
                 .transportGlass()
                 .disabled(!state.canPlayPause)
-                .opacity(state.canPlayPause ? 1 : 0.45)
                 if state.showsSeekButtons {
                     PlayerIconButton(
                         systemImage: SkipSymbol.forward(seek),
@@ -666,7 +664,6 @@ struct PlayerTransport: View {
                     }
                     .transportGlass()
                     .disabled(!state.canControl)
-                    .opacity(state.canControl ? 1 : 0.45)
                 }
             }
             if let episodes = state.episodes {
@@ -705,8 +702,8 @@ struct PictureInPictureButton: View {
 
 /// The previous or the next episode's button (`player.previous`, `player.next`) beside the transport, disabled and
 /// dimmed without an episode that way that this device may start (`PlayerUiState.episodes`); on iOS on its own glass,
-/// as the transport's other buttons, on tvOS the player's button style, which dims it itself, and focus as
-/// `PlayerFocus.previousEpisode` or `.nextEpisode`.
+/// as the transport's other buttons, its symbol dimmed inside it (`PlayerIconButton`), on tvOS the player's button
+/// style, which dims it itself, and focus as `PlayerFocus.previousEpisode` or `.nextEpisode`.
 struct EpisodeButton: View {
     enum Direction { case previous, next }
 
@@ -733,9 +730,6 @@ struct EpisodeButton: View {
         .transportGlass()
         .modifier(OptionalPlayerFocus(focus: focus, target: previous ? .previousEpisode : .nextEpisode))
         .playerDisabled(!enabled)
-        #if !os(tvOS)
-        .opacity(enabled ? 1 : 0.45)
-        #endif
     }
 }
 

@@ -50,6 +50,8 @@ import XCTest
 /// video in landscape alone (`playerOrientations`).
 /// In Arabic, the first episode of the test addon's series with Latin episode titles that end in punctuation plays with
 /// its episode line holding "What If...?" whole inside isolates (`testTheEpisodeLineKeepsALatinTitleWholeInArabic`).
+/// On the test addon's series' first episode the disabled Previous episode draws its symbol dimmed
+/// (`testADisabledEpisodeButtonLooksDisabled`).
 /// Last (XCTest runs a class's tests in name order), the Playback menu's items are enabled while the player is up, its
 /// play/pause pausing on a typed Space, a hardware keyboard's Space pauses and K plays again, and K on a
 /// Russian layout (typing "л") pauses as the key in its place on a US keyboard: once a hardware key has been typed the
@@ -1485,6 +1487,30 @@ extension PlayerTests {
             playIntoSubtitleLine(video, "\(orientation): French SRT line, controls gone")
             requireSubtitlePosition("\(orientation), the controls gone", lifted: false)
         }
+    }
+
+    /// The test addon's series' first episode, paused with the controls up: Previous episode, disabled there, draws its
+    /// symbol dimmed, where Next episode, enabled, draws it white: the brightest pixels inside the disabled button's middle
+    /// half (its symbol) are under 60 % of the enabled one's luminance; the values go with the run. Shot.
+    func testADisabledEpisodeButtonLooksDisabled() throws {
+        try launchDev(addon: true, open: ["board", "detail:series:tortuga-series", "streams:series:tortuga-series:tortuga-series:1:1"])
+        ready(require("streams.row.0", timeout: 60, "the first episode's Streams sheet lists its streams")).tap()
+        let video = require("player.video", timeout: 20, "a tap on the stream opens the player")
+        requirePlayback(1, timeout: 90)
+        pauseOnEpisode("S1E1", video, "the first episode")
+        requireEpisodeButtons((previous: false, next: true), "the series' first episode")
+        screenSettles(XCUIScreen.main)
+        guard let pixels = ScreenPixels() else { return fail("no screenshot to measure the episode buttons on") }
+        screenShot("first episode: Previous episode disabled")
+        // The symbol's luminance: the brightest 2 %, from their contrast against the median behind them.
+        let symbols = ["player.previous", "player.next"].map { id -> Double in
+            let frame = element(id).frame
+            let middle = frame.insetBy(dx: frame.width / 4, dy: frame.height / 4)
+            return pixels.contrast(in: middle) * (pixels.medianLuminance(in: middle) + 0.05) - 0.05
+        }
+        let values = String(format: "the symbols' luminance: Previous episode (disabled) %.2f, Next episode %.2f", symbols[0], symbols[1])
+        keep(values, "episode buttons' symbols")
+        if symbols[0] > symbols[1] * 0.6 { fail("the disabled Previous episode draws its symbol as the enabled Next episode does: \(values)") }
     }
 
     /// The orientations the player shows a wide video in, by name and as the device is held: an iPad's portrait and
