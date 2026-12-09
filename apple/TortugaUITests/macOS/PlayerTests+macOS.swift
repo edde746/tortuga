@@ -38,7 +38,8 @@ import XCTest
 /// screen only, and the display goes back on leaving full screen and on the player's close
 /// (`testFullScreenSwitchesTheDisplayToTheVideosRateAndBack`).
 /// The test addon's SDR, HDR10 and Dolby Vision files play with their subtitles, fits, zoom, full screen and picture in
-/// picture (`testPlaysSDRHDR10AndDolbyVision`).
+/// picture (`testPlaysSDRHDR10AndDolbyVision`). With a sleep timer running, the options menu's Sleep timer submenu stays
+/// open while its time left counts down, and a pick in it takes (`testSleepTimerSubmenuStaysOpenWhileTheTimerCountsDown`).
 /// While the H.264 file plays the app holds a PreventUserIdleDisplaySleep assertion (this Mac's `pmset -g assertions`,
 /// through the run's hook), and none once it is paused or the player has closed. The live test addon's 24/7
 /// channel plays live (`LiveTestSupport`): the live label right after play/pause in place of the timeline, the arrows
@@ -175,6 +176,27 @@ extension PlayerTests {
         requireOption("Aspect ratio", reads: "Letterbox", video: video, "in the next video")
         requireOption("Zoom", reads: "100%", video: video, "in the next video")
         shotOfThePicture(video, "next video: Letterbox")
+    }
+
+    /// A running sleep timer's time left, the options menu's Sleep timer value, counts down every second: with the timer
+    /// at 5 minutes on the paused 4:3 clip, the options menu's Sleep timer submenu stays open 3 s under the pointer, and
+    /// a pick in it (Off) takes.
+    func testSleepTimerSubmenuStaysOpenWhileTheTimerCountsDown() throws {
+        try launchDev(addon: true, open: ["streams:movie:tortuga-4x3:tortuga-4x3"])
+        ready(require("streams.row.0", timeout: 60, "the Streams screen lists the 4:3 clip")).click()
+        let video = require("player.video", "a click on the 4:3 clip opens the player")
+        requirePlayback(1, timeout: 90)
+        pause(video)
+        pickOption("Sleep timer", "5 minutes", reads: "left", video: video)
+        showControls(video)
+        ready("player.more").click()
+        activate(openMenuEntry("Sleep timer", "the options menu lists Sleep timer"))
+        let off = openMenuEntry("Off", "the Sleep timer submenu offers Off")
+        let held = holds(for: 3) { off.exists && off.isHittable }
+        shot("sleep timer submenu 3 s on")
+        guard held else { return fail("the Sleep timer submenu closed within 3 s while the timer counted down") }
+        pickMenuEntry(off)
+        requireOption("Sleep timer", reads: "Off", video: video, "after Off picked in the submenu held open 3 s")
     }
 
     /// Up next on the test addon's own series (three 20 s episodes; the stream in a binge group, so the next episode

@@ -232,15 +232,20 @@ struct PlayerScreen: View {
                 _ = store.onInput(event: InputEventPointerMove(overControls: false))
             }
         }
-        // A menu of the controls is open while AppKit tracks it: the store keeps the controls up meanwhile.
+        // A menu of the controls is open while AppKit tracks it: the store keeps the controls up meanwhile, and the
+        // menu buttons keep their menus as they opened (`PlayerMenuTracking.tracking`).
         .onReceive(NotificationCenter.default.publisher(for: NSMenu.didBeginTrackingNotification)) { notification in
+            if Self.isPlayerMenu(notification) { PlayerMenuTracking.tracking += 1 }
             guard Self.isPopUpMenu(notification), store.state.value.menu == nil, let menu = PlayerMenuTracking.hovered else { return }
             store.dispatch(command: PlayerCommandOpenMenu(menu: menu))
         }
         .onReceive(NotificationCenter.default.publisher(for: NSMenu.didEndTrackingNotification)) { notification in
+            if Self.isPlayerMenu(notification) { PlayerMenuTracking.tracking -= 1 }
             guard Self.isPopUpMenu(notification), store.state.value.menu?.isNativeMenu == true else { return }
             store.dispatch(command: PlayerCommandCloseMenu.shared)
         }
+        // A player that goes while a menu tracks hears no end of it.
+        .onDisappear { PlayerMenuTracking.tracking = 0 }
         #endif
     }
 
@@ -280,6 +285,13 @@ struct PlayerScreen: View {
     private static func isPopUpMenu(_ notification: Notification) -> Bool {
         guard let menu = notification.object as? NSMenu else { return false }
         return menu !== NSApp.mainMenu && menu.supermenu == nil
+    }
+
+    /// A pop-up menu or one of its submenus: one outside the menu bar's tree.
+    private static func isPlayerMenu(_ notification: Notification) -> Bool {
+        guard var menu = notification.object as? NSMenu else { return false }
+        while let parent = menu.supermenu { menu = parent }
+        return menu !== NSApp.mainMenu
     }
     #endif
 

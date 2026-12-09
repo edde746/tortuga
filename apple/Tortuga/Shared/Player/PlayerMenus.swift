@@ -707,11 +707,15 @@ private struct NativeMenu {
 #if os(macOS)
 /// The Mac's menus are built again only when what they show changes (`PlayerMenuBar` compares them): each build hands
 /// AppKit new submenus, so while the video played, the position's updates closed an open submenu (an option's, More
-/// subtitles' or a language's) under the pointer and dropped a pick in it. SwiftUI compares views on the main actor,
-/// where the button's state lives.
+/// subtitles' or a language's) under the pointer and dropped a pick in it. While AppKit tracks one of the player's
+/// menus (`PlayerMenuTracking.tracking`) nothing counts as a change: a running sleep timer's time left, the options
+/// menu's value, changes every second and closed its submenu just the same. The menus show what they showed as they
+/// opened, and take the state then on once they have closed. SwiftUI compares views on the main actor, where the
+/// button's state lives.
 extension PlayerOptionsButton: @preconcurrency Equatable {
     static func == (lhs: PlayerOptionsButton, rhs: PlayerOptionsButton) -> Bool {
-        NativeMenu.options(lhs.state, store: lhs.store).signature == NativeMenu.options(rhs.state, store: rhs.store).signature
+        PlayerMenuTracking.tracking > 0
+            || NativeMenu.options(lhs.state, store: lhs.store).signature == NativeMenu.options(rhs.state, store: rhs.store).signature
     }
 }
 
@@ -719,7 +723,8 @@ extension PlayerOptionsButton: @preconcurrency Equatable {
 /// entry carries).
 extension PlayerMenuButton: @preconcurrency Equatable {
     static func == (lhs: PlayerMenuButton, rhs: PlayerMenuButton) -> Bool {
-        lhs.menu == rhs.menu && lhs.value == rhs.value
+        PlayerMenuTracking.tracking > 0
+            || lhs.menu == rhs.menu && lhs.value == rhs.value
             && (lhs.state.menu == lhs.menu.delayMenu) == (rhs.state.menu == rhs.menu.delayMenu)
             && NativeMenu.track(lhs.menu, state: lhs.state, store: lhs.store).signature
             == NativeMenu.track(rhs.menu, state: rhs.state, store: rhs.store).signature
@@ -858,10 +863,12 @@ private struct DelayPopover: View {
 
 #if os(macOS)
 /// The Mac's menus report no opening of their own: `PlayerScreen` hears AppKit's menu tracking, and the menu button the
-/// pointer was last over tells which menu it is.
+/// pointer was last over tells which menu it is; it counts the player's menus AppKit tracks (a submenu as one of its
+/// own), which keep what they show meanwhile (`PlayerOptionsButton`'s `==`).
 @MainActor
 enum PlayerMenuTracking {
     static var hovered: PlayerMenu?
+    static var tracking = 0
 }
 #endif
 
