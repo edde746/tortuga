@@ -10,11 +10,13 @@ private let log = Logger(subsystem: "com.edde746.tortuga", category: "player")
 /// The screen's brightness and the system's volume, which swipes up and down the video change (the shared player's
 /// `DeviceLevels`): one for the process, the platform's `deviceLevels`. Main thread.
 ///
-/// The brightness is the screen's, for the whole system: the level it had before the first swipe comes back as the
-/// player closes (the shared playback's end), as the app resigns active (Control Center, Notification Center, the app
-/// switcher, a call; VLC for iOS gives it back there too) and as picture in picture starts (`PlayerScreen`), and the
-/// next swipe starts from the screen's own level again. Between those the swipes go on from the level they set, which
-/// the simulator's screen doesn't read back.
+/// The brightness is the screen's, for the whole system: the level the app's screen (its window scene's: an iPhone Duo's
+/// inner or cover display) had before the first swipe comes back to that screen as the player closes (the shared
+/// playback's end), as the app resigns active (Control Center, Notification Center, the app switcher, a call; VLC for
+/// iOS gives it back there too) and as picture in picture starts (`PlayerScreen`), and the next swipe starts from the
+/// screen's own level again. A swipe after the app moved to another screen first gives the screen it left its own level
+/// back, then starts from the new screen's. Between those the swipes go on from the level they set, which the
+/// simulator's screen doesn't read back.
 ///
 /// The volume is the system's, set as VLC for iOS 3.7.3 sets it, iOS offering apps no other way: through the slider of
 /// an `MPVolumeView` among the player's views (`SystemVolumeControl`), nearly transparent, which also keeps the system's
@@ -26,8 +28,8 @@ final class TouchLevels: NSObject, @preconcurrency DeviceLevels {
     /// The system's volume control, in the player's views while it is up.
     let volumeView: MPVolumeView
 
-    /// The screen's level before the first swipe since the last restore, and the level the swipes set.
-    private var brightness: (before: CGFloat, level: CGFloat)?
+    /// The screen the swipes since the last restore set, its level before the first of them, and the level they set.
+    private var brightness: (screen: UIScreen, before: CGFloat, level: CGFloat)?
     /// The volume the last swipe set, and when. The system reports a volume set through the slider a moment later, so
     /// the moves of one swipe go on from the level the last one set, and a swipe after `volumeSettles` from what the
     /// system reports (the volume buttons may have moved it).
@@ -48,17 +50,19 @@ final class TouchLevels: NSObject, @preconcurrency DeviceLevels {
             log.error("brightness: the app has no screen")
             return 0
         }
+        // The app moved to another screen: the one it left gets its own level back.
+        if let held = brightness, held.screen !== screen { restoreBrightness() }
         let from = brightness?.level ?? screen.brightness
         let level = min(max(from + CGFloat(delta), 0), 1)
-        brightness = (brightness?.before ?? screen.brightness, level)
+        brightness = (screen, brightness?.before ?? screen.brightness, level)
         screen.brightness = level
         return Double(level)
     }
 
     func restoreBrightness() {
-        guard let before = brightness?.before else { return }
+        guard let held = brightness else { return }
         brightness = nil
-        ApplePlatform.windowScreen?.brightness = before
+        held.screen.brightness = held.before
     }
 
     func adjustVolume(delta: Double) -> Double {
