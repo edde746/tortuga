@@ -1281,7 +1281,9 @@ class PlaybackSession internal constructor(
     }
 
     private fun fail(failure: PlaybackFailure) {
-        pickWatch?.failed()
+        // An audio output that didn't open says nothing of the stream: its pick stays open, no other stream is offered.
+        val streamsFault = (failure as? PlaybackFailure.Engine)?.error?.kind != EngineErrorKind.AUDIO_OUTPUT
+        if (streamsFault) pickWatch?.failed()
         endStall()
         saveProgress(flush = true)
         if (observedVideo && file?.playing == true) {
@@ -1291,7 +1293,7 @@ class PlaybackSession internal constructor(
         closeFile()
         updateInfo { it.copy(resolving = false, failure = failure, alternativeStreams = alternatives.size, judging = false) }
         val request = request ?: return
-        if (request.autoPlay != null && !opened && !askedForStream && current == request.stream) {
+        if (streamsFault && request.autoPlay != null && !opened && !askedForStream && current == request.stream) {
             // Auto-play's pick didn't start: the stream list opens over the player, as for an episode without one.
             askedForStream = true
             mutableEvents.tryEmit(SessionEvent.ChooseStream(request.meta, request.videoId, T.streams.autoPlay.failed))

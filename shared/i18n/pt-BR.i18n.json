@@ -229,7 +229,7 @@
       "cantOpen": "Não foi possível abrir o stream.",
       "unsupportedFormat": "O stream está em um formato que o player não consegue ler.",
       "cantDecode": "O player não conseguiu reproduzir o vídeo ou o áudio deste stream.",
-      "audioOutput": "Não foi possível abrir a saída de áudio do dispositivo.",
+      "audioOutput": "Não foi possível abrir a saída de áudio. Verifique se os alto-falantes, o receiver ou os fones de ouvido estão conectados e ligados.",
       "engineFailed": "O player parou por causa de um erro.",
       "cutShort": "O stream parou antes do fim do vídeo.",
       "retry": "Tentar novamente",

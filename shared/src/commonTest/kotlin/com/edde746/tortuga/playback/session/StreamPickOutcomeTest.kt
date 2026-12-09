@@ -6,6 +6,7 @@ import com.edde746.tortuga.data.streams.PickSource
 import com.edde746.tortuga.data.streams.PickedStream
 import com.edde746.tortuga.data.streams.StreamPick
 import com.edde746.tortuga.data.streams.StreamPickRepository
+import com.edde746.tortuga.playback.EngineErrorKind
 import com.edde746.tortuga.playback.resolve.lcgBytes
 import com.edde746.tortuga.playback.resolve.redirect
 import com.edde746.tortuga.playback.streams.ResolutionBadge
@@ -159,6 +160,17 @@ class StreamPickOutcomeTest {
         h.engine.fail("demuxer error")
         h.settle()
         assertEquals(PickOutcome.BAD, h.pick(id).outcome)
+    }
+
+    @Test
+    fun anAudioOutputThatDidntOpenSaysNothingOfTheStream() = runTest {
+        val h = SessionHarness(this)
+        h.links()
+        val id = h.pickAndPlay()
+        h.playTo(5.0)
+        h.engine.fail("Could not open/initialize audio device -> no sound.", kind = EngineErrorKind.AUDIO_OUTPUT)
+        h.settle()
+        assertNull(h.pick(id).outcome)
     }
 
     @Test

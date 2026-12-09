@@ -225,7 +225,7 @@
       "cantOpen": "Der Stream konnte nicht geöffnet werden.",
       "unsupportedFormat": "Der Stream hat ein Format, das der Player nicht lesen kann.",
       "cantDecode": "Der Player konnte Bild oder Ton dieses Streams nicht abspielen.",
-      "audioOutput": "Die Tonausgabe des Geräts konnte nicht geöffnet werden.",
+      "audioOutput": "Die Audioausgabe konnte nicht geöffnet werden. Prüfe, ob Lautsprecher, Receiver oder Kopfhörer angeschlossen und eingeschaltet sind.",
       "engineFailed": "Die Wiedergabe wurde wegen eines Fehlers abgebrochen.",
       "cutShort": "Der Stream ist vor dem Ende des Videos abgebrochen.",
       "retry": "Wiederholen",

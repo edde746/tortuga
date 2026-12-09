@@ -867,6 +867,20 @@ class PlaybackSessionTest {
     }
 
     @Test
+    fun anAudioOutputThatDidntOpenIsTheDevicesFailureNotTheStreams() = runTest {
+        val h = SessionHarness(this)
+        h.serveCdn(file)
+        h.routes["addon.example"] = { request -> redirect("https://cdn.example/${request.url.segments.last()}.mkv") }
+        h.start(movie().copy(autoPlay = AutoPlayPick.FIRST_MATCH))
+        h.engine.fail("Could not open/initialize audio device -> no sound.", kind = EngineErrorKind.AUDIO_OUTPUT)
+        h.settle()
+        val failure = assertIs<PlaybackFailure.Engine>(h.session.info.value.failure)
+        assertEquals(EngineErrorKind.AUDIO_OUTPUT, failure.error.kind)
+        assertEquals("The audio output couldn't be opened. Check that the speakers, receiver or headphones are connected and on.", failure.displayText)
+        assertEquals(emptyList(), h.events, "another stream wouldn't play either: none is asked for")
+    }
+
+    @Test
     fun anExpiredLinkIsResolvedAgainOnceThenTheNextStreamIsOffered() = runTest {
         val h = SessionHarness(this)
         h.serveCdn(file)

@@ -225,7 +225,7 @@
       "cantOpen": "The stream couldn't be opened.",
       "unsupportedFormat": "The stream isn't in a format the player can read.",
       "cantDecode": "The player couldn't play this stream's video or audio.",
-      "audioOutput": "The device's sound output couldn't be opened.",
+      "audioOutput": "The audio output couldn't be opened. Check that the speakers, receiver or headphones are connected and on.",
       "engineFailed": "The player stopped with an error.",
       "cutShort": "The stream stopped before the end of the video.",
       "retry": "Retry",

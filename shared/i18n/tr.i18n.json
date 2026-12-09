@@ -225,7 +225,7 @@
       "cantOpen": "Akış açılamadı.",
       "unsupportedFormat": "Akış, oynatıcının okuyamadığı bir biçimde.",
       "cantDecode": "Oynatıcı bu akışın görüntüsünü veya sesini oynatamadı.",
-      "audioOutput": "Cihazın ses çıkışı açılamadı.",
+      "audioOutput": "Ses çıkışı açılamadı. Hoparlörlerin, alıcının veya kulaklığın bağlı ve açık olduğundan emin olun.",
       "engineFailed": "Oynatıcı bir hata nedeniyle durdu.",
       "cutShort": "Akış, video bitmeden durdu.",
       "retry": "Tekrar dene",

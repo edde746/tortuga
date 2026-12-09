@@ -233,7 +233,7 @@
       "cantOpen": "Nie udało się otworzyć źródła.",
       "unsupportedFormat": "Źródło ma format, którego odtwarzacz nie potrafi odczytać.",
       "cantDecode": "Odtwarzacz nie zdołał odtworzyć obrazu lub dźwięku tego źródła.",
-      "audioOutput": "Nie udało się otworzyć wyjścia dźwięku urządzenia.",
+      "audioOutput": "Nie udało się otworzyć wyjścia audio. Sprawdź, czy głośniki, amplituner lub słuchawki są podłączone i włączone.",
       "engineFailed": "Odtwarzacz zatrzymał się z powodu błędu.",
       "cutShort": "Źródło urwało się przed końcem wideo.",
       "retry": "Ponów",
