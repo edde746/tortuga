@@ -1038,9 +1038,14 @@ class DownloadManager internal constructor(
         }
     }
 
-    /** Every rule, spaced as the network asks ([ruleSpacing]); a failure waits for the next time (launch, network). */
+    /**
+     * Every rule, spaced as the network asks ([ruleSpacing]); a rule whose run fails waits for the next time (launch,
+     * network), and the rules after it still run.
+     */
     private suspend fun runRules(force: Boolean) {
-        logFailures("running the Keep synced rules") { repo.rules().forEach { runRuleOnItsOwn(it.profileId, it.metaId, force) } }
+        logFailures("reading the Keep synced rules") {
+            for (rule in repo.rules()) logFailures("running the Keep synced rule for ${rule.metaId}") { runRuleOnItsOwn(rule.profileId, rule.metaId, force) }
+        }
     }
 
     /** [runRule] without the user asking: what it queues goes into the profile's [keepSyncedNotice]. */
@@ -1071,7 +1076,9 @@ class DownloadManager internal constructor(
         val last = rule.lastRun
         if (!force && last != null && now - last < ruleSpacing(network).inWholeMilliseconds) return@withLock null
         repo.setRuleRun(profileId, metaId, now)
-        val meta = fetchMeta(profileId, rule.type, metaId) ?: known ?: repo.savedMeta(metaId)?.meta ?: return@withLock null
+        val meta = fetchMeta(profileId, rule.type, metaId)
+            ?: (known ?: repo.savedMeta(metaId)?.meta).also { Log.w(TAG) { "Keep synced $metaId: its addons gave no meta; episodes they added since wait for its next run" } }
+            ?: return@withLock null
         // Paused or stopped while the meta was fetched.
         if (repo.rule(profileId, metaId)?.paused != false) return@withLock null
         repo.setRuleTitle(metaId, meta.name, meta.preview.poster)
