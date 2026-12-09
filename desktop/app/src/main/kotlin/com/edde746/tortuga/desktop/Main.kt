@@ -393,6 +393,9 @@ private class DesktopApp(private val start: CoreStart, private val boot: AppBoot
     private val platform = object : TortugaPlatform {
         override val formFactor = FormFactor.DESKTOP
 
+        /** In the data directory's cache, beside [shaderCache]: this user's alone. */
+        override val artworkCacheDirectory = shaderCache.resolveSibling("artwork").toFile()
+
         override val playerConfig = PlayerConfig.defaults(InputProfile.DESKTOP, doubleClickIntervalMillis())
 
         /** False while the window is minimized (the listener in [show]). */

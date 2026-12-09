@@ -25,6 +25,7 @@ import com.edde746.tortuga.presentation.settings.DeviceFeatures
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.ui.app.SaveResult
 import com.edde746.tortuga.ui.app.TortugaPlatform
+import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -99,6 +100,7 @@ class PlayerShadersTest {
 
         override val formFactor = FormFactor.HANDHELD
         override val playerConfig: PlayerConfig get() = error("the test plays nothing")
+        override val artworkCacheDirectory: File get() = error("the test shows no artwork")
 
         override fun createPlayback(): PlatformPlayback = error("the test plays nothing")
 

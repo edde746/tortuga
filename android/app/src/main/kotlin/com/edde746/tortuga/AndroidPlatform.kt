@@ -79,6 +79,9 @@ internal class AndroidPlatform(context: Context) : TortugaPlatform {
 
     override val formFactor: FormFactor = if (isTelevision(this.context)) FormFactor.TV else FormFactor.HANDHELD
 
+    /** Coil's own folder in the app's cache, which only this app can read and the system may clear. */
+    override val artworkCacheDirectory = File(this.context.cacheDir, "image_cache")
+
     val isTelevision: Boolean get() = formFactor == FormFactor.TV
 
     /** The activity's picture-in-picture, while an activity shows. */

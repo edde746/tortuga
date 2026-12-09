@@ -45,6 +45,8 @@ import com.edde746.tortuga.sync.api.DevicePlatform
 import com.edde746.tortuga.testmain.MainSwitch
 import com.edde746.tortuga.ui.library.LibraryScreen
 import kotlinx.coroutines.asCoroutineDispatcher
+import java.io.File
+import java.nio.file.Files
 import java.util.concurrent.Executors
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -158,6 +160,7 @@ class LaunchFocusTest {
     /** The platform as far as Library in the app's frame reaches it: its form factor. */
     private class TestPlatform(override val formFactor: FormFactor) : TortugaPlatform {
         override val playerConfig: PlayerConfig get() = error("the test plays nothing")
+        override val artworkCacheDirectory: File = Files.createTempDirectory("tortuga-test-artwork").toFile()
 
         override fun createPlayback(): PlatformPlayback = error("the test plays nothing")
 

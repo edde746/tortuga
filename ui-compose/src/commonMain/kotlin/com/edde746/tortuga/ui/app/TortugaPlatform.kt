@@ -5,6 +5,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import com.edde746.tortuga.app.AppPlatform
 import com.edde746.tortuga.playback.PlayerEngine
+import java.io.File
 
 /**
  * What the Compose app needs from the platform it runs on (Android, desktop), beyond what the shared app sessions need
@@ -32,6 +33,12 @@ interface TortugaPlatform : AppPlatform {
      * state.
      */
     val assistiveTechnology: Boolean get() = false
+
+    /**
+     * Where artwork is kept on disk ([com.edde746.tortuga.ui.image.ProvideImageLoader]): a folder of the app's own for
+     * this user (Android: the app's cache; desktop: the data directory's cache), never a shared temporary folder.
+     */
+    val artworkCacheDirectory: File
 
     /** The platform has a share sheet ([share]): Android phones and tablets; not TV or desktop. */
     val canShare: Boolean get() = false

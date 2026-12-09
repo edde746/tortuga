@@ -24,6 +24,8 @@ import coil3.compose.AsyncImagePainter
 import coil3.compose.CrossfadePainter
 import coil3.compose.LocalPlatformContext
 import coil3.compose.setSingletonImageLoaderFactory
+import coil3.disk.DiskCache
+import coil3.PlatformContext
 import coil3.decode.DataSource
 import coil3.network.ktor3.KtorNetworkFetcherFactory
 import coil3.request.ImageRequest
@@ -31,24 +33,66 @@ import coil3.request.crossfade
 import coil3.request.transformations
 import com.edde746.tortuga.ui.probe.perfImage
 import io.ktor.client.HttpClient
+import okio.Path.Companion.toOkioPath
+import java.io.File
+import java.nio.channels.FileChannel
+import java.nio.channels.OverlappingFileLockException
+import java.nio.file.Files
+import java.nio.file.StandardOpenOption
+import java.nio.file.attribute.PosixFilePermissions
 
 /**
  * Makes Coil load images through the app's [http] client (`AppGraph.http`: its User-Agent, proxy and TLS settings)
- * and decode them through the platform's [addDecoders], with a short crossfade ([RemoteImage] fades its own in). Call
- * once, at the root of the app, before any [RemoteImage].
+ * and decode them through the platform's [addDecoders], with a short crossfade ([RemoteImage] fades its own in), keeping
+ * them on disk in [directory] ([artworkImageLoader]). Call once, at the root of the app, before any [RemoteImage].
  */
 // setSingletonImageLoaderFactory is Coil's documented Compose Multiplatform setup; it is marked experimental.
 @OptIn(ExperimentalCoilApi::class)
 @Composable
-fun ProvideImageLoader(http: HttpClient) {
-    setSingletonImageLoaderFactory { context ->
-        ImageLoader.Builder(context)
-            .components {
-                add(KtorNetworkFetcherFactory(httpClient = http))
-                addDecoders()
-            }
-            .crossfade(true)
-            .build()
+fun ProvideImageLoader(http: HttpClient, directory: File) {
+    setSingletonImageLoaderFactory { context -> artworkImageLoader(context, http, directory) }
+}
+
+/** [ProvideImageLoader]'s loader: its disk cache in [directory] ([openArtworkDiskCache]), not Coil's shared default. */
+internal fun artworkImageLoader(context: PlatformContext, http: HttpClient, directory: File): ImageLoader =
+    ImageLoader.Builder(context)
+        .components {
+            add(KtorNetworkFetcherFactory(httpClient = http))
+            addDecoders()
+        }
+        .diskCache { openArtworkDiskCache(directory) }
+        .crossfade(true)
+        .build()
+
+/**
+ * Coil's disk cache in [directory] (the app's own, never the system's shared temporary folder, where other users could
+ * read what was viewed), which is created readable by its owner alone where the file system has POSIX permissions, once
+ * this process holds `<directory>.lock` beside it. Null while another loader holds it, in this process or another (a
+ * second Tortuga on the same data): that loader keeps its artwork in memory only, as two writers would corrupt the
+ * cache's journal. The hold ends when the disk cache shuts down.
+ */
+internal fun openArtworkDiskCache(directory: File): DiskCache? {
+    val path = directory.toPath()
+    Files.createDirectories(path)
+    if ("posix" in path.fileSystem.supportedFileAttributeViews()) Files.setPosixFilePermissions(path, PosixFilePermissions.fromString("rwx------"))
+    val channel = FileChannel.open(path.resolveSibling("${directory.name}.lock"), StandardOpenOption.CREATE, StandardOpenOption.WRITE)
+    val lock = try {
+        channel.tryLock()
+    } catch (e: OverlappingFileLockException) {
+        null
+    }
+    if (lock == null) {
+        channel.close()
+        return null
+    }
+    return HeldDiskCache(DiskCache.Builder().directory(directory.toOkioPath()).build(), channel)
+}
+
+/** [delegate], its directory held through [lock] (its lock file's channel) until it shuts down. */
+private class HeldDiskCache(private val delegate: DiskCache, private val lock: FileChannel) : DiskCache by delegate {
+    override fun shutdown() {
+        delegate.shutdown()
+        lock.close()
     }
 }
 

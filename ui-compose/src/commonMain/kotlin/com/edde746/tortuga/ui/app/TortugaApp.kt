@@ -142,7 +142,7 @@ internal fun TortugaFrame(graph: AppGraph, platform: TortugaPlatform, modifier: 
     ) {
         key(language) {
             TortugaTheme {
-                ProvideImageLoader(graph.http)
+                ProvideImageLoader(graph.http, platform.artworkCacheDirectory)
                 AdaptiveLayout(platform.formFactor, modifier.trackFocusVisibility(focusVisibility, tv = platform.formFactor == FormFactor.TV).arrowKeyFocus()) {
                     OverlayHostBox(Modifier.fillMaxSize().layoutProbe("app", reportsFocus = false)) { content() }
                 }
