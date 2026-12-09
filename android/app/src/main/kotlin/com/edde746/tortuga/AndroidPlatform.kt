@@ -117,9 +117,13 @@ internal class AndroidPlatform(context: Context) : TortugaPlatform {
     /** The media session every playback shows in (notification, lock screen, media keys). */
     val mediaControls: AndroidMediaControls by lazy { AndroidMediaControls(this.context, playerConfig.steps.seekSeconds) }
 
+    /** The playback [createPlayback] made last, until it is released; null between playbacks. */
+    var playback: PlatformPlayback? = null
+        private set
+
     override fun createPlayback(): PlatformPlayback {
         val mpv = MpvPlayerEngine(context, mpvOptions, mpvEvents)
-        return object : PlatformPlayback {
+        val playback = object : PlatformPlayback {
             override val engine: PlayerEngine = mpv
             override val hardwareDecoder = HardwareDecoder.ANDROID
             override val mediaControls: MediaControlsHost = this@AndroidPlatform.mediaControls
@@ -130,7 +134,13 @@ internal class AndroidPlatform(context: Context) : TortugaPlatform {
             override fun keepDisplayAwake(awake: Boolean) {
                 keepScreenOn = awake
             }
+
+            override fun release() {
+                if (this@AndroidPlatform.playback === this) this@AndroidPlatform.playback = null
+            }
         }
+        this.playback = playback
+        return playback
     }
 
     override fun deviceFeatures(): DeviceFeatures = DeviceOutput.features(context, isTelevision)

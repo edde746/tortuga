@@ -30,6 +30,9 @@ import com.edde746.tortuga.strings.T
  * - Its actions rewind, play or pause, and fast-forward, as the player's own buttons do ([AndroidMediaControls.perform]).
  * - The player shows only the video while it is in picture-in-picture ([AndroidPlatform.inPictureInPicture]).
  * - Closing the window (not expanding it) stops the playback.
+ * - A playback that ends while in the window (the media notification dismissed, a Stop from the media session) takes
+ *   the window with the task to the back, rather than leaving the page the player returns to in it; one another play
+ *   replaces at once keeps it.
  *
  * Main thread.
  */
@@ -110,8 +113,16 @@ internal class PictureInPicture(
         if (nowPlaying == null) {
             aspectRatio = null
             pictureBounds = null
+            // After the ending playback's release, by when a playback replacing it has been created.
+            if (supported && activity.isInPictureInPictureMode) activity.window.decorView.post(::leaveIfEnded)
         }
         update()
+    }
+
+    private fun leaveIfEnded() {
+        if (platform.playback != null || !activity.isInPictureInPictureMode) return
+        Log.i(TAG, "The playback ended in picture-in-picture: the task goes to the back")
+        activity.moveTaskToBack(false)
     }
 
     private fun update() {
