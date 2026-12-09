@@ -230,6 +230,14 @@ class TortugaUITestCase: XCTestCase {
     private var frontApp: pid_t?
     /// `watchTheFront`'s observers of the activations and of the app hiding.
     private var frontObservers: [any NSObjectProtocol] = []
+    /// The programs that show the system's "quit unexpectedly" alerts: UserNotificationCenter a simulator app's (another
+    /// run's on the same Mac), Problem Reporter a Mac app's (the app's own crash).
+    private static let crashAlerters = ["com.apple.UserNotificationCenter", "com.apple.ProblemReporter"]
+    /// The test started, or one of `crashAlerters` came to the front and the test didn't bring it up: their crash alerts
+    /// close before the next action (`closeCrashAlerts`).
+    private var crashAlerterCame = false
+    /// The crash alerts closed during the test (`closeCrashAlerts`), which each failure names.
+    nonisolated(unsafe) private var crashAlertsClosed = 0
     /// The time of day in the lines of `arrivals`, on the 24-hour clock whatever the Mac's setting.
     private static let clock: DateFormatter = {
         let formatter = DateFormatter()
@@ -245,9 +253,11 @@ class TortugaUITestCase: XCTestCase {
     /// waits, which runs it, and after a `Thread.sleep` at the next action) and judges them before each action on the
     /// app and at the test's end (`noteTakers`). Each failure then names the programs that took the front from the app
     /// (`record`), the test keeps them as the attachment `front taken`, and each action on the app brings the app back
-    /// to the front first (`takeBackTheFront`).
+    /// to the front first (`takeBackTheFront`), once the crash alerts are closed: one left on the screen before the test,
+    /// at its first action, and each that comes up during it (`closeCrashAlerts`).
     private func watchTheFront() {
         guard frontObservers.isEmpty else { return }
+        crashAlerterCame = true
         // The main queue delivers each notification, on the main actor.
         nonisolated(unsafe) weak let test = self
         let center = NSWorkspace.shared.notificationCenter
@@ -282,6 +292,9 @@ class TortugaUITestCase: XCTestCase {
             frontApp = activated.processIdentifier
             if !bringingUp { broughtUp.removeAll() }
             return
+        }
+        if !bringingUp, !broughtUp.contains(activated.processIdentifier), Self.crashAlerters.contains(activated.bundleIdentifier ?? "") {
+            crashAlerterCame = true
         }
         let from = frontApp
         frontApp = nil
@@ -319,16 +332,17 @@ class TortugaUITestCase: XCTestCase {
         kill(process, 0) == 0 || errno != ESRCH
     }
 
-    /// Before an action on the app: judges `arrivals` (`noteTakers`), then, where a program the test didn't bring up
-    /// (`withAnotherAppInFront`) is in front of the app, which runs and isn't hidden, notes it (when the arrivals
-    /// haven't: it took the front from another program) and brings the app back to the front; fails at the caller's
-    /// line when the app doesn't come back. The app leaving the front itself (hidden, quit) is left for the test to
-    /// find.
+    /// Before an action on the app: judges `arrivals` (`noteTakers`) and closes the crash alerts that came up
+    /// (`closeCrashAlerts`), then, where a program the test didn't bring up (`withAnotherAppInFront`) is in front of the
+    /// app, which runs and isn't hidden, notes it (when the arrivals haven't: it took the front from another program) and
+    /// brings the app back to the front; fails at the caller's line when the app doesn't come back. The app leaving the
+    /// front itself (hidden, quit) is left for the test to find.
     private func takeBackTheFront(file: StaticString, line: UInt) {
         guard !frontObservers.isEmpty, !bringingUp else { return }
         // The notifications macOS posted since XCUITest last ran the main run loop.
         RunLoop.current.run(until: Date())
         noteTakers()
+        if crashAlerterCame { closeCrashAlerts() }
         guard let front = NSWorkspace.shared.frontmostApplication, front.bundleIdentifier != Self.bundleIdentifier,
               !broughtUp.contains(front.processIdentifier), app.state == .runningBackground,
               NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundleIdentifier).first?.isHidden == false
@@ -346,6 +360,24 @@ class TortugaUITestCase: XCTestCase {
         }
     }
 
+    /// Closes the "quit unexpectedly" alerts up (their Ignore), once one of `crashAlerters` came to the front during the
+    /// test (`noteActivation`): a simulator app of another run that crashed, or the app's own crash. Each covers the
+    /// window, takes the test's clicks and shows in its screenshots, and took the front from the app, which closed a menu
+    /// open in it. Their other alerts stay: the web sign-in's Continue (UserNotificationCenter's) comes while the test
+    /// brings it up (`withAnotherAppInFront`), and has no Ignore.
+    private func closeCrashAlerts() {
+        crashAlerterCame = false
+        for id in Self.crashAlerters where !NSRunningApplication.runningApplications(withBundleIdentifier: id).isEmpty {
+            let ignore = XCUIApplication(bundleIdentifier: id).buttons["Ignore"]
+            for _ in 0..<5 where ignore.exists {
+                ignore.click()
+                crashAlertsClosed += 1
+                print("front: closed a crash alert of \(id)")
+                _ = waitUntil(3) { !ignore.exists }
+            }
+        }
+    }
+
     /// Each failure of a test during which another program took the front from the app names that program
     /// (`watchTheFront`; also one not judged yet, while the app it came from runs), so a failure it caused is told apart
     /// from the app's own. Read on the main thread only, where the test's state is: a failure recorded on another
@@ -355,6 +387,9 @@ class TortugaUITestCase: XCTestCase {
         let takers = Thread.isMainThread ? frontTakers.map(\.line) + arrivals.filter { Self.runs($0.from) }.map(\.line) : []
         if !takers.isEmpty {
             issue.compactDescription += " (meanwhile another program took the front from the app: \(takers.joined(separator: "; ")))"
+        }
+        if Thread.isMainThread, crashAlertsClosed > 0 {
+            issue.compactDescription += " (crash alerts closed during the test: \(crashAlertsClosed))"
         }
         super.record(issue)
     }
