@@ -14,5 +14,8 @@ internal actual fun ImageBitmap.toCoilBitmap(): Bitmap {
     return software.copy(android.graphics.Bitmap.Config.HARDWARE, false)?.also { software.recycle() } ?: software
 }
 
+internal actual fun argbBitmap(pixels: IntArray, width: Int, height: Int): Bitmap =
+    android.graphics.Bitmap.createBitmap(pixels, width, height, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap().toCoilBitmap()
+
 // Coil's own: Android's ImageDecoder (BitmapFactory before API 29) shrinks a JPEG in the codec and the rest bilinearly.
 internal actual fun ComponentRegistry.Builder.addDecoders() = Unit

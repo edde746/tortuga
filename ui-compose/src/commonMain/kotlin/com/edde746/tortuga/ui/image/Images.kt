@@ -127,3 +127,9 @@ internal expect fun Bitmap.toComposeBitmap(): ImageBitmap
 
 /** Compose's bitmap as Coil's (a [coil3.transform.Transformation]'s output); on Android a hardware bitmap. */
 internal expect fun ImageBitmap.toCoilBitmap(): Bitmap
+
+/**
+ * Coil's bitmap of [width] × [height] [pixels], row by row as unpremultiplied ARGB, written in one go (a
+ * [coil3.transform.Transformation]'s output); on Android a hardware bitmap.
+ */
+internal expect fun argbBitmap(pixels: IntArray, width: Int, height: Int): Bitmap
