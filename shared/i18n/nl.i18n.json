@@ -1484,6 +1484,14 @@
       "exitFullscreen": "Volledig scherm sluiten",
       "rewind": "Terugspoelen",
       "fastForward": "Vooruitspoelen",
+      "seekBackward": {
+        "one": "${n} seconde terugspoelen",
+        "other": "${n} seconden terugspoelen"
+      },
+      "seekForward": {
+        "one": "${n} seconde vooruitspoelen",
+        "other": "${n} seconden vooruitspoelen"
+      },
       "pictureInPicture": "Beeld-in-beeld"
     },
     "menu": {

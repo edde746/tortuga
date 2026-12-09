@@ -77,7 +77,6 @@ struct PlayerScreen: View {
             SystemVolumeControl()
                 .frame(width: 1, height: 1)
                 .allowsHitTesting(false)
-                .accessibilityHidden(true)
             #endif
             VideoSurfaceHost(surface: playback.surface)
                 .ignoresSafeArea()

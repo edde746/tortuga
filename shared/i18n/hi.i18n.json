@@ -1484,6 +1484,14 @@
       "exitFullscreen": "फ़ुल स्क्रीन से बाहर निकलें",
       "rewind": "पीछे करें",
       "fastForward": "आगे करें",
+      "seekBackward": {
+        "one": "${n} सेकंड पीछे करें",
+        "other": "${n} सेकंड पीछे करें"
+      },
+      "seekForward": {
+        "one": "${n} सेकंड आगे करें",
+        "other": "${n} सेकंड आगे करें"
+      },
       "pictureInPicture": "पिक्चर-इन-पिक्चर"
     },
     "menu": {

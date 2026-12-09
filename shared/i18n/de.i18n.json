@@ -1484,6 +1484,14 @@
       "exitFullscreen": "Vollbild beenden",
       "rewind": "Zurückspulen",
       "fastForward": "Vorspulen",
+      "seekBackward": {
+        "one": "${n} Sekunde zurückspulen",
+        "other": "${n} Sekunden zurückspulen"
+      },
+      "seekForward": {
+        "one": "${n} Sekunde vorspulen",
+        "other": "${n} Sekunden vorspulen"
+      },
       "pictureInPicture": "Bild-in-Bild"
     },
     "menu": {

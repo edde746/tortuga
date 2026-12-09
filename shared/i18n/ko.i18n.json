@@ -1455,6 +1455,12 @@
       "exitFullscreen": "전체 화면 종료",
       "rewind": "되감기",
       "fastForward": "빨리 감기",
+      "seekBackward": {
+        "other": "${n}초 뒤로 이동"
+      },
+      "seekForward": {
+        "other": "${n}초 앞으로 이동"
+      },
       "pictureInPicture": "PIP 모드"
     },
     "menu": {

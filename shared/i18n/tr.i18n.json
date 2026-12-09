@@ -1484,6 +1484,14 @@
       "exitFullscreen": "Tam ekrandan çık",
       "rewind": "Geri sar",
       "fastForward": "İleri sar",
+      "seekBackward": {
+        "one": "${n} saniye geri sar",
+        "other": "${n} saniye geri sar"
+      },
+      "seekForward": {
+        "one": "${n} saniye ileri sar",
+        "other": "${n} saniye ileri sar"
+      },
       "pictureInPicture": "Resim içinde resim"
     },
     "menu": {

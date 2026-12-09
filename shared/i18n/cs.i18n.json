@@ -1513,6 +1513,16 @@
       "exitFullscreen": "Ukončit celou obrazovku",
       "rewind": "Přetočit zpět",
       "fastForward": "Přetočit vpřed",
+      "seekBackward": {
+        "one": "Přetočit zpět o ${n} sekundu",
+        "few": "Přetočit zpět o ${n} sekundy",
+        "other": "Přetočit zpět o ${n} sekund"
+      },
+      "seekForward": {
+        "one": "Přetočit vpřed o ${n} sekundu",
+        "few": "Přetočit vpřed o ${n} sekundy",
+        "other": "Přetočit vpřed o ${n} sekund"
+      },
       "pictureInPicture": "Obraz v obraze"
     },
     "menu": {

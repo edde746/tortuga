@@ -1484,6 +1484,14 @@
       "exitFullscreen": "Exit full screen",
       "rewind": "Rewind",
       "fastForward": "Fast forward",
+      "seekBackward": {
+        "one": "Seek backward ${n} second",
+        "other": "Seek backward ${n} seconds"
+      },
+      "seekForward": {
+        "one": "Seek forward ${n} second",
+        "other": "Seek forward ${n} seconds"
+      },
       "pictureInPicture": "Picture in picture"
     },
     "menu": {

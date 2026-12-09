@@ -1542,6 +1542,18 @@
       "exitFullscreen": "Zamknij pełny ekran",
       "rewind": "Przewiń do tyłu",
       "fastForward": "Przewiń do przodu",
+      "seekBackward": {
+        "one": "Przewiń do tyłu o ${n} sekundę",
+        "few": "Przewiń do tyłu o ${n} sekundy",
+        "many": "Przewiń do tyłu o ${n} sekund",
+        "other": "Przewiń do tyłu o ${n} sekundy"
+      },
+      "seekForward": {
+        "one": "Przewiń do przodu o ${n} sekundę",
+        "few": "Przewiń do przodu o ${n} sekundy",
+        "many": "Przewiń do przodu o ${n} sekund",
+        "other": "Przewiń do przodu o ${n} sekundy"
+      },
       "pictureInPicture": "Obraz w obrazie"
     },
     "menu": {

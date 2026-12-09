@@ -1484,6 +1484,14 @@
       "exitFullscreen": "Avsluta helskärm",
       "rewind": "Spola tillbaka",
       "fastForward": "Spola framåt",
+      "seekBackward": {
+        "one": "Spola tillbaka ${n} sekund",
+        "other": "Spola tillbaka ${n} sekunder"
+      },
+      "seekForward": {
+        "one": "Spola framåt ${n} sekund",
+        "other": "Spola framåt ${n} sekunder"
+      },
       "pictureInPicture": "Bild-i-bild"
     },
     "menu": {

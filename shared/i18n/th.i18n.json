@@ -1455,6 +1455,12 @@
       "exitFullscreen": "ออกจากโหมดเต็มหน้าจอ",
       "rewind": "กรอกลับ",
       "fastForward": "กรอไปข้างหน้า",
+      "seekBackward": {
+        "other": "กรอกลับ ${n} วินาที"
+      },
+      "seekForward": {
+        "other": "กรอไปข้างหน้า ${n} วินาที"
+      },
       "pictureInPicture": "ภาพซ้อนภาพ"
     },
     "menu": {

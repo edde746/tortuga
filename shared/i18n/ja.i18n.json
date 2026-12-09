@@ -1455,6 +1455,12 @@
       "exitFullscreen": "フルスクリーンを終了",
       "rewind": "巻き戻し",
       "fastForward": "早送り",
+      "seekBackward": {
+        "other": "${n}秒戻る"
+      },
+      "seekForward": {
+        "other": "${n}秒進む"
+      },
       "pictureInPicture": "ピクチャ・イン・ピクチャ"
     },
     "menu": {

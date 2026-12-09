@@ -52,6 +52,8 @@ import XCTest
 /// its episode line holding "What If...?" whole inside isolates (`testTheEpisodeLineKeepsALatinTitleWholeInArabic`).
 /// On the test addon's series' first episode the disabled Previous episode draws its symbol dimmed
 /// (`testADisabledEpisodeButtonLooksDisabled`).
+/// On the paused remux VoiceOver finds back and forward named for the seek step and none of the hidden system volume
+/// view's controls (`testVoiceOverFindsTheControlsAlone`).
 /// Last (XCTest runs a class's tests in name order), the Playback menu's items are enabled while the player is up, its
 /// play/pause pausing on a typed Space, a hardware keyboard's Space pauses and K plays again, and K on a
 /// Russian layout (typing "л") pauses as the key in its place on a US keyboard: once a hardware key has been typed the
@@ -1511,6 +1513,28 @@ extension PlayerTests {
         let values = String(format: "the symbols' luminance: Previous episode (disabled) %.2f, Next episode %.2f", symbols[0], symbols[1])
         keep(values, "episode buttons' symbols")
         if symbols[0] > symbols[1] * 0.6 { fail("the disabled Previous episode draws its symbol as the enabled Next episode does: \(values)") }
+    }
+
+    /// What VoiceOver finds over the paused remux: back and forward named for the seek step ("Seek backward 10
+    /// seconds"), and none of the system volume view's controls (its AirPlay button, its "No Volume Available" label),
+    /// which the player holds out of sight in its middle to set the volume by.
+    func testVoiceOverFindsTheControlsAlone() throws {
+        try launchDev(addon: true, open: ["streams:movie:tt0111161:tt0111161"])
+        ready(require("streams.row.0", timeout: 60, "the Streams screen lists the test addon's streams")).tap()
+        let video = require("player.video", "a tap on the remux stream opens the player")
+        requirePlayback(1, timeout: 90)
+        pauseWithTheControls(video, "play/pause doesn't pause the remux")
+        showControls(video)
+        var issues: [String] = []
+        for (id, label) in [("player.rewind", "Seek backward 10 seconds"), ("player.fastForward", "Seek forward 10 seconds")] {
+            let name = require(id, timeout: 5, "the controls show \(id)").label
+            if name != label { issues.append("\(id) reads '\(name)', not '\(label)'") }
+        }
+        let volumeView = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS[c] 'AirPlay' OR label CONTAINS[c] 'volume'"))
+        let found = volumeView.allElementsBoundByIndex.filter(\.exists).map { "'\($0.label)' at \($0.frame)" }
+        if !found.isEmpty { issues.append("VoiceOver finds the system volume view's controls in the player: \(found.joined(separator: ", "))") }
+        if !issues.isEmpty { fail(issues.joined(separator: "; ")) }
     }
 
     /// The orientations the player shows a wide video in, by name and as the device is held: an iPad's portrait and

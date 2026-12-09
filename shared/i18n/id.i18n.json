@@ -1455,6 +1455,12 @@
       "exitFullscreen": "Keluar dari layar penuh",
       "rewind": "Mundur",
       "fastForward": "Maju cepat",
+      "seekBackward": {
+        "other": "Mundur ${n} detik"
+      },
+      "seekForward": {
+        "other": "Maju ${n} detik"
+      },
       "pictureInPicture": "Gambar dalam gambar"
     },
     "menu": {

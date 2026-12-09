@@ -614,6 +614,8 @@ struct PlayerTransport: View {
     var body: some View {
         let store = playback.store
         let seek = playback.config.steps.seekSeconds
+        // The step in whole seconds, as the skip symbols show it: what VoiceOver names the buttons by.
+        let seconds = Int32(seek.rounded())
         HStack(spacing: spacing) {
             if let episodes = state.episodes {
                 EpisodeButton(
@@ -630,7 +632,7 @@ struct PlayerTransport: View {
                 if state.showsSeekButtons {
                     PlayerIconButton(
                         systemImage: SkipSymbol.back(seek),
-                        label: T.shared.nav.player.rewind,
+                        label: T.shared.nav.player.seekBackward(n: seconds),
                         id: "player.rewind",
                         size: PlayerMetrics.transportSkip,
                         iconSize: PlayerMetrics.transportSkipIcon
@@ -655,7 +657,7 @@ struct PlayerTransport: View {
                 if state.showsSeekButtons {
                     PlayerIconButton(
                         systemImage: SkipSymbol.forward(seek),
-                        label: T.shared.nav.player.fastForward,
+                        label: T.shared.nav.player.seekForward(n: seconds),
                         id: "player.fastForward",
                         size: PlayerMetrics.transportSkip,
                         iconSize: PlayerMetrics.transportSkipIcon

@@ -1513,6 +1513,16 @@
       "exitFullscreen": "Ieși din ecran complet",
       "rewind": "Derulează înapoi",
       "fastForward": "Derulează înainte",
+      "seekBackward": {
+        "one": "Derulează înapoi ${n} secundă",
+        "few": "Derulează înapoi ${n} secunde",
+        "other": "Derulează înapoi ${n} de secunde"
+      },
+      "seekForward": {
+        "one": "Derulează înainte ${n} secundă",
+        "few": "Derulează înainte ${n} secunde",
+        "other": "Derulează înainte ${n} de secunde"
+      },
       "pictureInPicture": "Imagine în imagine"
     },
     "menu": {

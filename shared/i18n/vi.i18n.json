@@ -1455,6 +1455,12 @@
       "exitFullscreen": "Thoát toàn màn hình",
       "rewind": "Tua lại",
       "fastForward": "Tua nhanh",
+      "seekBackward": {
+        "other": "Tua lại ${n} giây"
+      },
+      "seekForward": {
+        "other": "Tua tới ${n} giây"
+      },
       "pictureInPicture": "Hình trong hình"
     },
     "menu": {

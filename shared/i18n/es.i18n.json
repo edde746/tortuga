@@ -1513,6 +1513,16 @@
       "exitFullscreen": "Salir de pantalla completa",
       "rewind": "Retroceder",
       "fastForward": "Avanzar",
+      "seekBackward": {
+        "one": "Retroceder ${n} segundo",
+        "many": "Retroceder ${n} de segundos",
+        "other": "Retroceder ${n} segundos"
+      },
+      "seekForward": {
+        "one": "Avanzar ${n} segundo",
+        "many": "Avanzar ${n} de segundos",
+        "other": "Avanzar ${n} segundos"
+      },
       "pictureInPicture": "Imagen en imagen"
     },
     "menu": {

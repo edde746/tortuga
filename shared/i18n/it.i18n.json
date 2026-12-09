@@ -1513,6 +1513,16 @@
       "exitFullscreen": "Esci da schermo intero",
       "rewind": "Riavvolgi",
       "fastForward": "Avanti veloce",
+      "seekBackward": {
+        "one": "Riavvolgi di ${n} secondo",
+        "many": "Riavvolgi di ${n} di secondi",
+        "other": "Riavvolgi di ${n} secondi"
+      },
+      "seekForward": {
+        "one": "Avanza di ${n} secondo",
+        "many": "Avanza di ${n} di secondi",
+        "other": "Avanza di ${n} secondi"
+      },
       "pictureInPicture": "Picture in picture"
     },
     "menu": {
