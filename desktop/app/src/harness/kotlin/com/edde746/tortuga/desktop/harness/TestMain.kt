@@ -30,6 +30,7 @@ import kotlinx.coroutines.runBlocking
 import java.awt.Frame
 import java.nio.file.Path
 import javax.swing.SwingUtilities
+import kotlin.math.roundToInt
 import kotlin.system.exitProcess
 
 /** When the launcher started (TestMainKt loads with main()): the report's `main` milestone, and `--engine-set` times count from here. */
@@ -116,6 +117,10 @@ private class HarnessLaunch(private val options: TestOptions) : TestLaunch {
         report?.isFocused = { window.isFocused }
         report?.isActive = { window.isActive }
         report?.isMinimized = { window.extendedState and Frame.ICONIFIED != 0 }
+        report?.awtBounds = {
+            val scale = window.graphicsConfiguration.defaultTransform.scaleX
+            window.bounds.let { b -> listOf(b.x, b.y, b.width, b.height).map { (it * scale).roundToInt() } }
+        }
         this.close = close
         scheduleEngineSets()
     }

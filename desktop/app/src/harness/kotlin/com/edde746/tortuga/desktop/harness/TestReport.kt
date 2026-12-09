@@ -101,6 +101,12 @@ internal class TestReport(private val path: Path) : PlayerAppsObserver {
     /** The window is minimized: it presents nothing, and mpv's output reads as SDR meanwhile. */
     @Volatile var isMinimized: () -> Boolean = { false }
 
+    /**
+     * The window's bounds as AWT holds them, `[x, y, width, height]` scaled to physical pixels: what Compose lays the
+     * content out to, which matches the frame ([DesktopWindow.frameRect]) unless AWT missed a change of it.
+     */
+    @Volatile var awtBounds: () -> List<Int>? = { null }
+
     /** The engine of the latest playback. */
     @Volatile private var engine: MpvPlayerEngine? = null
     private var engines = 0
@@ -432,7 +438,8 @@ internal class TestReport(private val path: Path) : PlayerAppsObserver {
             "focus" to focused,
             "window" to w?.let {
                 linkedMapOf(
-                    "frame" to it.frameRect(), "content" to runCatching { it.contentRect() }.getOrNull(), "monitor" to it.monitorRect(),
+                    "frame" to it.frameRect(), "awt" to awtBounds(), "content" to runCatching { it.contentRect() }.getOrNull(),
+                    "monitor" to it.monitorRect(),
                     "fullscreen" to it.isFullscreen, "focused" to isFocused(), "active" to isActive(), "minimized" to isMinimized(),
                     "darkChrome" to it.hasDarkChrome(),
                 )
