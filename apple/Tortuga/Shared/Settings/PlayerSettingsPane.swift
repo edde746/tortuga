@@ -173,7 +173,11 @@ private struct PlayerChoiceRowView: View {
         HStack(spacing: 12) {
             if row.missing {
                 Image(systemName: "exclamationmark.triangle")
+                    #if os(tvOS)
+                    .foregroundStyle(focus.wrappedValue == row.id ? Palette.errorOnFocus : Palette.error)
+                    #else
                     .foregroundStyle(Palette.error)
+                    #endif
                     .accessibilityHidden(true)
             }
             SettingsRowText(title: row.name, subtitle: row.detail)

@@ -36,8 +36,15 @@ enum Palette {
     static let surfaceContainerHighest = Color(rgb: 0x3A3A3C, increased: 0x444446)
     /// A tonal badge on a focused (white) tvOS surface: a mid grey under black text (the system's grey 2 lightened).
     static let focusedTonalBadge = Color(white: 0.62)
-    /// Errors: the system's dark red.
-    static let error = Color(rgb: 0xFF453A, increased: 0xFF6961)
+    /// Errors: the system's dark red lightened until error text reads at least 4.5:1 on every dark surface it sits on, up
+    /// to a pressed row's `surfaceContainerHighest` (4.56:1 on #3A3A3C; with Increase Contrast, whose surfaces are
+    /// lighter, 4.57:1 on #444446), where the system's own (#FF453A, #FF6961) read 3.33:1 and 3.45:1.
+    static let error = Color(rgb: 0xFF7D75, increased: 0xFF948D)
+    #if os(tvOS)
+    /// Errors on a focused (white) tvOS row, where `error` would read 2.49:1: the system's light-appearance red, 5.64:1
+    /// on white (6.51:1 with Increase Contrast).
+    static let errorOnFocus = Color(rgb: 0xD10014, increased: 0xBF0013)
+    #endif
     /// The player's live dot, beside LIVE over the video: the one red of a live playback (Compose's `TortugaColors.Live`).
     static let live = Color(rgb: 0xE5251B)
     /// The focus ring on keyboard focus (iOS, macOS).

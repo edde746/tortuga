@@ -99,6 +99,10 @@ struct SettingsRowText: View {
     var error: String?
 
     @Environment(\.isEnabled) private var enabled
+    #if os(tvOS)
+    /// In a focused row, whose white takes the darker error red.
+    @Environment(\.isFocused) private var focused
+    #endif
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -111,7 +115,11 @@ struct SettingsRowText: View {
             if let error {
                 Text(error)
                     .font(.footnote)
+                    #if os(tvOS)
+                    .foregroundStyle(focused ? Palette.errorOnFocus : Palette.error)
+                    #else
                     .foregroundStyle(Palette.error)
+                    #endif
             }
         }
         .multilineTextAlignment(.leading)
