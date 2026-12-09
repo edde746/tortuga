@@ -39,6 +39,9 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration
 
+/** Every format mpv wraps for a receiver, by its `audio-spdif` names. */
+val PASSTHROUGH_CODECS = listOf("ac3", "eac3", "dts", "dts-hd", "truehd")
+
 /**
  * @param logFile mpv's debug log, redacted, for diagnostics and the remote harness ([MpvLogFile]); each engine starts
  *   it anew.
@@ -46,11 +49,17 @@ import kotlin.time.Duration
  *   for none (every playback compiles them again).
  * @param extraOptions more mpv options applied last, before mpv_initialize (e.g. `mute=yes` for unattended runs); they
  *   also win over a [LoadRequest]'s options of the same name.
+ * @param passthroughCodecs the formats an audio output takes undecoded, by `audio-spdif`'s names, for the output's
+ *   `audio-device` name ("auto": the system's default): what passthrough offers while it plays there. Asked on the
+ *   engine's thread once passthrough is due, and again after the output changes. Every format mpv wraps for a receiver
+ *   by default ([PASSTHROUGH_CODECS]), for outputs that refuse a format as they open, where mpv then decodes it (WASAPI,
+ *   PulseAudio, ALSA).
  */
 data class MpvEngineOptions(
     val logFile: Path? = null,
     val shaderCache: Path? = null,
     val extraOptions: Map<String, String> = emptyMap(),
+    val passthroughCodecs: (audioDevice: String) -> List<String> = { PASSTHROUGH_CODECS },
 )
 
 /**
@@ -122,7 +131,8 @@ class MpvPlayerEngine internal constructor(
 
     /**
      * The audio options, applied as soon as the core exists; [audioDevice] null for mpv's own choice. Passthrough
-     * ([setAudioPassthrough]) waits for the speed to be 1 ([playbackSpeed]); [appliedSpdif] is what mpv was last told.
+     * ([setAudioPassthrough]) waits for the speed to be 1 ([playbackSpeed]); [appliedSpdif] is what mpv was last told,
+     * [outputCodecs] what the output takes undecoded ([MpvEngineOptions.passthroughCodecs]), null until asked.
      */
     private var audioNormalization = false
     private var audioChannels = AudioChannels.ORIGINAL
@@ -130,6 +140,7 @@ class MpvPlayerEngine internal constructor(
     private var audioPassthrough = false
     private var playbackSpeed = 1.0
     private var appliedSpdif = ""
+    private var outputCodecs: List<String>? = null
     private var defaultColorspaceHint: String? = null
     /** The user's shader files, in order, as `glsl-shaders` ([setShaders]); kept for later files. */
     private var shaders = emptyList<String>()
@@ -313,20 +324,27 @@ class MpvPlayerEngine internal constructor(
         if (audioChannels != AudioChannels.ORIGINAL) logIfFailed("audio-channels", c.setString("audio-channels", audioChannels.mpv))
     }
 
+    /** The output's passthrough formats follow it ([MpvEngineOptions.passthroughCodecs]), set before mpv opens it. */
     override fun setAudioDevice(name: String) {
         post {
             audioDevice = name
-            core?.let { logIfFailed("audio-device", it.setString("audio-device", name)) }
+            outputCodecs = null
+            val c = core ?: return@post
+            applyPassthrough(c)
+            logIfFailed("audio-device", c.setString("audio-device", name))
         }
     }
 
     /**
-     * The Passthrough setting (OutputPlan.audioPassthrough). Nothing tells the
-     * desktop which formats its output takes undecoded, so mpv offers every one it can wrap for a receiver
-     * ([PASSTHROUGH_CODECS]) and decodes the audio when the output doesn't open with the bitstream; `audio-exclusive`
-     * gives the bitstream the device to itself. In effect only while the audio is neither normalized, mixed down to
-     * stereo nor played at another speed than 1 ([passthroughSpdif]). Whether the playing audio goes out undecoded is
-     * [EngineState.audioPassthrough].
+     * The Passthrough setting (OutputPlan.audioPassthrough): mpv offers the formats the output takes undecoded
+     * ([MpvEngineOptions.passthroughCodecs]) and decodes the rest, and the audio an output refuses as it opens. In effect
+     * only while the audio is neither normalized, mixed down to stereo nor played at another speed than 1
+     * ([passthroughSpdif]). Whether the playing audio goes out undecoded is [EngineState.audioPassthrough].
+     *
+     * Passthrough never claims the device (`audio-exclusive`): mpv would open the output exclusively for every format,
+     * the decoded audio it falls back to included, which takes that audio around the system's mixer and its spatial
+     * sound (WASAPI) or keeps every other stream off the sink (PipeWire). WASAPI opens a bitstream exclusively by itself,
+     * the only mode that carries one.
      */
     fun setAudioPassthrough(enabled: Boolean) {
         post {
@@ -346,23 +364,20 @@ class MpvPlayerEngine internal constructor(
         applyPassthrough(c)
     }
 
-    /** mpv's `audio-spdif` for the setting and the audio options now: empty while passthrough is off or waits. */
-    private fun spdif(): String =
-        if (audioPassthrough) passthroughSpdif(PASSTHROUGH_CODECS, audioNormalization, audioChannels, playbackSpeed) else ""
+    /** mpv's `audio-spdif` for the setting, the output and the audio options now: empty while passthrough is off or waits. */
+    private fun spdif(): String {
+        if (!audioPassthrough) return ""
+        val codecs = outputCodecs ?: options.passthroughCodecs(audioDevice ?: "auto").also { outputCodecs = it }
+        return passthroughSpdif(codecs, audioNormalization, audioChannels, playbackSpeed)
+    }
 
-    /**
-     * `audio-spdif`, and with it `audio-exclusive` (yes while there is a bitstream to send, mpv's default no
-     * otherwise): WASAPI's exclusive mode, a PipeWire stream no other shares. Each write reopens
-     * the audio output, so only a change is written (mpv thread).
-     */
+    /** `audio-spdif`. Each write reopens the audio output, so only a change is written (mpv thread). */
     private fun applyPassthrough(c: MpvCore) {
         val spdif = spdif()
         if (spdif == appliedSpdif) return
         appliedSpdif = spdif
-        val exclusive = yesNo(spdif.isNotEmpty())
         logIfFailed("audio-spdif", c.setString("audio-spdif", spdif))
-        logIfFailed("audio-exclusive", c.setString("audio-exclusive", exclusive))
-        log.log(System.Logger.Level.INFO, "audio-spdif={0} audio-exclusive={1}", spdif.ifEmpty { "(none)" }, exclusive)
+        log.log(System.Logger.Level.INFO, "audio-spdif={0}", spdif.ifEmpty { "(none)" })
     }
 
     override fun setStatsWanted(wanted: Boolean) {
@@ -793,8 +808,5 @@ class MpvPlayerEngine internal constructor(
 
         fun num(v: Double) = String.format(Locale.ROOT, "%.3f", v)
         fun yesNo(v: Boolean) = if (v) "yes" else "no"
-
-        /** Every format mpv wraps for a receiver, by its `audio-spdif` names: what passthrough offers here. */
-        val PASSTHROUGH_CODECS = listOf("ac3", "eac3", "dts", "dts-hd", "truehd")
     }
 }

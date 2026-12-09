@@ -27,6 +27,7 @@ import com.edde746.tortuga.desktop.discord.DesktopDiscordPresence
 import com.edde746.tortuga.desktop.linux.LinuxDisplayAwake
 import com.edde746.tortuga.desktop.linux.LinuxMediaControls
 import com.edde746.tortuga.desktop.linux.LinuxPlaybackOutput
+import com.edde746.tortuga.desktop.linux.PipeWirePassthrough
 import com.edde746.tortuga.desktop.linux.inFlatpak
 import com.edde746.tortuga.desktop.players.DesktopPlayerApps
 import com.edde746.tortuga.desktop.windows.WindowsDisplayAwake
@@ -285,9 +286,9 @@ private class DesktopApp(
 
     /**
      * The device settings this desktop offers: hardware decoding everywhere; HDR and frame-rate matching where the
-     * display under the window can switch them (Windows; the Linux path has no HDR); passthrough on Windows and Linux
-     * whatever the output, which says nothing there of the formats it takes undecoded. Crash reporting isn't
-     * integrated. Detected when Settings first shows.
+     * display under the window can switch them (Windows; the Linux path has no HDR); passthrough on Windows and Linux,
+     * in the formats the output takes undecoded where Linux's PipeWire says so ([PipeWirePassthrough]). Crash reporting
+     * isn't integrated. Detected when Settings first shows.
      */
     private val deviceFeatures by lazy {
         displayMatching?.features()
@@ -314,7 +315,8 @@ private class DesktopApp(
             playbacks++
             // Every playback gets its own engine; a later one logs next to the first (each starts its log file anew).
             val log = cli.mpvLog?.let { if (playbacks == 1) it else it.resolveSibling("${it.fileName.toString().substringBeforeLast('.')}-$playbacks.log") }
-            val mpv = MpvPlayerEngine(MpvEngineOptions(logFile = log, shaderCache = shaderCache, extraOptions = cli.mpvOptions))
+            val options = MpvEngineOptions(logFile = log, shaderCache = shaderCache, extraOptions = cli.mpvOptions)
+            val mpv = MpvPlayerEngine(if (isLinux) options.copy(passthroughCodecs = PipeWirePassthrough::codecs) else options)
             engines += mpv
             test?.onEngine(mpv, playbacks)
             return object : PlatformPlayback {
