@@ -79,6 +79,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -575,8 +576,10 @@ fun OverlayActions(modifier: Modifier = Modifier, primary: FocusRequester? = nul
  * one line. Either way over a scrim that dismisses on click, with keyboard, D-pad and remote focus
  * kept inside it and Back (Esc, the remote's Back, the system's back) running [onBack]: [onDismiss], unless the sheet
  * holds a page that Back leaves for the one before it (the player's options). Focus moves to [initialFocus], else to the
- * sheet's first control, else (nothing in it can take focus yet: a list still loading) to the sheet itself; once the
- * sheet is gone it returns to the control that had it before, else to the one nearest its place ([OverlayHost.closed]).
+ * sheet's first control, else (nothing in it can take focus yet: a list still loading) to the sheet itself. Focus it
+ * has goes back as it starts closing, while its focused control is still there to leave (left to go with the control
+ * once the sheet has slid away, it drops, and Android hands it to the window's first element, the navigation), to the
+ * control that had it before, else to the one nearest its place ([OverlayHost.closed]).
  *
  * While it is open and on top of the other overlays the sheet holds focus: when focus leaves it (the focused control
  * went away, a screen under it asked for focus) it takes focus back the same way, so keys and Back always reach the
@@ -610,7 +613,9 @@ fun TortugaSheet(
     val host = LocalOverlayHost.current
     // Opening: the element that has focus now, before anything in the sheet takes it, is where it goes back to.
     if (visible && !shown.targetState) focus.opener = host?.opener()
+    val closing = !visible && shown.targetState
     shown.targetState = visible
+    if (closing && focus.held && host != null) SideEffect { host.closed(focus.opener, held = true) }
     if (!visible && !shown.currentState && shown.isIdle) return
     HostedOverlay { isTop, pass ->
         SheetFrame(shown, focus, onDismiss, onBack, modifier, title, contentTitle, label, initialFocus, probe, bottom, isTop, pass, content)
@@ -817,8 +822,9 @@ private fun HoldFocus(focus: SheetFocus, initial: FocusRequester?, isTop: () -> 
 
 /**
  * A bottom sheet's body: the drag handle, [title] and [content]; dragging it (or a list in it, from its top) down
- * dismisses it. On [tv], where nothing drags, no handle, [title] on one line, and the sheet stays put: a scroll that
- * focus asks of a list in it (bringing its first entry into view as the sheet slides in) never moves the sheet.
+ * dismisses it. A list's scroll moves the sheet only while a finger or the pointer is down on it: a scroll that focus
+ * asks of a list (bringing an entry into view) the list can't take, or the mouse wheel's, never pulls the sheet down. On
+ * [tv], where nothing drags, no handle, [title] on one line, and the sheet stays put.
  */
 @Composable
 private fun BottomSheetBody(
@@ -843,6 +849,8 @@ private fun BottomSheetBody(
         }
     }
     val drag = rememberDraggableState { delta -> offset = (offset + delta).coerceAtLeast(0f) }
+    // Whether a finger or the pointer is down on the sheet: only its drag pulls the sheet with a list's leftover scroll.
+    val pressed = remember { booleanArrayOf(false) }
     // A list inside: pulling down at its top moves the sheet; pushing up first takes the sheet back.
     val nested = remember {
         object : NestedScrollConnection {
@@ -854,7 +862,7 @@ private fun BottomSheetBody(
             }
 
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                if (source != NestedScrollSource.UserInput || available.y <= 0f) return Offset.Zero
+                if (source != NestedScrollSource.UserInput || available.y <= 0f || !pressed[0]) return Offset.Zero
                 offset += available.y
                 return Offset(0f, available.y)
             }
@@ -875,6 +883,11 @@ private fun BottomSheetBody(
                 } else {
                     Modifier
                         .graphicsLayer { translationY = offset }
+                        .pointerInput(Unit) {
+                            awaitPointerEventScope {
+                                while (true) pressed[0] = awaitPointerEvent(PointerEventPass.Initial).changes.any { it.pressed }
+                            }
+                        }
                         .nestedScroll(nested)
                         .draggable(drag, Orientation.Vertical, onDragStopped = { velocity -> settle(velocity) })
                 },

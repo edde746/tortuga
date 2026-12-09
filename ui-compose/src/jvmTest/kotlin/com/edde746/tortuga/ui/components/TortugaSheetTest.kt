@@ -1,19 +1,25 @@
 package com.edde746.tortuga.ui.components
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -22,6 +28,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
@@ -45,13 +52,15 @@ import com.edde746.tortuga.ui.focus.rememberFocusMemory
 import com.edde746.tortuga.ui.theme.TortugaTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
 /**
  * An open [TortugaSheet] keeps keyboard, D-pad and remote focus, so keys and Back reach it and never the screen under
- * it; once it is closing, focus may leave it for the screen that takes its place. A screen reader reaches only the
- * newest sheet.
+ * it; once it is closing, focus goes back to the control that had it and may leave it for the screen that takes its
+ * place. A screen reader reaches only the newest sheet. Only a drag moves a bottom sheet.
  */
-@OptIn(ExperimentalTestApi::class)
+@OptIn(ExperimentalTestApi::class, ExperimentalFoundationApi::class)
 class TortugaSheetTest {
     private val under = FocusRequester()
     private val dispatcher = NavigationEventDispatcher()
@@ -143,6 +152,56 @@ class TortugaSheetTest {
         onNodeWithText("First").assertDoesNotExist()
         onNodeWithText("Under").assertIsFocused()
         onNodeWithText("Navigation").assertIsNotFocused()
+    }
+
+    /**
+     * Closing with focus, the sheet gives it back to the control that had it as it starts sliding away, while its own
+     * focused control is still there to leave: gone with that control, focus would drop (on Android to the navigation).
+     */
+    @Test
+    fun aClosingSheetGivesFocusBackAsItStartsClosing() = runComposeUiTest {
+        visible = false
+        sheetOverScreen()
+        runOnIdle { under.requestFocus() }
+        visible = true
+        onNodeWithText("First").assertIsFocused()
+
+        mainClock.autoAdvance = false
+        visible = false
+        mainClock.advanceTimeByFrame()
+        onNodeWithText("First").assertExists()
+        screenButton().assertIsFocused()
+    }
+
+    /**
+     * A scroll that focus asks of a list in a bottom sheet and that the list can't take (bringing into view what lies
+     * above its top, as the arrow keys walk a long list) leaves the sheet in place: only a finger's or the pointer's
+     * drag moves it.
+     */
+    @Test
+    fun aScrollTheListCantTakeLeavesTheSheetInPlace() = runComposeUiTest {
+        val first = BringIntoViewRequester()
+        lateinit var scope: CoroutineScope
+        setContent {
+            TortugaTheme {
+                AdaptiveLayout(FormFactor.DESKTOP) {
+                    OverlayHostBox(Modifier.fillMaxSize()) {
+                        scope = rememberCoroutineScope()
+                        TortugaSheet(onDismiss = { dismissed++ }) {
+                            LazyColumn(Modifier.weight(1f, fill = false)) {
+                                item { TortugaButton("Row 0", {}, Modifier.bringIntoViewRequester(first)) }
+                                items(30) { TortugaButton("Row ${it + 1}", {}) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        val top = onNodeWithText("Row 0").getBoundsInRoot().top
+        mainClock.autoAdvance = false
+        scope.launch { first.bringIntoView(Rect(0f, -400f, 1f, 0f)) }
+        repeat(10) { mainClock.advanceTimeByFrame() }
+        assertEquals(top, onNodeWithText("Row 0").getBoundsInRoot().top, "the sheet moved with a scroll its list couldn't take")
     }
 
     /** A sheet with nothing to focus yet (a list still loading) holds focus itself, so Escape still closes it. */
