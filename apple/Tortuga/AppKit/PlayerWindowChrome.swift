@@ -246,8 +246,8 @@ struct PlayerWindowChrome: NSViewRepresentable {
         /// under the menu bar when the pointer reaches the top edge. When the window went full screen with its toolbar
         /// (the screens', which hides under the player; the player opened in full screen, or the toolbar hidden but
         /// there as the window went in), that window stays over the top of the window while up, see-through, and takes
-        /// every click there, the player's title row's included. So while it isn't down under the menu bar and faded in,
-        /// it lets clicks through to the player.
+        /// every click there, the player's title row's included. So while it isn't down under the menu bar and faded in
+        /// (`FullScreenTitleBarPlacement`), it lets clicks through to the player.
         private func passClicksUnderTheTitleBar() {
             guard let kind = NSClassFromString("NSToolbarFullScreenWindow") else { return }
             let center = NotificationCenter.default
@@ -264,9 +264,9 @@ struct PlayerWindowChrome: NSViewRepresentable {
         }
 
         private func updateTitleBarWindows() {
+            guard let window = styled else { return }
             for titleBar in titleBarWindows {
-                let top = (titleBar.screen ?? styled?.screen)?.frame.maxY ?? .infinity
-                let down = titleBar.alphaValue > 0 && titleBar.frame.maxY < top
+                let down = FullScreenTitleBarPlacement.isDown(titleBar: titleBar.frame, alpha: titleBar.alphaValue, window: window.frame)
                 if titleBar.ignoresMouseEvents == down { titleBar.ignoresMouseEvents = !down }
             }
         }

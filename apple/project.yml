@@ -356,7 +356,13 @@ targets:
   Tortuga-macOS-UITests:
     templates: [TortugaUITests]
     platform: macOS
-    sources: [TortugaUITests/Shared, TortugaUITests/Pointer, TortugaUITests/macOS]
+    sources:
+      - TortugaUITests/Shared
+      - TortugaUITests/Pointer
+      - TortugaUITests/macOS
+      # The full-screen title bar's placement, a pure function the tests check with screens (a camera housing's) other
+      # than the one they run on.
+      - Tortuga/AppKit/FullScreenTitleBarPlacement.swift
     dependencies:
       - target: Tortuga-macOS
     settings:
