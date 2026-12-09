@@ -1692,6 +1692,7 @@ class PlayerStore(
                 PlaybackStatus.BUFFERING -> T.player.buffering
                 else -> null
             },
+            hasFirstFrame = status != PlaybackStatus.RESOLVING && status != PlaybackStatus.OPENING && engineState.playbackRestarts > 0,
             paused = isPaused,
             playPauseLabel = if (isPaused) T.player.play else T.player.pause,
             controlsVisible = controlsVisible(),

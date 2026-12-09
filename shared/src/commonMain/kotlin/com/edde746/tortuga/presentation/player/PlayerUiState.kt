@@ -20,6 +20,9 @@ import kotlin.time.TimeMark
  * something happens. Static labels (button names) come from `T.player` directly, a menu's title from [menuTitle].
  *
  * @param status what the playback is doing; [loadingText] is the spinner's text while it is loading.
+ * @param hasFirstFrame the playing item's first frame is up: not while its stream resolves or its file opens, nor
+ *   before the engine shows the file's first frame. The engine keeps the last item's last frame until the next one's
+ *   first, so the views show black in its place until then.
  * @param paused the play/pause button's state; [playPauseLabel] names its action ("Pause" while playing).
  * @param controlsVisible the controls are up: the title and Back, and with [showsPlaybackControls] the rest of them.
  * @param mode a video, live, or live with a rewind window ([PlaybackMode]): what the timeline and the transport show
@@ -66,6 +69,7 @@ data class PlayerUiState(
     val subtitle: String?,
     val status: PlaybackStatus,
     val loadingText: String?,
+    val hasFirstFrame: Boolean,
     val paused: Boolean,
     val playPauseLabel: String,
     val controlsVisible: Boolean,

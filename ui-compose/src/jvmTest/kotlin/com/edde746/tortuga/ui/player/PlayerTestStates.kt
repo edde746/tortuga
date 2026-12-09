@@ -2,6 +2,7 @@ package com.edde746.tortuga.ui.player
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -182,6 +183,7 @@ internal fun testPlayerState(
     subtitle = "S1E1 · 1:23:45",
     status = if (error != null) PlaybackStatus.FAILED else PlaybackStatus.PLAYING,
     loadingText = null,
+    hasFirstFrame = true,
     paused = false,
     playPauseLabel = "Pause",
     controlsVisible = true,
@@ -220,7 +222,8 @@ internal fun ComposeUiTest.tvPlayer(
  * The whole player on a [size] window (960 × 540 dp) of [formFactor] with the app's overlay host (sheets drawn over
  * it, as in the app) and its arrow-key focus moves, showing [state] and [timeline]: [onCommand] gets what its controls
  * send, [onInput] its keys and pointer events (none taken by default), [dispatcher] carries the system's back, [probe]
- * sees its named elements' bounds, [platform] (where given) is the app's platform the player reaches (its file dialogs).
+ * sees its named elements' bounds, [platform] (where given) is the app's platform the player reaches (its file dialogs),
+ * [video] is drawn as the engine's picture.
  */
 @OptIn(ExperimentalTestApi::class)
 internal fun ComposeUiTest.player(
@@ -232,6 +235,7 @@ internal fun ComposeUiTest.player(
     size: DpSize = DpSize(960.dp, 540.dp),
     timeline: StateFlow<TimelineState> = MutableStateFlow(testTimeline),
     platform: TortugaPlatform? = null,
+    video: @Composable () -> Unit = {},
     state: () -> PlayerUiState,
 ) = setContent {
     val owner = remember {
@@ -249,7 +253,7 @@ internal fun ComposeUiTest.player(
             Box(Modifier.size(size)) {
                 AdaptiveLayout(formFactor, Modifier.arrowKeyFocus()) {
                     OverlayHostBox {
-                        PlayerScreen(state(), timeline, testPlayerConfig, onCommand = onCommand, onInput = onInput, onTimelineFocusChanged = {}, onControlsHeightChanged = {}) {}
+                        PlayerScreen(state(), timeline, testPlayerConfig, onCommand = onCommand, onInput = onInput, onTimelineFocusChanged = {}, onControlsHeightChanged = {}, video = video)
                     }
                 }
             }

@@ -292,6 +292,9 @@ fun PlayerScreen(
             .focusable(),
     ) {
         Box(Modifier.fillMaxSize().beyond(videoInsets)) { video() }
+        // The engine keeps the last item's last frame until the next one's first (the next episode resolving, opening):
+        // black in its place until then.
+        if (!state.hasFirstFrame) Box(Modifier.fillMaxSize().beyond(videoInsets).background(Color.Black))
         // In picture-in-picture: the video alone (the window's own actions play, pause and seek).
         if (!pictureInPicture) {
             // Everything over the video draws in its white (OnVideoTheme), the controls named or not.
