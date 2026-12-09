@@ -148,12 +148,20 @@ internal fun EpisodeListRow(
         ) {
             BasicText(
                 title,
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold).contentDirection(),
                 overflow = TextOverflow.Ellipsis,
                 maxLines = if (stacked) Int.MAX_VALUE else 2,
                 color = { content },
             )
-            infoLine?.let { BasicText(it, style = MaterialTheme.typography.bodySmall, maxLines = if (stacked) Int.MAX_VALUE else 1, color = { content.copy(alpha = 0.6f) }) }
+            infoLine?.let {
+                BasicText(
+                    it,
+                    style = MaterialTheme.typography.bodySmall,
+                    overflow = TextOverflow.Ellipsis,
+                    maxLines = if (stacked) Int.MAX_VALUE else 1,
+                    color = { content.copy(alpha = 0.6f) },
+                )
+            }
             badge()
             overview?.let {
                 EpisodeOverview(
