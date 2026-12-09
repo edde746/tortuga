@@ -29,8 +29,9 @@ import XCTest
 /// portrait and in landscape; the error for the test addon's missing file takes the middle alone, without the
 /// transport and the bottom bar and clear of the top bar, in both orientations; over a bright and a dark still frame
 /// the controls' symbols and position (and, upright, the title) stand out from what is behind them by at least 3:1;
-/// at the largest text size the controls' text grows no further than the first accessibility size, the position
-/// fitting the timeline's 44 pt row, and the system's audit finds no text clipped or keeping its size.
+/// the bottom bar's title and times grow with the text size past the first accessibility size, whole and clear of the
+/// timeline and the transport, the rest of the controls' text no further than it, and at the largest text size the
+/// system's audit finds no text clipped or keeping its size.
 /// While the H.264 file plays the app's idle timer is off (the debug probe `player.keepAwake`), and on again once it is
 /// paused. The H.264 file pauses with the controls up when the headphones go away (an audio route change posted by the
 /// DEBUG link `tortuga://dev-route-change`), not when headphones come. The live test addon's 24/7 channel plays live
@@ -342,27 +343,51 @@ extension PlayerTests {
         }
     }
 
-    /// Over the test addon's dark still frame (the controls stay up over it) at the default text size, then at the
-    /// largest (accessibility-extra-extra-extra-large), each shot: the controls' text grows to the first accessibility
-    /// size and no further, so at the largest the position is taller than at the default and at most the timeline's
-    /// 44 pt row, and the system's audit (`textAuditIssues`, the controls keeping their size past it) finds no text
-    /// clipped or cut short.
-    func testControlsReadWholeAtTheLargestTextSize() throws {
-        var heights: [CGFloat] = []
-        for (textSize, name) in [(nil, "default text"), (Self.largestTextSize, "largest text")] as [(String?, String)] {
+    /// Over the test addon's dark still frame (the controls stay up over it) at the default text size, the first
+    /// accessibility size (AX1), AX3 and the largest (AX5), each shot: the bottom bar's title and times grow past AX1 (the
+    /// rest of the controls' text stops there: the bars' rows would take the video's height), at AX3 taller than at AX1;
+    /// at every size the times lie whole on the screen and clear of the timeline (above it where they don't fit beside
+    /// it) and the bottom bar clear of the transport; and at the largest the system's audit (`textAuditIssues`, the
+    /// controls keeping their size past it) finds no text clipped or cut short.
+    func testBottomBarTextGrowsPastTheFirstAccessibilitySize() throws {
+        let sizes: [(size: String?, name: String)] = [
+            (nil, "default text"), ("UICTContentSizeCategoryAccessibilityM", "AX1"),
+            ("UICTContentSizeCategoryAccessibilityL", "AX3"), (Self.largestTextSize, "largest text"),
+        ]
+        let ids = ["player.title", "player.position", "player.remaining", "player.scrub", "player.bar.bottom", "player.transport"]
+        var heights: [String: (title: CGFloat, position: CGFloat)] = [:]
+        var issues: [String] = []
+        for (textSize, name) in sizes {
             try launchDev(addon: true, open: ["streams:movie:tortuga-frames:tortuga-frames"], textSize: textSize)
             ready(require("streams.row.1", timeout: 60, "\(name): the Streams screen lists the dark frame")).tap()
             require("player.video", "\(name): a tap on the dark frame opens the player")
             require("player.transport", timeout: 30, "\(name): the controls stay up over the dark frame")
-            let position = require("player.position", timeout: 10, "\(name): the controls show the position")
+            require("player.position", timeout: 10, "\(name): the controls show the position")
             screenSettles(XCUIScreen.main)
             shot("controls, \(name)")
-            heights.append(position.frame.height)
+            let frames = self.frames(of: ids)
+            let missing = ids.filter { frames[$0] == nil }
+            if !missing.isEmpty {
+                issues.append("\(name): the controls show without \(missing.joined(separator: ", "))")
+                continue
+            }
+            let window = windowFrame.insetBy(dx: -0.5, dy: -0.5)
+            for id in ["player.position", "player.remaining"] {
+                let time = frames[id, default: .zero]
+                if !window.contains(time) { issues.append("\(name): \(id) (\(time)) reaches past the window (\(window))") }
+                if time.intersects(frames["player.scrub", default: .zero]) { issues.append("\(name): \(id) (\(time)) meets the timeline (\(frames["player.scrub", default: .zero]))") }
+            }
+            if frames["player.bar.bottom", default: .zero].intersects(frames["player.transport", default: .zero]) {
+                issues.append("\(name): the bottom bar (\(frames["player.bar.bottom", default: .zero])) meets the transport (\(frames["player.transport", default: .zero]))")
+            }
+            heights[name] = (frames["player.title", default: .zero].height, frames["player.position", default: .zero].height)
         }
-        print("player, the position: \(heights[0]) pt tall at the default text size, \(heights[1]) pt at the largest")
-        var issues = textAuditIssues("the controls at the largest text size", keepingItsSize: ["player."])
-        if heights[1] > 44 { issues.append("at the largest text size the position is \(heights[1]) pt tall, past the timeline's 44 pt row") }
-        if heights[1] <= heights[0] { issues.append("the position is \(heights[1]) pt tall at the largest text size, \(heights[0]) pt at the default: it doesn't grow") }
+        keep(sizes.map { "\($0.name): title \(heights[$0.name]?.title ?? 0) pt, position \(heights[$0.name]?.position ?? 0) pt" }.joined(separator: "\n"), "the bottom bar's text heights")
+        issues += textAuditIssues("the controls at the largest text size", keepingItsSize: ["player."])
+        if let ax1 = heights["AX1"], let ax3 = heights["AX3"] {
+            if ax3.position <= ax1.position + 4 { issues.append("the position is \(ax3.position) pt tall at AX3, \(ax1.position) pt at AX1: it stops at AX1") }
+            if ax3.title <= ax1.title + 4 { issues.append("the title is \(ax3.title) pt tall at AX3, \(ax1.title) pt at AX1: it stops at AX1") }
+        }
         if !issues.isEmpty { fail(issues.joined(separator: "; ")) }
     }
 

@@ -7,7 +7,7 @@ import TortugaKit
 /// - iOS and iPadOS (`TouchControls`): Liquid Glass controls as the system player has them: close and picture in
 ///   picture top left, the audio, subtitle and speed menus and the options menu top right, back/play/forward in the
 ///   middle (between the previous and the next episode for an episode of a series), the title and the timeline with
-///   its times inline at the bottom.
+///   its times inline at the bottom (above it at the accessibility text sizes where they don't fit beside it).
 /// - macOS (`DesktopControls`): the title beside the window's buttons and a floating glass control bar, as QuickTime
 ///   Player has them; the window shows no toolbar or title of its own while the player is up (`PlayerWindowChrome`).
 /// - tvOS (`TVControls`): the system player's transport bar: the title and the menu buttons over a timeline with its
@@ -109,6 +109,10 @@ struct PlayerOverlay: View {
     nonisolated static let space = "PlayerOverlay"
     #endif
     @State private var cornerHeight: CGFloat = 0
+    #if os(iOS)
+    /// The text size asked for, before the overlay holds its text to the first accessibility size.
+    @Environment(\.dynamicTypeSize) private var textSize
+    #endif
 
     var body: some View {
         let store = playback.store
@@ -158,6 +162,7 @@ struct PlayerOverlay: View {
             TouchControls(
                 playback: playback,
                 state: state,
+                textSize: textSize,
                 centreAlone: centreAlone,
                 pictureInPicture: inPictureInPicture,
                 onControlsTop: reportControlsTop,
@@ -295,7 +300,8 @@ struct PlayerOverlay: View {
         }
         #if os(iOS)
         // The text over the video grows to the first accessibility size and no further: past it the bars' rows took
-        // the video's height. The buttons' symbols grow with it (`PlayerIconButton`); a long press shows one large.
+        // the video's height. The bottom bar's title and times grow on (`TouchControls`). The buttons' symbols grow
+        // with the text (`PlayerIconButton`); a long press shows one large.
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         #endif
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { bounds = $0 }
@@ -517,24 +523,58 @@ struct TimelineRow: View {
 
     var body: some View {
         let now = timeline.state
-        HStack(spacing: PlayerMetrics.timelineSpacing) {
-            Text(now.position)
-                .accessibilityIdentifier("player.position")
-            ScrubBar(state: state, timeline: now, store: store, seek: seek)
-                .accessibilityIdentifier("player.scrub")
-            if state.mode == .liveWindow {
-                #if os(iOS)
-                LiveLabel(timeline: timeline, window: true, store: store)
-                #endif
-            } else {
-                Text(now.remaining)
-                    .accessibilityIdentifier("player.remaining")
+        Group {
+            #if os(iOS)
+            // At the accessibility text sizes, where the times don't fit beside the timeline, they go on a line above it.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: PlayerMetrics.timelineSpacing) {
+                    position(now).fixedSize()
+                    scrub(now)
+                    end.fixedSize()
+                }
+                VStack(spacing: 6) {
+                    HStack(spacing: PlayerMetrics.timelineSpacing) {
+                        position(now)
+                        Spacer(minLength: 0)
+                        end
+                    }
+                    scrub(now)
+                }
             }
+            #else
+            HStack(spacing: PlayerMetrics.timelineSpacing) {
+                position(now)
+                scrub(now)
+                end
+            }
+            #endif
         }
         .font(PlayerMetrics.timeFont)
         .lineLimit(1)
         .fixedSize(horizontal: false, vertical: true)
         .environment(\.layoutDirection, .leftToRight)
+    }
+
+    private func position(_ now: TimelineState) -> some View {
+        Text(now.position)
+            .accessibilityIdentifier("player.position")
+    }
+
+    private func scrub(_ now: TimelineState) -> some View {
+        ScrubBar(state: state, timeline: now, store: store, seek: seek)
+            .accessibilityIdentifier("player.scrub")
+    }
+
+    /// The time left, or a live window's go-to-live button in its place (iOS; the Mac has it in the control bar).
+    @ViewBuilder private var end: some View {
+        if state.mode == .liveWindow {
+            #if os(iOS)
+            LiveLabel(timeline: timeline, window: true, store: store)
+            #endif
+        } else {
+            Text(timeline.state.remaining)
+                .accessibilityIdentifier("player.remaining")
+        }
     }
 }
 #endif
