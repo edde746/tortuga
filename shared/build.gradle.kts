@@ -69,6 +69,8 @@ kotlin {
             withDeviceTestBuilder { sourceSetTreeName = "test" }.configure {
                 instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
             }
+            // Lint checks what ships; the generated fixture corpus in commonTest is too large for it.
+            lint { ignoreTestSources = true }
         }
     }
 
@@ -404,6 +406,8 @@ val generateAddonFixtures = tasks.register<GenerateFixtureSources>("generateAddo
     output.set(layout.buildDirectory.dir("generated/tortuga/fixtures/commonTest/kotlin"))
 }
 kotlin.sourceSets.commonTest { kotlin.srcDir(generateAddonFixtures) }
+// Lint's tasks read the test source folders without the dependency srcDir carries for the compilers.
+tasks.matching { it.name.startsWith("lint") || it.name.endsWith("LintModel") }.configureEach { dependsOn(generateAddonFixtures) }
 
 // -- playback: the chapter marker model --
 // src/commonMain/models/chapter_marker_model.bin (playback/ChapterMarkerClassifier) becomes one generated Kotlin source

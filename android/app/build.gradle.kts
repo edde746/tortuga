@@ -119,9 +119,11 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     // Lint reads the project modules' Android code too (shared, ui-compose, mpv-android), so an API call newer than
-    // minSdk there fails lintDebug and lintRelease as it does in the app's own code.
+    // minSdk there fails lintDebug and lintRelease as it does in the app's own code. What ships is the question, so test
+    // sources (shared's generated fixture corpus is too large for lint) stay out.
     lint {
         checkDependencies = true
+        ignoreTestSources = true
     }
 }
 
