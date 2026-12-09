@@ -159,6 +159,7 @@ enum class TrackKind { VIDEO, AUDIO, SUBTITLE }
  * @param isDefault / [forced] / [hearingImpaired] / [visualImpaired] the container flags (`default`, `forced`,
  *   `hearing-impaired`, `visual-impaired`: an audio description of the picture).
  * @param channels the audio channel count (`demux-channel-count`), e.g. 6 for 5.1; null when unknown or not audio.
+ * @param sampleRate the audio's sample rate in Hz (`demux-samplerate`); null when unknown or not audio.
  * @param codecProfile the codec's profile as FFmpeg names it (`codec-profile`): "Main 10", "High", "LC", "DTS-HD MA",
  *   "Dolby TrueHD + Dolby Atmos", "DTS-HD MA + DTS:X"; null when the container or codec doesn't say.
  */
@@ -177,6 +178,7 @@ data class Track(
     val channels: Int? = null,
     val codecProfile: String? = null,
     val secondary: Boolean = false,
+    val sampleRate: Int? = null,
 )
 
 enum class DynamicRange { SDR, HDR10, HLG, DOLBY_VISION }

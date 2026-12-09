@@ -101,10 +101,19 @@ internal object PlaybackInfo {
         val stats = state.stats
         if (audio == null && track == null) return emptyList()
         val info = T.player.info
+        // Passed through, mpv's audio params are the receiver's carrier (E-AC3 is 2 channels at 192 kHz): the track's own
+        // values say what it holds.
+        val passthrough = stats?.passthroughFormat != null
+        val channels = if (passthrough) {
+            CodecNames.channelLayout(null, track?.channels)
+        } else {
+            CodecNames.channelLayout(stats?.channelLayout, audio?.channels ?: track?.channels)
+        }
+        val sampleRate = if (passthrough) track?.sampleRate else audio?.sampleRate
         return buildList {
             (audio?.codec ?: track?.codec)?.let { add(InfoRow(info.codec, CodecNames.audio(it, track?.codecProfile))) }
-            CodecNames.channelLayout(stats?.channelLayout, audio?.channels ?: track?.channels)?.let { add(InfoRow(info.channels, it)) }
-            audio?.sampleRate?.takeIf { it > 0 }?.let { add(InfoRow(info.sampleRate, info.kilohertz(PlayerText.decimal(it / 1000.0, 0, 1)))) }
+            channels?.let { add(InfoRow(info.channels, it)) }
+            sampleRate?.takeIf { it > 0 }?.let { add(InfoRow(info.sampleRate, info.kilohertz(PlayerText.decimal(it / 1000.0, 0, 1)))) }
             stats?.let { add(InfoRow(info.bitrate, it.audioBitrate?.let(::bitrate) ?: UNKNOWN)) }
             track?.let { add(InfoRow(info.track, TrackLabels.name(it, state.tracks, locale))) }
             stats?.let { audioOutput(it, state.audioDevice, state.audioDevices) }?.let { add(InfoRow(info.output, it)) }

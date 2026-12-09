@@ -83,7 +83,8 @@ object MpvState {
 
     /**
      * `track-list` entries as [Track]s. Entries of unknown type or without an id are skipped; the channel count
-     * (`demux-channel-count`) is kept for audio only and when positive; a blank title, language, codec or profile is none.
+     * (`demux-channel-count`) and sample rate (`demux-samplerate`) are kept for audio only and when positive; a blank
+     * title, language, codec or profile is none.
      * A track mpv selected as `secondary-sid` (`main-selection` 1) is [Track.secondary], not [Track.selected].
      */
     internal fun tracks(trackList: String?): List<Track> = array(trackList)?.let(::tracks).orEmpty()
@@ -110,6 +111,7 @@ object MpvState {
             visualImpaired = track.flag("visual-impaired"),
             channels = if (kind == TrackKind.AUDIO) track.long("demux-channel-count")?.toInt()?.takeIf { it > 0 } else null,
             codecProfile = track.string("codec-profile"),
+            sampleRate = if (kind == TrackKind.AUDIO) track.long("demux-samplerate")?.toInt()?.takeIf { it > 0 } else null,
         )
     }
 

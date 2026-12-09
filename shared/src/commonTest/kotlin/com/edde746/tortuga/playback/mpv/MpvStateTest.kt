@@ -24,7 +24,7 @@ class MpvStateTest {
                 Track(1, TrackKind.VIDEO, null, null, "hevc", selected = true, external = false, isDefault = true, codecProfile = "Main 10"),
                 Track(
                     1, TrackKind.AUDIO, "TrueHD 7.1", "eng", "truehd", selected = true, external = false, isDefault = true,
-                    channels = 8, codecProfile = "Dolby TrueHD + Dolby Atmos",
+                    channels = 8, codecProfile = "Dolby TrueHD + Dolby Atmos", sampleRate = 48000,
                 ),
                 Track(2, TrackKind.AUDIO, null, "fre", "aac", selected = false, external = false, visualImpaired = true, channels = 2),
                 Track(1, TrackKind.SUBTITLE, "SDH", "eng", "hdmv_pgs_subtitle", selected = false, external = false, hearingImpaired = true),
@@ -41,14 +41,16 @@ class MpvStateTest {
     }
 
     @Test
-    fun aChannelCountIsKeptForAudioOnlyAndWhenPositive() {
+    fun aChannelCountAndSampleRateAreKeptForAudioOnlyAndWhenPositive() {
         val tracks = MpvState.tracks(
             """
-            [{"id":1,"type":"video","demux-channel-count":2},{"id":1,"type":"audio"},
-             {"id":2,"type":"audio","demux-channel-count":0},{"id":3,"type":"audio","demux-channel-count":6}]
+            [{"id":1,"type":"video","demux-channel-count":2,"demux-samplerate":48000},{"id":1,"type":"audio"},
+             {"id":2,"type":"audio","demux-channel-count":0,"demux-samplerate":0},
+             {"id":3,"type":"audio","demux-channel-count":6,"demux-samplerate":48000}]
             """,
         )
         assertEquals(listOf(null, null, null, 6), tracks.map { it.channels })
+        assertEquals(listOf(null, null, null, 48000), tracks.map { it.sampleRate })
     }
 
     @Test

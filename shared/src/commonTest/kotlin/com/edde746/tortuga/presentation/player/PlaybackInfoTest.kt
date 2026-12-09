@@ -138,11 +138,12 @@ class PlaybackInfoTest {
             durationSeconds = 3000.0,
             tracks = listOf(
                 Track(1, TrackKind.VIDEO, null, null, "hevc", selected = true, external = false, codecProfile = "Main 10"),
-                Track(1, TrackKind.AUDIO, null, "eng", "eac3", selected = true, external = false, channels = 6, codecProfile = "Dolby Digital Plus + Dolby Atmos"),
+                Track(1, TrackKind.AUDIO, null, "eng", "eac3", selected = true, external = false, channels = 6, codecProfile = "Dolby Digital Plus + Dolby Atmos", sampleRate = 48000),
             ),
             video = VideoInfo(3840, 2160, "hevc", 23.976, DynamicRange.DOLBY_VISION, doviProfile = 8),
             outputDynamicRange = DynamicRange.HDR10,
-            audio = AudioInfo("eac3", 6, 48000),
+            // Passed through: mpv's audio params are the carrier's.
+            audio = AudioInfo("eac3", 2, 192000),
             hwdec = "mediacodec",
             audioPassthrough = true,
             stats = PlaybackStats(
@@ -161,7 +162,7 @@ class PlaybackInfoTest {
                 displayWidth = 2400,
                 displayHeight = 1080,
                 displayRefreshRate = 90.0,
-                channelLayout = "5.1(side)",
+                channelLayout = "stereo",
                 audioOutput = "audiotrack",
                 passthroughFormat = "eac3",
             ),
@@ -199,7 +200,7 @@ class PlaybackInfoTest {
         assertEquals(
             listOf(
                 InfoRow("Codec", "E-AC3 Atmos"),
-                InfoRow("Channels", "5.1 (side)"),
+                InfoRow("Channels", "5.1"),
                 InfoRow("Sample rate", "48 kHz"),
                 InfoRow("Bitrate", "768 kb/s"),
                 InfoRow("Track", "English"),
@@ -216,11 +217,11 @@ class PlaybackInfoTest {
             durationSeconds = 10.016,
             tracks = listOf(
                 Track(1, TrackKind.VIDEO, null, null, "h264", selected = true, external = false, codecProfile = "High"),
-                Track(1, TrackKind.AUDIO, "DTS-HD MA 7.1", "eng", "dts", selected = true, external = false, channels = 8, codecProfile = "DTS-HD MA"),
+                Track(1, TrackKind.AUDIO, "DTS-HD MA 7.1", "eng", "dts", selected = true, external = false, channels = 8, codecProfile = "DTS-HD MA", sampleRate = 48000),
             ),
             video = VideoInfo(1920, 1080, "h264", 23.976, DynamicRange.SDR),
             outputDynamicRange = DynamicRange.SDR,
-            audio = AudioInfo("dts", 8, 48000),
+            audio = AudioInfo("dts", 8, 192000),
             hwdec = "d3d11va-copy",
             audioDevices = listOf(AudioDevice("auto", "Autoselect device"), AudioDevice("wasapi/{1}", "Speakers (Realtek(R) Audio)")),
             audioDevice = "wasapi/{1}",
