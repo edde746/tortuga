@@ -137,8 +137,9 @@ struct PlayerScreen: View {
         // VoiceOver and Switch Control move through the controls one at a time: the store keeps them up meanwhile.
         .onChange(of: assistiveTechnology, initial: true) { _, running in store.onAssistiveTechnologyChanged(running: running) }
         #if os(tvOS)
-        // Wherever focus is (the video, a control), the remote's Play/Pause and Back go to the store.
-        .onPlayPauseCommand { RemotePress.send(.mediaPlayPause, to: store) }
+        // Wherever focus is (the video, a control), the remote's Play/Pause goes to Now Playing's toggle, which the same
+        // press reaching the command center doesn't toggle twice, and Back to the store.
+        .onPlayPauseCommand { playback.apple.nowPlaying.remotePlayPause() }
         .onExitCommand {
             if !RemotePress.send(.back, to: store) { store.dispatch(command: PlayerCommandBack.shared) }
         }

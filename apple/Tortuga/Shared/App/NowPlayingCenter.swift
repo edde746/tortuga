@@ -20,6 +20,10 @@ private let log = Logger(subsystem: "com.edde746.tortuga", category: "player")
 ///
 /// The system extrapolates the position from the elapsed time and the rate, so `show` only comes on real changes. A live
 /// playback (`NowPlaying.live`) shows as a live stream, without a seek bar or the skip buttons (`canSeek` is off then).
+///
+/// On tvOS the Siri Remote's Play/Pause reaches the app either way: as the command center's play, pause or toggle, or
+/// as the press the player's screen takes (`remotePlayPause`), and one press can arrive both ways at once. Play, pause,
+/// toggle and the press all toggle, and a second one within 0.2 s is the same press.
 @MainActor
 @Observable
 final class NowPlayingCenter: @preconcurrency MediaControlsHost {
@@ -38,6 +42,10 @@ final class NowPlayingCenter: @preconcurrency MediaControlsHost {
     @ObservationIgnored private var targets: [(MPRemoteCommand, Any)] = []
     @ObservationIgnored private var artwork: (url: String, image: MPMediaItemArtwork?)?
     @ObservationIgnored private var artworkTask: Task<Void, Never>?
+    #if os(tvOS)
+    /// When the last play/pause was taken (`deliver`), on the system's uptime clock.
+    @ObservationIgnored private var lastPlayPause: TimeInterval = -.infinity
+    #endif
 
     /// - Parameter seekSeconds: the skip buttons' step, the player's own seek step.
     init(seekSeconds: Double) {
@@ -82,6 +90,13 @@ final class NowPlayingCenter: @preconcurrency MediaControlsHost {
     /// For Android's audio focus; nothing here.
     func userPaused() {}
 
+    #if os(tvOS)
+    /// The Siri Remote's Play/Pause the player's screen took: the command center's toggle, at most once per press.
+    func remotePlayPause() {
+        deliver(MediaCommandTogglePause.shared)
+    }
+    #endif
+
     // MARK: Commands
 
     private func register() {
@@ -112,10 +127,24 @@ final class NowPlayingCenter: @preconcurrency MediaControlsHost {
         let target = command.addTarget { @Sendable [weak self] event in
             guard let mediaCommand = translate(event) else { return .commandFailed }
             let box = UncheckedBox(mediaCommand)
-            Task { @MainActor [weak self] in self?.commands?.perform(command: box.value) }
+            Task { @MainActor [weak self] in self?.deliver(box.value) }
             return .success
         }
         targets.append((command, target))
+    }
+
+    /// Hands `command` to the playback; on tvOS play, pause and toggle as one toggle, a repeat within 0.2 s dropped.
+    private func deliver(_ command: any MediaCommand) {
+        #if os(tvOS)
+        if command is MediaCommandPlay || command is MediaCommandPause || command is MediaCommandTogglePause {
+            let now = ProcessInfo.processInfo.systemUptime
+            guard now - lastPlayPause >= 0.2 else { return }
+            lastPlayPause = now
+            commands?.perform(command: MediaCommandTogglePause.shared)
+            return
+        }
+        #endif
+        commands?.perform(command: command)
     }
 
     // MARK: Info
