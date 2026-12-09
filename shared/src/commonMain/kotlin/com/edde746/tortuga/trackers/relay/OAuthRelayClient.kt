@@ -2,6 +2,7 @@ package com.edde746.tortuga.trackers.relay
 
 import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.net.Backoff
+import com.edde746.tortuga.net.readText
 import com.edde746.tortuga.sync.api.ApiError
 import com.edde746.tortuga.trackers.OAuthRelay
 import com.edde746.tortuga.trackers.RelayResult
@@ -11,12 +12,9 @@ import com.edde746.tortuga.trackers.TrackerService
 import com.edde746.tortuga.trackers.client.TrackerHttp
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.timeout
-import io.ktor.client.request.post
+import io.ktor.client.request.preparePost
 import io.ktor.client.request.setBody
-import io.ktor.client.statement.HttpResponse
-import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
-import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import kotlinx.coroutines.CancellationException
@@ -37,7 +35,9 @@ import kotlin.time.TimeSource
  * [MIN_POLL_GAP] after the start of one answered sooner (a proxy that doesn't hold); 429s and 503s with `Retry-After`
  * (a server too busy) wait for `Retry-After` (a 429 without one, [RETRY_DELAY]), no longer than the session lives, and
  * transport failures [RETRY_DELAY] at first, then longer with jitter up to [MAX_RETRY_DELAY], both only while the relay
- * session can still succeed ([OAuthRelayApi.SESSION_TTL_MILLIS] from the start of the poll).
+ * session can still succeed ([OAuthRelayApi.SESSION_TTL_MILLIS] from the start of the poll). An answer is read as it
+ * streams in, at most [MAX_ANSWER_BYTES] of it; a longer one (not the relay's: a proxy's or a captive portal's) fails
+ * as [TrackerException.Network].
  */
 class OAuthRelayClient(
     private val http: HttpClient,
@@ -50,17 +50,17 @@ class OAuthRelayClient(
     override suspend fun start(service: TrackerService, redirectUri: String?): RelayStart {
         val request = OAuthRelayStartRequest(relayId(service), device.take(OAuthRelayStartRequest.MAX_DEVICE_LENGTH), redirectUri)
         val response = send(service, OAuthRelayPaths.START, json.encodeToString(OAuthRelayStartRequest.serializer(), request), AUTH_TIMEOUT)
-        val text = response.bodyAsText()
-        if (response.status == HttpStatusCode.OK) {
+        val text = response.text
+        if (response.status == HttpStatusCode.OK.value) {
             val start = decode(service, text) { json.decodeFromString(OAuthRelayStartResponse.serializer(), it) }
             return RelayStart(start.session, start.url, start.browser?.url, start.browser?.state)
         }
         val code = runCatching { json.decodeFromString(ApiError.serializer(), text).code }.getOrNull()
         throw when {
-            response.status == HttpStatusCode.ServiceUnavailable && code == OAuthRelayApi.NOT_CONFIGURED ->
+            response.status == HttpStatusCode.ServiceUnavailable.value && code == OAuthRelayApi.NOT_CONFIGURED ->
                 TrackerException.SignIn(service, "the relay has no registration for it")
             comeBackLater(response) -> TrackerException.RateLimited(service, retryAfterSeconds(response))
-            else -> TrackerException.SignIn(service, "relay HTTP ${response.status.value}")
+            else -> TrackerException.SignIn(service, "relay HTTP ${response.status}")
         }
     }
 
@@ -68,10 +68,10 @@ class OAuthRelayClient(
         val body = json.encodeToString(OAuthRelayResultRequest.serializer(), OAuthRelayResultRequest(session, proof))
         val response = send(service, OAuthRelayPaths.RESULT, body, AUTH_TIMEOUT)
         return when {
-            response.status == HttpStatusCode.OK ->
-                result(service, response.bodyAsText()) ?: throw TrackerException.SignIn(service, "the relay answered a decline to a proof")
+            response.status == HttpStatusCode.OK.value ->
+                result(service, response.text) ?: throw TrackerException.SignIn(service, "the relay answered a decline to a proof")
             comeBackLater(response) -> throw TrackerException.RateLimited(service, retryAfterSeconds(response))
-            else -> throw TrackerException.SignIn(service, "relay HTTP ${response.status.value} for the proof")
+            else -> throw TrackerException.SignIn(service, "relay HTTP ${response.status} for the proof")
         }
     }
 
@@ -92,16 +92,16 @@ class OAuthRelayClient(
             }
             failures = 0
             when {
-                response.status == HttpStatusCode.NoContent -> delay(MIN_POLL_GAP - sent.elapsedNow())
-                response.status == HttpStatusCode.OK -> return result(service, response.bodyAsText())
-                response.status == HttpStatusCode.Gone -> throw TrackerException.SignIn(service, "the relay session expired or was already used")
+                response.status == HttpStatusCode.NoContent.value -> delay(MIN_POLL_GAP - sent.elapsedNow())
+                response.status == HttpStatusCode.OK.value -> return result(service, response.text)
+                response.status == HttpStatusCode.Gone.value -> throw TrackerException.SignIn(service, "the relay session expired or was already used")
                 comeBackLater(response) -> {
                     if (deadline.hasPassedNow()) throw TrackerException.RateLimited(service, retryAfterSeconds(response))
                     val wait = retryAfterSeconds(response)?.takeIf { it > 0 }?.seconds ?: RETRY_DELAY
                     // No longer than the session lives: a last poll then says how it ended.
                     delay(minOf(wait, -deadline.elapsedNow()))
                 }
-                else -> throw TrackerException.SignIn(service, "relay HTTP ${response.status.value}")
+                else -> throw TrackerException.SignIn(service, "relay HTTP ${response.status}")
             }
         }
     }
@@ -124,15 +124,20 @@ class OAuthRelayClient(
         }
     }
 
-    private suspend fun send(service: TrackerService, path: String, body: String, timeout: Duration): HttpResponse = try {
-        http.post(base + path) {
+    private suspend fun send(service: TrackerService, path: String, body: String, timeout: Duration): TrackerHttp.Response = try {
+        http.preparePost(base + path) {
             setBody(TextContent(body, ContentType.Application.Json))
             timeout {
                 requestTimeoutMillis = timeout.inWholeMilliseconds
                 socketTimeoutMillis = timeout.inWholeMilliseconds
             }
+        }.execute { response ->
+            val text = response.readText(MAX_ANSWER_BYTES) ?: throw TrackerException.Network(service, IllegalStateException("relay answered more than $MAX_ANSWER_BYTES bytes"))
+            TrackerHttp.Response(service, "POST $path", response.status.value, response.headers, text)
         }
     } catch (e: CancellationException) {
+        throw e
+    } catch (e: TrackerException) {
         throw e
     } catch (e: Exception) {
         throw TrackerException.Network(service, e)
@@ -152,12 +157,12 @@ class OAuthRelayClient(
         else -> throw TrackerException.SignIn(service, "not a relay service")
     }
 
-    private fun retryAfterSeconds(response: HttpResponse): Long? = TrackerHttp.retryAfterSeconds(response.headers)
+    private fun retryAfterSeconds(response: TrackerHttp.Response): Long? = TrackerHttp.retryAfterSeconds(response.headers)
 
     /** A 429, or a 503 with `Retry-After`: the server asks to come back later. */
-    private fun comeBackLater(response: HttpResponse): Boolean =
-        response.status == HttpStatusCode.TooManyRequests ||
-            (response.status == HttpStatusCode.ServiceUnavailable && retryAfterSeconds(response) != null)
+    private fun comeBackLater(response: TrackerHttp.Response): Boolean =
+        response.status == HttpStatusCode.TooManyRequests.value ||
+            (response.status == HttpStatusCode.ServiceUnavailable.value && retryAfterSeconds(response) != null)
 
     companion object {
         /** Start requests. */
@@ -174,6 +179,9 @@ class OAuthRelayClient(
 
         /** The least time between the starts of two polls, whatever answers them. */
         val MIN_POLL_GAP: Duration = 2.seconds
+
+        /** The most of an answer read: the relay's are a few hundred bytes. */
+        const val MAX_ANSWER_BYTES: Long = 64L * 1024
 
         private const val TAG = "OAuthRelay"
         private val json = Json { ignoreUnknownKeys = true }

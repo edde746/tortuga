@@ -126,6 +126,14 @@ class OAuthRelayClientTest {
         assertEquals(1, requests.size)
     }
 
+    /** A proxy or captive portal answering with a huge body isn't held whole: past the cap it is a transport failure. */
+    @Test
+    fun anAnswerPastTheCapFailsAsTheNetwork() = runTest {
+        val padding = " ".repeat(OAuthRelayClient.MAX_ANSWER_BYTES.toInt())
+        val relay = client { json("""{"session":"tto_poll","url":"https://relay.test/v1/trackers/oauth/mal?state=s","expiresInMillis":600000}$padding""") }
+        assertFailsWith<TrackerException.Network> { relay.start(TrackerService.MYANIMELIST, redirectUri = null) }
+    }
+
     @Test
     fun transportFailuresAreRetriedLongerApartWhileTheSessionCanStillSucceed() = runTest {
         val sentAt = mutableListOf<Long>()
