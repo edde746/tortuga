@@ -297,7 +297,9 @@ class FocusMemory internal constructor(initial: String?) {
  * A screen's [FocusMemory]. While it is composed an overlay opened from one of its elements gives focus back to exactly
  * that element when it closes, or to its fallback once the element is gone (a menu's action removed it: a card taken
  * out of Continue Watching; [com.edde746.tortuga.ui.components.OverlayHost.closed]), and focus that drops on its screen
- * goes back through it ([ScreenFocus]).
+ * goes back through it ([ScreenFocus]): from the moment it is composed on a screen whose memory is not yet known, so
+ * focus that drops as the screen comes back (the screen it opened leaving with the focused element) goes to the element
+ * it remembers, not to the screen's first element.
  */
 @Composable
 fun rememberFocusMemory(): FocusMemory {
@@ -307,6 +309,7 @@ fun rememberFocusMemory(): FocusMemory {
     DisposableEffect(host, screen, memory) {
         host?.memories?.add(memory)
         memory.screen = screen
+        if (screen != null && screen.memory == null) screen.memory = memory
         onDispose {
             host?.memories?.remove(memory)
             memory.screen = null
@@ -355,7 +358,13 @@ private class FocusKeyNode(private var memory: FocusMemory, private var key: Str
  * Android focuses nothing while the user touches the screen (clickable elements can't take it then, and the fallback
  * would, raising the keyboard over Search's results). A screen whose [fallback] can sit off screen gives none in touch
  * mode until it is on screen whole (the Board's first card): focus taken after a click or a tap never scrolls the page.
- * An overlay closing over an element that is gone gives focus to [fallback] too.
+ * An overlay closing over an element that is gone gives focus to [fallback] too. On the desktop, where an arrow key
+ * reaches nothing while nothing has focus (Compose moves focus with Tab only), a screen coming back after a click with
+ * nothing in the app focused holds focus itself, unseen ([ScreenFocus.hold]): the first arrow key takes it to the
+ * remembered element, as Android's first key out of touch mode does.
+ *
+ * A screen that comes on view while another screen has focus (pushed over it, or popped back to) takes focus at once,
+ * holding it itself until its content is [ready] ([HoldsFocusOnView]).
  *
  * Focus a key took out of the screen since it came on view ([ScreenFocus.keyExits]: the user walked to the navigation
  * while the screen's content was on its way) stays where the user put it while it is outside the screen: on a TV box
@@ -380,9 +389,23 @@ fun RestoreFocus(memory: FocusMemory, ready: Boolean, fallback: String?) {
     val onView by remember(screen) { derivedStateOf { screen?.onView?.invoke() != false } }
     // The keys that had taken focus out of the screen when it came on view.
     val exitsOnView = remember(screen, onView) { screen?.keyExits }
+    val host = LocalOverlayHost.current
+    HoldsFocusOnView(screen, onView)
     LaunchedEffect(ready && onView) {
         if (!ready || !onView) return@LaunchedEffect
-        if (inputMode.inputMode == InputMode.Touch && memory.lastFocused != null) return@LaunchedEffect
+        if (inputMode.inputMode == InputMode.Touch && memory.lastFocused != null) {
+            if (!desktopApp || screen == null) return@LaunchedEffect
+            // The screen it came back from may hold focus for a frame or more as it leaves.
+            repeat(FOCUS_RETRY_FRAMES) {
+                withFrameNanos { }
+                if (screen.focused || inputMode.inputMode != InputMode.Touch) return@LaunchedEffect
+                if (host?.appFocus?.held != true) {
+                    screen.hold()
+                    return@LaunchedEffect
+                }
+            }
+            return@LaunchedEffect
+        }
         repeat(FOCUS_RETRY_FRAMES) {
             withFrameNanos { }
             if (screen != null && !screen.focused && screen.keyExits != exitsOnView) return@LaunchedEffect
@@ -409,14 +432,34 @@ fun RestoreFocus(memory: FocusMemory, ready: Boolean, fallback: String?) {
 }
 
 /**
+ * A screen that comes on view ([onView]) while another screen has focus (pushed over it, or popped back to) takes focus
+ * at once, holding it itself ([ScreenFocus.hold]) while its content is on its way: else the covered screen's element
+ * leaving drops focus, and Android hands it to the window's first element, the navigation (on TV opening its column),
+ * where it stays until the content comes. Not in touch mode.
+ */
+@Composable
+private fun HoldsFocusOnView(screen: ScreenFocus?, onView: Boolean) {
+    val inputMode = LocalInputModeManager.current
+    val host = LocalOverlayHost.current
+    LaunchedEffect(onView) {
+        if (!onView || screen == null || inputMode.inputMode == InputMode.Touch) return@LaunchedEffect
+        if (host?.screens?.any { it !== screen && it.focused } == true) screen.hold()
+    }
+}
+
+/**
  * Once per [key], moves focus into the group [requester] is on (to its first element that can take focus): for a pane
  * that replaces the element that had focus (a Settings section pushed over the list), where a remote would otherwise
- * find focus back in the navigation. Asks once per frame until an element takes it, for up to [FOCUS_RETRY_FRAMES]
- * frames (the pane's content may still be loading). Not in touch mode, where Android focuses nothing.
+ * find focus back in the navigation. A screen pushed over the one that has focus holds it meanwhile
+ * ([HoldsFocusOnView]). Asks once per frame until an element takes it, for up to [FOCUS_RETRY_FRAMES] frames (the
+ * pane's content may still be loading). Not in touch mode, where Android focuses nothing.
  */
 @Composable
 fun FocusInto(requester: FocusRequester, key: Any?) {
     val inputMode = LocalInputModeManager.current
+    val screen = LocalScreenFocus.current
+    val onView by remember(screen) { derivedStateOf { screen?.onView?.invoke() != false } }
+    HoldsFocusOnView(screen, onView)
     LaunchedEffect(key) {
         if (inputMode.inputMode == InputMode.Touch) return@LaunchedEffect
         repeat(FOCUS_RETRY_FRAMES) {

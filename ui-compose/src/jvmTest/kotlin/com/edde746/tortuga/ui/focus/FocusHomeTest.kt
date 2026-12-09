@@ -2,6 +2,11 @@ package com.edde746.tortuga.ui.focus
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -9,20 +14,27 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.dp
 import com.edde746.tortuga.ui.components.LocalOverlayHost
 import com.edde746.tortuga.ui.components.LocalOverlayOpeners
 import com.edde746.tortuga.ui.components.ModalOverlay
@@ -197,6 +209,147 @@ class FocusHomeTest {
         rows = listOf("One", "Two")
         waitForIdle()
         onNodeWithText("One").assertIsFocused()
+    }
+
+    /**
+     * A screen composed again (popped back to) remembers its row from before; focus that drops in it before anything of
+     * it took focus (a loading row that had it going) goes to that row, not to the screen's first.
+     */
+    @Test
+    fun aScreenComposedAgainSendsFocusDroppedInItToItsRememberedRow() = runComposeUiTest {
+        var shown by mutableStateOf(true)
+        var loading by mutableStateOf(false)
+        setContent {
+            TortugaTheme {
+                OverlayHostBox {
+                    val saved = rememberSaveableStateHolder()
+                    if (shown) {
+                        saved.SaveableStateProvider("screen") {
+                            val screen = remember { ScreenFocus { true } }
+                            Box(screen.modifier) {
+                                CompositionLocalProvider(LocalScreenFocus provides screen) {
+                                    val memory = rememberFocusMemory()
+                                    Column {
+                                        if (loading) TortugaButton("Loading", {})
+                                        for (row in rows) key(row) { TortugaButton(row, {}, Modifier.rememberFocus(memory, row)) }
+                                    }
+                                    RestoreFocus(memory, ready = false, fallback = rows.first())
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        onNodeWithText("Two").requestFocus()
+        waitForIdle()
+        shown = false
+        waitForIdle()
+        loading = true
+        shown = true
+        waitForIdle()
+        onNodeWithText("Loading").requestFocus()
+        waitForIdle()
+
+        loading = false
+        waitForIdle()
+        onNodeWithText("Two").assertIsFocused()
+    }
+
+    /**
+     * A screen pushed over the focused one (a result opened with the remote) takes focus as it comes on view, holding it
+     * while its content loads: the covered screen's element leaving never drops focus (on Android to the navigation),
+     * and a key pressed meanwhile never lands on the covered screen. Its content, once there, gets focus.
+     */
+    @Test
+    fun aScreenPushedOverTheFocusedOneHoldsFocusWhileItLoads() = runComposeUiTest {
+        var top by mutableStateOf("A")
+        var covered by mutableStateOf(true)
+        var loaded by mutableStateOf(false)
+        setContent {
+            TortugaTheme {
+                OverlayHostBox {
+                    Column {
+                        CompositionLocalProvider(LocalOverlayOpeners provides false) { TortugaButton("Navigation", {}) }
+                        Box {
+                            if (covered) Page(listOf("A1", "A2"), onView = { top == "A" }, ready = true)
+                            if (top == "B") Page(if (loaded) listOf("B1") else emptyList(), onView = { top == "B" }, ready = loaded)
+                        }
+                    }
+                }
+            }
+        }
+        onNodeWithText("A1").requestFocus()
+        waitForIdle()
+
+        top = "B"
+        waitForIdle()
+        onNodeWithText("A1").assertIsNotFocused()
+        covered = false
+        waitForIdle()
+        onNodeWithText("Navigation").assertIsNotFocused()
+        loaded = true
+        waitForIdle()
+        onNodeWithText("B1").assertIsFocused()
+    }
+
+    /**
+     * On the desktop a screen the mouse left comes back with nothing focused (touch mode), and Compose moves focus with
+     * Tab only: the screen holds focus itself, so the first arrow key takes it to the remembered element.
+     */
+    @Test
+    fun anArrowAfterComingBackByMouseFocusesTheRememberedElement() = runComposeUiTest {
+        var onView by mutableStateOf("search")
+        setContent {
+            TortugaTheme {
+                val saved = rememberSaveableStateHolder()
+                Box(Modifier.size(400.dp).arrowKeyFocus()) {
+                    OverlayHostBox {
+                        if (onView == "search") {
+                            saved.SaveableStateProvider("search") {
+                                val screen = remember { ScreenFocus { true } }
+                                Box(Modifier.fillMaxSize().then(screen.modifier)) {
+                                    CompositionLocalProvider(LocalScreenFocus provides screen) {
+                                        val memory = rememberFocusMemory()
+                                        Column {
+                                            BasicTextField(rememberTextFieldState(), Modifier.size(200.dp, 40.dp).rememberFocus(memory, "field").testTag("field"))
+                                            TortugaButton("Result", { onView = "detail" })
+                                        }
+                                        RestoreFocus(memory, ready = true, fallback = "field")
+                                    }
+                                }
+                            }
+                        } else {
+                            TortugaButton("Back", { onView = "search" })
+                        }
+                    }
+                }
+            }
+        }
+        onNodeWithTag("field").performMouseInput { click() }
+        onNodeWithTag("field").assertIsFocused()
+        onNodeWithText("Result").performMouseInput { click() }
+        onNodeWithText("Back").performMouseInput { click() }
+        waitForIdle()
+        onNodeWithTag("field").assertIsNotFocused()
+
+        onRoot().performKeyInput { pressKey(Key.DirectionUp) }
+        onNodeWithTag("field").assertIsFocused()
+    }
+
+    /** A screen of [rows] in its focus memory, the first its fallback, on view while [onView]. */
+    @Composable
+    private fun Page(rows: List<String>, onView: () -> Boolean, ready: Boolean) {
+        val screen = remember { ScreenFocus(onView) }
+        Box(screen.modifier.focusGate(onView)) {
+            CompositionLocalProvider(LocalScreenFocus provides screen) {
+                val memory = rememberFocusMemory()
+                Column {
+                    for (row in rows) key(row) { TortugaButton(row, {}, Modifier.rememberFocus(memory, row)) }
+                }
+                RestoreFocus(memory, ready = ready, fallback = rows.firstOrNull())
+            }
+        }
     }
 
     /**

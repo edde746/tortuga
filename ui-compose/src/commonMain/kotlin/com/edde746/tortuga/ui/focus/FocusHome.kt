@@ -24,8 +24,10 @@ import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.DelegatingNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.TraversableNode
+import androidx.compose.ui.node.TraversableNode.Companion.TraverseDescendantsAction
 import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.findNearestAncestor
+import androidx.compose.ui.node.traverseDescendants
 import androidx.compose.ui.platform.LocalInputModeManager
 import com.edde746.tortuga.ui.components.LocalOverlayHost
 import com.edde746.tortuga.ui.components.OverlayHost
@@ -121,7 +123,7 @@ private class FocusHomeNode(var home: () -> Boolean) :
     }
 
     /** The surface takes focus itself: true if it has it (the player, which Android gives it to) or its group took it. */
-    private fun hold(): Boolean {
+    fun hold(): Boolean {
         if (holding) return true
         val group = group ?: return false
         group.focusability = Focusability.Always
@@ -234,6 +236,20 @@ class ScreenFocus(val onView: () -> Boolean) {
 
     /** Focus to the screen's remembered element, else its memory's fallback, else its first element. */
     internal fun home(): Boolean = memory?.let { it.restore(it.fallback) } == true || group.requestFocus()
+
+    /**
+     * The screen takes focus itself, on none of its elements ([focusHomeGroup]), so the next D-pad key takes it to
+     * [home]; true if it has it.
+     */
+    internal fun hold(): Boolean {
+        var surface: FocusHomeNode? = null
+        // The screen's own surface: the first after its anchor.
+        anchor?.traverseDescendants(FocusHomeKey) {
+            surface = it as FocusHomeNode
+            TraverseDescendantsAction.CancelTraversal
+        }
+        return surface?.hold() == true
+    }
 
     /** The screen's place, before its focus group. */
     val modifier: Modifier = Modifier.then(ScreenAnchorElement(this)).focusHomeGroup(::home).focusRequester(group).pointerInput(this) {
