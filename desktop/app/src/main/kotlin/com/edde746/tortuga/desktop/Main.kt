@@ -23,6 +23,7 @@ import com.edde746.tortuga.app.BundledText
 import com.edde746.tortuga.app.PlatformPlayback
 import com.edde746.tortuga.app.RootSession
 import com.edde746.tortuga.app.Startup
+import com.edde746.tortuga.app.StartupFailedException
 import com.edde746.tortuga.crash.crashReports
 import com.edde746.tortuga.data.DatabaseFactory
 import com.edde746.tortuga.desktop.discord.DesktopDiscordPresence
@@ -57,6 +58,7 @@ import com.edde746.tortuga.presentation.settings.DeviceFeatures
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.ui.app.SaveResult
 import com.edde746.tortuga.ui.app.StartingScreen
+import com.edde746.tortuga.ui.app.StartupFailureScreen
 import com.edde746.tortuga.ui.app.TortugaApp
 import com.edde746.tortuga.ui.app.TortugaPlatform
 import com.edde746.tortuga.ui.app.TortugaRoot
@@ -66,6 +68,8 @@ import com.edde746.tortuga.ui.probe.LocalStoreProbe
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.TortugaTheme
 import io.sentry.Sentry
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.awt.Color
 import java.awt.Dimension
 import java.awt.Frame
@@ -165,11 +169,50 @@ internal fun runApp(cli: Cli, test: TestLaunch?) {
     }
     test?.mark("bootstrap")
     val version = DesktopApp::class.java.`package`?.implementationVersion ?: "dev"
+    startCore(CoreStart(cli, test, instance, startup, version) { window })
+}
+
+/** What starting the shared core takes, again after a failed start ([startCore]). */
+private class CoreStart(
+    val cli: Cli,
+    val test: TestLaunch?,
+    val instance: SingleInstance?,
+    /** The product's start; null for a test session. */
+    val startup: Startup?,
+    val version: String,
+    /** The window [openWindow] opened, once it has (the UI thread). */
+    val window: () -> ComposeWindow,
+)
+
+/**
+ * Starts the shared core on this thread, then fills the window ([DesktopApp]) on the UI thread. A product whose database
+ * can't be opened ([StartupFailedException]) shows the startup failure screen in the window instead, whose Retry, and
+ * Reset data once the database is set aside, start it again ([startCoreAgain]).
+ */
+private fun startCore(start: CoreStart) {
+    val test = start.test
+    val session = test?.session
     val boot = try {
-        session?.boot(version) ?: Bootstrap.product(version, checkNotNull(startup), test?.dataDir)
+        session?.boot(start.version) ?: Bootstrap.product(start.version, checkNotNull(start.startup), test?.dataDir)
+    } catch (e: StartupFailedException) {
+        System.err.println("tortuga: the start failed: ${e.failure.error}")
+        SwingUtilities.invokeLater {
+            start.window().setScaledContent {
+                StartupFailureScreen(
+                    e.failure,
+                    onRetry = { startCoreAgain(start) },
+                    onReset = {
+                        withContext(Dispatchers.IO) { AppBootstrap.resetData(Bootstrap.database(test?.dataDir)) }
+                        startCoreAgain(start)
+                    },
+                    copy = { Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(it), null) },
+                )
+            }
+        }
+        return
     } catch (e: Exception) {
         // Without the core there is no app: the window goes, so the process ends with the error.
-        SwingUtilities.invokeLater { window.dispose() }
+        SwingUtilities.invokeLater { start.window().dispose() }
         throw e
     }
     test?.mark("bootstrapped")
@@ -186,7 +229,21 @@ internal fun runApp(cli: Cli, test: TestLaunch?) {
 
     SwingUtilities.invokeLater {
         test?.mark("edt")
-        DesktopApp(cli, test, boot, network, startup, instance, window).show()
+        DesktopApp(start, boot, network).show()
+    }
+}
+
+/** The splash in the window again (UI thread), and the core started anew on a thread of its own ([startCore]). */
+private fun startCoreAgain(start: CoreStart) {
+    start.window().setScaledContent { StartingScreen(start.startup?.state?.collectAsState()?.value?.status) }
+    Thread({ startCore(start) }, "bootstrap").start()
+}
+
+/** [content] in the window, in the app's theme, at the desktop's scale ([DesktopWindow.uiScale]). */
+private fun ComposeWindow.setScaledContent(content: @Composable () -> Unit) = setContent {
+    val base = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(base.density * DesktopWindow.uiScale, base.fontScale)) {
+        TortugaTheme { content() }
     }
 }
 
@@ -237,11 +294,8 @@ private fun openWindow(windowSize: Pair<Int, Int>?, startup: Startup?, test: Tes
     window.setLocationRelativeTo(null)
     window.isVisible = true
     window.toFront()
-    window.setContent {
-        val base = LocalDensity.current
-        CompositionLocalProvider(LocalDensity provides Density(base.density * scale, base.fontScale)) {
-            TortugaTheme { StartingScreen(startup?.state?.collectAsState()?.value?.status) }
-        }
+    window.setScaledContent {
+        StartingScreen(startup?.state?.collectAsState()?.value?.status)
         // Marked at the next frame's start, as the report's other milestones are.
         if (test != null) LaunchedEffect(test) { withFrameNanos { }; test.mark("firstFrame") }
     }
@@ -258,19 +312,19 @@ private fun openWindow(windowSize: Pair<Int, Int>?, startup: Startup?, test: Tes
  * while the window isn't minimized. The app follows the `stremio:` link it started with and the ones later starts hand
  * it ([SingleInstance]), bringing its window forward. Closing releases the playback while the window is still up (Linux
  * frees mpv's render context on the render thread, which needs the window drawing) and puts the display back, then
- * exits.
+ * exits. A start whose database couldn't be opened after all shows the startup failure screen, whose Retry and Reset
+ * data release the app and start the core again in the window ([restart]).
  */
-private class DesktopApp(
-    private val cli: Cli,
-    private val test: TestLaunch?,
-    private val boot: AppBootstrap,
-    private val network: DesktopNetwork,
+private class DesktopApp(private val start: CoreStart, private val boot: AppBootstrap, private val network: DesktopNetwork) {
+    private val cli = start.cli
+    private val test = start.test
+
     /** The product's start, which its account shell finishes; null for a test session. */
-    private val startup: Startup?,
-    private val instance: SingleInstance?,
+    private val startup = start.startup
+    private val instance = start.instance
+
     /** The window [openWindow] opened. */
-    private val window: ComposeWindow,
-) {
+    private val window = start.window()
     private val desktop = DesktopWindow(window)
     private val closing = AtomicBoolean(false)
     /** The engines whose mpv hasn't terminated yet: the playing one, and earlier ones still tearing down. */
@@ -447,34 +501,12 @@ private class DesktopApp(
                 startup = checkNotNull(startup),
             )
             this.root = root
-            ({ TortugaRoot(root, platform) })
+            ({ TortugaRoot(root, platform, onRetry = { restart(resetData = false) }, onReset = { restart(resetData = true) }) })
         }
         test?.onShow(window, desktop, root, app) { close(0) }
 
         val scale = DesktopWindow.uiScale
-        window.addWindowListener(object : WindowAdapter() {
-            override fun windowClosing(e: WindowEvent) = close(0)
-
-            // The desktop's foreground: sync and the trackers catch up when the window comes back (sync pulls only when
-            // its last pull is a minute old, so switching windows costs nothing), and the OS's accessibility settings
-            // are read again, as the user may have changed them meanwhile.
-            override fun windowActivated(e: WindowEvent) {
-                boot.onForeground()
-                readAccessibility()
-            }
-
-            // Minimized, the app is in the background (sync stops its periodic pulls, playback still pushes) and the
-            // player lets the display sleep (TortugaPlatform.windowVisible).
-            override fun windowIconified(e: WindowEvent) {
-                platform.windowVisible = false
-                boot.onBackground()
-            }
-
-            override fun windowDeiconified(e: WindowEvent) {
-                platform.windowVisible = true
-                boot.onForeground()
-            }
-        })
+        window.addWindowListener(windowListener)
         // What the window went through before the listener: it opened while the core started.
         platform.windowVisible = window.extendedState and Frame.ICONIFIED == 0
         if (platform.windowVisible) boot.onForeground()
@@ -498,6 +530,30 @@ private class DesktopApp(
                 raise()
                 link?.let(::openLink)
             }
+        }
+    }
+
+    private val windowListener = object : WindowAdapter() {
+        override fun windowClosing(e: WindowEvent) = close(0)
+
+        // The desktop's foreground: sync and the trackers catch up when the window comes back (sync pulls only when its
+        // last pull is a minute old, so switching windows costs nothing), and the OS's accessibility settings are read
+        // again, as the user may have changed them meanwhile.
+        override fun windowActivated(e: WindowEvent) {
+            boot.onForeground()
+            readAccessibility()
+        }
+
+        // Minimized, the app is in the background (sync stops its periodic pulls, playback still pushes) and the player
+        // lets the display sleep (TortugaPlatform.windowVisible).
+        override fun windowIconified(e: WindowEvent) {
+            platform.windowVisible = false
+            boot.onBackground()
+        }
+
+        override fun windowDeiconified(e: WindowEvent) {
+            platform.windowVisible = true
+            boot.onForeground()
         }
     }
 
@@ -540,14 +596,9 @@ private class DesktopApp(
             root?.shutdown()
         }
         Thread({
-            val start = System.nanoTime()
-            val released = engines.all { it.awaitReleased(10.seconds) }
-            if (!released) System.err.println("tortuga: mpv did not terminate within 10 s")
-            displayMatching?.close()
-            mediaControls?.close()
-            discord?.close()
-            displayAwake?.close()
-            test?.event("released", mapOf("terminated" to released, "engines" to playbacks, "ms" to (System.nanoTime() - start) / 1_000_000))
+            val began = System.nanoTime()
+            val released = releasePlayback()
+            test?.event("released", mapOf("terminated" to released, "engines" to playbacks, "ms" to (System.nanoTime() - began) / 1_000_000))
             test?.finish(if (released) "ok" else "terminate-timeout")
             runBlocking { teardown.join() }
             SwingUtilities.invokeLater { window.dispose() }
@@ -556,6 +607,37 @@ private class DesktopApp(
             instance?.close()
             exitProcess(code)
         }, "shutdown").start()
+    }
+
+    /**
+     * The startup failure screen's Retry, and its Reset data ([resetData]: the database set aside once the core is
+     * closed; a failure throws, and the screen says so): releases what this app holds as [close] does, keeping the
+     * window and the data directory, then starts the core again ([startCoreAgain]). UI thread.
+     */
+    private suspend fun restart(resetData: Boolean) {
+        if (closing.compareAndSet(false, true)) {
+            window.removeWindowListener(windowListener)
+            app?.close()
+            root?.close()
+            withContext(Dispatchers.IO) {
+                releasePlayback()
+                network.close()
+                boot.close()
+            }
+        }
+        if (resetData) withContext(Dispatchers.IO) { AppBootstrap.resetData(Bootstrap.database(test?.dataDir)) }
+        startCoreAgain(start)
+    }
+
+    /** Waits for mpv and the display to be released and closes the desktop's integrations; whether mpv terminated. */
+    private fun releasePlayback(): Boolean {
+        val released = engines.all { it.awaitReleased(10.seconds) }
+        if (!released) System.err.println("tortuga: mpv did not terminate within 10 s")
+        displayMatching?.close()
+        mediaControls?.close()
+        discord?.close()
+        displayAwake?.close()
+        return released
     }
 
     companion object {

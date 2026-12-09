@@ -83,10 +83,12 @@ struct LaunchView: View {
             case .starting:
                 StartingView(startup: launch.startup)
             case .product(let root):
-                RootView(root: root)
+                RootView(root: root, onRetry: launch.retryStart, onReset: launch.resetData)
             #if DEBUG
             case .dev(let app): AppShell(app: app)
             #endif
+            case .startFailed(let failure):
+                StartupFailureView(failure: failure, onRetry: launch.retryStart, onReset: launch.resetData)
             case .failed:
                 ErrorStateView(message: T.shared.app.launchFailed, title: T.shared.app.name)
             }

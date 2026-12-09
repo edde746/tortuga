@@ -3,6 +3,20 @@
     "name": "Tortuga",
     "checkForUpdates": "Güncellemeleri Denetle…",
     "launchFailed": "Tortuga başlatılamadı.",
+    "startupFailure": {
+      "failedTitle": "Tortuga başlatılamadı",
+      "failedBody": "Tortuga başlatılırken bir sorun oluştu. Bu cihazın depolama alanı dolduysa biraz yer açıp tekrar deneyin.",
+      "unreadableTitle": "Tortuga verilerini okuyamıyor",
+      "unreadableBody": "Bu cihazda kayıtlı veriler bozuk veya Tortuga'nın bu sürümü için güncellenemedi.",
+      "newerTitle": "Tortuga'nın güncellenmesi gerekiyor",
+      "newerBody": "Bu cihazdaki veriler Tortuga'nın daha yeni bir sürümüyle kaydedilmiş. Açmak için Tortuga'yı güncelleyin.",
+      "resetExplanation": "Sıfırlama, kayıtlı verileri bir kenara koyar ve baştan başlar. Eşitlenenler geri gelir; eşitlenmemiş değişiklikler ve indirilenler listesi kaybolur.",
+      "reset": "Verileri sıfırla",
+      "resetConfirm": "Bu cihazdaki Tortuga verileri sıfırlansın mı?",
+      "resetFailed": "Veriler sıfırlanamadı. Tekrar deneyin.",
+      "copyDetails": "Ayrıntıları kopyala",
+      "cancel": "İptal"
+    },
     "startup": {
       "database": "Veritabanı açılıyor…",
       "migration": "Veritabanı güncelleniyor…",

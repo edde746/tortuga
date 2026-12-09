@@ -53,10 +53,13 @@ internal object Bootstrap {
     fun product(version: String, startup: Startup, dataDir: Path? = null): AppBootstrap {
         val secrets = dataDir?.let { PrefixedSecretStore(desktopSecretStore(), dataDirPrefix(it)) } ?: desktopSecretStore()
         val directory = dataDir?.toAbsolutePath() ?: DatabaseFactory.defaultDirectory()
-        val database = DatabaseFactory(directory.resolve("tortuga.db"))
-        return AppBootstrap.product(database, secrets, flavor, version, thisDevice(), cacheDirectory(directory), startup)
+        return AppBootstrap.product(database(dataDir), secrets, flavor, version, thisDevice(), cacheDirectory(directory), startup)
             .withDownloads(if (dataDir != null) directory.resolve("downloads") else DesktopDownloads.videosFolder())
     }
+
+    /** The product's database: the device's, or a test launch's in its [dataDir] (`--data-dir`). */
+    fun database(dataDir: Path?): DatabaseFactory =
+        DatabaseFactory((dataDir?.toAbsolutePath() ?: DatabaseFactory.defaultDirectory()).resolve("tortuga.db"))
 
     /** Downloads on this core's graph, by default in [root]. */
     fun AppBootstrap.withDownloads(root: Path): AppBootstrap = apply { graph.installDownloads(DesktopDownloads(graph.http, root)) }

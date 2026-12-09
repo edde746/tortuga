@@ -23,6 +23,7 @@ import com.edde746.tortuga.data.transfer.DataTransfer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
 
 /**
@@ -34,7 +35,9 @@ import kotlin.time.Clock
  * and merges other devices' records.
  *
  * Opening the database (creating or migrating it) happens here, on the calling thread, on desktop and Apple platforms;
- * do it off the main thread. Android's driver opens it at its first statement, on the I/O context ([open]).
+ * do it off the main thread. Android's driver opens it at its first statement, on the I/O context ([open]). A database
+ * that can't be used as it is (damaged, written by a later version, its migration failed) throws a
+ * [DatabaseFaultException] there ([DataFault]).
  *
  * @param onMigrate called as an older database starts its migration to this version's schema (the start's progress,
  *   [com.edde746.tortuga.app.StartupStep.MIGRATION]).
@@ -54,7 +57,11 @@ class LocalData internal constructor(
         onMigrate,
     )
 
-    internal val driver = factory.createDriver(ReportingSchema(TortugaDatabase.Schema, onMigrate))
+    internal val driver = try {
+        factory.createDriver(ReportingSchema(TortugaDatabase.Schema, onMigrate))
+    } catch (e: Exception) {
+        throw databaseFault(e)
+    }
     internal val db = Db(TortugaDatabase(driver), io, wallClock, maxClockDriftMillis)
 
     val profiles: ProfileRepository = ProfileRepository(db)
@@ -77,7 +84,13 @@ class LocalData internal constructor(
      * (creating or migrating it) otherwise. A database that can't open throws here.
      */
     suspend fun open() {
-        db.useDriver { driver.executeQuery(null, "SELECT 1", { QueryResult.Value(Unit) }, 0) }
+        try {
+            db.useDriver { driver.executeQuery(null, "SELECT 1", { QueryResult.Value(Unit) }, 0) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw databaseFault(e)
+        }
     }
 
     /**
@@ -87,13 +100,21 @@ class LocalData internal constructor(
     override fun close() = db.close(driver)
 }
 
-/** [schema], calling [onMigrate] before it migrates an older database. */
+/**
+ * [schema], calling [onMigrate] before it migrates an older database. A migration that fails leaves a database this
+ * version can't use ([DataFault.UNREADABLE]), unless the disk was full.
+ */
 private class ReportingSchema(
     private val schema: SqlSchema<QueryResult.Value<Unit>>,
     private val onMigrate: () -> Unit,
 ) : SqlSchema<QueryResult.Value<Unit>> by schema {
     override fun migrate(driver: SqlDriver, oldVersion: Long, newVersion: Long, vararg callbacks: AfterVersion): QueryResult.Value<Unit> {
         onMigrate()
-        return schema.migrate(driver, oldVersion, newVersion, *callbacks)
+        return try {
+            schema.migrate(driver, oldVersion, newVersion, *callbacks)
+        } catch (e: Exception) {
+            if (isStorageFull(e)) throw e
+            throw DatabaseFaultException(DataFault.UNREADABLE, "Updating the database from version $oldVersion to $newVersion failed", e)
+        }
     }
 }

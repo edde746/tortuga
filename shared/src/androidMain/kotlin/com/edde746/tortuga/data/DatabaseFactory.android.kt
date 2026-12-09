@@ -25,8 +25,15 @@ actual class DatabaseFactory private constructor(context: Context, private val n
             override fun onConfigure(db: SupportSQLiteDatabase) {
                 if (name != null) db.enableWriteAheadLogging()
             }
+
+            // The default deletes a database SQLite finds damaged, and the next open starts an empty one: the changes
+            // that hadn't synced, the downloads' list and this device's settings gone without a word. The file stays;
+            // the open fails (DataFault.UNREADABLE) and the start offers to reset the data.
+            override fun onCorruption(db: SupportSQLiteDatabase) = Unit
         },
     )
+
+    internal actual fun file(): String? = name?.let { context.getDatabasePath(it).path }
 
     companion object {
         /** A private in-memory database, gone when [LocalData.close] closes it. */

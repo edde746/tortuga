@@ -45,6 +45,8 @@ actual class DatabaseFactory private constructor(private val directory: String?,
         )
     }
 
+    internal actual fun file(): String? = if (inMemory) null else "${directory ?: defaultDirectory()}/$DATABASE_FILE_NAME"
+
     companion object {
         /** A private in-memory database, gone when [LocalData.close] closes it. */
         fun inMemory(): DatabaseFactory = DatabaseFactory(null, inMemory = true)

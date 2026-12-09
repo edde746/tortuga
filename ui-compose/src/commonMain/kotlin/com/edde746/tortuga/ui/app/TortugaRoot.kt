@@ -22,6 +22,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.edde746.tortuga.app.RootScreen
 import com.edde746.tortuga.app.RootSession
+import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.ui.account.SignInRoute
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.profiles.ProfilesRoute
@@ -29,10 +30,11 @@ import com.edde746.tortuga.ui.profiles.ProfilesRoute
 /**
  * The product app: the account shell of [root] on [platform], its screen chosen by the account gate.
  * Screens switch without a cross-fade: an app closed by a sign-out or a profile switch must not stay composed over
- * released stores.
+ * released stores. A start that couldn't open the database shows the startup failure screen, whose Retry is
+ * [onRetry] and whose Reset data is [onReset] (the platform's: both build the product again).
  */
 @Composable
-fun TortugaRoot(root: RootSession, platform: TortugaPlatform, modifier: Modifier = Modifier) {
+fun TortugaRoot(root: RootSession, platform: TortugaPlatform, onRetry: suspend () -> Unit, onReset: suspend () -> Unit, modifier: Modifier = Modifier) {
     TortugaFrame(root.graph, platform, modifier) {
         val screen by root.screen.collectAsState()
         when (val shown = screen) {
@@ -43,6 +45,11 @@ fun TortugaRoot(root: RootSession, platform: TortugaPlatform, modifier: Modifier
             RootScreen.SignIn -> SignInRoute(root)
             RootScreen.Profiles -> ProfilesRoute(root)
             is RootScreen.Main -> key(shown.app) { AppContent(shown.app) }
+            // A TV has nowhere to paste the details.
+            is RootScreen.Failed -> StartupFailureScreen(
+                shown.failure, onRetry, onReset,
+                copy = if (platform.formFactor == FormFactor.TV) null else { text -> platform.setClipboardText(text) },
+            )
         }
     }
 }

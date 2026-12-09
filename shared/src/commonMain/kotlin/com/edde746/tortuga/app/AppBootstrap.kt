@@ -3,6 +3,8 @@ package com.edde746.tortuga.app
 import com.edde746.tortuga.crash.FailureBoundary
 import com.edde746.tortuga.data.DatabaseFactory
 import com.edde746.tortuga.data.LocalData
+import com.edde746.tortuga.data.setAside
+import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.net.NetworkState
 import com.edde746.tortuga.net.TortugaHttpClient
 import com.edde746.tortuga.net.closeIdleConnections
@@ -19,6 +21,7 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
+import kotlinx.io.IOException
 import kotlin.concurrent.Volatile
 import kotlin.time.Clock
 
@@ -106,7 +109,11 @@ class AppBootstrap private constructor(
          *   migration to it, and the platform hands it to [RootSession].
          * @param development a development build (Android's debug build, Apple's Debug configuration): a coroutine that
          *   throws ends the process instead of being reported ([FailureBoundary]).
+         * @throws StartupFailedException when the database can't be opened (Apple platforms and desktop, which open it
+         *   here; Android's account gate reports it as [RootScreen.Failed]): the platform shows the startup failure
+         *   screen, whose Retry calls this again and whose Reset data calls [resetData] first.
          */
+        @Throws(StartupFailedException::class)
         fun product(
             database: DatabaseFactory,
             secrets: SecretStore,
@@ -118,11 +125,16 @@ class AppBootstrap private constructor(
             development: Boolean = false,
         ): AppBootstrap {
             SystemInputs.requireReported()
+            val data = try {
+                LocalData(database) { startup.begin(StartupStep.MIGRATION) }
+            } catch (e: Exception) {
+                Log.e(TAG, e) { "The database couldn't be opened" }
+                throw StartupFailedException(StartupFailure.of(e, appVersion), e)
+            }
             val failures = FailureBoundary(crash = development)
             val scope = MainScope() + failures
             // The engine needs the graph's LocalData, the graph needs the engine as its SyncTrigger.
             val trigger = ForwardingSyncTrigger()
-            val data = LocalData(database) { startup.begin(StartupStep.MIGRATION) }
             val graph = AppGraph(data, secrets, trigger, flavor, device, appVersion, TortugaHttpClient.create(appVersion), scope, Clock.System)
             val account = SyncAccount(secrets, graph.data, graph.http, device)
             val engine = SyncEngine(account, graph.data, scope)
@@ -135,6 +147,19 @@ class AppBootstrap private constructor(
             }
             scope.launch { engine.trackersVersions.collect { trackers.onTrackersVersion(it) } }
             return AppBootstrap(graph, account, engine, failures)
+        }
+
+        /**
+         * Resets this device's data after a start that failed on it ([StartupFailure.fault]), once the user confirmed
+         * it: the database is set aside beside itself (`tortuga.db.reset-<epoch ms>`, the last one kept) and the next
+         * [product] starts on a new one, which sync fills again; the changes that hadn't synced and the downloads' list
+         * are gone. The account's session stays in the secret store. Nothing may have the database open: the failed
+         * start's core is closed first.
+         */
+        @Throws(IOException::class)
+        fun resetData(database: DatabaseFactory) {
+            database.setAside(Clock.System.now().toEpochMilliseconds())
+            Log.i(TAG) { "The database was set aside" }
         }
 
         /**
@@ -169,3 +194,5 @@ private class ForwardingSyncTrigger : SyncTrigger {
 
     override fun flushNow() = target.flushNow()
 }
+
+private const val TAG = "AppBootstrap"

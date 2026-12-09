@@ -32,6 +32,13 @@ sealed interface RootScreen {
 
     /** The running profile's app. */
     data class Main(val app: AppSession) : RootScreen
+
+    /**
+     * The start couldn't open the database (Android, whose driver opens it in the gate's start; the other platforms
+     * open it in [AppBootstrap.product], whose [StartupFailedException] they show the same way): the startup failure
+     * screen, whose Retry builds the product again and whose Reset data calls [AppBootstrap.resetData] first.
+     */
+    data class Failed(val failure: StartupFailure) : RootScreen
 }
 
 /**
@@ -141,6 +148,7 @@ class RootSession(
             }
             AccountDestination.Profiles -> RootScreen.Profiles.also { app?.leave() }
             is AccountDestination.Main -> RootScreen.Main(appFor(destination.profileId))
+            is AccountDestination.Failed -> RootScreen.Failed(destination.failure)
         }
         val pending = pendingLink ?: return
         when (destination) {
@@ -157,7 +165,7 @@ class RootSession(
                     else -> app?.switchProfile()
                 }
             }
-            AccountDestination.Starting, AccountDestination.SignIn -> Unit
+            AccountDestination.Starting, AccountDestination.SignIn, is AccountDestination.Failed -> Unit
         }
     }
 

@@ -3,6 +3,20 @@
     "name": "Tortuga",
     "checkForUpdates": "Kiểm tra bản cập nhật…",
     "launchFailed": "Không thể khởi động Tortuga.",
+    "startupFailure": {
+      "failedTitle": "Không thể khởi động Tortuga",
+      "failedBody": "Đã xảy ra lỗi khi khởi động Tortuga. Nếu bộ nhớ của thiết bị này đã đầy, hãy giải phóng bớt dung lượng rồi thử lại.",
+      "unreadableTitle": "Tortuga không đọc được dữ liệu của mình",
+      "unreadableBody": "Dữ liệu lưu trên thiết bị này bị hỏng hoặc không thể cập nhật cho phiên bản Tortuga này.",
+      "newerTitle": "Tortuga cần được cập nhật",
+      "newerBody": "Một phiên bản Tortuga mới hơn đã lưu dữ liệu trên thiết bị này. Hãy cập nhật Tortuga để mở dữ liệu đó.",
+      "resetExplanation": "Đặt lại sẽ để riêng dữ liệu đã lưu và bắt đầu lại từ đầu. Những gì đã đồng bộ sẽ quay lại; các thay đổi chưa đồng bộ và danh sách tải xuống sẽ bị mất.",
+      "reset": "Đặt lại dữ liệu",
+      "resetConfirm": "Đặt lại dữ liệu Tortuga trên thiết bị này?",
+      "resetFailed": "Không thể đặt lại dữ liệu. Hãy thử lại.",
+      "copyDetails": "Sao chép chi tiết",
+      "cancel": "Hủy"
+    },
     "startup": {
       "database": "Đang mở cơ sở dữ liệu…",
       "migration": "Đang cập nhật cơ sở dữ liệu…",

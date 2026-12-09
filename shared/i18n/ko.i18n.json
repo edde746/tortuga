@@ -3,6 +3,20 @@
     "name": "Tortuga",
     "checkForUpdates": "업데이트 확인…",
     "launchFailed": "Tortuga를 시작할 수 없습니다.",
+    "startupFailure": {
+      "failedTitle": "Tortuga를 시작할 수 없습니다",
+      "failedBody": "Tortuga를 시작하는 중에 문제가 발생했습니다. 이 기기의 저장 공간이 부족하면 공간을 확보한 후 다시 시도하세요.",
+      "unreadableTitle": "Tortuga가 데이터를 읽을 수 없습니다",
+      "unreadableBody": "이 기기에 저장된 데이터가 손상되었거나 이 버전의 Tortuga에 맞게 업데이트할 수 없습니다.",
+      "newerTitle": "Tortuga 업데이트가 필요합니다",
+      "newerBody": "이 기기의 데이터는 더 새로운 버전의 Tortuga에서 저장했습니다. 열려면 Tortuga를 업데이트하세요.",
+      "resetExplanation": "재설정하면 저장된 데이터를 따로 옮겨 두고 처음부터 다시 시작합니다. 동기화된 내용은 돌아오지만, 동기화되지 않은 변경 사항과 다운로드 목록은 사라집니다.",
+      "reset": "데이터 재설정",
+      "resetConfirm": "이 기기에서 Tortuga 데이터를 재설정할까요?",
+      "resetFailed": "데이터를 재설정할 수 없습니다. 다시 시도하세요.",
+      "copyDetails": "세부 정보 복사",
+      "cancel": "취소"
+    },
     "startup": {
       "database": "데이터베이스 여는 중…",
       "migration": "데이터베이스 업데이트 중…",

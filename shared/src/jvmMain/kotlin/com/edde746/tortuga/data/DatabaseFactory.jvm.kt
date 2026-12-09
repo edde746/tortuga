@@ -30,6 +30,8 @@ actual class DatabaseFactory private constructor(private val file: Path?, @Suppr
         return JdbcSqliteDriver(url, properties, schema)
     }
 
+    internal actual fun file(): String? = file?.toAbsolutePath()?.toString()
+
     companion object {
         /** A private in-memory database, gone when [LocalData.close] closes it. */
         fun inMemory(): DatabaseFactory = DatabaseFactory(null, inMemory = true)

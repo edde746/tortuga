@@ -21,6 +21,9 @@ final class AppLaunch {
         #if DEBUG
         case dev(AppModel)
         #endif
+        /// The product couldn't open its database (`StartupFailedException`): the startup failure screen, whose Retry is
+        /// `retryStart` and whose Reset data is `resetData`.
+        case startFailed(StartupFailure)
         /// The launch can't start (a `--dev` launch's arguments or session): the screen says so in the interface
         /// language (`app.launchFailed`), the log says why.
         case failed
@@ -160,7 +163,7 @@ final class AppLaunch {
             case .dev(let app):
                 try await Self.shutdown(UncheckedBox(app.session))
             #endif
-            case .starting, .failed:
+            case .starting, .startFailed, .failed:
                 break
             }
         } catch {
@@ -206,7 +209,7 @@ final class AppLaunch {
         #if DEBUG
         case .dev(let app): app.followDevLink(url)
         #endif
-        case .starting:
+        case .starting, .startFailed:
             pendingLink = url
         case .failed:
             break
@@ -243,19 +246,28 @@ final class AppLaunch {
         #else
         let development = false
         #endif
-        // The graph opens the database: off the main thread.
-        let boot = await Task.detached(priority: .userInitiated) {
-            UncheckedBox(AppBootstrap.companion.product(
-                database: DatabaseFactory(),
-                secrets: KeychainSecretStore(),
-                flavor: .apple,
-                appVersion: version,
-                device: device.value,
-                cacheDirectory: caches,
-                startup: productStart.value,
-                development: development
-            ))
-        }.value.value
+        // The graph opens the database: off the main thread. One it can't open is the startup failure screen.
+        let boot: AppBootstrap
+        do {
+            boot = try await Task.detached(priority: .userInitiated) {
+                UncheckedBox(try AppBootstrap.companion.product(
+                    database: DatabaseFactory(),
+                    secrets: KeychainSecretStore(),
+                    flavor: .apple,
+                    appVersion: version,
+                    device: device.value,
+                    cacheDirectory: caches,
+                    startup: productStart.value,
+                    development: development
+                ))
+            }.value.value
+        } catch {
+            // The only exception the product declares (`@Throws`); any other ends the process.
+            let failure = ((error as NSError).userInfo["KotlinException"] as! StartupFailedException).failure
+            log.error("the start failed: \(failure.error, privacy: .public)")
+            phase = .startFailed(failure)
+            return
+        }
         // Crash reports to this build's endpoint (a release build's; others have none) while this device's switch is on.
         attach(boot, crashReports: boot.crashReports(
             dsn: BuildCrashReportConfig.shared.config.dsn, environment: CrashReports.companion.PRODUCTION
@@ -266,6 +278,26 @@ final class AppLaunch {
         phase = .product(RootModel(
             boot: boot, account: account, sync: sync, platform: AppleAppPlatform(), signInServer: options.devSignInServer, startup: startup
         ))
+    }
+
+    /// The startup failure screen's Retry: the product, if one was built (its gate couldn't open the database), closes,
+    /// and the start runs again behind the splash; a link that came meanwhile waits for it.
+    func retryStart() {
+        if case .product(let root) = phase { root.root.close() }
+        boot?.close()
+        boot = nil
+        phase = .starting
+        Task { await start() }
+    }
+
+    /// The startup failure screen's Reset data, once the user confirmed it: the product closes, the database is set aside
+    /// (`AppBootstrap.resetData`; a failure throws, and the screen says so), and the start runs again (`retryStart`).
+    func resetData() async throws {
+        if case .product(let root) = phase { root.root.close() }
+        boot?.close()
+        boot = nil
+        try await Task.detached { try AppBootstrap.companion.resetData(database: DatabaseFactory()) }.value
+        retryStart()
     }
 
     /// Files the app can download again (the trackers' anime datasets): the Caches directory, on the Mac (whose Caches
@@ -296,8 +328,10 @@ final class AppLaunch {
         Task { await CrashReporting.follow(crashReports) }
     }
 
-    /// Tells the shared core how the network is (online, and whether the path is expensive or constrained) as it changes.
+    /// Tells the shared core how the network is (online, and whether the path is expensive or constrained) as it changes:
+    /// the core the launch has now, so a start that runs again keeps the one monitor.
     private func watchNetwork() {
+        guard network.pathUpdateHandler == nil else { return }
         network.pathUpdateHandler = { [weak self] path in
             let satisfied = path.status == .satisfied
             let metered = path.isExpensive || path.isConstrained

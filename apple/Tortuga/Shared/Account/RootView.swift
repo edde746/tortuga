@@ -2,14 +2,17 @@ import SwiftUI
 import TortugaKit
 
 /// The product app: the account shell of `root`, its screen chosen by the account gate. Screens switch without a
-/// cross-fade: an app closed by a sign-out or a profile switch must not stay on screen over released stores.
+/// cross-fade: an app closed by a sign-out or a profile switch must not stay on screen over released stores. A gate that
+/// couldn't open the database shows the startup failure screen, whose Retry is `onRetry` and Reset data `onReset`.
 struct RootView: View {
     let root: RootModel
+    let onRetry: () -> Void
+    let onReset: () async throws -> Void
 
     var body: some View {
         let screen = onEnum(of: root.screen.state)
         let barless = switch screen {
-        case .signIn, .profiles: true
+        case .signIn, .profiles, .failed: true
         case .starting, .main: false
         }
         Group {
@@ -24,6 +27,8 @@ struct RootView: View {
                 let app = root.model(for: main.app)
                 AppShell(app: app)
                     .id(ObjectIdentifier(app))
+            case .failed(let failed):
+                StartupFailureView(failure: failed.failure, onRetry: onRetry, onReset: onReset)
             }
         }
         // On sign-in and the profiles the vertical bar would hold the status bar alone; the splash keeps it as the launch

@@ -1,5 +1,7 @@
 package com.edde746.tortuga.presentation.account
 
+import com.edde746.tortuga.app.StartupFailedException
+import com.edde746.tortuga.app.StartupFailure
 import com.edde746.tortuga.data.profile.Profile
 import com.edde746.tortuga.data.profile.ProfileRepository
 import com.edde746.tortuga.data.settings.DeviceSetting
@@ -32,6 +34,9 @@ sealed interface AccountDestination {
 
     /** The app itself, running as [profileId]. */
     data class Main(val profileId: String) : AccountDestination
+
+    /** The start couldn't open the database: the startup failure screen. */
+    data class Failed(val failure: StartupFailure) : AccountDestination
 }
 
 /**
@@ -60,8 +65,9 @@ data class AccountGateUiState(
  * Create one per process through `AppGraph.accountGate`, which restores the account and starts the sync engine.
  * Call everything on the main thread; [release] ends it.
  *
- * @param startup what runs before the first screen ([AccountDestination.Starting] until it returns); what it throws
- *   ends the gate's start unhandled.
+ * @param startup what runs before the first screen ([AccountDestination.Starting] until it returns); a
+ *   [StartupFailedException] it throws leads to [AccountDestination.Failed], anything else ends the gate's start
+ *   unhandled.
  */
 class AccountGate internal constructor(
     internal val account: SyncAccount,
@@ -77,6 +83,7 @@ class AccountGate internal constructor(
     internal val pinThrottle = PinThrottle(deviceSettings, clock)
 
     private var started = false
+    private var failure: StartupFailure? = null
     private var accountState: AccountState = account.state.value
     private var profileList: List<Profile>? = null
     private var storedActiveId: String? = null
@@ -102,7 +109,13 @@ class AccountGate internal constructor(
 
     init {
         scope.launch {
-            startup()
+            try {
+                startup()
+            } catch (e: StartupFailedException) {
+                failure = e.failure
+                publish()
+                return@launch
+            }
             started = true
             publish()
         }
@@ -259,6 +272,7 @@ class AccountGate internal constructor(
     }
 
     private fun destination(): AccountDestination {
+        failure?.let { return AccountDestination.Failed(it) }
         if (!started) return AccountDestination.Starting
         return when (accountState) {
             is AccountState.SignedOut -> AccountDestination.SignIn

@@ -3,6 +3,20 @@
     "name": "Tortuga",
     "checkForUpdates": "Controleren op updates…",
     "launchFailed": "Tortuga kon niet worden gestart.",
+    "startupFailure": {
+      "failedTitle": "Tortuga kon niet worden gestart",
+      "failedBody": "Er ging iets mis bij het starten van Tortuga. Is de opslag van dit apparaat vol, maak dan wat ruimte vrij en probeer het opnieuw.",
+      "unreadableTitle": "Tortuga kan zijn gegevens niet lezen",
+      "unreadableBody": "De gegevens op dit apparaat zijn beschadigd of konden niet worden bijgewerkt voor deze versie van Tortuga.",
+      "newerTitle": "Tortuga moet worden bijgewerkt",
+      "newerBody": "Een nieuwere versie van Tortuga heeft de gegevens op dit apparaat opgeslagen. Werk Tortuga bij om ze te openen.",
+      "resetExplanation": "Herstellen zet de opgeslagen gegevens opzij en begint opnieuw. Wat is gesynchroniseerd komt terug; niet-gesynchroniseerde wijzigingen en de lijst met downloads gaan verloren.",
+      "reset": "Gegevens herstellen",
+      "resetConfirm": "Gegevens van Tortuga op dit apparaat herstellen?",
+      "resetFailed": "De gegevens konden niet worden hersteld. Probeer het opnieuw.",
+      "copyDetails": "Details kopiëren",
+      "cancel": "Annuleren"
+    },
     "startup": {
       "database": "Database openen…",
       "migration": "Database bijwerken…",

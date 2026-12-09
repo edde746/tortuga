@@ -3,6 +3,20 @@
     "name": "Tortuga",
     "checkForUpdates": "Zkontrolovat aktualizace…",
     "launchFailed": "Aplikaci Tortuga se nepodařilo spustit.",
+    "startupFailure": {
+      "failedTitle": "Aplikaci Tortuga se nepodařilo spustit",
+      "failedBody": "Při spouštění aplikace Tortuga se něco pokazilo. Pokud je úložiště tohoto zařízení plné, uvolněte trochu místa a zkuste to znovu.",
+      "unreadableTitle": "Tortuga nemůže přečíst svá data",
+      "unreadableBody": "Data uložená v tomto zařízení jsou poškozená, nebo je nešlo aktualizovat pro tuto verzi aplikace Tortuga.",
+      "newerTitle": "Tortuga potřebuje aktualizaci",
+      "newerBody": "Data v tomto zařízení uložila novější verze aplikace Tortuga. Chcete-li je otevřít, aktualizujte Tortugu.",
+      "resetExplanation": "Obnovení odloží uložená data stranou a začne znovu. Co je synchronizované, se vrátí; nesynchronizované změny a seznam stažených položek se ztratí.",
+      "reset": "Obnovit data",
+      "resetConfirm": "Obnovit data aplikace Tortuga v tomto zařízení?",
+      "resetFailed": "Data se nepodařilo obnovit. Zkuste to znovu.",
+      "copyDetails": "Kopírovat podrobnosti",
+      "cancel": "Zrušit"
+    },
     "startup": {
       "database": "Otevírání databáze…",
       "migration": "Aktualizace databáze…",

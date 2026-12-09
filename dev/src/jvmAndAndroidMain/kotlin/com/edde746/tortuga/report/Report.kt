@@ -138,12 +138,13 @@ class Report(private val listLimit: Int = Int.MAX_VALUE) {
         is Route.CollectionFolder -> "folder"
     }
 
-    /** `starting`, `signin`, `profiles`, `main`: the account shell's screen, the `screen` while no route is on top. */
+    /** `starting`, `signin`, `profiles`, `main`, `failed`: the account shell's screen, the `screen` while no route is on top. */
     fun name(screen: RootScreen): String = when (screen) {
         RootScreen.Starting -> "starting"
         RootScreen.SignIn -> "signin"
         RootScreen.Profiles -> "profiles"
         is RootScreen.Main -> "main"
+        is RootScreen.Failed -> "failed"
     }
 
     /**
@@ -1118,6 +1119,7 @@ private fun destinationName(destination: AccountDestination): String = when (des
     AccountDestination.SignIn -> "SIGN_IN"
     AccountDestination.Profiles -> "PROFILES"
     is AccountDestination.Main -> "MAIN"
+    is AccountDestination.Failed -> "FAILED"
 }
 
 /** [kind] by the name the report has always given it. */

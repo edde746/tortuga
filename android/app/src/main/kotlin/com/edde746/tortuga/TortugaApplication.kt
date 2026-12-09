@@ -29,7 +29,8 @@ import com.edde746.tortuga.ui.probe.StoreProbe
  * download worker needs its queue) or a debug build's [testLaunch]. Both outlive the activity, so a recreated or
  * relaunched activity shows the app as it was. The process hears the system's settings ([SystemInputs]) and the
  * default network ([network]) from its start, whatever starts it, and has one downloads host ([downloads]) for every
- * graph with downloads.
+ * graph with downloads. A product whose start failed goes ([closeProduct]); the next [product] builds it again. Main
+ * thread.
  */
 class TortugaApplication : Application() {
     internal val platform: AndroidPlatform by lazy { AndroidPlatform(this) }
@@ -49,14 +50,22 @@ class TortugaApplication : Application() {
         }
     }
 
-    // A debug launch may slow the product's start; the download worker's product starts as the product does.
-    private val productApp = lazy { ProductApp(this, platform, signIn, version, flavor, network, downloads, testLaunch?.slowStartMillis ?: 0) }
+    private var productApp: ProductApp? = null
 
-    internal val product: ProductApp by productApp
+    // A debug launch may slow the product's start; the download worker's product starts as the product does.
+    internal val product: ProductApp
+        get() = productApp ?: ProductApp(this, platform, signIn, version, flavor, network, downloads, testLaunch?.slowStartMillis ?: 0)
+            .also { productApp = it }
+
+    /** Ends the product, whose start failed: the next [product] builds it again, on the database as it is then. */
+    internal fun closeProduct() {
+        productApp?.close()
+        productApp = null
+    }
 
     /** The default network, for every shared core in the process (from [onCreate] on). */
     internal val network: ProcessNetwork by lazy {
-        ProcessNetwork(this) { listOfNotNull(productApp.takeIf { it.isInitialized() }?.value?.boot, testLaunch?.boot) }
+        ProcessNetwork(this) { listOfNotNull(productApp?.boot, testLaunch?.boot) }
     }
 
     /** Downloads' platform and worker host; the worker builds the product through it when the process has no graph. */

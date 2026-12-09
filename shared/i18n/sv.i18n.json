@@ -3,6 +3,20 @@
     "name": "Tortuga",
     "checkForUpdates": "Sök efter uppdateringar…",
     "launchFailed": "Tortuga kunde inte starta.",
+    "startupFailure": {
+      "failedTitle": "Tortuga kunde inte starta",
+      "failedBody": "Något gick fel när Tortuga startade. Om lagringsutrymmet på enheten är fullt frigör du lite utrymme och försöker igen.",
+      "unreadableTitle": "Tortuga kan inte läsa sina data",
+      "unreadableBody": "Datan som sparats på den här enheten är skadad eller kunde inte uppdateras för den här versionen av Tortuga.",
+      "newerTitle": "Tortuga behöver uppdateras",
+      "newerBody": "En nyare version av Tortuga har sparat datan på den här enheten. Uppdatera Tortuga för att öppna den.",
+      "resetExplanation": "Återställningen lägger den sparade datan åt sidan och börjar om. Det som har synkroniserats kommer tillbaka; ändringar som inte hunnit synkroniseras och listan över nedladdningar försvinner.",
+      "reset": "Återställ data",
+      "resetConfirm": "Återställa Tortugas data på den här enheten?",
+      "resetFailed": "Det gick inte att återställa datan. Försök igen.",
+      "copyDetails": "Kopiera detaljer",
+      "cancel": "Avbryt"
+    },
     "startup": {
       "database": "Öppnar databasen…",
       "migration": "Uppdaterar databasen…",

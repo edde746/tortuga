@@ -3,6 +3,20 @@
     "name": "Tortuga",
     "checkForUpdates": "Periksa Pembaruan…",
     "launchFailed": "Tortuga tidak dapat dimulai.",
+    "startupFailure": {
+      "failedTitle": "Tortuga tidak dapat dimulai",
+      "failedBody": "Terjadi masalah saat Tortuga dimulai. Jika penyimpanan perangkat ini penuh, kosongkan sebagian ruang, lalu coba lagi.",
+      "unreadableTitle": "Tortuga tidak dapat membaca datanya",
+      "unreadableBody": "Data yang tersimpan di perangkat ini rusak, atau tidak dapat diperbarui untuk versi Tortuga ini.",
+      "newerTitle": "Tortuga perlu diperbarui",
+      "newerBody": "Versi Tortuga yang lebih baru menyimpan data di perangkat ini. Perbarui Tortuga untuk membukanya.",
+      "resetExplanation": "Reset menyisihkan data yang tersimpan dan memulai dari awal. Yang sudah disinkronkan akan kembali; perubahan yang belum disinkronkan dan daftar unduhan akan hilang.",
+      "reset": "Reset data",
+      "resetConfirm": "Reset data Tortuga di perangkat ini?",
+      "resetFailed": "Tidak dapat mereset data. Coba lagi.",
+      "copyDetails": "Salin detail",
+      "cancel": "Batal"
+    },
     "startup": {
       "database": "Membuka database…",
       "migration": "Memperbarui database…",

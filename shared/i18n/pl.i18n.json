@@ -3,6 +3,20 @@
     "name": "Tortuga",
     "checkForUpdates": "Sprawdź aktualizacje…",
     "launchFailed": "Nie udało się uruchomić aplikacji Tortuga.",
+    "startupFailure": {
+      "failedTitle": "Nie udało się uruchomić aplikacji Tortuga",
+      "failedBody": "Podczas uruchamiania aplikacji Tortuga coś poszło nie tak. Jeśli na tym urządzeniu zabrakło miejsca, zwolnij trochę pamięci i spróbuj ponownie.",
+      "unreadableTitle": "Tortuga nie może odczytać swoich danych",
+      "unreadableBody": "Dane zapisane na tym urządzeniu są uszkodzone lub nie udało się ich zaktualizować do tej wersji aplikacji Tortuga.",
+      "newerTitle": "Tortuga wymaga aktualizacji",
+      "newerBody": "Dane na tym urządzeniu zapisała nowsza wersja aplikacji Tortuga. Zaktualizuj Tortugę, aby je otworzyć.",
+      "resetExplanation": "Resetowanie odkłada zapisane dane na bok i zaczyna od nowa. To, co zostało zsynchronizowane, wróci; niezsynchronizowane zmiany i lista pobranych zostaną utracone.",
+      "reset": "Zresetuj dane",
+      "resetConfirm": "Zresetować dane aplikacji Tortuga na tym urządzeniu?",
+      "resetFailed": "Nie udało się zresetować danych. Spróbuj ponownie.",
+      "copyDetails": "Kopiuj szczegóły",
+      "cancel": "Anuluj"
+    },
     "startup": {
       "database": "Otwieranie bazy danych…",
       "migration": "Aktualizowanie bazy danych…",

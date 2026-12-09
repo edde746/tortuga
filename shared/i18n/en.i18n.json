@@ -3,6 +3,20 @@
     "name": "Tortuga",
     "checkForUpdates": "Check for Updates…",
     "launchFailed": "Tortuga couldn't start.",
+    "startupFailure": {
+      "failedTitle": "Tortuga couldn’t start",
+      "failedBody": "Something went wrong while Tortuga was starting. If this device is out of storage, free up some space, then try again.",
+      "unreadableTitle": "Tortuga can’t read its data",
+      "unreadableBody": "The data saved on this device is damaged, or couldn’t be updated for this version of Tortuga.",
+      "newerTitle": "Tortuga needs an update",
+      "newerBody": "A newer version of Tortuga saved the data on this device. Update Tortuga to open it.",
+      "resetExplanation": "Resetting sets the saved data aside and starts over. What has synced comes back; changes that hadn’t synced and the list of downloads are lost.",
+      "reset": "Reset data",
+      "resetConfirm": "Reset Tortuga’s data on this device?",
+      "resetFailed": "Couldn’t reset the data. Try again.",
+      "copyDetails": "Copy details",
+      "cancel": "Cancel"
+    },
     "startup": {
       "database": "Opening the database…",
       "migration": "Updating the database…",

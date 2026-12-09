@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import com.edde746.tortuga.app.AppBootstrap
+import com.edde746.tortuga.data.DatabaseFactory
 import com.edde746.tortuga.ui.app.TortugaApp
 import com.edde746.tortuga.ui.app.TortugaRoot
 import com.edde746.tortuga.ui.probe.LocalLayoutProbe
@@ -36,7 +37,8 @@ import com.edde746.tortuga.ui.probe.LocalStoreProbe
  * watch-together invite or a `stremio:` link opens the app (or comes to the running one) and is followed there
  * ([openLink]). A player app a play hands off to reports back as an activity result
  * ([com.edde746.tortuga.players.AndroidPlayerApps]). The network and the system's settings reach the shared cores from
- * the process ([ProcessNetwork], [TortugaApplication]), not from here.
+ * the process ([ProcessNetwork], [TortugaApplication]), not from here. A start that couldn't open the database shows
+ * the startup failure screen, whose Retry and Reset data end the product and build it again ([restartProduct]).
  */
 class MainActivity : ComponentActivity() {
     private val tortuga: TortugaApplication get() = application as TortugaApplication
@@ -85,7 +87,12 @@ class MainActivity : ComponentActivity() {
                 ) {
                     val modifier = Modifier.safeDrawingPadding()
                     if (product != null) {
-                        TortugaRoot(product.root, tortuga.platform, modifier)
+                        TortugaRoot(
+                            product.root, tortuga.platform,
+                            onRetry = { restartProduct(resetData = false) },
+                            onReset = { restartProduct(resetData = true) },
+                            modifier = modifier,
+                        )
                     } else {
                         launch?.devApp?.let { TortugaApp(it, tortuga.platform, modifier) }
                     }
@@ -115,6 +122,16 @@ class MainActivity : ComponentActivity() {
         launch?.event("link")
         val product = product
         if (product != null) product.root.openUrl(url) else launch?.devApp?.openIncomingLink(url)
+    }
+
+    /**
+     * Ends the product, whose start failed, with [resetData] sets the database aside ([AppBootstrap.resetData]), and
+     * shows the activity again on a new product. A reset that fails throws, and the failure screen says so.
+     */
+    private fun restartProduct(resetData: Boolean) {
+        tortuga.closeProduct()
+        if (resetData) AppBootstrap.resetData(DatabaseFactory(this))
+        recreate()
     }
 
     override fun onStart() {

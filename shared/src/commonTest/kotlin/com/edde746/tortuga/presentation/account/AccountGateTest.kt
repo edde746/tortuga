@@ -2,6 +2,9 @@
 
 package com.edde746.tortuga.presentation.account
 
+import com.edde746.tortuga.app.StartupFailedException
+import com.edde746.tortuga.app.StartupFailure
+import com.edde746.tortuga.data.DataFault
 import com.edde746.tortuga.data.settings.DeviceSetting
 import com.edde746.tortuga.secrets.MemorySecretStore
 import com.edde746.tortuga.strings.T
@@ -114,6 +117,23 @@ class AccountGateTest {
             // Settings hands over what the deletion said (Apple's manual step, when it applies).
             app.gate.showAccountDeleted(T.account.deletion.appleManual)
             assertEquals(T.account.deletion.appleManual, app.gate.state.value.notice)
+        }
+    }
+
+    @Test
+    fun aStartThatCantOpenTheDatabaseShowsTheFailureWhateverTheAccountDoes() = runTest {
+        TestDevice("Phone", server, this, backgroundScope).use { phone ->
+            val failure = StartupFailure(DataFault.UNREADABLE, "DatabaseFaultException: The database can't be read", "details")
+            val gate = AccountGate(
+                phone.account, phone.engine.status, phone.data.profiles, phone.data.deviceSettings,
+                startup = { throw StartupFailedException(failure, IllegalStateException("file is not a database")) },
+                clock = phone.clock, parentScope = backgroundScope,
+            )
+            gate.awaitDestination(AccountDestination.Failed(failure))
+            phone.signUp(server)
+            runCurrent()
+            assertEquals(AccountDestination.Failed(failure), gate.state.value.destination)
+            gate.release()
         }
     }
 

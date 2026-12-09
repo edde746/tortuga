@@ -3,6 +3,20 @@
     "name": "Tortuga",
     "checkForUpdates": "Verificar atualizações…",
     "launchFailed": "Não foi possível iniciar o Tortuga.",
+    "startupFailure": {
+      "failedTitle": "Não foi possível iniciar o Tortuga",
+      "failedBody": "Algo deu errado ao iniciar o Tortuga. Se o armazenamento deste dispositivo estiver cheio, libere espaço e tente novamente.",
+      "unreadableTitle": "O Tortuga não consegue ler os próprios dados",
+      "unreadableBody": "Os dados salvos neste dispositivo estão danificados ou não puderam ser atualizados para esta versão do Tortuga.",
+      "newerTitle": "O Tortuga precisa ser atualizado",
+      "newerBody": "Uma versão mais recente do Tortuga salvou os dados neste dispositivo. Atualize o Tortuga para abri-los.",
+      "resetExplanation": "Redefinir deixa os dados salvos de lado e começa do zero. O que foi sincronizado volta; as alterações não sincronizadas e a lista de downloads são perdidas.",
+      "reset": "Redefinir dados",
+      "resetConfirm": "Redefinir os dados do Tortuga neste dispositivo?",
+      "resetFailed": "Não foi possível redefinir os dados. Tente novamente.",
+      "copyDetails": "Copiar detalhes",
+      "cancel": "Cancelar"
+    },
     "startup": {
       "database": "Abrindo o banco de dados…",
       "migration": "Atualizando o banco de dados…",

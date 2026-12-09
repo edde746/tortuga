@@ -3,6 +3,20 @@
     "name": "Tortuga",
     "checkForUpdates": "Caută actualizări…",
     "launchFailed": "Tortuga nu a putut porni.",
+    "startupFailure": {
+      "failedTitle": "Tortuga nu a putut porni",
+      "failedBody": "A apărut o problemă la pornirea Tortuga. Dacă spațiul de stocare al dispozitivului este plin, eliberează puțin spațiu și încearcă din nou.",
+      "unreadableTitle": "Tortuga nu își poate citi datele",
+      "unreadableBody": "Datele salvate pe acest dispozitiv sunt deteriorate sau nu au putut fi actualizate pentru această versiune Tortuga.",
+      "newerTitle": "Tortuga trebuie actualizat",
+      "newerBody": "O versiune mai nouă de Tortuga a salvat datele de pe acest dispozitiv. Actualizează Tortuga pentru a le deschide.",
+      "resetExplanation": "Resetarea pune deoparte datele salvate și o ia de la capăt. Ce s-a sincronizat revine; modificările nesincronizate și lista descărcărilor se pierd.",
+      "reset": "Resetează datele",
+      "resetConfirm": "Resetezi datele Tortuga de pe acest dispozitiv?",
+      "resetFailed": "Datele nu au putut fi resetate. Încearcă din nou.",
+      "copyDetails": "Copiază detaliile",
+      "cancel": "Anulează"
+    },
     "startup": {
       "database": "Se deschide baza de date…",
       "migration": "Se actualizează baza de date…",
