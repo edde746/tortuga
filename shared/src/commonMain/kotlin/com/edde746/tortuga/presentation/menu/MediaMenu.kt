@@ -428,7 +428,7 @@ private const val TV = "tv"
  * entry.
  */
 internal fun AppGraph.mediaActions(profileId: String) = MediaActions(
-    profileId, data.library, trackers?.marks(profileId), scope, { text -> menuNotices.update { it + (profileId to text) } },
+    profileId, data.library, trackers?.marks(profileId), scope, { text -> notice(profileId, text) },
     downloads, addonEvents(profileId), trackers?.coordinator(profileId), kidsGate(profileId),
     { request -> watchlistSheets.update { it + (profileId to request) } },
 ) { type, id ->

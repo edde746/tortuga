@@ -30,7 +30,7 @@ import kotlinx.coroutines.launch
  * Values are stored per profile and synced; every change is written at once and the screen follows the stored values,
  * including changes synced from another device. A step or a list edit applies to the stored value, so quick edits add
  * up. The state lists the rows in their groups in the pane's order, headed by this device's Player where
- * [playerChoice] (its own store's).
+ * [playerChoice] (its own store's). [notice] says when a change can't be stored.
  *
  * Call everything on the main thread; [release] ends it.
  */
@@ -40,6 +40,8 @@ class PlaybackSettingsStore internal constructor(
     private val inputProfile: InputProfile,
     private val playerChoice: Boolean,
     parentScope: CoroutineScope,
+    /** The app's notice: a change wasn't saved. */
+    private val notice: (String) -> Unit,
 ) {
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
 
@@ -177,12 +179,12 @@ class PlaybackSettingsStore internal constructor(
     }
 
     private fun <T> write(setting: ProfileSetting<T>, value: T) {
-        scope.launch { settings.set(profileId, setting, value) }
+        scope.save(notice) { settings.set(profileId, setting, value) }
     }
 
     /** Stores what [change] makes of the stored value: edits sent before the screen caught up start from the last. */
     private fun <T> edit(setting: ProfileSetting<T>, change: (T) -> T) {
-        scope.launch { settings.update(profileId, setting, change) }
+        scope.save(notice) { settings.update(profileId, setting, change) }
     }
 
     private fun current(): ProfileSettings = stored ?: ProfileSettings.DEFAULT

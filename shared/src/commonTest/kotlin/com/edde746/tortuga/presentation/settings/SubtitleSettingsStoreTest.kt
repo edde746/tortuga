@@ -28,7 +28,7 @@ class SubtitleSettingsStoreTest {
             inMemoryDatabase(), { 1_790_000_000_000L },
             StandardTestDispatcher(scope.testScheduler), HybridClock.DEFAULT_MAX_DRIFT_MILLIS,
         )
-        val store = SubtitleSettingsStore(data.deviceSettings, scope.backgroundScope)
+        val store = SubtitleSettingsStore(data.deviceSettings, scope.backgroundScope) { error("not saved: $it") }
         val state get() = store.state.value
 
         suspend fun stored() = data.deviceSettings.settings().subtitles

@@ -640,6 +640,7 @@
     "listSeparator": ", ",
     "cancel": "Batal",
     "close": "Tutup",
+    "saveFailed": "Tidak dapat menyimpan perubahan. Coba lagi.",
     "increaseNamed": "Tambah ${name}",
     "decreaseNamed": "Kurangi ${name}",
     "value": {

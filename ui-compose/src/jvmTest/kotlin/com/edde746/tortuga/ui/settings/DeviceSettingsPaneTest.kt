@@ -58,7 +58,7 @@ class DeviceSettingsPaneTest {
             val settings = app.graph.data.deviceSettings
             runBlocking { settings.set(DeviceSetting.AudioNormalization, true) }
             val features = DeviceFeatures(hardwareDecoding = true, hdr = false, matchFrameRate = false, audioPassthrough = true)
-            val store = app.graph.deviceSettingsStore(features, FormFactor.DESKTOP)
+            val store = app.graph.deviceSettingsStore("p", features, FormFactor.DESKTOP)
             setContent { TortugaTheme { AdaptiveLayout(FormFactor.DESKTOP) { DeviceSettingsRoute(store) } } }
 
             waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText(NOTE)).fetchSemanticsNodes().isNotEmpty() }

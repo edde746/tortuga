@@ -640,6 +640,7 @@
     "listSeparator": "、",
     "cancel": "キャンセル",
     "close": "閉じる",
+    "saveFailed": "変更を保存できませんでした。もう一度お試しください。",
     "increaseNamed": "${name}を増やす",
     "decreaseNamed": "${name}を減らす",
     "value": {

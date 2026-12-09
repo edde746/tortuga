@@ -47,7 +47,8 @@ import kotlin.coroutines.cancellation.CancellationException
  * dropped, a tracker the profile disconnected, a collection deleted), but keeps those of an installed addon that is
  * turned off, for when it comes back on, and of a connected tracker whose lists this device doesn't read (no provider
  * for it in this build, or unreadable now): another device may show them. Reset to default clears the layout. When the
- * installed addons can't be read, the page says so ([HomeSettingsBody.Empty]).
+ * installed addons can't be read, the page says so ([HomeSettingsBody.Empty]). A change that can't be stored goes back,
+ * and the page says so ([HomeSettingsUiState.notice]).
  *
  * The profile's [collections] are rows too ("Collection · 4 folders"), edited in the collection editor
  * ([editCollection], [newCollection]: [collectionEditor]) and deleted after a question ([askDelete]); [openImport] opens
@@ -203,7 +204,7 @@ class HomeSettingsStore internal constructor(
         layout = HomeLayout()
         publish()
         writing++
-        scope.launch {
+        scope.save(::showNotice, ::showStoredLayout) {
             try {
                 settings.reset(profileId, ProfileSetting.HomeRows)
             } finally {
@@ -247,7 +248,7 @@ class HomeSettingsStore internal constructor(
         val collection = deleting ?: return
         deleting = null
         publish()
-        scope.launch { collections.delete(profileId, collection.id) }
+        scope.save(::showNotice) { collections.delete(profileId, collection.id) }
     }
 
     fun dismissDelete() {
@@ -272,6 +273,17 @@ class HomeSettingsStore internal constructor(
     /** The platform couldn't save [export]'s file: the page says so ([HomeSettingsUiState.notice]). */
     fun exportFailed() {
         notice = T.settings.data.saveFailed
+        publish()
+    }
+
+    private fun showNotice(text: String) {
+        notice = text
+        publish()
+    }
+
+    /** The stored layout again, in place of a change shown ahead of it that wasn't saved. */
+    private suspend fun showStoredLayout() {
+        layout = settings.settings(profileId).homeRows
         publish()
     }
 
@@ -318,7 +330,7 @@ class HomeSettingsStore internal constructor(
         layout = next
         publish()
         writing++
-        scope.launch {
+        scope.save(::showNotice, ::showStoredLayout) {
             try {
                 settings.set(profileId, ProfileSetting.HomeRows, next)
             } finally {

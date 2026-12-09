@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
  * Values are never synced; every change is written at once and the screen follows the stored values. Rows this device
  * can't use ([features]) are left out. Passthrough shows its default for a [formFactor] device until it is switched,
  * and while loudness normalization is on (the player's choice, which needs decoded audio) its row says it is off in
- * place of its hint; the switch still keeps the choice for later.
+ * place of its hint; the switch still keeps the choice for later. [notice] says when a change can't be stored.
  *
  * Call everything on the main thread; [release] ends it.
  */
@@ -30,6 +30,8 @@ class DeviceSettingsStore internal constructor(
     private val features: DeviceFeatures,
     private val formFactor: FormFactor,
     parentScope: CoroutineScope,
+    /** The app's notice: a change wasn't saved. */
+    private val notice: (String) -> Unit,
 ) {
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
 
@@ -80,11 +82,11 @@ class DeviceSettingsStore internal constructor(
     }
 
     private fun <T> write(setting: DeviceSetting<T>, value: T) {
-        scope.launch { settings.set(setting, value) }
+        scope.save(notice) { settings.set(setting, value) }
     }
 
     private fun storeCacheSize(megabytes: Int?) {
-        scope.launch {
+        scope.save(notice) {
             if (megabytes == null) {
                 settings.reset(DeviceSetting.CacheSizeMegabytes)
             } else {

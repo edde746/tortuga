@@ -32,7 +32,7 @@ class PlaybackSettingsStoreTest {
             inMemoryDatabase(), { 1_790_000_000_000L },
             StandardTestDispatcher(scope.testScheduler), HybridClock.DEFAULT_MAX_DRIFT_MILLIS,
         )
-        val store = PlaybackSettingsStore("p", data.settings, profile, playerChoice, scope.backgroundScope)
+        val store = PlaybackSettingsStore("p", data.settings, profile, playerChoice, scope.backgroundScope) { error("not saved: $it") }
         val state get() = store.state.value
     }
 

@@ -670,6 +670,7 @@
     "listSeparator": ", ",
     "cancel": "Anuluj",
     "close": "Zamknij",
+    "saveFailed": "Nie udało się zapisać zmiany. Spróbuj ponownie.",
     "increaseNamed": "Zwiększ ${name}",
     "decreaseNamed": "Zmniejsz ${name}",
     "value": {

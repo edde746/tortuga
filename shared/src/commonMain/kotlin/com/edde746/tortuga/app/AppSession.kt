@@ -151,8 +151,8 @@ sealed interface AppOverlay {
  * @param keepSyncedNotice what the profile's Keep synced rules queued on their own ("Keep synced added 2 episodes of
  *   Breaking Bad"): one line over the screens but the player, then [AppSession.dismissKeepSyncedNotice]; null otherwise.
  * @param menuNotice what came of a card menu's entry that couldn't be carried out, on whichever screen it was picked
- *   ("Couldn't mark Breaking Bad: …"): one line over the screens but the player, then [AppSession.dismissMenuNotice];
- *   null otherwise.
+ *   ("Couldn't mark Breaking Bad: …"), or that a settings change couldn't be stored: one line over the screens but the
+ *   player, then [AppSession.dismissMenuNotice]; null otherwise.
  * @param watchlist the Watchlist sheet of the title a card's menu or Detail opened it on: its place on each of the
  *   profile's tracker lists, toggled with [AppSession.toggleWatchlist], over the screens but the player until
  *   [AppSession.dismissWatchlist]; null otherwise.

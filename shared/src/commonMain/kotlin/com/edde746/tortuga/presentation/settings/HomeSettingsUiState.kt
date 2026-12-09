@@ -12,8 +12,8 @@ package com.edde746.tortuga.presentation.settings
  * @param deleteDialog a collection's Delete asks first ([HomeSettingsStore.askDelete]); null while nothing is asked.
  * @param page the page open over Settings → Home: the import's ([HomeSettingsStore.collectionImport]) or the
  *   editor's ([HomeSettingsStore.collectionEditor]); null for none ([HomeSettingsStore.closePage]).
- * @param notice that the export couldn't be saved ([HomeSettingsStore.exportFailed]) until
- *   [HomeSettingsStore.dismissNotice]; null otherwise.
+ * @param notice that the export couldn't be saved ([HomeSettingsStore.exportFailed]), or a change of the layout or a
+ *   collection's delete couldn't be stored, until [HomeSettingsStore.dismissNotice]; null otherwise.
  */
 data class HomeSettingsUiState(
     val note: String,

@@ -76,6 +76,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
 import kotlin.time.Duration
@@ -167,10 +168,16 @@ class AppGraph internal constructor(
     internal val episodeFeeds = mutableMapOf<Pair<String, String>, EpisodeFeed>()
 
     /**
-     * What came of each profile's last card-menu entry that couldn't be carried out ("Couldn't mark Breaking Bad: …"),
-     * by profile id, until its session has shown it ([AppSessionState.menuNotice]).
+     * Each profile's last notice, by profile id, until its session has shown it ([AppSessionState.menuNotice]): what
+     * came of a card-menu entry that couldn't be carried out ("Couldn't mark Breaking Bad: …"), or a settings change
+     * that couldn't be stored ([notice]).
      */
     internal val menuNotices = MutableStateFlow<Map<String, String>>(emptyMap())
+
+    /** Shows [text] over [profileId]'s screens ([menuNotices]). */
+    internal fun notice(profileId: String, text: String) {
+        menuNotices.update { it + (profileId to text) }
+    }
 
     /**
      * The title each profile's Watchlist sheet is open on, by profile id, until its session closes it

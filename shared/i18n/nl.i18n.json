@@ -650,6 +650,7 @@
     "listSeparator": ", ",
     "cancel": "Annuleren",
     "close": "Sluiten",
+    "saveFailed": "Kan de wijziging niet opslaan. Probeer het opnieuw.",
     "increaseNamed": "${name} verhogen",
     "decreaseNamed": "${name} verlagen",
     "value": {

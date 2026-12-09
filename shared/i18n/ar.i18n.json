@@ -690,6 +690,7 @@
     "listSeparator": "، ",
     "cancel": "إلغاء",
     "close": "إغلاق",
+    "saveFailed": "تعذّر حفظ التغيير. حاول مجددًا.",
     "increaseNamed": "زيادة ${name}",
     "decreaseNamed": "تقليل ${name}",
     "value": {

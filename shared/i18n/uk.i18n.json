@@ -670,6 +670,7 @@
     "listSeparator": ", ",
     "cancel": "Скасувати",
     "close": "Закрити",
+    "saveFailed": "Не вдалося зберегти зміну. Спробуйте ще раз.",
     "increaseNamed": "Збільшити ${name}",
     "decreaseNamed": "Зменшити ${name}",
     "value": {

@@ -650,6 +650,7 @@
     "listSeparator": ", ",
     "cancel": "Avbryt",
     "close": "Stäng",
+    "saveFailed": "Kunde inte spara ändringen. Försök igen.",
     "increaseNamed": "Öka ${name}",
     "decreaseNamed": "Minska ${name}",
     "value": {

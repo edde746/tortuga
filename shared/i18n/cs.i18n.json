@@ -660,6 +660,7 @@
     "listSeparator": ", ",
     "cancel": "Zrušit",
     "close": "Zavřít",
+    "saveFailed": "Změnu se nepodařilo uložit. Zkuste to znovu.",
     "increaseNamed": "Zvýšit ${name}",
     "decreaseNamed": "Snížit ${name}",
     "value": {

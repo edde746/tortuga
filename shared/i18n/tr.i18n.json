@@ -650,6 +650,7 @@
     "listSeparator": ", ",
     "cancel": "İptal",
     "close": "Kapat",
+    "saveFailed": "Değişiklik kaydedilemedi. Tekrar deneyin.",
     "increaseNamed": "Artır: ${name}",
     "decreaseNamed": "Azalt: ${name}",
     "value": {

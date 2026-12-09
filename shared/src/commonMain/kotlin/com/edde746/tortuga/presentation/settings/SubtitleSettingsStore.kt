@@ -22,13 +22,15 @@ import kotlin.math.roundToLong
  * the text, the height above the bottom, and whether styled subtitles take the style too ([SubtitleAppearance]).
  * Values are never synced; every change is written at once, and the screen and a playing video ([SubtitleStyle])
  * follow the stored values. A step applies to the stored value, so quick steps add up. The preview draws a sample
- * line with the values the player gets.
+ * line with the values the player gets. [notice] says when a change can't be stored.
  *
  * Call everything on the main thread; [release] ends it.
  */
 class SubtitleSettingsStore internal constructor(
     private val settings: DeviceSettingsRepository,
     parentScope: CoroutineScope,
+    /** The app's notice: a change wasn't saved. */
+    private val notice: (String) -> Unit,
 ) {
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
 
@@ -48,7 +50,7 @@ class SubtitleSettingsStore internal constructor(
 
     /** One step up or down ([SettingStepperRow]: a stepper, D-pad left and right); nothing past the row's bounds. */
     fun stepNumber(field: SubtitleNumber, up: Boolean) {
-        scope.launch { settings.update(field.setting) { field.spec.stepped(it, up) } }
+        scope.save(notice) { settings.update(field.setting) { field.spec.stepped(it, up) } }
     }
 
     /**
@@ -81,7 +83,7 @@ class SubtitleSettingsStore internal constructor(
     private fun color(id: String): SubtitleColor? = SubtitleColor.entries.firstOrNull { it.name == id }
 
     private fun <T> write(setting: DeviceSetting<T>, value: T) {
-        scope.launch { settings.set(setting, value) }
+        scope.save(notice) { settings.set(setting, value) }
     }
 
     private fun current(): SubtitleAppearance = stored ?: SubtitleAppearance.DEFAULT

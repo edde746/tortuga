@@ -27,7 +27,7 @@ import kotlinx.coroutines.launch
  * (the profile's subtitle languages until some are chosen here), the storage used and free, and Delete all, which
  * deletes every download on this device, every profile's. Values are this device's ([DeviceSetting]), never synced;
  * every change is written at once and the screen follows what is stored. A step or a list edit applies to the stored
- * value, so quick edits add up.
+ * value, so quick edits add up. [notice] says when a change can't be stored.
  *
  * Call everything on the main thread; [release] ends it.
  */
@@ -37,6 +37,8 @@ class DownloadSettingsStore internal constructor(
     /** The profile's settings: its subtitle languages, the default of the ones saved. */
     private val profileSettings: Flow<ProfileSettings>,
     parentScope: CoroutineScope,
+    /** The app's notice: a change wasn't saved. */
+    private val notice: (String) -> Unit,
 ) {
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
 
@@ -114,7 +116,7 @@ class DownloadSettingsStore internal constructor(
 
     /** One step up or down of downloads at once, within 1 to 3. */
     fun stepAtOnce(up: Boolean) {
-        scope.launch { deviceSettings.update(DeviceSetting.DownloadsAtOnce) { AT_ONCE_SPEC.stepped(it, up) } }
+        scope.save(notice) { deviceSettings.update(DeviceSetting.DownloadsAtOnce) { AT_ONCE_SPEC.stepped(it, up) } }
     }
 
     // ---- Subtitle languages ----------------------------------------------------------------------------------------
@@ -154,7 +156,7 @@ class DownloadSettingsStore internal constructor(
 
     /** Saves the profile's subtitle languages again, as they are and as they change. */
     fun useProfileLanguages() {
-        scope.launch { deviceSettings.reset(DeviceSetting.DownloadSubtitleLanguages) }
+        scope.save(notice) { deviceSettings.reset(DeviceSetting.DownloadSubtitleLanguages) }
     }
 
     // ---- Storage ---------------------------------------------------------------------------------------------------
@@ -190,7 +192,7 @@ class DownloadSettingsStore internal constructor(
     /** Stores what [change] makes of the languages saved: this device's list, else the profile's ([savedLanguages]). */
     private fun editLanguages(change: (List<String>) -> List<String>) {
         val profileLanguages = profile?.savedSubtitleLanguages.orEmpty()
-        scope.launch {
+        scope.save(notice) {
             deviceSettings.update(DeviceSetting.DownloadSubtitleLanguages) { stored ->
                 val current = stored ?: profileLanguages
                 change(current).takeUnless { it == current } ?: stored
@@ -202,7 +204,7 @@ class DownloadSettingsStore internal constructor(
     private fun savedLanguages(): List<String> = current().downloadSubtitleLanguages ?: profile?.savedSubtitleLanguages.orEmpty()
 
     private fun <T> write(setting: DeviceSetting<T>, value: T) {
-        scope.launch { deviceSettings.set(setting, value) }
+        scope.save(notice) { deviceSettings.set(setting, value) }
     }
 
     private fun current(): DeviceSettings = stored ?: DeviceSettings.DEFAULT

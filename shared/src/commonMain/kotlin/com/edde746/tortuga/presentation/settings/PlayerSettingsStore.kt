@@ -30,7 +30,8 @@ import kotlinx.coroutines.launch
  *   still shows by name ("VLC (not found)"), and plays fail with Play in Tortuga on offer until another is chosen.
  * - Custom players take what this platform's do ([CustomPlayerKind]); the form refuses one without a name, without a
  *   program, template or package, without `{url}` in a program's arguments or `{url}`/`{url_raw}` in a URL template,
- *   or whose package isn't a package name. Deleting the chosen one makes Tortuga the player again.
+ *   or whose package isn't a package name. Deleting the chosen one makes Tortuga the player again. [notice] says when a
+ *   change can't be stored.
  *
  * Call everything on the main thread; [release] ends it.
  */
@@ -38,6 +39,8 @@ class PlayerSettingsStore internal constructor(
     private val catalog: PlayerAppCatalog,
     private val deviceSettings: DeviceSettingsRepository,
     parentScope: CoroutineScope,
+    /** The app's notice: a change wasn't saved. */
+    private val notice: (String) -> Unit,
 ) {
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
 
@@ -72,7 +75,7 @@ class PlayerSettingsStore internal constructor(
     /** Plays everything on this device in the player [id] ([PlayerChoiceRow.id]) from now on. */
     fun select(id: String) {
         val name = if (id == PlayerApp.TORTUGA_ID) null else catalog.find(id)?.name ?: return
-        scope.launch {
+        scope.save(notice) {
             deviceSettings.set(DeviceSetting.Player, id)
             deviceSettings.set(DeviceSetting.PlayerName, name)
         }
@@ -108,7 +111,7 @@ class PlayerSettingsStore internal constructor(
         formOpen = false
         formError = null
         publish()
-        scope.launch {
+        scope.save(notice) {
             deviceSettings.update(DeviceSetting.CustomPlayers) { stored ->
                 val id = generateSequence(1) { it + 1 }.map(Int::toString).first { candidate -> stored.none { it.id == candidate } }
                 stored + player.copy(id = id)
@@ -120,7 +123,7 @@ class PlayerSettingsStore internal constructor(
     fun deleteCustom(id: String) {
         if (!id.startsWith(PlayerApp.CUSTOM_PREFIX)) return
         val customId = id.removePrefix(PlayerApp.CUSTOM_PREFIX)
-        scope.launch {
+        scope.save(notice) {
             deviceSettings.update(DeviceSetting.CustomPlayers) { stored -> stored.filterNot { it.id == customId } }
             if (deviceSettings.value(DeviceSetting.Player) == id) {
                 deviceSettings.reset(DeviceSetting.Player)

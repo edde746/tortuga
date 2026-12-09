@@ -32,7 +32,7 @@ class AppearanceSettingsStoreTest {
             StandardTestDispatcher(scope.testScheduler), HybridClock.DEFAULT_MAX_DRIFT_MILLIS,
         )
         val host = Host()
-        val store = AppearanceSettingsStore("p", kids, data.settings, host, scope.backgroundScope)
+        val store = AppearanceSettingsStore("p", kids, data.settings, host, scope.backgroundScope) { error("not saved: $it") }
         val state get() = store.state.value
     }
 
@@ -56,7 +56,7 @@ class AppearanceSettingsStoreTest {
         assertEquals(listOf<String?>("de"), kids.host.languages, "a kids profile picks its language, as it did in Playback")
         assertEquals("de", kids.data.settings.settings("p").interfaceLanguage)
 
-        val playback = PlaybackSettingsStore("p", adult.data.settings, InputProfile.DESKTOP, playerChoice = false, backgroundScope)
+        val playback = PlaybackSettingsStore("p", adult.data.settings, InputProfile.DESKTOP, playerChoice = false, backgroundScope) { error("not saved: $it") }
         runCurrent()
         val choices = playback.state.value.sections.flatMap { it.rows }.filterIsInstance<PlaybackSettingRow.Choice>().map { it.row.id }
         assertFalse("interfaceLanguage" in choices, "$choices")

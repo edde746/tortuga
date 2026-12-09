@@ -640,6 +640,7 @@
     "listSeparator": ", ",
     "cancel": "Hủy",
     "close": "Đóng",
+    "saveFailed": "Không thể lưu thay đổi. Hãy thử lại.",
     "increaseNamed": "Tăng ${name}",
     "decreaseNamed": "Giảm ${name}",
     "value": {

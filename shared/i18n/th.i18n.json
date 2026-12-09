@@ -640,6 +640,7 @@
     "listSeparator": ", ",
     "cancel": "ยกเลิก",
     "close": "ปิด",
+    "saveFailed": "บันทึกการเปลี่ยนแปลงไม่ได้ โปรดลองอีกครั้ง",
     "increaseNamed": "เพิ่ม ${name}",
     "decreaseNamed": "ลด ${name}",
     "value": {

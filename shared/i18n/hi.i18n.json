@@ -650,6 +650,7 @@
     "listSeparator": ", ",
     "cancel": "रद्द करें",
     "close": "बंद करें",
+    "saveFailed": "बदलाव सेव नहीं हो सका। फिर से कोशिश करें।",
     "increaseNamed": "${name} बढ़ाएँ",
     "decreaseNamed": "${name} घटाएँ",
     "value": {

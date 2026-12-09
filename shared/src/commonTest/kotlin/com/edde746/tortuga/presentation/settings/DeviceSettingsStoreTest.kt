@@ -28,7 +28,7 @@ class DeviceSettingsStoreTest {
             inMemoryDatabase(), { 1_790_000_000_000L },
             StandardTestDispatcher(scope.testScheduler), HybridClock.DEFAULT_MAX_DRIFT_MILLIS,
         )
-        val store = DeviceSettingsStore(data.deviceSettings, features, FormFactor.HANDHELD, scope.backgroundScope)
+        val store = DeviceSettingsStore(data.deviceSettings, features, FormFactor.HANDHELD, scope.backgroundScope) { error("not saved: $it") }
         val state get() = store.state.value
     }
 

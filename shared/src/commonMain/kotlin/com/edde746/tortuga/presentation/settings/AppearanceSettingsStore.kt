@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
  * posters" ([ProfileSetting.HidePosterCaptions]) and the poster URL template ([ProfileSetting.PosterTemplate]), in
  * that order, stored per profile at once and synced, the page following the stored values, including changes synced
  * from another device. The switches take changes once the stored values are read. A [kids] profile ignores the
- * template, so its page has every row but that one.
+ * template, so its page has every row but that one. A change that can't be stored goes back, and [notice] says so.
  *
  * Call everything on the main thread; [release] ends it.
  */
@@ -31,6 +31,8 @@ class AppearanceSettingsStore internal constructor(
     private val settings: SettingsRepository,
     private val host: AppearanceSettingsHost,
     parentScope: CoroutineScope,
+    /** The app's notice: a change wasn't saved. */
+    private val notice: (String) -> Unit,
 ) {
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
 
@@ -77,14 +79,14 @@ class AppearanceSettingsStore internal constructor(
         }
         stored = shown ?: return
         publish()
-        scope.launch { settings.set(profileId, setting, checked) }
+        scope.save(notice, ::showStored) { settings.set(profileId, setting, checked) }
     }
 
     /** Stores [template] as the poster URL template (trimmed; empty uses the addons' posters again). */
     fun setPosterTemplate(template: String) {
         posterTemplate = template.trim()
         publish()
-        scope.launch { settings.set(profileId, ProfileSetting.PosterTemplate, posterTemplate) }
+        scope.save(notice, ::showStored) { settings.set(profileId, ProfileSetting.PosterTemplate, posterTemplate) }
     }
 
     /** The editor's line under [template] while it's typed: why it would be ignored, or null when it's fine (or empty). */
@@ -99,11 +101,19 @@ class AppearanceSettingsStore internal constructor(
     private fun setInterfaceLanguage(optionId: String) {
         val tag = optionId.takeUnless { it == SYSTEM_LANGUAGE }
         if (tag != null && tag !in LanguageChoices.interfaceLanguages().map { it.first }) return
-        scope.launch {
+        scope.save(notice) {
             settings.set(profileId, ProfileSetting.InterfaceLanguage, tag)
             host.interfaceLanguageChanged(tag)
             publish()
         }
+    }
+
+    /** The stored values again, in place of a change shown ahead of them that wasn't saved. */
+    private suspend fun showStored() {
+        val read = settings.settings(profileId)
+        stored = read
+        posterTemplate = read.posterTemplate
+        publish()
     }
 
     private fun publish() {

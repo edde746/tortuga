@@ -56,24 +56,29 @@ fun AppGraph.settingsStore(
 /**
  * The playback settings of [profileId] (per profile, synced); [inputProfile] is the platform's, which
  * decides whether the video's click row shows, and [playerChoice] says the pane heads with this device's Player
- * ([playerSettingsStore]).
+ * ([playerSettingsStore]). A change that can't be stored is the profile's notice ([AppGraph.notice]), as in each
+ * settings store below.
  */
 fun AppGraph.playbackSettingsStore(
     profileId: String,
     inputProfile: InputProfile,
     playerChoice: Boolean,
-): PlaybackSettingsStore = PlaybackSettingsStore(profileId, data.settings, inputProfile, playerChoice, scope)
+): PlaybackSettingsStore = PlaybackSettingsStore(profileId, data.settings, inputProfile, playerChoice, scope) { notice(profileId, it) }
 
-/** This device's player (Settings → Playback → Player) among [catalog]'s player apps. */
-internal fun AppGraph.playerSettingsStore(catalog: PlayerAppCatalog): PlayerSettingsStore =
-    PlayerSettingsStore(catalog, data.deviceSettings, scope)
+/** This device's player (Settings → Playback → Player) among [catalog]'s player apps, set in [profileId]'s session. */
+internal fun AppGraph.playerSettingsStore(profileId: String, catalog: PlayerAppCatalog): PlayerSettingsStore =
+    PlayerSettingsStore(catalog, data.deviceSettings, scope) { notice(profileId, it) }
 
-/** This device's settings; [features] says which apply here, [formFactor] what passthrough defaults to. */
-fun AppGraph.deviceSettingsStore(features: DeviceFeatures, formFactor: FormFactor): DeviceSettingsStore =
-    DeviceSettingsStore(data.deviceSettings, features, formFactor, scope)
+/**
+ * This device's settings, set in [profileId]'s session; [features] says which apply here, [formFactor] what
+ * passthrough defaults to.
+ */
+fun AppGraph.deviceSettingsStore(profileId: String, features: DeviceFeatures, formFactor: FormFactor): DeviceSettingsStore =
+    DeviceSettingsStore(data.deviceSettings, features, formFactor, scope) { notice(profileId, it) }
 
-/** This device's subtitle style. */
-fun AppGraph.subtitleSettingsStore(): SubtitleSettingsStore = SubtitleSettingsStore(data.deviceSettings, scope)
+/** This device's subtitle style, set in [profileId]'s session. */
+fun AppGraph.subtitleSettingsStore(profileId: String): SubtitleSettingsStore =
+    SubtitleSettingsStore(data.deviceSettings, scope) { notice(profileId, it) }
 
 /**
  * This device's download settings, with [profileId]'s subtitle languages as the default of the ones saved; null where
@@ -81,7 +86,7 @@ fun AppGraph.subtitleSettingsStore(): SubtitleSettingsStore = SubtitleSettingsSt
  */
 fun AppGraph.downloadSettingsStore(profileId: String): DownloadSettingsStore? {
     val manager = downloads ?: return null
-    return DownloadSettingsStore(manager, data.deviceSettings, data.settings.observe(profileId), scope)
+    return DownloadSettingsStore(manager, data.deviceSettings, data.settings.observe(profileId), scope) { notice(profileId, it) }
 }
 
 /**
@@ -106,7 +111,7 @@ fun AppGraph.trackersSettingsStore(profileId: String, host: TrackersSettingsHost
  * takes a change of the interface language.
  */
 fun AppGraph.appearanceSettingsStore(profileId: String, kids: Boolean, host: AppearanceSettingsHost): AppearanceSettingsStore =
-    AppearanceSettingsStore(profileId, kids, data.settings, host, scope)
+    AppearanceSettingsStore(profileId, kids, data.settings, host, scope) { notice(profileId, it) }
 
 /**
  * Home's rows of [profileId] (per profile, synced): its collections, the installed addons' catalogs and this device's
