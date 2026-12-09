@@ -4,6 +4,7 @@ import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.log.Redactor
 import com.edde746.tortuga.playback.DynamicRange
 import com.edde746.tortuga.playback.EngineError
+import com.edde746.tortuga.playback.EngineErrorKind
 import com.edde746.tortuga.playback.EngineState
 import com.edde746.tortuga.playback.PlaybackStats
 import kotlin.concurrent.atomics.AtomicLong
@@ -157,14 +158,16 @@ class MpvLifecycle {
     }
 
     /**
-     * One of mpv's log lines, as mpv wrote it (URLs and all); [error] for an error or fatal one. FFmpeg's HTTP status in
-     * it ("HTTP error 404 Not Found") and the last error line, redacted ([Redactor]), name the current file's failure:
-     * mpv logs them before the end-file they explain, and hands its client queued events first, so a status that comes
-     * after the file's error goes to that error. The status is the stream's ([EngineState.httpErrorStatus]) unless mpv
-     * then fails to open an external file (a subtitle's `sub-add`: "Can not open external file <url>."), whose open
-     * logged it.
+     * One of mpv's log lines, as mpv wrote it (URLs and all); [error] for an error or fatal one, [prefix] mpv's module
+     * prefix (`cplayer`, `af`, `ffmpeg`…). FFmpeg's HTTP status in it ("HTTP error 404 Not Found") and the last error
+     * line, redacted ([Redactor]), name the current file's failure: mpv logs them before the end-file they explain, and
+     * hands its client queued events first, so a status that comes after the file's error goes to that error. The
+     * status is the stream's ([EngineState.httpErrorStatus]) unless mpv then fails to open an external file (a
+     * subtitle's `sub-add`: "Can not open external file <url>."), whose open logged it. Before the file's first frame, a
+     * line mpv gives a stream up on ([MpvState.streamGivenUp]) fails the file: mpv plays on with the other stream and
+     * never ends it.
      */
-    fun logLine(text: String, error: Boolean) {
+    fun logLine(text: String, error: Boolean, prefix: String) {
         MpvState.httpStatus(text)?.let { status ->
             earlierHttpStatus = httpStatus
             httpStatus = status
@@ -177,6 +180,11 @@ class MpvLifecycle {
             set(state.copy(httpErrorStatus = httpStatus))
         }
         if (error && text.isNotBlank()) errorLine = Redactor.redact(text)
+        if (open && !startFilePending && !frameShown && state.error == null && MpvState.streamGivenUp(error, prefix, text)) {
+            val failure = EngineError(Redactor.redact(text.trim()), httpStatus, EngineErrorKind.DECODE)
+            Log.w(TAG) { "the open failed on mpv's log: $failure" }
+            set(state.copy(error = failure))
+        }
     }
 
     /** mpv reports [name], one of [DOUBLES], as [value]; a value that isn't finite is none ([unavailable]). */

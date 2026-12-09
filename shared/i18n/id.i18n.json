@@ -221,6 +221,7 @@
       "cantOpen": "Stream tidak dapat dibuka.",
       "unsupportedFormat": "Stream ini dalam format yang tidak dapat dibaca pemutar.",
       "cantDecode": "Pemutar tidak dapat memutar video atau audio stream ini.",
+      "audioOutput": "Keluaran audio perangkat tidak dapat dibuka.",
       "engineFailed": "Pemutar berhenti karena terjadi kesalahan.",
       "cutShort": "Stream berhenti sebelum video selesai.",
       "retry": "Coba lagi",

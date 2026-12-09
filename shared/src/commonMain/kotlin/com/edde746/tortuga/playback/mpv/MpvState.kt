@@ -433,12 +433,41 @@ object MpvState {
     fun httpStatus(logLine: String): Int? = HTTP_ERROR.find(logLine)?.groupValues?.get(1)?.toInt()
 
     /**
+     * One of mpv's log lines says it gave up a stream as the file opened: its decoder, its filter chain or the video
+     * output didn't start. mpv then plays the file on with the other stream and never ends it, so these lines are the
+     * only sign of a black picture with sound, or sound that never starts. [error] for mpv's error and fatal levels
+     * (nothing below counts), [prefix] mpv's module prefix. Exact lines only, so nothing mpv recovers from on its own
+     * counts: not a filter it bypassed ("Disabling filter …"), not one hardware decoder's probe ("Could not open
+     * codec."), not an audio device that didn't open (the desktop plays on without sound). The output conversion line
+     * counts on the audio chain (`af`) only: on the video chain mpv first falls back to software decoding and logs the
+     * video chain's line itself if that fails too; libavfilter's "error on filtering (-12)" under its own prefix
+     * (`lavfi`) only.
+     */
+    fun streamGivenUp(error: Boolean, prefix: String, text: String): Boolean {
+        if (!error) return false
+        val line = text.trim()
+        return line in STREAM_INIT_FAILED || line.startsWith(DECODER_INIT_FAILED) ||
+            (prefix == "af" && line == OUTPUT_CONVERSION_FAILED) || (prefix == "lavfi" && line.startsWith(LAVFI_RUN_FAILED))
+    }
+
+    private val STREAM_INIT_FAILED = setOf(
+        "Could not initialize video chain.",
+        "Audio filter initialized failed!",
+        "Error reinitializing audio.",
+        "Error opening/initializing the selected video_out (--vo) device.",
+    )
+    private const val DECODER_INIT_FAILED = "Failed to initialize a decoder for codec"
+    private const val OUTPUT_CONVERSION_FAILED = "Cannot convert decoder/filter output to any format supported by the output."
+    private const val LAVFI_RUN_FAILED = "error on filtering ("
+
+    /**
      * mpv's error code (`mpv_error` in client.h: an end-file's `error`, a command's status) as what the player says.
      */
     fun errorKind(code: Int): EngineErrorKind = when (code) {
         MPV_ERROR_LOADING_FAILED -> EngineErrorKind.OPEN
         MPV_ERROR_UNKNOWN_FORMAT, MPV_ERROR_UNSUPPORTED -> EngineErrorKind.FORMAT
-        MPV_ERROR_AO_INIT_FAILED, MPV_ERROR_VO_INIT_FAILED, MPV_ERROR_NOTHING_TO_PLAY -> EngineErrorKind.DECODE
+        MPV_ERROR_AO_INIT_FAILED -> EngineErrorKind.AUDIO_OUTPUT
+        MPV_ERROR_VO_INIT_FAILED, MPV_ERROR_NOTHING_TO_PLAY -> EngineErrorKind.DECODE
         else -> EngineErrorKind.OTHER
     }
 

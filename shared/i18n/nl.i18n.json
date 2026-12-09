@@ -225,6 +225,7 @@
       "cantOpen": "De stream kon niet worden geopend.",
       "unsupportedFormat": "De stream heeft een formaat dat de speler niet kan lezen.",
       "cantDecode": "De speler kon het beeld of geluid van deze stream niet afspelen.",
+      "audioOutput": "De geluidsuitvoer van het apparaat kon niet worden geopend.",
       "engineFailed": "De speler is gestopt door een fout.",
       "cutShort": "De stream stopte voor het einde van de video.",
       "retry": "Opnieuw",

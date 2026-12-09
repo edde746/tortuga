@@ -918,7 +918,7 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
         let level = message.level.map(mpvString) ?? ""
         let text = (message.text.map(mpvString) ?? "").trimmingCharacters(in: .newlines)
         let failure = message.log_level == MPV_LOG_LEVEL_FATAL || message.log_level == MPV_LOG_LEVEL_ERROR
-        lifecycle.logLine(text: text, error: failure)
+        lifecycle.logLine(text: text, error: failure, prefix: prefix)
         let type: OSLogType = switch message.log_level {
         case MPV_LOG_LEVEL_FATAL, MPV_LOG_LEVEL_ERROR: .error
         case MPV_LOG_LEVEL_WARN, MPV_LOG_LEVEL_INFO: .default

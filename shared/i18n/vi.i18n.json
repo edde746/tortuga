@@ -221,6 +221,7 @@
       "cantOpen": "Không thể mở nguồn phát.",
       "unsupportedFormat": "Nguồn phát có định dạng mà trình phát không đọc được.",
       "cantDecode": "Trình phát không phát được hình ảnh hoặc âm thanh của nguồn phát này.",
+      "audioOutput": "Không mở được đầu ra âm thanh của thiết bị.",
       "engineFailed": "Trình phát đã dừng do gặp lỗi.",
       "cutShort": "Nguồn phát đã dừng trước khi video kết thúc.",
       "retry": "Thử lại",

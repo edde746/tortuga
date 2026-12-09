@@ -671,8 +671,9 @@ class MpvPlayerEngine internal constructor(
             MpvFfi.MPV_EVENT_LOG_MESSAGE() -> {
                 val m = mpv_event.data(ev)
                 val text = mpv_event_log_message.text(m).utf8().orEmpty().trimEnd()
-                update { logLine(text, error = mpv_event_log_message.log_level(m) <= LOG_LEVEL_ERROR) }
-                log.log(System.Logger.Level.WARNING, "[{0}] {1}", mpv_event_log_message.prefix(m).utf8(), Redactor.redact(text))
+                val prefix = mpv_event_log_message.prefix(m).utf8().orEmpty()
+                update { logLine(text, error = mpv_event_log_message.log_level(m) <= LOG_LEVEL_ERROR, prefix = prefix) }
+                log.log(System.Logger.Level.WARNING, "[{0}] {1}", prefix, Redactor.redact(text))
             }
             MpvFfi.MPV_EVENT_SHUTDOWN() -> shutdown()
         }

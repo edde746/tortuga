@@ -1740,7 +1740,7 @@ class MpvPlayerEngine(
                 else -> Log.DEBUG
             }
             Log.println(priority, "mpv", "[${message.prefix}] ${Redactor.redact(message.text)}")
-            publish { logLine(message.text, error = priority == Log.ERROR) }
+            publish { logLine(message.text, error = priority == Log.ERROR, prefix = message.prefix) }
         }
 
         override fun onHook(player: MpvPlayer, name: String, id: Long) {

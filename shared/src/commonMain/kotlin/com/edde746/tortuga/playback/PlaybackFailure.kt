@@ -42,6 +42,7 @@ internal val PlaybackFailure.displayText: String
             EngineErrorKind.OPEN -> T.player.error.cantOpen
             EngineErrorKind.FORMAT -> T.player.error.unsupportedFormat
             EngineErrorKind.DECODE -> T.player.error.cantDecode
+            EngineErrorKind.AUDIO_OUTPUT -> T.player.error.audioOutput
             EngineErrorKind.OTHER -> T.player.error.engineFailed
             EngineErrorKind.CUT_SHORT -> T.player.error.cutShort
         }

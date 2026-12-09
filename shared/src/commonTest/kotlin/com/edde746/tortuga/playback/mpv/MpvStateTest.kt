@@ -419,9 +419,30 @@ class MpvStateTest {
     @Test
     fun mpvsErrorCodesSayWhatThePlayerTellsTheUser() {
         assertEquals(EngineErrorKind.OPEN, MpvState.errorKind(-13), "loading failed")
-        assertEquals(listOf(EngineErrorKind.DECODE, EngineErrorKind.DECODE, EngineErrorKind.DECODE), listOf(-14, -15, -16).map(MpvState::errorKind), "no audio output, no video output, nothing to play")
+        assertEquals(EngineErrorKind.AUDIO_OUTPUT, MpvState.errorKind(-14), "no audio output: no other stream plays better")
+        assertEquals(listOf(EngineErrorKind.DECODE, EngineErrorKind.DECODE), listOf(-15, -16).map(MpvState::errorKind), "no video output, nothing to play")
         assertEquals(listOf(EngineErrorKind.FORMAT, EngineErrorKind.FORMAT), listOf(-17, -18).map(MpvState::errorKind), "unknown format, unsupported")
         assertEquals(EngineErrorKind.OTHER, MpvState.errorKind(-12), "a command mpv refused")
+    }
+
+    @Test
+    fun onlyTheLinesMpvGivesAStreamUpOnCount() {
+        fun givenUp(text: String, prefix: String = "cplayer", error: Boolean = true) = MpvState.streamGivenUp(error, prefix, text)
+        assertTrue(givenUp("Could not initialize video chain."))
+        assertTrue(givenUp("Failed to initialize a decoder for codec 'hevc'.", prefix = "vd"))
+        assertTrue(givenUp("Error reinitializing audio.\n"))
+        assertTrue(givenUp("Audio filter initialized failed!"))
+        assertTrue(givenUp("Error opening/initializing the selected video_out (--vo) device.", prefix = "vo"))
+        val conversion = "Cannot convert decoder/filter output to any format supported by the output."
+        assertTrue(givenUp(conversion, prefix = "af"))
+        assertFalse(givenUp(conversion, prefix = "vf"), "the video chain falls back to software decoding first")
+        assertTrue(givenUp("error on filtering (-12)", prefix = "lavfi"))
+        assertFalse(givenUp("error on filtering (-12)", prefix = "af"))
+        assertFalse(givenUp("Disabling filter loudnorm because it has failed.", prefix = "af"), "mpv bypasses the filter")
+        assertFalse(givenUp("Could not open codec.", prefix = "vd"), "one hardware decoder's probe")
+        assertFalse(givenUp("Could not open/initialize audio device -> no sound."), "the video plays on without sound")
+        assertFalse(givenUp("https: HTTP error 503 Service Unavailable", prefix = "ffmpeg"))
+        assertFalse(givenUp("Could not initialize video chain.", error = false), "error and fatal levels only")
     }
 
     @Test

@@ -94,7 +94,7 @@ class MpvLifecycleTest {
         mpv.load(2)
         // mpv still plays the last file until it takes the loadfile: a seek's frame, then its end.
         assertFalse(mpv.playbackRestart())
-        mpv.logLine("http: HTTP error 503 Service Unavailable", error = true)
+        mpv.logLine("http: HTTP error 503 Service Unavailable", error = true, prefix = "ffmpeg")
         mpv.endFile(END_STOP, 0, "")
         mpv.endFile(END_ERROR, LOADING_FAILED, "loading failed")
         with(mpv.state) {
@@ -177,8 +177,8 @@ class MpvLifecycleTest {
     fun anErrorEndNamesTheFailureByTheLogAndMpvsCode() {
         mpv.load(1)
         mpv.startFile()
-        mpv.logLine("http: HTTP error 404 Not Found", error = false)
-        mpv.logLine("Failed to open https://cdn.example/dl/0123456789abcdef0123456789abcdef/a.mkv?token=s3cr3t.", error = true)
+        mpv.logLine("http: HTTP error 404 Not Found", error = false, prefix = "ffmpeg")
+        mpv.logLine("Failed to open https://cdn.example/dl/0123456789abcdef0123456789abcdef/a.mkv?token=s3cr3t.", error = true, prefix = "cplayer")
         mpv.endFile(END_ERROR, LOADING_FAILED, "loading failed")
         val error = assertNotNull(mpv.state.error)
         assertEquals(404 to EngineErrorKind.OPEN, error.httpStatus to error.kind)
@@ -188,13 +188,40 @@ class MpvLifecycleTest {
         assertFalse(mpv.state.loaded)
     }
 
+    /**
+     * mpv gives a stream up as the file opens (its decoder or chain didn't start) and plays on with the other one
+     * without an end-file: the open fails so the player says why and another stream can be tried.
+     */
+    @Test
+    fun aStreamMpvGivesUpBeforeTheFirstFrameFailsTheOpen() {
+        mpv.load(1)
+        mpv.startFile()
+        mpv.logLine("Failed to initialize a decoder for codec 'hevc'.", error = true, prefix = "vd")
+        val error = assertNotNull(mpv.state.error)
+        assertEquals(EngineErrorKind.DECODE, error.kind)
+        assertEquals("Failed to initialize a decoder for codec 'hevc'.", error.message)
+        assertFalse(mpv.state.buffering, "no longer opening")
+        mpv.logLine("Could not initialize video chain.", error = true, prefix = "cplayer")
+        assertEquals(error, mpv.state.error, "the first line names the failure")
+    }
+
+    @Test
+    fun aStreamGivenUpOnceTheFileShowsAFrameOrBeforeItStartsIsNoOpenFailure() {
+        playing()
+        mpv.logLine("Error reinitializing audio.", error = true, prefix = "cplayer")
+        assertNull(mpv.state.error, "an audio track switch mid-file")
+        mpv.load(2)
+        mpv.logLine("Could not initialize video chain.", error = true, prefix = "cplayer")
+        assertNull(mpv.state.error, "the replaced file's line")
+    }
+
     @Test
     fun aStatusLoggedAfterTheErrorEndGoesToThatError() {
         mpv.load(1)
         mpv.startFile()
         // mpv hands its client queued events before its log lines.
         mpv.endFile(END_ERROR, LOADING_FAILED, "loading failed")
-        mpv.logLine("http: HTTP error 403 Forbidden", error = false)
+        mpv.logLine("http: HTTP error 403 Forbidden", error = false, prefix = "ffmpeg")
         assertEquals(403, mpv.state.error?.httpStatus)
     }
 
@@ -202,7 +229,7 @@ class MpvLifecycleTest {
     fun aStatusAFileLoggedDoesntLabelTheFileItsPlaylistOpensNext() {
         mpv.load(1)
         mpv.startFile()
-        mpv.logLine("http: HTTP error 502 Bad Gateway", error = false)
+        mpv.logLine("http: HTTP error 502 Bad Gateway", error = false, prefix = "ffmpeg")
         // The HLS open failed: mpv falls back to the playlist's entries, which it opens as files of their own.
         mpv.endFile(END_REDIRECT, 0, "")
         assertTrue(mpv.state.buffering, "a redirect goes on to the entries")
@@ -221,15 +248,15 @@ class MpvLifecycleTest {
         mpv.load(1)
         mpv.startFile()
         mpv.playbackRestart()
-        mpv.logLine("http: HTTP error 404 File not found", error = false)
-        mpv.logLine("Failed to open https://subs.example/a.srt.", error = true)
-        mpv.logLine("Can not open external file https://subs.example/a.srt.", error = true)
+        mpv.logLine("http: HTTP error 404 File not found", error = false, prefix = "ffmpeg")
+        mpv.logLine("Failed to open https://subs.example/a.srt.", error = true, prefix = "cplayer")
+        mpv.logLine("Can not open external file https://subs.example/a.srt.", error = true, prefix = "cplayer")
         assertNull(mpv.state.httpErrorStatus, "the subtitle's 404")
-        mpv.logLine("http: Stream ends prematurely at 565588, should be 1155664", error = false)
-        mpv.logLine("http: Will reconnect at 565588 in 0 second(s), error=Input/output error.", error = false)
-        mpv.logLine("http: HTTP error 403 Link expired", error = false)
-        mpv.logLine("http: HTTP error 404 File not found", error = false)
-        mpv.logLine("Can not open external file https://subs.example/b.srt.", error = true)
+        mpv.logLine("http: Stream ends prematurely at 565588, should be 1155664", error = false, prefix = "ffmpeg")
+        mpv.logLine("http: Will reconnect at 565588 in 0 second(s), error=Input/output error.", error = false, prefix = "ffmpeg")
+        mpv.logLine("http: HTTP error 403 Link expired", error = false, prefix = "ffmpeg")
+        mpv.logLine("http: HTTP error 404 File not found", error = false, prefix = "ffmpeg")
+        mpv.logLine("Can not open external file https://subs.example/b.srt.", error = true, prefix = "cplayer")
         mpv.flag("eof-reached", true)
         assertEquals(403, mpv.state.httpErrorStatus, "the stream's, once the second subtitle's is taken back")
         assertTrue(mpv.state.eof)

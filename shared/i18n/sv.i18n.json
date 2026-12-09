@@ -225,6 +225,7 @@
       "cantOpen": "Strömmen kunde inte öppnas.",
       "unsupportedFormat": "Strömmen har ett format som spelaren inte kan läsa.",
       "cantDecode": "Spelaren kunde inte spela upp strömmens bild eller ljud.",
+      "audioOutput": "Enhetens ljudutgång kunde inte öppnas.",
       "engineFailed": "Spelaren stoppades av ett fel.",
       "cutShort": "Strömmen slutade innan videon var slut.",
       "retry": "Försök igen",

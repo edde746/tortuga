@@ -306,8 +306,14 @@ enum class EngineErrorKind {
     /** No demuxer reads the file, or mpv doesn't support what it holds. */
     FORMAT,
 
-    /** The file opened, but its video or audio didn't play: no track decoded, an output failed, decoding stalled. */
+    /**
+     * The file opened, but its video or audio didn't play: no track decoded, a stream's decoder, filters or video
+     * output didn't start, decoding stalled.
+     */
     DECODE,
+
+    /** The device's audio output didn't open: no stream plays better. */
+    AUDIO_OUTPUT,
 
     /** Anything else: mpv failing to start, a command it refused. */
     OTHER,

@@ -229,6 +229,7 @@
       "cantOpen": "Stream se nepodařilo otevřít.",
       "unsupportedFormat": "Stream je ve formátu, který přehrávač neumí přečíst.",
       "cantDecode": "Přehrávač nedokázal přehrát obraz nebo zvuk tohoto streamu.",
+      "audioOutput": "Zvukový výstup zařízení se nepodařilo otevřít.",
       "engineFailed": "Přehrávač se zastavil kvůli chybě.",
       "cutShort": "Stream skončil dřív, než video dohrálo.",
       "retry": "Zkusit znovu",
