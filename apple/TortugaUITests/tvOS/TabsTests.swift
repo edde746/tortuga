@@ -179,6 +179,23 @@ final class TabsTests: TortugaUITestCase {
         shot("menu: the board")
     }
 
+    /// A Discover link followed from Home, then Left along the tab bar from Discover's tab onto Home's: focus stays on
+    /// Home's tab as Home shows, not handed to Home's first card (Menu there would leave the app's tab bar for nothing).
+    func testLeftFromALinkedDiscoverKeepsFocusOnHomesTab() throws {
+        try launchDev()
+        requireFocus("board.row.0.item.0", timeout: 90, "the Board's first card has focus once its shelves load")
+        guard let discover = URL(string: "stremio:///discover") else { return fail("no Discover link") }
+        openFromOutside(discover)
+        require("discover.catalog", timeout: 30, "the Discover link shows Discover")
+        focusTabBar()
+        moveFocus(to: "nav.discover", with: Self.rightToLeft ? .left : .right, limit: 2, "the remote reaches Discover's tab")
+        press(Self.rightToLeft ? .right : .left)
+        if !holds(for: 2, { holdsFocus("nav.board") }) {
+            shot("left onto home")
+            fail("Left from Discover's tab leaves focus on \(focusedId ?? "nothing"), not on Home's tab")
+        }
+    }
+
     /// Select on the tab bar's selected tab takes its stack back to its root, as a tap on the selected tab does on iOS:
     /// Home's Calendar (a pushed screen that keeps the tab bar), then Select on Home's tab shows Home again.
     func testSelectOnTheSelectedTabGoesBackToItsRoot() throws {

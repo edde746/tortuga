@@ -165,8 +165,10 @@ final class FirstFocus {
     }
 
     /// The first focus still to give: the user's moves to count from (`FocusRestore.restore`'s `since`), or nil when
-    /// none is pending. It stays pending until `given()`: a restore cut short (the target gone and back, the screen off
-    /// the top) leaves it to the next.
+    /// none is pending. It stays pending until `given()`, which focus landing on the target is: a restore cut short
+    /// before (the target gone and back, the screen off the top) leaves it to the next. Home's first card, focused at
+    /// launch and a link followed before its hold ended, took focus again from the tab bar as the user moved back onto
+    /// Home's tab.
     var pendingSince: Int? {
         guard pending else { return nil }
         return since ?? FocusRestore.userMoves
@@ -181,7 +183,8 @@ final class FirstFocus {
 #if os(tvOS)
 extension View {
     /// The screen's first focus (`FirstFocus`): `target` takes focus once there is one and the screen is on top, held
-    /// for `hold` seconds (`FocusRestore.restore`); the screen coming on top and leaving it is told to `firstFocus`.
+    /// for `hold` seconds (`FocusRestore.restore`), and given once focus has landed on it; the screen coming on top and
+    /// leaving it is told to `firstFocus`.
     func firstFocus<Value: Hashable>(
         _ firstFocus: FirstFocus,
         to target: Value?,
@@ -191,6 +194,9 @@ extension View {
     ) -> some View {
         onAppear { if isTop { firstFocus.shown() } }
             .onChange(of: isTop) { _, top in top ? firstFocus.shown() : firstFocus.hidden() }
+            .onChange(of: focus.wrappedValue) { _, now in
+                if now != nil, now == target { firstFocus.given() }
+            }
             .onDisappear { firstFocus.hidden() }
             .task(id: FirstFocusTrigger(hasTarget: target != nil, isTop: isTop)) {
                 guard let target, isTop, let since = firstFocus.pendingSince else { return }
