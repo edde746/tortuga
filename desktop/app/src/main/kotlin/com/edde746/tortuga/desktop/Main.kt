@@ -32,6 +32,7 @@ import com.edde746.tortuga.desktop.linux.LinuxPlaybackOutput
 import com.edde746.tortuga.desktop.linux.PipeWirePassthrough
 import com.edde746.tortuga.desktop.linux.inFlatpak
 import com.edde746.tortuga.desktop.players.DesktopPlayerApps
+import com.edde746.tortuga.desktop.windows.WindowsAccessibility
 import com.edde746.tortuga.desktop.windows.WindowsDisplayAwake
 import com.edde746.tortuga.desktop.windows.WindowsDisplayChanges
 import com.edde746.tortuga.desktop.windows.WindowsDisplayMatching
@@ -275,6 +276,8 @@ private class DesktopApp(
     @Volatile private var playbacks = 0
     private var app: AppSession? = null
     private var root: RootSession? = null
+    /** Windows' Text size over the desktop's scale ([readAccessibility]), which the app's text follows. Compose state. */
+    private var textScale by mutableStateOf(1f)
 
     private val mediaControls: DesktopMediaControls? = when {
         isWindows -> WindowsMediaControls({ window.windowHandle }) { command -> test?.event("mediaCommand", mapOf("command" to command.toString())) }
@@ -334,6 +337,9 @@ private class DesktopApp(
 
         /** False while the window is minimized (the listener in [show]). */
         override var windowVisible by mutableStateOf(true)
+
+        /** Windows: a screen reader runs (Narrator, NVDA, JAWS), read as the window comes to the front ([readAccessibility]). */
+        override var assistiveTechnology by mutableStateOf(false)
 
         override fun createPlayback(): PlatformPlayback {
             engines.removeIf { it.awaitReleased(Duration.ZERO) }
@@ -447,8 +453,12 @@ private class DesktopApp(
             override fun windowClosing(e: WindowEvent) = close(0)
 
             // The desktop's foreground: sync and the trackers catch up when the window comes back (sync pulls only when
-            // its last pull is a minute old, so switching windows costs nothing).
-            override fun windowActivated(e: WindowEvent) = boot.onForeground()
+            // its last pull is a minute old, so switching windows costs nothing), and the OS's accessibility settings
+            // are read again, as the user may have changed them meanwhile.
+            override fun windowActivated(e: WindowEvent) {
+                boot.onForeground()
+                readAccessibility()
+            }
 
             // Minimized, the app is in the background (sync stops its periodic pulls, playback still pushes) and the
             // player lets the display sleep (TortugaPlatform.windowVisible).
@@ -465,11 +475,12 @@ private class DesktopApp(
         // What the window went through before the listener: it opened while the core started.
         platform.windowVisible = window.extendedState and Frame.ICONIFIED == 0
         if (platform.windowVisible) boot.onForeground()
+        readAccessibility()
         window.setContent {
             if (test != null) LaunchedEffect(test) { test.watchStartup() }
             val base = LocalDensity.current
             CompositionLocalProvider(
-                LocalDensity provides Density(base.density * scale, base.fontScale),
+                LocalDensity provides Density(base.density * scale, base.fontScale * textScale),
                 LocalLayoutProbe provides test?.layoutProbe,
                 LocalStoreProbe provides test?.storeProbe,
             ) {
@@ -498,6 +509,16 @@ private class DesktopApp(
         if (window.extendedState and Frame.ICONIFIED != 0) window.extendedState = window.extendedState and Frame.ICONIFIED.inv()
         window.toFront()
         window.requestFocus()
+    }
+
+    /**
+     * Windows' accessibility settings ([WindowsAccessibility]): whether a screen reader runs, for the player
+     * ([TortugaPlatform.assistiveTechnology]), and the text size ([textScale]). Nothing elsewhere. On the UI thread.
+     */
+    private fun readAccessibility() {
+        if (!isWindows) return
+        platform.assistiveTechnology = WindowsAccessibility.screenReader()
+        textScale = WindowsAccessibility.textScale()
     }
 
     /**

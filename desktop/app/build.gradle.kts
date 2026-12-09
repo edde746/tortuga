@@ -17,6 +17,7 @@ plugins {
 kotlin { jvmToolchain(25) }
 
 val isLinux = System.getProperty("os.name").startsWith("Linux")
+val isWindows = System.getProperty("os.name").startsWith("Windows")
 val mainClassName = "com.edde746.tortuga.desktop.MainKt"
 val nativeAccess = "--enable-native-access=ALL-UNNAMED"
 // The app's JVM flags: FFM, and the AWT internals that reach each window's native window (its HWND, or its X window
@@ -26,12 +27,16 @@ val nativeAccess = "--enable-native-access=ALL-UNNAMED"
 // -XX:-UseBASE64Intrinsics turns off HotSpot's AVX-512 Base64 decoder, which writes past its output on malformed input
 // (CVE-2026-114938, "Java4Shell") on the shipped 25.0.4 runtimes. Remove it once both runtimes (Temurin on Windows,
 // JetBrains Runtime on Linux, both pinned in .github/workflows/build.yml) are a build with the fix: 25.0.5.1 or later.
+// On Windows also the Java Access Bridge, through which NVDA and JAWS read the app: the JDK loads it only when asked
+// to, as Windows' `jabswitch /enable` asks every Java app of the user to; this asks for Tortuga's runtime alone. Its
+// module, jdk.accessibility, is in the image (below).
 val appJvmFlags = listOf(
     nativeAccess,
     "-XX:-UseBASE64Intrinsics",
     "--add-exports=java.desktop/sun.awt=ALL-UNNAMED",
     "--add-exports=java.desktop/sun.awt.${if (isLinux) "X11" else "windows"}=ALL-UNNAMED",
-) + if (isLinux) emptyList() else listOf("-Djava.net.useSystemProxies=true")
+) + (if (isLinux) emptyList() else listOf("-Djava.net.useSystemProxies=true")) +
+    if (isWindows) listOf("-Djavax.accessibility.assistive_technologies=com.sun.java.accessibility.AccessBridge") else emptyList()
 // version.xcconfig, through settings.gradle.kts.
 val appVersion = project.extra["tortuga.version"] as String
 
