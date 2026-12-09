@@ -179,6 +179,46 @@ class StreamPickOutcomeTest {
     }
 
     @Test
+    fun aSeekThatReadsOnIsNoStallUntilItsReadStops() = runTest {
+        val h = SessionHarness(this)
+        h.links()
+        val id = h.pickAndPlay()
+        h.playTo(5.0)
+        // A seek in a Matroska file without an index reads up to its target: bytes come, no packet.
+        h.engine.report { it.copy(buffering = true) }
+        for (bytes in listOf(50_000_000L, 100_000_000L, 150_000_000L)) {
+            h.advance(PickWatch.STALL - 1.seconds)
+            h.engine.report { it.copy(inputBytes = bytes) }
+        }
+        h.settle()
+        assertNull(h.pick(id).outcome, "42 s of reading")
+        h.advance(PickWatch.STALL + 1.seconds)
+        assertEquals(PickOutcome.BAD, h.pick(id).outcome, "the read stopped")
+    }
+
+    @Test
+    fun aStallThatTricklesOnIsBadAfterTheLongestStall() = runTest {
+        val h = SessionHarness(this)
+        h.links()
+        val id = h.pickAndPlay()
+        h.playTo(5.0)
+        h.engine.report { it.copy(buffering = true) }
+        var bytes = 0L
+        repeat(((PickWatch.LONGEST_STALL - 1.seconds) / 10.seconds).toInt()) {
+            h.advance(10.seconds)
+            bytes += 1000
+            h.engine.report { it.copy(inputBytes = bytes) }
+        }
+        h.settle()
+        assertNull(h.pick(id).outcome)
+        h.advance(10.seconds)
+        bytes += 1000
+        h.engine.report { it.copy(inputBytes = bytes) }
+        h.settle()
+        assertEquals(PickOutcome.BAD, h.pick(id).outcome)
+    }
+
+    @Test
     fun aStallWhilePausedIsNoStall() = runTest {
         val h = SessionHarness(this)
         h.links()

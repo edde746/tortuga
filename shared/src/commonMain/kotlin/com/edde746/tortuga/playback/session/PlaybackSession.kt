@@ -66,6 +66,7 @@ import kotlin.math.abs
 import kotlin.math.roundToLong
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
 /**
@@ -264,6 +265,10 @@ class PlaybackSession internal constructor(
 
     /** A stall's count to a bad pick ([PickWatch.STALL]). */
     private var stall: Job? = null
+
+    /** When the stall began, and what was read when its count last started ([followPick]). */
+    private var stallFrom: TimeMark? = null
+    private var stallRead: Pair<Double?, Long?>? = null
 
     /** The profile's watched threshold ([countsAsWatched]), as its settings are now. */
     private var watchedThresholdPercent = ProfileSetting.WatchedThresholdPercent.default
@@ -1091,30 +1096,43 @@ class PlaybackSession internal constructor(
     /** The watch of the pick [pickId]: what comes of it goes to [picks]. */
     private fun watchPick(pickId: String) = PickWatch { outcome -> picks?.outcome(pickId, outcome) }
 
-    /** What the picked stream playing does: plays on, ends, or stalls ([PickWatch.STALL]) while it should play. */
+    /**
+     * What the picked stream playing does: plays on, ends, or stalls ([PickWatch.STALL]) while it should play. A read
+     * that goes on (its end moved, more bytes came) starts the stall's count again, as a seek in a Matroska file without
+     * an index reads up to its target before it yields a packet; a stall still fails after [PickWatch.LONGEST_STALL].
+     */
     private fun followPick(state: EngineState, playing: Boolean) {
         val watch = pickWatch?.takeUnless { it.settled } ?: return
         if (state.eof) return watch.ended()
         if (playing && !state.buffering) watch.playing(position) else watch.held()
         if (state.buffering && !state.paused) {
-            if (stall == null) {
+            val read = state.cacheEndSeconds to state.inputBytes
+            if (stall == null || read != stallRead) {
+                val from = stallFrom ?: timeSource.markNow().also { stallFrom = it }
+                stallRead = read
+                stall?.cancel()
                 stall = scope.launch {
-                    delay(PickWatch.STALL)
+                    delay(minOf(PickWatch.STALL, PickWatch.LONGEST_STALL - from.elapsedNow()))
                     watch.failed()
                 }
             }
         } else {
-            stall?.cancel()
-            stall = null
+            endStall()
         }
+    }
+
+    private fun endStall() {
+        stall?.cancel()
+        stall = null
+        stallFrom = null
+        stallRead = null
     }
 
     /** The picked stream playing is left: another stream, another video, or the player closes. */
     private fun leavePick() {
         pickWatch?.left()
         pickWatch = null
-        stall?.cancel()
-        stall = null
+        endStall()
     }
 
     /**
@@ -1264,8 +1282,7 @@ class PlaybackSession internal constructor(
 
     private fun fail(failure: PlaybackFailure) {
         pickWatch?.failed()
-        stall?.cancel()
-        stall = null
+        endStall()
         saveProgress(flush = true)
         if (observedVideo && file?.playing == true) {
             val at = observedPosition()
