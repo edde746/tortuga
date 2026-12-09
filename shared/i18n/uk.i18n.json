@@ -271,7 +271,8 @@
       "chapterNumbered": "Розділ ${number}",
       "zoom": "Масштаб ${percent}",
       "shader": "Шейдери: ${name}",
-      "shadersOff": "Шейдери вимкнено"
+      "shadersOff": "Шейдери вимкнено",
+      "pictureInPictureFailed": "Не вдалося ввімкнути «картинку в картинці»"
     }
   },
   "format": {

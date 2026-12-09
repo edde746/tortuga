@@ -256,7 +256,8 @@
       "chapterNumbered": "บทที่ ${number}",
       "zoom": "ซูม ${percent}",
       "shader": "เชดเดอร์: ${name}",
-      "shadersOff": "ปิดเชดเดอร์"
+      "shadersOff": "ปิดเชดเดอร์",
+      "pictureInPictureFailed": "เริ่มภาพซ้อนภาพไม่ได้"
     }
   },
   "format": {

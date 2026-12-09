@@ -256,7 +256,8 @@
       "chapterNumbered": "챕터 ${number}",
       "zoom": "확대/축소 ${percent}",
       "shader": "셰이더: ${name}",
-      "shadersOff": "셰이더 끔"
+      "shadersOff": "셰이더 끔",
+      "pictureInPictureFailed": "PIP 모드를 시작하지 못했습니다"
     }
   },
   "format": {

@@ -266,7 +266,8 @@
       "chapterNumbered": "Chapitre ${number}",
       "zoom": "Zoom ${percent}",
       "shader": "Shaders : ${name}",
-      "shadersOff": "Shaders désactivés"
+      "shadersOff": "Shaders désactivés",
+      "pictureInPictureFailed": "Impossible de lancer l’image dans l’image"
     }
   },
   "format": {

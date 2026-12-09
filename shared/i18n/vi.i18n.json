@@ -256,7 +256,8 @@
       "chapterNumbered": "Chương ${number}",
       "zoom": "Thu phóng ${percent}",
       "shader": "Shader: ${name}",
-      "shadersOff": "Đã tắt shader"
+      "shadersOff": "Đã tắt shader",
+      "pictureInPictureFailed": "Không thể bật hình trong hình"
     }
   },
   "format": {

@@ -84,6 +84,10 @@ final class ApplePlayback: @preconcurrency PlatformPlayback {
         #if os(iOS) || os(macOS)
         followPictureInPicture()
         #endif
+        #if os(iOS)
+        // A start from the player's button that fails says so, as the player's transient message.
+        surface.pictureInPicture.onStartFailed = { [weak store] in store?.onPictureInPictureFailed() }
+        #endif
     }
 
     func release() {

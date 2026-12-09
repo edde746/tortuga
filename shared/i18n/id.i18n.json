@@ -256,7 +256,8 @@
       "chapterNumbered": "Bab ${number}",
       "zoom": "Zoom ${percent}",
       "shader": "Shader: ${name}",
-      "shadersOff": "Shader nonaktif"
+      "shadersOff": "Shader nonaktif",
+      "pictureInPictureFailed": "Tidak dapat memulai gambar dalam gambar"
     }
   },
   "format": {

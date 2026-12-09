@@ -261,7 +261,8 @@
       "chapterNumbered": "Kapitel ${number}",
       "zoom": "Zoom ${percent}",
       "shader": "Shaders: ${name}",
-      "shadersOff": "Shaders av"
+      "shadersOff": "Shaders av",
+      "pictureInPictureFailed": "Det gick inte att starta bild-i-bild"
     }
   },
   "format": {

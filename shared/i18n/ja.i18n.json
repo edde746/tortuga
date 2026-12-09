@@ -256,7 +256,8 @@
       "chapterNumbered": "チャプター${number}",
       "zoom": "ズーム ${percent}",
       "shader": "シェーダー：${name}",
-      "shadersOff": "シェーダーオフ"
+      "shadersOff": "シェーダーオフ",
+      "pictureInPictureFailed": "ピクチャ・イン・ピクチャを開始できませんでした"
     }
   },
   "format": {

@@ -266,7 +266,8 @@
       "chapterNumbered": "Kapitola ${number}",
       "zoom": "Přiblížení ${percent}",
       "shader": "Shadery: ${name}",
-      "shadersOff": "Shadery vypnuty"
+      "shadersOff": "Shadery vypnuty",
+      "pictureInPictureFailed": "Obraz v obraze se nepodařilo spustit"
     }
   },
   "format": {

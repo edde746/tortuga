@@ -162,6 +162,13 @@ class OptionsTest {
     }
 
     @Test
+    fun aFailedPictureInPictureStartSaysSo() = playerTest {
+        playing()
+        store.onPictureInPictureFailed()
+        assertEquals("Picture in picture couldn't start", state.osd)
+    }
+
+    @Test
     fun backFromAnOptionsPageReturnsToTheOptions() = playerTest(InputProfile.TV) {
         playing()
         dispatch(PlayerCommand.OpenMenu(PlayerMenu.OPTIONS))

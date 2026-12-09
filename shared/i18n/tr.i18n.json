@@ -261,7 +261,8 @@
       "chapterNumbered": "Kısım ${number}",
       "zoom": "Yakınlaştırma ${percent}",
       "shader": "Gölgelendiriciler: ${name}",
-      "shadersOff": "Gölgelendiriciler kapalı"
+      "shadersOff": "Gölgelendiriciler kapalı",
+      "pictureInPictureFailed": "Resim içinde resim başlatılamadı"
     }
   },
   "format": {

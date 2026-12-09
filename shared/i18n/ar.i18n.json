@@ -281,7 +281,8 @@
       "chapterNumbered": "الفصل ${number}",
       "zoom": "التكبير ${percent}",
       "shader": "المظلِّلات: ${name}",
-      "shadersOff": "المظلِّلات متوقفة"
+      "shadersOff": "المظلِّلات متوقفة",
+      "pictureInPictureFailed": "تعذّر بدء وضع صورة داخل صورة"
     }
   },
   "format": {

@@ -492,6 +492,9 @@ class PlayerStore(
         if (active != pictureInPicture) update { mutablePictureInPicture.value = active }
     }
 
+    /** A picture-in-picture start the user asked for failed: the player says so ([PlayerUiState.osd]). */
+    fun onPictureInPictureFailed() = update { showOsd(T.player.osd.pictureInPictureFailed) }
+
     /**
      * The player's window went out of sight (minimized, hidden, the app in the background) or came back. Out of sight,
      * the display may sleep unless the player is in picture in picture ([PlayerUiState.keepAwake]).

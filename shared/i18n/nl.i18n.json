@@ -261,7 +261,8 @@
       "chapterNumbered": "Hoofdstuk ${number}",
       "zoom": "Zoom ${percent}",
       "shader": "Shaders: ${name}",
-      "shadersOff": "Shaders uit"
+      "shadersOff": "Shaders uit",
+      "pictureInPictureFailed": "Kan beeld-in-beeld niet starten"
     }
   },
   "format": {

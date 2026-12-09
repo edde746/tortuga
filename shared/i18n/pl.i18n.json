@@ -271,7 +271,8 @@
       "chapterNumbered": "Rozdział ${number}",
       "zoom": "Powiększenie ${percent}",
       "shader": "Shadery: ${name}",
-      "shadersOff": "Shadery wyłączone"
+      "shadersOff": "Shadery wyłączone",
+      "pictureInPictureFailed": "Nie udało się uruchomić obrazu w obrazie"
     }
   },
   "format": {

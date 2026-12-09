@@ -45,6 +45,11 @@ final class PictureInPicture: NSObject {
     private(set) var starting = false
     /// The engine's: draws the subtitles into the video's frames (true) or on their own layer again (false).
     @ObservationIgnored var onSubtitlesInPicture: ((Bool) -> Void)?
+    /// A start from the player's button failed (PiP not possible as it was pressed, or AVKit's failure to start): the
+    /// player says so (`PlayerStore.onPictureInPictureFailed`). A start by itself as the app leaves reports nothing.
+    @ObservationIgnored var onStartFailed: (() -> Void)?
+    /// The start under way came from the player's button.
+    @ObservationIgnored private var buttonStart = false
 
     @ObservationIgnored private let layer: AVSampleBufferDisplayLayer
     @ObservationIgnored private var controller: AVPictureInPictureController?
@@ -118,8 +123,12 @@ final class PictureInPicture: NSObject {
             controller.stopPictureInPicture()
         } else {
             refresh()
-            guard possible else { return }
+            guard possible else {
+                onStartFailed?()
+                return
+            }
             drawSubtitlesInPicture(true)
+            buttonStart = true
             controller.startPictureInPicture()
         }
     }
@@ -207,6 +216,7 @@ extension PictureInPicture: AVPictureInPictureControllerDelegate {
         Task { @MainActor in
             self.restoring = false
             self.starting = false
+            self.buttonStart = false
             self.active = true
         }
     }
@@ -238,6 +248,8 @@ extension PictureInPicture: AVPictureInPictureControllerDelegate {
         Task { @MainActor in
             self.starting = false
             self.drawSubtitlesInPicture(false)
+            if self.buttonStart { self.onStartFailed?() }
+            self.buttonStart = false
         }
     }
 }

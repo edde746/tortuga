@@ -261,7 +261,8 @@
       "chapterNumbered": "चैप्टर ${number}",
       "zoom": "ज़ूम ${percent}",
       "shader": "शेडर: ${name}",
-      "shadersOff": "शेडर बंद"
+      "shadersOff": "शेडर बंद",
+      "pictureInPictureFailed": "पिक्चर-इन-पिक्चर शुरू नहीं हो सका"
     }
   },
   "format": {
