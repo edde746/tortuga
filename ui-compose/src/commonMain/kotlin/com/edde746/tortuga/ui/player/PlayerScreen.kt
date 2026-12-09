@@ -140,8 +140,10 @@ fun PlayerRoute(app: AppSession) {
         LaunchedEffect(platform.inPictureInPicture) { store.onPictureInPictureChanged(platform.inPictureInPicture) }
         // Out of sight (a minimized window) the display may sleep.
         LaunchedEffect(platform.windowVisible) { store.onVisibleChanged(platform.windowVisible) }
-        // TalkBack walking the controls one at a time: they stay up.
+        // TalkBack, Switch Access or Voice Access walking the controls one at a time: they stay up.
         LaunchedEffect(platform.assistiveTechnology) { store.onAssistiveTechnologyChanged(platform.assistiveTechnology) }
+        // The user's time to act on controls that hide by themselves: they stay at least that long.
+        LaunchedEffect(platform.controlsTimeout) { store.onControlsTimeoutChanged(platform.controlsTimeout) }
     }
 }
 

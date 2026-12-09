@@ -73,9 +73,10 @@ import kotlin.time.TimeSource
  * engine state and info, and intents from the views ([dispatch]) and the platform ([onInput],
  * [onTimelineFocusChanged], [onFullscreenChanged]).
  *
- * - Controls hide after [PlayerConfig.autoHideDelayMillis] without input while playing. They stay up while paused,
- *   scrubbing, loading, ended, failed, with a menu open or with the mouse on them, and while an assistive technology
- *   that moves through them one at a time runs ([onAssistiveTechnologyChanged]).
+ * - Controls hide after [PlayerConfig.autoHideDelayMillis] without input while playing, or after the viewer's time to
+ *   act on controls when that is longer ([onControlsTimeoutChanged]). They stay up while paused, scrubbing, loading,
+ *   ended, failed, with a menu open or with the mouse on them, and while an assistive technology that moves through
+ *   them one at a time runs ([onAssistiveTechnologyChanged]).
  * - Scrubbing moves a preview without seeking; releasing commits it with one exact seek. Remote scrubbing accelerates
  *   while the key is held and commits after a pause ([ScrubConfig]).
  * - A held seek key (an arrow, a keyboard's or a remote's fast forward and rewind) seeks exactly as it goes down; its
@@ -159,6 +160,8 @@ class PlayerStore(
     private var pointerOverControls = false
     /** An assistive technology that moves through the controls one at a time runs ([onAssistiveTechnologyChanged]). */
     private var assistiveTechnology = false
+    /** The least time the controls stay before hiding by themselves ([onControlsTimeoutChanged]). */
+    private var controlsTimeout = Duration.ZERO
     private var autoHideJob: Job? = null
     private var menu: PlayerMenu? = null
     /** The language of [PlayerMenu.SUBTITLE_LANGUAGE]'s page ([SubtitleLanguage.key]). */
@@ -509,11 +512,24 @@ class PlayerStore(
 
     /**
      * An assistive technology that moves through the controls one at a time started or stopped: VoiceOver or Switch
-     * Control on Apple's platforms, TalkBack's touch exploration on Android. While one runs the controls stay up, and
-     * the prompt button with them past its first seconds: no timer takes away the control the viewer is reaching.
+     * Control on Apple's platforms, TalkBack, Switch Access or Voice Access on Android. While one runs the controls stay
+     * up, and the prompt button with them past its first seconds: no timer takes away the control the viewer is
+     * reaching.
      */
     fun onAssistiveTechnologyChanged(running: Boolean) {
         if (running != assistiveTechnology) update { assistiveTechnology = running }
+    }
+
+    /**
+     * The time the viewer asked to have for acting on controls that go away by themselves (Android's Time to take
+     * action), zero when they asked for none: the controls hide by themselves no sooner than that.
+     */
+    fun onControlsTimeoutChanged(timeout: Duration) {
+        if (timeout == controlsTimeout) return
+        update {
+            controlsTimeout = timeout
+            if (controlsShown) restartAutoHide()
+        }
     }
 
     /**
@@ -1328,7 +1344,7 @@ class PlayerStore(
     private fun restartAutoHide() {
         autoHideJob?.cancel()
         autoHideJob = scope.launch {
-            delay(config.autoHideDelay)
+            delay(config.autoHideDelay.coerceAtLeast(controlsTimeout))
             // Pinned now: the controls stay, and the timer restarts when the pin goes.
             update { if (!pinned()) controlsShown = false }
         }

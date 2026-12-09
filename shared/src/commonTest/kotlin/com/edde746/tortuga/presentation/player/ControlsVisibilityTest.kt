@@ -12,6 +12,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 class ControlsVisibilityTest {
@@ -141,6 +142,22 @@ class ControlsVisibilityTest {
         store.onAssistiveTechnologyChanged(false)
         advance(2999.milliseconds)
         assertTrue(state.controlsVisible, "stopping it restarts the timer")
+        advance(1.milliseconds)
+        assertFalse(state.controlsVisible)
+    }
+
+    @Test
+    fun theTimeToTakeActionKeepsTheControlsUpAtLeastThatLong() = playerTest(InputProfile.TOUCH) {
+        store.onControlsTimeoutChanged(1.minutes)
+        playing()
+        advance(59999.milliseconds)
+        assertTrue(state.controlsVisible, "past the five seconds of a touch screen")
+        advance(1.milliseconds)
+        assertFalse(state.controlsVisible)
+        store.onControlsTimeoutChanged(1.seconds)
+        dispatch(PlayerCommand.ShowControls)
+        advance(4999.milliseconds)
+        assertTrue(state.controlsVisible, "a shorter time never shortens the delay")
         advance(1.milliseconds)
         assertFalse(state.controlsVisible)
     }

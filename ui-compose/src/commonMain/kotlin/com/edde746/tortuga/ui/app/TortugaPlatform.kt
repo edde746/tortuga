@@ -6,6 +6,7 @@ import androidx.compose.ui.Modifier
 import com.edde746.tortuga.app.AppPlatform
 import com.edde746.tortuga.playback.PlayerEngine
 import java.io.File
+import kotlin.time.Duration
 
 /**
  * What the Compose app needs from the platform it runs on (Android, desktop), beyond what the shared app sessions need
@@ -28,9 +29,8 @@ interface TortugaPlatform : AppPlatform {
     val windowVisible: Boolean get() = true
 
     /**
-     * An assistive technology that moves through the controls one at a time runs (Android: TalkBack's touch
-     * exploration): the player keeps its controls up meanwhile (`PlayerStore.onAssistiveTechnologyChanged`). Compose
-     * state.
+     * An assistive technology that moves through the controls one at a time runs (Android: TalkBack, Switch Access, Voice
+     * Access): the player keeps its controls up meanwhile (`PlayerStore.onAssistiveTechnologyChanged`). Compose state.
      */
     val assistiveTechnology: Boolean get() = false
 
@@ -39,6 +39,13 @@ interface TortugaPlatform : AppPlatform {
      * this user (Android: the app's cache; desktop: the data directory's cache), never a shared temporary folder.
      */
     val artworkCacheDirectory: File
+
+    /**
+     * The time the user asked to have for acting on controls that go away by themselves (Android: Time to take
+     * action), zero when none: the player's controls stay at least that long (`PlayerStore.onControlsTimeoutChanged`).
+     * Compose state.
+     */
+    val controlsTimeout: Duration get() = Duration.ZERO
 
     /** The platform has a share sheet ([share]): Android phones and tablets; not TV or desktop. */
     val canShare: Boolean get() = false
