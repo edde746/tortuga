@@ -78,10 +78,19 @@ struct HardwareKeys: UIViewRepresentable {
             if window != nil { claim() } else { stopRepeating() }
         }
 
-        /// Takes first responder once the presentation that brought the view in, or took it away, has settled.
+        /// Takes first responder once the presentation that brought the view in, or took it away, has settled: after
+        /// the transition under way (the player's cover coming up), whose frames becoming first responder, which reloads
+        /// the keyboard's input views, would otherwise take main-thread time from.
         private func claim() {
             DispatchQueue.main.async { [weak self] in
                 guard let self, window != nil, active, !isFirstResponder else { return }
+                let controllers = sequence(first: self as UIResponder, next: { $0.next }).lazy.compactMap { $0 as? UIViewController }
+                if let transition = controllers.compactMap(\.transitionCoordinator).first {
+                    transition.animate(alongsideTransition: nil) { [weak self] _ in
+                        MainActor.assumeIsolated { self?.claim() }
+                    }
+                    return
+                }
                 becomeFirstResponder()
             }
         }
