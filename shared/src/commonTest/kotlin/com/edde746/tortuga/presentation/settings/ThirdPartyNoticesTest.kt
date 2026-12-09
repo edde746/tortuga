@@ -7,7 +7,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class ThirdPartyNoticesTest {
-    private val apple = setOf("SKIE", "Nuke", "SQLiter", "Stately", "Sentry Cocoa SDK")
+    private val apple = setOf("SKIE", "Nuke", "SQLiter", "Stately", "Sentry Cocoa SDK", "Mozilla CA Certificates")
 
     /** iPhone's, iPad's and the Mac's, never Apple TV's, which signs in to Google by its device flow. */
     private val googleSignIn = setOf(

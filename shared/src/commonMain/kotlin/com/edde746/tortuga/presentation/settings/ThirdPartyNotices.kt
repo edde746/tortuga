@@ -37,9 +37,9 @@ internal object ThirdPartyNotices {
      *   with its SQLite, and the Java runtime a distribution bundles (JetBrains Runtime on Linux; the build's OpenJDK on
      *   Windows), and on Linux dbus-java (MPRIS) and what the Flatpak adds (build-flatpak.py): Noto Sans, the UI font,
      *   and the Ubuntu libraries libmpv links there (Lua, MuJS, libdisplay-info, bzip2);
-     * - Apple: SKIE's runtime in the framework, Nuke, SQLDelight's native driver SQLiter and Sentry's Cocoa SDK; on
-     *   iPhone, iPad and the Mac, Google Sign-In with the Google libraries it builds on ([googleSignIn]); on the Mac,
-     *   Sparkle (updates);
+     * - Apple: SKIE's runtime in the framework, Nuke, SQLDelight's native driver SQLiter, Sentry's Cocoa SDK and
+     *   Mozilla's root certificates (the player's trusted roots, curl's `cacert.pem`); on iPhone, iPad and the Mac,
+     *   Google Sign-In with the Google libraries it builds on ([googleSignIn]); on the Mac, Sparkle (updates);
      * - Android and Apple: Go Noto Current, the subtitle font libass falls back to (on Android with Plezy's Hangul
      *   companion of it, the same family).
      */
@@ -265,6 +265,8 @@ internal object ThirdPartyNotices {
         // Its SentryCrash is KSCrash's, with code from fishhook and from Apple's objc4 and CoreFoundation (APSL-2.0),
         // whose source is at the link, and its CPU and compiler headers are WebKit's (BSD-2-Clause).
         ThirdPartyNotice("Sentry Cocoa SDK", "MIT AND BSD-3-Clause AND BSD-2-Clause AND APSL-2.0", "https://github.com/getsentry/sentry-cocoa"),
+        // Mozilla's root certificates (NSS's certdata.txt) as curl extracts them: the player's trusted roots.
+        ThirdPartyNotice("Mozilla CA Certificates", "MPL-2.0", "https://curl.se/docs/caextract.html"),
     )
 
     /** Google Sign-In on iPhone, iPad and the Mac, and the libraries it links. */

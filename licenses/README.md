@@ -23,7 +23,7 @@ Each app takes the groups `apps.json` gives it:
 | `desktop` | Windows, Linux | Skiko's native library with the libraries Skia builds in, and the desktop app's JVM libraries |
 | `windows` | Windows | Skia's Direct3D libraries, the bundled OpenJDK |
 | `linux` | Linux | Skia's FreeType, piex and DNG SDK, JetBrains Runtime, dbus-java, and the Flatpak's Noto Sans and Ubuntu libraries |
-| `apple` | iPhone and iPad, Mac, Apple TV | SKIE, Nuke, SQLiter, Stately, Sentry's Cocoa SDK |
+| `apple` | iPhone and iPad, Mac, Apple TV | SKIE, Nuke, SQLiter, Stately, Sentry's Cocoa SDK, Mozilla's root certificates (curl's `cacert.pem`, the player's trusted roots) |
 | `google-sign-in` | iPhone and iPad, Mac | Google Sign-In and the libraries it links |
 | `macos` | Mac | Sparkle |
 | `subtitle-font` | Android, the Apple apps | Go Noto Current, libass's last-resort subtitle font |

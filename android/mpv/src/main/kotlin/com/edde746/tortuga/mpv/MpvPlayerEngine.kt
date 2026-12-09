@@ -22,6 +22,7 @@ import com.edde746.mpv.PropertyChange
 import com.edde746.mpv.PropertyFormat
 import com.edde746.mpv.VideoRectPolicy
 import com.edde746.tortuga.log.Redactor
+import com.edde746.tortuga.net.trustedRootsFile
 import com.edde746.tortuga.playback.ANDROID_LOUDNESS_NORMALIZATION_FILTER
 import com.edde746.tortuga.playback.AudioChannels
 import com.edde746.tortuga.playback.COMMON_MPV_OPTIONS
@@ -925,6 +926,8 @@ class MpvPlayerEngine(
             val p = MpvPlayer.create(appContext, callbacks) {
                 // The options every engine sets first; Android's own and a test run's after them win.
                 for ((name, value) in COMMON_MPV_OPTIONS) setOption(name, value)
+                // The roots the app's HTTP client trusts, for COMMON_MPV_OPTIONS' tls-verify.
+                setOption("tls-ca-file", trustedRootsFile(appContext.cacheDir).path)
                 setOption("vo", VIDEO_OUTPUT)
                 setOption("gpu-context", "android")
                 setOption("opengl-es", "yes")

@@ -519,6 +519,8 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
             #endif
             check(status, name)
         }
+        // Mozilla's roots and those of the servers the app reached, for COMMON_MPV_OPTIONS' tls-verify (`trustedRootsFile`).
+        check(mpv_set_option_string(handle, "tls-ca-file", TrustedRootsKt.trustedRootsFile()), "tls-ca-file")
         for (name, value) in Self.options {
             check(mpv_set_option_string(handle, name, value), name)
         }

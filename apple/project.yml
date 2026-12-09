@@ -201,6 +201,9 @@ targets:
     templates: [TortugaApp]
     platform: iOS
     sources:
+      # With Tortuga/Shared/Mpv/cacert.pem among its resources: curl's extract of Mozilla's root certificates, the
+      # player's trusted roots (TrustedRoots.kt). Before each release it is replaced with https://curl.se/ca/cacert.pem
+      # and licenses/sources.json's apple/mozilla-ca-certificates version names the new date.
       - Tortuga/Shared
       - Tortuga/UIKit
       # Debug builds only: the UI tests' probes and the `--dev` start (the template's Release excludes it).

@@ -14,14 +14,20 @@ import com.edde746.tortuga.playback.LoadRequest
 import com.edde746.tortuga.playback.PlaybackOptions
 import com.edde746.tortuga.playback.PlayerEngineListener
 import com.sun.net.httpserver.HttpServer
+import com.sun.net.httpserver.HttpsConfigurator
+import com.sun.net.httpserver.HttpsServer
 import java.net.InetSocketAddress
 import java.nio.file.Files
 import java.nio.file.Path
+import java.security.KeyStore
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
+import javax.net.ssl.KeyManagerFactory
+import javax.net.ssl.SSLContext
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -82,6 +88,58 @@ class MpvPlayerEngineTest {
         engine.setStatsWanted(true)
         assertTrue(failed.await(10, TimeUnit.SECONDS), "no error; last state ${engine.currentState}")
         assertEquals(404, firstError.get()?.httpStatus, "the first error: ${firstError.get()}")
+    }
+
+    /**
+     * An HTTPS stream whose certificate no authority the app trusts signed never gets the request: the engine checks
+     * certificates (`tls-verify`) against the roots the app's HTTP client trusts, which hold no test authority.
+     */
+    @Test
+    fun anHttpsServerNoTrustedAuthorityVouchesForNeverGetsTheRequest() {
+        val certificates = TestCertificates(Files.createTempDirectory("tls"))
+        assertFalse(httpsRequestArrives(engine, certificates.server("localhost", "dns:localhost")))
+    }
+
+    /**
+     * Under an authority the engine trusts (here a `tls-ca-file` of the test's) an HTTPS stream gets the request, but
+     * only when its certificate names the stream's host.
+     */
+    @Test
+    fun anHttpsServerUnderATrustedAuthorityGetsTheRequestForItsOwnNameOnly() {
+        val certificates = TestCertificates(Files.createTempDirectory("tls"))
+        val options = MpvEngineOptions(extraOptions = WINDOWLESS.extraOptions + ("tls-ca-file" to certificates.authority.toString()))
+        val trusting = MpvPlayerEngine(options, WindowlessHost())
+        try {
+            assertTrue(httpsRequestArrives(trusting, certificates.server("localhost", "dns:localhost")), "its own name")
+            assertFalse(httpsRequestArrives(trusting, certificates.server("other", "dns:other.test")), "another name")
+        } finally {
+            trusting.release()
+            trusting.awaitReleased(10.seconds)
+        }
+    }
+
+    /** Whether an HTTPS server on [tls] at `localhost` gets [engine]'s request for a file, which it refuses (404). */
+    private fun httpsRequestArrives(engine: MpvPlayerEngine, tls: SSLContext): Boolean {
+        val https = HttpsServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        https.httpsConfigurator = HttpsConfigurator(tls)
+        val asked = AtomicBoolean()
+        https.createContext("/") { exchange ->
+            asked.set(true)
+            exchange.sendResponseHeaders(404, -1)
+            exchange.close()
+        }
+        https.start()
+        try {
+            val reports = Reports()
+            engine.setListener(reports)
+            engine.startWithoutWindow()
+            val url = "https://localhost:${https.address.port}/file.mkv"
+            val id = engine.load(LoadRequest(url = url, options = PlaybackOptions.of(DeviceSettings.DEFAULT, HardwareDecoder.LINUX)))
+            reports.await("the load's error") { it.loadId == id && it.error != null }
+            return asked.get()
+        } finally {
+            https.stop(0)
+        }
     }
 
     /**
@@ -321,6 +379,45 @@ class MpvPlayerEngineTest {
         } finally {
             failing.release()
             failing.awaitReleased(10.seconds)
+        }
+    }
+
+    /** A test certificate authority and server certificates it signs, made with the JDK's keytool in [dir]. */
+    private class TestCertificates(private val dir: Path) {
+        private val store = dir.resolve("ca.p12")
+
+        /** The authority's certificate as PEM: a `tls-ca-file`. */
+        val authority: Path = dir.resolve("ca.pem")
+
+        init {
+            keytool("-genkeypair", "-alias", "ca", "-keyalg", "RSA", "-keysize", "2048", "-dname", "CN=Tortuga Test CA", "-ext", "bc:c", "-validity", "2", "-keystore", "$store")
+            keytool("-exportcert", "-rfc", "-alias", "ca", "-keystore", "$store", "-file", "$authority")
+        }
+
+        /** A server's TLS context: its key and a certificate the authority signed for [san] (keytool's `san=` value). */
+        fun server(name: String, san: String): SSLContext {
+            val keys = dir.resolve("$name.p12")
+            val request = dir.resolve("$name.csr")
+            val certificate = dir.resolve("$name.pem")
+            keytool("-genkeypair", "-alias", "server", "-keyalg", "RSA", "-keysize", "2048", "-dname", "CN=$name", "-keystore", "$keys")
+            keytool("-certreq", "-alias", "server", "-keystore", "$keys", "-file", "$request")
+            keytool("-gencert", "-rfc", "-alias", "ca", "-keystore", "$store", "-infile", "$request", "-outfile", "$certificate", "-ext", "san=$san", "-validity", "2")
+            keytool("-importcert", "-noprompt", "-alias", "ca", "-file", "$authority", "-keystore", "$keys")
+            keytool("-importcert", "-alias", "server", "-file", "$certificate", "-keystore", "$keys")
+            val serverKeys = KeyStore.getInstance("PKCS12").apply { Files.newInputStream(keys).use { load(it, PASSWORD.toCharArray()) } }
+            val managers = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).apply { init(serverKeys, PASSWORD.toCharArray()) }
+            return SSLContext.getInstance("TLS").apply { init(managers.keyManagers, null, null) }
+        }
+
+        private fun keytool(vararg args: String) {
+            val keytool = Path.of(System.getProperty("java.home"), "bin", "keytool").toString()
+            val process = ProcessBuilder(listOf(keytool, *args, "-storetype", "PKCS12", "-storepass", PASSWORD)).redirectErrorStream(true).start()
+            val output = process.inputStream.readAllBytes().decodeToString()
+            check(process.waitFor() == 0) { "keytool ${args.first()}: $output" }
+        }
+
+        private companion object {
+            const val PASSWORD = "tortuga-test"
         }
     }
 

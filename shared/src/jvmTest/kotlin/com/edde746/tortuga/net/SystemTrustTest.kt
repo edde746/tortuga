@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
 
 /**
  * A CA only the system's bundle has (a user's, a company's or a TLS-inspecting antivirus's) makes its servers trusted,
- * on top of the JDK's roots.
+ * on top of the JDK's roots; the player's CA file holds the same roots.
  */
 class SystemTrustTest {
     private val dir = createTempDirectory("ca-bundles")
@@ -46,6 +46,16 @@ class SystemTrustTest {
         assertEquals(emptyList(), roots)
         assertFailsWith<CertificateException> { trust.checkServerTrusted(arrayOf(server), "RSA") }
         assertTrue(trust.acceptedIssuers.isNotEmpty())
+    }
+
+    /** mpv's `tls-ca-file` holds every root the app's HTTP client trusts, as certificates a PEM reader reads back. */
+    @Test
+    fun thePlayersCaFileHoldsTheClientsRoots() {
+        val file = trustedRootsFile(dir.toFile())
+        val read = file.inputStream().use { CertificateFactory.getInstance("X.509").generateCertificates(it) }
+
+        assertTrue(read.isNotEmpty())
+        assertEquals(trustedRoots().toSet(), read.toSet())
     }
 
     private companion object {
