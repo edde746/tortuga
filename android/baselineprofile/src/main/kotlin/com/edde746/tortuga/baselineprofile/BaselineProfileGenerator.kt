@@ -152,20 +152,25 @@ private const val MOVE_MS = 2_000L
 private const val PLAYER_MS = 3_000L
 private const val MAX_PRESSES = 10
 
-/** Home, the app killed, then the launch: a dev session (opening [open]) unless [dev] is false (the product's). */
+/** The app's one activity, under the test build's application ID. */
+private const val ACTIVITY = "com.edde746.tortuga.MainActivity"
+
+/**
+ * Home, the app killed, then the launch: a dev session (opening [open]) unless [dev] is false (the product's). The dev
+ * session starts through `am start` itself: startActivityAndWait hands `am start` its intent as `Intent.toUri`, which
+ * leaves out array extras, and the development options are one (the debug build's launch extras take `dev` as a string
+ * array), so the product would start instead.
+ */
 private fun MacrobenchmarkScope.coldStart(dev: Boolean = true, open: String? = null) {
     pressHome()
     killProcess()
     // A key press first: until one, Android is in touch mode, where nothing is focused.
     device.pressDPadDown()
-    startActivityAndWait { intent ->
-        if (dev) {
-            // The development options, as every platform takes them (DevLaunch).
-            val options = listOf("--dev", "--dev-addon", ADDON) + (open?.let { listOf("--dev-open", it) } ?: emptyList())
-            intent.putExtra("dev", options.toTypedArray())
-            intent.putExtra("mpv", "ao=null")
-        }
-    }
+    if (!dev) return startActivityAndWait()
+    // The development options, as every platform takes them (DevLaunch); `--esa` splits them at the commas.
+    val options = listOf("--dev", "--dev-addon", ADDON) + (open?.let { listOf("--dev-open", it) } ?: emptyList())
+    val answer = device.executeShellCommand("am start -W -n $PACKAGE/$ACTIVITY --esa dev ${options.joinToString(",")} --es mpv ao=null")
+    check("Status: ok" in answer) { "the dev session didn't start: $answer" }
 }
 
 /** Presses [keyCode], then waits (up to [MOVE_MS]) for focus to move: a scrolled list or a loading screen moves it late. */
