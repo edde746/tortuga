@@ -437,10 +437,19 @@ struct ShaderPromptsPresenter: ViewModifier {
                 titleVisibility: .visible,
                 presenting: prompts.deleting
             ) { choice in
-                Button(T.shared.player.options.shader.delete, role: .destructive) {
+                // As `confirmation`'s: on the Mac a plain Delete (not red on a red tint) and Cancel the default button.
+                #if os(macOS)
+                let role: ButtonRole? = nil
+                #else
+                let role: ButtonRole? = .destructive
+                #endif
+                Button(T.shared.player.options.shader.delete, role: role) {
                     if let delete = choice.delete { store.dispatch(command: delete) }
                 }
                 Button(T.shared.player.options.shader.cancel, role: .cancel) {}
+                    #if os(macOS)
+                    .keyboardShortcut(.defaultAction)
+                    #endif
             }
     }
 

@@ -7,8 +7,28 @@ import XCTest
 /// comes into the window as the wheel turns over the page, and a click switches it; the languages' sheet keeps its
 /// height while a search narrows the list, and a language row's drag gives a text field nothing; every settings sheet a
 /// dev session reaches ends right under its form: its buttons no more than 64 points under the form's last row
-/// (`sheetProblems`).
+/// (`sheetProblems`). Return on a destructive question (an addon's Remove) answers Cancel: the addon stays.
 extension SettingsTests {
+    /// The test addon, installed last (Cinemeta, built in, has no Remove).
+    func testReturnOnADestructiveQuestionKeepsTheAddon() throws {
+        try launchDev(addon: true)
+        openSection("addons")
+        require("addons.row.0", timeout: 30, "Addons lists the installed addons")
+        let before = addonRowCount, id = "addons.row.\(before - 1)"
+        let row = require(id, "Addons lists the test addon last")
+        let name = row.label
+        ready(row).rightClick()
+        pickMenuEntry(require("\(id).remove", timeout: 5, "a right click on the test addon offers Remove"))
+        require("addons.remove.confirm", timeout: 5, "Remove asks first")
+        shot("remove asked", of: XCUIScreen.main)
+        app.typeKey(.return, modifierFlags: [])
+        requireGone("addons.remove.confirm", timeout: 5, "Return answers Remove's question")
+        if !holds(for: 2, { addonRowCount == before && element(id).label == name }) {
+            fail("Return on Remove's question removed \(name): \(addonRowCount) addons listed, not \(before)")
+        }
+        shot("after return")
+    }
+
     /// The editor's name and its buttons (Save, Cancel, Delete profile) lie in its sheet at the window's default size,
     /// however tall the form above the buttons.
     func testProfileEditorSheetShowsTheEditorWhole() throws {

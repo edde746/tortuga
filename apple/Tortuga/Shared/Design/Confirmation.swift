@@ -19,7 +19,10 @@ struct Confirmation: Identifiable {
 
 extension View {
     /// Asks `confirmation` while it is set, in the system alert: its `alternative` (`onAlternative`) first where it has
-    /// one, then confirm (`onConfirm`) and Cancel. Dismissing it (Cancel, the remote's Menu, Escape) is `onCancel`.
+    /// one, then confirm (`onConfirm`) and Cancel. Dismissing it (Cancel, the remote's Menu, Escape) is `onCancel`. The
+    /// Mac's alert draws a destructive button's red label on a red tint, which doesn't read in the dark appearance, and
+    /// makes it the default button: there the confirm stays plain and a destructive question's default is Cancel, so
+    /// Return keeps what it would remove.
     func confirmation(
         _ confirmation: Confirmation?,
         onConfirm: @escaping () -> Void,
@@ -35,9 +38,17 @@ extension View {
                 Button(alternative.label, action: onAlternative)
                     .accessibilityIdentifier(alternative.id)
             }
-            Button(confirmation.confirmLabel, role: confirmation.destructive ? .destructive : nil, action: onConfirm)
+            #if os(macOS)
+            let role: ButtonRole? = nil
+            #else
+            let role: ButtonRole? = confirmation.destructive ? .destructive : nil
+            #endif
+            Button(confirmation.confirmLabel, role: role, action: onConfirm)
                 .accessibilityIdentifier(confirmation.confirmId)
             Button(confirmation.cancelLabel, role: .cancel, action: onCancel)
+                #if os(macOS)
+                .keyboardShortcut(confirmation.destructive ? .defaultAction : nil)
+                #endif
                 .accessibilityIdentifier(confirmation.cancelId)
         } message: { confirmation in
             if !confirmation.message.isEmpty { Text(confirmation.message) }
