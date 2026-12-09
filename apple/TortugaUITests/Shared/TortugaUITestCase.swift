@@ -1863,15 +1863,16 @@ class TortugaUITestCase: XCTestCase {
         (try? focused.snapshot())?.identifier
     }
 
-    /// Whether `id` has focus: the element itself, or the focused element around it (a form's row takes focus as a
-    /// whole on tvOS, the control inside it keeps the identifier), or one inside it. Each element is read once, as a
-    /// snapshot: one that goes while it is read (the skip button as its chapter ends) has no focus, not a failed query.
+    /// Whether `id` has focus: the element itself, or the focused element around it (a form's row or a system menu's
+    /// cell takes focus as a whole on tvOS, the control inside it keeps the identifier; not one half the screen tall or
+    /// more), or one inside it. Read by what the focused element holds, not by frames: a system menu scrolling to the
+    /// focused entry moves its frames between two reads. Each element is read once, as a snapshot: one that goes while
+    /// it is read (the skip button as its chapter ends) has no focus, not a failed query.
     func holdsFocus(_ id: String) -> Bool {
         guard let target = try? element(id).snapshot() else { return false }
         if target.hasFocus || target.focusInside { return true }
-        guard let here = try? focused.snapshot() else { return false }
-        return here.frame.insetBy(dx: -4, dy: -4).contains(target.frame) && !here.frame.isEmpty
-            && here.frame.height < app.frame.height / 2
+        guard let here = try? focused.snapshot(), here.frame.height < app.frame.height / 2 else { return false }
+        return here.holds(id)
     }
 
     /// Focus is on one of the tab bar's buttons.
@@ -2037,5 +2038,10 @@ struct HarnessError: Error, CustomStringConvertible {
 
     init(_ description: String) {
         self.description = description
+    }
+
+    /// An element inside this one carries the identifier `id`.
+    func holds(_ id: String) -> Bool {
+        children.contains { $0.identifier == id || $0.holds(id) }
     }
 }
