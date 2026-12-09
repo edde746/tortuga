@@ -112,6 +112,7 @@ class MainActivity : ComponentActivity() {
     private fun openLink(intent: Intent?) {
         if (intent?.action != Intent.ACTION_VIEW) return
         val url = intent.dataString ?: return
+        launch?.event("link")
         val product = product
         if (product != null) product.root.openUrl(url) else launch?.devApp?.openIncomingLink(url)
     }
