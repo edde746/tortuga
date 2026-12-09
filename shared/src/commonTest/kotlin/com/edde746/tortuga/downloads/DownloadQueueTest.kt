@@ -241,7 +241,7 @@ class DownloadQueueTest {
     }
 
     @Test
-    fun networkFailuresAreRetriedThreeTimesThirtySecondsApart() = downloadsTest(fake = true) { h ->
+    fun aServerThatNeverAnswersHoldsTheDownloadUntilTheNetworkChangesOrTheAppComesBack() = downloadsTest(fake = true) { h ->
         h.serveCdn(bytes)
         h.fakeTransport.onStart = { request, listener -> listener.onResult(request.id, TransferResult.Network("IOException")) }
         val manager = h.install()
@@ -257,8 +257,25 @@ class DownloadQueueTest {
             assertEquals(retry + 2, h.fakeTransport.started.size)
         }
 
-        assertEquals(DownloadStatus.FAILED, h.download(id)?.status)
-        assertEquals(DownloadFailure(DownloadFailureKind.NETWORK), h.download(id)?.failure)
+        assertEquals(DownloadStatus.QUEUED, h.download(id)?.status, "it waits, not failed")
+        assertNull(h.download(id)?.failure)
+        assertFalse(manager.active.value, "a held download keeps no worker running")
+        assertTrue(manager.waitingForServer)
+        h.advance(60.minutes)
+        assertEquals(DownloadWorker.MAX_RETRIES + 1, h.fakeTransport.started.size, "held until something changes")
+
+        h.network(online = false)
+        h.network(online = true)
+        assertEquals(DownloadWorker.MAX_RETRIES + 2, h.fakeTransport.started.size, "the network changed")
+        repeat(DownloadWorker.MAX_RETRIES) { h.advance(DownloadWorker.RETRY_DELAY) }
+        assertEquals(2 * DownloadWorker.MAX_RETRIES + 2, h.fakeTransport.started.size, "with its retries anew")
+
+        h.fakeTransport.onStart = { _, _ -> }
+        h.graph.setForeground(true)
+        h.settle()
+        assertEquals(2 * DownloadWorker.MAX_RETRIES + 3, h.fakeTransport.started.size, "the app came to the foreground")
+        h.complete(h.fakeTransport.started.last())
+        assertEquals(DownloadStatus.COMPLETED, h.download(id)?.status)
     }
 
     /** Resume is the user acting: a paused download's failed attempts start over (`download.attempts`). */

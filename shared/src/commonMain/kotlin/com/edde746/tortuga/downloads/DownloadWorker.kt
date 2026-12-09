@@ -38,6 +38,12 @@ internal sealed interface Outcome {
     /** Back to the queue, nothing counted: the network no longer allows it, or the platform stopped the transfer. */
     data object Requeue : Outcome
 
+    /**
+     * Back to the queue, held: its server gave no answer through the retries while the network allowed them. It tries
+     * again, retries anew, once the network changes or the app comes to the foreground (DownloadManager).
+     */
+    data object Unreachable : Outcome
+
     /** The download no longer exists. */
     data object Gone : Outcome
 }
@@ -45,18 +51,18 @@ internal sealed interface Outcome {
 /**
  * Runs one download until it completes or fails (DownloadManager's transfer rules):
  * resolves the stream right before each attempt (or reuses the download's last resolve while it is [REUSE_WINDOW]
- * old and the download's stream unchanged: an addon's service may mint a new URL per resolve, and Apple's resume data
- * only resumes the URL it came from), refuses an error video ([ResolvedStream.errorVideo]) and a playlist (HLS, DASH:
- * its link's extension, else the transferred file's first bytes, [isDocument]), checks the free space, transfers into
- * the `.part` file resuming what is there (none when the file starts afresh: a part a failed deletion left there is
- * another file's), recovers an expired link (re-resolving the original stream, else finding the same stream in its
- * addon's answer again; once more each time the `.part` grew since the last recovery, so a link that delivers nothing
- * ends it), restarts from zero only when the file isn't the same, retries network and server failures [MAX_RETRIES]
- * times [RETRY_DELAY] apart (counted again from zero after an attempt that left more of the file than it started
- * with), verifies the size and moves the file into place. A part that can't be deleted, and a failed write when the
- * location has [SPACE_MARGIN] free or more, end it as the location unavailable; a failed write with less free ends it
- * as a full volume (the queue stops): the transport's error can't tell, its text being the OS's, in the user's
- * language.
+ * old and the download's stream unchanged: an addon's service may mint a new URL per resolve), refuses an error video
+ * ([ResolvedStream.errorVideo]) and a playlist (HLS, DASH: its link's extension, else the transferred file's first
+ * bytes, [isDocument]), checks the free space, transfers into the `.part` file resuming what is there (none when the
+ * file starts afresh: a part a failed deletion left there is another file's), recovers an expired link (re-resolving
+ * the original stream, else finding the same stream in its addon's answer again; once more each time the `.part` grew
+ * since the last recovery, so a link that delivers nothing ends it), restarts from zero only when the file isn't the
+ * same, retries network and server failures [MAX_RETRIES] times [RETRY_DELAY] apart (counted again from zero after an
+ * attempt that left more of the file than it started with; a server that never answered then leaves the download
+ * [Outcome.Unreachable], not failed), verifies the size and moves the file into place. A part that can't be deleted,
+ * and a failed write when the location has [StorageFloor.BYTES] free or more, end it as the location unavailable; a
+ * failed write with less free ends it as a full volume (the queue stops): the transport's error can't tell, its text
+ * being the OS's, in the user's language.
  */
 internal class DownloadWorker(private val env: DownloadEnv, private val transfers: Transfers, private val timeSource: TimeSource) {
     /** Each download's last resolve, in memory only (its URL and headers carry keys), by download id. Main thread. */
@@ -229,10 +235,13 @@ internal class DownloadWorker(private val env: DownloadEnv, private val transfer
         }
     }
 
-    /** Counts a failed attempt; past [MAX_RETRIES] it fails with [failure], else waits [RETRY_DELAY] queued. */
+    /**
+     * Counts a failed attempt; past [MAX_RETRIES] it fails with [failure] (a network failure, no answer at all, leaves
+     * it [Outcome.Unreachable]), else waits [RETRY_DELAY] queued.
+     */
     private suspend inline fun retry(row: DownloadRow, attempts: Int, failure: DownloadFailure, fail: (Outcome) -> Nothing): DownloadRow {
         env.repo.setAttempts(row.id, attempts)
-        if (attempts > MAX_RETRIES) fail(Outcome.Failed(failure))
+        if (attempts > MAX_RETRIES) fail(if (failure.kind == DownloadFailureKind.NETWORK) Outcome.Unreachable else Outcome.Failed(failure))
         env.repo.setStatus(row.id, DownloadStatus.QUEUED)
         delay(RETRY_DELAY)
         if (!env.networkAllows()) fail(Outcome.Requeue)

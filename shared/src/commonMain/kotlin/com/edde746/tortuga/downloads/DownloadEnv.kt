@@ -34,6 +34,8 @@ internal class DownloadEnv(
     /** A profile's installed addons, in order. */
     val addons: suspend (profileId: String) -> List<Descriptor>,
     val network: StateFlow<NetworkState>,
+    /** Whether the app is in the foreground ([com.edde746.tortuga.app.AppGraph.foreground]). */
+    val foreground: StateFlow<Boolean>,
     /** `Tortuga/<version>`, sent with every transfer unless the stream asks for its own. */
     val userAgent: String,
     /** Where file operations run. */

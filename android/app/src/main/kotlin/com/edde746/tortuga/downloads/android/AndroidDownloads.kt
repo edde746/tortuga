@@ -107,6 +107,11 @@ internal class AndroidDownloads(
         if (mutableInstalled.value.isEmpty()) buildProduct()
     }
 
+    /** The worker runs: every graph's downloads waiting for a server that gave no answer try again. Main thread. */
+    fun retryUnreachable() {
+        mutableInstalled.value.forEach { it.manager.retryUnreachable() }
+    }
+
     /** The notification's Pause: every running or queued download of every graph pauses. Main thread. */
     fun pauseAll() {
         for (entry in mutableInstalled.value) {
@@ -136,13 +141,14 @@ internal class AndroidDownloads(
     fun underWay(): Int = mutableInstalled.value.sumOf { entry -> entry.manager.all.value.count { it.status in UNDER_WAY } }
 
     /**
-     * Some graph has downloads under way that wait for the network: offline, or on a metered one with Wi-Fi only. The
-     * worker ending then asks WorkManager to run it again once its network constraint holds, so they go on even when
-     * the process is gone by then.
+     * Some graph has downloads under way that wait for the network: offline, on a metered one with Wi-Fi only, or for a
+     * server that gave no answer ([com.edde746.tortuga.downloads.DownloadManager.waitingForServer]). The worker ending
+     * then asks WorkManager to run it again, once its network constraint holds and after its backoff, so they go on
+     * even when the process is gone by then.
      */
     fun waitingForNetwork(): Boolean = mutableInstalled.value.any { entry ->
         val downloads = entry.manager.all.value.filter { it.status in UNDER_WAY }
-        downloads.isNotEmpty() && (!entry.graph.network.value.online || downloads.any { it.waitingForWifi })
+        downloads.isNotEmpty() && (!entry.graph.network.value.online || downloads.any { it.waitingForWifi } || entry.manager.waitingForServer)
     }
 
     /** The Wi-Fi only setting of each graph whose queue is active ([DownloadPlatform.onQueueActive]), by its transport. */

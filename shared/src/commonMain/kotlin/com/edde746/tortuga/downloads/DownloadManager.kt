@@ -113,6 +113,13 @@ class DownloadManager internal constructor(
     private val running = mutableMapOf<Long, Running>()
     private val runningIds = MutableStateFlow<Set<Long>>(emptySet())
 
+    /**
+     * Queued downloads whose server gave no answer through their retries ([Outcome.Unreachable]): held, not started
+     * and not counted as [active], until the network changes, the app comes to the foreground, the user acts or the
+     * platform asks ([retryUnreachable]).
+     */
+    private val unreachable = MutableStateFlow<Set<Long>>(emptySet())
+
     /** Why the queue stopped until the user acts; null while it runs. */
     private val stopped = MutableStateFlow<QueueStop?>(null)
     private var failureStreak = 0
@@ -151,10 +158,25 @@ class DownloadManager internal constructor(
     /** The download location's space; refreshed as downloads change and when asked ([refreshStorage]). */
     val storage: StateFlow<DownloadStorage> = mutableStorage.asStateFlow()
 
-    /** Some download is queued, resolving or downloading and the network allows it: Android's worker runs while true. */
-    val active: StateFlow<Boolean> = combine(rows.filterNotNull(), runningIds, stopped, env.network, env.device) { rows, running, stop, network, _ ->
-        running.isNotEmpty() || (stop == null && env.networkAllows(network) && rows.any { it.status == DownloadStatus.QUEUED && it.owners.isNotEmpty() })
+    /**
+     * Some download is queued (not held as [unreachable]), resolving or downloading and the network allows it:
+     * Android's worker runs while true.
+     */
+    val active: StateFlow<Boolean> = combine(rows.filterNotNull(), combine(runningIds, unreachable, ::Pair), stopped, env.network, env.device) { rows, (running, held), stop, network, _ ->
+        running.isNotEmpty() ||
+            (stop == null && env.networkAllows(network) && rows.any { it.status == DownloadStatus.QUEUED && it.owners.isNotEmpty() && it.id !in held })
     }.stateIn(scope, SharingStarted.Eagerly, false)
+
+    /** Some queued download waits for a server that gave no answer: Android's worker ends as a retry. */
+    val waitingForServer: Boolean
+        get() = unreachable.value.let { held -> rows.value.orEmpty().any { it.id in held && it.status == DownloadStatus.QUEUED } }
+
+    /** Queued downloads waiting for a server that gave no answer try again, with their retries anew. Main thread. */
+    fun retryUnreachable() {
+        if (unreachable.value.isEmpty()) return
+        unreachable.value = emptySet()
+        wake()
+    }
 
     /** Where downloads can go now ([DownloadPlatform.locations]), and the one new downloads use. */
     val locations: StateFlow<DownloadLocations> = mutableLocations.asStateFlow()
@@ -539,12 +561,16 @@ class DownloadManager internal constructor(
                     stopRunning(StopReason.REQUEUE)
                     return@collect
                 }
+                retryUnreachable()
                 wake()
                 if (before != null && (!before.online || before.metered != network.metered)) {
                     launch { saveMissingExtras() }
                     launch { runRules(force = false) }
                 }
             }
+        }
+        scope.launch {
+            env.foreground.collect { foreground -> if (foreground) retryUnreachable() }
         }
         scope.launch {
             var previous: Map<Pair<String, String>, WatchState>? = null
@@ -594,7 +620,7 @@ class DownloadManager internal constructor(
         val slots = (env.device.value?.downloadsAtOnce ?: 1) - running.size
         if (slots <= 0) return
         repo.queued().asSequence()
-            .filter { it.id !in running && it.id !in purging }
+            .filter { it.id !in running && it.id !in purging && it.id !in unreachable.value }
             .take(slots)
             .forEach { start(it.id, attached = null) }
     }
@@ -691,6 +717,14 @@ class DownloadManager internal constructor(
                     outcome == Outcome.Requeue -> {
                         repo.setTransferring(id, false)
                         keepProgress(id, reported)
+                        repo.setStatus(id, DownloadStatus.QUEUED)
+                    }
+                    outcome == Outcome.Unreachable -> {
+                        Log.i(TAG) { "download $id: its server gave no answer; it waits for the network to change" }
+                        unreachable.update { it + id }
+                        repo.setTransferring(id, false)
+                        keepProgress(id, reported)
+                        repo.setAttempts(id, 0)
                         repo.setStatus(id, DownloadStatus.QUEUED)
                     }
                     else -> {}
@@ -797,10 +831,11 @@ class DownloadManager internal constructor(
         repo.setStatus(id, DownloadStatus.QUEUED)
     }
 
-    /** A user action: a queue stopped by failures or a full disk runs again. */
+    /** A user action: a queue stopped by failures or a full disk runs again, and downloads waiting for a server try again. */
     private fun userActed() {
         failureStreak = 0
         stopped.value = null
+        unreachable.value = emptySet()
     }
 
     // ---- Owners and deleting ------------------------------------------------------------------------------------------
@@ -1241,6 +1276,7 @@ internal fun AppGraph.installDownloads(
         streamHistory = data.streamHistory,
         addons = { profileId -> addonRegistry(profileId).load() },
         network = network,
+        foreground = foreground,
         userAgent = TortugaHttpClient.userAgent(appVersion),
         io = io,
         clock = clock,

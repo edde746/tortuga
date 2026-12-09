@@ -24,9 +24,10 @@ import kotlin.time.Duration.Companion.seconds
  * The one worker downloads run in ([DownloadScheduler] enqueues it): a foreground `dataSync` service with the
  * downloads' notification ([DownloadNotifications]) while some queue is active, the transfers running in its coroutine
  * ([TransferHost.attach]). It ends once no queue has been active for a moment; when downloads wait for the network
- * then, it ends as a retry, so WorkManager runs it again once its network constraint holds, starting the process if
- * it has to. The system stopping it (the constraint gone, a time limit) cancels it: the transfers stop and the manager
- * queues them again.
+ * then (or for a server that gave no answer), it ends as a retry, so WorkManager runs it again once its network
+ * constraint holds and its backoff has passed, starting the process if it has to; each run tries the downloads waiting
+ * for their server again. The system stopping it (the constraint gone, a time limit) cancels it: the transfers stop
+ * and the manager queues them again.
  *
  * Started in a process WorkManager launched for it (the app was killed), it builds the product's graph, whose manager
  * reconciles the queue and resumes it. Android 12+ refuses a foreground service started from the background: the
@@ -35,7 +36,10 @@ import kotlin.time.Duration.Companion.seconds
 internal class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val downloads = (applicationContext as TortugaApplication).downloads
-        withContext(Dispatchers.Main) { downloads.ensureInstalled() }
+        withContext(Dispatchers.Main) {
+            downloads.ensureInstalled()
+            downloads.retryUnreachable()
+        }
         // After a process start the queue reconciles first (milliseconds): give it a moment to have work.
         if (withTimeoutOrNull(START_GRACE) { downloads.active.first { it } } == null) return end(downloads)
 
