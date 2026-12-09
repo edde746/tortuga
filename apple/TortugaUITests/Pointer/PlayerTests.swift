@@ -419,6 +419,34 @@ final class PlayerTests: TortugaUITestCase {
         ))
     }
 
+    #if os(macOS)
+    /// A quit (⌘Q) mid-episode: the error-video series' episode 2 (the 20 s H.264 file, `tt9900001:1:2`), every tracker
+    /// connected to the fake Trakt, paused at 90 % (18 s) by a click on the timeline. The app ends on its own once its
+    /// teardown is done, and by then the fake Trakt has the playback's stop at 90 %, past Trakt's own 80 %, which
+    /// records the watch itself (so no history write follows it).
+    func testQuitMidEpisodeSendsTheStopToTrakt() throws {
+        let traktBefore = try errorVideoTrakt()
+        try launchDev(addon: true, trackersConnected: true, open: ["board", "detail:series:tortuga-errvid", "streams:series:tortuga-errvid:tt9900001:1:2"])
+        activate(require("streams.row.0", timeout: 60, "episode 2's Streams sheet lists its stream"))
+        let video = require("player.video", timeout: 20, "a click on the stream opens the player")
+        requirePlayback(1, timeout: 90)
+        pause(video, "play/pause doesn't pause episode 2")
+        ready("player.scrub").coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).click()
+        if !waitUntil(10, { (playerPosition() ?? 0) >= 18 }) {
+            fail("a click on the timeline at 18 s left episode 2 at \(playerPosition() ?? 0) s, short of 90 %")
+        }
+
+        app.typeKey("q", modifierFlags: .command)
+        if !app.wait(for: .notRunning, timeout: 20) { fail("⌘Q didn't end the app within 20 s") }
+        let trakt = Array(try errorVideoTrakt().dropFirst(traktBefore.count))
+        let stops = trakt.filter { $0.hasPrefix("scrobble stop of 1x2 at ") }
+        if stops.count != 1 || !(stops.first.map { (Double($0.split(separator: " ")[5]) ?? 0) >= 80 } ?? false) {
+            fail("the fake Trakt didn't get the quit's one stop of 1x2 at 80 % or more: it received \(trakt)")
+        }
+        if trakt.contains(where: { $0.hasPrefix("history mark") }) { fail("a history write came after a stop past 80 %: \(trakt)") }
+    }
+    #endif
+
     /// Settings → Playback → Skipping with Intros set to skip automatically (shot as "skip-settings"), kept for the
     /// next launch (`--dev-data`): over the chapters series' first episode's intro the skip button counts down (shot as
     /// "skip-auto") and the intro skips without a tap, a click or a key.

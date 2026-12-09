@@ -233,18 +233,40 @@ class TrackerCoordinator internal constructor(
         }
     }
 
+    /**
+     * The app is quitting: ends the open playback with its stop (and the watch it recorded) and returns once every
+     * service's channel has sent what it holds. Unbounded: [TrackerHub.settle] bounds it.
+     */
+    internal suspend fun settle() {
+        val done = CompletableDeferred<Unit>()
+        events.trySend(Event.Settle(done))
+        done.await()
+    }
+
     // Playback
 
     private sealed interface Event {
-        val source: PlaybackObserver
+        /** The observer that sent it; `null` for one that isn't a playback's. */
+        val source: PlaybackObserver?
 
         class Started(override val source: PlaybackObserver, val meta: MetaItem, val videoId: String, val at: PlaybackPosition, val playing: Boolean) : Event
         class PlayingChanged(override val source: PlaybackObserver, val playing: Boolean, val at: PlaybackPosition) : Event
         class Position(override val source: PlaybackObserver, val at: PlaybackPosition) : Event
         class Stopped(override val source: PlaybackObserver, val at: PlaybackPosition) : Event
+
+        /** [settle]'s: behind the playback events sent before it. */
+        class Settle(val done: CompletableDeferred<Unit>) : Event {
+            override val source: PlaybackObserver? get() = null
+        }
     }
 
     private suspend fun handle(event: Event) {
+        if (event is Event.Settle) {
+            playback?.let(::close)
+            for (channel in channels.values.toList()) channel.settle()
+            event.done.complete(Unit)
+            return
+        }
         if (event is Event.Started) {
             source = event.source
             playback?.let(::close)
@@ -256,7 +278,7 @@ class TrackerCoordinator internal constructor(
             return
         }
         when (event) {
-            is Event.Started -> Unit
+            is Event.Started, is Event.Settle -> Unit
             is Event.PlayingChanged -> playback?.let { p ->
                 p.move(event.at)
                 report(p, if (event.playing) ScrobbleState.START else ScrobbleState.PAUSE)

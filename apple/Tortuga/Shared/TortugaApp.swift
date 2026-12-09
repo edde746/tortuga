@@ -39,6 +39,8 @@ struct TortugaApp: App {
             // row broke its title after every letter.
             LaunchView(launch: launch)
                 .frame(minWidth: 680)
+                // A quit waits for the app's teardown (`AppDelegate.applicationShouldTerminate`).
+                .onAppear { appDelegate.shutdown = { [launch] in await launch.shutdown() } }
         }
         .defaultSize(width: 1280, height: 720)
         // The toolbar no taller than the row of the window's buttons, and navigation only: on the top-level screens,
@@ -144,6 +146,10 @@ struct LaunchView: View {
         .onAppear {
             launch.onWindowVisibleChanged(NSApp.occlusionState.contains(.visible))
         }
+        #else
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willTerminateNotification)) { _ in
+            launch.onTerminate()
+        }
         #endif
         // The URLs the app is asked to open (the Info.plist's URL types): Google's sign-in returning to the app (its
         // reversed client ID's scheme), which its SDK takes, on iPhone, iPad and the Mac; watch-together invites
@@ -167,8 +173,27 @@ struct LaunchView: View {
 
 #if os(macOS)
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    /// The app's teardown for a quit (`AppLaunch.shutdown`), set once the window is up.
+    var shutdown: (() async -> Void)?
+    private var shuttingDown = false
+
     /// The window is the app; closing it quits instead of leaving audio playing with no window.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
+    /// A quit (⌘Q, the menu, the last window closed, logging out) waits for the app's teardown: the playback's last
+    /// progress and the trackers' stop go out before the process ends. The windows go at once, so the quit reads as
+    /// instant.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let shutdown else { return .terminateNow }
+        if shuttingDown { return .terminateLater }
+        shuttingDown = true
+        for window in sender.windows { window.orderOut(nil) }
+        Task { @MainActor in
+            await shutdown()
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
 
     /// The system's chrome in the app's one theme, dark, whatever the Mac's appearance: the window's title bar and
     /// toolbar, its sheets, alerts and file panels, the menus and popovers, Sparkle's windows. Set before the window

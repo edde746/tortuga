@@ -13,10 +13,13 @@ import com.edde746.tortuga.trackers.trakt.TraktLists
 import com.edde746.tortuga.trackers.trakt.TraktProvider
 import com.edde746.tortuga.trackers.trakt.TraktRelated
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
 /**
@@ -131,6 +134,18 @@ class TrackerHub internal constructor(
 
     internal fun marks(profileId: String): WatchedMarkListener = coordinator(profileId).marks
 
+    /**
+     * The app is quitting: every profile's open playback ends with its stop, and what the services' channels hold goes
+     * out ([TrackerCoordinator.settle]), for at most [SETTLE_TIMEOUT]; what is still unsent then is dropped (a failed
+     * write is queued for the next run as it fails).
+     */
+    suspend fun settle() {
+        val settled = withTimeoutOrNull(SETTLE_TIMEOUT) {
+            coroutineScope { for (coordinator in coordinators.values) launch { coordinator.settle() } }
+        }
+        if (settled == null) Log.w(TAG) { "the trackers' last writes didn't go out within $SETTLE_TIMEOUT of the quit" }
+    }
+
     private companion object {
         const val TAG = "trackers"
 
@@ -139,5 +154,8 @@ class TrackerHub internal constructor(
          * often (and a server without the counter shows another device's change by then).
          */
         val LISTING_MAX_AGE = 30.minutes
+
+        /** The longest a quit waits for the trackers ([settle]). */
+        val SETTLE_TIMEOUT = 3.seconds
     }
 }

@@ -254,6 +254,13 @@ class PlaybackController internal constructor(
         stop()
     }
 
+    /** [close], then returns once the playback's session has made its last writes (its progress). */
+    internal suspend fun shutdown() {
+        val session = active?.session
+        close()
+        session?.awaitClosed()
+    }
+
     /** What the session asks beyond the player: another episode needs a stream picked, in its Streams sheet. */
     private fun onSessionEvent(event: SessionEvent) {
         if (event !is SessionEvent.ChooseStream) return

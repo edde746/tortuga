@@ -29,6 +29,9 @@ internal class ServiceChannel(private val scope: CoroutineScope, private val ser
     private val queue = ArrayDeque<Entry>()
     private var drain: Job? = null
 
+    /** The entry being sent, out of [queue]. */
+    private var running: Entry? = null
+
     /**
      * Queues [send], which returns whether a request went out (spacing follows only then) and must not throw. The
      * answer completes with `true` once it ran, `false` when it was shed or the channel stopped.
@@ -48,10 +51,16 @@ internal class ServiceChannel(private val scope: CoroutineScope, private val ser
         return entry.done
     }
 
+    /** Returns once every entry queued, and each one queued meanwhile, ran; the spacing after the last isn't waited. */
+    suspend fun settle() {
+        while (true) (queue.lastOrNull() ?: running ?: return).done.await()
+    }
+
     private suspend fun drainQueue() {
         try {
             while (true) {
                 val entry = queue.removeFirstOrNull() ?: break
+                running = entry
                 val requested = try {
                     entry.send()
                 } catch (e: CancellationException) {
@@ -60,6 +69,8 @@ internal class ServiceChannel(private val scope: CoroutineScope, private val ser
                 } catch (e: Exception) {
                     Log.e(TAG, e) { "${service.id}: write failed unexpectedly" }
                     true
+                } finally {
+                    running = null
                 }
                 entry.done.complete(true)
                 if (requested) delay(entry.spacing)

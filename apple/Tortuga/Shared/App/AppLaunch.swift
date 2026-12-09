@@ -149,6 +149,52 @@ final class AppLaunch {
     }
     #endif
 
+    /// A quit: what it owes first, the playback's last progress and the trackers' stop, each bounded
+    /// (`RootSession.shutdown`, `AppSession.shutdown`, which run on the main thread), then the running app closes.
+    func shutdown() async {
+        do {
+            switch phase {
+            case .product(let root):
+                try await Self.shutdown(UncheckedBox(root.root))
+            #if DEBUG
+            case .dev(let app):
+                try await Self.shutdown(UncheckedBox(app.session))
+            #endif
+            case .starting, .failed:
+                break
+            }
+        } catch {
+            log.error("The quit's teardown failed: \(error.localizedDescription)")
+        }
+    }
+
+    nonisolated private static func shutdown(_ root: UncheckedBox<RootSession>) async throws {
+        try await root.value.shutdown()
+    }
+
+    #if DEBUG
+    nonisolated private static func shutdown(_ app: UncheckedBox<AppSession>) async throws {
+        try await app.value.shutdown()
+    }
+    #endif
+
+    #if !os(macOS)
+    /// The system ends the process (`UIApplication.willTerminateNotification`: the app swiped away while it ran, playing
+    /// in the background for one): `shutdown`, with the main run loop turning for it in slices, since the process ends
+    /// as this returns. The system allows about five seconds; this waits four at most.
+    func onTerminate() {
+        let done = TerminateDone()
+        Task { @MainActor in
+            await shutdown()
+            done.value = true
+        }
+        let deadline = Date(timeIntervalSinceNow: 4)
+        while !done.value, Date() < deadline {
+            RunLoop.main.run(mode: .default, before: min(deadline, Date(timeIntervalSinceNow: 0.05)))
+        }
+    }
+    #endif
+
     /// Follows a link the system handed the app (a watch-together invite, `tortuga://watch?code=…&relay=…`, or a
     /// `stremio:` link: an addon's install, a title, a catalog): the product's account shell takes it
     /// (`RootSession.openUrl`, which keeps it until a profile runs); while the core starts, it waits. In DEBUG builds a
@@ -292,3 +338,11 @@ private final class UnifiedLogSink: NSObject, LogSink {
         }
     }
 }
+
+#if !os(macOS)
+/// Whether the teardown `AppLaunch.onTerminate` waits for is done; set and read on the main thread.
+@MainActor
+private final class TerminateDone {
+    var value = false
+}
+#endif

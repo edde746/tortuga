@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** What the account shell shows ([RootSession.screen]). */
 sealed interface RootScreen {
@@ -101,6 +102,20 @@ class RootSession(
                 pendingLink = pending
                 running.switchProfile()
             }
+        }
+    }
+
+    /**
+     * Ends the running app for a quit: what a quit owes first, the playback's last progress and the trackers' stop
+     * ([AppSession.shutdown], bounded), then [close]. Runs on the app's main thread (the graph's dispatcher) whichever
+     * thread calls it. Later calls do nothing.
+     */
+    suspend fun shutdown(): Unit = withContext(graph.scope.coroutineContext.minusKey(Job)) {
+        if (closed) return@withContext
+        try {
+            app?.shutdown()
+        } finally {
+            close()
         }
     }
 

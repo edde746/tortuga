@@ -9,10 +9,12 @@ import com.edde746.tortuga.playback.session.choice
 import com.edde746.tortuga.playback.session.urlStream
 import com.edde746.tortuga.trackers.TrackerService.SIMKL
 import com.edde746.tortuga.trackers.TrackerService.TRAKT
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /** A real playback session feeding the coordinator: what the player does is what the trackers hear. */
@@ -93,6 +95,60 @@ class PlaybackTrackingTest {
             second.advance(30.seconds)
 
             assertEquals(listOf("scrobble START 0", "scrobble STOP 1", "scrobble START 0", "scrobble STOP 10"), f.calls(TRAKT))
+        } finally {
+            f.close()
+        }
+    }
+
+    /**
+     * A quit mid-film: once the session's last writes are made and the trackers settled, the progress is saved and the
+     * stop, with the history write behind it, went out, though the service answers slowly; the app's scope may end.
+     */
+    @Test
+    fun aQuitSavesTheProgressAndSendsTheStopBeforeTheAppGoes() = runTest {
+        val h = SessionHarness(this)
+        h.hostedLinks()
+        val f = TrackerFixture(this)
+        try {
+            f.connect(TRAKT)
+            f.coordinator.follow(h.session)
+            h.start(PlayRequest(MOVIE, MOVIE.id, choice(urlStream("https://addon.example/movie"))))
+            h.engine.open(duration = 1000.0)
+            h.settle()
+            h.playTo(750.0)
+            f.tracker(TRAKT).latency = 1.seconds
+
+            h.session.close()
+            h.session.awaitClosed()
+            f.hub.settle()
+
+            assertEquals(750_000L, h.item(MOVIE.id)?.state?.timeOffset)
+            // 75 % is short of Trakt's own 80 %: the profile's 70 % counts it, so a history write follows the stop.
+            assertEquals(listOf("scrobble START 0", "scrobble STOP 75", "reconcile 75"), f.calls(TRAKT))
+        } finally {
+            f.close()
+        }
+    }
+
+    /** A service that doesn't answer holds a quit no longer than the trackers' bound. */
+    @Test
+    fun aHungServiceHoldsTheQuitThreeSecondsAtMost() = runTest {
+        val h = SessionHarness(this)
+        h.hostedLinks()
+        val f = TrackerFixture(this)
+        try {
+            f.connect(TRAKT)
+            f.coordinator.follow(h.session)
+            h.start(PlayRequest(MOVIE, MOVIE.id, choice(urlStream("https://addon.example/movie"))))
+            h.engine.open(duration = 1000.0)
+            h.settle()
+            h.playTo(100.0)
+            f.tracker(TRAKT).latency = 10.minutes
+
+            h.session.close()
+            val quit = currentTime
+            f.hub.settle()
+            assertTrue(currentTime - quit <= 3_000, "the quit waited ${currentTime - quit} ms")
         } finally {
             f.close()
         }

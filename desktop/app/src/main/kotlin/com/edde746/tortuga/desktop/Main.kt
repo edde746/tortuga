@@ -90,6 +90,9 @@ import kotlin.math.roundToInt
 import kotlin.system.exitProcess
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 
 private val isWindows = System.getProperty("os.name").startsWith("Windows")
 private val isLinux = System.getProperty("os.name").startsWith("Linux")
@@ -522,16 +525,20 @@ private class DesktopApp(
     }
 
     /**
-     * Ends the playback (the engine terminates on its own thread; the display restore is queued), waits for mpv and the
-     * display, then exits with [code].
+     * Ends the playback (the engine terminates on its own thread; the display restore is queued), waits for mpv, the
+     * display, and what the quit owes first, the playback's last progress and the trackers' stop (bounded:
+     * [RootSession.shutdown], [AppSession.shutdown]), then exits with [code].
      */
     fun close(code: Int) {
         if (!closing.compareAndSet(false, true)) return
         test?.event("close")
         // A start from now on waits for this process to end and is the next app.
         instance?.stop()
-        app?.close()
-        root?.close()
+        // Undispatched: the playback stops now, before the engines are awaited.
+        val teardown = boot.graph.scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            app?.shutdown()
+            root?.shutdown()
+        }
         Thread({
             val start = System.nanoTime()
             val released = engines.all { it.awaitReleased(10.seconds) }
@@ -542,6 +549,7 @@ private class DesktopApp(
             displayAwake?.close()
             test?.event("released", mapOf("terminated" to released, "engines" to playbacks, "ms" to (System.nanoTime() - start) / 1_000_000))
             test?.finish(if (released) "ok" else "terminate-timeout")
+            runBlocking { teardown.join() }
             SwingUtilities.invokeLater { window.dispose() }
             network.close()
             boot.close()

@@ -107,6 +107,9 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.seconds
 
 /** What can cover the running app's screens ([AppSessionState.overlay]). */
 sealed interface AppOverlay {
@@ -745,6 +748,25 @@ class AppSession internal constructor(
         scope.cancel()
     }
 
+    /**
+     * Ends the app for a quit (the window closed, the app told to quit) before the process goes: the playback stops and
+     * its last progress is saved, for at most [QUIT_PLAYBACK_TIMEOUT], then the trackers send what they hold, its stop
+     * among it ([com.edde746.tortuga.trackers.TrackerHub.settle], bounded by itself); then [close]. Runs on the app's
+     * main thread (the graph's dispatcher) whichever thread calls it: Swift starts it on its cooperative pool. Later calls
+     * do nothing.
+     */
+    suspend fun shutdown(): Unit = withContext(graph.scope.coroutineContext.minusKey(Job)) {
+        if (closed) return@withContext
+        try {
+            if (withTimeoutOrNull(QUIT_PLAYBACK_TIMEOUT) { playback.shutdown() } == null) {
+                Log.w(TAG) { "the playback's last progress wasn't saved within $QUIT_PLAYBACK_TIMEOUT of the quit" }
+            }
+            graph.trackers?.settle()
+        } finally {
+            close()
+        }
+    }
+
     /** The room's hold on this session's playbacks. */
     private fun wireWatchTogether() {
         val room = watchTogether
@@ -896,3 +918,6 @@ class AppSession internal constructor(
 private class PendingParentCheck(val check: ParentCheck, val onUnlocked: suspend () -> Unit)
 
 private const val TAG = "AppSession"
+
+/** The longest a quit waits for the playback's last progress to be saved ([AppSession.shutdown]). */
+private val QUIT_PLAYBACK_TIMEOUT = 3.seconds

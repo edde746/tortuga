@@ -575,6 +575,12 @@ class PlaybackSession internal constructor(
         recorder.close()
     }
 
+    /** Returns once the session [close]d has made its last writes (the video's progress among them). */
+    internal suspend fun awaitClosed() {
+        check(closed) { "the session is still open" }
+        checkNotNull(scope.coroutineContext[Job]).join()
+    }
+
     // Starting and switching
 
     private fun begin(request: PlayRequest) {
