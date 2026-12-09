@@ -17,12 +17,12 @@ import java.lang.invoke.MethodType
 import java.nio.charset.StandardCharsets.UTF_16LE
 
 /**
- * Calls [onChange] on every `WM_DISPLAYCHANGE` (a display's mode changed, or one came or went). Windows broadcasts it to
- * top-level windows only, and AWT keeps its own window procedure, so a hidden top-level window of its own, on a thread of
- * its own with its own message pump, hears it. The callback runs on that thread: hand the work off. What it throws is
- * logged.
+ * Calls [onChange] on every `WM_DISPLAYCHANGE` (a display's mode changed, or one came or went) and [onResume] on every
+ * `WM_POWERBROADCAST` that says the system woke from sleep. Windows broadcasts both to top-level windows only, and AWT
+ * keeps its own window procedure, so a hidden top-level window of its own, on a thread of its own with its own message
+ * pump, hears them. The callbacks run on that thread: hand the work off. What one throws is logged.
  */
-internal class WindowsDisplayChanges(private val onChange: () -> Unit) {
+internal class WindowsDisplayChanges(private val onResume: () -> Unit, private val onChange: () -> Unit) {
     private val upcall: MemorySegment = Linker.nativeLinker().upcallStub(
         MethodHandles.lookup().findVirtual(
             WindowsDisplayChanges::class.java, "windowProc",
@@ -39,6 +39,7 @@ internal class WindowsDisplayChanges(private val onChange: () -> Unit) {
     @Suppress("unused") // Called from native code through [upcall].
     private fun windowProc(hwnd: MemorySegment, msg: Int, wParam: Long, lParam: Long): Long {
         if (msg == WM_DISPLAYCHANGE) call("display change", onChange)
+        if (msg == WM_POWERBROADCAST && (wParam == PBT_APMRESUMEAUTOMATIC || wParam == PBT_APMRESUMESUSPEND)) call("resume", onResume)
         return Api.defWindowProcW.invokeWithArguments(hwnd, msg, wParam, lParam) as Long
     }
 
@@ -64,7 +65,7 @@ internal class WindowsDisplayChanges(private val onChange: () -> Unit) {
             0, className, className, 0, 0, 0, 0, 0, MemorySegment.NULL, MemorySegment.NULL, instance, MemorySegment.NULL,
         ) as MemorySegment
         if (hwnd.address() == 0L) {
-            Log.e(TAG) { "CreateWindowExW failed: no display changes are heard" }
+            Log.e(TAG) { "CreateWindowExW failed: no display changes or wakes from sleep are heard" }
             return@use
         }
         val msg = a.allocate(48) // MSG
@@ -91,5 +92,8 @@ internal class WindowsDisplayChanges(private val onChange: () -> Unit) {
     private companion object {
         const val TAG = "display"
         const val WM_DISPLAYCHANGE = 0x007E
+        const val WM_POWERBROADCAST = 0x0218
+        const val PBT_APMRESUMESUSPEND = 0x7L
+        const val PBT_APMRESUMEAUTOMATIC = 0x12L
     }
 }

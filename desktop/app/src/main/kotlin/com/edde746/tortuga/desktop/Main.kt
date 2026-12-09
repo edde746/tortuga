@@ -273,9 +273,17 @@ private class DesktopApp(
     }
     private val displayMatching = if (isWindows) WindowsDisplayMatching({ window.windowHandle }) { name, detail -> test?.event(name, detail) } else null
 
-    /** Windows' display changes: the display matching puts back what a run that died left switched ([WindowsDisplayMatching.recover]). */
+    /**
+     * Windows' display changes and wakes from sleep: a display change lets the display matching put back what a run that
+     * died left switched ([WindowsDisplayMatching.recover]); a wake reloads the playing engines' audio output
+     * ([MpvPlayerEngine.onSystemResume]), which can play silence on a stale stream.
+     */
     @Suppress("unused") // Kept for its listener thread.
-    private val windowsEvents = if (isWindows) WindowsDisplayChanges(onChange = { displayMatching?.recover() }) else null
+    private val windowsEvents = if (isWindows) {
+        WindowsDisplayChanges(onResume = { engines.forEach(MpvPlayerEngine::onSystemResume) }, onChange = { displayMatching?.recover() })
+    } else {
+        null
+    }
     private val displayAwake: DesktopDisplayAwake? = when {
         isWindows -> WindowsDisplayAwake()
         isLinux -> LinuxDisplayAwake()

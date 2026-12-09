@@ -151,6 +151,8 @@ class MpvPlayerEngine internal constructor(
     /** The playback info shows ([setStatsWanted]): its stats are read when [nextStatsNanos] comes. */
     private var statsWanted = false
     private var nextStatsNanos = 0L
+    /** When the audio output is reloaded: a device lost to `null`, a wake from sleep. */
+    private val audioRecovery = AudioRecovery()
 
     private val thread = Thread(::run, "mpv").apply { isDaemon = true; start() }
 
@@ -501,6 +503,11 @@ class MpvPlayerEngine internal constructor(
     /** Waits until [release] has finished (mpv_terminate_destroy returned, or the core was left alive); false on timeout. */
     fun awaitReleased(timeout: Duration): Boolean = terminated.await(timeout.inWholeMilliseconds, TimeUnit.MILLISECONDS)
 
+    /** The system woke from sleep: the audio output is reloaded, twice ([AudioRecovery]). Any thread. */
+    fun onSystemResume() {
+        post { audioRecovery.requestResume() }
+    }
+
     /**
      * Reads mpv properties as strings (null when unavailable), for diagnostics and test reports. Blocks until the
      * mpv thread answers; never call it from a listener callback.
@@ -533,6 +540,7 @@ class MpvPlayerEngine internal constructor(
             guarded("event") {
                 handleEvent(c.waitEvent(waitTimeoutSeconds()))
                 if (statsWanted && System.nanoTime() >= nextStatsNanos) readStats()
+                runAudioRecovery(c)
             }
         }
     }
@@ -642,6 +650,7 @@ class MpvPlayerEngine internal constructor(
             MpvFfi.MPV_EVENT_START_FILE() -> update { startFile() }
             MpvFfi.MPV_EVENT_FILE_LOADED() -> {
                 update { fileLoaded() }
+                audioRecovery.setFileLoaded(true, nowMillis())
                 val c = core
                 if (c != null) for (args in pendingSubtitles) logIfFailed("sub-add", c.command(*args.toTypedArray()))
                 pendingSubtitles.clear()
@@ -654,6 +663,7 @@ class MpvPlayerEngine internal constructor(
                 // The log lines that explain a failure wait behind its end-file: taken first, so the error goes out with them.
                 val next = if (reason == MpvFfi.MPV_END_FILE_REASON_ERROR()) core?.let(::takePendingBehindEndFile) else null
                 update { endFile(reason, code, MpvCore.errorString(code)) }
+                audioRecovery.setFileLoaded(false, nowMillis())
                 next?.let(::handleEvent)
             }
             // mpv names the URL it failed to open ("Failed to open <url>."), and stream URLs carry API keys: the
@@ -699,6 +709,11 @@ class MpvPlayerEngine internal constructor(
         val format = mpv_event_property.format(p)
         val string = if (format == MpvFfi.MPV_FORMAT_STRING() && data.address() != 0L) data.get(ValueLayout.ADDRESS, 0).utf8() else null
         when (name) {
+            "current-ao" -> audioRecovery.setOutput(string, nowMillis())
+            "audio-device-list" -> {
+                audioRecovery.onDeviceListChanged(nowMillis())
+                update { if (string != null) text(name, string) else unavailable(name) }
+            }
             "osd-dimensions" -> {
                 val aspect = MpvState.surfaceAspect(string)
                 if (aspect != surfaceAspect) {
@@ -731,9 +746,32 @@ class MpvPlayerEngine internal constructor(
         lifecycle.publishable()?.let { listener?.onState(it) }
     }
 
-    /** How long mpv_wait_event may block: until the next stats reading is due, else until woken. */
-    private fun waitTimeoutSeconds(): Double =
-        if (statsWanted) (nextStatsNanos - System.nanoTime()).coerceAtLeast(0) / 1e9 else -1.0
+    /** How long mpv_wait_event may block: until the next stats reading or audio reload is due, else until woken. */
+    private fun waitTimeoutSeconds(): Double {
+        val stats = if (statsWanted) (nextStatsNanos - System.nanoTime()).coerceAtLeast(0) / 1e9 else null
+        val audio = audioRecovery.nextDueAt()?.let { (it - nowMillis()).coerceAtLeast(0) / 1e3 }
+        return listOfNotNull(stats, audio).minOrNull() ?: -1.0
+    }
+
+    /**
+     * Reloads the audio output when [audioRecovery] says so (mpv thread); its give-up stops the file and fails it as an
+     * output that didn't play ([EngineErrorKind.DECODE]).
+     */
+    private fun runAudioRecovery(c: MpvCore) {
+        when (val action = audioRecovery.next(nowMillis()) ?: return) {
+            is AudioRecovery.Action.Reload -> {
+                log.log(System.Logger.Level.WARNING, "audio output: ao-reload ({0}, attempt {1})", action.reason, action.attempt)
+                logIfFailed("ao-reload", c.command("ao-reload"))
+            }
+            AudioRecovery.Action.GiveUp -> {
+                log.log(System.Logger.Level.WARNING, "audio output: still none after {0} reloads; stopping the file", AudioRecovery.NULL_BUDGET)
+                logIfFailed("stop", c.command("stop"))
+                fail("audio output failed: no audio device took the audio after ${AudioRecovery.NULL_BUDGET} reloads", EngineErrorKind.DECODE)
+            }
+        }
+    }
+
+    private fun nowMillis() = System.nanoTime() / 1_000_000
 
     private fun fail(message: String, kind: EngineErrorKind = EngineErrorKind.OTHER) {
         update { fail(EngineError(message, kind = kind)) }
@@ -779,7 +817,8 @@ class MpvPlayerEngine internal constructor(
 
     /** The desktop's own startup options; [MpvCore.create] sets every engine's (`COMMON_MPV_OPTIONS`) before them. */
     private fun baseOptions(): Map<String, String> = linkedMapOf(
-        // With no audio device that opens, mpv plays on as with ao=null.
+        // With no audio device that opens, mpv plays on as with ao=null; a device that played and went away is reloaded
+        // ([AudioRecovery]).
         "audio-fallback-to-null" to "yes",
     ).apply {
         options.shaderCache?.let { put("gpu-shader-cache-dir", Files.createDirectories(it).toString()) }
@@ -804,6 +843,8 @@ class MpvPlayerEngine internal constructor(
                 "osd-dimensions" to MpvFfi.MPV_FORMAT_STRING(),
                 // The colour space mpv renders to for the display: what the display gets (HDR or SDR).
                 "video-target-params" to MpvFfi.MPV_FORMAT_STRING(),
+                // The audio output in use: `null` once mpv fell back from a device that failed ([AudioRecovery]).
+                "current-ao" to MpvFfi.MPV_FORMAT_STRING(),
             )
 
         fun num(v: Double) = String.format(Locale.ROOT, "%.3f", v)
