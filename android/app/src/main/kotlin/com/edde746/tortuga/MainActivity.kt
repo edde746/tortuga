@@ -71,8 +71,9 @@ class MainActivity : ComponentActivity() {
         this.launch = launch
         val product = if (launch?.dev == true) null else tortuga.product.also { launch?.attachProduct(it.root) }
         this.product = product
-        // A link that launched the app; the root follows it once a profile runs.
-        if (savedInstanceState == null) openLink(intent)
+        // A link that launched the app; the root follows it once a profile runs. Relaunched from Recents, the activity
+        // gets the intent it was first started with again: that link was followed then.
+        if (savedInstanceState == null && (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) openLink(intent)
 
         setContent {
             InterceptPlatformTextInput(UnaskedFocusActions) {
