@@ -45,6 +45,20 @@ final class FullScreenTitleBarPlacementTests: XCTestCase {
         XCTAssertFalse(down(CGRect(x: 0, y: 872, width: 1512, height: 32), 0, proWindow))
     }
 
+    /// The screens come down as far as the title bar that came down reaches below the window's top (under a 24 pt menu
+    /// bar, 24 pt), the resting see-through toolbar beside it counting for nothing; at rest, faded out or kept off the
+    /// window (AppKit's, empty until it comes), nothing.
+    func testScreensComeDownAsFarAsTheTitleBarThatCameDown() {
+        let resting = (frame: CGRect(x: 0, y: 1014, width: 1920, height: 66), alpha: CGFloat(1))
+        let down = (frame: CGRect(x: 0, y: 1024, width: 1920, height: 32), alpha: CGFloat(1))
+        XCTAssertEqual(FullScreenTitleBarPlacement.drop(titleBars: [resting, down], window: plainWindow), 24)
+        XCTAssertEqual(FullScreenTitleBarPlacement.drop(titleBars: [(frame: CGRect(x: 0, y: 858, width: 1470, height: 32), alpha: 1)], window: airWindow), 33)
+        XCTAssertEqual(FullScreenTitleBarPlacement.drop(titleBars: [resting], window: plainWindow), 0)
+        XCTAssertEqual(FullScreenTitleBarPlacement.drop(titleBars: [(frame: down.frame, alpha: 0)], window: plainWindow), 0)
+        XCTAssertEqual(FullScreenTitleBarPlacement.drop(titleBars: [(frame: CGRect(x: 0, y: 2000, width: 1920, height: 32), alpha: 1)], window: plainWindow), 0)
+        XCTAssertEqual(FullScreenTitleBarPlacement.drop(titleBars: [], window: plainWindow), 0)
+    }
+
     private func down(_ titleBar: CGRect, _ alpha: CGFloat, _ window: CGRect) -> Bool {
         FullScreenTitleBarPlacement.isDown(titleBar: titleBar, alpha: alpha, window: window)
     }

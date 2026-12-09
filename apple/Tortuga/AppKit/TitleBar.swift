@@ -1,4 +1,5 @@
 import AppKit
+import Observation
 import SwiftUI
 
 /// The window's title bar on the toolbar's band where nothing there takes a click: under a header row's empty parts on
@@ -138,7 +139,8 @@ enum FullScreenTitleBar {
 /// zoom leaves full screen) and minimize is greyed out, as AppKit's own in full screen (a full-screen window can't be
 /// minimized); AppKit draws the buttons' symbols on hover only on its own, so the copies show none. One set at a time:
 /// the copies hide while AppKit's own show (the title bar down under the menu bar), and they go with the screens'
-/// toolbar (the player up, whose title row has copies of its own) and as the window leaves full screen.
+/// toolbar (the player up, whose title row has copies of its own) and as the window leaves full screen. While the title
+/// bar is down the screens come down with it (`FullScreenTitleBarDrop`).
 @MainActor
 final class FullScreenWindowButtons {
     private static var kept: FullScreenWindowButtons?
@@ -151,6 +153,11 @@ final class FullScreenWindowButtons {
     private weak var ownClose: NSButton?
     private var ownFade: NSKeyValueObservation?
     private var copies: [NSButton] = []
+    /// AppKit's full-screen title bar windows (`NSToolbarFullScreenWindow`): the toolbar's, resting over the top of the
+    /// window, and the title bar the pointer at the screen's top edge brings down under the menu bar.
+    private var titleBarWindows: [NSWindow] = []
+    private var titleBarMoves: [NSObjectProtocol] = []
+    private var titleBarFades: [NSKeyValueObservation] = []
 
     /// Keeps `window`'s buttons shown in full screen from now on.
     static func keep(in window: NSWindow) {
@@ -202,16 +209,77 @@ final class FullScreenWindowButtons {
         followOwn()
     }
 
-    /// The copies hidden while AppKit's own buttons show.
+    /// Follows every full-screen title bar window not yet followed (AppKit may make the one it brings down as it
+    /// comes), then moves the screens with them.
+    private func watchTitleBars() {
+        guard let kind = NSClassFromString("NSToolbarFullScreenWindow") else { return }
+        let center = NotificationCenter.default
+        for titleBar in NSApp.windows where titleBar.isKind(of: kind) && !titleBarWindows.contains(titleBar) {
+            titleBarWindows.append(titleBar)
+            titleBarMoves.append(center.addObserver(forName: NSWindow.didMoveNotification, object: titleBar, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.followTitleBars() }
+            })
+            titleBarFades.append(titleBar.observe(\.alphaValue) { [weak self] _, _ in
+                MainActor.assumeIsolated { self?.followTitleBars() }
+            })
+        }
+        followTitleBars()
+    }
+
+    /// The screens come down as far as a title bar window down over the window reaches (`FullScreenTitleBarPlacement`),
+    /// and go back up with it.
+    private func followTitleBars() {
+        guard let window else { return }
+        let titleBars = titleBarWindows.map { (frame: $0.frame, alpha: $0.alphaValue) }
+        FullScreenTitleBarDrop.shared.set(FullScreenTitleBarPlacement.drop(titleBars: titleBars, window: window.frame))
+    }
+
+    /// The copies hidden while AppKit's own buttons show; the screens move with the title bar.
     private func followOwn() {
         let hidden = (ownClose?.alphaValue ?? 0) > 0
         for copy in copies where copy.isHidden != hidden { copy.isHidden = hidden }
+        watchTitleBars()
     }
 
     private func removeCopies() {
         ownFade = nil
         copies.forEach { $0.removeFromSuperview() }
         copies = []
+        titleBarMoves.forEach(NotificationCenter.default.removeObserver)
+        titleBarMoves = []
+        titleBarFades = []
+        titleBarWindows = []
+        FullScreenTitleBarDrop.shared.set(0)
+    }
+}
+
+/// How far AppKit's full-screen title bar is down under the menu bar, which the pointer at the screen's top edge brings
+/// (`FullScreenTitleBarPlacement`): 0 at rest and out of full screen. That title bar is opaque, with the window's
+/// buttons alone, and comes down over the top of the window: the screens move down as far (`fullScreenTitleBarDrop`),
+/// so it covers the toolbar's band, never the sidebar's rows or a screen's header, and they go back up with it.
+@MainActor
+@Observable
+final class FullScreenTitleBarDrop {
+    static let shared = FullScreenTitleBarDrop()
+    private(set) var height: CGFloat = 0
+
+    func set(_ height: CGFloat) {
+        guard height != self.height else { return }
+        withAnimation(.easeOut(duration: 0.2)) { self.height = height }
+    }
+}
+
+extension View {
+    /// Moves the view down as far as the full-screen title bar has come down (`FullScreenTitleBarDrop`).
+    func fullScreenTitleBarDrop() -> some View {
+        modifier(TitleBarDropOffset())
+    }
+}
+
+/// Reads the drop in its own body, so a change moves the view without building its parent's body again.
+private struct TitleBarDropOffset: ViewModifier {
+    func body(content: Content) -> some View {
+        content.offset(y: FullScreenTitleBarDrop.shared.height)
     }
 }
 

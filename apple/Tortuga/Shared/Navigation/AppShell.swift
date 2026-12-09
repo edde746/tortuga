@@ -250,6 +250,10 @@ struct AppShell: View {
         } detail: {
             RouteStack(app: app, stack: stack)
         }
+        #if os(macOS)
+        // In full screen the screens come down with the title bar the pointer brings down at the screen's top edge.
+        .fullScreenTitleBarDrop()
+        #endif
     }
 
     /// Before iOS 18 and tvOS 18: the split view on iPad, a tab bar elsewhere. An identifier on a `tabItem` label

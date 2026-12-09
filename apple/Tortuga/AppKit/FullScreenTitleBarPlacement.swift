@@ -11,4 +11,14 @@ enum FullScreenTitleBarPlacement {
     static func isDown(titleBar: CGRect, alpha: CGFloat, window: CGRect) -> Bool {
         alpha > 0 && titleBar.maxY < window.maxY
     }
+
+    /// How far a title bar window down over the full-screen window whose frame is `window` reaches below its top: the
+    /// most of `titleBars` (each one's frame and alpha), 0 with none down. One off the window (AppKit keeps the one it
+    /// brings down there, empty, until then) counts for nothing.
+    static func drop(titleBars: [(frame: CGRect, alpha: CGFloat)], window: CGRect) -> CGFloat {
+        titleBars.map { titleBar in
+            titleBar.frame.intersects(window) && isDown(titleBar: titleBar.frame, alpha: titleBar.alpha, window: window)
+                ? window.maxY - titleBar.frame.maxY : 0
+        }.max() ?? 0
+    }
 }

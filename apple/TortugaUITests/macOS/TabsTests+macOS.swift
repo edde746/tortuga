@@ -24,8 +24,8 @@ import XCTest
 /// (`windowToolbarBand`). Asked for the light appearance (a Mac in light mode), the system's chrome stays dark: the
 /// title bar's band and the View menu. The App menu lists Settings…, whose ⌘, shows Settings but leaves the player up
 /// while a video plays; the Playback menu acts on the player and on nothing else. Full screen keeps the window's
-/// buttons where the window has them, over Home and a pushed Detail, one set even with the menu bar down, and its zoom
-/// leaves full screen.
+/// buttons where the window has them, over Home and a pushed Detail, one set even with the menu bar down, Home coming
+/// down with the title bar the top edge brings, and its zoom leaves full screen.
 extension TabsTests {
     func testSidebarListsEveryDestinationAndAClickShowsItsScreen() throws {
         // Continue Watching's titles, for posters on Library's grid.
@@ -200,8 +200,9 @@ extension TabsTests {
     /// and minimize drawn between them (greyed out, as in AppKit's full-screen title bar, which leaves it out of the
     /// accessibility tree), the close button within 3 pt of where it sits in the window, one red close button on the
     /// screen, and the toolbar's sidebar toggle and Back to their right. The top edge pushed brings the title bar down
-    /// under the menu bar with the buttons, still one close button; the pointer away, they are back at the top. A click
-    /// on zoom leaves full screen.
+    /// under the menu bar with the buttons, still one close button, and the screen comes down with it: the sidebar's
+    /// Home row and Home's shortcuts move down at least as far as the close button did, clear of the opaque title bar;
+    /// the pointer away, the buttons are back at the top and so is the Home row. A click on zoom leaves full screen.
     func testFullScreenKeepsTheWindowButtons() throws {
         addTeardownBlock { [weak self] in
             guard let self, self.app.state == .runningForeground, self.isFullScreen else { return }
@@ -223,10 +224,22 @@ extension TabsTests {
         require("board.shortcuts", timeout: 10, "Back returns to Home")
         requireWindowButtonsInFullScreen(at: windowed, "Home in full screen", pushed: false)
         shot("Home, full screen", of: XCUIScreen.main)
+        let resting = closeButtonsShown().first
+        let rows = ["nav.board", "board.shortcuts"].map { require($0, "Home in full screen shows \($0)") }
+        let rowsResting = rows.map(\.frame.minY)
         try pushTopEdge()
         requireCloseButtonsShown(below: Self.menuBarBottom, "Home in full screen, the top edge pushed")
         shot("Home, full screen, the top edge pushed", of: XCUIScreen.main)
+        if let resting, let down = closeButtonsShown().first {
+            for (row, top) in zip(rows, rowsResting) where row.frame.minY < top + down.y - resting.y - 1 {
+                fail("the top edge pushed: the title bar came down \(Int(down.y - resting.y)) pt, \(row.identifier) only \(Int(row.frame.minY - top)) pt, under the title bar")
+            }
+        }
         let zoom = requireWindowButtonsInFullScreen(at: windowed, "Home in full screen, the pointer back from the top edge", pushed: false)
+        // The sidebar's row (Home's shelves may scroll a point or two as the toolbar's band comes and goes).
+        if !waitUntil(2, { abs(rows[0].frame.minY - rowsResting[0]) <= 1 }) {
+            fail("the pointer back from the top edge: the sidebar's Home row at y \(Int(rows[0].frame.minY)), not back at \(Int(rowsResting[0]))")
+        }
         ready(zoom).click()
         requireFullScreen(false, "the zoom button in full screen")
     }
