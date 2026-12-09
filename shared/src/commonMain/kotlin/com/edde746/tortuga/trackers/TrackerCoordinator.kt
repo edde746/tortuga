@@ -123,6 +123,12 @@ class TrackerCoordinator internal constructor(
     /** Per service, when the wait its last rate limit asked for ends. */
     private val holds = mutableMapOf<TrackerService, ComparableTimeMark>()
 
+    /**
+     * Failed writes the queue couldn't store (its database failing: a full disk), oldest first, queued again at the
+     * next replay ([restoreUnsaved]); [UNSAVED_LIMIT] at most.
+     */
+    private val unsaved = ArrayDeque<UnsavedWrite>()
+
     /** Held while a rating finds its trackers, so a later rating of the title reaches each channel after it. */
     private val ratingOrder = Mutex()
 
@@ -913,35 +919,65 @@ class TrackerCoordinator internal constructor(
     /**
      * Queues a failed write of [content] for a retry under the sign-in [b] it was made through, and returns whether it
      * was. Dropped when that sign-in ended meanwhile: its queue went with it, and the row would otherwise replay through
-     * the account that replaced it.
+     * the account that replaced it. One the queue can't store waits in memory for the next replay; it supersedes the
+     * writes for [key] waiting there, as it does the queue's.
      */
     private suspend fun enqueue(tracker: Tracker, b: BoundTracker, key: String, content: QueuedTrackerContent, claim: Long?): Boolean {
         if (current(tracker) == null) {
             Log.i(TAG) { "${b.service.id}: failed write dropped, its account signed out meanwhile" }
             return false
         }
+        val write = UnsavedWrite(b.service, b.account.connectedAt, key, content, claim, clock.now().toEpochMilliseconds())
+        forgetUnsaved(b.service, key, claim)
         val queued = try {
-            queue.enqueue(
-                profileId = profileId,
-                service = b.service,
-                connectedAt = b.account.connectedAt,
-                coalesceKey = key,
-                content = content,
-                progressClaim = claim,
-                watchedAt = clock.now().toEpochMilliseconds(),
-            )
+            store(write)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.e(TAG, e) { "${b.service.id}: write not queued" }
-            false
+            Log.e(TAG, e) { "${b.service.id}: write not queued, kept in memory until the queue takes it" }
+            unsaved.addLast(write)
+            if (unsaved.size > UNSAVED_LIMIT) {
+                val lost = unsaved.removeFirst()
+                Log.e(TAG) { "${lost.service.id}: a failed write was lost: $UNSAVED_LIMIT newer ones wait for the queue to take them" }
+            }
+            return true
         }
         Log.i(TAG) { if (queued) "${b.service.id}: write queued for retry" else "${b.service.id}: write dropped (signed out, or a higher claim waits)" }
         return queued
     }
 
+    /** Queues [write]; whether it was ([TrackerWriteQueue.enqueue]: not when its sign-in ended or a higher claim waits). */
+    private suspend fun store(write: UnsavedWrite): Boolean =
+        queue.enqueue(profileId, write.service, write.connectedAt, write.key, write.content, write.claim, write.watchedAt)
+
+    /** Queues the writes the queue couldn't store before, oldest first; what it still can't waits for the next replay. */
+    private suspend fun restoreUnsaved() {
+        while (true) {
+            val write = unsaved.removeFirstOrNull() ?: return
+            try {
+                store(write)
+            } catch (e: CancellationException) {
+                unsaved.addFirst(write)
+                throw e
+            } catch (e: Exception) {
+                unsaved.addFirst(write)
+                Log.e(TAG, e) { "${unsaved.size} failed write(s) still not queued" }
+                return
+            }
+        }
+    }
+
+    /**
+     * Drops the writes for [key] waiting in memory that a newer one covers: all of them when its [claim] is `null`,
+     * otherwise claims up to it and writes that claim nothing (the queue's rule, [TrackerWriteQueue.invalidate]).
+     */
+    private fun forgetUnsaved(service: TrackerService, key: String, claim: Long?) {
+        unsaved.removeAll { it.service == service && it.key == key && (claim == null || it.claim == null || it.claim <= claim) }
+    }
+
     /** Drops the queued writes for [key] that a write which went through covers ([TrackerWriteQueue.invalidate]). */
     private suspend fun invalidate(service: TrackerService, key: String, appliedProgress: Long?) {
+        forgetUnsaved(service, key, appliedProgress)
         try {
             queue.invalidate(profileId, service, key, appliedProgress)
         } catch (e: CancellationException) {
@@ -953,6 +989,7 @@ class TrackerCoordinator internal constructor(
     }
 
     private suspend fun replayOnce(deferred: MutableSet<TrackerService>) {
+        restoreUnsaved()
         val sends = mutableListOf<Deferred<Boolean>>()
         // A history tracker's rows go out together per direction, as a season mark's do; a series entry's one by one.
         val batches = LinkedHashMap<Pair<Tracker, Boolean>, MutableList<Replay>>()
@@ -1077,6 +1114,16 @@ class TrackerCoordinator internal constructor(
 
     /** A queued watched write with its row. */
     private class Replay(val row: QueuedTrackerWrite, val mark: QueuedTrackerContent.Mark)
+
+    /** A failed write the queue couldn't store, as [TrackerWriteQueue.enqueue] takes it. */
+    private class UnsavedWrite(
+        val service: TrackerService,
+        val connectedAt: Long,
+        val key: String,
+        val content: QueuedTrackerContent,
+        val claim: Long?,
+        val watchedAt: Long,
+    )
 
     /** One tracker's rating write: what it came to, `null` once the tracker left the list; until it ran, failed. */
     private class RatingSend(val service: TrackerService) {
@@ -1258,6 +1305,9 @@ class TrackerCoordinator internal constructor(
 
         /** How long a rate limit that doesn't say when to come back (no `Retry-After`) holds its service. */
         val RATE_LIMIT_HOLD = 10.seconds
+
+        /** Failed writes kept in memory while the queue can't store them; past it the oldest is lost. */
+        const val UNSAVED_LIMIT = 100
 
         /** The remote row a write changes on its service, which queued writes coalesce on. */
         fun coalesceKey(tracker: Tracker, context: TrackerContext): String? = when (tracker) {

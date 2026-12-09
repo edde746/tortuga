@@ -154,6 +154,31 @@ class TrackerRetryQueueTest {
         assertEquals(emptyList(), f.queued())
     }
 
+    /**
+     * A queue that can't store a failed write (its database full) leaves it waiting in memory, and the next replay
+     * after the database recovers sends it; a later write that went through covers its row's meanwhile.
+     */
+    @Test
+    fun aWriteTheQueueCanNotStoreIsReplayedOnceItCan() = runTest {
+        val f = fixture()
+        f.connect(TRAKT)
+        f.data.driver.execute(null, "CREATE TRIGGER disk_full BEFORE INSERT ON tracker_write_queue BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END", 0)
+        val trakt = f.tracker(TRAKT)
+        trakt.failNext("watched", TrackerException.Api(TRAKT, 503))
+        f.mark("tt0903747:1:1", watched = true)
+        trakt.failNext("watched", TrackerException.Api(TRAKT, 503))
+        f.mark("tt0903747:1:2", watched = true)
+        f.mark("tt0903747:1:2", watched = false)
+        assertEquals(emptyList(), f.queued())
+
+        f.replay()
+        f.data.driver.execute(null, "DROP TRIGGER disk_full", 0)
+        f.log.clear()
+        f.replay()
+        assertEquals(listOf("watched tt0903747:1:1"), f.undated(TRAKT))
+        assertEquals(emptyList(), f.queued())
+    }
+
     @Test
     fun aFailedSeasonMarkIsReplayedAsOneRequest() = runTest {
         val f = fixture()

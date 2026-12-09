@@ -54,7 +54,7 @@ class LocalData internal constructor(
         onMigrate,
     )
 
-    private val driver = factory.createDriver(ReportingSchema(TortugaDatabase.Schema, onMigrate))
+    internal val driver = factory.createDriver(ReportingSchema(TortugaDatabase.Schema, onMigrate))
     internal val db = Db(TortugaDatabase(driver), io, wallClock, maxClockDriftMillis)
 
     val profiles: ProfileRepository = ProfileRepository(db)
