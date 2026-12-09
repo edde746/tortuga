@@ -415,18 +415,27 @@ class SearchStore internal constructor(
         val searched = searched
         val answering = searched != null && !addonsUnreadable && (!resultsKnown || results.any { it.state == Loadable.Loading })
         val loading = debounceJob != null || answering
+        val body = when {
+            !online -> SearchBody.Offline(OfflineState.of(offersDownloads))
+            query.isBlank() && recent.isNotEmpty() -> SearchBody.Recent(recent.map { RecentSearch(it, T.browse.search.removeRecentNamed(isolate(it))) })
+            query.isBlank() -> SearchBody.Hint
+            groups.isEmpty() && loading -> SearchBody.Loading
+            searched == null || loading || groups.isNotEmpty() -> SearchBody.Results(groups)
+            addonsUnreadable -> SearchBody.Empty(T.addons.unreadable)
+            plan.isEmpty() -> SearchBody.Empty(T.browse.search.noCatalogs)
+            else -> SearchBody.Empty(T.browse.search.noResults(isolate(searched)))
+        }
+        val found = groups.sumOf { it.items.size }
         return SearchUiState(
             query = query,
             searching = loading && query.isNotBlank(),
-            body = when {
-                !online -> SearchBody.Offline(OfflineState.of(offersDownloads))
-                query.isBlank() && recent.isNotEmpty() -> SearchBody.Recent(recent.map { RecentSearch(it, T.browse.search.removeRecentNamed(isolate(it))) })
-                query.isBlank() -> SearchBody.Hint
-                groups.isEmpty() && loading -> SearchBody.Loading
-                searched == null || loading || groups.isNotEmpty() -> SearchBody.Results(groups)
-                addonsUnreadable -> SearchBody.Empty(T.addons.unreadable)
-                plan.isEmpty() -> SearchBody.Empty(T.browse.search.noCatalogs)
-                else -> SearchBody.Empty(T.browse.search.noResults(isolate(searched)))
+            body = body,
+            announcement = when {
+                loading -> null
+                body is SearchBody.Empty -> body.text
+                body !is SearchBody.Results -> null
+                found > 0 -> T.browse.search.results(found)
+                else -> groups.firstNotNullOfOrNull { (it.status as? SearchGroupStatus.Failed)?.text }
             },
         )
     }

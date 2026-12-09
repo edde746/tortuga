@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -57,6 +56,10 @@ import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -213,6 +216,14 @@ fun SearchScreen(
                 is SearchBody.Empty -> EmptyState(body.text, icon = TortugaIcons.Search)
                 is SearchBody.Results -> Results(body.groups, focus, onRetry, onLoadMore, onOpenItem, onItemMenu)
             }
+            // What the last search came to, said by screen readers while focus stays in the field: a live region speaks
+            // when its words change, so this one node stays through every phase, without words while a search runs.
+            Box(
+                Modifier.size(1.dp).semantics {
+                    liveRegion = LiveRegionMode.Polite
+                    state.announcement?.let { contentDescription = it }
+                },
+            )
         }
     }
     val tv = LocalWindowLayout.current.formFactor == FormFactor.TV
@@ -364,7 +375,7 @@ private fun RecentSearches(
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         item(key = "heading") {
-            Row(Modifier.fillMaxWidth().height(HeaderHeight).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().heightIn(min = HeaderHeight).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 SectionTitle(T.browse.search.recent, Modifier.weight(1f))
                 HeaderAction(T.browse.search.clearRecent, onClear, Modifier.rememberFocus(focus, "recent:clear").layoutProbe("search.recent.clear"))
             }

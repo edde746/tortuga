@@ -1436,6 +1436,9 @@
       "clearRecent": "Bersihkan",
       "removeRecentNamed": "Hapus ${name}",
       "noResults": "Tidak ada hasil untuk “${query}”",
+      "results": {
+        "other": "${n} hasil"
+      },
       "noCatalogs": "Tidak ada add-on terpasang yang dapat melakukan pencarian.",
       "clearQuery": "Hapus pencarian",
       "hint": "Temukan film, serial, dan lainnya di katalog add-on Anda."

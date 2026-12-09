@@ -1465,6 +1465,10 @@
       "clearRecent": "Löschen",
       "removeRecentNamed": "${name} entfernen",
       "noResults": "Keine Ergebnisse für „${query}“",
+      "results": {
+        "one": "${n} Ergebnis",
+        "other": "${n} Ergebnisse"
+      },
       "noCatalogs": "Keines der installierten Add-ons unterstützt die Suche.",
       "clearQuery": "Suche löschen",
       "hint": "Finden Sie Filme, Serien und mehr in den Katalogen Ihrer Add-ons."

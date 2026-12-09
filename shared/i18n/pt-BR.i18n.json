@@ -1494,6 +1494,11 @@
       "clearRecent": "Limpar",
       "removeRecentNamed": "Remover ${name}",
       "noResults": "Nenhum resultado para “${query}”",
+      "results": {
+        "one": "${n} resultado",
+        "many": "${n} de resultados",
+        "other": "${n} resultados"
+      },
       "noCatalogs": "Nenhum dos addons instalados oferece busca.",
       "clearQuery": "Limpar busca",
       "hint": "Encontre filmes, séries e mais nos catálogos dos seus addons."

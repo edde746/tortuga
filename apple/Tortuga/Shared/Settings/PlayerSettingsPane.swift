@@ -279,6 +279,7 @@ private struct CustomPlayerSheet: View {
                 Text(error)
                     .foregroundStyle(Palette.error)
                     .accessibilityIdentifier("settings.player.custom.error")
+                    .announcing(error)
             }
         }
     }

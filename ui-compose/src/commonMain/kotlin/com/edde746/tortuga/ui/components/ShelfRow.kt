@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyItemScope
@@ -34,6 +34,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -118,7 +120,7 @@ fun <T> ShelfRow(
     }
     Column(modifier.fillMaxWidth()) {
         Row(
-            Modifier.fillMaxWidth().height(HeaderHeight).padding(horizontal = dimens.screenPadding),
+            Modifier.fillMaxWidth().heightIn(min = HeaderHeight).padding(horizontal = dimens.screenPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SectionTitle(title, Modifier.weight(1f))
@@ -206,7 +208,7 @@ private const val HAND_OFF_FRAMES = 30
 /** The lazy key of [ShelfRow]'s `end`, apart from any item's. */
 private const val END_KEY = "shelf\u0000end"
 
-/** A shelf's or a group's heading: [LocalTortugaDimens]' `sectionTitleSize`, semibold, one line. */
+/** A shelf's or a group's heading, a heading for screen readers: [LocalTortugaDimens]' `sectionTitleSize`, semibold, one line. */
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(
@@ -214,11 +216,11 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
         style = sectionTitleStyle(),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        modifier = modifier,
+        modifier = modifier.semantics { heading() },
     )
 }
 
-/** A heading row's height (a shelf's, a group's). */
+/** A heading row's least height (a shelf's, a group's): taller where a large font's line needs more. */
 val HeaderHeight = 32.dp
 
 /**
@@ -230,7 +232,7 @@ val HeaderHeight = 32.dp
 fun HeaderAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, trailingIcon: ImageVector? = null) {
     TortugaSurface(
         onClick = onClick,
-        modifier = modifier.height(HeaderHeight),
+        modifier = modifier.heightIn(min = HeaderHeight),
         shape = CircleShape,
         color = Color.Transparent,
         contentColor = TortugaColors.TextMuted,

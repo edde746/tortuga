@@ -11,11 +11,15 @@ import com.edde746.tortuga.presentation.menu.MediaMenuHost
  * @param query the text as typed.
  * @param searching a typed query waits for its debounce, or some catalog hasn't answered: the field's spinner.
  * @param body what shows under the field.
+ * @param announcement what the last search came to, for screen readers to say while focus stays in the field: "12
+ *   results", the [SearchBody.Empty] text, or a catalog's failure when nothing was found; null while a search runs
+ *   (so the same outcome is said again after the next) and where nothing was searched.
  */
 data class SearchUiState(
     val query: String,
     val searching: Boolean,
     val body: SearchBody,
+    val announcement: String? = null,
 )
 
 /** One of [SearchBody.Recent.recent]: the [query] as searched, and its remove button's [removeLabel] ("Remove chernobyl"). */

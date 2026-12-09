@@ -262,6 +262,9 @@ struct SearchScreen: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        // What the last search came to ("12 results", none, a failure), said while focus stays in the field; nothing
+        // while a search runs, so the same outcome is said again after the next.
+        .announcing(state.announcement)
     }
 }
 

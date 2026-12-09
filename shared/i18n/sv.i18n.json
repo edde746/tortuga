@@ -1465,6 +1465,10 @@
       "clearRecent": "Rensa",
       "removeRecentNamed": "Ta bort ${name}",
       "noResults": "Inga resultat för ”${query}”",
+      "results": {
+        "one": "${n} resultat",
+        "other": "${n} resultat"
+      },
       "noCatalogs": "Inget av de installerade tilläggen kan söka.",
       "clearQuery": "Rensa sökning",
       "hint": "Hitta filmer, serier och mer i dina tilläggs kataloger."

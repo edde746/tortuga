@@ -1494,6 +1494,11 @@
       "clearRecent": "Șterge",
       "removeRecentNamed": "Elimină ${name}",
       "noResults": "Niciun rezultat pentru „${query}”",
+      "results": {
+        "one": "${n} rezultat",
+        "few": "${n} rezultate",
+        "other": "${n} de rezultate"
+      },
       "noCatalogs": "Niciuna dintre extensiile instalate nu poate căuta.",
       "clearQuery": "Șterge căutarea",
       "hint": "Găsește filme, seriale și altele în cataloagele extensiilor tale."

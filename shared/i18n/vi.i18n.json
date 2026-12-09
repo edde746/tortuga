@@ -1436,6 +1436,9 @@
       "clearRecent": "Xóa",
       "removeRecentNamed": "Xóa ${name}",
       "noResults": "Không có kết quả cho “${query}”",
+      "results": {
+        "other": "${n} kết quả"
+      },
       "noCatalogs": "Không tiện ích nào đã cài hỗ trợ tìm kiếm.",
       "clearQuery": "Xóa nội dung tìm kiếm",
       "hint": "Tìm phim, phim bộ và nhiều nội dung khác trong danh mục của các tiện ích."

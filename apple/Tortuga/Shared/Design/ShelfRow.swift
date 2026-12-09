@@ -26,13 +26,15 @@ struct ShelfRow<Data: RandomAccessCollection, ID: Hashable, Action: View, Conten
 
     @Environment(\.tortugaDimens) private var dimens
     @Environment(\.screenSides) private var sides
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: dimens.headingGap) {
             HStack(alignment: .firstTextBaseline) {
                 Text(title)
                     .font(Self.titleFont)
-                    .lineLimit(1)
+                    // One line, but whole at the accessibility text sizes, where one line holds few words.
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: dimens.gutter)
                 // A line of the title's font, which lines up with the title's, the spinner centred on it. A spinner's

@@ -1523,6 +1523,12 @@
       "clearRecent": "Wyczyść",
       "removeRecentNamed": "Usuń ${name}",
       "noResults": "Brak wyników dla „${query}”",
+      "results": {
+        "one": "${n} wynik",
+        "few": "${n} wyniki",
+        "many": "${n} wyników",
+        "other": "${n} wyników"
+      },
       "noCatalogs": "Żaden z zainstalowanych dodatków nie obsługuje wyszukiwania.",
       "clearQuery": "Wyczyść wyszukiwanie",
       "hint": "Znajdź filmy, seriale i nie tylko w katalogach swoich dodatków."

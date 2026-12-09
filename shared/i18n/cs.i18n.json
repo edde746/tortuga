@@ -1494,6 +1494,11 @@
       "clearRecent": "Vymazat",
       "removeRecentNamed": "Odebrat ${name}",
       "noResults": "Žádné výsledky pro „${query}“",
+      "results": {
+        "one": "${n} výsledek",
+        "few": "${n} výsledky",
+        "other": "${n} výsledků"
+      },
       "noCatalogs": "Žádný z nainstalovaných doplňků neumí vyhledávat.",
       "clearQuery": "Vymazat hledání",
       "hint": "Hledejte filmy, seriály a další v katalozích svých doplňků."

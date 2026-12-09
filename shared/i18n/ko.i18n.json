@@ -1436,6 +1436,9 @@
       "clearRecent": "지우기",
       "removeRecentNamed": "${name} 제거",
       "noResults": "“${query}”에 대한 검색 결과가 없습니다",
+      "results": {
+        "other": "검색 결과 ${n}개"
+      },
       "noCatalogs": "설치된 애드온 중 검색을 지원하는 애드온이 없습니다.",
       "clearQuery": "검색어 지우기",
       "hint": "애드온 카탈로그에서 영화, 시리즈 등을 찾아보세요."

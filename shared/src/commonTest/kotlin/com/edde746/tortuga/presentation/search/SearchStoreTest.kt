@@ -30,6 +30,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -136,6 +137,7 @@ class SearchStoreTest {
         assertEquals(listOf("tt0111161", "tt0293927", "tt3882670", "tt12975816"), state.groups[0].items.map { it.id })
         assertEquals("1994", state.groups[0].items[0].year)
         assertTrue(state.searching, "the first results show while other catalogs answer")
+        assertNull(state.announcement, "nothing is said while catalogs still answer")
 
         advanceTimeBy(5.seconds)
         runCurrent()
@@ -143,6 +145,7 @@ class SearchStoreTest {
         assertEquals(SearchGroupStatus.Ready(loadingMore = false), state.groups[2].status)
         assertEquals(listOf("Shawshank"), state.groups[2].items.map { it.title }, "each id once")
         assertFalse(state.searching)
+        assertEquals("5 results", state.announcement, "what was found is said once every catalog answered")
         assertEquals(emptyList(), f.recent(), "typing isn't remembered")
 
         store.setQuery("  shawshank ")
@@ -226,6 +229,7 @@ class SearchStoreTest {
         store.search("nothing")
         runCurrent()
         assertEquals(SearchBody.Empty("No results for “\u2068nothing\u2069”"), store.state.value.body, "the query isolated")
+        assertEquals("No results for “\u2068nothing\u2069”", store.state.value.announcement)
 
         val cannotSearch = f.store(listOf(catalogAddon("plain", """[{"type":"movie","id":"trending"}]""")))
         cannotSearch.search("x")

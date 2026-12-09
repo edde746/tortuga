@@ -120,6 +120,7 @@ struct SettingsRowText: View {
                     #else
                     .foregroundStyle(Palette.error)
                     #endif
+                    .announcing(error)
             }
         }
         .multilineTextAlignment(.leading)

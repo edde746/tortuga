@@ -12,8 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.unit.Dp
 import com.edde746.tortuga.presentation.detail.DetailRelated
 import com.edde746.tortuga.ui.board.LoadingShelf
@@ -47,7 +46,7 @@ internal fun RelatedShelf(related: DetailRelated, focus: FocusMemory, intents: D
         empty != null -> {
             val dimens = LocalTortugaDimens.current
             Column(row.fillMaxWidth().padding(horizontal = dimens.screenPadding)) {
-                Box(Modifier.height(HeaderHeight).semantics { heading() }, contentAlignment = Alignment.CenterStart) { SectionTitle(related.title) }
+                Box(Modifier.heightIn(min = HeaderHeight), contentAlignment = Alignment.CenterStart) { SectionTitle(related.title) }
                 Spacer(Modifier.height(dimens.shelfHeaderGap))
                 Text(
                     empty,

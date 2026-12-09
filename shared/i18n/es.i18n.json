@@ -1494,6 +1494,11 @@
       "clearRecent": "Borrar",
       "removeRecentNamed": "Quitar ${name}",
       "noResults": "No hay resultados para «${query}»",
+      "results": {
+        "one": "${n} resultado",
+        "many": "${n} de resultados",
+        "other": "${n} resultados"
+      },
       "noCatalogs": "Ninguno de los complementos instalados permite buscar.",
       "clearQuery": "Borrar búsqueda",
       "hint": "Encuentra películas, series y más en los catálogos de tus complementos."

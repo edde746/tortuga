@@ -1465,6 +1465,10 @@
       "clearRecent": "Temizle",
       "removeRecentNamed": "Kaldır: ${name}",
       "noResults": "“${query}” için sonuç yok",
+      "results": {
+        "one": "${n} sonuç",
+        "other": "${n} sonuç"
+      },
       "noCatalogs": "Yüklü eklentilerin hiçbiri arama yapamıyor.",
       "clearQuery": "Aramayı temizle",
       "hint": "Eklentilerinizin kataloglarında film, dizi ve daha fazlasını bulun."

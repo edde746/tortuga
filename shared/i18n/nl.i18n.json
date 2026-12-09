@@ -1465,6 +1465,10 @@
       "clearRecent": "Wissen",
       "removeRecentNamed": "${name} verwijderen",
       "noResults": "Geen resultaten voor “${query}”",
+      "results": {
+        "one": "${n} resultaat",
+        "other": "${n} resultaten"
+      },
       "noCatalogs": "Geen van de geïnstalleerde add-ons kan zoeken.",
       "clearQuery": "Zoekopdracht wissen",
       "hint": "Vind films, series en meer in de catalogi van je add-ons."

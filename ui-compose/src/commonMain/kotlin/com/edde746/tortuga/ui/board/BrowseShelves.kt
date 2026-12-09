@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -189,7 +190,7 @@ internal fun MessageShelf(
 ) {
     val dimens = LocalTortugaDimens.current
     Column(modifier.fillMaxWidth().padding(horizontal = dimens.screenPadding)) {
-        Box(Modifier.height(HeaderHeight), contentAlignment = Alignment.CenterStart) { SectionTitle(title) }
+        Box(Modifier.heightIn(min = HeaderHeight), contentAlignment = Alignment.CenterStart) { SectionTitle(title) }
         Spacer(Modifier.height(dimens.shelfHeaderGap))
         Row(
             Modifier
