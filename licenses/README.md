@@ -53,12 +53,12 @@ A component's folder takes the name the platform's build gives it (the Apple pac
 
 ## Checks
 
-- `ThirdPartyLicenseFilesTest` (`:shared:jvmTest`): each app ships the texts of every notice it lists and no others,
-  every notice has texts, and the APK ships every `third_party_licenses.txt` an AAR of the Android release build
-  carries (`:app-android:shippedLicenseFiles` lists them with their sha256), byte for byte. mpv-build's pinned AAR and
-  the libmpv artifact of the host's desktop (Windows' on Windows, Linux's elsewhere) count among their apps' texts:
-  each has a non-empty text in every component's folder, every notice's folder is among them, every folder is a
-  notice's, and none of the AAR's folders is one of the Android app's own.
+- `ThirdPartyLicenseFilesTest` (`:shared:licenseTest`): each app ships the texts of every notice it lists and no
+  others, every notice has texts, and the APK ships every `third_party_licenses.txt` an AAR of the Android release
+  build carries (`:app-android:shippedLicenseFiles` lists them with their sha256), byte for byte. mpv-build's pinned
+  AAR and the libmpv artifact of the host's desktop (Windows' on Windows, Linux's elsewhere) count among their apps'
+  texts: each has a non-empty text in every component's folder, every notice's folder is among them, every folder is
+  a notice's, and none of the AAR's folders is one of the Android app's own.
 - Each package refuses to build without one of its texts: the Android build checks every APK and bundle for this
   folder's texts and the AAR's (`check<Variant>ApkLicenseTexts`, `check<Variant>BundleLicenseTexts`, before
   `assemble` and `bundle` finish; an AAR without texts fails them), the desktop app image's `packagedResources` fails

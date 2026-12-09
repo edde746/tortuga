@@ -72,14 +72,16 @@ Run these from the repository root unless a section says otherwise.
 ### Gradle
 
 ```sh
-./gradlew :build-logic:test :shared:jvmTest :dev:jvmTest :ui-compose:jvmTest :mpv-jvm:test :app-desktop:test :app-android:assembleDebug --continue
+./gradlew :build-logic:test :shared:jvmTest :shared:licenseTest :dev:jvmTest :ui-compose:jvmTest :mpv-jvm:test :app-desktop:test :app-android:assembleDebug --continue
 ```
 
 It covers what most changes touch: the strings generator's tests and the translation coverage test
-(`:build-logic:test`, which the root `check` doesn't reach), the shared core's and `dev`'s JVM tests, the Compose UI
-tests, the desktop engine's tests that need no libmpv, the desktop app's tests and the Android debug APK.
+(`:build-logic:test`, which the root `check` doesn't reach), the shared core's and `dev`'s JVM tests, the licence
+checks (`:shared:licenseTest`, against mpv-build's artefacts and what each app ships), the Compose UI tests, the
+desktop engine's tests that need no libmpv, the desktop app's tests and the Android debug APK.
 `:ui-compose:jvmTest` needs a display: on a headless Linux machine AWT throws `HeadlessException`. `:shared:jvmTest`
-leaves out the sync and watch-together end-to-end tests, which need a running server or relay. On a Mac, add
+leaves out the licence checks and the sync and watch-together end-to-end tests, which need a running server or
+relay. On a Mac, add
 `:shared:compileTestKotlinIosSimulatorArm64 :dev:compileTestKotlinIosSimulatorArm64`: Kotlin/Native rejects some
 common code the JVM compiles (a call deprecated as an error there only, such as `String(CharArray)`).
 
@@ -155,9 +157,9 @@ Every string the apps show comes from `shared/i18n/`: `en.i18n.json` is the base
 - A change that bundles a new component (a library, a font, a native library) lists it with its licence in
   `shared/src/commonMain/kotlin/com/edde746/tortuga/presentation/settings/ThirdPartyNotices.kt`, which the About
   screen shows, for each platform that ships it, and adds its licence texts to `licenses/` (`licenses/README.md`).
-  `ThirdPartyNoticesCoverageTest` (`:shared:jvmTest`) fails on a Gradle module the Android release build, the desktop
-  app or Apple's framework resolves, or a Swift package an Apple app links, whose project has no notice there or no
-  prefix in the test's map; `ThirdPartyLicenseFilesTest` fails on a notice whose texts its app doesn't ship.
+  `ThirdPartyNoticesCoverageTest` (`:shared:licenseTest`) fails on a Gradle module the Android release build, the
+  desktop app or Apple's framework resolves, or a Swift package an Apple app links, whose project has no notice there
+  or no prefix in the test's map; `ThirdPartyLicenseFilesTest` fails on a notice whose texts its app doesn't ship.
 - A test defends an observable contract: behaviour, boundaries, transitions. No tests of markup, wiring or defaults.
 - Comments state what the code does and why, as facts about the code.
 

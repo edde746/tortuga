@@ -71,7 +71,7 @@ class ThirdPartyNoticesCoverageTest {
 
     private fun property(name: String): String? = System.getProperty("tortuga.$name")
 
-    private fun required(name: String) = checkNotNull(property(name)) { "Run through Gradle's jvmTest" }
+    private fun required(name: String) = checkNotNull(property(name)) { "Run through Gradle's licenseTest" }
 
     @Test
     fun everyModuleAnAppShipsHasItsNotice() {

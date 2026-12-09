@@ -19,7 +19,7 @@ import kotlin.test.assertTrue
  * the licence files its libraries carry for the code built into them.
  */
 class ThirdPartyLicenseFilesTest {
-    private val licenses = File(checkNotNull(System.getProperty("tortuga.licensesDir")) { "Run through Gradle's jvmTest" })
+    private val licenses = File(checkNotNull(System.getProperty("tortuga.licensesDir")) { "Run through Gradle's licenseTest" })
 
     /** Each app's groups of licenses/. */
     private val groups: Map<String, List<String>> = Json.parseToJsonElement(licenses.resolve("apps.json").readText()).jsonObject
@@ -42,7 +42,7 @@ class ThirdPartyLicenseFilesTest {
      * other desktop's aren't fetched here: their apps' builds and UI tests check those.
      */
     private val artefacts: Map<String, Map<String, Long>> = buildMap {
-        val aar = File(checkNotNull(System.getProperty("tortuga.mpvArtefact.android")) { "Run through Gradle's jvmTest" })
+        val aar = File(checkNotNull(System.getProperty("tortuga.mpvArtefact.android")) { "Run through Gradle's licenseTest" })
         put("android", ZipFile(aar).use { zip ->
             zip.entries().asSequence().filter { !it.isDirectory && it.name.startsWith("assets/licenses/") }
                 .associate { it.name.removePrefix("assets/licenses/") to it.size }

@@ -479,12 +479,25 @@ kotlin {
     }
 }
 
-// The JVM migration test replays every checked-in schema snapshot (data/MigrationTest.kt); ThirdPartyLicenseFilesTest
-// finds every in-app notice's licence texts in the groups of licenses/ each app ships (licenses/apps.json) and in the
-// licenses/ of mpv-build's artefacts (mpv-android's AAR; mpv-jvm's libmpv artifact, this host's desktop's: Windows'
-// on Windows, Linux's elsewhere), and the licence files the Android build's libraries carry (its shippedLicenseFiles)
-// among the APK's; ThirdPartyNoticesCoverageTest finds a notice for every module each app ships (the apps'
-// shippedModules, Apple's framework's libraries) and every package the Apple apps link (apple/project.yml).
+// The JVM migration test replays every checked-in schema snapshot (data/MigrationTest.kt).
+tasks.named<Test>("jvmTest") {
+    val schemaDir = layout.projectDirectory.dir("src/commonMain/sqldelight/databases")
+    inputs.dir(schemaDir).withPropertyName("sqldelightSchemas").withPathSensitivity(PathSensitivity.RELATIVE)
+    systemProperty("tortuga.schemaDir", schemaDir.asFile.absolutePath)
+}
+
+// -- licences --
+// ThirdPartyLicenseFilesTest finds every in-app notice's licence texts in the groups of licenses/ each app ships
+// (licenses/apps.json) and in the licenses/ of mpv-build's artefacts (mpv-android's AAR; mpv-jvm's libmpv artifact, this
+// host's desktop's: Windows' on Windows, Linux's elsewhere), and the licence files the Android build's libraries carry
+// (its shippedLicenseFiles) among the APK's; ThirdPartyNoticesCoverageTest finds a notice for every module each app
+// ships (the apps' shippedModules, Apple's framework's libraries) and every package the Apple apps link
+// (apple/project.yml). They need mpv-build's artefacts and the apps' dependency graphs, so `jvmTest` leaves them out
+// and `licenseTest`, part of `check`, runs them.
+val licenseTests = listOf(
+    "com.edde746.tortuga.presentation.settings.ThirdPartyLicenseFilesTest",
+    "com.edde746.tortuga.presentation.settings.ThirdPartyNoticesCoverageTest",
+)
 val mpvArtefacts = configurations.dependencyScope("mpvArtefacts")
 val mpvAar = configurations.resolvable("mpvAar") { extendsFrom(mpvArtefacts.get()) }
 val mpvNatives = configurations.dependencyScope("mpvNatives")
@@ -496,7 +509,14 @@ dependencies {
     add(mpvArtefacts.name, project.extra["mpv.aar"] as String)
     add(mpvNatives.name, project(":mpv-jvm"))
 }
-tasks.named<Test>("jvmTest") {
+tasks.named<Test>("jvmTest") { filter { licenseTests.forEach { excludeTestsMatching(it) } } }
+val licenseTest = tasks.register<Test>("licenseTest") {
+    group = "verification"
+    description = "Checks the apps' licence texts and third-party notices against what each app ships."
+    val jvmTest = tasks.named<Test>("jvmTest").get()
+    testClassesDirs = jvmTest.testClassesDirs
+    classpath = jvmTest.classpath
+    filter { licenseTests.forEach { includeTestsMatching(it) } }
     val aar = files(mpvAar)
     inputs.files(aar).withPropertyName("mpvAar").withPathSensitivity(PathSensitivity.NONE)
     val natives = files(mpvNativesPath)
@@ -507,9 +527,6 @@ tasks.named<Test>("jvmTest") {
         systemProperty("tortuga.mpvArtefact.android", aar.singleFile.absolutePath)
         systemProperty("tortuga.mpvArtefact.$desktop", natives.singleFile.absolutePath)
     }
-    val schemaDir = layout.projectDirectory.dir("src/commonMain/sqldelight/databases")
-    inputs.dir(schemaDir).withPropertyName("sqldelightSchemas").withPathSensitivity(PathSensitivity.RELATIVE)
-    systemProperty("tortuga.schemaDir", schemaDir.asFile.absolutePath)
     val licensesDir = rootProject.file("licenses")
     inputs.dir(licensesDir).withPropertyName("licenses").withPathSensitivity(PathSensitivity.RELATIVE)
     systemProperty("tortuga.licensesDir", licensesDir.absolutePath)
@@ -535,6 +552,7 @@ tasks.named<Test>("jvmTest") {
     inputs.file(appleProject).withPropertyName("appleProject").withPathSensitivity(PathSensitivity.NONE)
     systemProperty("tortuga.appleProject", appleProject.absolutePath)
 }
+tasks.named("check") { dependsOn(licenseTest) }
 
 // -- secrets: Keychain tests --
 // The Keychain tests (appleTest secrets/KeychainSecretStoreTest) need a booted simulator (a standalone spawn has no
