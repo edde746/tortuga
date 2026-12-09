@@ -31,9 +31,10 @@ import kotlin.math.roundToLong
  * screen, Android TV's now-playing card, and media buttons from headsets, Bluetooth and remotes when the app's window
  * doesn't take them itself. The session's commands (its callback, the notification's actions) become [MediaCommand]s
  * for the playback. The playback's audio focus and noisy handling ([PlaybackAudioFocus]) follow the same state. While
- * the display switches mode for the playback ([displaySwitching]) HDMI renegotiates, and the audio becoming noisy as
- * its audio route drops is the switch's, not the viewer's: it doesn't pause, so the playback plays on once the display
- * has settled. Every other pause (the session's, a loss of audio focus) pauses as usual.
+ * the display switches mode for the playback ([displaySwitching]) HDMI renegotiates: the audio becoming noisy as its
+ * audio route drops and the pause a TV box (Fire TV) sends the session meanwhile are the switch's, not the viewer's:
+ * they don't pause, so the playback plays on once the display has settled. Every other pause (the session's at any
+ * other time, a loss of audio focus) pauses as usual; a remote's Pause goes to the player's window, not the session.
  *
  * The service is in the foreground while the playback plays and for [LINGER_MS] after it stops playing, so that it
  * can play again from the background (Android 12+ lets an app in the background into the foreground only on a user's
@@ -77,7 +78,13 @@ internal class AndroidMediaControls(context: Context, private val seekStepSecond
 
     private val callback = object : MediaSession.Callback() {
         override fun onPlay() = perform(MediaCommand.Play)
-        override fun onPause() = perform(MediaCommand.Pause)
+        override fun onPause() {
+            if (displaySwitching) {
+                Log.i(TAG, "The session's pause during a display switch: the switch's, not the viewer's; playing on")
+                return
+            }
+            perform(MediaCommand.Pause)
+        }
         override fun onStop() = perform(MediaCommand.Stop)
         override fun onSeekTo(pos: Long) = perform(MediaCommand.SeekTo(pos.coerceAtLeast(0) / 1000.0))
         override fun onFastForward() = perform(MediaCommand.SeekBy(seekStepSeconds))
@@ -146,7 +153,7 @@ internal class AndroidMediaControls(context: Context, private val seekStepSecond
     /** The viewer's pause cancels the resume a transient loss of audio focus waits for ([PlaybackAudioFocus.userPaused]). */
     override fun userPaused() = focus.userPaused()
 
-    /** The display is switching mode for the playback, until it has settled (the playback's output says so). */
+    /** The display is switching mode for the playback, until shortly after it has settled (the playback's output says so). */
     var displaySwitching = false
 
     /**

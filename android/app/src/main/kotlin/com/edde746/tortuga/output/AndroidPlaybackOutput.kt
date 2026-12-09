@@ -30,8 +30,9 @@ import com.edde746.tortuga.playback.output.PlaybackOutputHost
  *   plan that is expected to switch (a forced mode; a long video's vote where the user's setting allows a blank and
  *   no seamless rate fits, the check Android's frame-rate guide gives) holds before it asks, and lets go after
  *   [SWITCH_START_MS] when no change came. On a TV any other mode change during the playback (a system that switched
- *   on the vote by a setting the app can't read, as Fire OS's) holds from when it is seen. While held, [switching]
- *   hears so: HDMI audio becoming noisy during the switch is the switch's, not the viewer's, and doesn't pause.
+ *   on the vote by a setting the app can't read, as Fire OS's) holds from when it is seen. While held and for
+ *   [PAUSE_GRACE_MS] after, [switching] hears so: a pause the media session gets (Fire TV's, as HDMI renegotiates) and
+ *   HDMI audio becoming noisy (SHIELD's comes as the hold ends) are the switch's, not the viewer's, and don't pause.
  * - HDR: without HDR output ([OutputPlan.hdrOutput]: the Hdr setting off, or no HDR display) the video Surface's HDR
  *   headroom is capped at SDR (API 35+). On a display that takes the video's HDR format the compositor then
  *   tone-maps it; below API 35, and on every API for a format the display doesn't take (no HDR display at all
@@ -72,6 +73,7 @@ internal class AndroidPlaybackOutput(
 
     private val release = Runnable { release("the display settled") }
     private val noSwitch = Runnable { release("no switch came") }
+    private val switched = Runnable { switching(false) }
 
     /** The default display's mode changes: a switch is under way, and the hold lasts until it has settled. */
     private val modes = object : DisplayManager.DisplayListener {
@@ -132,6 +134,9 @@ internal class AndroidPlaybackOutput(
         handler.removeCallbacks(release)
         handler.removeCallbacks(noSwitch)
         if (held) release("the playback ended")
+        // Nothing plays any more: the next playback's pauses are its own.
+        handler.removeCallbacks(switched)
+        switching(false)
         if (modeRequested) requestMode(0)
         if (routeWatched) {
             audio.unregisterAudioDeviceCallback(route)
@@ -161,6 +166,7 @@ internal class AndroidPlaybackOutput(
     private fun hold(why: String) {
         if (held) return
         held = true
+        handler.removeCallbacks(switched)
         switching(true)
         engine.holdForDisplay(true)
         Log.i(TAG, "Playback held for a display switch: $why")
@@ -173,7 +179,7 @@ internal class AndroidPlaybackOutput(
         if (!held) return
         held = false
         engine.holdForDisplay(false)
-        switching(false)
+        handler.postDelayed(switched, PAUSE_GRACE_MS)
         Log.i(TAG, "Playback released: $why")
     }
 
@@ -205,5 +211,8 @@ internal class AndroidPlaybackOutput(
          * change can land more than 3 s after the window asks.
          */
         const val SWITCH_START_MS = 5_000L
+
+        /** How long after a hold ends a pause from the system is still the switch's: SHIELD's noisy comes with the release. */
+        const val PAUSE_GRACE_MS = 1_500L
     }
 }
