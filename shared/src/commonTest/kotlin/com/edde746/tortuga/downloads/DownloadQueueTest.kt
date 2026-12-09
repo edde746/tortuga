@@ -61,6 +61,32 @@ class DownloadQueueTest {
     }
 
     @Test
+    fun aStoppedRunsLateReportsLeaveThePausedDownloadAsItWas() = downloadsTest(fake = true) { h ->
+        h.serveCdn(bytes)
+        val manager = h.install()
+        val id = manager.enqueue(h.profileId, FILM, FILM.id, cdnChoice()).id
+        h.settle()
+        val first = h.fakeTransport.started.single()
+        writePart(first, 50_000)
+        h.fakeTransport.listener?.onResponse(first.id, "\"e1\"")
+        h.fakeTransport.progress(first.id, 50_000, bytes.size.toLong())
+        h.settle()
+        manager.pause(id)
+        h.settle()
+
+        // The stopped run, still unwinding, reports once more.
+        h.fakeTransport.listener?.onResponse(first.id, "\"late\"")
+        h.fakeTransport.progress(first.id, 80_000, bytes.size.toLong())
+        h.settle()
+
+        assertEquals(DownloadStatus.PAUSED, h.download(id)?.status)
+        assertEquals(50_000L, h.download(id)?.bytes)
+        manager.resume(id)
+        h.settle()
+        assertEquals("\"e1\"", h.fakeTransport.started.last().validator)
+    }
+
+    @Test
     fun aResumeWhileThePauseIsBeingWrittenQueuesItAgain() = downloadsTest(fake = true) { h ->
         h.serveCdn(bytes)
         val manager = h.install()

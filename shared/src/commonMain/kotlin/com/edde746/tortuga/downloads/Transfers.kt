@@ -46,12 +46,16 @@ internal class Transfers(
     /** Progress of the transfers running now, by download id. */
     val live: StateFlow<Map<Long, LiveProgress>> = mutableLive.asStateFlow()
 
+    /**
+     * Only the transfer awaited now ([pending]) reports progress and a validator: a run still unwinding after its
+     * download was paused, cancelled or deleted (past [STOP_WAIT]) would put stale bytes back on the row.
+     */
     override fun onProgress(id: String, bytes: Long, totalBytes: Long?) {
-        scope.launch { progress(id.toLongOrNull() ?: return@launch, bytes, totalBytes) }
+        scope.launch { if (id in pending) progress(id.toLongOrNull() ?: return@launch, bytes, totalBytes) }
     }
 
     override fun onResponse(id: String, validator: String?) {
-        scope.launch { validator(id.toLongOrNull() ?: return@launch, validator) }
+        scope.launch { if (id in pending) validator(id.toLongOrNull() ?: return@launch, validator) }
     }
 
     override fun onResult(id: String, result: TransferResult) {
