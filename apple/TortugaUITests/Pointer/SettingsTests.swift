@@ -670,10 +670,14 @@ final class SettingsTests: TortugaUITestCase {
 
         openDataSection()
         // The import's notice, below Export, goes by its dismiss button, a bare symbol that takes taps and clicks in the
-        // least hit target; the next one shows in its place above Import.
+        // least hit target (on iOS a tap at its trailing edge); the next one shows in its place above Import.
         let dismiss = showOnScreen("notice.dismiss", "the import's notice has a dismiss button")
         requireHitTarget(dismiss, "the import notice's dismiss button")
+        #if os(iOS)
+        tapHitTargetEdge(dismiss, .maxXEdge)
+        #else
         activate(dismiss)
+        #endif
         requireGone("settings.data.notice", "a tap or click on its dismiss button takes the notice away")
         activate(showOnScreen("settings.data.import", "the section has Import"))
         #if os(macOS)

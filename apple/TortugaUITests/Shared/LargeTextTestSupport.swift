@@ -12,7 +12,9 @@ extension TortugaUITestCase {
     #endif
 
     /// Fails with `what` where `control`, a control drawn smaller than the least hit target (a bare symbol, one line of
-    /// text), takes taps or clicks in less than `leastHitTarget` square: its frame, the square that takes them.
+    /// text), takes taps or clicks in less than `leastHitTarget` square: its frame, the square that takes them. A frame
+    /// is what the accessibility tree reports, not where a tap lands (a container can carry the control's identifier
+    /// too): on iOS the test then taps the frame's edge (`tapHitTargetEdge`) and checks what the tap does.
     func requireHitTarget(_ control: XCUIElement, _ what: String) {
         let frame = control.frame
         let side = Self.leastHitTarget
@@ -21,6 +23,23 @@ extension TortugaUITestCase {
             fail("\(what): \(control.identifier) takes taps in \(frame.width) × \(frame.height) pt at \(frame.origin), under \(side) pt square")
         }
     }
+
+    #if os(iOS)
+    /// Taps `control` 1 pt inside `edge` of its frame (`requireHitTarget`'s square), past what it draws: the tap reaches
+    /// the control only where that frame is the area that takes its taps. The caller checks what the tap does.
+    func tapHitTargetEdge(_ control: XCUIElement, _ edge: CGRectEdge) {
+        let frame = ready(control).frame
+        let point = switch edge {
+        case .minYEdge: CGPoint(x: frame.midX, y: frame.minY + 1)
+        case .maxYEdge: CGPoint(x: frame.midX, y: frame.maxY - 1)
+        case .minXEdge: CGPoint(x: frame.minX + 1, y: frame.midY)
+        case .maxXEdge: CGPoint(x: frame.maxX - 1, y: frame.midY)
+        @unknown default: fatalError("CGRectEdge \(edge.rawValue) is none of a rectangle's four edges")
+        }
+        print("hit target \(control.identifier): \(frame), tapped at \(point)")
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: point.x, dy: point.y)).tap()
+    }
+    #endif
 
     #if !os(macOS)
     /// The largest text size, accessibility-extra-extra-extra-large (`launchDev`'s `textSize`).
