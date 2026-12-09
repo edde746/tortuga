@@ -6,6 +6,7 @@ import com.edde746.tortuga.presentation.player.DiscordActivity
 import com.edde746.tortuga.presentation.player.DiscordRpc
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.IOException
@@ -100,6 +101,18 @@ class DiscordIpcTest {
         val mac = discordEndpoints(windows = false, env = mapOf("TMPDIR" to "/var/folders/ab/T/"))
         assertEquals("/var/folders/ab/T/discord-ipc-0", mac.first())
         assertEquals("/tmp/discord-ipc-0", discordEndpoints(windows = false, env = emptyMap()).first())
+    }
+
+    /** The Flatpak's sandbox reaches every socket the app tries under the runtime folder: its manifest shares each. */
+    @Test
+    fun theFlatpakSharesEveryEndpointUnderTheRuntimeFolder() {
+        val manifest = Json.parseToJsonElement(Path.of("packaging/linux/com.edde746.tortuga.json").toFile().readText()).jsonObject
+        val shared = manifest.getValue("finish-args").jsonArray.map { it.jsonPrimitive.content }
+            .filter { it.startsWith("--filesystem=xdg-run/") }
+            .map { "/run/user/1000/" + it.removePrefix("--filesystem=xdg-run/").substringBefore(':') }
+        val unreachable = discordEndpoints(windows = false, env = mapOf("XDG_RUNTIME_DIR" to "/run/user/1000"))
+            .filter { endpoint -> shared.none { endpoint == it || endpoint.startsWith("$it/") } }
+        assertEquals(emptyList<String>(), unreachable)
     }
 
     @Test
