@@ -11,6 +11,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.Orientation
@@ -36,6 +37,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -81,12 +83,15 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
@@ -427,7 +432,8 @@ private class TopFocus {
  * screen reader announces the card as a pane titled [title] and reaches nothing else meanwhile.
  *
  * The card is as tall as its content up to the window; content that can grow scrolls itself (a `weight(1f, false)`
- * list or scrolling column).
+ * list or scrolling column). In a window too short for the rest (a phone in landscape with the keyboard up, a short
+ * desktop window) the whole card scrolls instead ([CardFit]).
  */
 @NonSkippableComposable
 @Composable
@@ -489,6 +495,7 @@ private fun OverlayCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val cardFocus = remember { FocusRequester() }
+    val fit = remember { CardFit() }
     SystemBackHandler(onBack = onDismiss)
     Box(
         Modifier
@@ -517,8 +524,8 @@ private fun OverlayCard(
                 .focusProperties { onExit = { if (!focus.closed && isTop()) cancelFocusChange() } }
                 .focusGroup()
                 .background(TortugaColors.Surface, MaterialTheme.shapes.extraLarge)
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .then(fit.modifier),
+            verticalArrangement = fit.arrangement,
         ) {
             if (title != null) Text(title, style = MaterialTheme.typography.headlineSmall)
             ForPass(pass) { content() }
@@ -526,6 +533,55 @@ private fun OverlayCard(
     }
     HoldDialogFocus(focus, initialFocus, cardFocus, isTop)
 }
+
+/**
+ * A [ModalOverlay] card that scrolls as a whole in a window too short for it: the card stays within the window and its
+ * title, fields and buttons scroll inside it at their own height, a focused field brought into view. While the content
+ * fits, the card is as tall as its content, and a `weight(1f, false)` child takes what the window leaves (a long list
+ * scrolling itself); with no room left it gets none.
+ */
+private class CardFit {
+    private val scroll = ScrollState(0)
+
+    /** The window's height for the card, measured as the card is. */
+    private var viewport = Constraints.Infinity
+
+    /** The content's height in the last measure: its children and the space between them. */
+    private var content = 0
+
+    /** The card's children 16 dp apart, their height kept as the column lays them out ([content]). */
+    val arrangement = object : Arrangement.Vertical {
+        private val spaced = Arrangement.spacedBy(16.dp)
+        override val spacing = spaced.spacing
+
+        override fun Density.arrange(totalSize: Int, sizes: IntArray, outPositions: IntArray) {
+            with(spaced) { arrange(totalSize, sizes, outPositions) }
+            content = if (sizes.isEmpty()) 0 else outPositions.last() + sizes.last()
+        }
+    }
+
+    /**
+     * The card's 24 dp padding in a scrolling viewport; the column at least the viewport tall, so weighted children share
+     * what the rest leaves (a column without a bounded height shares its least), but reporting its content's height. A
+     * card held taller than that (a picker as tall as the window) keeps its content at its top.
+     */
+    val modifier: Modifier = Modifier
+        .layout { measurable, constraints ->
+            viewport = constraints.maxHeight
+            val placeable = measurable.measure(constraints.copy(minHeight = 0))
+            layout(placeable.width, maxOf(placeable.height, constraints.minHeight)) { placeable.place(0, 0) }
+        }
+        .verticalScroll(scroll)
+        .padding(CardPadding)
+        .layout { measurable, constraints ->
+            val min = if (viewport == Constraints.Infinity) 0 else (viewport - (CardPadding * 2).roundToPx()).coerceAtLeast(0)
+            val placeable = measurable.measure(constraints.copy(minHeight = min))
+            layout(placeable.width, minOf(placeable.height, content)) { placeable.place(0, 0) }
+        }
+}
+
+/** The room between a [ModalOverlay] card's edge and its content. */
+private val CardPadding = 24.dp
 
 /**
  * After the first frame focus to [initial], else into [group] (its first control); again each time the dialog comes
