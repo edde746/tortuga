@@ -4,6 +4,7 @@ import com.edde746.tortuga.input.InputProfile
 import com.edde746.tortuga.input.PlayerCommand
 import com.edde746.tortuga.playback.session.NextEpisode
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -116,6 +117,29 @@ class MediaControlsTest {
         player.advance(0.seconds)
         assertFalse(last.canSkipNext)
         assertFalse(last.canSkipPrevious)
+    }
+
+    @Test
+    fun aGuestWhoCantControlPlaybackIsOfferedNoPlayPauseOrSeek() = controlsTest {
+        player.playing(position = 100.0, duration = 600.0)
+        assertTrue(last.canPlayPause)
+        assertTrue(last.canSeek)
+        val watch = FakeWatch(canControl = false, canChangeEpisode = false)
+        player.store.attachWatch(watch)
+        player.advance(0.seconds)
+        assertFalse(last.canPlayPause)
+        assertFalse(last.canSeek)
+
+        // Paused here alone, the guest's Play catches up with the room.
+        watch.state.update { it?.copy(pausedHere = "Paused on this device") }
+        player.advance(0.seconds)
+        assertTrue(last.canPlayPause)
+        assertFalse(last.canSeek)
+
+        watch.state.update { it?.copy(canControl = true, pausedHere = null) }
+        player.advance(0.seconds)
+        assertTrue(last.canPlayPause)
+        assertTrue(last.canSeek)
     }
 
     @Test

@@ -105,6 +105,8 @@ final class PictureInPicture: NSObject {
                 live: current?.live ?? false
             )
             playback.withLock { $0 = report }
+            // No skip buttons where this device may not seek (a guest in a room only the host controls).
+            controller?.requiresLinearPlayback = current.map { !$0.canSeek } ?? false
             controller?.invalidatePlaybackState()
         }
     }

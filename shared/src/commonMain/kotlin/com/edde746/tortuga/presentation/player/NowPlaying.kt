@@ -27,7 +27,10 @@ import kotlin.time.TimeSource
  * @param artworkUrl an absolute http(s) image: the episode's thumbnail, else the backdrop, else the poster; or null.
  * @param durationSeconds 0 while unknown.
  * @param rate the playback speed (1.0 is normal speed).
- * @param canSeek the file is open and its duration known: the OS may offer a seek bar ([MediaCommand.SeekTo]).
+ * @param canPlayPause this device may play and pause ([PlayerUiState.canPlayPause]: not a guest in a room only the host
+ *   controls): the OS may offer play and pause.
+ * @param canSeek the file is open, its duration known and this device may seek ([PlayerUiState.canSeek]): the OS may
+ *   offer a seek bar ([MediaCommand.SeekTo]) and skip buttons.
  * @param canSkipNext there is a next episode this device may play ([MediaCommand.Next]).
  * @param canSkipPrevious there is a previous episode this device may play ([MediaCommand.Previous]).
  * @param live the playback is live, with a rewind window or without ([PlayerUiState.mode]): the OS shows a live stream,
@@ -43,6 +46,7 @@ data class NowPlaying(
     val positionSeconds: Double,
     val rate: Double,
     val status: NowPlayingStatus,
+    val canPlayPause: Boolean,
     val canSeek: Boolean,
     val canSkipNext: Boolean,
     val canSkipPrevious: Boolean,
@@ -70,7 +74,8 @@ data class NowPlaying(
                 PlaybackStatus.PAUSED -> NowPlayingStatus.PAUSED
                 PlaybackStatus.ENDED, PlaybackStatus.FAILED -> NowPlayingStatus.STOPPED
             },
-            canSeek = ui.seekable,
+            canPlayPause = ui.canPlayPause,
+            canSeek = ui.canSeek,
             canSkipNext = ui.episodes?.next == true,
             canSkipPrevious = ui.episodes?.previous == true,
             live = ui.mode != PlaybackMode.VIDEO,

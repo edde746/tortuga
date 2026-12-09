@@ -127,7 +127,7 @@ internal class PictureInPicture(
 
     private fun update() {
         if (!supported) return
-        val next = Shown(nowPlaying?.playing, nowPlaying?.canSeek, aspectRatio, pictureBounds)
+        val next = Shown(nowPlaying?.playing, nowPlaying?.canPlayPause, nowPlaying?.canSeek, aspectRatio, pictureBounds)
         if (next == shown) return
         shown = next
         activity.setPictureInPictureParams(params())
@@ -148,6 +148,7 @@ internal class PictureInPicture(
     }
 
     private fun actions(now: NowPlaying): List<RemoteAction> {
+        if (!now.canPlayPause) return emptyList()
         val playPause = if (now.playing) {
             action(ACTION_PAUSE, R.drawable.ic_media_pause, T.player.pause)
         } else {
@@ -168,7 +169,7 @@ internal class PictureInPicture(
     }
 
     /** What the window's parameters were last built from. */
-    private data class Shown(val playing: Boolean?, val canSeek: Boolean?, val aspectRatio: Rational?, val bounds: Rect?)
+    private data class Shown(val playing: Boolean?, val canPlayPause: Boolean?, val canSeek: Boolean?, val aspectRatio: Rational?, val bounds: Rect?)
 
     private companion object {
         const val TAG = "PictureInPicture"

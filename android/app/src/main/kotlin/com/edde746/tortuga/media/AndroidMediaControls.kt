@@ -302,7 +302,8 @@ internal class AndroidMediaControls(context: Context, private val seekStepSecond
         val ARTWORK_BITMAPS = listOf(MediaMetadata.METADATA_KEY_DISPLAY_ICON, MediaMetadata.METADATA_KEY_ALBUM_ART)
 
         fun state(now: NowPlaying): PlaybackState {
-            var actions = PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_STOP
+            var actions = PlaybackState.ACTION_STOP
+            if (now.canPlayPause) actions = actions or PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE
             if (now.canSeek) actions = actions or PlaybackState.ACTION_SEEK_TO or PlaybackState.ACTION_FAST_FORWARD or PlaybackState.ACTION_REWIND
             if (now.canSkipPrevious) actions = actions or PlaybackState.ACTION_SKIP_TO_PREVIOUS
             if (now.canSkipNext) actions = actions or PlaybackState.ACTION_SKIP_TO_NEXT

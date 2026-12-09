@@ -49,6 +49,9 @@ final class NowPlayingCenter: @preconcurrency MediaControlsHost {
         self.commands = commands
         current = nowPlaying
         let center = MPRemoteCommandCenter.shared()
+        center.playCommand.isEnabled = nowPlaying.canPlayPause
+        center.pauseCommand.isEnabled = nowPlaying.canPlayPause
+        center.togglePlayPauseCommand.isEnabled = nowPlaying.canPlayPause
         center.changePlaybackPositionCommand.isEnabled = nowPlaying.canSeek
         center.skipForwardCommand.isEnabled = nowPlaying.canSeek
         center.skipBackwardCommand.isEnabled = nowPlaying.canSeek

@@ -202,8 +202,8 @@ internal class LinuxMediaControls(
             "Volume" to Variant(1.0),
             "CanGoNext" to Variant(np?.canSkipNext == true),
             "CanGoPrevious" to Variant(np?.canSkipPrevious == true),
-            "CanPlay" to Variant(np != null),
-            "CanPause" to Variant(np != null),
+            "CanPlay" to Variant(np?.canPlayPause == true),
+            "CanPause" to Variant(np?.canPlayPause == true),
             "CanSeek" to Variant(np?.canSeek == true),
             "CanControl" to Variant(true),
         ).apply { if (withPosition) put("Position", Variant(s?.positionMicros() ?: 0L)) }
@@ -237,13 +237,19 @@ internal class LinuxMediaControls(
             if (shown?.nowPlaying?.canSkipPrevious == true) deliver(MediaCommand.Previous)
         }
 
-        override fun Pause() = deliver(MediaCommand.Pause)
+        override fun Pause() {
+            if (shown?.nowPlaying?.canPlayPause == true) deliver(MediaCommand.Pause)
+        }
 
-        override fun PlayPause() = deliver(MediaCommand.TogglePause)
+        override fun PlayPause() {
+            if (shown?.nowPlaying?.canPlayPause == true) deliver(MediaCommand.TogglePause)
+        }
 
         override fun Stop() = deliver(MediaCommand.Stop)
 
-        override fun Play() = deliver(MediaCommand.Play)
+        override fun Play() {
+            if (shown?.nowPlaying?.canPlayPause == true) deliver(MediaCommand.Play)
+        }
 
         override fun Seek(offset: Long) {
             if (shown?.nowPlaying?.canSeek == true) deliver(MediaCommand.SeekBy(offset / 1e6))

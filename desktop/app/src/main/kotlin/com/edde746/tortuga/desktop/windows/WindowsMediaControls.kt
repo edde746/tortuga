@@ -117,9 +117,7 @@ internal class WindowsMediaControls(
         controls = smtc
         controls2 = WinRt.queryInterface(smtc, IID_SMTC2)
         updater = WinRt.invokeForObject("get_DisplayUpdater", smtc, 8)
-        WinRt.invoke("put_IsPlayEnabled", smtc, 13, true)
         WinRt.invoke("put_IsStopEnabled", smtc, 15, true)
-        WinRt.invoke("put_IsPauseEnabled", smtc, 17, true)
         val button = WinRt.Delegate(IID_BUTTON_HANDLER) { _, args ->
             when (WinRt.invokeForInt("get_Button", args, 6)) {
                 BUTTON_PLAY -> deliver(MediaCommand.Play)
@@ -158,6 +156,10 @@ internal class WindowsMediaControls(
             WinRt.invoke("Update", updater, 17)
         }
         if (before == null || before.status != next.status) WinRt.invoke("put_PlaybackStatus", smtc, 7, statusCode(next.status))
+        if (before == null || before.canPlayPause != next.canPlayPause) {
+            WinRt.invoke("put_IsPlayEnabled", smtc, 13, next.canPlayPause)
+            WinRt.invoke("put_IsPauseEnabled", smtc, 17, next.canPlayPause)
+        }
         if (before == null || before.canSkipNext != next.canSkipNext) WinRt.invoke("put_IsNextEnabled", smtc, 27, next.canSkipNext)
         if (before == null || before.canSkipPrevious != next.canSkipPrevious) WinRt.invoke("put_IsPreviousEnabled", smtc, 25, next.canSkipPrevious)
         if (before == null || before.rate != next.rate) WinRt.invoke("put_PlaybackRate", controls2, 11, next.rate)

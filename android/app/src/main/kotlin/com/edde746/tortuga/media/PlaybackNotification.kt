@@ -44,6 +44,7 @@ internal class PlaybackNotification(private val context: Context) {
         title = now.title,
         subtitle = now.subtitle,
         playing = now.playing,
+        canPlayPause = now.canPlayPause,
         canSkipPrevious = now.canSkipPrevious,
         canSkipNext = now.canSkipNext,
         playedMillis = if (now.status == NowPlayingStatus.PLAYING && now.rate == 1.0) (now.positionSeconds * 1000).roundToLong() else null,
@@ -52,7 +53,9 @@ internal class PlaybackNotification(private val context: Context) {
     fun build(content: Content, artwork: Bitmap?, session: MediaSession.Token, open: PendingIntent): Notification {
         val actions = buildList {
             if (content.canSkipPrevious) add(action(PREVIOUS, R.drawable.ic_media_previous, T.player.previousEpisode))
-            add(if (content.playing) action(PAUSE, R.drawable.ic_media_pause, T.player.pause) else action(PLAY, R.drawable.ic_media_play, T.player.play))
+            if (content.canPlayPause) {
+                add(if (content.playing) action(PAUSE, R.drawable.ic_media_pause, T.player.pause) else action(PLAY, R.drawable.ic_media_play, T.player.play))
+            }
             if (content.canSkipNext) add(action(NEXT, R.drawable.ic_media_next, T.player.nextEpisode))
         }
         val builder = Notification.Builder(context, CHANNEL)
@@ -85,6 +88,7 @@ internal class PlaybackNotification(private val context: Context) {
         val title: String,
         val subtitle: String?,
         val playing: Boolean,
+        val canPlayPause: Boolean,
         val canSkipPrevious: Boolean,
         val canSkipNext: Boolean,
         val playedMillis: Long?,
