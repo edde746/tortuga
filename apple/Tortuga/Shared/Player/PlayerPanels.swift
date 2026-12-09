@@ -423,8 +423,8 @@ struct PlayerHeldSpeedMessage: View {
 /// The locked screen (`PlayerUiState.screenLock`): a shield over the whole player that takes every touch
 /// (`LockShieldView`), with the unlock button at the top centre while it shows (`player.unlock`). A tap on the shield
 /// is the store's click (which shows or hides the button), a second finger the start of a pinch (which hides it); a
-/// tap on the button is `PlayerCommand.UnlockPress`, and a finger held on it, or a touch that put a second finger down,
-/// counts for nothing. VoiceOver activates the button as a button.
+/// finger down on the button holds it (`PlayerCommand.UnlockHold`) until it lifts, moves past the slop or gets a
+/// second finger, and a tap on it counts for nothing. VoiceOver activates the button as a button, which unlocks at once.
 struct ScreenLockShield: View {
     let lock: ScreenLockState
     let store: PlayerStore
@@ -454,16 +454,16 @@ struct ScreenLockShield: View {
         .animation(.easeInOut(duration: 0.2), value: lock.unlock)
     }
 
-    /// Tortuga's glass capsule with the lock and "Tap to unlock"; armed, white with the open lock and "Tap again to
-    /// unlock" in black.
+    /// Tortuga's glass capsule with the lock and "Hold to unlock"; while a finger holds it, white with the open lock in
+    /// black.
     @ViewBuilder
     private func pill(_ unlock: UnlockButton) -> some View {
-        let label = Label(unlock.label, systemImage: unlock.armed ? "lock.open.fill" : "lock.fill")
+        let label = Label(unlock.label, systemImage: unlock.holding ? "lock.open.fill" : "lock.fill")
             .font(.subheadline.weight(.medium))
-            .foregroundStyle(unlock.armed ? Color.black : Palette.onVideo)
+            .foregroundStyle(unlock.holding ? Color.black : Palette.onVideo)
             .padding(.horizontal, 20)
             .padding(.vertical, 14)
-        if unlock.armed {
+        if unlock.holding {
             label.background(Capsule().fill(.white))
         } else {
             label.playerGlass(in: Capsule())
@@ -484,15 +484,17 @@ private struct LockShieldRepresentable: UIViewRepresentable {
 }
 
 /// Every touch on the locked player. One contact sequence (first finger down to last finger up) is one tap at most:
-/// none once it moved past the slop or put a second finger down.
+/// none once it moved past the slop or put a second finger down. One that starts on the unlock button holds it until
+/// then instead.
 final class LockShieldView: UIView {
     var buttonFrame = CGRect.null
     weak var store: PlayerStore?
 
     private var down = 0
     private var start = CGPoint.zero
-    private var startTime: TimeInterval = 0
     private var onButton = false
+    /// The finger on the unlock button let go of it (`letGo`).
+    private var released = false
     private var multiTouch = false
     private var moved = false
 
@@ -508,14 +510,16 @@ final class LockShieldView: UIView {
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         if down == 0, let touch = touches.first {
             start = touch.location(in: nil)
-            startTime = touch.timestamp
             onButton = buttonFrame.contains(start)
+            released = false
             multiTouch = false
             moved = false
+            if onButton { store?.dispatch(command: PlayerCommandUnlockHold(held: true)) }
         }
         down += touches.count
         if down > 1, !multiTouch {
             multiTouch = true
+            letGo()
             _ = store?.onInput(event: InputEventPinch(scale: 1))
             _ = store?.onInput(event: InputEventPinchEnd.shared)
         }
@@ -524,27 +528,33 @@ final class LockShieldView: UIView {
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
         for touch in touches where hypot(touch.location(in: nil).x - start.x, touch.location(in: nil).y - start.y) > Self.slop {
             moved = true
+            letGo()
         }
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
         down = max(0, down - touches.count)
-        guard down == 0, !multiTouch, !moved, let touch = touches.first else { return }
-        if onButton {
-            if touch.timestamp - startTime < Self.longPress { store?.dispatch(command: PlayerCommandUnlockPress.shared) }
-        } else {
-            let x = bounds.width > 0 ? Float(min(max(touch.location(in: self).x / bounds.width, 0), 1)) : 0.5
-            _ = store?.onInput(event: InputEventClick(x: x, clickCount: 1))
-        }
+        guard down == 0 else { return }
+        letGo()
+        guard !onButton, !multiTouch, !moved, let touch = touches.first else { return }
+        let x = bounds.width > 0 ? Float(min(max(touch.location(in: self).x / bounds.width, 0), 1)) : 0.5
+        _ = store?.onInput(event: InputEventClick(x: x, clickCount: 1))
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
         down = max(0, down - touches.count)
         moved = true
+        letGo()
     }
 
-    /// UIKit's tap slop and long-press time.
+    /// The finger on the unlock button lets go of it, once.
+    private func letGo() {
+        guard onButton, !released else { return }
+        released = true
+        store?.dispatch(command: PlayerCommandUnlockHold(held: false))
+    }
+
+    /// UIKit's tap slop.
     private static let slop: CGFloat = 10
-    private static let longPress: TimeInterval = 0.5
 }
 #endif

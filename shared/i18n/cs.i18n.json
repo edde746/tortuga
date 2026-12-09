@@ -45,8 +45,7 @@
     "previousEpisode": "Předchozí epizoda",
     "lock": {
       "button": "Zamknout obrazovku",
-      "tapToUnlock": "Klepnutím odemknete",
-      "tapAgainToUnlock": "Klepněte znovu pro odemknutí"
+      "holdToUnlock": "Odemkněte podržením"
     },
     "format": {
       "seconds": "${value} s",

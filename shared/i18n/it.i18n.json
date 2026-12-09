@@ -45,8 +45,7 @@
     "previousEpisode": "Episodio precedente",
     "lock": {
       "button": "Blocca schermo",
-      "tapToUnlock": "Tocca per sbloccare",
-      "tapAgainToUnlock": "Tocca di nuovo per sbloccare"
+      "holdToUnlock": "Tieni premuto per sbloccare"
     },
     "format": {
       "seconds": "${value} s",

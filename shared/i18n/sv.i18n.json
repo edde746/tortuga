@@ -45,8 +45,7 @@
     "previousEpisode": "Föregående avsnitt",
     "lock": {
       "button": "Lås skärm",
-      "tapToUnlock": "Tryck för att låsa upp",
-      "tapAgainToUnlock": "Tryck igen för att låsa upp"
+      "holdToUnlock": "Håll in för att låsa upp"
     },
     "format": {
       "seconds": "${value} s",

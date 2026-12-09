@@ -656,8 +656,8 @@ private fun BoxScope.PlayerOverlays(
  * The locked screen ([ScreenLockState]): a shield over the whole player that takes every touch. A tap on it
  * goes to the store as [InputEvent.Click] (which shows or hides the unlock button), a second finger as the start of a
  * pinch (which hides it), and nothing else comes of a touch. The unlock button sits at the top centre, inside the safe
- * area: a tap on it is [PlayerCommand.UnlockPress]; a finger held on it past the long-press time, or a touch that put
- * a second finger down, counts for nothing. TalkBack reaches the button as a button. Harness names:
+ * area: a finger down on it holds it ([PlayerCommand.UnlockHold]) until it lifts, moves past the slop or gets a second
+ * finger, and a tap on it counts for nothing. TalkBack reaches the button as a button. Harness names:
  * `player.lockShield`, `player.unlock`.
  */
 @Composable
@@ -678,6 +678,7 @@ private fun BoxScope.ScreenLockShield(lock: ScreenLockState, hdr: Boolean, onCom
                     val down = awaitFirstDown(requireUnconsumed = false)
                     down.consume()
                     val onButton = shown && button.contains(down.position + shield.topLeft)
+                    if (onButton) command(PlayerCommand.UnlockHold(held = true))
                     var multiTouch = false
                     var moved = false
                     var last = down
@@ -690,14 +691,15 @@ private fun BoxScope.ScreenLockShield(lock: ScreenLockState, hdr: Boolean, onCom
                             input(InputEvent.Pinch(1.0))
                             input(InputEvent.PinchEnd)
                         }
-                        if ((last.position - down.position).getDistance() > viewConfiguration.touchSlop) moved = true
+                        if (!moved && (last.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+                            moved = true
+                            if (onButton) command(PlayerCommand.UnlockHold(held = false))
+                        }
                         if (event.changes.none { it.pressed }) break
                     }
-                    if (multiTouch || moved) return@awaitEachGesture
-                    val held = last.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis
                     when {
-                        onButton -> if (!held) command(PlayerCommand.UnlockPress)
-                        else -> input(InputEvent.Click(if (size.width > 0) (down.position.x / size.width).coerceIn(0f, 1f) else 0.5f))
+                        onButton -> command(PlayerCommand.UnlockHold(held = false))
+                        !multiTouch && !moved -> input(InputEvent.Click(if (size.width > 0) (down.position.x / size.width).coerceIn(0f, 1f) else 0.5f))
                     }
                 }
             },

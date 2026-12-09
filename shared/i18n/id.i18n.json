@@ -45,8 +45,7 @@
     "previousEpisode": "Episode sebelumnya",
     "lock": {
       "button": "Kunci layar",
-      "tapToUnlock": "Ketuk untuk membuka kunci",
-      "tapAgainToUnlock": "Ketuk lagi untuk membuka kunci"
+      "holdToUnlock": "Tahan untuk membuka kunci"
     },
     "format": {
       "seconds": "${value} dtk",

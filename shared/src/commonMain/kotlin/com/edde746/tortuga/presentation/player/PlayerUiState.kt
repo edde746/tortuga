@@ -363,14 +363,14 @@ enum class LevelKind { BRIGHTNESS, VOLUME }
 
 /**
  * The locked screen ([PlayerUiState.screenLock]): the controls are hidden and a touch shield covers the player, showing
- * the unlock button at its top centre while [unlock] is not null. A tap on the shield shows or hides the button, a tap
- * on the button arms it ([UnlockButton.armed]) and a tap on the armed button unlocks ([PlayerCommand.UnlockPress]);
- * the button hides again after a few seconds.
+ * the unlock button at its top centre while [unlock] is not null. A tap on the shield shows or hides the button, a
+ * finger held on the button unlocks ([PlayerCommand.UnlockHold]), and a screen reader's press on it unlocks at once
+ * ([PlayerCommand.UnlockPress]); the button hides again after a few seconds.
  */
 data class ScreenLockState(val unlock: UnlockButton?)
 
-/** The unlock button: [label] "Tap to unlock", or once [armed] (drawn light on dark text) "Tap again to unlock". */
-data class UnlockButton(val armed: Boolean, val label: String)
+/** The unlock button: [label] "Hold to unlock", drawn light on dark text while a finger is [holding] it. */
+data class UnlockButton(val label: String, val holding: Boolean)
 
 /**
  * A subtitle- or audio-delay control: its entry at the end of its track menu ([title] and [label]) and its page

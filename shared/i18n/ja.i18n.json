@@ -45,8 +45,7 @@
     "previousEpisode": "前のエピソード",
     "lock": {
       "button": "画面をロック",
-      "tapToUnlock": "タップしてロック解除",
-      "tapAgainToUnlock": "もう一度タップしてロック解除"
+      "holdToUnlock": "長押しでロック解除"
     },
     "format": {
       "seconds": "${value}秒",

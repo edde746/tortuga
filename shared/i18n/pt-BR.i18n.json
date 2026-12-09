@@ -45,8 +45,7 @@
     "previousEpisode": "Episódio anterior",
     "lock": {
       "button": "Travar tela",
-      "tapToUnlock": "Toque para destravar",
-      "tapAgainToUnlock": "Toque de novo para destravar"
+      "holdToUnlock": "Toque e segure para desbloquear"
     },
     "format": {
       "seconds": "${value} s",

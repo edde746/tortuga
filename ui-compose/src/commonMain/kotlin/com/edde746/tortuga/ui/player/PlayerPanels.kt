@@ -507,19 +507,19 @@ internal fun HeldSpeedMessage(speed: String, hdr: Boolean, modifier: Modifier = 
 }
 
 /**
- * The locked screen's unlock button ([UnlockButton]): a pill with the lock and "Tap to unlock" on the black
- * of [OsdMessage], and once armed white with the open lock and "Tap again to unlock" in black. It takes no touches
- * itself (the shield under it tells a tap on it from one beside it); TalkBack presses it through [onUnlock]. Harness
+ * The locked screen's unlock button ([UnlockButton]): a pill with the lock and "Hold to unlock" on the black of
+ * [OsdMessage], white with the open lock in black while a finger holds it. It takes no touches itself (the shield under
+ * it tells a finger on it from one beside it); TalkBack presses it through [onUnlock], which unlocks at once. Harness
  * name: `player.unlock`.
  */
 @Composable
 internal fun UnlockButtonPill(unlock: UnlockButton, hdr: Boolean, onUnlock: () -> Unit, modifier: Modifier = Modifier) {
-    val content = if (unlock.armed) Color.Black else TortugaColors.OnVideo
+    val content = if (unlock.holding) Color.Black else TortugaColors.OnVideo
     Row(
         modifier
             .layoutProbe("player.unlock")
             .clip(CircleShape)
-            .background(if (unlock.armed) Color.White else Color.Black.copy(alpha = ControlsScrim.alpha(0.6f, hdr)))
+            .background(if (unlock.holding) Color.White else Color.Black.copy(alpha = ControlsScrim.alpha(0.6f, hdr)))
             .clearAndSetSemantics {
                 role = Role.Button
                 contentDescription = unlock.label
@@ -533,7 +533,7 @@ internal fun UnlockButtonPill(unlock: UnlockButton, hdr: Boolean, onUnlock: () -
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(if (unlock.armed) TortugaIcons.LockOpen else TortugaIcons.Lock, contentDescription = null, Modifier.size(20.dp), tint = content)
+        Icon(if (unlock.holding) TortugaIcons.LockOpen else TortugaIcons.Lock, contentDescription = null, Modifier.size(20.dp), tint = content)
         Text(unlock.label, color = content, style = MaterialTheme.typography.labelLarge)
     }
 }

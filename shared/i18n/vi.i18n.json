@@ -45,8 +45,7 @@
     "previousEpisode": "Tập trước",
     "lock": {
       "button": "Khóa màn hình",
-      "tapToUnlock": "Chạm để mở khóa",
-      "tapAgainToUnlock": "Chạm lần nữa để mở khóa"
+      "holdToUnlock": "Nhấn giữ để mở khóa"
     },
     "format": {
       "seconds": "${value} giây",

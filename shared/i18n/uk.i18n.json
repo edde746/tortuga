@@ -45,8 +45,7 @@
     "previousEpisode": "Попередній епізод",
     "lock": {
       "button": "Заблокувати екран",
-      "tapToUnlock": "Торкніться, щоб розблокувати",
-      "tapAgainToUnlock": "Торкніться ще раз, щоб розблокувати"
+      "holdToUnlock": "Утримуйте, щоб розблокувати"
     },
     "format": {
       "seconds": "${value} с",

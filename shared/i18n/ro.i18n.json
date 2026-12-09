@@ -45,8 +45,7 @@
     "previousEpisode": "Episodul anterior",
     "lock": {
       "button": "Blochează ecranul",
-      "tapToUnlock": "Atinge pentru deblocare",
-      "tapAgainToUnlock": "Atinge din nou pentru deblocare"
+      "holdToUnlock": "Ține apăsat pentru deblocare"
     },
     "format": {
       "seconds": "${value} s",

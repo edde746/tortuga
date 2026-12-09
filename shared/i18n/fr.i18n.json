@@ -45,8 +45,7 @@
     "previousEpisode": "Épisode précédent",
     "lock": {
       "button": "Verrouiller l'écran",
-      "tapToUnlock": "Touchez pour déverrouiller",
-      "tapAgainToUnlock": "Touchez à nouveau pour déverrouiller"
+      "holdToUnlock": "Maintenez pour déverrouiller"
     },
     "format": {
       "seconds": "${value} s",

@@ -45,8 +45,7 @@
     "previousEpisode": "ตอนก่อนหน้า",
     "lock": {
       "button": "ล็อกหน้าจอ",
-      "tapToUnlock": "แตะเพื่อปลดล็อก",
-      "tapAgainToUnlock": "แตะอีกครั้งเพื่อปลดล็อก"
+      "holdToUnlock": "กดค้างไว้เพื่อปลดล็อก"
     },
     "format": {
       "seconds": "${value} วินาที",

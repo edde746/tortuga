@@ -45,8 +45,7 @@
     "previousEpisode": "Vorherige Folge",
     "lock": {
       "button": "Bildschirm sperren",
-      "tapToUnlock": "Zum Entsperren tippen",
-      "tapAgainToUnlock": "Zum Entsperren erneut tippen"
+      "holdToUnlock": "Zum Entsperren gedrückt halten"
     },
     "format": {
       "seconds": "${value} s",

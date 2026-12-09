@@ -275,7 +275,13 @@ sealed interface PlayerCommand {
      */
     data object LockScreen : PlayerCommand
 
-    /** The locked screen's unlock button was tapped: the first tap arms it, a second on the armed button unlocks. */
+    /**
+     * A finger or pointer went down on the locked screen's shown unlock button ([held]), or let go of it: lifted, moved
+     * off or joined by a second finger. Held a second, it unlocks and shows the controls.
+     */
+    data class UnlockHold(val held: Boolean) : PlayerCommand
+
+    /** A screen reader pressed the locked screen's unlock button: it unlocks at once, having no finger to hold it with. */
     data object UnlockPress : PlayerCommand
 
     data class OpenMenu(val menu: PlayerMenu) : PlayerCommand
@@ -371,6 +377,7 @@ val PlayerCommand.isRepeatable: Boolean
         PlayerCommand.HideControls,
         PlayerCommand.ToggleControls,
         PlayerCommand.LockScreen,
+        is PlayerCommand.UnlockHold,
         PlayerCommand.UnlockPress,
         is PlayerCommand.OpenMenu,
         PlayerCommand.CloseMenu,
@@ -455,6 +462,7 @@ val PlayerCommand.seeks: Boolean
         PlayerCommand.HideControls,
         PlayerCommand.ToggleControls,
         PlayerCommand.LockScreen,
+        is PlayerCommand.UnlockHold,
         PlayerCommand.UnlockPress,
         is PlayerCommand.OpenMenu,
         PlayerCommand.CloseMenu,
@@ -539,6 +547,7 @@ val PlayerCommand.seeksLive: Boolean
         PlayerCommand.HideControls,
         PlayerCommand.ToggleControls,
         PlayerCommand.LockScreen,
+        is PlayerCommand.UnlockHold,
         PlayerCommand.UnlockPress,
         is PlayerCommand.OpenMenu,
         PlayerCommand.CloseMenu,
@@ -645,6 +654,7 @@ val PlayerCommand.roomControl: RoomControl
         PlayerCommand.HideControls,
         PlayerCommand.ToggleControls,
         PlayerCommand.LockScreen,
+        is PlayerCommand.UnlockHold,
         PlayerCommand.UnlockPress,
         is PlayerCommand.OpenMenu,
         PlayerCommand.CloseMenu,

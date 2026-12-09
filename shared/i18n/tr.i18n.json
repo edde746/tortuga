@@ -45,8 +45,7 @@
     "previousEpisode": "Önceki bölüm",
     "lock": {
       "button": "Ekranı kilitle",
-      "tapToUnlock": "Kilidi açmak için dokunun",
-      "tapAgainToUnlock": "Kilidi açmak için tekrar dokunun"
+      "holdToUnlock": "Kilidi açmak için basılı tutun"
     },
     "format": {
       "seconds": "${value} sn",

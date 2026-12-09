@@ -20,7 +20,7 @@ import Carbon.HIToolbox
 ///   lifts (never also a tap); a hardware keyboard's keys, and its Tab's focus moves as `FocusMove`; an iPad's trackpad
 ///   or mouse pointer moves (over the controls or not), as the Mac's.
 ///   While the screen is locked (`ScreenLockShield`) a shield over everything takes every touch instead: its taps go to
-///   the store as clicks (the unlock button's own as `UnlockPress`), the rest to nothing.
+///   the store as clicks, a finger on the unlock button as `UnlockHold`, the rest to nothing.
 /// - macOS: clicks with their click count, pointer moves (over the controls or not), keys with key-up and repeats:
 ///   Space, the arrows, F for full screen, Esc and the rest of the shared desktop keymap; Tab between the controls as
 ///   `FocusMove`; the scroll wheel over the video (`PlayerScrollWheel`), which the keymap turns into the volume.

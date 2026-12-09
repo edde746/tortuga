@@ -92,8 +92,10 @@ import kotlin.time.TimeSource
  * - On a touch screen Lock screen in the options menu ([PlayerCommand.LockScreen]) locks the screen against stray
  *   touches ([PlayerUiState.screenLock]): the menu and the controls hide and stay hidden, and no tap,
  *   double tap, swipe, pinch or hold on the video acts. A tap shows the unlock button for [UNLOCK_PROMPT], or hides
- *   it; a tap on it arms it and a tap on the armed button unlocks and shows the controls ([PlayerCommand.UnlockPress]);
- *   a second finger hides it. Keys, the system's media controls and picture in picture work as ever, Back leaves the
+ *   it; a finger held on it for [UNLOCK_HOLD] unlocks and shows the controls ([PlayerCommand.UnlockHold]), and one
+ *   lifted sooner, moved or joined by a second finger leaves the button up for [UNLOCK_PROMPT] again (a second finger
+ *   hides it); a screen reader's press unlocks at once ([PlayerCommand.UnlockPress]). Keys, the system's media
+ *   controls and picture in picture work as ever, Back leaves the
  *   player, and the lock lasts through the next episodes until the player closes.
  * - Up next ([UpNextPrompt]) comes up where the video's credits start (from its chapters, [SkipSegments]) and otherwise
  *   the profile's countdown ([NextEpisode.countdownSeconds]) before the end, as one button with the next episode's code
@@ -234,8 +236,10 @@ class PlayerStore(
 
     /** The screen lock's unlock button while the lock is on ([lockScreen]); null unlocked. */
     private var lock: UnlockStage? = null
-    /** Hides the unlock button [UNLOCK_PROMPT] after it showed or was armed. */
+    /** Hides the unlock button [UNLOCK_PROMPT] after it showed or a finger let go of it. */
     private var lockJob: Job? = null
+    /** Unlocks once the finger on the unlock button has held it [UNLOCK_HOLD]; null while none holds it. */
+    private var unlockHold: Job? = null
 
     private val sleep = SleepTimer(scope, timeSource, config.sleepTimerMinuteSeconds, ::onSleepSecond)
 
@@ -402,22 +406,46 @@ class PlayerStore(
         setUnlock(UnlockStage.SHOWN)
     }
 
-    private fun unlockPress() {
-        when (lock) {
-            null, UnlockStage.HIDDEN -> Unit
-            UnlockStage.SHOWN -> setUnlock(UnlockStage.ARMED)
-            UnlockStage.ARMED -> update {
-                lockJob?.cancel()
-                lockJob = null
-                lock = null
-                show()
+    /**
+     * A finger or pointer down on the shown unlock button ([held]) starts the hold, which unlocks after [UNLOCK_HOLD];
+     * let go sooner, the button stays up for [UNLOCK_PROMPT] again.
+     */
+    private fun holdUnlock(held: Boolean) {
+        if (!held) {
+            val hold = unlockHold ?: return
+            hold.cancel()
+            unlockHold = null
+            if (lock == UnlockStage.SHOWN) setUnlock(UnlockStage.SHOWN) else update {}
+            return
+        }
+        if (lock != UnlockStage.SHOWN || unlockHold != null) return
+        update {
+            lockJob?.cancel()
+            lockJob = null
+            unlockHold = scope.launch {
+                delay(UNLOCK_HOLD)
+                unlockHold = null
+                unlock()
             }
         }
+    }
+
+    private fun unlock() = update {
+        lockJob?.cancel()
+        lockJob = null
+        unlockHold?.cancel()
+        unlockHold = null
+        lock = null
+        show()
     }
 
     private fun setUnlock(stage: UnlockStage) = update {
         lock = stage
         lockJob?.cancel()
+        if (stage == UnlockStage.HIDDEN) {
+            unlockHold?.cancel()
+            unlockHold = null
+        }
         lockJob = if (stage == UnlockStage.HIDDEN) {
             null
         } else {
@@ -800,7 +828,8 @@ class PlayerStore(
             PlayerCommand.HideControls -> hideControls()
             PlayerCommand.ToggleControls -> if (controlsVisible() && !pinned()) hideControls() else update { show() }
             PlayerCommand.LockScreen -> lockScreen()
-            PlayerCommand.UnlockPress -> unlockPress()
+            is PlayerCommand.UnlockHold -> holdUnlock(command.held)
+            PlayerCommand.UnlockPress -> if (lock == UnlockStage.SHOWN) unlock()
             is PlayerCommand.OpenMenu -> if (info.failure == null && lock == null) update {
                 menu = command.menu
                 show()
@@ -1824,13 +1853,7 @@ class PlayerStore(
             heldSpeed = heldSpeedFrom?.let { PlayerText.speed(HOLD_SPEED) },
             lockLabel = if (config.profile == InputProfile.TOUCH) T.player.lock.button else null,
             screenLock = lock?.let { stage ->
-                ScreenLockState(
-                    when (stage) {
-                        UnlockStage.HIDDEN -> null
-                        UnlockStage.SHOWN -> UnlockButton(armed = false, label = T.player.lock.tapToUnlock)
-                        UnlockStage.ARMED -> UnlockButton(armed = true, label = T.player.lock.tapAgainToUnlock)
-                    },
-                )
+                ScreenLockState(if (stage == UnlockStage.SHOWN) UnlockButton(label = T.player.lock.holdToUnlock, holding = unlockHold != null) else null)
             },
             fullscreen = fullscreen,
             watch = watchUi,
@@ -1994,8 +2017,11 @@ class PlayerStore(
         /** A finger held on the video plays at this speed ([PlayerCommand.HoldSpeed]). */
         const val HOLD_SPEED = 2.0
 
-        /** The unlock button hides this long after it showed, and an armed one waits as long for its second tap. */
+        /** The unlock button hides this long after it showed or a finger let go of it without unlocking. */
         val UNLOCK_PROMPT = 3.seconds
+
+        /** A finger held on the unlock button this long unlocks. */
+        val UNLOCK_HOLD = 1.seconds
 
         /** A pinch zooms once its scale has moved this far from 1 on [PINCH_MOVES] changes in a row. */
         const val PINCH_THRESHOLD = 0.06
@@ -2006,5 +2032,5 @@ class PlayerStore(
     }
 }
 
-/** The screen lock's unlock button ([PlayerStore.lockScreen]): hidden, shown, or armed for the tap that unlocks. */
-private enum class UnlockStage { HIDDEN, SHOWN, ARMED }
+/** The screen lock's unlock button ([PlayerStore.lockScreen]): hidden or shown. */
+private enum class UnlockStage { HIDDEN, SHOWN }

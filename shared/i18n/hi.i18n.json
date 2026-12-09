@@ -45,8 +45,7 @@
     "previousEpisode": "पिछला एपिसोड",
     "lock": {
       "button": "स्क्रीन लॉक करें",
-      "tapToUnlock": "अनलॉक करने के लिए टैप करें",
-      "tapAgainToUnlock": "अनलॉक करने के लिए फिर से टैप करें"
+      "holdToUnlock": "अनलॉक करने के लिए दबाकर रखें"
     },
     "format": {
       "seconds": "${value} सेकंड",

@@ -45,8 +45,7 @@
     "previousEpisode": "Vorige aflevering",
     "lock": {
       "button": "Scherm vergrendelen",
-      "tapToUnlock": "Tik om te ontgrendelen",
-      "tapAgainToUnlock": "Tik nogmaals om te ontgrendelen"
+      "holdToUnlock": "Houd vast om te ontgrendelen"
     },
     "format": {
       "seconds": "${value} s",

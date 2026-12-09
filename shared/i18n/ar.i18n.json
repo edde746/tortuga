@@ -45,8 +45,7 @@
     "previousEpisode": "الحلقة السابقة",
     "lock": {
       "button": "قفل الشاشة",
-      "tapToUnlock": "انقر لإلغاء القفل",
-      "tapAgainToUnlock": "انقر مرة أخرى لإلغاء القفل"
+      "holdToUnlock": "اضغط مطولًا لإلغاء القفل"
     },
     "format": {
       "seconds": "${value} ث",

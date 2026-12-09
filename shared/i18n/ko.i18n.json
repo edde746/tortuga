@@ -45,8 +45,7 @@
     "previousEpisode": "이전 에피소드",
     "lock": {
       "button": "화면 잠금",
-      "tapToUnlock": "탭하여 잠금 해제",
-      "tapAgainToUnlock": "한 번 더 탭하여 잠금 해제"
+      "holdToUnlock": "길게 눌러 잠금 해제"
     },
     "format": {
       "seconds": "${value}초",

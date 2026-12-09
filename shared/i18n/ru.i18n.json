@@ -45,8 +45,7 @@
     "previousEpisode": "Предыдущая серия",
     "lock": {
       "button": "Заблокировать экран",
-      "tapToUnlock": "Нажмите, чтобы разблокировать",
-      "tapAgainToUnlock": "Нажмите ещё раз, чтобы разблокировать"
+      "holdToUnlock": "Удерживайте для разблокировки"
     },
     "format": {
       "seconds": "${value} с",

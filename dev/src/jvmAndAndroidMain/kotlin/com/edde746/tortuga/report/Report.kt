@@ -970,7 +970,7 @@ class Report(private val listLimit: Int = Int.MAX_VALUE) {
         "level" to p.level?.let { obj("kind" to it.kind.name, "fraction" to it.fraction, "label" to it.label) },
         "heldSpeed" to p.heldSpeed,
         "lock" to p.lockLabel,
-        "screenLock" to p.screenLock?.let { lock -> obj("unlock" to lock.unlock?.let { obj("armed" to it.armed, "label" to it.label) }) },
+        "screenLock" to p.screenLock?.let { lock -> obj("unlock" to lock.unlock?.let { obj("holding" to it.holding, "label" to it.label) }) },
         "error" to p.error?.let { obj("title" to it.title, "message" to it.message, "errorVideo" to it.errorVideo) },
         "audioTracks" to p.audioTracks.cut().map(::trackItem),
         "subtitleTracks" to p.subtitleTracks.cut().map(::trackItem),

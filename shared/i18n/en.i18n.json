@@ -45,8 +45,7 @@
     "previousEpisode": "Previous episode",
     "lock": {
       "button": "Lock screen",
-      "tapToUnlock": "Tap to unlock",
-      "tapAgainToUnlock": "Tap again to unlock"
+      "holdToUnlock": "Hold to unlock"
     },
     "format": {
       "seconds": "${value} s",

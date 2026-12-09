@@ -106,16 +106,18 @@ class ScreenLockTest {
     }
 
     @Test
-    fun aTapShowsTheUnlockButtonATapArmsItAndATapOnTheArmedButtonUnlocks() = locked {
-        assertEquals(UnlockButton(armed = false, label = T.player.lock.tapToUnlock), state.screenLock?.unlock, "locking shows the way out")
+    fun aTapShowsTheUnlockButtonAndAFingerHeldOnItASecondUnlocks() = locked {
+        assertEquals(UnlockButton(label = T.player.lock.holdToUnlock, holding = false), state.screenLock?.unlock, "locking shows the way out")
         advance(3.seconds)
         assertEquals(ScreenLockState(unlock = null), state.screenLock, "the button hides after 3 s")
 
-        dispatch(PlayerCommand.UnlockPress)
-        assertEquals(ScreenLockState(unlock = null), state.screenLock, "a press on the hidden button counts for nothing")
+        dispatch(PlayerCommand.UnlockHold(held = true))
+        advance(1.seconds)
+        assertEquals(ScreenLockState(unlock = null), state.screenLock, "a hold on the hidden button counts for nothing")
+        dispatch(PlayerCommand.UnlockHold(held = false))
 
         input(InputEvent.Click(0.5f))
-        assertEquals(false, state.screenLock?.unlock?.armed, "a tap shows it")
+        assertEquals(false, state.screenLock?.unlock?.holding, "a tap shows it")
         input(InputEvent.Click(0.5f))
         assertNull(state.screenLock?.unlock, "a tap off the button hides it again")
 
@@ -124,16 +126,35 @@ class ScreenLockTest {
         assertNull(state.screenLock?.unlock, "a second finger hides it")
 
         input(InputEvent.Click(0.5f))
-        dispatch(PlayerCommand.UnlockPress)
-        assertEquals(UnlockButton(armed = true, label = T.player.lock.tapAgainToUnlock), state.screenLock?.unlock)
-        advance(3.seconds)
-        assertNull(state.screenLock?.unlock, "an armed button waits 3 s for its second tap")
-        assertNotNull(state.screenLock)
+        repeat(3) {
+            dispatch(PlayerCommand.UnlockHold(held = true))
+            advance(100.milliseconds)
+            dispatch(PlayerCommand.UnlockHold(held = false))
+        }
+        assertNotNull(state.screenLock?.unlock, "taps on the button don't unlock")
+
+        dispatch(PlayerCommand.UnlockHold(held = true))
+        advance(900.milliseconds)
+        assertEquals(true, state.screenLock?.unlock?.holding, "the button shows it is held")
+        dispatch(PlayerCommand.UnlockHold(held = false))
+        advance(2900.milliseconds)
+        assertEquals(false, state.screenLock?.unlock?.holding, "a finger lifted, moved or joined before a second lets go")
+        advance(100.milliseconds)
+        assertNull(state.screenLock?.unlock, "and the button hides 3 s after")
 
         input(InputEvent.Click(0.5f))
-        dispatch(PlayerCommand.UnlockPress)
-        dispatch(PlayerCommand.UnlockPress)
-        assertNull(state.screenLock, "the second tap on the armed button unlocks")
+        dispatch(PlayerCommand.UnlockHold(held = true))
+        advance(900.milliseconds)
+        input(InputEvent.Pinch(1.2))
+        advance(1.seconds)
+        assertNotNull(state.screenLock, "a second finger on a held button lets go of it")
+
+        input(InputEvent.Click(0.5f))
+        dispatch(PlayerCommand.UnlockHold(held = true))
+        advance(999.milliseconds)
+        assertNotNull(state.screenLock)
+        advance(1.milliseconds)
+        assertNull(state.screenLock, "a finger held on the button a second unlocks")
         assertTrue(state.controlsVisible, "unlocking shows the controls")
 
         input(InputEvent.Click(0.5f))
@@ -142,6 +163,17 @@ class ScreenLockTest {
         input(InputEvent.Click(0.5f))
         advance(600.milliseconds)
         assertTrue(state.controlsVisible, "and shows them")
+    }
+
+    @Test
+    fun aScreenReadersPressOnTheShownButtonUnlocksAtOnce() = locked {
+        advance(3.seconds)
+        dispatch(PlayerCommand.UnlockPress)
+        assertNotNull(state.screenLock, "not while the button is hidden")
+        input(InputEvent.Click(0.5f))
+        dispatch(PlayerCommand.UnlockPress)
+        assertNull(state.screenLock)
+        assertTrue(state.controlsVisible)
     }
 
     @Test

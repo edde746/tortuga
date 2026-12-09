@@ -39,7 +39,8 @@ import XCTest
 /// and nothing kept once it closed (no Resume, no Continue Watching). Swipes up and down the video change the brightness
 /// and the volume, showing their levels, a finger held on it plays at 2× until it lifts, and taps and double taps still
 /// act after them (`testSwipesSetBrightnessAndVolumeAndAHoldPlaysAt2x`). The screen lock takes every touch until it is
-/// unlocked: swipes, taps, double taps and a pinch do nothing, and a tap on the armed unlock button unlocks
+/// unlocked: swipes, taps, double taps and a pinch do nothing, taps on the unlock button neither, and a finger held on
+/// it unlocks
 /// (`testScreenLockIgnoresTouchesUntilUnlocked`).
 /// Back in the app from Home and from Notification Center while the remux plays (mpv decodes no video meanwhile), its
 /// picture moves on at once: within a second of the return its frame counter reads twice, half a second apart, and
@@ -1309,9 +1310,9 @@ extension PlayerTests {
     /// options menu (`player.more`) hides the controls and shows the unlock button at the top (`player.unlock`), which
     /// goes after 3 s. Locked, a swipe up the left half, a double tap on the right, a tap and a pinch change nothing: no
     /// controls, the brightness and the hold count as they were (`player.gestures`), no seek past the time played. A
-    /// tap shows the unlock button again, a tap on it arms it ("Tap again to unlock"), a second unlocks and the controls
-    /// show; once they hide, a tap on the video brings them up. Shot: the options menu with Lock screen, the locked
-    /// screen with its unlock button, the armed button, the locked screen bare.
+    /// tap shows the unlock button again ("Hold to unlock"), taps on it leave the screen locked, a finger held on it
+    /// 1.5 s unlocks and the controls show; once they hide, a tap on the video brings them up. Shot: the options menu
+    /// with Lock screen, the locked screen with its unlock button, the locked screen bare, the button after its taps.
     func testScreenLockIgnoresTouchesUntilUnlocked() throws {
         try playNumberedChapters(from: 150)
         let video = element("player.video")
@@ -1325,8 +1326,7 @@ extension PlayerTests {
         pickMenuEntry(entry)
         requireGone("player.playPause", timeout: 5, "locking hides the controls")
         let shield = require("player.lockShield", timeout: 5, "locking covers the player")
-        let unlock = require("player.unlock", timeout: 5, "locking shows the unlock button")
-        let tapLabel = unlock.label
+        _ = require("player.unlock", timeout: 5, "locking shows the unlock button")
         screenShot("locked: unlock button")
         requireGone("player.unlock", timeout: 6, "the unlock button goes after 3 s")
         screenShot("locked")
@@ -1349,12 +1349,12 @@ extension PlayerTests {
         // The last tap showed the unlock button again.
         let shown = require("player.unlock", timeout: 3, "a tap on the locked screen shows the unlock button")
         shown.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        if !waitUntil(3, { (try? self.element("player.unlock").snapshot().label).map { $0 != tapLabel } == true }) {
-            fail("a tap on the unlock button didn't arm it: '\((try? element("player.unlock").snapshot().label) ?? "gone")'")
-        }
-        screenShot("locked: armed")
-        require("player.unlock", timeout: 1, "the armed button").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        requireGone("player.lockShield", timeout: 5, "the second tap on the armed button unlocks")
+        shown.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        if !holds(for: 1, { self.element("player.lockShield").exists }) { fail("taps on the unlock button unlocked") }
+        screenShot("locked: unlock button after two taps")
+        require("player.unlock", timeout: 3, "the unlock button stays up after its taps")
+            .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 1.5)
+        requireGone("player.lockShield", timeout: 5, "a finger held on the unlock button unlocks")
         require("player.playPause", timeout: 5, "unlocking shows the controls")
         requireGone("player.playPause", timeout: 10, "the controls go again while the movie plays")
         ready(video).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
