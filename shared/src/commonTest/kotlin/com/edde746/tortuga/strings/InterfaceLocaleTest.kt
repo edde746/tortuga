@@ -1,5 +1,6 @@
 package com.edde746.tortuga.strings
 
+import com.edde746.tortuga.presentation.player.localizedDecimal
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -48,6 +49,27 @@ class InterfaceLocaleTest {
         assertEquals("ja", InterfaceLocale.tag.value)
         InterfaceLocale.setChosen(null)
         assertEquals("de", InterfaceLocale.tag.value)
+    }
+
+    /** A picked language formats under the system's region: English picked on a British system keeps British dates. */
+    @Test
+    fun aChosenLanguageTakesTheSystemsRegion() {
+        InterfaceLocale.setSystemLanguages(listOf("en-GB"))
+        InterfaceLocale.setChosen("en")
+        assertEquals("en-GB", T.locale)
+        InterfaceLocale.setSystemLanguages(listOf("de-CH", "fr-CH"))
+        InterfaceLocale.setChosen("de")
+        assertEquals("de-CH", InterfaceLocale.tag.value)
+        assertEquals("1.5", localizedDecimal(1.5, 1, 1, T.locale), "Swiss German numbers, not Germany's 1,5")
+        assertEquals("Abspielen", T.player.play)
+        InterfaceLocale.setSystemLanguages(listOf("nl-NL", "en-US"))
+        InterfaceLocale.setChosen("en")
+        assertEquals("en-NL", InterfaceLocale.tag.value)
+        InterfaceLocale.setChosen("pt-BR")
+        assertEquals("pt-BR", InterfaceLocale.tag.value, "a language with its own region keeps it")
+        InterfaceLocale.setSystemLanguages(listOf("fr", "en-AU"))
+        InterfaceLocale.setChosen(null)
+        assertEquals("fr-AU", InterfaceLocale.tag.value, "the system's own first language too, by the first region named")
     }
 
     @Test

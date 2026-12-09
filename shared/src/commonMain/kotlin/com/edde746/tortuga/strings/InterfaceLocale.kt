@@ -6,8 +6,8 @@ import kotlinx.coroutines.flow.StateFlow
  * Which language the interface is in, and the observable behind `T.locale`. The platform reports the system's
  * languages as it starts ([com.edde746.tortuga.app.SystemInputs.report]) and again when they change
  * ([setSystemLanguages]); the running profile's "Interface language" setting, when it isn't "System default", overrides
- * them ([setChosen]). The UI redraws itself when [tag] changes and lays out right to left when [isRightToLeft] says so.
- * Main thread only.
+ * them ([setChosen]). Either way dates, times and numbers follow the system's region ([tag]). The UI redraws itself when
+ * [tag] changes and lays out right to left when [isRightToLeft] says so. Main thread only.
  */
 object InterfaceLocale {
     private var system: List<String> = emptyList()
@@ -15,7 +15,8 @@ object InterfaceLocale {
 
     /**
      * `T.locale` as the UI should see it: a new value means every string changed. It is `T.locale` whoever set it, so it
-     * never shows a language the strings have left (a test that switches the strings' language and back).
+     * never shows a language the strings have left (a test that switches the strings' language and back). A language
+     * without a region gets the system's ([withSystemRegion]), so dates and numbers keep the system's formats.
      */
     val tag: StateFlow<String> = Locales.selected
 
@@ -50,9 +51,27 @@ object InterfaceLocale {
     }
 
     private fun apply() {
-        val next = chosen ?: system.firstOrNull { Locales.hasStrings(it) } ?: system.firstOrNull() ?: Locales.available[0]
-        T.locale = next
+        T.locale = withSystemRegion(chosen ?: system.firstOrNull { Locales.hasStrings(it) } ?: system.firstOrNull() ?: Locales.available[0])
     }
+
+    /**
+     * [tag] with the region of the system's first language that names one, where [tag] is a language (and script)
+     * alone: English picked on a British system formats dates as British English does (`en-GB`), German in Switzerland
+     * as Swiss German. Left as it is where the region would change the strings shown.
+     */
+    private fun withSystemRegion(tag: String): String {
+        val subtags = tag.split('-')
+        if (subtags.size > 2 || (subtags.size == 2 && subtags[1].length != 4)) return tag
+        val region = system.firstNotNullOfOrNull(::regionOf) ?: return tag
+        val regional = "$tag-$region"
+        return if (Locales.resolve(regional) == Locales.resolve(tag)) regional else tag
+    }
+
+    /** The region subtag of BCP 47 [tag] (`GB` in `en-GB`, `419` in `es-419`, `TW` in `zh-Hant-TW`), or null. */
+    private fun regionOf(tag: String): String? = tag.trim().replace('_', '-').split('-').drop(1)
+        .takeWhile { it.length > 1 }
+        .firstOrNull { (it.length == 2 && it.all(Char::isLetter)) || (it.length == 3 && it.all(Char::isDigit)) }
+        ?.uppercase()
 
     // The scripts of the languages this build can show are Arabic only; the rest are for when a language is added.
     private val RIGHT_TO_LEFT = setOf("ar", "fa", "he", "ur", "ps", "sd", "ug", "yi", "dv")
