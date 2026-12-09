@@ -342,6 +342,7 @@ class ErrorFlowTest {
         assertEquals(PlaybackStatus.PLAYING, state.status)
         assertNull(state.loadingText)
         engineState { it.copy(buffering = true) }
+        advance(1.seconds)
         assertEquals(PlaybackStatus.BUFFERING, state.status)
         assertEquals("Buffering…", state.loadingText)
         assertTrue(state.status.isLoading)

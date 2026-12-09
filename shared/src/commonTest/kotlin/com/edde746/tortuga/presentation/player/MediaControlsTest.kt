@@ -74,6 +74,7 @@ class MediaControlsTest {
         assertTrue(last.canSeek)
 
         player.engineState { it.copy(buffering = true) }
+        player.advance(1.seconds)
         assertEquals(NowPlayingStatus.BUFFERING, last.status)
         assertTrue(last.playing)
 

@@ -234,6 +234,8 @@ enum class PlaybackStatus {
 
     /** The engine is opening the file: no frame yet. */
     OPENING,
+
+    /** The engine waits (for data, or a seek's landing) and has for half a second; a shorter wait stays [PLAYING]. */
     BUFFERING,
     PLAYING,
     PAUSED,

@@ -111,6 +111,8 @@ import kotlin.time.TimeSource
  *   ([dispatch]: buttons, menus, the seek bar's scrubs, the system's media controls). For up next, and for credits
  *   counting down to the next episode, that cancels the auto-play for the rest of the file.
  * - Play at the end of the file (ended, or the end of the video reached by the sleep timer) starts it over.
+ * - A wait the engine reports ([EngineState.buffering]) shows as [PlaybackStatus.BUFFERING], with its spinner, once it
+ *   has lasted [BUFFERING_GRACE]: a seek within what is read ahead or a brief stall for the cache shows nothing.
  * - Failures come from the session; the error card's primary button is the next stream for a link that is gone and
  *   after a retry that failed too, until the stream plays, and Retry otherwise ([PlayerStates.error]).
  *   Over it the controls are the title and Back alone ([PlayerUiState.showsPlaybackControls]): a failure closes the
@@ -253,6 +255,10 @@ class PlayerStore(
     private var level: LevelIndicator? = null
     private var osdJob: Job? = null
 
+    /** The engine's wait has lasted [BUFFERING_GRACE] ([followBuffering]): [status] tells it from then on. */
+    private var bufferingTold = false
+    private var bufferingJob: Job? = null
+
     // Watch together ([attachWatch]).
     private var watch: PlayerWatch? = null
     private var watchUi: PlayerWatchUi? = null
@@ -303,6 +309,7 @@ class PlayerStore(
         scope.launch { session.engineState.collect(::onEngineState) }
         scope.launch { session.info.collect(::onSessionInfo) }
         scope.launch { preferences.choices.collect(::onChoices) }
+        if (engineState.buffering) followBuffering(true)
         restartAutoHide()
     }
 
@@ -1265,9 +1272,32 @@ class PlayerStore(
         !engineState.loaded -> PlaybackStatus.OPENING
         engineState.eof && !upNext.counting -> PlaybackStatus.ENDED
         paused.resolve(engineState.paused) -> PlaybackStatus.PAUSED
-        engineState.buffering -> PlaybackStatus.BUFFERING
+        engineState.buffering && bufferingTold -> PlaybackStatus.BUFFERING
         else -> PlaybackStatus.PLAYING
     }
+
+    /**
+     * A wait the engine reports shows as [PlaybackStatus.BUFFERING] once it has lasted [BUFFERING_GRACE], each wait
+     * timed from its own start; one that ends sooner shows nothing.
+     */
+    private fun followBuffering(buffering: Boolean) {
+        bufferingJob?.cancel()
+        bufferingTold = false
+        bufferingJob = if (buffering) {
+            scope.launch {
+                delay(BUFFERING_GRACE)
+                update { bufferingTold = true }
+            }
+        } else {
+            null
+        }
+    }
+
+    /**
+     * The video plays on: [PlaybackStatus.PLAYING] and the engine not waiting, not even for a wait still within
+     * [BUFFERING_GRACE]. The prompt button's countdowns count played time by it.
+     */
+    private fun playingOn(): Boolean = status() == PlaybackStatus.PLAYING && !engineState.buffering
 
     /** Whatever keeps the controls up regardless of the auto-hide timer. */
     private fun pinned(): Boolean {
@@ -1367,7 +1397,7 @@ class PlayerStore(
 
     private fun evaluateSkip() {
         skip.follow(displayPosition(), segments(), info.skipping, ::autoSkipAllowed)
-        skip.tickWhile(playing = !scrubber.active && status() == PlaybackStatus.PLAYING)
+        skip.tickWhile(playing = !scrubber.active && playingOn())
     }
 
     private fun evaluateUpNext() {
@@ -1386,7 +1416,7 @@ class PlayerStore(
         // While the skip button counts down to the next episode, it is up next.
         val held = skip.counting && skip.segment?.toEnd == true
         if (upNext.follow(displayPosition(), duration, engineState.eof, start, countdown, held)) playNextEpisode()
-        upNext.tickWhile(playing = !scrubber.active && status() == PlaybackStatus.PLAYING)
+        upNext.tickWhile(playing = !scrubber.active && playingOn())
     }
 
     private fun onUpNextStep(): Unit = update { if (upNext.step()) playNextEpisode() }
@@ -1508,6 +1538,7 @@ class PlayerStore(
 
     private fun applyEngineState(old: EngineState, new: EngineState) = update {
         engineState = new
+        if (new.buffering != old.buffering) followBuffering(new.buffering)
         paused.onReport(old.paused, new.paused)
         muted.onReport(old.muted, new.muted)
         volume.onReport(old.volume, new.volume)
@@ -1910,6 +1941,9 @@ class PlayerStore(
 
         /** A live window's time behind is a whole-second timecode. */
         val LIVE_TICK = 1000.milliseconds
+
+        /** An engine's wait shows once it lasts this long ([followBuffering]). */
+        val BUFFERING_GRACE = 500.milliseconds
 
         /** How long a room's command waits for the engine to report it done before it returns anyway. */
         val COMMAND_TIMEOUT = 10_000.milliseconds

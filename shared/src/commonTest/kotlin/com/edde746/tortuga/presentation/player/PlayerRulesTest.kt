@@ -17,6 +17,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * The rules every UI draws the player by: which button a menu belongs to, what may be controlled, what covers the
@@ -90,7 +91,29 @@ class PlayerRulesTest {
         playing()
         assertNull(state.centre)
         engineState { it.copy(buffering = true) }
+        advance(500.milliseconds)
         assertEquals(PlayerCentre.Loading("Buffering…"), state.centre)
+    }
+
+    @Test
+    fun aWaitShowsTheSpinnerOnlyOnceItLastsHalfASecond() = playerTest {
+        playing()
+        engineState { it.copy(buffering = true) }
+        advance(499.milliseconds)
+        assertNull(state.centre, "a seek within what is read ahead")
+        assertEquals(PlaybackStatus.PLAYING, state.status)
+        engineState { it.copy(buffering = false) }
+        advance(500.milliseconds)
+        assertNull(state.centre, "the blip ended")
+
+        engineState { it.copy(buffering = true) }
+        advance(499.milliseconds)
+        assertNull(state.centre, "each wait counts from its own start")
+        advance(1.milliseconds)
+        assertEquals(PlayerCentre.Loading("Buffering…"), state.centre, "a stall for the cache")
+        assertEquals(PlaybackStatus.BUFFERING, state.status)
+        engineState { it.copy(buffering = false) }
+        assertNull(state.centre, "gone as the wait ends")
     }
 
     @Test
