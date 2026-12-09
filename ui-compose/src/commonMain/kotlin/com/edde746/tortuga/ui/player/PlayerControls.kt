@@ -106,6 +106,9 @@ import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.contentDirection
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.StateFlow
 
@@ -364,6 +367,7 @@ internal fun PlayerBottomBar(
             TimelineRow(
                 timeline,
                 seekable = state.canSeek,
+                seekSeconds = config.steps.seekSeconds,
                 onCommand,
                 onTimelineFocusChanged,
                 parts.part(TOP_ROW, ::report).padding(horizontal = metrics.inset),
@@ -466,13 +470,15 @@ internal fun PlayerBottomBar(
 
 /**
  * `0:15 ━━━━○──── −0:15`: the position, the timeline and the time left on one line, as [timeline] has them now;
- * [seekable] false: no seeking. A live window's (`−1:30 ━━━━━━○━━`) has where the window starts on the left and nothing
- * on the right: the bar ends at the live edge.
+ * [seekable] false: no seeking, [seekSeconds] a screen reader's step. A live window's (`−1:30 ━━━━━━○━━`) has where the
+ * window starts on the left and nothing on the right: the bar ends at the live edge. Screen readers hear the times
+ * through the timeline ([ScrubBar]): the labels, which change every second, are for the eye only.
  */
 @Composable
 private fun TimelineRow(
     timeline: StateFlow<TimelineState>,
     seekable: Boolean,
+    seekSeconds: Double,
     onCommand: (PlayerCommand) -> Unit,
     onTimelineFocusChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
@@ -488,6 +494,7 @@ private fun TimelineRow(
                 timeline = now,
                 height = metrics.timeline,
                 seekable = seekable,
+                seekSeconds = seekSeconds,
                 onCommand = onCommand,
                 onFocusChanged = onTimelineFocusChanged,
                 modifier = Modifier.weight(1f).layoutProbe("player.scrub"),
@@ -563,9 +570,12 @@ private val LiveLabelGap = 16.dp
 /** The controls' muted text colour over the video, their full white over an HDR picture ([ControlsScrim.textMuted]). */
 internal fun mutedText(hdr: Boolean): Color = if (ControlsScrim.textMuted(hdr)) TortugaColors.OnVideoMuted else TortugaColors.OnVideo
 
+/** A time beside the timeline, for the eye only: screen readers hear it through the timeline. */
 @Composable
 private fun TimeLabel(text: String, style: TextStyle, color: Color, probe: String) {
-    Text(text, style = style, color = color, maxLines = 1, modifier = Modifier.layoutProbe(probe))
+    Box(Modifier.layoutProbe(probe).clearAndSetSemantics { }) {
+        Text(text, style = style, color = color, maxLines = 1)
+    }
 }
 
 @Composable
@@ -675,12 +685,18 @@ private val VolumeThumbMax = 16.dp
  * keymap can scrub with left/right while it has focus; focus (while focus shows) thickens the bar and haloes the thumb.
  * While the video plays the played part and the thumb move on at each frame between the store's reports
  * ([TimelineState.progressNow]); only drawing and placing them read it, so nothing is composed again for it.
+ *
+ * Screen readers hear the position in steps of [seekSeconds] (the store's report, four times a second, changes
+ * nothing they hear until the position reaches the next step), with the store's position text as it was then; a
+ * live window's edge as the store has it. Their step forward or back (TalkBack's swipe, its volume keys) seeks
+ * [seekSeconds] that way from the position; a value further away (a value typed or spoken) seeks there.
  */
 @Composable
 private fun ScrubBar(
     timeline: TimelineState,
     height: Dp,
     seekable: Boolean,
+    seekSeconds: Double,
     onCommand: (PlayerCommand) -> Unit,
     onFocusChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
@@ -690,7 +706,6 @@ private fun ScrubBar(
     val focusedRaw by interaction.collectIsFocusedAsState()
     val focused = focusedRaw && isFocusVisible()
     val scrub = timeline.scrub
-    val progress = scrub?.progress ?: timeline.progress
     val motion = timeline.motion
     val frame = remember { mutableLongStateOf(0L) }
     LaunchedEffect(motion) {
@@ -702,6 +717,18 @@ private fun ScrubBar(
         frame.longValue
         return (scrub?.progress ?: timeline.progressNow()).coerceIn(0f, 1f)
     }
+    val duration = timeline.durationSeconds
+    // One step of the semantic range is one seek: a screen reader's step forward or back sets the value one step on.
+    val steps = if (duration > seekSeconds) ceil(duration / seekSeconds).toInt() - 1 else 0
+    val heard = when {
+        scrub != null -> scrub.progress
+        timeline.atLiveEdge || duration <= 0.0 -> timeline.progress
+        else -> (floor(timeline.positionSeconds / seekSeconds) * seekSeconds / duration).toFloat().coerceIn(0f, 1f)
+    }
+    // The store's text as the position reached its step; at a live window's edge the live clock, which moves on while
+    // the position stands.
+    val stepLabel = remember(heard) { timeline.positionLabel }
+    val heardLabel = if (timeline.atLiveEdge) timeline.positionLabel else stepLabel
     val active = scrub != null || hovered || focused
     val reach = ScrubThumbFocused / 2
     BoxWithConstraints(
@@ -709,12 +736,18 @@ private fun ScrubBar(
             .height(height)
             .semantics {
                 contentDescription = T.player.timeline
-                progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f)
-                stateDescription = timeline.positionLabel
+                progressBarRangeInfo = ProgressBarRangeInfo(heard, 0f..1f, steps)
+                stateDescription = heardLabel
                 // A screen reader's seek (a live window's rewind too, which has no ±10 s buttons).
                 if (seekable) {
                     setProgress { fraction ->
-                        onCommand(PlayerCommand.SeekToFraction(fraction.toDouble()))
+                        val step = if (steps > 0) 1f / (steps + 1) else 0f
+                        val by = fraction - heard
+                        when {
+                            by == 0f -> return@setProgress false
+                            abs(by) <= step * 1.01f -> onCommand(PlayerCommand.SeekBy(if (by > 0f) seekSeconds else -seekSeconds))
+                            else -> onCommand(PlayerCommand.SeekToFraction(fraction.toDouble()))
+                        }
                         true
                     }
                 }

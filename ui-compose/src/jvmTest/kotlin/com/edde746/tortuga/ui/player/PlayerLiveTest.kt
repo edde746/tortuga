@@ -2,6 +2,7 @@ package com.edde746.tortuga.ui.player
 
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -66,7 +67,8 @@ class PlayerLiveTest {
 
     /**
      * With a rewind window a screen reader moves the timeline as a finger does: the player seeks there (live has no
-     * rewind or forward buttons).
+     * rewind or forward buttons). Its step back from the edge (Android's scroll back: a step of the range) goes back
+     * 10 s.
      */
     @Test
     fun aScreenReaderMovesARewindWindowsTimeline() = runComposeUiTest {
@@ -76,8 +78,11 @@ class PlayerLiveTest {
         )
         val commands = mutableListOf<PlayerCommand>()
         player(FormFactor.HANDHELD, onCommand = { commands += it }, timeline = timeline) { window }
-        onNodeWithContentDescription(T.player.timeline).performSemanticsAction(SemanticsActions.SetProgress) { it(0.5f) }
-        runOnIdle { assertEquals(listOf<PlayerCommand>(PlayerCommand.SeekToFraction(0.5)), commands) }
+        val bar = onNodeWithContentDescription(T.player.timeline)
+        bar.performSemanticsAction(SemanticsActions.SetProgress) { it(0.5f) }
+        val range = bar.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo]
+        bar.performSemanticsAction(SemanticsActions.SetProgress) { it(range.current - 1f / (range.steps + 1)) }
+        runOnIdle { assertEquals(listOf(PlayerCommand.SeekToFraction(0.5), PlayerCommand.SeekBy(-10.0)), commands) }
     }
 
     private fun ComposeUiTest.tapDoesNothing(formFactor: FormFactor, tap: SemanticsNodeInteraction.() -> Unit) {
