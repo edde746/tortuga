@@ -48,6 +48,7 @@ import coil3.transform.Transformation
 import com.edde746.tortuga.model.PosterShape
 import com.edde746.tortuga.presentation.board.FolderTile
 import com.edde746.tortuga.ui.components.aspectRatio
+import com.edde746.tortuga.ui.components.inViewOnFocus
 import com.edde746.tortuga.ui.components.overlayOpener
 import com.edde746.tortuga.ui.focus.focusRing
 import com.edde746.tortuga.ui.image.RemoteImage
@@ -69,15 +70,16 @@ import kotlin.math.abs
  * the title, or nothing when the folder hides it
  * ([FolderTile.showTitle]) or the tile already shows it, its room kept so the captions of a row line up (harness name
  * `<probe>.caption`); then the note of a folder whose sources can't show ([FolderTile.note]: "Needs the addon
- * AIOMetadata") on one muted line. Focus shows as on a poster card (the ring, and on TV the growth). Screen readers
- * take the tile as one button named by its title, the note its state. Harness name: [probe].
+ * AIOMetadata") on one muted line. Focus shows as on a poster card (the ring, and on TV the growth), and brings the
+ * whole tile into view, its caption too ([inViewOnFocus]). Screen readers take the tile as one button named by its
+ * title, the note its state. Harness name: [probe].
  */
 @Composable
 internal fun FolderTileCard(tile: FolderTile, shape: PosterShape, onClick: () -> Unit, probe: String, modifier: Modifier = Modifier) {
     val dimens = LocalTortugaDimens.current
     val corner = MaterialTheme.shapes.medium
     val cover = tile.coverUrl
-    Column(modifier.layoutProbe(probe).width(dimens.cardWidth(shape))) {
+    Column(modifier.layoutProbe(probe).width(dimens.cardWidth(shape)).inViewOnFocus()) {
         Box(
             Modifier
                 .fillMaxWidth()

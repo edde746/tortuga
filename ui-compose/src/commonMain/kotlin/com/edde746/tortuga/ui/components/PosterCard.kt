@@ -27,12 +27,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusEventModifierNode
+import androidx.compose.ui.focus.FocusState
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.relocation.bringIntoView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -56,6 +60,7 @@ import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.contentDirection
 import com.edde746.tortuga.ui.theme.hyphenated
+import kotlinx.coroutines.launch
 
 /** Where the app's posters come from in place of the addons' ([PosterTemplate.url]); null for the addons' own. */
 val LocalPosterTemplate = staticCompositionLocalOf<PosterTemplate?> { null }
@@ -83,7 +88,7 @@ val PosterShape.aspectRatio: Float
  * "Watched" ([itemStateText]); the caption under it is hidden from them, where it read the title a second time and the
  * subtitle as an item of its own. Without [caption] the card is the artwork alone: no title, no subtitle and no room
  * kept for them; on TV the room stays and the focused card alone shows its caption, so the row keeps its height as the
- * focus moves. Its semantics don't change.
+ * focus moves. Its semantics don't change. Focus brings the whole card into view, its caption too ([inViewOnFocus]).
  */
 @Composable
 fun PosterCard(
@@ -108,7 +113,7 @@ fun PosterCard(
     val corner = MaterialTheme.shapes.medium
     val tv = LocalWindowLayout.current.formFactor == FormFactor.TV
     var focused by remember { mutableStateOf(false) }
-    Column(modifier.width(width)) {
+    Column(modifier.width(width).inViewOnFocus()) {
         Box(
             Modifier
                 .fillMaxWidth()
@@ -171,6 +176,31 @@ fun PosterCard(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+    }
+}
+
+/**
+ * Brings this element whole into view as focus comes into it: a card whose focus target is its artwork alone, its
+ * title and caption under it, which a scroll that only brings the focus target into view (the desktop's and the
+ * phones' least scroll) would leave cut off at the edge.
+ */
+internal fun Modifier.inViewOnFocus(): Modifier = this then InViewOnFocusElement
+
+private data object InViewOnFocusElement : ModifierNodeElement<InViewOnFocusNode>() {
+    override fun create() = InViewOnFocusNode()
+
+    override fun update(node: InViewOnFocusNode) = Unit
+}
+
+private class InViewOnFocusNode :
+    Modifier.Node(),
+    FocusEventModifierNode {
+    private var focused = false
+
+    override fun onFocusEvent(focusState: FocusState) {
+        if (focusState.hasFocus == focused) return
+        focused = focusState.hasFocus
+        if (focused) coroutineScope.launch { bringIntoView() }
     }
 }
 

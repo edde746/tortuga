@@ -2,7 +2,12 @@ package com.edde746.tortuga.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas
@@ -10,16 +15,21 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -53,7 +63,7 @@ import kotlin.time.TimeSource
  * A poster loaded from the network fades in over the card's grey, never over what is behind the card (the black page):
  * on its way in the poster's area never gets darker than the blank card. Screen readers hear a card as one element: its
  * title, then its caption's second line, its progress and "Watched" as its state, and no caption of its own after it.
- * Without its caption a card shows no text and reads the same.
+ * Without its caption a card shows no text and reads the same. Focus brings the whole card into view, its caption too.
  */
 @OptIn(ExperimentalTestApi::class, DelicateCoilApi::class)
 class PosterCardTest {
@@ -131,5 +141,30 @@ class PosterCardTest {
         onAllNodes(hasText("Dune") or hasText("2021 · ★ 8.0"), useUnmergedTree = true).assertCountEquals(0)
         onNode(hasClickAction() and hasContentDescription("Dune"))
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, listOf("2021 · ★ 8.0", T.library.watched).joinToString(T.detail.listSeparator)))
+    }
+
+    /**
+     * Focus on a card low in a scrolling page (a grid's bottom row, reached with the arrow keys) brings the whole card
+     * into view, its title and caption too, not only its artwork (the desktop's least scroll).
+     */
+    @Test
+    fun focusBringsTheWholeCardIntoView() = runComposeUiTest {
+        setContent {
+            TortugaTheme {
+                AdaptiveLayout(FormFactor.DESKTOP) {
+                    Column(Modifier.size(300.dp, 400.dp).verticalScroll(rememberScrollState()).testTag("page")) {
+                        Spacer(Modifier.height(300.dp))
+                        PosterCard("Dune", null, PosterShape.POSTER, onClick = {}, subtitle = "2021", width = 100.dp, modifier = Modifier.testTag("card"))
+                        Spacer(Modifier.height(300.dp))
+                    }
+                }
+            }
+        }
+        onNode(hasClickAction() and hasContentDescription("Dune")).requestFocus()
+        waitForIdle()
+        val page = onNodeWithTag("page").getBoundsInRoot()
+        // Unclipped: a node's bounds are cut to the page's.
+        val card = onNodeWithTag("card").getUnclippedBoundsInRoot()
+        assertTrue(card.bottom <= page.bottom, "the card's caption is cut off below the page: $card in $page")
     }
 }
