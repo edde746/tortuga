@@ -27,7 +27,15 @@ actual class DatabaseFactory private constructor(private val file: Path?, @Suppr
             setProperty("journal_mode", "WAL")
             setProperty("busy_timeout", BUSY_TIMEOUT_MILLIS.toString())
         }
-        return JdbcSqliteDriver(url, properties, schema)
+        // The driver creates a new database and migrates an older one, but opens one a later version wrote as it is: that
+        // one is refused before anything reads or writes it with this version's schema.
+        val driver = JdbcSqliteDriver(url, properties, schema)
+        val version = driver.executeQuery(null, "PRAGMA user_version", { QueryResult.Value(if (it.next().value) it.getLong(0) else null) }, 0).value ?: 0
+        if (version > schema.version) {
+            driver.close()
+            throw DatabaseFaultException(DataFault.NEWER, "The database is at version $version, this version of the app reads up to ${schema.version}")
+        }
+        return driver
     }
 
     internal actual fun file(): String? = file?.toAbsolutePath()?.toString()
