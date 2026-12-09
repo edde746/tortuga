@@ -367,6 +367,37 @@ class PlayerAppHandoffTest {
     }
 
     @Test
+    fun anOnReturnAnswerThatComesAfterTheAppWasKilledIsRecordedForTheLaunchItKept() = runTest {
+        val w = PlayerAppsWorld(this)
+        w.serveHostedLinks()
+        val killed = w.open()
+        killed.playback.play(w.movie(), MX_PLAYER.id)
+        w.settle()
+        assertNotNull(w.data.deviceSettings.value(DeviceSetting.PlayerAppLaunch), "kept until MX Player answers")
+
+        // Android killed the app while MX Player played; started again, the app gets MX Player's answer.
+        killed.close()
+        w.settle()
+        w.launcher.restored(PlayerAppEvent.Ended(60_000, 3_000_000, completed = false))
+        val app = w.open()
+        assertEquals(listOf("started 0/3000000", "position 60000/3000000", "stopped 60000/3000000"), w.observer.events)
+        val state = assertNotNull(w.item(MOVIE.id)).state
+        assertEquals(60_000, state.timeOffset)
+        assertEquals(60_000, state.timeWatched)
+        assertEquals(emptyList(), w.data.deviceSettings.value(DeviceSetting.PlayerAppPrompts))
+        assertNull(w.data.deviceSettings.value(DeviceSetting.PlayerAppLaunch), "answered")
+
+        // An answer that comes in the process that launched it leaves nothing kept either.
+        app.playback.play(w.movie(), MX_PLAYER.id)
+        w.settle()
+        w.launcher.report(PlayerAppEvent.Ended(120_000, 3_000_000, completed = false))
+        w.settle()
+        assertEquals(120_000, assertNotNull(w.item(MOVIE.id)).state.timeOffset)
+        assertNull(w.data.deviceSettings.value(DeviceSetting.PlayerAppLaunch))
+        app.close()
+    }
+
+    @Test
     fun aPlayToTheEndWithoutADurationTakesTheLibrarysOrAsks() = runTest {
         val w = PlayerAppsWorld(this)
         w.serveHostedLinks()

@@ -13,6 +13,7 @@ import com.edde746.tortuga.playback.players.PlayerAppLauncher
 import com.edde746.tortuga.playback.players.PlayerAppMedia
 import com.edde746.tortuga.playback.players.PlayerAppProgress
 import com.edde746.tortuga.playback.players.PlayerAppsFound
+import com.edde746.tortuga.playback.players.UnclaimedPlayerAppResults
 import com.edde746.tortuga.playback.resolve.FakeHttp
 import com.edde746.tortuga.playback.resolve.redirect
 import com.edde746.tortuga.playback.resolve.serveFile
@@ -59,17 +60,19 @@ internal val INFUSE = PlayerApp("infuse", "Infuse", PlayerAppKind.DETECTED, Play
 /**
  * A platform's player apps: [players] are found, every launch is recorded in [launches] and answered by [answer]
  * (launched, reporting as the app's capabilities say, by default); [report] sends a launch's player reports, the last
- * one's unless another is named.
+ * one's unless another is named; [restored] hands over an answer no launch awaits, as Android does after a restart.
  */
 internal class FakePlayerLauncher(
     var players: List<PlayerApp> = listOf(VLC, MX_PLAYER, INFUSE),
     override val customPlayers: CustomPlayerKind? = CustomPlayerKind.COMMAND,
     override val handsOffFiles: Boolean = true,
-) : PlayerAppLauncher {
+) : PlayerAppLauncher, UnclaimedPlayerAppResults {
     val launches = mutableListOf<Pair<PlayerApp, PlayerAppMedia>>()
     var answer: (PlayerApp) -> PlayerAppLaunch = { PlayerAppLaunch.Launched(it.capabilities.progress) }
     var detections = 0
     private val reporters = mutableListOf<PlayerAppEvents>()
+    private var unclaimedHandler: ((PlayerAppEvent.Ended) -> Unit)? = null
+    private val unclaimed = mutableListOf<PlayerAppEvent.Ended>()
 
     /** What the last launch was handed. */
     val media: PlayerAppMedia get() = launches.last().second
@@ -87,6 +90,19 @@ internal class FakePlayerLauncher(
 
     /** Sends [event] as the player of [launch] (its index in [launches]) reports it. */
     fun report(event: PlayerAppEvent, launch: Int = reporters.lastIndex) = reporters[launch].onEvent(event)
+
+    override fun onUnclaimedResult(handler: ((PlayerAppEvent.Ended) -> Unit)?) {
+        unclaimedHandler = handler
+        if (handler == null) return
+        unclaimed.forEach(handler)
+        unclaimed.clear()
+    }
+
+    /** Hands over [ended], a player's answer to a launch of an earlier process, or keeps it until someone takes it. */
+    fun restored(ended: PlayerAppEvent.Ended) {
+        val handler = unclaimedHandler
+        if (handler != null) handler(ended) else unclaimed += ended
+    }
 }
 
 /**

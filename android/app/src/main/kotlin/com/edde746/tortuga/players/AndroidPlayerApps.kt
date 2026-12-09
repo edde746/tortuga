@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Bundle
 import android.os.Parcelable
 import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResult
@@ -39,6 +40,7 @@ import com.edde746.tortuga.playback.players.PlayerAppLauncher
 import com.edde746.tortuga.playback.players.PlayerAppMedia
 import com.edde746.tortuga.playback.players.PlayerAppProgress
 import com.edde746.tortuga.playback.players.PlayerAppsFound
+import com.edde746.tortuga.playback.players.UnclaimedPlayerAppResults
 import com.edde746.tortuga.strings.T
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -61,11 +63,14 @@ import kotlin.math.roundToInt
  * - **Reported back:** an app whose interface answers is started for a result through the activity's launcher
  *   ([attach]), registered before the activity starts so a recreated activity's launcher gets the result. One launch
  *   at a time: a new one ends the previous one's [PlayerAppEvents] with nothing known, and so does the activity
- *   finishing before the player answered. Kodi, Nova and the chooser report nothing.
+ *   finishing before the player answered. Kodi, Nova and the chooser report nothing. Android may kill the app while
+ *   the player plays: the activity's saved state keeps which player was started, and the activity Android recreates
+ *   with the player's result reads it with that player's interface and hands it over as unclaimed
+ *   ([onUnclaimedResult]).
  *
  * Never logs the URL, the extras or the headers.
  */
-internal class AndroidPlayerApps(context: Context) : PlayerAppLauncher {
+internal class AndroidPlayerApps(context: Context) : PlayerAppLauncher, UnclaimedPlayerAppResults {
     private val context: Context = context.applicationContext
 
     /** The activity showing the app and its result launcher, while one does. Main thread. */
@@ -75,6 +80,13 @@ internal class AndroidPlayerApps(context: Context) : PlayerAppLauncher {
     /** The launch whose result is awaited. Main thread. */
     private var pending: Pending? = null
 
+    /** The player (its package) a launch of an earlier process awaits, as the recreated activity's saved state says. */
+    private var restoredPlayer: String? = null
+
+    /** Where a result no launch of this process awaits goes, and those that came before it was set. Main thread. */
+    private var unclaimedHandler: ((PlayerAppEvent.Ended) -> Unit)? = null
+    private val unclaimed = mutableListOf<PlayerAppEvent.Ended>()
+
     private val icons = ConcurrentHashMap<String, LoadedIcon>()
 
     override val customPlayers: CustomPlayerKind = CustomPlayerKind.PACKAGE
@@ -83,7 +95,8 @@ internal class AndroidPlayerApps(context: Context) : PlayerAppLauncher {
 
     /**
      * Registers [activity]'s result launcher, in its `onCreate` (before it starts): results come back to it, also
-     * those of a launch an earlier activity made.
+     * those of a launch an earlier activity made, and the player awaited goes into its saved state, which an activity
+     * recreated after the process was killed reads back.
      *
      * Lint's fragment check fires on libraries that ask for androidx.fragment before 1.3.0 (1.5.7 resolves), and is
      * about a FragmentActivity's request codes: the activity is a plain ComponentActivity.
@@ -92,6 +105,11 @@ internal class AndroidPlayerApps(context: Context) : PlayerAppLauncher {
     fun attach(activity: ComponentActivity) {
         this.activity = activity
         results = activity.registerForActivityResult(ActivityResultContracts.StartActivityForResult(), ::onResult)
+        val state = activity.savedStateRegistry
+        state.consumeRestoredStateForKey(STATE_KEY)?.getString(STATE_PLAYER)?.let { restoredPlayer = it }
+        state.registerSavedStateProvider(STATE_KEY) {
+            Bundle().apply { (pending?.player?.packageName ?: restoredPlayer)?.let { putString(STATE_PLAYER, it) } }
+        }
     }
 
     /**
@@ -229,22 +247,41 @@ internal class AndroidPlayerApps(context: Context) : PlayerAppLauncher {
         }
     }
 
+    override fun onUnclaimedResult(handler: ((PlayerAppEvent.Ended) -> Unit)?) {
+        unclaimedHandler = handler
+        if (handler == null) return
+        unclaimed.forEach(handler)
+        unclaimed.clear()
+    }
+
     private fun onResult(result: ActivityResult) {
-        val pending = pending ?: return
+        val pending = pending
         this.pending = null
+        val player = pending?.player ?: restoredPlayer?.let(AndroidPlayers::of)
+        restoredPlayer = null
+        if (player == null) {
+            Log.w(TAG) { "A player's result came for no launch" }
+            return
+        }
         val data = result.data
         val extras = try {
             data?.extras?.let { bundle -> bundle.keySet().associateWith { @Suppress("DEPRECATION") bundle.get(it) } }.orEmpty()
         } catch (e: RuntimeException) {
             // A value of a class only the player has.
-            Log.w(TAG) { "${pending.player.packageName}'s result can't be read: ${e.javaClass.simpleName}" }
+            Log.w(TAG) { "${player.packageName}'s result can't be read: ${e.javaClass.simpleName}" }
             emptyMap()
         }
-        val ended = AndroidPlayers.ended(pending.player.api, data?.action, result.resultCode, extras)
+        val ended = AndroidPlayers.ended(player.api, data?.action, result.resultCode, extras)
         Log.i(TAG) {
-            "${pending.player.packageName} returned ${result.resultCode}: position ${if (ended.positionMillis != null) "known" else "unknown"}, completed ${ended.completed}"
+            "${player.packageName} returned ${result.resultCode}${if (pending == null) " to a launch of an earlier process" else ""}: " +
+                "position ${if (ended.positionMillis != null) "known" else "unknown"}, completed ${ended.completed}"
         }
-        pending.events.onEvent(ended)
+        val handler = unclaimedHandler
+        when {
+            pending != null -> pending.events.onEvent(ended)
+            handler != null -> handler(ended)
+            else -> unclaimed += ended
+        }
     }
 
     /** Ends the awaited launch, if any, with nothing known. */
@@ -298,6 +335,10 @@ internal class AndroidPlayerApps(context: Context) : PlayerAppLauncher {
 
         /** [PlayerFiles]' authority after the application id (the manifest's `${applicationId}.playerfiles`). */
         const val AUTHORITY_SUFFIX = ".playerfiles"
+
+        /** The activity's saved state: the package of the player a launch awaits. */
+        const val STATE_KEY = "com.edde746.tortuga.players"
+        const val STATE_PLAYER = "player"
 
         /** The icon's bitmap size: the Player page's and the menus' rows draw it at most this large. */
         const val ICON_DP = 48

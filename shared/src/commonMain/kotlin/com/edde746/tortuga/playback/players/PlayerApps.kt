@@ -243,6 +243,18 @@ interface PlayerAppLauncher {
     suspend fun launch(app: PlayerApp, media: PlayerAppMedia, events: PlayerAppEvents): PlayerAppLaunch
 }
 
+/**
+ * A [PlayerAppLauncher] whose players' answers can outlive the app's process: Android's, whose system keeps an activity
+ * result for an activity recreated after the process was killed while the player played.
+ */
+interface UnclaimedPlayerAppResults {
+    /**
+     * Hands [handler] each player's answer that no launch of this process awaits (a launch an earlier process made),
+     * those that came before it was set too; null hands them to no one again. Main thread.
+     */
+    fun onUnclaimedResult(handler: ((PlayerAppEvent.Ended) -> Unit)?)
+}
+
 /** [PlayerAppLauncher.detect]'s answer. */
 fun interface PlayerAppsFound {
     fun onFound(players: List<PlayerApp>)

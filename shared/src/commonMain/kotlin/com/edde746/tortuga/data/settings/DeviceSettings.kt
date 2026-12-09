@@ -8,6 +8,7 @@ import com.edde746.tortuga.playback.AudioChannels
 import com.edde746.tortuga.playback.CustomShader
 import com.edde746.tortuga.playback.VideoFit
 import com.edde746.tortuga.playback.players.CustomPlayer
+import com.edde746.tortuga.playback.players.PendingPlayerAppLaunch
 import com.edde746.tortuga.playback.players.PlayerApp
 import com.edde746.tortuga.playback.players.PlayerAppPrompt
 import com.edde746.tortuga.watch.relay.WatchRelayEndpoint
@@ -140,6 +141,16 @@ abstract class DeviceSetting<T>(val key: String, val default: T, internal val se
         "playback.playerAppPrompts",
         emptyList(),
         ListSerializer(PlayerAppPrompt.serializer()),
+    )
+
+    /**
+     * The hand-off to a player app awaiting the player's answer as the user comes back ([PendingPlayerAppLaunch]); null
+     * when none is. Kept here so the answer is recorded when Android killed the app while the player played.
+     */
+    internal data object PlayerAppLaunch : DeviceSetting<PendingPlayerAppLaunch?>(
+        "playback.playerAppLaunch",
+        null,
+        PendingPlayerAppLaunch.serializer().nullable,
     )
 
     // ---- Subtitle appearance (SubtitleAppearance) ----------------------------------------------------------------
@@ -345,16 +356,24 @@ private fun <T> Tx.updateSetting(setting: DeviceSetting<T>, change: (T) -> T) {
     q.deviceSettingQueries.upsert(Device_setting(setting.key, settingsJson.encodeToString(setting.serializer, next)))
 }
 
-/** Forgets [profileId]'s PIN lockout and its "Finished watching?" prompts (the profile is being deleted). */
+/**
+ * Forgets [profileId]'s PIN lockout, its "Finished watching?" prompts and its hand-off awaiting an answer (the profile
+ * is being deleted).
+ */
 internal fun Tx.forgetProfilePinAndPrompts(profileId: String) {
     updateSetting(DeviceSetting.PinLockouts) { it - profileId }
     updateSetting(DeviceSetting.PlayerAppPrompts) { prompts -> prompts.filter { it.profileId != profileId } }
+    updateSetting(DeviceSetting.PlayerAppLaunch) { it?.takeIf { launch -> launch.profileId != profileId } }
 }
 
-/** Forgets every PIN lockout and "Finished watching?" prompt (the account's profiles are leaving this device). */
+/**
+ * Forgets every PIN lockout, "Finished watching?" prompt and hand-off awaiting an answer (the account's profiles are
+ * leaving this device).
+ */
 internal fun Tx.forgetAllPinsAndPrompts() {
     q.deviceSettingQueries.delete(DeviceSetting.PinLockouts.key)
     q.deviceSettingQueries.delete(DeviceSetting.PlayerAppPrompts.key)
+    q.deviceSettingQueries.delete(DeviceSetting.PlayerAppLaunch.key)
 }
 
 private fun <T> DeviceSetting<T>.decodeSetting(json: String?): T {

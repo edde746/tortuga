@@ -8,6 +8,8 @@ import com.edde746.tortuga.data.settings.SettingsRepository
 import com.edde746.tortuga.data.streams.StreamHistoryRepository
 import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.model.Descriptor
+import com.edde746.tortuga.model.MetaItem
+import com.edde746.tortuga.model.Stream
 import com.edde746.tortuga.model.Video
 import com.edde746.tortuga.playback.ErrorVideoSign
 import com.edde746.tortuga.playback.PlaybackFailure
@@ -25,6 +27,7 @@ import com.edde746.tortuga.playback.session.PlaybackPosition
 import com.edde746.tortuga.playback.session.PlaybackRecorder
 import com.edde746.tortuga.playback.session.PlaybackSession
 import com.edde746.tortuga.playback.session.SessionConfig
+import com.edde746.tortuga.playback.session.StreamChoice
 import com.edde746.tortuga.playback.session.SyncTrigger
 import com.edde746.tortuga.playback.session.TrackChooser
 import com.edde746.tortuga.playback.session.episodeLine
@@ -54,8 +57,10 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
 import kotlin.math.abs
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
@@ -91,7 +96,10 @@ import kotlin.time.TimeSource
  *     duration: the player's, else the one the library has for the video) it is recorded once as a playback from the
  *     start position to it; without one, the "Finished watching?" prompt stays, kept from the hand-off on
  *     (`DeviceSetting.PlayerAppPrompts`), so it survives the app being closed meanwhile. One that says the player
- *     failed without a position records nothing and drops the prompt: the player didn't start.
+ *     failed without a position records nothing and drops the prompt: the player didn't start. The launch is kept
+ *     until its Ended came (`DeviceSetting.PlayerAppLaunch`): when the app was killed while the player played, the
+ *     answer the launcher hands over after the restart ([UnclaimedPlayerAppResults]) is recorded for this profile as
+ *     it would have been, within a day of the launch.
  *   - [PlayerAppProgress.NONE]: the stream history at the hand-off and the prompt, nothing more: no progress is
  *     invented.
  *   A later playback of the title, Tortuga's too, replaces its prompt. Nothing plays next on its own.
@@ -147,8 +155,12 @@ class PlayerAppHandoff internal constructor(
     private var playingCount = 0
     private var closed = false
 
+    /** The launcher handing this profile the answer to a launch an earlier process made ([awaitUnclaimed]), until it came. */
+    private var unclaimed: UnclaimedPlayerAppResults? = null
+
     init {
         scope.launch { for ((play, event) in reports) play.onEvent(event) }
+        (catalog.launcher as? UnclaimedPlayerAppResults)?.let { results -> scope.launch { awaitUnclaimed(results) } }
     }
 
     /**
@@ -241,6 +253,8 @@ class PlayerAppHandoff internal constructor(
         underWay?.cancel()
         showBanner(null, null)
         for (play in following.toList()) play.abandon()
+        unclaimed?.onUnclaimedResult(null)
+        unclaimed = null
         reports.close()
         recorder.close()
     }
@@ -259,7 +273,7 @@ class PlayerAppHandoff internal constructor(
             catalog.awaitKnown()
             val app = catalog.find(playerId) ?: return@launch failed(request, T.playerApps.banner.notInstalled(name))
             val prepared = prepare(request, app) ?: return@launch
-            val play = HandedOff(request, app, prepared.media.startSeconds, prepared.startSeek, prepared.knownDurationMillis, prepared.watchedThresholdPercent)
+            val play = HandedOff(request, app.name, prepared.media.startSeconds, prepared.startSeek, prepared.knownDurationMillis, prepared.watchedThresholdPercent)
             val launch = try {
                 catalog.launcher.launch(app, prepared.media) { event -> reports.trySend(play to event) }
             } catch (e: CancellationException) {
@@ -353,6 +367,7 @@ class PlayerAppHandoff internal constructor(
         // Tortuga's player); an ON_RETURN player that comes back with where it stopped drops it then.
         if (progress == PlayerAppProgress.LIVE || meta.preview.isLive) dropPrompt(meta.id) else ask(play)
         if (progress != PlayerAppProgress.NONE) play.follow()
+        if (progress == PlayerAppProgress.ON_RETURN) remember(play)
     }
 
     private fun showBanner(request: PlayRequest?, banner: PlayerAppBanner?) {
@@ -370,7 +385,7 @@ class PlayerAppHandoff internal constructor(
             profileId = profileId,
             metaId = request.meta.id,
             videoId = request.videoId,
-            player = play.app.name,
+            player = play.player,
             label = video?.takeIf { it.seriesInfo != null }?.episodeLine() ?: request.meta.name.ifBlank { video?.title.orEmpty() },
         )
         updatePrompts { prompts -> (prompts.filterNot { it.profileId == profileId && it.metaId == prompt.metaId } + prompt).takeLast(MAX_PROMPTS) }
@@ -400,6 +415,57 @@ class PlayerAppHandoff internal constructor(
         if ((before == 0) != (playingCount == 0)) sync.setPlaying(playingCount > 0)
     }
 
+    // After a restart
+
+    /**
+     * Keeps [play] until its player answers ([DeviceSetting.PlayerAppLaunch]): Android kills an app in the background
+     * while the player plays, and gives the answer to the app started again ([awaitUnclaimed]).
+     */
+    private fun remember(play: HandedOff) {
+        val pending = play.pending()
+        play.kept = pending
+        recorder.write { deviceSettings.set(DeviceSetting.PlayerAppLaunch, pending) }
+    }
+
+    /** Drops [pending] once its answer came, unless a later launch has replaced it. */
+    private fun forget(pending: PendingPlayerAppLaunch) {
+        recorder.write { deviceSettings.update(DeviceSetting.PlayerAppLaunch) { if (it?.sameLaunch(pending) == true) null else it } }
+    }
+
+    /**
+     * The launch this profile kept ([remember]) before the app was restarted: its player's answer, when [results] hands
+     * it over, is recorded as it would have been without the restart, unless the launch is older than
+     * [PENDING_LIFETIME].
+     */
+    private suspend fun awaitUnclaimed(results: UnclaimedPlayerAppResults) {
+        val pending = deviceSettings.value(DeviceSetting.PlayerAppLaunch)?.takeIf { it.profileId == profileId } ?: return
+        if (closed) return
+        unclaimed = results
+        results.onUnclaimedResult { ended -> claim(pending, ended) }
+    }
+
+    private fun claim(pending: PendingPlayerAppLaunch, ended: PlayerAppEvent.Ended) {
+        unclaimed?.onUnclaimedResult(null)
+        unclaimed = null
+        forget(pending)
+        if (clock.now().toEpochMilliseconds() - pending.launchedAtMillis > PENDING_LIFETIME.inWholeMilliseconds) {
+            Log.w(TAG) { "${pending.player} answered a launch older than $PENDING_LIFETIME: not recorded" }
+            return
+        }
+        Log.i(TAG) { "${pending.player} answered a launch made before the app was restarted" }
+        val play = HandedOff(
+            PlayRequest(pending.meta, pending.videoId, StreamChoice(pending.stream, pending.addonUrl, pending.addonName)),
+            pending.player,
+            pending.startSeconds,
+            pending.startSeekMillis?.let { PlaybackPosition(it, pending.startSeekDurationMillis ?: 0) },
+            pending.knownDurationMillis,
+            pending.watchedThresholdPercent,
+        )
+        play.progress = PlayerAppProgress.ON_RETURN
+        play.follow()
+        play.onEvent(ended)
+    }
+
     /**
      * What a hand-off is handed, the seek its start records once the player reports it started, how long the video is
      * as the library has it from an earlier play (null when it has none), and the profile's watched threshold.
@@ -407,21 +473,24 @@ class PlayerAppHandoff internal constructor(
     private class Prepared(val media: PlayerAppMedia, val startSeek: PlaybackPosition?, val knownDurationMillis: Long?, val watchedThresholdPercent: Int)
 
     /**
-     * One launched hand-off of [request] to [app], started at [startSeconds]; [startSeek] is the resume point's move to
-     * the start, recorded with the hand-off ([announce]); [knownDurationMillis] the video's duration in the library,
-     * for a player that says it played to the end without saying how long the video is, and for telling an error video
-     * by its length ([length]); [watchedThresholdPercent] the profile's, for whether the video counts as watched
-     * (`countsAsWatched`).
+     * One launched hand-off of [request] to [player] (its name), started at [startSeconds]; [startSeek] is the resume
+     * point's move to the start, recorded with the hand-off ([announce]); [knownDurationMillis] the video's duration in
+     * the library, for a player that says it played to the end without saying how long the video is, and for telling an
+     * error video by its length ([length]); [watchedThresholdPercent] the profile's, for whether the video counts as
+     * watched (`countsAsWatched`).
      */
     private inner class HandedOff(
         val request: PlayRequest,
-        val app: PlayerApp,
+        val player: String,
         val startSeconds: Double,
         private val startSeek: PlaybackPosition?,
         private val knownDurationMillis: Long?,
         private val watchedThresholdPercent: Int,
     ) {
         var progress = PlayerAppProgress.NONE
+
+        /** It is kept until its player answers ([remember]). */
+        var kept: PendingPlayerAppLaunch? = null
         private val metaId = request.meta.id
         private val next: Video? = request.meta.nextVideo(request.videoId, clock.now())
         private val download: Long? = request.local?.downloadId
@@ -467,9 +536,9 @@ class PlayerAppHandoff internal constructor(
                     is PlayerAppEvent.Position -> position(event)
                     is PlayerAppEvent.Ended -> if (event.failed && !started) {
                         // It died before it opened the file: nothing to record, and it didn't start.
-                        Log.w(TAG) { "${app.name} failed before it opened the file" }
+                        Log.w(TAG) { "$player failed before it opened the file" }
                         finish()
-                        failed(request, T.playerApps.banner.didNotStart(isolate(app.name)))
+                        failed(request, T.playerApps.banner.didNotStart(isolate(player)))
                     } else {
                         end(event.positionMillis ?: event.durationMillis?.takeIf { event.completed }, event.durationMillis)
                     }
@@ -579,19 +648,20 @@ class PlayerAppHandoff internal constructor(
             if (duration <= 0) return
             durationMillis = duration
             if (announced || errorVideo || ErrorVideoSign.ofDuration(duration / 1000.0, knownDurationMillis?.let { it / 1000.0 }) == null) return
-            Log.w(TAG) { "${app.name} plays an error video" }
+            Log.w(TAG) { "$player plays an error video" }
             errorVideo = true
         }
 
         // On return
 
         private fun returned(event: PlayerAppEvent.Ended) {
+            kept?.let(::forget)
             if (event.failed && event.positionMillis == null) {
                 // Its result says it failed before it played (a cancel, a failure): nothing to record or ask.
-                Log.w(TAG) { "${app.name} says it failed before it played" }
+                Log.w(TAG) { "$player says it failed before it played" }
                 dropPrompt(metaId)
                 finish()
-                return failed(request, T.playerApps.banner.didNotStart(isolate(app.name)))
+                return failed(request, T.playerApps.banner.didNotStart(isolate(player)))
             }
             // Played to the end: Android's players (mpv-android, MX Player, Vimu) say so without the duration.
             val duration = event.durationMillis ?: knownDurationMillis?.takeIf { event.completed }
@@ -647,10 +717,27 @@ class PlayerAppHandoff internal constructor(
 
         private fun showLive() {
             // Kept in its place: the order is the order they started.
-            live.value += this to PlayerAppTitle.Playing(metaId, request.videoId, app.name, positionMillis, durationMillis, paused)
+            live.value += this to PlayerAppTitle.Playing(metaId, request.videoId, player, positionMillis, durationMillis, paused)
         }
 
         private fun at() = PlaybackPosition(positionMillis, durationMillis)
+
+        /** What [remember] keeps of it, launched now. */
+        fun pending() = PendingPlayerAppLaunch(
+            profileId = profileId,
+            meta = request.meta,
+            videoId = request.videoId,
+            stream = request.stream.stream,
+            addonUrl = request.stream.addonUrl,
+            addonName = request.stream.addonName,
+            player = player,
+            startSeconds = startSeconds,
+            startSeekMillis = startSeek?.positionMillis,
+            startSeekDurationMillis = startSeek?.durationMillis,
+            knownDurationMillis = knownDurationMillis,
+            watchedThresholdPercent = watchedThresholdPercent,
+            launchedAtMillis = clock.now().toEpochMilliseconds(),
+        )
 
         private inline fun tell(event: PlaybackObserver.() -> Unit) = recorder.notifyObservers(observers, event)
     }
@@ -663,7 +750,39 @@ class PlayerAppHandoff internal constructor(
 
         /** The prompts kept on this device, the oldest dropped first. */
         const val MAX_PROMPTS = 50
+
+        /** How long a kept launch waits for its player's answer after a restart. */
+        val PENDING_LIFETIME = 24.hours
     }
+}
+
+/**
+ * A hand-off to a player that answers as the user comes back ([PlayerAppProgress.ON_RETURN]), kept until it did
+ * ([DeviceSetting.PlayerAppLaunch]), so that an answer that comes to the app started again meanwhile is still recorded:
+ * [profileId]'s [videoId] of [meta] from [stream] of the addon at [addonUrl] ([addonName]) in [player] (its name), from
+ * [startSeconds], with the resume point's move to it ([startSeekMillis] of [startSeekDurationMillis]), the library's
+ * [knownDurationMillis] and the profile's [watchedThresholdPercent]; launched at [launchedAtMillis] (epoch
+ * milliseconds), which with the video tells it from a later launch.
+ */
+@Serializable
+internal data class PendingPlayerAppLaunch(
+    val profileId: String,
+    val meta: MetaItem,
+    val videoId: String,
+    val stream: Stream,
+    val addonUrl: String,
+    val addonName: String,
+    val player: String,
+    val startSeconds: Double,
+    val startSeekMillis: Long?,
+    val startSeekDurationMillis: Long?,
+    val knownDurationMillis: Long?,
+    val watchedThresholdPercent: Int,
+    val launchedAtMillis: Long,
+) {
+    fun sameLaunch(other: PendingPlayerAppLaunch): Boolean = launchedAtMillis == other.launchedAtMillis && videoId == other.videoId
+
+    override fun toString(): String = "PendingPlayerAppLaunch(${meta.id}, $videoId, $player, $launchedAtMillis)"
 }
 
 /** A title's playback in a player app as Detail shows it ([PlayerAppHandoff.title]). */
