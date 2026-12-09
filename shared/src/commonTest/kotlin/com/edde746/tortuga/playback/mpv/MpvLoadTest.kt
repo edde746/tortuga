@@ -21,7 +21,7 @@ class MpvLoadTest {
         assertEquals(
             mapOf(
                 "force-media-title" to "", "start" to "none", "demuxer-lavf-format" to "", "demuxer-lavf-o" to "",
-                "cache-pause-initial" to "no", "cache-pause-wait" to "1", "demuxer-hysteresis-secs" to "0",
+                "cache-pause-initial" to "no", "cache-pause-wait" to "1", "demuxer-hysteresis-secs" to "0", "stream-buffer-size" to "131072",
             ),
             MpvLoad.fileProperties(request()),
         )
@@ -32,7 +32,7 @@ class MpvLoadTest {
         assertEquals(
             mapOf(
                 "force-media-title" to "Tortuga, Live", "start" to "61.500", "demuxer-lavf-format" to "hls", "demuxer-lavf-o" to "",
-                "cache-pause-initial" to "no", "cache-pause-wait" to "1", "demuxer-hysteresis-secs" to "0",
+                "cache-pause-initial" to "no", "cache-pause-wait" to "1", "demuxer-hysteresis-secs" to "0", "stream-buffer-size" to "131072",
             ),
             MpvLoad.fileProperties(request(title = "Tortuga, Live", startSeconds = 61.5, demuxerFormat = "hls")),
         )
@@ -69,6 +69,20 @@ class MpvLoadTest {
         assertEquals("0", hysteresis(URL, root), "a network stream: its read-ahead is the cache")
         assertEquals("0", hysteresis("/storage/1234-5678/Android/data/com.edde746.tortuga/files/a.mkv", root), "a memory card")
         assertEquals("0", hysteresis("/data/user/0/com.edde746.tortuga/no_backup/downloads/a.mkv", null), "an engine without one")
+    }
+
+    /** A QuickTime file over HTTP reads through a ring wide enough for audio kept seconds of bytes from its video. */
+    @Test
+    fun aQuickTimeStreamReadsThroughAWideRing() {
+        fun ring(url: String, cap: Long = MpvLoad.QUICKTIME_STREAM_BUFFER_BYTES) =
+            MpvLoad.fileProperties(LoadRequest(url, options), streamBufferCap = cap)["stream-buffer-size"]
+        assertEquals("${64 * MIB}", ring("https://cdn.example/d/ABC/Movie.2019.2160p.WEB-DL.MP4?token=1#t"))
+        assertEquals("${64 * MIB}", ring("http://host/clip.m4v"))
+        assertEquals("${64 * MIB}", ring("http://host/clip.mov"))
+        assertEquals("${32 * MIB}", ring("http://host/clip.mp4", cap = 32 * MIB), "a device with little memory")
+        assertEquals("131072", ring(URL), "Matroska keeps its streams together")
+        assertEquals("131072", ring("http://host/play?file=a.mp4"), "the path names the file, not its query")
+        assertEquals("131072", ring("/data/user/0/com.edde746.tortuga/no_backup/downloads/a.mp4"), "a file seeks without a request")
     }
 
     @Test

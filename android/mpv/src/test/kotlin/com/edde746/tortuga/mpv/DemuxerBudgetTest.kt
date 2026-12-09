@@ -21,6 +21,13 @@ class DemuxerBudgetTest {
     }
 
     @Test
+    fun onlyADeviceWithLittleMemoryCapsTheStreamRing() {
+        assertEquals(32 * mib, DemuxerBudget.streamRingCapBytes(900 * mib))
+        assertEquals(Long.MAX_VALUE, DemuxerBudget.streamRingCapBytes(1740 * mib))
+        assertEquals(Long.MAX_VALUE, DemuxerBudget.streamRingCapBytes(0), "unknown memory")
+    }
+
+    @Test
     fun runningLowFreesTheBackCacheAndLeavesReadAheadAlone() {
         for (steady in listOf(DemuxerBudget(32 * mib, 16 * mib), DemuxerBudget(64 * mib, 32 * mib), automatic)) {
             assertEquals(steady.copy(backBytes = 0), DemuxerBudget.forTrimLevel(steady, ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW))

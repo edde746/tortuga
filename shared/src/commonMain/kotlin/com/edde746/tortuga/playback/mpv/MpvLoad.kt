@@ -49,8 +49,19 @@ object MpvLoad {
      * the thread sleeps until half a second is left and reads the next half second in one go. Anything else keeps mpv's
      * 0 (off): the value is absolute, and where mpv caches (a network stream) the read-ahead is the cache, which would
      * drain to half a second before every refill.
+     *
+     * A QuickTime/MP4 stream over HTTP (its URL's path ends `.mp4`, `.m4v` or `.mov`) reads through a
+     * [QUICKTIME_STREAM_BUFFER_BYTES] stream ring (`stream-buffer-size`), at most [streamBufferCap]; anything else
+     * through mpv's own 128 KiB. Such a file may keep its audio seconds of bytes away from the video it plays with, and
+     * each read past the ring is a seek, which FFmpeg's HTTP protocol makes a new request: a 60 Mb/s MP4 interleaved in
+     * 10-s chunks opened about 130 connections a second through mpv's ring and 3 a second through this one. Matroska
+     * keeps its streams together and read as fast through either.
      */
-    fun fileProperties(request: LoadRequest, uncachedRoot: String? = null): Map<String, String> = mapOf(
+    fun fileProperties(
+        request: LoadRequest,
+        uncachedRoot: String? = null,
+        streamBufferCap: Long = QUICKTIME_STREAM_BUFFER_BYTES,
+    ): Map<String, String> = mapOf(
         "force-media-title" to request.title.orEmpty(),
         "start" to (request.startSeconds.takeIf { it > 0 }?.let(::seconds) ?: "none"),
         "demuxer-lavf-format" to request.demuxerFormat.orEmpty(),
@@ -59,7 +70,22 @@ object MpvLoad {
             if (request.live && request.liveStartIndex.let { it == null || it > -LivePlaylist.JOIN_SEGMENTS }) "yes" else "no",
         "cache-pause-wait" to if (request.live) LIVE_BUFFER_SECONDS else "1",
         "demuxer-hysteresis-secs" to if (uncachedRoot != null && request.url.startsWith(uncachedRoot)) "0.5" else "0",
+        "stream-buffer-size" to (if (quickTimeOverHttp(request.url)) minOf(QUICKTIME_STREAM_BUFFER_BYTES, streamBufferCap) else DEFAULT_STREAM_BUFFER_BYTES).toString(),
     )
+
+    /** The stream ring a QuickTime/MP4 stream over HTTP reads through ([fileProperties]). */
+    const val QUICKTIME_STREAM_BUFFER_BYTES = 64L * 1024 * 1024
+
+    /** mpv's own `stream-buffer-size`. */
+    private const val DEFAULT_STREAM_BUFFER_BYTES = 128L * 1024
+
+    private val QUICKTIME_EXTENSIONS = listOf(".mp4", ".m4v", ".mov")
+
+    private fun quickTimeOverHttp(url: String): Boolean {
+        val lower = url.lowercase()
+        val path = lower.substringBefore('?').substringBefore('#')
+        return (lower.startsWith("http://") || lower.startsWith("https://")) && QUICKTIME_EXTENSIONS.any(path::endsWith)
+    }
 
     /** Three 2-s segments: the hold-back HLS asks of a client (RFC 8216, 6.3.3). */
     private const val LIVE_BUFFER_SECONDS = "6"

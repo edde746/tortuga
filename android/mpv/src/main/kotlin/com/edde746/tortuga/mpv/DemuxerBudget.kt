@@ -93,6 +93,12 @@ internal data class DemuxerBudget(val aheadBytes: Long, val backBytes: Long) {
         }
 
         /**
+         * The most a stream ring may take on a device with [totalMemBytes] of memory (mpv's `stream-buffer-size`,
+         * [com.edde746.tortuga.playback.mpv.MpvLoad.fileProperties]): it is allocated whole, beside the demuxer cache.
+         */
+        fun streamRingCapBytes(totalMemBytes: Long): Long = if (totalMemBytes in 1..<TIGHT_MEMORY_BYTES) 32 * MIB else Long.MAX_VALUE
+
+        /**
          * The budget to hold under memory pressure at [level] (a `ComponentCallbacks2.TRIM_MEMORY_*` value) for a
          * session whose steady budget is [steady], or null when the level asks for nothing. The back cache goes first:
          * the reader never reads from it, so dropping it costs a download on a backward seek, never a rebuffer.

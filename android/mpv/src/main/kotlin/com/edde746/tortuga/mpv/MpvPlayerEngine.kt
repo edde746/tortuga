@@ -218,12 +218,15 @@ class MpvPlayerEngine(
     private val appContext = context.applicationContext
     private val executor: ExecutorService = Executors.newSingleThreadExecutor { Thread(it, "mpv-engine-${ids.incrementAndGet()}") }
 
+    /** The device's memory (`ActivityManager.MemoryInfo.totalMem`), 0 where unknown. */
+    private val totalMemBytes = memoryInfo()?.totalMem ?: 0L
+
     /**
      * The demuxer cache the session comes back to while the file's cache is Automatic ([DemuxerBudget.forDeviceMemory],
      * else the file's own; null for a cache the setting sizes) and the one it holds now, narrowed under memory
      * pressure; executor.
      */
-    private val deviceBudget = memoryInfo()?.let { DemuxerBudget.forDeviceMemory(it.totalMem) }
+    private val deviceBudget = DemuxerBudget.forDeviceMemory(totalMemBytes)
     private var steadyBudget: DemuxerBudget? = null
     private var appliedBudget: DemuxerBudget? = null
     private var lastNarrowAtMs = 0L
@@ -411,7 +414,8 @@ class MpvPlayerEngine(
             applyFileOptions(p, request.options)
             p.setProperty("http-header-fields", MpvLoad.headerFields(request.headers))
             // A download on the app's own storage, which mpv reads uncached; a memory card's, behind FUSE, keeps mpv's 0.
-            for ((name, value) in MpvLoad.fileProperties(request, appContext.dataDir.path + "/")) p.setProperty(name, value)
+            val fileProperties = MpvLoad.fileProperties(request, appContext.dataDir.path + "/", DemuxerBudget.streamRingCapBytes(totalMemBytes))
+            for ((name, value) in fileProperties) p.setProperty(name, value)
             p.command("loadfile", request.url, "replace")
             events?.invoke("loadfile")
         } catch (e: Exception) {
