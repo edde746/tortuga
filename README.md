@@ -24,18 +24,20 @@ own.
 
 ## Download
 
-Tortuga 1.0.0 is out in [GitHub releases](https://github.com/edde746/tortuga/releases/latest). The stores' versions are
-in review.
+Tortuga is on the [App Store](https://apps.apple.com/app/id6830231836) (iPhone, iPad and Apple TV),
+[Google Play](https://usetortuga.app/google-play/) (in testing; the page says how to join) and the
+[Microsoft Store](https://apps.microsoft.com/detail/9NWC65CPBCFM). [GitHub releases](https://github.com/edde746/tortuga/releases/latest)
+has the Mac app, the Linux Flatpaks and every other build.
 
 | Platform | Requires | Where |
 | --- | --- | --- |
-| iPhone and iPad | iOS and iPadOS 17 or later | App Store |
-| Apple TV | tvOS 17 or later | App Store |
-| Mac | macOS 14 or later, Apple silicon | A notarized DMG in GitHub releases |
-| Android phones and tablets | Android 8.0 or later | Google Play, and APKs in GitHub releases |
-| Android TV (Google TV, NVIDIA SHIELD) | Android 8.0 or later | Google Play |
-| Fire TV | Android 8.0 or later | Amazon Appstore |
-| Windows | 64-bit (x64) | Microsoft Store, and a portable zip in GitHub releases |
+| iPhone and iPad | iOS and iPadOS 17 or later | [App Store](https://apps.apple.com/app/id6830231836) |
+| Apple TV | tvOS 17 or later | [App Store](https://apps.apple.com/app/id6830231836) |
+| Mac | macOS 14 or later, Apple silicon | [A notarized DMG](https://github.com/edde746/tortuga/releases/latest/download/tortuga-macos.dmg) in GitHub releases |
+| Android phones and tablets | Android 8.0 or later | [Google Play](https://usetortuga.app/google-play/), and APKs in GitHub releases |
+| Android TV (Google TV, NVIDIA SHIELD) | Android 8.0 or later | [Google Play](https://usetortuga.app/google-play/), and APKs in GitHub releases |
+| Fire TV | Android 8.0 or later | APKs in GitHub releases |
+| Windows | 64-bit (x64) | [Microsoft Store](https://apps.microsoft.com/detail/9NWC65CPBCFM), and a portable zip in GitHub releases |
 | Linux | A Wayland session | Flatpak bundles (x64, arm64) in GitHub releases |
 
 Or [build it from source](#building-from-source).

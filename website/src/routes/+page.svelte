@@ -7,36 +7,62 @@
 	import Turtle from "$lib/Turtle.svelte";
 
 	const github = "https://github.com/edde746/tortuga";
+	const release = `${github}/releases/latest`;
+	const download = (file: string) => `${release}/download/${file}`;
+	const appStore = { label: "App Store", href: "https://apps.apple.com/app/id6830231836" };
+	const googlePlay = { label: "Google Play", href: resolve("/google-play/") };
+	const apks = { label: "APKs", href: release };
 
 	const platforms = [
-		{ name: "iPhone", minimum: "iOS 17 or later" },
-		{ name: "iPad", minimum: "iPadOS 17 or later" },
-		{ name: "Mac", minimum: "macOS 14 or later, Apple silicon" },
-		{ name: "Apple TV", minimum: "tvOS 17 or later" },
-		{ name: "Android", minimum: "Phones and tablets, Android 8.0 or later" },
-		{ name: "Android TV", minimum: "Google TV, Fire TV, NVIDIA SHIELD; Android 8.0 or later" },
-		{ name: "Windows", minimum: "64-bit (x64)" },
-		{ name: "Linux", minimum: "Wayland desktops" },
+		{ name: "iPhone", minimum: "iOS 17 or later", links: [appStore] },
+		{ name: "iPad", minimum: "iPadOS 17 or later", links: [appStore] },
+		{
+			name: "Mac",
+			minimum: "macOS 14 or later, Apple silicon",
+			links: [{ label: "Download for Mac", href: download("tortuga-macos.dmg") }],
+		},
+		{ name: "Apple TV", minimum: "tvOS 17 or later", links: [appStore] },
+		{ name: "Android", minimum: "Phones and tablets, Android 8.0 or later", links: [googlePlay, apks] },
+		{
+			name: "Android TV",
+			minimum: "Google TV, Fire TV, NVIDIA SHIELD; Android 8.0 or later",
+			links: [googlePlay, apks],
+		},
+		{
+			name: "Windows",
+			minimum: "64-bit (x64)",
+			links: [
+				{ label: "Microsoft Store", href: "https://apps.microsoft.com/detail/9NWC65CPBCFM" },
+				{ label: "Portable zip", href: download("tortuga-windows-x64.zip") },
+			],
+		},
+		{
+			name: "Linux",
+			minimum: "Wayland desktops",
+			links: [
+				{ label: "Flatpak, x64", href: download("tortuga-linux-x64.flatpak") },
+				{ label: "Flatpak, arm64", href: download("tortuga-linux-arm64.flatpak") },
+			],
+		},
 	];
 </script>
 
 <Meta
 	title="Tortuga: a video player that works with Stremio addons"
-	description="Tortuga is a video player that works with Stremio addons, native on iPhone, iPad, Mac, Apple TV, Android, Android TV, Windows and Linux. Coming soon."
+	description="Tortuga is a video player that works with Stremio addons, native on iPhone, iPad, Mac, Apple TV, Android, Android TV, Windows and Linux."
 	path="/"
 />
 
 <section class="hero char" aria-labelledby="hero-title">
 	<div class="wrap hero-grid">
 		<div class="hero-copy">
-			<p class="tag">Coming soon</p>
 			<h1 id="hero-title">A video player that works with Stremio addons.</h1>
 			<p class="lede">
 				Native on iPhone, iPad, Mac, Apple TV, Android, Android TV, Windows and Linux. Your addons bring the catalogs
 				and the streams. Tortuga plays them.
 			</p>
 			<div class="actions">
-				<a class="button primary" href="#platforms">See the platforms</a>
+				<a class="button primary" href="#platforms">Get Tortuga</a>
 				<a class="button" href={github}>Source on GitHub</a>
 			</div>
 		</div>
@@ -287,14 +313,20 @@
 <section id="platforms" class="platforms ink swell" aria-labelledby="platforms-title">
 	<div class="wrap">
 		<p class="eyebrow">Platforms</p>
-		<h2 id="platforms-title">Coming soon to all of these.</h2>
-		<p class="lede intro">Nothing is released yet.</p>
+		<h2 id="platforms-title">Out now on all of these.</h2>
+		<p class="lede intro">
+			On the App Store, Google Play and the Microsoft Store. GitHub has the Mac and Linux apps, and every build.
+		</p>
 		<ul class="platform-grid">
 			{#each platforms as platform (platform.name)}
 				<li>
 					<h3>{platform.name}</h3>
 					<p>{platform.minimum}</p>
-					<span class="tag">Coming soon</span>
+					<div class="links">
+						{#each platform.links as link, i (link.label)}
+							<a class={i === 0 ? "button primary" : "button"} href={link.href}>{link.label}</a>
+						{/each}
+					</div>
 				</li>
 			{/each}
 		</ul>
@@ -479,6 +511,12 @@
 		right: 0;
 		bottom: 0;
 		width: 34%;
+	}
+	/* Below 720 px the phone stands about a fifth of the width above the TV, so the row starts that much lower. */
+	@media (max-width: 719px) {
+		.hero-shots {
+			margin-top: 18%;
+		}
 	}
 	.hero-shots :global(.phone img),
 	.library-art :global(.phone img) {
@@ -791,11 +829,31 @@
 		font-size: 0.9375rem;
 		line-height: 1.45;
 	}
-	.platform-grid .tag {
+	/* The card is the section's fill and its corner triangle the next step, so secondary buttons sit lighter still. */
+	.links {
+		--fill: var(--char-fill-2);
+		--fill-hover: var(--navy-raise-2);
 		position: relative;
 		z-index: 1;
-		align-self: flex-start;
+		container-type: inline-size;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
 		margin-top: auto;
+		padding-top: 0.85rem;
+	}
+	.links .button {
+		min-height: 44px;
+		padding: 0.55em 1.05em;
+		font-size: 0.9375rem;
+	}
+	/* In a narrow card each button takes a row, its label centred. */
+	@container (max-width: 200px) {
+		.links .button {
+			flex: 1 1 100%;
+			justify-content: center;
+			text-align: center;
+		}
 	}
 
 	/* Open source and privacy */
