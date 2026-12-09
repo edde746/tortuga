@@ -391,7 +391,7 @@ struct WatchRoomExitSection: View {
             Button(role: .destructive) {
                 confirmingLeave = true
             } label: {
-                Label(room.leave.label, systemImage: "rectangle.portrait.and.arrow.right")
+                Label(room.leave.label, systemImage: "rectangle.portrait.and.arrow.right").destructiveLabel()
             }
             .modifier(WatchFocus(focus: focus, key: "leave"))
             .accessibilityIdentifier("watch.room.leave")
@@ -411,7 +411,7 @@ struct WatchRoomExitSection: View {
                 Button(role: .destructive) {
                     confirmingEnd = true
                 } label: {
-                    Label(end.label, systemImage: "xmark.circle")
+                    Label(end.label, systemImage: "xmark.circle").destructiveLabel()
                 }
                 .modifier(WatchFocus(focus: focus, key: "end"))
                 .accessibilityIdentifier("watch.room.end")

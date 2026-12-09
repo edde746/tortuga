@@ -566,7 +566,7 @@ private struct AddonDetailsSheet: View {
                     }
                     if details.removable {
                         Button(role: .destructive) { store.remove(id: details.id) } label: {
-                            Label(details.removeLabel, systemImage: "trash")
+                            Label(details.removeLabel, systemImage: "trash").destructiveLabel()
                         }
                         .accessibilityIdentifier("addons.details.remove")
                     }

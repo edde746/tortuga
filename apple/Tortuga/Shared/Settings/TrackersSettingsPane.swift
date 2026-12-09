@@ -92,6 +92,7 @@ private struct TrackerServiceSections: View {
                     if row.connected { store.disconnect(service: row.service) } else { store.connect(service: row.service) }
                 } label: {
                     Label(row.connected ? row.disconnectLabel : row.connectLabel, systemImage: row.connected ? "rectangle.portrait.and.arrow.right" : "link")
+                        .destructiveLabel(row.connected)
                 }
                 .disabled(!(row.connected || row.canConnect))
                 // Spoken with the service's name; Voice Control takes the word shown too.

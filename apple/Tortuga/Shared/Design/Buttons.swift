@@ -283,6 +283,53 @@ private struct ProminenceStyle: ViewModifier {
     #endif
 }
 
+extension View {
+    /// The label of a destructive control (one with `destructiveRole`). On Apple TV the system's red fades on the white
+    /// focus platter (1.6:1) and its focused pill puts white on red (3.5:1): there a focused destructive label is a deep
+    /// red (8:1 on white, 5:1 on a focused glass pill's grey), and a pill's at rest a pale red on dark glass. Elsewhere,
+    /// or not `destructive`, the label as it is.
+    func destructiveLabel(_ destructive: Bool = true, pill: Bool = false) -> some View {
+        modifier(DestructiveLabel(destructive: destructive, pill: pill))
+    }
+}
+
+/// The role of a destructive control (`destructiveLabel`): `.destructive`, but for a pill on Apple TV, where the role
+/// fills the focused pill red under the label instead of the white focus platter.
+func destructiveRole(pill: Bool = false) -> ButtonRole? {
+    #if os(tvOS)
+    pill ? nil : .destructive
+    #else
+    .destructive
+    #endif
+}
+
+private struct DestructiveLabel: ViewModifier {
+    let destructive: Bool
+    let pill: Bool
+    #if os(tvOS)
+    @Environment(\.isFocused) private var focused
+    @Environment(\.colorScheme) private var colorScheme
+    #endif
+
+    func body(content: Content) -> some View {
+        #if os(tvOS)
+        if destructive, focused {
+            content.foregroundStyle(Self.deepRed)
+        } else if destructive, pill {
+            content.foregroundStyle(colorScheme == .light ? Self.deepRed : Color(rgb: 0xFF9C9C))
+        } else {
+            content
+        }
+        #else
+        content
+        #endif
+    }
+
+    #if os(tvOS)
+    private static let deepRed = Color(rgb: 0xA00012)
+    #endif
+}
+
 /// A native button with a title (and an icon: an SF Symbol, or a mark such as a sign-in provider's logo), full width or
 /// content-wide (`fullWidth`), in `prominence`; its title on one line, at the accessibility text sizes on as many as it
 /// takes. `id` is its accessibility identifier, the Compose UI's probe name for the same button
@@ -299,7 +346,7 @@ struct ActionButton<Icon: View>: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        Button(role: prominence == .destructive ? .destructive : nil, action: action) {
+        Button(role: prominence == .destructive ? destructiveRole(pill: true) : nil, action: action) {
             Group {
                 if let icon {
                     Label { Text(title) } icon: { icon }
@@ -309,6 +356,7 @@ struct ActionButton<Icon: View>: View {
             }
             .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
             .frame(maxWidth: fullWidth ? .infinity : nil)
+            .destructiveLabel(prominence == .destructive, pill: true)
         }
         .buttonProminence(prominence)
         .largeControl()

@@ -536,6 +536,58 @@ final class SettingsTests: TortugaUITestCase {
         }
     }
 
+    /// A held Select opens the test addon's row's menu; once Menu has closed it, the row is back at its focused size:
+    /// its white platter as wide as before the press, not left shrunk as while Select is down.
+    func testAnAddonRowIsFullSizeAgainAfterItsMenu() throws {
+        try launchDev(addon: true)
+        requireFocus("board.row.0.item.0", timeout: 90, "the first card has focus once the Board's shelves load")
+        openSection("addons")
+        let last = addonRowCount - 1
+        let id = "addons.row.\(last)"
+        moveFocus(to: id, with: .down, limit: 12, "Down reaches the test addon's row")
+        screenSettles()
+        let before = platterWidth(of: id)
+        shot("addon row focused")
+        XCUIRemote.shared.press(.select, forDuration: 1.5)
+        focusMenuEntry("\(id).remove", "a long press of Select on the addon opens its menu")
+        press(.menu)
+        requireFocus(id, "Menu closes the menu with focus on the addon's row")
+        screenSettles()
+        let after = platterWidth(of: id)
+        shot("addon row after its menu")
+        if after < before - 8 { fail("after its menu the addon's row is \(Int(after)) pt wide, not \(Int(before)) pt as before: it stays shrunk") }
+    }
+
+    /// The test addon's details' Remove, a destructive row, focused: its label reads on the focus platter by at least
+    /// 4.5:1 (WCAG's contrast for text), not the system's pale red on white.
+    func testAFocusedRemoveReadsOnItsPlatter() throws {
+        try launchDev(addon: true)
+        requireFocus("board.row.0.item.0", timeout: 90, "the first card has focus once the Board's shelves load")
+        openSection("addons")
+        let id = "addons.row.\(addonRowCount - 1)"
+        moveFocus(to: id, with: .down, limit: 12, "Down reaches the test addon's row")
+        press(.select)
+        requireFocus("addons.details.close", "the details open with Close focused")
+        moveFocus(to: "addons.details.remove", with: .up, limit: 3, "Up reaches Remove")
+        screenSettles()
+        shot("remove focused")
+        let frame = element("addons.details.remove").frame
+        guard let screen = ScreenPixels() else { return fail("no screenshot of the focused Remove") }
+        // In from the row's rounded ends, where the page shows past the platter.
+        let contrast = screen.labelContrast(in: frame.insetBy(dx: 24, dy: 10))
+        print("focused Remove: \(String(format: "%.2f", contrast)):1 over \(frame)")
+        if contrast < 4.5 { fail("the focused Remove's label reads \(String(format: "%.2f", contrast)):1 on its platter, under 4.5:1") }
+    }
+
+    /// The width in points of the white platter across the middle of the focused element `id`.
+    private func platterWidth(of id: String) -> CGFloat {
+        let frame = element(id).frame
+        guard let screen = ScreenPixels() else { return 0 }
+        let strip = CGRect(x: frame.minX - 40, y: frame.midY - 1, width: frame.width + 80, height: 2)
+        let white = screen.share(in: strip) { red, green, blue in min(red, green, blue) > 225 }
+        return white * strip.width
+    }
+
     func testAddonInstallsMovesShowsItsLinkAndIsRemoved() throws {
         let url = try addonURL
         try launchDev()

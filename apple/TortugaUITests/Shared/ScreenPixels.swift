@@ -69,6 +69,18 @@ struct ScreenPixels {
         return (symbol + 0.05) / (behind + 0.05)
     }
 
+    /// WCAG's contrast ratio of a label in `rect` against what is behind it (their median), whichever way it stands
+    /// out: its brightest 2 % (light text on a fill) or its darkest 2 % (dark text on a light platter).
+    func labelContrast(in rect: CGRect) -> Double {
+        var luminances = luminances(in: rect)
+        guard !luminances.isEmpty else { return 0 }
+        luminances.sort()
+        let behind = luminances[luminances.count / 2] + 0.05
+        let light = luminances[(luminances.count - 1) * 98 / 100] + 0.05
+        let dark = luminances[(luminances.count - 1) * 2 / 100] + 0.05
+        return max(light / behind, behind / dark)
+    }
+
     /// The median relative luminance of the pixels in `rect`: what is behind text, which covers less than half of it.
     func medianLuminance(in rect: CGRect) -> Double {
         let luminances = luminances(in: rect).sorted()

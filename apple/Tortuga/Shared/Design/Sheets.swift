@@ -180,9 +180,11 @@ struct SheetActionsSection: View {
         if !actions.isEmpty {
             Section {
                 ForEach(Array(actions.enumerated()), id: \.offset) { _, action in
-                    Button(action.title, role: action.role, action: action.action)
-                        .disabled(!action.enabled)
-                        .accessibilityIdentifier(action.id)
+                    Button(role: action.role, action: action.action) {
+                        Text(action.title).destructiveLabel(action.role == .destructive)
+                    }
+                    .disabled(!action.enabled)
+                    .accessibilityIdentifier(action.id)
                 }
             }
         }

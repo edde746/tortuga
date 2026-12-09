@@ -76,8 +76,8 @@ struct AccountSettingsPane: View {
                     ForEach(Array(state.identities.enumerated()), id: \.element.id) { index, identity in
                         ItemRow(title: identity.provider, detail: identity.detail, badge: nil, provider: identity.providerId) {
                             if identity.canUnlink {
-                                Button(role: .destructive) { store.unlinkIdentity(identityId: identity.id) } label: {
-                                    Image(systemName: "trash").hitTargetLabel()
+                                Button(role: destructiveRole(pill: true)) { store.unlinkIdentity(identityId: identity.id) } label: {
+                                    Image(systemName: "trash").hitTargetLabel().destructiveLabel(pill: true)
                                 }
                                 .buttonProminence(.plain)
                                 .disabled(!enabled)
@@ -97,8 +97,8 @@ struct AccountSettingsPane: View {
                 Section(state.devicesHeader) {
                     ForEach(Array(state.devices.enumerated()), id: \.element.id) { index, device in
                         ItemRow(title: device.name, detail: device.detail, badge: device.currentLabel) {
-                            Button(role: .destructive) { store.revokeDevice(deviceId: device.id) } label: {
-                                Text(T.shared.settings.account.revoke.confirm).hitTargetLabel()
+                            Button(role: destructiveRole(pill: true)) { store.revokeDevice(deviceId: device.id) } label: {
+                                Text(T.shared.settings.account.revoke.confirm).hitTargetLabel().destructiveLabel(pill: true)
                             }
                                 .buttonProminence(.plain)
                                 .disabled(!enabled)
@@ -133,7 +133,7 @@ struct AccountSettingsPane: View {
         action: @escaping () -> Void
     ) -> some View {
         Button(role: role, action: action) {
-            Label(title, systemImage: systemImage)
+            Label(title, systemImage: systemImage).destructiveLabel(role == .destructive)
         }
         .disabled(!enabled)
         .accessibilityIdentifier(id)
