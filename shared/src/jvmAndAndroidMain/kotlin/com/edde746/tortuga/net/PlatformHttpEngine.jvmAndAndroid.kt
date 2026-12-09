@@ -13,14 +13,20 @@ import okhttp3.Response
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.Volatile
 
-/** OkHttp, each client on an [OkHttpClient] of its own, whose [IdleConnectionEviction] [closeIdleConnections] reaches. */
+/**
+ * OkHttp, each client on an [OkHttpClient] of its own, whose [IdleConnectionEviction] [closeIdleConnections] reaches,
+ * with the platform's trusted certificates ([useSystemTrust]).
+ */
 internal actual val platformHttpEngine: HttpClientEngineFactory<HttpClientEngineConfig> = object : HttpClientEngineFactory<OkHttpConfig> {
     override fun create(block: OkHttpConfig.() -> Unit): HttpClientEngine = OkHttp.create {
         val pool = ConnectionPool()
-        preconfigured = OkHttpClient.Builder().connectionPool(pool).addInterceptor(IdleConnectionEviction(pool)).build()
+        preconfigured = OkHttpClient.Builder().connectionPool(pool).addInterceptor(IdleConnectionEviction(pool)).apply { useSystemTrust() }.build()
         block()
     }
 }
+
+/** Has the client trust the certificates the platform trusts where the runtime's own roots fall short of them. */
+internal expect fun OkHttpClient.Builder.useSystemTrust()
 
 // OkHttp reuses a pooled connection without probing it (a GET), and doesn't resend a request whose read timed out.
 internal actual fun HttpClient.closeIdleConnections() {
