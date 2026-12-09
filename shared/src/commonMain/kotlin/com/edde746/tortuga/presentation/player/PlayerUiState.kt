@@ -447,8 +447,8 @@ enum class PlayerOptionId { WATCH_TOGETHER, VIDEO_FIT, ZOOM, SHADERS, SLEEP_TIME
  * @param on a switch's state; null for an option with a page.
  * @param toggle the command that flips a switch; null for an option with a page.
  * @param importLabel the label of an entry after the [choices] ("Import shader") that opens the system's open dialog
- *   for a `.glsl` file and sends the file's name and text as [PlayerCommand.ImportShader]; null where the page has none
- *   (every other option, and the shaders on a device without file dialogs).
+ *   for a `.glsl` or `.hook` file and sends the file's name and text as [PlayerCommand.ImportShader]; null where the
+ *   page has none (every other option, and the shaders on a device without file dialogs).
  */
 data class PlayerOption(
     val id: PlayerOptionId,
