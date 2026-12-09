@@ -39,9 +39,16 @@ final class StoreObserver<State> {
     func observe() async {
         observers += 1
         defer { observers -= 1 }
-        mirrored = flow.value
+        mirror(flow.value)
         for await value in flow {
-            mirrored = value
+            mirror(value)
         }
+    }
+
+    /// Sets `mirrored` unless `value` is the object it holds already (the flow's value as `observe()` starts, which its
+    /// collector hands over again first): `@Observable` updates every view that reads `state` on each set, equal or
+    /// not, and a shared store's state has no equality to skip on, but the same object is the same state.
+    private func mirror(_ value: State) {
+        if value as AnyObject !== mirrored as AnyObject { mirrored = value }
     }
 }
