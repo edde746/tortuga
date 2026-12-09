@@ -61,7 +61,7 @@ final class TabsTests: TortugaUITestCase {
     /// row on the toolbar's band, past the filters, and the toolbar, which holds navigation alone, doesn't hold it.
     func testLibrarysFiltersShowWholeWithTheCalendarAtTheirEnd() throws {
         #if os(iOS)
-        addTeardownBlock { XCUIDevice.shared.orientation = .portrait }
+        addTeardownBlock { self.turn(to: .portrait) }
         let runs: [(language: String, textSize: String?)] = [("en", nil), ("cs", nil), ("cs", "UICTContentSizeCategoryXXXL")]
         #else
         let runs: [(language: String, textSize: String?)] = [("en", nil), ("cs", nil)]

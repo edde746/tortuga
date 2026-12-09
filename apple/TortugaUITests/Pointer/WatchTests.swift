@@ -105,7 +105,7 @@ final class WatchTests: TortugaUITestCase {
     func testHostStartsARoomFromThePlayerAndAGuestJoins() throws {
         executionTimeAllowance = WatchScenario.timeAllowance
         #if os(iOS)
-        addTeardownBlock { XCUIDevice.shared.orientation = .portrait }
+        addTeardownBlock { self.turn(to: .portrait) }
         #endif
         let scenario = try WatchScenario()
         try launchDev(addon: true, open: ["board", "detail:movie:tortuga-remux"], settings: scenario.settings)
@@ -227,12 +227,12 @@ final class WatchTests: TortugaUITestCase {
         // The prompt takes the middle alone (no transport, no bottom bar) in landscape too: the shot once the app has
         // turned and its picture stopped moving. The screen's own shot: the app's, in landscape, holds its portrait
         // frame cropped to the landscape canvas.
-        XCUIDevice.shared.orientation = .landscapeLeft
+        turn(to: .landscapeLeft)
         _ = waitUntil(10) { app.frame.width > app.frame.height }
         _ = screenSettles(XCUIScreen.main)
         shot("guest mismatch prompt in landscape", of: XCUIScreen.main)
         // Upright again on the iPad; the iPhone's player keeps to landscape.
-        XCUIDevice.shared.orientation = .portrait
+        turn(to: .portrait)
         _ = waitUntil(10) { (app.frame.height > app.frame.width) == isPad }
         // Declined, the file doesn't play: the prompt offers another stream alone, which is picked by hand.
         ready("player.watch.prompt.2").tap()

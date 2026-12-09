@@ -440,11 +440,11 @@ final class PlayerTests: TortugaUITestCase {
     /// libass finds no font for draws boxes. The track is forced and in the audio's language, so it shows with no pick.
     func testTheScriptsClipPlaysForItsShot() throws {
         #if os(iOS)
-        addTeardownBlock { XCUIDevice.shared.orientation = .portrait }
+        addTeardownBlock { self.turn(to: .portrait) }
         #endif
         try launchDev(addon: true, open: ["streams:movie:tortuga-scripts:tortuga-scripts"])
         #if os(iOS)
-        XCUIDevice.shared.orientation = .landscapeLeft
+        turn(to: .landscapeLeft)
         #endif
         activate(require("streams.row.0", timeout: 60, "the Streams screen lists the scripts clip"))
         let video = require("player.video", timeout: 20, "\(Self.tapping) on the scripts clip opens the player")
@@ -463,13 +463,13 @@ final class PlayerTests: TortugaUITestCase {
         // Two launches of the player (on iOS in landscape): longer than the default 5 minutes on a slow simulator.
         executionTimeAllowance = 900
         #if os(iOS)
-        addTeardownBlock { XCUIDevice.shared.orientation = .portrait }
+        addTeardownBlock { self.turn(to: .portrait) }
         #endif
         for (index, (style, settings)) in Self.subtitleStyles.enumerated() {
             let live = index == 0
             try launchDev(addon: true, open: ["streams:movie:tt0111161:tt0111161"], settings: ["video.hardwareDecoding=false"] + settings)
             #if os(iOS)
-            XCUIDevice.shared.orientation = .landscapeLeft
+            turn(to: .landscapeLeft)
             #endif
             activate(require("streams.row.0", timeout: 60, "the Streams screen lists the test addon's streams"))
             let video = require("player.video", timeout: 20, "\(Self.tapping) on the remux stream opens the player")
@@ -570,11 +570,11 @@ final class PlayerTests: TortugaUITestCase {
         // The 4K remux decoded in software (on iOS in landscape): longer than the default 5 minutes on a slow simulator.
         executionTimeAllowance = 600
         #if os(iOS)
-        addTeardownBlock { XCUIDevice.shared.orientation = .portrait }
+        addTeardownBlock { self.turn(to: .portrait) }
         #endif
         try launchDev(addon: true, open: ["streams:movie:tt0111161:tt0111161"], settings: ["video.hardwareDecoding=false"])
         #if os(iOS)
-        XCUIDevice.shared.orientation = .landscapeLeft
+        turn(to: .landscapeLeft)
         #endif
         activate(require("streams.row.0", timeout: 60, "the Streams screen lists the test addon's streams"))
         let video = require("player.video", timeout: 20, "\(Self.tapping) on the remux stream opens the player")

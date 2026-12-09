@@ -455,16 +455,22 @@ extension TabsTests {
 
     /// Taps the tab `id` and waits for it to be selected and its screen to show. A tap on Search puts the cursor in its
     /// field, the keyboard up (`TortugaNavigator.pick`), which the next tap waits for (on iPad a sidebar tap as the
-    /// keyboard came up was lost twice in 16 runs). On iPhone the keyboard covers the tab bar: a tap on Search's page
-    /// under the field (blank in a dev session: no recent searches) puts it away, as a person reaching the tabs would.
+    /// keyboard came up was lost twice in 16 runs; there XCUITest stops waiting for the app's animations first,
+    /// `stopWaitingForAnimations`). On iPhone the keyboard covers the tab bar: a tap on Search's page under the field
+    /// (blank in a dev session: no recent searches) puts it away, as a person reaching the tabs would.
     func selectTab(_ id: String) {
         let tab = phoneTab(id)
+        if id == "nav.search", isPad { stopWaitingForAnimations() }
         ready(tab).tap()
         if !waitUntil(5, { tab.isSelected }) { fail("a tap on \(id) doesn't select it") }
         requireTabScreen(id, "\(id)'s screen shows")
         guard id == "nav.search" else { return }
         if !app.keyboards.firstMatch.exists(within: 5) { fail("a tap on the Search tab leaves the keyboard down") }
-        if isPad { return }
+        if isPad {
+            // The keyboard's animation ended before the next tap, which XCUITest no longer waits for.
+            screenSettles(XCUIScreen.main)
+            return
+        }
         app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
         if !waitUntil(5, { !app.keyboards.firstMatch.exists }) { fail("a tap on Search's page leaves the keyboard over the tab bar") }
     }

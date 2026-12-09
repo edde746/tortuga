@@ -426,10 +426,10 @@ extension DetailTests {
         requireName("the long name at the largest text size", shot: "hero, long name, accessibility text, name", textSize: largest)
         requireHero("the long name at the largest text size", shot: "hero, long name, accessibility text", art: false, overBrightBackdrop: false)
 
-        addTeardownBlock { XCUIDevice.shared.orientation = .portrait }
+        addTeardownBlock { self.turn(to: .portrait) }
         func openInLandscape(_ screen: String, textSize: String? = nil) throws {
             try launchDev(addon: true, open: [screen], textSize: textSize)
-            XCUIDevice.shared.orientation = .landscapeLeft
+            turn(to: .landscapeLeft)
             if !waitUntil(10, { app.frame.width > app.frame.height }) { fail("the app doesn't turn to landscape: \(app.frame)") }
             // The page lays out again at its new width.
             screenSettles()

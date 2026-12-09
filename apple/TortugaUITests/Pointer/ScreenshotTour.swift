@@ -437,7 +437,7 @@ final class ScreenshotTour: TourTestCase {
         #if os(iOS)
         if isFoldable { return }
         let landscape = isRegular || player
-        XCUIDevice.shared.orientation = landscape ? .landscapeLeft : .portrait
+        turn(to: landscape ? .landscapeLeft : .portrait)
         _ = waitUntil(5) { (app.frame.width > app.frame.height) == landscape }
         #endif
     }

@@ -136,7 +136,7 @@ final class MarketingShots: MarketingTestCase {
     /// The iPad in landscape; the iPhone in portrait, or in landscape for the `player`.
     private func orient(player: Bool = false) {
         let landscape = isPad || player
-        XCUIDevice.shared.orientation = landscape ? .landscapeLeft : .portrait
+        turn(to: landscape ? .landscapeLeft : .portrait)
         _ = waitUntil(5) { (app.frame.width > app.frame.height) == landscape }
     }
 

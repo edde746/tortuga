@@ -715,7 +715,7 @@ final class SettingsTests: TortugaUITestCase {
             // canvas), once the screen's own pictures show the turn: changed, then still.
             addTeardownBlock { TortugaUITestCase.quitAndTurn(to: .portrait) }
             let upright = XCUIScreen.main.screenshot().pngRepresentation
-            XCUIDevice.shared.orientation = .landscapeLeft
+            turn(to: .landscapeLeft)
             _ = waitUntil(5) { XCUIScreen.main.screenshot().pngRepresentation != upright }
             screenSettles(XCUIScreen.main)
             shot("refused file in landscape", of: XCUIScreen.main)

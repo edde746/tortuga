@@ -138,7 +138,7 @@ extension PlayerTests {
         screenShot("landscape: menu closed")
         attachKeyboardProbe("portrait, then landscape")
         ready(back).tap()
-        XCUIDevice.shared.orientation = .portrait
+        turn(to: .portrait)
         requireGone("player.video", "the close button closes the player")
         require("streams.row.0", "the close button returns to the Streams screen")
         shot("back on streams")
@@ -167,7 +167,7 @@ extension PlayerTests {
         try launchDev(addon: true, open: ["board", "detail:movie:tt0111161"])
         ready(require("detail.play", timeout: 60, "the movie's details show Play")).tap()
         let row = require("streams.row.0", timeout: 60, "Play opens the Streams sheet with the test addon's streams")
-        addTeardownBlock { XCUIDevice.shared.orientation = .portrait }
+        addTeardownBlock { self.turn(to: .portrait) }
         turn(to: .landscapeLeft)
         ready(row).tap()
         let video = require("player.video", timeout: 20, "a tap on the remux stream opens the player")
@@ -206,9 +206,9 @@ extension PlayerTests {
     func testOptionsMenuFitZoomAndPinchInLandscape() throws {
         // Two plays of the clip in landscape and many menus: longer than the default 5 minutes on a slow simulator.
         executionTimeAllowance = 600
-        addTeardownBlock { XCUIDevice.shared.orientation = .portrait }
+        addTeardownBlock { self.turn(to: .portrait) }
         try launchDev(addon: true, open: ["streams:movie:tortuga-4x3:tortuga-4x3"], settings: ["video.fit=cover"])
-        XCUIDevice.shared.orientation = .landscapeLeft
+        turn(to: .landscapeLeft)
         ready(require("streams.row.0", timeout: 60, "the Streams screen lists the 4:3 clip")).tap()
         let video = require("player.video", timeout: 20, "a tap on the 4:3 clip opens the player")
         requirePlayback(1, timeout: 90)
@@ -275,7 +275,7 @@ extension PlayerTests {
     /// each orientation the player shows it in (`playerOrientations`) it lies clear of the top bar's buttons, the
     /// transport and the bottom bar. Shot in each.
     func testLoadingTextClearOfTheControlsInBothOrientations() throws {
-        addTeardownBlock { XCUIDevice.shared.orientation = .portrait }
+        addTeardownBlock { self.turn(to: .portrait) }
         try launchDev(addon: true, open: ["streams:movie:tortuga-slow-play:tortuga-slow-play"])
         ready(require("streams.row.0", timeout: 60, "the Streams screen lists the slow stream")).tap()
         require("player.video", "a tap on the slow stream opens the player")
@@ -321,7 +321,7 @@ extension PlayerTests {
     /// With Increase Contrast on, the
     /// position stands out by at least 4.5:1, WCAG's contrast for text (`requireLegibleWithIncreaseContrast`).
     func testControlsLegibleOverABrightAndADarkFrame() throws {
-        addTeardownBlock { XCUIDevice.shared.orientation = .portrait }
+        addTeardownBlock { self.turn(to: .portrait) }
         addTeardownBlock { self.increaseContrast(false) }
         for (row, frame) in ["bright", "dark"].enumerated() {
             try launchDev(addon: true, open: ["streams:movie:tortuga-frames:tortuga-frames"])
@@ -338,7 +338,7 @@ extension PlayerTests {
                     requireLegibleWithIncreaseContrast(over: frame)
                 }
             }
-            XCUIDevice.shared.orientation = .portrait
+            turn(to: .portrait)
             app.terminate()
         }
     }
@@ -396,7 +396,7 @@ extension PlayerTests {
     /// menus and no picture in picture show with it, close alone stays in the top bar, and the error lies clear of the
     /// top bar, full screen (`requireErrorFillsScreen`), its buttons side by side. Shot in each orientation.
     func testErrorTakesTheMiddleAloneInBothOrientations() throws {
-        addTeardownBlock { XCUIDevice.shared.orientation = .portrait }
+        addTeardownBlock { self.turn(to: .portrait) }
         try launchDev(addon: true, open: ["streams:movie:tortuga-missing:tortuga-missing"])
         ready(require("streams.row.0", timeout: 60, "the Streams screen lists the missing file")).tap()
         for (name, orientation) in playerOrientations {
@@ -426,8 +426,8 @@ extension PlayerTests {
     /// each.
     func testErrorFillsScreenInBothOrientations() throws {
         try XCTSkipIf(isPad, "an upright iPad is wide: its error's buttons stay side by side (testErrorTakesTheMiddleAloneInBothOrientations)")
-        addTeardownBlock { XCUIDevice.shared.orientation = .portrait }
-        XCUIDevice.shared.orientation = .portrait
+        addTeardownBlock { self.turn(to: .portrait) }
+        turn(to: .portrait)
         try launchDev(addon: true, open: ["streams:series:tortuga-portrait-series:tortuga-portrait-series:1:1"])
         ready(require("streams.row.0", timeout: 60, "the first episode's Streams sheet lists its portrait stream")).tap()
         require("player.video", timeout: 20, "a tap on the portrait stream opens the player")
@@ -460,8 +460,8 @@ extension PlayerTests {
     /// opens in landscape and stays there with the phone upright and turned to either side, and closed it gives the
     /// upright Streams screen back. The iPad's player opens upright, as the iPad is held. The screen's own shots of each.
     func testPlayerOpensInLandscapeAndBackGivesPortraitBack() throws {
-        addTeardownBlock { XCUIDevice.shared.orientation = .portrait }
-        XCUIDevice.shared.orientation = .portrait
+        addTeardownBlock { self.turn(to: .portrait) }
+        turn(to: .portrait)
         try launchDev(addon: true, open: ["streams:movie:tortuga-4x3:tortuga-4x3"])
         let row = ready(require("streams.row.0", timeout: 60, "the Streams screen lists the 4:3 clip"))
         requireUpright(true, "the Streams screen, the device upright")
@@ -477,7 +477,7 @@ extension PlayerTests {
             screenShot("landscape: the player, the phone upright")
             for (name, orientation) in [("turned left", UIDeviceOrientation.landscapeLeft), ("turned right", .landscapeRight),
                                         ("upright again", .portrait)] {
-                XCUIDevice.shared.orientation = orientation
+                turn(to: orientation)
                 // The player keeps to landscape through the turn.
                 if !holds(for: 1.5, { app.frame.width > app.frame.height }) {
                     fail("the iPhone's player, the phone \(name): the app's frame is \(app.frame), not in landscape")
@@ -500,15 +500,15 @@ extension PlayerTests {
     /// (`testEpisodeButtonsPlayThePreviousEpisode`): iPhone only.
     func testTallVideoFollowsTheDevice() throws {
         try XCTSkipIf(isPad, "the iPad's player follows the iPad for every video, and a turn under the player stalls XCUITest there: iPhone only")
-        addTeardownBlock { XCUIDevice.shared.orientation = .portrait }
-        XCUIDevice.shared.orientation = .portrait
+        addTeardownBlock { self.turn(to: .portrait) }
+        turn(to: .portrait)
         try launchDev(addon: true, open: ["streams:movie:tortuga-portrait:tortuga-portrait"])
         ready(require("streams.row.0", timeout: 60, "the Streams screen lists the portrait movie")).tap()
         let video = require("player.video", timeout: 20, "a tap on the portrait movie opens the player")
         requirePlayback(1, timeout: 90)
         for (name, orientation, upright) in [("upright", UIDeviceOrientation.portrait, true), ("turned", .landscapeLeft, false),
                                              ("upright again", .portrait, true)] {
-            XCUIDevice.shared.orientation = orientation
+            turn(to: orientation)
             requireUpright(upright, "the tall video's player, the phone \(name)")
             screenShot("tall video: the player, the phone \(name)")
         }
@@ -776,7 +776,7 @@ extension PlayerTests {
     /// landscape already). The device never turns while the player is up (the iPad with iOS 27.0 stalls XCUITest after
     /// such a turn: `testEpisodeButtonsPlayThePreviousEpisode`).
     func testUpNextCountsDownToTheNextEpisodeAndATapStopsIt() throws {
-        addTeardownBlock { XCUIDevice.shared.orientation = .portrait }
+        addTeardownBlock { self.turn(to: .portrait) }
         try launchDev(addon: true, open: ["board", "detail:series:tortuga-series", "streams:series:tortuga-series:tortuga-series:1:1"])
         ready(require("streams.row.1", timeout: 60, "the first episode's Streams sheet lists the stream in a binge group")).tap()
         let video = require("player.video", timeout: 20, "a tap on the stream opens the player")
@@ -923,7 +923,7 @@ extension PlayerTests {
     func testEpisodeButtonsPlayThePreviousEpisode() throws {
         // Three episodes in each orientation, two launches: longer than the default 5 minutes on a slow simulator.
         executionTimeAllowance = 600
-        addTeardownBlock { XCUIDevice.shared.orientation = .portrait }
+        addTeardownBlock { self.turn(to: .portrait) }
         for landscape in playerOrientations.map({ $0.device.isLandscape }) {
             if landscape {
                 Self.quitAndTurn(to: .landscapeLeft)
@@ -1502,7 +1502,7 @@ extension PlayerTests {
     func testSubtitlesMoveOnlyForControlsOverThePicture() throws {
         // One launch, the line played into twice per orientation: longer than the default 5 minutes on a slow simulator.
         executionTimeAllowance = 600
-        addTeardownBlock { XCUIDevice.shared.orientation = .portrait }
+        addTeardownBlock { self.turn(to: .portrait) }
         try launchDev(addon: true, open: ["streams:movie:tt0111161:tt0111161"], settings: ["video.hardwareDecoding=false"])
         ready(require("streams.row.0", timeout: 60, "the Streams screen lists the test addon's streams")).tap()
         let video = require("player.video", timeout: 20, "a tap on the remux stream opens the player")
@@ -1648,14 +1648,6 @@ extension PlayerTests {
     /// landscape; an iPhone's landscape alone, which its player turns to as it opens.
     private var playerOrientations: [(name: String, device: UIDeviceOrientation)] {
         isPad ? [("portrait", .portrait), ("landscape", .landscapeLeft)] : [("landscape", .landscapeLeft)]
-    }
-
-    /// Turns the device to `orientation` and waits up to 10 s for the app's frame to take its shape (wider than tall in
-    /// landscape), which it has once the turn starts; XCUITest's next query waits for the turn's animations to end. The
-    /// iPhone's player, in landscape already, keeps its frame.
-    private func turn(to orientation: UIDeviceOrientation) {
-        XCUIDevice.shared.orientation = orientation
-        _ = waitUntil(10) { (app.frame.width > app.frame.height) == orientation.isLandscape }
     }
 
     /// Fails with `what` unless within 10 s the app's frame is taller than wide (`upright`) or wider than tall.
