@@ -156,7 +156,7 @@ class PlaybackSessionTest {
         h.redirectLinks()
         h.start(movie())
         val mib = 1024L * 1024
-        assertEquals(PlaybackOptions("videotoolbox", 150 * mib, 50 * mib), h.engine.loads.single().options)
+        assertEquals(PlaybackOptions("videotoolbox", 150 * mib, 50 * mib, cacheAutomatic = true), h.engine.loads.single().options)
         h.engine.open(duration = 3000.0)
         h.settle()
 
@@ -167,7 +167,7 @@ class PlaybackSessionTest {
 
         h.session.retry()
         h.settle()
-        assertEquals(PlaybackOptions("no", 512 * mib, 512 * mib / 3), h.engine.loads.last().options)
+        assertEquals(PlaybackOptions("no", 512 * mib, 512 * mib / 3, cacheAutomatic = false), h.engine.loads.last().options)
     }
 
     @Test

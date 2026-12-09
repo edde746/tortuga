@@ -22,10 +22,12 @@ class PlaybackOptionsTest {
         val automatic = PlaybackOptions.of(DeviceSettings.DEFAULT, HardwareDecoder.WINDOWS)
         assertEquals(150 * mib, automatic.demuxerMaxBytes, "mpv's default demuxer-max-bytes")
         assertEquals(50 * mib, automatic.demuxerMaxBackBytes, "mpv's default demuxer-max-back-bytes")
+        assertEquals(true, automatic.cacheAutomatic, "an engine may hold less where the device's memory calls for it")
 
         val large = PlaybackOptions.of(DeviceSettings.DEFAULT.copy(cacheSizeMegabytes = 4096), HardwareDecoder.WINDOWS)
         assertEquals(4096 * mib, large.demuxerMaxBytes, "the largest size doesn't overflow")
         assertEquals(4096 * mib / 3, large.demuxerMaxBackBytes)
+        assertEquals(false, large.cacheAutomatic, "the setting's own size")
 
         val small = PlaybackOptions.of(DeviceSettings.DEFAULT.copy(cacheSizeMegabytes = 16), HardwareDecoder.WINDOWS)
         assertEquals(16 * mib, small.demuxerMaxBytes)

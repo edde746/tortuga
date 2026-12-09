@@ -1,10 +1,12 @@
 package com.edde746.tortuga.mpv
 
+import android.app.ActivityManager
 import android.content.Context
 import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import android.view.Display
 import android.view.Surface
@@ -48,6 +50,7 @@ import java.io.File
 import java.io.IOException
 import java.util.Locale
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -68,7 +71,9 @@ import java.util.concurrent.atomic.AtomicInteger
  * session to `vo=gpu` ([GpuVoPolicy]), and so does software decoding by choice. [MpvVideoView] hosts both Surfaces; a
  * host without an OSD plane can drive [attachSurface]/[detachSurface] directly.
  *
- * Each file's `hwdec` and demuxer cache come with its [LoadRequest] ([PlaybackOptions]).
+ * Each file's `hwdec` and demuxer cache come with its [LoadRequest] ([PlaybackOptions]). With the Read-ahead cache
+ * setting on Automatic the demuxer cache is the session's [DemuxerBudget]: smaller on a device with little memory,
+ * narrowed under Android's memory pressure ([trimMemory]) and walked back once the memory is there again.
  *
  * The picture's [VideoLayout] is view geometry on the plane ([MpvVideoView], [VideoRectPolicy]) and mpv's properties
  * on a GL vo; both follow the host's shape. Audio stays with the platform's route: no devices to pick, passthrough
@@ -179,6 +184,20 @@ class MpvPlayerEngine(
 
         private val ids = AtomicInteger()
 
+        /** The engines not released yet, which the app's memory pressure reaches ([trimMemory]). */
+        private val live = CopyOnWriteArraySet<MpvPlayerEngine>()
+
+        /**
+         * Android's memory pressure (`ComponentCallbacks2.onTrimMemory`'s level; `onLowMemory` as
+         * `TRIM_MEMORY_RUNNING_LOW`), from the application: every live engine narrows its demuxer cache
+         * ([DemuxerBudget.forTrimLevel]). Any thread.
+         */
+        fun trimMemory(level: Int) {
+            for (engine in live) engine.onTrimMemory(level)
+        }
+
+        private const val MIB = 1024L * 1024
+
         /**
          * The bundled FFmpeg's MediaCodec decoder options: the Java MediaCodec wrapper (`ndk_codec=0`, the only one
          * that reads crop rectangles below API 28), asynchronous where the platform is trusted to be (API 31+,
@@ -198,6 +217,19 @@ class MpvPlayerEngine(
 
     private val appContext = context.applicationContext
     private val executor: ExecutorService = Executors.newSingleThreadExecutor { Thread(it, "mpv-engine-${ids.incrementAndGet()}") }
+
+    /**
+     * The demuxer cache the session comes back to while the file's cache is Automatic ([DemuxerBudget.forDeviceMemory],
+     * else the file's own; null for a cache the setting sizes) and the one it holds now, narrowed under memory
+     * pressure; executor.
+     */
+    private val deviceBudget = memoryInfo()?.let { DemuxerBudget.forDeviceMemory(it.totalMem) }
+    private var steadyBudget: DemuxerBudget? = null
+    private var appliedBudget: DemuxerBudget? = null
+    private var lastNarrowAtMs = 0L
+
+    /** The walk back to [steadyBudget] while the budget is narrowed ([scheduleBudgetRestore]); executor. */
+    private var budgetRestore: ScheduledFuture<*>? = null
     private val released = AtomicBoolean()
 
     /**
@@ -389,21 +421,96 @@ class MpvPlayerEngine(
 
     /**
      * The file's decoding and cache options ([MpvLoad.decodingOptions]), written before its loadfile and each only when
-     * it changes: a `hwdec` write re-creates the playing file's decoder. An [extraOptions] entry of the same name wins.
-     * While a per-file hold keeps `hwdec` at `no`, the file's value is parked for the hold to give back.
+     * it changes: a `hwdec` write re-creates the playing file's decoder. An Automatic cache is the session's budget
+     * ([appliedBudget]). An [extraOptions] entry of the same name wins. While a per-file hold keeps `hwdec` at `no`, the
+     * file's value is parked for the hold to give back.
      */
     private fun applyFileOptions(p: MpvPlayer, options: PlaybackOptions) {
         val hwdec = extraOptions["hwdec"] ?: options.hwdec
         requestedHwdec = hwdec
-        for ((name, value) in MpvLoad.decodingOptions(options)) {
+        val steady = if (options.cacheAutomatic) deviceBudget ?: DemuxerBudget(options.demuxerMaxBytes, options.demuxerMaxBackBytes) else null
+        steadyBudget = steady
+        val budget = steady?.let { appliedBudget?.narrowedTo(it) ?: it }
+        appliedBudget = budget
+        val decoding = MpvLoad.decodingOptions(options) + if (budget != null) budgetOptions(budget) else emptyMap()
+        for ((name, value) in decoding) {
             when {
                 name in extraOptions -> Unit
                 name == "hwdec" && parkedHwdec != null -> parkedHwdec = value
                 p.getString(name) != value -> p.setProperty(name, value)
             }
         }
-        Log.i(TAG, "File options: hwdec=$hwdec demuxer-max-bytes=${options.demuxerMaxBytes} demuxer-max-back-bytes=${options.demuxerMaxBackBytes}")
+        Log.i(TAG, "File options: hwdec=$hwdec demuxer-max-bytes=${decoding["demuxer-max-bytes"]} demuxer-max-back-bytes=${decoding["demuxer-max-back-bytes"]}")
     }
+
+    private fun budgetOptions(budget: DemuxerBudget) = mapOf(
+        "demuxer-max-bytes" to budget.aheadBytes.toString(),
+        "demuxer-max-back-bytes" to budget.backBytes.toString(),
+    )
+
+    /**
+     * Narrows the demuxer cache for memory pressure at [level] ([DemuxerBudget.forTrimLevel]; read-ahead in seconds of
+     * the playing stream, [DemuxerBudget.streamByteRate]) and starts the walk back ([scheduleBudgetRestore]). mpv frees
+     * what the smaller bounds leave over at once. Only narrows; a file with the setting's own cache keeps it.
+     */
+    private fun onTrimMemory(level: Int) {
+        submit("memory trim") {
+            val p = player ?: return@submit
+            val steady = steadyBudget ?: return@submit
+            val current = appliedBudget ?: return@submit
+            val rate = DemuxerBudget.streamByteRate(
+                cachedBytes = p.getString("demuxer-cache-state/fw-bytes")?.toLongOrNull() ?: 0L,
+                cachedSeconds = p.getDouble("demuxer-cache-duration") ?: 0.0,
+                fileBytes = p.getString("file-size")?.toLongOrNull() ?: 0L,
+                fileSeconds = p.getDouble("duration") ?: 0.0,
+            )
+            val wanted = DemuxerBudget.forTrimLevel(steady, level, rate) ?: return@submit
+            lastNarrowAtMs = SystemClock.elapsedRealtime()
+            val next = current.narrowedTo(wanted)
+            if (next == current) return@submit
+            writeBudget(p, next, "trim level $level (stream ${rate / 1000} kB/s)")
+            scheduleBudgetRestore()
+        }
+    }
+
+    /**
+     * Walks the budget back toward [steadyBudget] a rung per [DemuxerBudget.RESTORE_POLL_MS], each step only once
+     * [DemuxerBudget.RESTORE_QUIET_MS] passed since the last narrowing and the memory allows it
+     * ([DemuxerBudget.canWiden]); ends at the steady budget, or when a file's cache is the setting's own.
+     */
+    private fun scheduleBudgetRestore() {
+        if (budgetRestore != null) return
+        budgetRestore = statsClock.scheduleWithFixedDelay({
+            submit("demuxer budget restore") { restoreBudgetStep() }
+        }, DemuxerBudget.RESTORE_POLL_MS, DemuxerBudget.RESTORE_POLL_MS, TimeUnit.MILLISECONDS)
+    }
+
+    private fun restoreBudgetStep() {
+        val p = player ?: return
+        val current = appliedBudget
+        val steady = steadyBudget
+        val next = if (current != null && steady != null) current.widenedToward(steady) else null
+        if (next == null) {
+            budgetRestore?.cancel(false)
+            budgetRestore = null
+            return
+        }
+        if (SystemClock.elapsedRealtime() - lastNarrowAtMs < DemuxerBudget.RESTORE_QUIET_MS) return
+        val memory = memoryInfo() ?: return
+        if (!current!!.canWiden(next, memory.availMem, memory.threshold, memory.lowMemory)) return
+        writeBudget(p, next, "memory recovered (${memory.availMem / MIB} MiB free, threshold ${memory.threshold / MIB} MiB)")
+    }
+
+    private fun writeBudget(p: MpvPlayer, budget: DemuxerBudget, why: String) {
+        appliedBudget = budget
+        for ((name, value) in budgetOptions(budget)) {
+            if (name !in extraOptions) p.setProperty(name, value)
+        }
+        Log.i(TAG, "Demuxer budget ${budget.aheadBytes / MIB} MiB ahead, ${budget.backBytes / MIB} MiB back: $why")
+    }
+
+    private fun memoryInfo(): ActivityManager.MemoryInfo? =
+        appContext.getSystemService(ActivityManager::class.java)?.let { manager -> ActivityManager.MemoryInfo().also { manager.getMemoryInfo(it) } }
 
     private fun onRealSurface(): Boolean = attachedVideo != null && attachedVideo !== placeholder?.surface
 
@@ -767,8 +874,10 @@ class MpvPlayerEngine(
 
     override fun release() {
         if (!released.compareAndSet(false, true)) return
+        live.remove(this)
         statsTick?.cancel(false)
         stallTick?.cancel(false)
+        submit("demuxer budget restore stop") { budgetRestore?.cancel(false) }
         appContext.getSystemService(DisplayManager::class.java)?.unregisterDisplayListener(displayListener)
         synchronized(stateLock) { listener = null }
         host = null
@@ -1648,6 +1757,7 @@ class MpvPlayerEngine(
     // Last in the class body: the executor thread starts using this object once it is queued.
     init {
         submit("initialization") { initialize() }
+        live.add(this)
         appContext.getSystemService(DisplayManager::class.java)?.registerDisplayListener(displayListener, Handler(Looper.getMainLooper()))
     }
 

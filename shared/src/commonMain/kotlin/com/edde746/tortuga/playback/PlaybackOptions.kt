@@ -38,11 +38,14 @@ enum class HardwareDecoder(val hwdec: String) {
  *   cache setting in MiB, or mpv's own [DEFAULT_CACHE_MEGABYTES] while the setting is Automatic.
  * @param demuxerMaxBackBytes mpv's `demuxer-max-back-bytes`, how much already played stays for seeking back: a third of
  *   [demuxerMaxBytes], mpv's own proportion (150 MiB ahead, 50 MiB back).
+ * @param cacheAutomatic the Read-ahead cache setting is Automatic: an engine may hold less where the device's memory
+ *   calls for it (Android's, by the device's memory and Android's memory pressure).
  */
 data class PlaybackOptions(
     val hwdec: String,
     val demuxerMaxBytes: Long,
     val demuxerMaxBackBytes: Long,
+    val cacheAutomatic: Boolean,
 ) {
     companion object {
         /** mpv's `hwdec` for software decoding. */
@@ -60,6 +63,7 @@ data class PlaybackOptions(
                 hwdec = if (settings.hardwareDecoding) decoder.hwdec else SOFTWARE,
                 demuxerMaxBytes = ahead,
                 demuxerMaxBackBytes = ahead / 3,
+                cacheAutomatic = settings.cacheSizeMegabytes == null,
             )
         }
     }

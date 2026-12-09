@@ -15,6 +15,7 @@ import com.edde746.tortuga.app.SystemInputs
 import com.edde746.tortuga.downloads.android.AndroidDownloads
 import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.model.DeviceRegion
+import com.edde746.tortuga.mpv.MpvPlayerEngine
 import com.edde746.tortuga.playback.SystemMediaAccessibility
 import com.edde746.tortuga.strings.InterfaceLocale
 import com.edde746.tortuga.ui.probe.LayoutProbe
@@ -84,6 +85,17 @@ class TortugaApplication : Application() {
         // The system's languages or region changed, or this app's language in the system settings (Android 13+).
         InterfaceLocale.setSystemLanguages(languages(newConfig))
         DeviceRegion.setSystemRegion(systemRegion())
+    }
+
+    /** Android's memory pressure narrows every playing engine's demuxer cache ([MpvPlayerEngine.trimMemory]). */
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        MpvPlayerEngine.trimMemory(level)
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        MpvPlayerEngine.trimMemory(TRIM_MEMORY_RUNNING_LOW)
     }
 
     /**
