@@ -38,9 +38,13 @@ struct RemoteImage<Placeholder: View>: View {
             .overlay(alignment: alignment) {
                 LazyImage(request: request) { state in
                     if let image = state.image ?? LastMade.image(for: url.flatMap(URL.init(string:))) {
-                        image.resizable().aspectRatio(contentMode: contentMode)
-                            .blur(radius: blurred ? frame.width / 10 : 0, opaque: true)
-                            .accessibilityIgnoresInvertColors()
+                        let shown = image.resizable().aspectRatio(contentMode: contentMode)
+                        // The blur only where it is asked for: a render effect costs every image it is on, at radius 0 too.
+                        if blurred {
+                            shown.blur(radius: frame.width / 10, opaque: true).accessibilityIgnoresInvertColors()
+                        } else {
+                            shown.accessibilityIgnoresInvertColors()
+                        }
                     } else if let fallbackUrl, frame.width > 0, frame.height > 0,
                               request == nil || state.error.map(Self.failed) == true {
                         RemoteImage(url: fallbackUrl, contentMode: contentMode, alignment: alignment, placeholder: placeholder)

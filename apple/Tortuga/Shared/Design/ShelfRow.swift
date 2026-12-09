@@ -11,8 +11,8 @@ import TortugaKit
 ///   - title: the row's heading (the catalog name, preformatted by the store).
 ///   - id: the key path of an item's stable identity.
 ///   - loading: the row is loading (its items, a reload or its next page): a spinner in the heading, before `action`,
-///     centred on the title's line. Its place is kept while idle, so the heading neither grows nor moves as it comes
-///     and goes.
+///     centred on the title's line, which keeps the heading's height as it comes and goes; none at all while idle (a
+///     hidden spinner still costs every shelf a platform view).
 ///   - action: a trailing element in the heading ("See all").
 ///   - end: a card after the last item (a Home row's See all card on tvOS).
 struct ShelfRow<Data: RandomAccessCollection, ID: Hashable, Action: View, Content: View, End: View>: View {
@@ -39,11 +39,17 @@ struct ShelfRow<Data: RandomAccessCollection, ID: Hashable, Action: View, Conten
                 Spacer(minLength: dimens.gutter)
                 // A line of the title's font, which lines up with the title's, the spinner centred on it. A spinner's
                 // text baseline is its top, which would put its top on the title's baseline: moved to its bottom, under
-                // the line's, the line's sets the slot's.
+                // the line's, the line's sets the slot's. The Mac's regular spinner (32 pt) is taller than the line and
+                // would push the cards down from the heading: there it is the small one.
                 ZStack {
                     Text(verbatim: " ").font(Self.titleFont).hidden()
-                    Group { if loading { ProgressView() } else { ProgressView().hidden() } }
-                        .alignmentGuide(.firstTextBaseline) { $0[.bottom] }
+                    if loading {
+                        ProgressView()
+                            #if os(macOS)
+                            .controlSize(.small)
+                            #endif
+                            .alignmentGuide(.firstTextBaseline) { $0[.bottom] }
+                    }
                 }
                 action()
             }
