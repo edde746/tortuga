@@ -102,6 +102,7 @@ import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaColors
+import com.edde746.tortuga.ui.theme.TvSafeVertical
 
 /** The width of the rail on tablets and desktop. */
 private val RailWidth = 80.dp
@@ -512,7 +513,7 @@ private fun TvSideNavigation(
                 }
                 .fillMaxHeight()
                 .drawBehind { drawRect(TortugaColors.Background, alpha = opacity.value) }
-                .padding(horizontal = 12.dp, vertical = 27.dp)
+                .padding(horizontal = 12.dp, vertical = TvSafeVertical)
                 .onFocusChanged { open = it.hasFocus }
                 .focusEntry(entry.takeIf { selected != null }),
         ) {

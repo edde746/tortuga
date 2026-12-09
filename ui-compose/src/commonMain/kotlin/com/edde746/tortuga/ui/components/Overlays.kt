@@ -111,6 +111,7 @@ import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.ColorsTheme
 import com.edde746.tortuga.ui.theme.OnVideoTheme
 import com.edde746.tortuga.ui.theme.TortugaColors
+import com.edde746.tortuga.ui.theme.TvSafeVertical
 import com.edde746.tortuga.ui.theme.contentDirection
 import kotlinx.coroutines.launch
 
@@ -748,7 +749,7 @@ private fun SheetFrame(
                         .fillMaxHeight()
                         .then(trap)
                         .background(TortugaColors.Surface)
-                        .padding(start = start, end = end, top = 32.dp, bottom = 24.dp),
+                        .padding(start = start, end = end, top = 32.dp, bottom = TvSafeVertical),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     if (title != null) {
@@ -949,7 +950,7 @@ private fun BottomSheetBody(
                 },
             )
             .background(TortugaColors.Surface, SheetShape)
-            .padding(start = padding, end = padding, bottom = if (tv) 24.dp else 16.dp),
+            .padding(start = padding, end = padding, bottom = if (tv) TvSafeVertical else 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (tv) {
