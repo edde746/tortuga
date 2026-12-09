@@ -22,8 +22,32 @@ import UIKit
 ///   "tortugapages", loads its next page when swiped along to its end;
 /// - at the largest text size (accessibility-extra-extra-extra-large) Discover's filter capsules go on as many lines
 ///   as they take, each whole and on the screen: the system's audit (`textAuditIssues`, which takes the app from the
-///   smallest text size to the largest) finds none of their text cut short.
+///   smallest text size to the largest) finds none of their text cut short;
+/// - the header row's 32 pt controls take a press 5 pt past their glass, inside Apple's 44 pt touch target: under
+///   Library's view menu its options open, and on iPhone under the Calendar button (in the row there) the calendar.
 extension BrowseTests {
+    func testHeaderControlsTakePressesPastTheirGlass() throws {
+        try launchDev(open: ["library"])
+        pressPastGlass("library.view")
+        let option = element("library.view.option.0")
+        if !option.exists(within: 5) { fail("a press 5 pt under the view menu's glass doesn't open its options") }
+        shot("view menu pressed under its glass")
+        if option.exists { pickMenuEntry(option) }
+        requireGone("library.view.option.0", "picking the shown view closes the menu")
+        if isPad { return }
+        pressPastGlass("library.calendar")
+        let calendar = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN {'calendar.month', 'calendar.loading', 'calendar.empty'}"))
+        if !calendar.firstMatch.exists(within: 10) { fail("a press 5 pt under the Calendar button's glass doesn't open the calendar") }
+        shot("calendar button pressed under its glass")
+    }
+
+    /// Presses 5 pt under the glass of the header row control `id`: a 32 pt control's glass, centred on its frame
+    /// (the glass's own, or its touch target's), at the middle across.
+    private func pressPastGlass(_ id: String) {
+        let frame = require(id, timeout: 30, "the header row shows \(id)").frame
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: frame.midX, dy: frame.midY + 16 + 5)).tap()
+    }
+
     func testATapOrAScrollOfTheSearchPagePutsTheKeyboardAway() throws {
         try launchDev()
         ready(phoneTab("nav.search")).tap()

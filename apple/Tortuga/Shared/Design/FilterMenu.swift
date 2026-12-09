@@ -68,12 +68,25 @@ struct FilterMenu: View {
         Menu {
             FilterMenuOptions(options: options, multiSelect: multiSelect, id: id, onSelect: onSelect)
         } label: {
+            #if os(iOS)
+            capsule
+                .padding(.horizontal, HeaderMetrics.capsuleInset)
+                .padding(.vertical, HeaderMetrics.controlInset)
+                .headerHitTarget()
+            #else
             capsule.roundGlassLabel(.capsule)
+            #endif
         }
         .menuStyle(.button)
         // The capsule draws its own chevron; the Mac would add its indicator beside it.
         .menuIndicator(.hidden)
+        #if os(iOS)
+        // The glass drawn at the capsule's size inside the touch target, the menu laid out at the glass's size.
+        .glassCapsule(menu: true, inset: HeaderMetrics.hitSlop)
+        .headerHitTargetPlaced()
+        #else
         .roundGlassControl(.capsule, menu: true)
+        #endif
         #endif
     }
 
@@ -98,9 +111,10 @@ struct FilterMenu: View {
 }
 
 #if !os(tvOS)
-/// A filter's options in a native menu (`FilterMenu`, the Streams list's sort): each a button with its detail and a
-/// check while selected, `<id>.option.<i>`; on iOS a multi-select filter's menu stays open while options are toggled
-/// (macOS menus close on every pick).
+/// A filter's options in a native menu (`FilterMenu`, the Streams list's sort): each a button with its detail, a
+/// selected one a switch that is on, which the menu draws with its check (a Mac menu shows no item's icon, so a checkmark
+/// icon showed nothing there) and VoiceOver reads as selected; `<id>.option.<i>`. On iOS a multi-select filter's menu
+/// stays open while options are toggled (macOS menus close on every pick).
 struct FilterMenuOptions: View {
     let options: [FilterOption]
     var multiSelect = false
@@ -109,17 +123,11 @@ struct FilterMenuOptions: View {
 
     var body: some View {
         ForEach(Array(options.enumerated()), id: \.offset) { index, option in
-            Button {
-                onSelect(index)
-            } label: {
+            Group {
                 if option.selected {
-                    Label {
-                        optionText(option)
-                    } icon: {
-                        Image(systemName: "checkmark")
-                    }
+                    Toggle(isOn: Binding(get: { true }, set: { _ in onSelect(index) })) { optionText(option) }
                 } else {
-                    optionText(option)
+                    Button { onSelect(index) } label: { optionText(option) }
                 }
             }
             .accessibilityIdentifier("\(id).option.\(index)")
@@ -182,10 +190,11 @@ extension EnvironmentValues {
 /// Its children side by side, `spacing` apart, each at its own width while they all fit; past that the narrowest keep
 /// their width and the widest share what is left evenly (a capsule then cuts its text short), so the row never runs
 /// past the width it is given (Compose's `FittingRow`). Where it `wraps` (the header row on iOS, `HeaderMetrics.wraps`)
-/// the children that don't fit go on more lines instead, `spacing` apart, each at its own width up to the row's, so
-/// their text stays whole.
+/// the children that don't fit go on more lines instead, `lineSpacing` apart (`spacing` unless given), each at its own
+/// width up to the row's, so their text stays whole.
 struct FittingRow: Layout {
     let spacing: CGFloat
+    var lineSpacing: CGFloat?
     var wraps = false
 
     /// A line's children: each one's index and its width on the line.
@@ -208,7 +217,7 @@ struct FittingRow: Layout {
                 subviews[index].place(at: CGPoint(x: x, y: y + lineHeight / 2), anchor: .leading, proposal: ProposedViewSize(width: width, height: nil))
                 x += width + spacing
             }
-            y += lineHeight + spacing
+            y += lineHeight + (lineSpacing ?? spacing)
         }
     }
 
@@ -221,7 +230,7 @@ struct FittingRow: Layout {
     }
 
     private func height(of lines: [Line], _ subviews: Subviews) -> CGFloat {
-        lines.map { height(of: $0, subviews) }.reduce(0, +) + gaps(lines.count)
+        lines.map { height(of: $0, subviews) }.reduce(0, +) + (lineSpacing ?? spacing) * CGFloat(max(lines.count - 1, 0))
     }
 
     /// The children's lines within `available` (unlimited when nil or infinite): one line, each child at its own width

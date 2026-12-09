@@ -80,7 +80,8 @@ extension View {
 enum HeaderMetrics {
     /// A Mac glass capsule's height, a compact toolbar's buttons'.
     static let controlHeight: CGFloat = 28
-    /// A Mac glass capsule's label from its rounded ends.
+    /// A glass capsule's label from its rounded ends: the Mac's, and on iOS a filter's and a titled action's, as the
+    /// glass button style's were.
     static let capsuleInset: CGFloat = 12
     /// Between the row's controls.
     static let spacing: CGFloat = 8
@@ -90,10 +91,14 @@ enum HeaderMetrics {
     /// The text of the row's glass controls, the filters' and the actions': with the glass button style's padding
     /// around a line of it, it sets their height.
     static let controlFont = Font.subheadline.weight(.medium)
-    /// The glass button style's padding above and below a line of `controlFont`, at every text size (a filter's capsule
-    /// is 32 pt tall at the default size and 39⅓ at the largest short of the accessibility ones, iOS 27.0): an icon's
-    /// glass circle takes it too, so it is as tall as the filters.
+    /// A glass capsule's padding above and below a line of `controlFont` (the glass button style's), at every text size
+    /// (a filter's capsule is 32 pt tall at the default size and 39⅓ at the largest short of the accessibility ones,
+    /// iOS 27.0): an icon's glass circle takes it too, so it is as tall as the filters.
     static let controlInset: CGFloat = 7
+    /// How far past a row control's glass a press still reaches it (`headerHitTarget`): 6 pt above and below, so a 32 pt
+    /// control takes presses over Apple's 44 pt touch target; half the row's spacing at the sides, so neighbours' press
+    /// areas meet in the gap between them without overlapping.
+    static let hitSlop = EdgeInsets(top: 6, leading: spacing / 2, bottom: 6, trailing: spacing / 2)
     /// The row's controls go on more lines where they don't fit side by side whole: the row grows with them.
     static let wraps = true
     #endif
@@ -105,6 +110,24 @@ enum HeaderMetrics {
     static let wraps = false
     #endif
 }
+
+#if os(iOS)
+extension View {
+    /// A header row control's label padded `HeaderMetrics.hitSlop` all round, the whole of it taking presses: a `Menu`
+    /// takes presses in its own frame alone, which a label's content shape reaching past it doesn't widen (iOS 27.0), so
+    /// the frame grows instead. Its glass is drawn inset by as much (`glassCapsule(inset:)`, `glassCircle(inset:)`), at
+    /// the size it was, and the control is laid out at the glass's size (`headerHitTargetPlaced`).
+    func headerHitTarget() -> some View {
+        padding(HeaderMetrics.hitSlop).contentShape(Rectangle())
+    }
+
+    /// A control whose label takes `headerHitTarget`, laid out at its glass's size, its press area reaching past it.
+    func headerHitTargetPlaced() -> some View {
+        let slop = HeaderMetrics.hitSlop
+        return padding(EdgeInsets(top: -slop.top, leading: -slop.leading, bottom: -slop.bottom, trailing: -slop.trailing))
+    }
+}
+#endif
 
 /// The screen shows a header row: on the Mac's band, where the row draws the band's fade under its controls and the
 /// screen draws none over it (`windowToolbarBand`); on iOS, where the row's bar carries the soft edge
@@ -400,10 +423,10 @@ private struct HeaderLine: Layout {
 }
 
 /// The actions at the row's trailing end. On iPhone each is glass as tall as the filters, in their font
-/// (`ActionLabelStyle`): an icon alone a circle, an icon with its title a capsule as the filters are
-/// (`roundGlassControl`); on more lines where they don't fit side by side (`FittingRow`). On the Mac they share one
-/// glass capsule, as a bar groups its buttons, each its icon and title. No glass at all while none shows (Downloads
-/// with nothing to pause or resume).
+/// (`ActionLabelStyle`): an icon alone a circle, an icon with its title a capsule as the filters are; each takes presses
+/// a touch target's size (`headerHitTarget`); on more lines where they don't fit side by side (`FittingRow`). On the
+/// Mac they share one glass capsule, as a bar groups its buttons, each its icon and title. No glass at all while none
+/// shows (Downloads with nothing to pause or resume).
 private struct ActionGroup<Content: View>: View {
     let titled: Bool
     @ViewBuilder let content: Content
@@ -416,15 +439,18 @@ private struct ActionGroup<Content: View>: View {
             .buttonStyle(TitledActionStyle())
             .glassCapsule()
         #else
-        let row = FittingRow(spacing: HeaderMetrics.spacing, wraps: HeaderMetrics.wraps) { content }
+        // Each label draws its own glass inside its touch target: the row's gaps and its ends take the target's padding
+        // back, so each glass sits where it would without it.
+        let slop = HeaderMetrics.hitSlop
+        FittingRow(
+            spacing: HeaderMetrics.spacing - slop.leading - slop.trailing,
+            lineSpacing: HeaderMetrics.spacing - slop.top - slop.bottom,
+            wraps: HeaderMetrics.wraps
+        ) { content }
             .labelStyle(ActionLabelStyle(titled: titled))
             .font(HeaderMetrics.controlFont)
-        if titled {
-            row.roundGlassControl(.capsule)
-        } else {
-            // Each icon's label draws its own circle.
-            row.buttonStyle(.plain)
-        }
+            .buttonStyle(.plain)
+            .headerHitTargetPlaced()
         #endif
     }
 }
@@ -491,11 +517,12 @@ extension EnvironmentValues {
     @Entry var bandScrolled = false
 }
 #else
-/// An action's label in iPhone's row: where `titled` its icon and title (in the capsule of the glass button style, as
-/// a filter's), else its icon alone in a glass circle as tall as a filter's capsule: a line of the label's text, unseen,
-/// with the capsule's padding above and below (`controlInset`), as wide as that is tall. An icon alone without the text
-/// came out shorter than the filters (a pencil 29 pt against their 32, iOS 26.5 and 27.0), and in the style's capsule
-/// wider than tall (43 by 32 pt), which cut Library's view menu short beside the Calendar on a 402 pt wide iPhone.
+/// An action's label in iPhone's row: where `titled` its icon and title in a glass capsule as a filter's (its padding,
+/// `capsuleInset` and `controlInset`), else its icon alone in a glass circle as tall as a filter's capsule: a line of
+/// the label's text, unseen, with the capsule's padding above and below (`controlInset`), as wide as that is tall; each
+/// inside its touch target (`headerHitTarget`). An icon alone without the text came out shorter than the filters (a
+/// pencil 29 pt against their 32, iOS 26.5 and 27.0), and in the glass button style's capsule wider than tall (43 by
+/// 32 pt), which cut Library's view menu short beside the Calendar on a 402 pt wide iPhone.
 private struct ActionLabelStyle: LabelStyle {
     let titled: Bool
 
@@ -503,6 +530,10 @@ private struct ActionLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
         if titled {
             Label(configuration).labelStyle(.titleAndIcon).lineLimit(1)
+                .padding(.horizontal, HeaderMetrics.capsuleInset)
+                .padding(.vertical, HeaderMetrics.controlInset)
+                .headerHitTarget()
+                .glassCapsule(inset: HeaderMetrics.hitSlop)
         } else {
             Square {
                 ZStack {
@@ -511,8 +542,8 @@ private struct ActionLabelStyle: LabelStyle {
                 }
                 .padding(.vertical, HeaderMetrics.controlInset)
             }
-            .contentShape(Circle())
-            .glassCircle()
+            .headerHitTarget()
+            .glassCircle(inset: HeaderMetrics.hitSlop)
         }
     }
 }

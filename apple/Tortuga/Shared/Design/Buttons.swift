@@ -154,15 +154,18 @@ extension View {
     /// material before iOS and macOS 26) in a capsule. The Mac's header row's filter menus, field and groups of actions
     /// (`screenHeader`), as the toolbar's buttons are, their labels padding themselves from the capsule's ends
     /// (`glassCapsuleLabel`); Home's shortcuts on iOS 26 and later and the Streams list's chips on iOS and macOS 26 and
-    /// later (`BoardShortcuts`, `StreamsBar`), at the app's chip size.
-    func glassCapsule() -> some View {
-        modifier(GlassShape(shape: Capsule()))
+    /// later (`BoardShortcuts`, `StreamsBar`), at the app's chip size; iPhone's header row's filter menus and titled
+    /// actions. `inset`: the glass drawn that far in from the control's frame, a header row control's touch target
+    /// (`headerHitTarget`). A `menu` keeps taking touches while a menu is open (`GlassShape.glass`).
+    func glassCapsule(menu: Bool = false, inset: EdgeInsets = EdgeInsets()) -> some View {
+        modifier(GlassShape(shape: InsetShape(shape: Capsule(), insets: inset), menu: menu))
     }
 
     /// `glassCapsule`'s glass in a circle: a round glass control on the Mac (`roundGlassControl`), an icon alone among
-    /// iPhone's header row actions (`screenHeader`), which pads itself as tall as the filters' capsules.
-    func glassCircle() -> some View {
-        modifier(GlassShape(shape: Circle()))
+    /// iPhone's header row actions (`screenHeader`), which pads itself as tall as the filters' capsules, inside its touch
+    /// target (`inset`).
+    func glassCircle(inset: EdgeInsets = EdgeInsets()) -> some View {
+        modifier(GlassShape(shape: InsetShape(shape: Circle(), insets: inset)))
     }
 
     /// A round glass menu that shows that what it sets is on (the Streams list's sort while it sorts): the glass circle
@@ -223,6 +226,23 @@ private struct GlassShape<S: Shape>: ViewModifier {
         let glass: Glass = .regular.interactive()
         #endif
         return filled ? glass.tint(Palette.primary) : glass
+    }
+}
+#endif
+
+#if !os(tvOS)
+/// `shape` drawn `insets` in from the frame it is given.
+private struct InsetShape<S: Shape>: Shape {
+    let shape: S
+    let insets: EdgeInsets
+
+    func path(in rect: CGRect) -> Path {
+        shape.path(in: CGRect(
+            x: rect.minX + insets.leading,
+            y: rect.minY + insets.top,
+            width: rect.width - insets.leading - insets.trailing,
+            height: rect.height - insets.top - insets.bottom
+        ))
     }
 }
 #endif
