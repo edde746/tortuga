@@ -71,10 +71,21 @@ final class VideoSurface: UIView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
+    /// The display layer at the view's size in its screen's native scale: the panel's own pixels, which differ from the
+    /// interface's scale under Display Zoom and on some iPhones. vo_avfoundation sizes the video's output and its subtitle
+    /// layer by the layer's scale: at the interface's they would be drawn at another size than the panel's and resampled.
     override func layoutSubviews() {
         super.layoutSubviews()
-        displayLayer.place(in: bounds, scale: traitCollection.displayScale)
+        displayLayer.place(in: bounds, scale: window?.screen.nativeScale ?? traitCollection.displayScale)
     }
+
+    #if os(iOS)
+    /// Another window may be on another screen, of another scale.
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        setNeedsLayout()
+    }
+    #endif
 
     /// The shared policy decided how this playback's video shows (`OutputPlan`). A format shows by the plan's HDR
     /// output alone (`show`), which every plan of a playback shares (the device settings and the display are read once
