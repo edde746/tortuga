@@ -807,10 +807,13 @@ private struct NativeMenuEntries: View {
 }
 #endif
 
-/// A delay (subtitles or audio) as the system's stepper, a step of the store's each way, with Reset.
+/// A delay (subtitles or audio) as the system's stepper, a step of the store's each way, with Reset. Over the video, on
+/// a blurred ground dimmed by 60 % black (darker over an HDR picture, `ControlsScrim`), as the player's other text over
+/// video: the system's popover glass took the picture's colours, and its white text sat on yellow over a bright frame.
 private struct DelayPopover: View {
     let delay: DelayState
     let store: PlayerStore
+    @Environment(\.hdrPicture) private var hdr
 
     var body: some View {
         VStack(spacing: 14) {
@@ -836,6 +839,10 @@ private struct DelayPopover: View {
         }
         .padding(20)
         .frame(minWidth: 240)
+        .presentationBackground {
+            Color.black.opacity(Double(ControlsScrim.shared.alpha(alpha: 0.6, hdr: hdr)))
+                .background(.ultraThinMaterial)
+        }
     }
 }
 #endif

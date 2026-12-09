@@ -54,6 +54,8 @@ import XCTest
 /// (`testADisabledEpisodeButtonLooksDisabled`).
 /// On the paused remux VoiceOver finds back and forward named for the seek step and none of the hidden system volume
 /// view's controls (`testVoiceOverFindsTheControlsAlone`).
+/// In Arabic the subtitle delay's popover keeps its title legible over the remux's bright bars
+/// (`testDelayPopoverReadsOverABrightPartOfTheVideo`).
 /// Last (XCTest runs a class's tests in name order), the Playback menu's items are enabled while the player is up, its
 /// play/pause pausing on a typed Space, a hardware keyboard's Space pauses and K plays again, and K on a
 /// Russian layout (typing "л") pauses as the key in its place on a US keyboard: once a hardware key has been typed the
@@ -1535,6 +1537,35 @@ extension PlayerTests {
         let found = volumeView.allElementsBoundByIndex.filter(\.exists).map { "'\($0.label)' at \($0.frame)" }
         if !found.isEmpty { issues.append("VoiceOver finds the system volume view's controls in the player: \(found.joined(separator: ", "))") }
         if !issues.isEmpty { fail(issues.joined(separator: "; ")) }
+    }
+
+    /// The subtitle delay's popover over the paused remux in Arabic, laid out right to left: the menus sit at the top
+    /// left, where the frame has its white, yellow and cyan bars. The popover's title stands out from what is behind it
+    /// by at least 4.5:1 (WCAG's contrast for text): the popover's ground doesn't take the bright bars' colours. The value
+    /// goes with the run. Shot.
+    func testDelayPopoverReadsOverABrightPartOfTheVideo() throws {
+        // "Subtitle delay" in Arabic: the menu's entry and the popover's title.
+        let delay = "تأخير الترجمة"
+        try launchDev(addon: true, open: ["streams:movie:tt0111161:tt0111161"], languages: ["ar"])
+        ready(require("streams.row.0", timeout: 60, "the Streams screen lists the test addon's streams")).tap()
+        let video = require("player.video", "a tap on the remux stream opens the player")
+        requirePlayback(1, timeout: 90)
+        // Paused: play/pause then reads Arabic's Play, whatever that is.
+        showControls(video)
+        let pause = ready("player.playPause").label
+        tapPlayerControl("player.playPause", video: video, until: { (try? self.element("player.playPause").snapshot().label).map { $0 != pause } ?? false }, "play/pause doesn't pause the remux")
+        ready("player.subtitles").tap()
+        pickMenuEntry(menuEntry(delay, "the subtitle menu ends with the delay entry"))
+        require("player.delay", timeout: 5, "the delay entry opens the subtitle delay")
+        let title = app.staticTexts[delay]
+        if !title.exists(within: 5) { return fail("the subtitle delay's popover shows no title") }
+        screenSettles(XCUIScreen.main)
+        guard let pixels = ScreenPixels() else { return fail("no screenshot to measure the popover on") }
+        screenShot("subtitle delay over the bright bars")
+        let contrast = pixels.contrast(in: title.frame)
+        let value = String(format: "%.2f", contrast)
+        keep("the popover's title: \(value):1", "subtitle delay's contrast")
+        if contrast < 4.5 { fail("over the bright bars the subtitle delay's title stands out by \(value):1, under 4.5:1") }
     }
 
     /// The orientations the player shows a wide video in, by name and as the device is held: an iPad's portrait and
