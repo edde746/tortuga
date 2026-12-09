@@ -404,7 +404,7 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
         queue.async { [self] in
             setProperty(property, value)
             #if os(macOS)
-            if kind == .subtitle { redrawSubtitlesIfPaused() }
+            if kind == .subtitle { redrawPausedFrame() }
             #endif
         }
     }
@@ -414,7 +414,7 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
         queue.async { [self] in
             setProperty("secondary-sid", value)
             #if os(macOS)
-            redrawSubtitlesIfPaused()
+            redrawPausedFrame()
             #endif
         }
     }
@@ -718,11 +718,17 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
     private static let statsInterval: DispatchTimeInterval = .seconds(1)
 
     #if os(macOS)
-    /// Subtitles picked while the video is paused stay off the paused picture until it plays
-    /// on (seen on the Mac: vo_avfoundation's redraw of the paused frame leaves its subtitle layer as it was), so the
-    /// paused frame is decoded again where it is, which presents it with the subtitles now picked (on `queue`, after
-    /// the `sid` write).
-    private func redrawSubtitlesIfPaused() {
+    /// Draws the paused frame again: the surface flushed its display layer as the video came back in sight
+    /// (`VideoSurface.recoverDisplayLayer`); a playing video refills it on its own.
+    func redrawIfPaused() {
+        queue.async { [self] in redrawPausedFrame() }
+    }
+
+    /// Decodes the paused frame again where it is, which presents it anew (on `queue`): after a flush of the display
+    /// layer, and after subtitles are picked while the video is paused, which stay off the paused picture until it
+    /// plays on (seen on the Mac: vo_avfoundation's redraw of the paused frame leaves its subtitle layer as it was; on
+    /// `queue` after the `sid` write).
+    private func redrawPausedFrame() {
         guard !released, lifecycle.state.loaded, lifecycle.state.paused else { return }
         command(["seek", "0", "relative+exact"])
     }

@@ -44,6 +44,8 @@ final class ApplePlayback: @preconcurrency PlatformPlayback {
     #if os(macOS)
     /// The PreventUserIdleDisplaySleep assertion while the display is kept awake (`keepDisplayAwake`).
     private var displayAssertion: IOPMAssertionID?
+    /// The observer of the screens waking, on the workspace's notification center (`followVisibility`).
+    private var wakeObserver: (any NSObjectProtocol)?
     #endif
     #if DEBUG && !os(macOS)
     let idleTimer = IdleTimerReading()
@@ -94,6 +96,10 @@ final class ApplePlayback: @preconcurrency PlatformPlayback {
         attachedStore = nil
         visibilityObservers.forEach(NotificationCenter.default.removeObserver)
         visibilityObservers = []
+        #if os(macOS)
+        wakeObserver.map(NSWorkspace.shared.notificationCenter.removeObserver)
+        wakeObserver = nil
+        #endif
         // The controller lets the display sleep before this; a playback released without that holds nothing either.
         keepDisplayAwake(awake: false)
         #if os(iOS)
@@ -146,7 +152,8 @@ final class ApplePlayback: @preconcurrency PlatformPlayback {
 
     /// The store hears the player go out of sight and come back (`PlayerStore.onVisibleChanged`) until the playback is
     /// released: on the Mac its window's occlusion (minimized, hidden, covered whole, the screen asleep), on iOS and
-    /// tvOS the app going to the background and coming back.
+    /// tvOS the app going to the background and coming back. On the Mac the video's display layer is recovered as it
+    /// comes back in sight and as the screens wake (`recoverDisplayLayer`).
     private func followVisibility() {
         let center = NotificationCenter.default
         #if os(macOS)
@@ -155,10 +162,15 @@ final class ApplePlayback: @preconcurrency PlatformPlayback {
                 let changed = notification.object.map { ObjectIdentifier($0 as AnyObject) }
                 MainActor.assumeIsolated {
                     guard let self, let window = self.surface.window, changed == ObjectIdentifier(window) else { return }
-                    self.attachedStore?.onVisibleChanged(visible: window.occlusionState.contains(.visible))
+                    let visible = window.occlusionState.contains(.visible)
+                    self.attachedStore?.onVisibleChanged(visible: visible)
+                    if visible { self.recoverDisplayLayer("the window came back in sight") }
                 }
             },
         ]
+        wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.recoverDisplayLayer("the screens woke") }
+        }
         #else
         #if os(iOS)
         inBackground = UIApplication.shared.applicationState == .background
@@ -180,6 +192,17 @@ final class ApplePlayback: @preconcurrency PlatformPlayback {
         }
         #endif
     }
+
+    #if os(macOS)
+    /// A display layer that failed while nobody saw the video (or needs a flush before it decodes again) is flushed
+    /// (`VideoSurface.recoverDisplayLayer`), and a paused video's frame drawn again: otherwise it stayed black until the
+    /// video played on.
+    private func recoverDisplayLayer(_ reason: String) {
+        guard surface.recoverDisplayLayer() else { return }
+        log.notice("display layer flushed: \(reason, privacy: .public)")
+        mpv.redrawIfPaused()
+    }
+    #endif
 
     #if os(iOS)
     /// Video nobody sees isn't decoded: in the background without picture in picture showing it (or starting to: it

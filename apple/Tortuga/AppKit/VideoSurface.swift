@@ -125,6 +125,18 @@ final class VideoSurface: NSView {
         sampleBufferLayer.show(fit: fit, zoom: zoom, stretchX: stretchX, stretchY: stretchY) { clipsToBounds = $0 }
     }
 
+    /// Back in sight (`ApplePlayback`: the window uncovered, the screens awake), a display layer that failed meanwhile,
+    /// or needs a flush before it decodes again, is flushed. True when it was: mpv's VO recovers a layer it enqueues
+    /// into by itself, so a playing video refills it, but a paused one enqueues nothing and has to be drawn again
+    /// (`MpvPlayerEngine.redrawIfPaused`).
+    func recoverDisplayLayer() -> Bool {
+        guard !ended else { return false }
+        let renderer = sampleBufferLayer.sampleBufferRenderer
+        guard renderer.status == .failed || renderer.requiresFlushToResumeDecoding else { return false }
+        renderer.flush()
+        return true
+    }
+
     /// Where the video sits in its window, for the picture in picture window to animate from and back to.
     var frameInWindow: NSRect { convert(bounds, to: nil) }
 
