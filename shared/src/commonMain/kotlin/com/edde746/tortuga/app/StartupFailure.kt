@@ -10,17 +10,21 @@ import com.edde746.tortuga.log.Redactor
  * @property fault what is wrong with the saved data, when that is what failed: the screen offers to reset it
  *   ([AppBootstrap.resetData]). Null for any other failure (a full disk, a file SQLite can't open), where Retry is the
  *   way out.
- * @property error the error's type and message on one line, secrets redacted.
+ * @property error the type and message of the error at the root of it (SQLite's or the driver's, which keeps its name in
+ *   a minified build, where the app's own classes don't) on one line, secrets redacted.
  * @property details what Copy details puts on the clipboard for a bug report: the app's version and the error's stack
  *   trace, secrets redacted.
  */
 class StartupFailure internal constructor(val fault: DataFault?, val error: String, val details: String) {
     internal companion object {
-        fun of(error: Throwable, appVersion: String) = StartupFailure(
-            fault = DataFault.of(error),
-            error = Redactor.redact("${error::class.simpleName}: ${error.message}"),
-            details = "Tortuga $appVersion\n" + Redactor.redact(error.stackTraceToString()),
-        )
+        fun of(error: Throwable, appVersion: String): StartupFailure {
+            val root = generateSequence(error) { it.cause }.take(16).last()
+            return StartupFailure(
+                fault = DataFault.of(error),
+                error = Redactor.redact("${root::class.simpleName}: ${root.message}"),
+                details = "Tortuga $appVersion\n" + Redactor.redact(error.stackTraceToString()),
+            )
+        }
     }
 }
 
