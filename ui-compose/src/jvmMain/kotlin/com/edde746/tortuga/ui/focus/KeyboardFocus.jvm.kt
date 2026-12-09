@@ -1,3 +1,8 @@
 package com.edde746.tortuga.ui.focus
 
-internal actual val keysLeaveTouchMode: Boolean = true
+import androidx.compose.runtime.Composable
+
+internal actual val desktopApp: Boolean = true
+
+@Composable
+internal actual fun keyboardShows(): Boolean = false

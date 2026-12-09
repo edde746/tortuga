@@ -792,7 +792,7 @@ class BoardScreenTest {
         val focusVisibility = remember { FocusVisibility(initial = formFactor == FormFactor.TV) }
         CompositionLocalProvider(LocalFocusVisibility provides focusVisibility) {
             Box(Modifier.size(width.dp, height.dp).background(TortugaColors.Background)) {
-                AdaptiveLayout(formFactor, Modifier.trackFocusVisibility(focusVisibility).arrowKeyFocus()) {
+                AdaptiveLayout(formFactor, Modifier.trackFocusVisibility(focusVisibility, tv = formFactor == FormFactor.TV).arrowKeyFocus()) {
                     OverlayHostBox {
                         NavigationScaffold(
                             destinations = TopLevelDestination.entries,

@@ -347,7 +347,7 @@ class StreamsBarTest {
         TortugaTheme {
             CompositionLocalProvider(LocalFocusVisibility provides visibility) {
                 Box(Modifier.size(960.dp, 720.dp)) {
-                    AdaptiveLayout(FormFactor.DESKTOP, Modifier.trackFocusVisibility(visibility).arrowKeyFocus()) {
+                    AdaptiveLayout(FormFactor.DESKTOP, Modifier.trackFocusVisibility(visibility, tv = false).arrowKeyFocus()) {
                         StreamsScreen(
                             state = state,
                             onPick = {},

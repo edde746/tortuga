@@ -132,29 +132,33 @@ private class FocusVisibleInteractions(private val source: InteractionSource, pr
 }
 
 /**
- * Keeps [visibility] with the input: a key press shows focus, a mouse or touch press hides it. Place it once around the
- * app's content; it only watches (every key and press still reaches the elements under it). On desktop a key press also
- * puts Compose's [InputMode] back to Keyboard ([keysLeaveTouchMode]).
+ * Keeps [visibility] with the input: a key press shows focus, a mouse or touch press hides it, except on Android TV
+ * ([tv]), where the system synthesizes pointer input (a remote's or a box's pointer or air-mouse mode) while the remote
+ * stays the input, and nothing would bring focus back until the next key. Place it once around the app's content; it
+ * only watches (every key and press still reaches the elements under it). On desktop a key press also puts Compose's
+ * [InputMode] back to Keyboard ([desktopApp]).
  */
-fun Modifier.trackFocusVisibility(visibility: FocusVisibility): Modifier = this then FocusVisibilityElement(visibility)
+fun Modifier.trackFocusVisibility(visibility: FocusVisibility, tv: Boolean): Modifier = this then FocusVisibilityElement(visibility, tv)
 
 /**
- * Whether a key press puts Compose's [InputMode] back to Keyboard: on desktop, where Compose turns it Touch on every
- * mouse press and back only for a Tab it moves focus with itself, so after a click an arrow key ([arrowKeyFocus], a
- * screen's own key handling) moved focus without drawing it. Android leaves touch mode on a hardware key itself, and
- * keeps it for a soft keyboard's keys.
+ * Whether this is the desktop app (Windows, Linux). There Compose turns its [InputMode] Touch on every mouse press and
+ * back only for a Tab it moves focus with itself, so after a click an arrow key ([arrowKeyFocus], a screen's own key
+ * handling) moved focus without drawing it: a key press puts it back to Keyboard. Android leaves touch mode on a
+ * hardware key itself, and keeps it for a soft keyboard's keys. With nothing focused the desktop's arrow keys reach
+ * nothing ([RestoreFocus]), and its menus have no exit to play out ([com.edde746.tortuga.ui.components.TortugaDropdownMenu]).
  */
-internal expect val keysLeaveTouchMode: Boolean
+internal expect val desktopApp: Boolean
 
-private data class FocusVisibilityElement(val visibility: FocusVisibility) : ModifierNodeElement<FocusVisibilityNode>() {
-    override fun create() = FocusVisibilityNode(visibility)
+private data class FocusVisibilityElement(val visibility: FocusVisibility, val tv: Boolean) : ModifierNodeElement<FocusVisibilityNode>() {
+    override fun create() = FocusVisibilityNode(visibility, tv)
 
     override fun update(node: FocusVisibilityNode) {
         node.visibility = visibility
+        node.tv = tv
     }
 }
 
-private class FocusVisibilityNode(var visibility: FocusVisibility) :
+private class FocusVisibilityNode(var visibility: FocusVisibility, var tv: Boolean) :
     Modifier.Node(),
     KeyInputModifierNode,
     PointerInputModifierNode,
@@ -162,14 +166,14 @@ private class FocusVisibilityNode(var visibility: FocusVisibility) :
     override fun onPreKeyEvent(event: KeyEvent): Boolean {
         if (event.type != KeyEventType.KeyDown) return false
         visibility.visible = true
-        if (keysLeaveTouchMode) currentValueOf(LocalInputModeManager).requestInputMode(InputMode.Keyboard)
+        if (desktopApp) currentValueOf(LocalInputModeManager).requestInputMode(InputMode.Keyboard)
         return false
     }
 
     override fun onKeyEvent(event: KeyEvent): Boolean = false
 
     override fun onPointerEvent(pointerEvent: PointerEvent, pass: PointerEventPass, bounds: IntSize) {
-        if (pass == PointerEventPass.Initial && pointerEvent.type == PointerEventType.Press) visibility.visible = false
+        if (!tv && pass == PointerEventPass.Initial && pointerEvent.type == PointerEventType.Press) visibility.visible = false
     }
 
     override fun onCancelPointerInput() = Unit
@@ -198,14 +202,17 @@ fun Modifier.inViewAboveKeyboard(keyboard: Int = WindowInsets.ime.getBottom(Loca
 /**
  * A text field's on-screen keyboard on TV, where it waits for Select: the field takes focus (a screen or an editor
  * opening on it, a remote passing over it) without raising the keyboard, which would take the remote's keys; Select
- * (or Enter) raises it, and the field stays editable until focus leaves it. A text field raises the keyboard as it takes
- * focus, and with [androidx.compose.foundation.text.KeyboardOptions.showKeyboardOnFocus] off only on a tap, never on a
- * remote's Select, so on TV the field is [readOnly] (no input session, so no keyboard) until Select. Elsewhere the field
- * is always editable. Give the field [readOnly], and [modifier] before its own key handling.
+ * (Enter, a gamepad's A) raises it, and the field stays editable until focus leaves it or the keyboard is put away
+ * (Back): the remote's Left and Right then move focus again, and the next Select raises the keyboard again. A text field
+ * raises the keyboard as it takes focus, and with [androidx.compose.foundation.text.KeyboardOptions.showKeyboardOnFocus]
+ * off only on a tap, never on a remote's Select, so on TV the field is [readOnly] (no input session, so no keyboard)
+ * until Select. Elsewhere the field is always editable. Give the field [readOnly], and [modifier] before its own key
+ * handling.
  */
 @Stable
 class KeyboardOnSelect internal constructor(tv: Boolean) {
     private var typing by mutableStateOf(!tv)
+    private var keyboardShown = false
 
     /** The field's `readOnly`: on TV, until Select. */
     val readOnly: Boolean get() = !typing
@@ -216,11 +223,17 @@ class KeyboardOnSelect internal constructor(tv: Boolean) {
         Modifier
             .onFocusChanged { if (!it.isFocused) typing = false }
             .onPreviewKeyEvent { event ->
-                val select = event.key == Key.DirectionCenter || event.key == Key.Enter || event.key == Key.NumPadEnter
+                val select = event.key == Key.DirectionCenter || event.key == Key.Enter || event.key == Key.NumPadEnter || event.key == Key.ButtonA
                 if (typing || !select) return@onPreviewKeyEvent false
                 if (event.type == KeyEventType.KeyDown) typing = true
                 true
             }
+    }
+
+    /** The window's on-screen keyboard came up or went away: put away, the field waits for Select again. */
+    internal fun keyboardVisible(visible: Boolean) {
+        if (keyboardShown && !visible) typing = false
+        keyboardShown = visible
     }
 }
 
@@ -228,8 +241,20 @@ class KeyboardOnSelect internal constructor(tv: Boolean) {
 @Composable
 fun rememberKeyboardOnSelect(): KeyboardOnSelect {
     val tv = LocalWindowLayout.current.formFactor == FormFactor.TV
-    return remember(tv) { KeyboardOnSelect(tv) }
+    val keyboard = remember(tv) { KeyboardOnSelect(tv) }
+    if (tv) {
+        val visible = keyboardShows()
+        LaunchedEffect(keyboard, visible) { keyboard.keyboardVisible(visible) }
+    }
+    return keyboard
 }
+
+/**
+ * Whether the window's on-screen keyboard shows: on Android the IME's visibility, which a keyboard drawn over the app
+ * without giving the window an inset (the Fire TV's) reports too. The desktop has none.
+ */
+@Composable
+internal expect fun keyboardShows(): Boolean
 
 /**
  * A single-line text field a remote can always leave, on TV: Right with the cursor at the text's end goes on to the
