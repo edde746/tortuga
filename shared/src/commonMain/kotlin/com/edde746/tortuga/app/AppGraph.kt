@@ -313,8 +313,9 @@ class AppGraph internal constructor(
 
     /**
      * A playback session over the platform's [engine], whose files load with [PlaybackOptions] from this device's
-     * settings for the platform's [decoder], whose subtitles follow this device's subtitle style ([SubtitleStyle]), and
-     * whose tracks follow the system's caption and audio-description settings ([SystemMediaAccessibility]); start it
+     * settings for the platform's [decoder], whose subtitles follow this device's subtitle style and the system's caption
+     * style ([SubtitleStyle]), and whose tracks follow the system's caption and audio-description settings
+     * ([SystemMediaAccessibility]); start it
      * with `PlaybackSession.start` and hand it to [playerStore]. [PlaybackSession.close] saves the progress and releases
      * the engine. What comes of a hand-picked stream, and the player's next stream as a pick, go to [picks].
      */
@@ -329,7 +330,7 @@ class AppGraph internal constructor(
         streamHistory = data.streamHistory,
         settings = data.settings,
         playbackOptions = { PlaybackOptions.of(data.deviceSettings.settings(), decoder) },
-        subtitleStyle = data.deviceSettings.observe().map { SubtitleStyle.of(it.subtitles) },
+        subtitleStyle = SubtitleStyle.follow(data.deviceSettings.observe()),
         mediaAccessibility = SystemMediaAccessibility.preferences,
         installedAddons = installedAddons(profileId),
         sync = sync,

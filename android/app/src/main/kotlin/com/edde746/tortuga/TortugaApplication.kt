@@ -16,6 +16,8 @@ import com.edde746.tortuga.downloads.android.AndroidDownloads
 import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.model.DeviceRegion
 import com.edde746.tortuga.mpv.MpvPlayerEngine
+import com.edde746.tortuga.playback.CaptionEdge
+import com.edde746.tortuga.playback.SystemCaptionStyle
 import com.edde746.tortuga.playback.SystemMediaAccessibility
 import com.edde746.tortuga.strings.InterfaceLocale
 import com.edde746.tortuga.ui.probe.LayoutProbe
@@ -101,18 +103,48 @@ class TortugaApplication : Application() {
     /**
      * The system's settings the shared code follows ([SystemInputs]), as the process starts: the activity, or WorkManager
      * for the download worker without one. The languages and the region again on each configuration change; Caption
-     * preferences' switch and, on Android 13+, Audio description (for the track choice) again whenever either changes.
+     * preferences' switch and, on Android 13+, Audio description (for the track choice) again whenever either changes,
+     * and Caption size and style (for the subtitles' look) whenever it changes.
      */
     private fun reportSystemInputs() {
         val captioning = getSystemService(CaptioningManager::class.java)
         val accessibility = getSystemService(AccessibilityManager::class.java)
         fun audioDescriptions() = Build.VERSION.SDK_INT >= 33 && accessibility.isAudioDescriptionRequested
         SystemInputs.report(languages(resources.configuration), systemRegion(), captioning.isEnabled, audioDescriptions())
+        SystemMediaAccessibility.reportCaptionStyle(captionStyle(captioning))
         fun reportMediaAccessibility() = SystemMediaAccessibility.report(captioning.isEnabled, audioDescriptions())
         captioning.addCaptioningChangeListener(object : CaptioningManager.CaptioningChangeListener() {
             override fun onEnabledChanged(enabled: Boolean) = reportMediaAccessibility()
+
+            override fun onUserStyleChanged(userStyle: CaptioningManager.CaptionStyle) =
+                SystemMediaAccessibility.reportCaptionStyle(captionStyle(captioning))
+
+            override fun onFontScaleChanged(fontScale: Float) = SystemMediaAccessibility.reportCaptionStyle(captionStyle(captioning))
         })
         if (Build.VERSION.SDK_INT >= 33) accessibility.addAudioDescriptionRequestedChangeListener(mainExecutor) { reportMediaAccessibility() }
+    }
+
+    /**
+     * Caption size and style: each part the user's style leaves unset stays null. Raised and depressed edges draw as a
+     * shadow, as a drop shadow does. The typeface isn't followed: the player's subtitles draw only the fonts it bundles.
+     */
+    private fun captionStyle(captioning: CaptioningManager): SystemCaptionStyle {
+        val style = captioning.userStyle
+        return SystemCaptionStyle(
+            textScale = captioning.fontScale.toDouble(),
+            textColor = style.foregroundColor.takeIf { style.hasForegroundColor() },
+            backgroundColor = style.backgroundColor.takeIf { style.hasBackgroundColor() },
+            edge = if (!style.hasEdgeType()) {
+                null
+            } else {
+                when (style.edgeType) {
+                    CaptioningManager.CaptionStyle.EDGE_TYPE_NONE -> CaptionEdge.NONE
+                    CaptioningManager.CaptionStyle.EDGE_TYPE_OUTLINE -> CaptionEdge.OUTLINE
+                    else -> CaptionEdge.SHADOW
+                }
+            },
+            edgeColor = style.edgeColor.takeIf { style.hasEdgeColor() },
+        )
     }
 
     /** The languages the system asks this app for, most preferred first (the per-app language first, where set). */

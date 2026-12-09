@@ -23,6 +23,14 @@ data class SubtitleAppearance(
     val liftPercent: Int,
     val styledOverride: Boolean,
 ) {
+    /**
+     * The look is the settings' defaults: size, colours, outline, background and weight (the lift and the styled
+     * override say where and to what it applies, not how it looks). While the user never changed it, the system's
+     * caption style takes its place (`SubtitleStyle.of`).
+     */
+    val defaultLook: Boolean
+        get() = copy(liftPercent = DEFAULT.liftPercent, styledOverride = DEFAULT.styledOverride) == DEFAULT
+
     companion object {
         val DEFAULT: SubtitleAppearance get() = DeviceSettings.DEFAULT.subtitles
     }
