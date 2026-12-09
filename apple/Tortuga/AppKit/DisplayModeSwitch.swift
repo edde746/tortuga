@@ -24,7 +24,7 @@ import TortugaKit
 @MainActor
 final class DisplayModeSwitch: NSObject {
     /// One mode as the policy takes it: the id is CoreGraphics' `ioDisplayModeID`, the size in pixels.
-    struct Mode: Equatable, Sendable {
+    struct Mode: Sendable {
         let id: Int32
         let width: Int32
         let height: Int32
@@ -110,10 +110,11 @@ final class DisplayModeSwitch: NSObject {
             Self.log.error("display mode \(Self.describe(mode), privacy: .public) not set: no display")
             return
         }
-        // The window may have moved to another display since the playback read the modes: the mode must be one of
-        // this display's.
-        let wanted = Mode(id: mode.id, width: mode.width, height: mode.height, refreshRate: mode.refreshRate)
-        guard let target = Self.rateVariants(of: current, on: display).first(where: { Self.describe($0) == wanted }) else {
+        // The window may have moved to another display since the playback read the modes (once, as it started): the
+        // mode set is this display's own with the same size in pixels and rate (within 0.01 Hz), whose id is its own.
+        guard let target = Self.rateVariants(of: current, on: display).first(where: {
+            $0.pixelWidth == Int(mode.width) && $0.pixelHeight == Int(mode.height) && abs($0.refreshRate - mode.refreshRate) < 0.01
+        }) else {
             Self.log.error("display mode \(Self.describe(mode), privacy: .public) not set: the display doesn't offer it")
             return
         }
