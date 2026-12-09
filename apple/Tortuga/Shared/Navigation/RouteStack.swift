@@ -11,7 +11,8 @@ import TortugaKit
 /// in its detail column after the sidebar has switched destinations. A hand-off to a player app shows over the bottom
 /// of the stack (`playerAppBanner`), above the tab bar, and so do the app's notices (`appNotices`: a card menu's entry
 /// that couldn't be carried out, what Keep synced downloaded on its own), over the stack on iPhone, iPad and Apple TV,
-/// over each page on the Mac.
+/// over each page on the Mac. On iPhone and iPad, Search, whose field sits at its top over its results, keeps its height
+/// as the keyboard comes and goes (`keyboardOver`).
 struct RouteStack: View {
     let app: AppModel
     let stack: [any Route]
@@ -36,6 +37,9 @@ struct RouteStack: View {
         let shown = given.next(poppedTo.map { Array(pages.prefix($0)) } ?? pages, at: .now)
         NavigationStack(path: pathBinding(pages, shown: shown)) {
             RouteView(app: app, route: root, isRoot: true)
+                #if os(iOS)
+                .ignoresSafeArea(.keyboard, edges: Self.keyboardOver(root) ? .bottom : [])
+                #endif
                 #if !os(tvOS)
                 // The chrome names the destination: no second title while its screen is on top.
                 .destinationChrome(TopLevelDestination.companion.of(route: root), onTop: shown.isEmpty)
@@ -49,6 +53,9 @@ struct RouteStack: View {
                     switch page {
                     case .route(let key):
                         RouteView(app: app, route: key.route, isRoot: false)
+                            #if os(iOS)
+                            .ignoresSafeArea(.keyboard, edges: Self.keyboardOver(key.route) ? .bottom : [])
+                            #endif
                             .windowToolbarBand()
                             #if os(macOS)
                             .appNotices(app)
@@ -122,6 +129,15 @@ struct RouteStack: View {
             }
         )
     }
+
+    #if os(iOS)
+    /// Search, whose field sits at its top over its results: the keyboard lies over the page rather than shortening it.
+    /// A scroll puts the keyboard away (`dismissesKeyboard`), and the page growing back under the drag that did so lost
+    /// the drag. Every other page keeps its fields above the keyboard.
+    private static func keyboardOver(_ route: any Route) -> Bool {
+        route is RouteSearch
+    }
+    #endif
 }
 
 /// A page of `RouteStack`'s path: a route, the Settings section open on the Settings route under it, or the page of

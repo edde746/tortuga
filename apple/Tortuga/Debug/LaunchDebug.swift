@@ -45,6 +45,10 @@ extension AppLaunch {
     /// A `--dev` launch: a local graph without an account (`AppBootstrap.dev`), then the dev module's start before any
     /// screen exists, and the session's app (`Phase.dev`), without an account.
     func startDev(_ launch: DevLaunch) async {
+        #if os(iOS)
+        // The scroll trace a UI test asked for (`-scrollTraceFile`).
+        ScrollTraceProbe.start()
+        #endif
         let version = ApplePlatform.appVersion
         let device = UncheckedBox(ApplePlatform.device)
         let trackers = UncheckedBox(launch.trackers)
