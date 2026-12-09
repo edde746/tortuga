@@ -1,8 +1,10 @@
 import SwiftUI
 import TortugaKit
 
-/// A short message over the bottom of the screen, as a capsule: a watch-together room's latest event ("Anna joined"),
-/// what came of a download ("Added to Downloads"). `id` is its accessibility identifier.
+/// A short message over the bottom of the screen, as a capsule on the highest surface raised by a shadow: a
+/// watch-together room's latest event ("Anna joined"), what came of a download ("Added to Downloads"). Opaque: a
+/// material took the colour of a plain page or sheet under it and let the text there show through, two texts over
+/// each other. `id` is its accessibility identifier.
 struct Toast: View {
     let text: String
     let id: String
@@ -11,9 +13,11 @@ struct Toast: View {
         Text(text)
             .font(.subheadline.weight(.semibold))
             .multilineTextAlignment(.center)
+            .foregroundStyle(Palette.onBackground)
             .padding(.horizontal, 18)
             .padding(.vertical, 10)
-            .background(.regularMaterial, in: Capsule())
+            .background(Palette.surfaceContainerHighest, in: Capsule())
+            .shadow(color: .black.opacity(0.25), radius: 8, y: 2)
             .padding(.horizontal, 24)
             .accessibilityIdentifier(id)
     }

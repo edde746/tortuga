@@ -32,7 +32,9 @@ struct PlayerAppBannerView: View {
         .glassGroup(spacing: 12)
         .padding(.horizontal, 18)
         .padding(.vertical, 12)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Radius.large, style: .continuous))
+        // Opaque, as a toast is: a material let the page's text under it show through.
+        .background(Palette.surfaceContainerHighest, in: RoundedRectangle(cornerRadius: Radius.large, style: .continuous))
+        .shadow(color: .black.opacity(0.25), radius: 8, y: 2)
         .frame(maxWidth: 720)
         .padding(.horizontal, 16)
         .accessibilityElement(children: .contain)
