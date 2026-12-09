@@ -150,7 +150,8 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
         let url = request.url
         let decodingOptions = MpvLoad.shared.decodingOptions(options: request.options)
         let headerFields = MpvLoad.shared.headerFields(headers: request.headers)
-        let fileProperties = MpvLoad.shared.fileProperties(request: request)
+        // A download lives in the app's container, which mpv reads uncached (`MpvLoad.fileProperties`).
+        let fileProperties = MpvLoad.shared.fileProperties(request: request, uncachedRoot: NSHomeDirectory() + "/")
         queue.async { [self] in
             guard !released else { return }
             fileStarts += 1

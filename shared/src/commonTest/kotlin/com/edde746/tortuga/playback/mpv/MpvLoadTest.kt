@@ -21,7 +21,7 @@ class MpvLoadTest {
         assertEquals(
             mapOf(
                 "force-media-title" to "", "start" to "none", "demuxer-lavf-format" to "", "demuxer-lavf-o" to "",
-                "cache-pause-initial" to "no", "cache-pause-wait" to "1",
+                "cache-pause-initial" to "no", "cache-pause-wait" to "1", "demuxer-hysteresis-secs" to "0",
             ),
             MpvLoad.fileProperties(request()),
         )
@@ -32,7 +32,7 @@ class MpvLoadTest {
         assertEquals(
             mapOf(
                 "force-media-title" to "Tortuga, Live", "start" to "61.500", "demuxer-lavf-format" to "hls", "demuxer-lavf-o" to "",
-                "cache-pause-initial" to "no", "cache-pause-wait" to "1",
+                "cache-pause-initial" to "no", "cache-pause-wait" to "1", "demuxer-hysteresis-secs" to "0",
             ),
             MpvLoad.fileProperties(request(title = "Tortuga, Live", startSeconds = 61.5, demuxerFormat = "hls")),
         )
@@ -57,6 +57,18 @@ class MpvLoadTest {
         assertEquals("yes" to "6", buffering(-2), "two segments before the end")
         assertEquals("no" to "6", buffering(-3), "three segments before the end")
         assertEquals("no" to "6", buffering(-20), "a rewind")
+    }
+
+    /** A download read off the app's own storage refills its read-ahead in half-second batches; a stream keeps mpv's 0. */
+    @Test
+    fun aFileOnTheAppsOwnStorageReadsAheadInBatches() {
+        val root = "/data/user/0/com.edde746.tortuga/"
+        fun hysteresis(url: String, uncachedRoot: String?) =
+            MpvLoad.fileProperties(LoadRequest(url, options), uncachedRoot)["demuxer-hysteresis-secs"]
+        assertEquals("0.5", hysteresis("/data/user/0/com.edde746.tortuga/no_backup/downloads/a.mkv", root))
+        assertEquals("0", hysteresis(URL, root), "a network stream: its read-ahead is the cache")
+        assertEquals("0", hysteresis("/storage/1234-5678/Android/data/com.edde746.tortuga/files/a.mkv", root), "a memory card")
+        assertEquals("0", hysteresis("/data/user/0/com.edde746.tortuga/no_backup/downloads/a.mkv", null), "an engine without one")
     }
 
     @Test

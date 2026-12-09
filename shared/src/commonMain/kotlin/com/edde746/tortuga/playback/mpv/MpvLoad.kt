@@ -42,8 +42,15 @@ object MpvLoad {
      * counts only what lies past what its decoders have read, which three 2-s segments never fill, so it would wait
      * for the edge to move on and play that much further behind it. A first open (lavf's own join, or a stream that
      * isn't HLS) and a join closer to the end wait. Any other file keeps mpv's values and starts at its first frame.
+     *
+     * A file on the app's own storage (a download, its path under [uncachedRoot]) gets half a second of read-ahead
+     * hysteresis (`demuxer-hysteresis-secs`). mpv reads such a file with no demuxer cache in front of it, so without it
+     * the demuxer thread wakes for every packet the decoders take to keep its one second of read-ahead full; with it
+     * the thread sleeps until half a second is left and reads the next half second in one go. Anything else keeps mpv's
+     * 0 (off): the value is absolute, and where mpv caches (a network stream) the read-ahead is the cache, which would
+     * drain to half a second before every refill.
      */
-    fun fileProperties(request: LoadRequest): Map<String, String> = mapOf(
+    fun fileProperties(request: LoadRequest, uncachedRoot: String? = null): Map<String, String> = mapOf(
         "force-media-title" to request.title.orEmpty(),
         "start" to (request.startSeconds.takeIf { it > 0 }?.let(::seconds) ?: "none"),
         "demuxer-lavf-format" to request.demuxerFormat.orEmpty(),
@@ -51,6 +58,7 @@ object MpvLoad {
         "cache-pause-initial" to
             if (request.live && request.liveStartIndex.let { it == null || it > -LivePlaylist.JOIN_SEGMENTS }) "yes" else "no",
         "cache-pause-wait" to if (request.live) LIVE_BUFFER_SECONDS else "1",
+        "demuxer-hysteresis-secs" to if (uncachedRoot != null && request.url.startsWith(uncachedRoot)) "0.5" else "0",
     )
 
     /** Three 2-s segments: the hold-back HLS asks of a client (RFC 8216, 6.3.3). */

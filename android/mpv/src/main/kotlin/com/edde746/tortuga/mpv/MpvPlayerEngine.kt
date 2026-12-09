@@ -410,7 +410,8 @@ class MpvPlayerEngine(
         try {
             applyFileOptions(p, request.options)
             p.setProperty("http-header-fields", MpvLoad.headerFields(request.headers))
-            for ((name, value) in MpvLoad.fileProperties(request)) p.setProperty(name, value)
+            // A download on the app's own storage, which mpv reads uncached; a memory card's, behind FUSE, keeps mpv's 0.
+            for ((name, value) in MpvLoad.fileProperties(request, appContext.dataDir.path + "/")) p.setProperty(name, value)
             p.command("loadfile", request.url, "replace")
             events?.invoke("loadfile")
         } catch (e: Exception) {
