@@ -118,6 +118,11 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    // Lint reads the project modules' Android code too (shared, ui-compose, mpv-android), so an API call newer than
+    // minSdk there fails lintDebug and lintRelease as it does in the app's own code.
+    lint {
+        checkDependencies = true
+    }
 }
 
 baselineProfile {

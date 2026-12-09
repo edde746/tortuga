@@ -14,7 +14,10 @@
         <profileable
             android:shell="true"
             tools:targetApi="29" />
-        <activity android:name=".MainActivity">
+        <!-- Only removes filters: android:exported is the main manifest's. -->
+        <activity
+            android:name=".MainActivity"
+            tools:ignore="IntentFilterExportedReceiver">
             <intent-filter tools:node="remove">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

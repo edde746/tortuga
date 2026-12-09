@@ -137,6 +137,8 @@ private class FocusIndicationNode(var shape: Shape, var style: FocusStyle, var g
         if (isAttached) update(now) else focused = now
     }
 
+    // The dimens at attach only say whether an element focused already starts grown; [update] and draw read them anew.
+    @Suppress("SuspiciousCompositionLocalModifierRead")
     override fun onAttach() {
         if (focused && currentValueOf(LocalTortugaDimens).focusGrows) coroutineScope.launch { grown.snapTo(1f) }
     }

@@ -35,8 +35,13 @@ if (System.getProperty("os.name").startsWith("Mac")) {
 
 // Hosts without an Android SDK build with -Ptortuga.android=false (settings.gradle.kts). The Android plugin then
 // isn't applied at all: applied without its target, it fails configuration ("compileSdk version is not set").
+// Android Lint analyses a KMP library's Android target (androidMain, jvmAndAndroidMain, commonMain) only with its own
+// plugin; :app-android's lint then checks this code against the app's minSdk (checkDependencies).
 val androidEnabled = extra["tortuga.android"] as Boolean
-if (androidEnabled) apply(plugin = libs.plugins.android.kmp.library.get().pluginId)
+if (androidEnabled) {
+    apply(plugin = libs.plugins.android.kmp.library.get().pluginId)
+    apply(plugin = libs.plugins.android.lint.get().pluginId)
+}
 
 kotlin {
     jvmToolchain(27)

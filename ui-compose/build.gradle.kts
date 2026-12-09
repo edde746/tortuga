@@ -11,8 +11,12 @@ plugins {
 
 // Hosts without an Android SDK build with -Ptortuga.android=false (settings.gradle.kts). The Android plugin then
 // isn't applied at all: applied without its target, it fails configuration ("compileSdk version is not set").
+// Android Lint analyses this module's Android target only with its own plugin (shared/build.gradle.kts).
 val androidEnabled = extra["tortuga.android"] as Boolean
-if (androidEnabled) apply(plugin = libs.plugins.android.kmp.library.get().pluginId)
+if (androidEnabled) {
+    apply(plugin = libs.plugins.android.kmp.library.get().pluginId)
+    apply(plugin = libs.plugins.android.lint.get().pluginId)
+}
 
 kotlin {
     jvmToolchain(27)

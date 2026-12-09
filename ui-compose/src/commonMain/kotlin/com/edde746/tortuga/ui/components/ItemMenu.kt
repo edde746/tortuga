@@ -225,6 +225,8 @@ private data object IgnoreHeldSelectElement : ModifierNodeElement<IgnoreHeldSele
 private class IgnoreHeldSelectNode : Modifier.Node(), KeyInputModifierNode, CompositionLocalConsumerModifierNode {
     private var ignored: Key? = null
 
+    // The key held as the node appears is the one to ignore, by design: a later hold is a new press.
+    @Suppress("SuspiciousCompositionLocalModifierRead")
     override fun onAttach() {
         ignored = currentValueOf(LocalHeldSelect).key
     }

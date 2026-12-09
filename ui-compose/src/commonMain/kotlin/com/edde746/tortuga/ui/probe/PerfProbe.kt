@@ -80,6 +80,8 @@ private class PerfMarkNode(var name: String, private var detail: String, private
         if (probe != null && ready && detail != marked) invalidateDraw()
     }
 
+    // The app's root provides the probe once, for the session.
+    @Suppress("SuspiciousCompositionLocalModifierRead")
     override fun onAttach() {
         probe = currentValueOf(LocalPerfProbe)
     }
@@ -123,6 +125,8 @@ private class PerfImageNode(private var loaded: Boolean) : Modifier.Node(), Draw
         if (probe != null && loaded && !marked) invalidateDraw()
     }
 
+    // As PerfMarkNode's.
+    @Suppress("SuspiciousCompositionLocalModifierRead")
     override fun onAttach() {
         probe = currentValueOf(LocalPerfProbe)
     }

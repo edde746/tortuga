@@ -286,6 +286,8 @@ internal class ScreenAnchorNode(val screen: ScreenFocus) :
     // Between a key's down and its up: Compose moves focus for an arrow after the key passed through the screen unused.
     private var keyDown = false
 
+    // OverlayHostBox remembers its host: one for the node's whole life.
+    @Suppress("SuspiciousCompositionLocalModifierRead")
     override fun onAttach() {
         screen.anchor = this
         host = currentValueOf(LocalOverlayHost)?.also { it.screens += screen }

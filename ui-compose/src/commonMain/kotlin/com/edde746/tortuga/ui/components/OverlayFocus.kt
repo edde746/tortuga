@@ -77,6 +77,9 @@ internal class OpenerNode :
     var place: ControlPlace? = null
         private set
 
+    // Each is fixed for the node's life: OverlayHostBox remembers its host, a screen's openers flag and a lazy item's
+    // pinnable container don't change under a control.
+    @Suppress("SuspiciousCompositionLocalModifierRead")
     override fun onAttach() {
         if (!currentValueOf(LocalOverlayOpeners)) return
         host = currentValueOf(LocalOverlayHost)

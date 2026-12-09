@@ -85,6 +85,8 @@ private class LayoutProbeNode(var name: String, var reportsFocus: Boolean) :
         name = to
     }
 
+    // The app's root provides the probe once, for the session.
+    @Suppress("SuspiciousCompositionLocalModifierRead")
     override fun onAttach() {
         probe = currentValueOf(LocalLayoutProbe)
     }

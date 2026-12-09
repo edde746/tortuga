@@ -1,5 +1,6 @@
 package com.edde746.tortuga.downloads.android
 
+import android.annotation.SuppressLint
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
@@ -48,7 +49,12 @@ internal class DownloadWorker(context: Context, params: WorkerParameters) : Coro
         try {
             serve(downloads, inForeground)
         } finally {
-            if (isStopped) Log.i(TAG) { "Download worker stopped (reason $stopReason)" }
+            if (isStopped) {
+                // WorkManager keeps the reason itself on every API level; its @RequiresApi(31) is JobScheduler's.
+                @SuppressLint("NewApi")
+                val reason = stopReason
+                Log.i(TAG) { "Download worker stopped (reason $reason)" }
+            }
         }
         return end(downloads)
     }

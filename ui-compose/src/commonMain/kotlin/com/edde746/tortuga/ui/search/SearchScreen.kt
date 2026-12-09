@@ -126,7 +126,7 @@ fun SearchRoute(app: AppSession) {
         )
     } ?: return
     val state by store.state.collectAsState()
-    val field = rememberTextFieldState(store.state.value.query)
+    val field = rememberTextFieldState(state.query)
     val linked by navigator.searchQuery.collectAsState()
     val picked by navigator.searchFocus.collectAsState()
     LaunchedEffect(store, linked) {
