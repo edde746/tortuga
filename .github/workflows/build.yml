@@ -491,6 +491,11 @@ jobs:
           codesign -d --entitlements :- "$APP_PATH" > "$RUNNER_TEMP/macos-entitlements.plist"
           /usr/libexec/PlistBuddy -c "Print" "$RUNNER_TEMP/macos-entitlements.plist"
           /usr/libexec/PlistBuddy -c "Print :keychain-access-groups:0" "$RUNNER_TEMP/macos-entitlements.plist"
+          # MPVKit's LuaJIT needs both exceptions under the hardened runtime.
+          for key in com.apple.security.cs.allow-jit com.apple.security.cs.allow-unsigned-executable-memory; do
+            [[ $(/usr/libexec/PlistBuddy -c "Print :$key" "$RUNNER_TEMP/macos-entitlements.plist") == true ]] \
+              || { echo "The signed app lacks $key." >&2; exit 1; }
+          done
           # macOS refuses to launch an app whose restricted entitlements its profile doesn't grant: the profile must
           # come from an App ID with Associated Domains (Universal Links to usetortuga.app).
           security cms -D -i "$APP_PATH/Contents/embedded.provisionprofile" > "$RUNNER_TEMP/macos-profile.plist"
@@ -544,7 +549,9 @@ jobs:
           ln -s /Applications dmg-staging/Applications
           hdiutil create -format ULMO -srcfolder dmg-staging -volname "Tortuga" tortuga-macos.dmg
 
-      # sign_update comes with the Sparkle package the app links (apple/project.yml).
+      # sign_update comes with the Sparkle package the app links (apple/project.yml). Sparkle installs an update only
+      # when its signature verifies with the installed app's SUPublicEDKey, so a SPARKLE_PRIVATE_KEY of another key
+      # would ship an update no installed copy accepts: the signature is checked with the built app's key.
       - name: Sign DMG for Sparkle (EdDSA)
         if: ${{ env.HAS_SPARKLE_KEY == 'true' }}
         env:
@@ -552,6 +559,20 @@ jobs:
         run: |
           SIGNATURE=$(printf '%s' "$SPARKLE_PRIVATE_KEY" \
             | apple/build/spm/artifacts/sparkle/Sparkle/bin/sign_update --ed-key-file - -p tortuga-macos.dmg)
+          PUBLIC_KEY=$(/usr/libexec/PlistBuddy -c "Print :SUPublicEDKey" "$APP_PATH/Contents/Info.plist")
+          cat > "$RUNNER_TEMP/verify-ed-signature.swift" << 'EOF'
+          import CryptoKit
+          import Foundation
+
+          let args = CommandLine.arguments
+          let key = try Curve25519.Signing.PublicKey(rawRepresentation: Data(base64Encoded: args[1])!)
+          let file = try Data(contentsOf: URL(fileURLWithPath: args[3]), options: .alwaysMapped)
+          guard key.isValidSignature(Data(base64Encoded: args[2])!, for: file) else {
+            FileHandle.standardError.write(Data("SPARKLE_PRIVATE_KEY is not the key of the app's SUPublicEDKey \(args[1]).\n".utf8))
+            exit(1)
+          }
+          EOF
+          swift "$RUNNER_TEMP/verify-ed-signature.swift" "$PUBLIC_KEY" "$SIGNATURE" tortuga-macos.dmg
           echo "$SIGNATURE" > macos-ed-signature.txt
           stat -f%z tortuga-macos.dmg > macos-dmg-size.txt
 
