@@ -37,16 +37,12 @@ extension DownloadsTests {
         shot("detail: the download menu")
         let manage = menuEntry("Manage Keep synced", "with a rule, the Download menu offers Manage Keep synced")
         #if os(iOS)
-        // The menu runs past the screen's bottom, the entry below it: its list scrolled for the shot. On an iPhone the
-        // narrowest list on the screen (the screens' own span it), else the screen's middle, which the menu covers; on
-        // an iPad the list holding the entry (Detail's details column is narrower than the screen too).
+        // The menu runs past the screen's bottom, the entry below it: on an iPad its list (the one holding the entry:
+        // Detail's details column is narrower than the screen too) scrolled for the shot; an iPhone's `menuEntry` brought
+        // it into view.
         if isPad {
             let list = app.collectionViews.containing(NSPredicate(format: "label == %@", "Manage Keep synced")).firstMatch
             if list.exists { list.swipeUp(velocity: .slow) }
-        } else {
-            let menu = app.collectionViews.allElementsBoundByIndex.filter { $0.exists && $0.frame.width < app.frame.width }
-                .min { $0.frame.width < $1.frame.width }
-            (menu ?? app).swipeUp(velocity: .slow)
         }
         #endif
         shot("detail: the download menu's Manage Keep synced")

@@ -431,32 +431,106 @@ class TortugaUITestCase: XCTestCase {
     }
 
     #if !os(tvOS)
-    /// The entry `label` of the open native menu (the player's audio, subtitle and speed menus): a menu item on the
-    /// Mac; on iOS a button labelled with it, its detail line after a comma, scrolled to where the menu is taller than
-    /// the screen (an iPhone's in landscape lists its later entries only once scrolled to them). Waits up to 5 s; fails
-    /// with `what`.
+    /// The entry `label` of the open native menu (the player's audio, subtitle and speed menus, a settings row's
+    /// choices): a menu item on the Mac; on iOS a button labelled with it, its detail line after a comma, in the menu's
+    /// view. Waits up to 5 s; fails with `what`.
+    ///
+    /// An iPhone's menu holds only the entries it shows (in landscape its first four or five): one not in the tree yet
+    /// is brought in by dragging the menu's list half its view at a time, up as far as the list's foot (where a drag
+    /// stops moving its entries), then down for one above (a menu opened again keeps its scroll, at the foot after a
+    /// pick there). An entry in the tree but out of the menu's view is dragged to the view's middle, so a tap reaches
+    /// it. Slow drags held at their end: a swipe flings the list on, from one end past an entry in the middle to the
+    /// other. A list whose entries all show isn't dragged: a press dragged over a menu's entries picks the one it ends
+    /// on. An iPad's menu holds every entry in the tree, below the screen's edge too, which a tap scrolls in, and the
+    /// narrowest list there can be a screen's (the Streams screen's, kept under the player), where a drag lands on what
+    /// covers it.
     @discardableResult
     func menuEntry(_ label: String, _ what: String) -> XCUIElement {
         #if os(macOS)
         let entry = app.menuItems.matching(NSPredicate(format: "title == %@ OR label == %@ OR title BEGINSWITH %@", label, label, "\(label)\n")).firstMatch
+        if !entry.exists(within: 5) { fail("\(what): no menu entry '\(label)'") }
+        return entry
         #else
         let entry = app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", label, "\(label),")).firstMatch
-        #endif
-        var found = entry.exists(within: 5)
-        #if os(iOS)
-        // The menu's list: on an iPhone the narrowest list on the screen (the screens' own span it). An iPad's menu holds
-        // every entry in the tree, below the screen's edge too, and the narrowest list there can be a screen's (the
-        // Streams screen's, kept under the player): a swipe on it lands on what covers it.
-        if !found, !isPad, let menu = app.collectionViews.allElementsBoundByIndex
-            .filter({ $0.exists && $0.frame.width < app.frame.width }).min(by: { $0.frame.width < $1.frame.width }) {
-            for _ in 0..<3 where !found {
-                menu.swipeUp(velocity: .slow)
-                found = entry.exists(within: 1)
+        let found = entry.exists(within: 5)
+        // The menu's list: on an iPhone the narrowest list on the screen (the screens' own span it).
+        guard !isPad, let menu = app.collectionViews.allElementsBoundByIndex
+            .filter({ $0.exists && $0.frame.width < app.frame.width }).min(by: { $0.frame.width < $1.frame.width }) else {
+            if !found { fail("\(what): no menu entry '\(label)'") }
+            return entry
+        }
+        // What shows of the list is the menu's platter: in landscape the list runs on below it (a fifth of it on an
+        // iPhone 17), where a touch lands beside the menu and closes it. The platter is the tallest plain element at the
+        // list's top and leading edge, as wide and shorter (over half as tall: not the menu's header).
+        let list = menu.frame
+        var platter = list
+        if let tree = try? app.snapshot() {
+            var nodes = [tree]
+            var tallest = list.height / 2
+            while let node = nodes.popLast() {
+                nodes += node.children
+                let frame = node.frame
+                let edge = abs(frame.minX - list.minX) < 0.5 && abs(frame.minY - list.minY) < 0.5 && abs(frame.width - list.width) < 0.5
+                if node.elementType == .other, edge, frame.height < list.height, frame.height > tallest {
+                    tallest = frame.height
+                    platter = frame
+                }
             }
         }
-        #endif
-        if !found { fail("\(what): no menu entry '\(label)'") }
+        // The entries' frames, read from one snapshot of the list.
+        let rows = { () -> [CGRect] in
+            var rows: [CGRect] = []
+            var nodes = (try? menu.snapshot()).map { [$0] } ?? []
+            while let node = nodes.popLast() {
+                nodes += node.children
+                if node.elementType == .button { rows.append(node.frame) }
+            }
+            return rows
+        }
+        let shown = rows()
+        if !shown.isEmpty, shown.allSatisfy({ $0.minY >= platter.minY - 0.5 && $0.maxY <= platter.maxY + 0.5 }) {
+            if !found { fail("\(what): no menu entry '\(label)' among the menu's \(shown.count), which all show") }
+            return entry
+        }
+        let view = platter.insetBy(dx: 0, dy: 8)
+        // Moves the list's entries up by `distance` points (down for a negative one) across the view's middle, then waits
+        // up to 2 s for them to hold still.
+        func drag(_ distance: CGFloat) {
+            let distance = max(-view.height * 0.8, min(view.height * 0.8, distance))
+            let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: view.midX, dy: view.midY + distance / 2))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -distance)), withVelocity: .slow, thenHoldForDuration: 0.3)
+            var last = rows()
+            _ = waitUntil(2) {
+                let now = rows()
+                defer { last = now }
+                return now == last
+            }
+        }
+        var downTheList = true
+        for _ in 0..<16 {
+            guard entry.exists else {
+                let before = rows()
+                drag(downTheList ? view.height / 2 : -view.height / 2)
+                if !entry.exists, rows() == before {
+                    // The list's end: up the list from here; both ends met, the menu doesn't hold it.
+                    if !downTheList { break }
+                    downTheList = false
+                }
+                continue
+            }
+            // In view where it lies whole inside the platter, read once it holds still (the menu opening moves it).
+            var frame = entry.frame
+            _ = waitUntil(2) {
+                guard entry.exists else { return true }
+                defer { frame = entry.frame }
+                return entry.frame == frame
+            }
+            if frame.height > 0, frame.minY >= platter.minY - 0.5, frame.maxY <= platter.maxY + 0.5 { return entry }
+            drag(frame.midY - view.midY)
+        }
+        fail("\(what): no menu entry '\(label)' in view, the menu's list dragged from end to end")
         return entry
+        #endif
     }
 
     /// Picks the open menu's entry `entry` (a tap; a click on the Mac), tapping it again where the menu dropped the
@@ -2105,6 +2179,11 @@ extension XCUIElementSnapshot {
     var focusInside: Bool {
         children.contains { $0.hasFocus || $0.focusInside }
     }
+
+    /// An element inside this one carries the identifier `id`.
+    func holds(_ id: String) -> Bool {
+        children.contains { $0.identifier == id || $0.holds(id) }
+    }
 }
 #endif
 
@@ -2123,10 +2202,5 @@ struct HarnessError: Error, CustomStringConvertible {
 
     init(_ description: String) {
         self.description = description
-    }
-
-    /// An element inside this one carries the identifier `id`.
-    func holds(_ id: String) -> Bool {
-        children.contains { $0.identifier == id || $0.holds(id) }
     }
 }

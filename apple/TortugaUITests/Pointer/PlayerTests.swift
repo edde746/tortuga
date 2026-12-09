@@ -630,18 +630,6 @@ final class PlayerTests: TortugaUITestCase {
             let images = badged.images.allElementsBoundByIndex.map { "\($0.identifier)|\($0.label)" }
             fail("the subtitle menu's Spanish ('\(fullText(of: badged))') has images \(images): no second subtitle's badge")
         }
-        // A landscape iPhone's menu shows its first four entries: dragged up by about two, slowly and held so it
-        // doesn't fling on, Spanish and French show for the shot. An iPad's shows them all; the narrowest list there is
-        // the Streams screen's under the player, where the drag lands on the picture and closes the menu.
-        if !isPad, let list = app.collectionViews.allElementsBoundByIndex
-            .filter({ $0.exists && $0.frame.width < app.frame.width }).min(by: { $0.frame.width < $1.frame.width }) {
-            list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)).press(
-                forDuration: 0.05,
-                thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)),
-                withVelocity: .slow,
-                thenHoldForDuration: 0.3
-            )
-        }
         screenShot("landscape: subtitle menu with the second subtitle")
         let second = menuEntry("Second subtitle", "the subtitle menu offers Second subtitle again")
         if !waitUntil(3, { fullText(of: second).contains("Spanish") }) {
