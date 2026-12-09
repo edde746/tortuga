@@ -81,8 +81,12 @@ class DetailStoreUserRatingTest {
         return f
     }
 
-    /** Detail for the movie, settled. */
-    private fun TestScope.detail(f: TrackerFixture, network: MutableStateFlow<NetworkState> = MutableStateFlow(NetworkState.ONLINE)): DetailStore {
+    /** Detail for the movie, the title loaded once [until] has run: by default every tracker has answered too. */
+    private fun TestScope.detail(
+        f: TrackerFixture,
+        network: MutableStateFlow<NetworkState> = MutableStateFlow(NetworkState.ONLINE),
+        until: TrackerFixture.() -> Unit = { drain() },
+    ): DetailStore {
         val http = FakeHttp(this) { request ->
             if (request.url.encodedPath == "/meta/movie/$ID.json") json(META_JSON) else respond("", HttpStatusCode.NotFound)
         }
@@ -106,12 +110,37 @@ class DetailStoreUserRatingTest {
             covered = flowOf(false),
             coordinator = f.coordinator,
         )
-        f.drain()
+        f.until()
         assertEquals("The Shawshank Redemption", (store.state.value.body as? DetailBody.Page)?.header?.title)
         return store
     }
 
     private fun DetailUserRating.lines() = trackers.map { "${it.name} ${it.status}" }
+
+    /**
+     * With a tracker connected the ratings row's line and ⋯ are there as soon as the title is, before the tracker has
+     * answered, so the scores and the rating that come later don't move Play; without one neither is.
+     */
+    @Test
+    fun aConnectedTrackersPlacesAreKeptBeforeItAnswers() = runTest {
+        val f = trackers(TRAKT)
+        f.tracker(TRAKT).latency = 5.seconds
+        val asking = detail(f) { advance(1.seconds) }.state
+        assertNull(asking.value.userRating, "Trakt hasn't answered yet")
+        assertTrue(asking.value.ratingsLine, "the ratings line is kept while Trakt is asked")
+        assertTrue(asking.value.trackerActionsPending, "⋯ is kept while Trakt is asked")
+        assertTrue(asking.value.fitActions(9).menu, "⋯ takes its place however much room the row has")
+
+        f.drain()
+        assertNotNull(asking.value.userRating)
+        assertTrue(asking.value.ratingsLine)
+        assertFalse(asking.value.trackerActionsPending, "Trakt has answered")
+
+        val none = detail(trackers()).state.value
+        assertFalse(none.ratingsLine, "no tracker connected")
+        assertFalse(none.trackerActionsPending, "no tracker connected")
+        assertFalse(none.fitActions(9).menu)
+    }
 
     @Test
     fun withoutATrackerThatRatesTheTitleThereIsNothingToRate() = runTest {

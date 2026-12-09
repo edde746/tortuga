@@ -37,12 +37,13 @@ struct DetailActionRow: View {
     var body: some View {
         Group {
             #if os(tvOS)
-            row(DetailActionFit(shown: state.tvActions, more: []))
+            row(DetailActionFit(shown: state.tvActions, more: [], menu: false))
             #else
             // The widest row first: every action, then a round button fewer each time, ⋯ in the last one's place. With
-            // Rate or Block on this profile, always behind ⋯, the widest is every other action beside ⋯.
+            // Rate or Block on this profile, always behind ⋯, the widest is every other action beside ⋯; while the
+            // trackers' actions are still to come (`trackerActionsPending`), every action beside ⋯'s kept place.
             ViewThatFits(in: .horizontal) {
-                ForEach(Array((1...max(state.actions.count, 1)).reversed()), id: \.self) { slots in
+                ForEach(Array((1...max(state.actions.count + (state.trackerActionsPending ? 1 : 0), 1)).reversed()), id: \.self) { slots in
                     row(state.fitActions(slots: Int32(slots)))
                 }
             }
@@ -79,7 +80,7 @@ struct DetailActionRow: View {
                     .anchorPreference(key: DetailActionAnchors.self, value: .bounds) { [action: $0] }
                     #endif
             }
-            if !fit.more.isEmpty {
+            if fit.menu {
                 DetailOverflowButton(actions: fit.more, state: state, intents: intents) { rating = true }
                     .equatable()
                     .detailCircleSlot()
@@ -367,6 +368,8 @@ private struct DetailOverflowButton: View {
         }
         .menuStyle(.button)
         .menuIndicator(.hidden)
+        // Its place kept while the trackers' actions are still to come (`DetailActionFit.menu`): nothing to open yet.
+        .disabled(actions.isEmpty)
         .detailGlassCircle(menu: true)
         #if os(macOS)
         .tooltip(T.shared.detail.moreActions)

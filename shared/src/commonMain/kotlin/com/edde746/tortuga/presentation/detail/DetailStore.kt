@@ -148,7 +148,9 @@ import kotlin.time.Instant
  *   screen's own actions (marks, Choose a stream, the download's entries, the episode's first trailer).
  * - The ratings row ([DetailHeader.ratings]) holds the addon's IMDb rating as soon as the title is known, and grows as
  *   the profile's trackers answer with theirs ([trackerRatings]); a tracker's IMDb rating replaces the addon's
- *   ([TitleRatings.merge]).
+ *   ([TitleRatings.merge]). While a tracker is connected, a movie's or series' row keeps its line from the start
+ *   ([DetailUiState.ratingsLine]) and ⋯ its place until the trackers' actions are known
+ *   ([DetailUiState.trackerActionsPending]), so what they bring doesn't move Play.
  * - "More like this" ([DetailUiState.related], [relatedTitles]) is asked once per title as soon as it is known, again
  *   once the network is back when no source answered; its cards carry the profile's library marks ([titleMarks]), open
  *   their title ([openRelated]) and carry out their menu as a catalog's cards do ([relatedMenuAction], [actions]). On a
@@ -392,6 +394,9 @@ class DetailStore internal constructor(
     private var watchlistFor: String? = null
     private var watchlistJob: Job? = null
 
+    /** The profile has a tracker connected ([coordinator]): its scores and actions keep their places on the page. */
+    private var trackersConnected = coordinator?.connected?.value == true
+
     /** "More like this" for [relatedFor] (the id of the title it was asked for), its titles as cards; null until asked. */
     private var related: RelatedTitles.Result? = null
     private var relatedCards: List<MetaCard> = emptyList()
@@ -595,6 +600,14 @@ class DetailStore internal constructor(
                     cancelPick()
                 }
                 if (!it && stale) publish()
+            }
+        }
+        coordinator?.let { trackers ->
+            scope.launch {
+                trackers.connected.collect {
+                    trackersConnected = it
+                    publish()
+                }
             }
         }
         downloads?.let(::followDownloads)
@@ -1574,7 +1587,18 @@ class DetailStore internal constructor(
             },
             related = relatedRow(previous?.related),
             kidsBlockAction = if (kids?.active?.value == true) T.kids.block else null,
+            ratingsLine = keepsTrackerPlaces(meta.type),
+            trackerActionsPending = keepsTrackerPlaces(meta.type) && !trackerActionsKnown(),
         ).also { built = it }
+    }
+
+    /** A [type] the trackers score, rate and list, while one is connected: the page keeps their places from the start. */
+    private fun keepsTrackerPlaces(type: String) = trackersConnected && (type == MOVIE || type == SERIES)
+
+    /** Every tracker has said whether it rates the title and lists it: [userScores] and [watchlistLines] are in. */
+    private fun trackerActionsKnown(): Boolean {
+        val scores = userScores ?: return false
+        return (scores.isEmpty() || scores.any { it.state != UserScoreState.READING }) && watchlistLines != null
     }
 
     /** Why this kids profile doesn't show the title; null while it isn't blocked. */
@@ -1609,6 +1633,7 @@ class DetailStore internal constructor(
         episodes = emptyList(),
         chooseStreamText = null,
         loadingNote = loadingNote,
+        ratingsLine = (body as? DetailBody.Page)?.header?.type?.let(::keepsTrackerPlaces) == true,
     )
 
     /** [meta]'s videos by season, grouped once per title. */
@@ -1882,6 +1907,7 @@ class DetailStore internal constructor(
         private const val TAG = "detail"
         private const val TRAILER_PREFIX = "trailer:"
         private const val SERIES = "series"
+        private const val MOVIE = "movie"
 
         /** How long an anime list entry's titles are looked for before the page says what it waits for. */
         internal val ENTRY_NOTE_AFTER: Duration = 3.seconds

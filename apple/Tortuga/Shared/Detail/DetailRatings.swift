@@ -6,11 +6,14 @@ import TortugaKit
 #if !os(tvOS)
 /// The ratings row under the metadata line (`DetailHeader.ratings`, as the trackers answer): one item per score in the
 /// store's order, then the user's own score (`DetailUserRatingScore`, read-only) once a tracker has one, plain on the
-/// page, wrapping onto more lines when narrow, centred on phones. Absent while nobody has a score. The items are 1.2
-/// times the scores' text size apart (16 pt on phones), the lines 0.6 times (8 pt).
+/// page, wrapping onto more lines when narrow, centred on phones. Absent while nobody has a score, unless the line is
+/// `reserved` (`DetailUiState.ratingsLine`: the trackers' scores are still to come), when it is an empty line of an
+/// item's height, so the scores don't push the actions down. The items are 1.2 times the scores' text size apart (16 pt
+/// on phones), the lines 0.6 times (8 pt).
 struct DetailRatingsRow: View {
     let ratings: [DetailRating]
     let userRating: DetailUserRating?
+    let reserved: Bool
     let centred: Bool
     let onOpenLink: (String) -> Void
 
@@ -19,12 +22,19 @@ struct DetailRatingsRow: View {
 
     var body: some View {
         let own = userRating.flatMap { rating in rating.text.map { (text: $0, label: rating.label) } }
-        if !ratings.isEmpty || own != nil {
+        if !ratings.isEmpty || own != nil || reserved {
             FlowLayout(
                 spacing: (textSize * 1.2).rounded(),
                 lineSpacing: (textSize * 0.6).rounded(),
                 alignment: centred ? .center : .leading
             ) {
+                // The line's height before its first score: an item's, its score's text line.
+                if ratings.isEmpty && own == nil {
+                    Text(verbatim: " ")
+                        .font(.system(size: textSize, weight: .semibold))
+                        .hidden()
+                        .accessibilityHidden(true)
+                }
                 ForEach(ratings, id: \.source.key) { rating in
                     DetailRatingItem(rating: rating, textSize: textSize, onOpenLink: onOpenLink)
                 }

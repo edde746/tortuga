@@ -27,6 +27,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
@@ -112,6 +113,10 @@ class TrackerCoordinator internal constructor(
     private val loaded = CompletableDeferred<Unit>()
     private val boundFlow = MutableStateFlow<List<BoundTracker>>(emptyList())
     private val bound: List<BoundTracker> get() = boundFlow.value
+    private val connectedFlow = MutableStateFlow(false)
+
+    /** Whether the profile has a tracker connected: false until its connections are read, then as they change. */
+    internal val connected: StateFlow<Boolean> = connectedFlow
     private val channels = mutableMapOf<TrackerService, ServiceChannel>()
     private var playback: Playback? = null
 
@@ -169,6 +174,7 @@ class TrackerCoordinator internal constructor(
         scope.launch {
             accounts.bound(profileId).collect {
                 boundFlow.value = it
+                connectedFlow.value = it.isNotEmpty()
                 loaded.complete(Unit)
             }
         }

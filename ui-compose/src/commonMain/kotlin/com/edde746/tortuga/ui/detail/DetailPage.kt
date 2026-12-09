@@ -503,14 +503,16 @@ private fun MetaLine(header: DetailHeader, centred: Boolean) {
  * headline, else from the leading edge. An item is one element for accessibility, read as its [DetailRating.label].
  * The IMDb item opens IMDb, shown as a link ([linkLook]), and Down from it goes to the primary action (else the library
  * toggle) wherever it lies in the row; the other items open nothing and take no focus. The user's own score, once
- * there is one, ends the row ([UserRatingItem]). (TV's title block draws the ratings itself: [TvDetailPage].) Harness
- * names: `detail.rating.<source key>`, `detail.userRating`.
+ * there is one, ends the row ([UserRatingItem]). While the trackers' scores are still to come
+ * ([DetailUiState.ratingsLine]) the row holds an empty line of an item's height, so they don't push the actions down.
+ * (TV's title block draws the ratings itself: [TvDetailPage].) Harness names: `detail.rating.<source key>`,
+ * `detail.userRating`.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RatingsRow(state: DetailUiState, ratings: List<DetailRating>, focus: FocusMemory, intents: DetailIntents, centred: Boolean) {
     val userRating = state.userRating?.takeIf { it.text != null }
-    if (ratings.isEmpty() && userRating == null) return
+    if (ratings.isEmpty() && userRating == null && !state.ratingsLine) return
     val metrics = ratingMetrics(tv = false)
     val below = if (state.primaryAction != null) FOCUS_PLAY else FOCUS_LIBRARY
     // As wide as the content, so each line is centred in it directly: a row as wide as its widest line, centred in
@@ -521,6 +523,8 @@ private fun RatingsRow(state: DetailUiState, ratings: List<DetailRating>, focus:
         verticalArrangement = Arrangement.spacedBy(metrics.lineGap),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
+        // The line's height before its first score: an item's, its text's line.
+        if (ratings.isEmpty() && userRating == null) Text("", style = metrics.text, maxLines = 1)
         for (rating in ratings) {
             val probe = Modifier.layoutProbe("detail.rating.${rating.source.key}")
             val linkId = rating.linkId
@@ -632,7 +636,7 @@ private fun ActionRow(state: DetailUiState, focus: FocusMemory, intents: DetailI
                         }
                     }
                 }
-                if (fit.more.isNotEmpty()) OverflowButton(fit.more, state, focus, intents)
+                if (fit.menu) OverflowButton(fit.more, state, focus, intents)
             }
         }.single().measure(Constraints())
         val room = (constraints.maxWidth - buttons.width - gap).coerceAtLeast(0)
@@ -662,7 +666,8 @@ private enum class OverflowMenu { NONE, ACTIONS, DOWNLOAD, TRAILERS, RATING }
  * `detail.overflow.rate`, "Rate this title" or "Your rating: 8", opening the rating picker, [UserRatingSheet]), and
  * Block on this profile last where the title has it ([DetailAction.KIDS_BLOCK], `detail.overflow.kidsBlock`). The
  * download's entry presses it, or, where its button opens a menu, opens that menu ([DownloadMenu]) from ⋯ in this
- * one's place; several trailers' entry opens theirs ([TrailerMenu]) the same way.
+ * one's place; several trailers' entry opens theirs ([TrailerMenu]) the same way. With no [actions] yet (the trackers'
+ * still to come, [DetailActionFit.menu]) it keeps its place disabled.
  */
 @Composable
 private fun OverflowButton(actions: List<DetailAction>, state: DetailUiState, focus: FocusMemory, intents: DetailIntents) {
@@ -675,6 +680,7 @@ private fun OverflowButton(actions: List<DetailAction>, state: DetailUiState, fo
             { menu = OverflowMenu.ACTIONS },
             Modifier.rememberFocus(focus, "overflow").layoutProbe("detail.overflow"),
             style = IconButtonStyle.OVER_PICTURE,
+            enabled = actions.isNotEmpty(),
         )
         ItemMenu(
             expanded = menu == OverflowMenu.ACTIONS,

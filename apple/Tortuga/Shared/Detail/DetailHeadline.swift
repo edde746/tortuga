@@ -57,6 +57,7 @@ struct DetailHeadline: View {
                     DetailRatingsRow(
                         ratings: header.ratings,
                         userRating: state.userRating,
+                        reserved: state.ratingsLine,
                         centred: centred,
                         onOpenLink: intents.openLink
                     )

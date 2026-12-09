@@ -82,6 +82,12 @@ import com.edde746.tortuga.trackers.ratings.RatingSource
  *   none of them rates the title (no tracker connected, or none that takes it).
  * @param watchlist the title on the profile's tracker lists ([DetailWatchlist]); null until the trackers that take it
  *   are known, when none does (no tracker connected, or none that takes the title), and on a kids profile.
+ * @param ratingsLine the ratings row keeps its line from the first frame, scores or not: a movie or series while the
+ *   profile has a tracker connected, whose scores and the user's own join the line as they come instead of adding it
+ *   above the actions.
+ * @param trackerActionsPending the connected trackers' Watchlist and rating actions are still being looked up: where
+ *   they would go behind ⋯, ⋯ keeps its place in the action row meanwhile ([fitActions]), so nothing moves when they
+ *   come.
  * @param related the "More like this" row ([DetailRelated]); null when no source has answered for the title: none
  *   applies (no addon `similar` catalog of its type, no IMDb id for Trakt) or every one failed.
  * @param kidsBlockAction "Block on this profile" ([DetailStore.blockOnProfile]) on a title a kids profile allows, the
@@ -118,6 +124,8 @@ data class DetailUiState(
     val watchlist: DetailWatchlist? = null,
     val related: DetailRelated? = null,
     val kidsBlockAction: String? = null,
+    val ratingsLine: Boolean = false,
+    val trackerActionsPending: Boolean = false,
     val loadingNote: String? = null,
 ) {
     /** The page has an episodes' column: the title's [seasons] or [episodes], or a series' still to come (a preview). */
@@ -155,9 +163,10 @@ data class DetailUiState(
     val listedStart: Int
         get() = episodeRanges.getOrNull(listedRange)?.start ?: 0
 
-    /** The page shows its metadata block: the title's metadata line, its ratings or the user's own score. */
+    /** The page shows its metadata block: the title's metadata line, its ratings, the user's own score or their line. */
     val showsMetaLine: Boolean
-        get() = (body as? DetailBody.Page)?.header?.let { it.infoLine != null || it.ratings.isNotEmpty() } == true || userRating?.text != null
+        get() = (body as? DetailBody.Page)?.header?.let { it.infoLine != null || it.ratings.isNotEmpty() } == true || userRating?.text != null ||
+            ratingsLine
 
     /** The TV page's Cast & crew row: the title has loaded with a cast or a crew (a preview shows none). */
     val listsCast: Boolean

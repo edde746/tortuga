@@ -13,9 +13,10 @@ enum class DetailAction { CHOOSE_STREAM, LIBRARY, WATCHED, DOWNLOAD, TRAILER, SH
 
 /**
  * What Detail's action row shows beside Play ([DetailUiState.fitActions]): [shown] as round buttons, then, when not every
- * action has room, a round ⋯ button opening [more]; both in the row's order.
+ * action has room, a round ⋯ button opening [more]; both in the row's order. [menu]: the row has ⋯, which with [more]
+ * empty (the trackers' actions still to come, [DetailUiState.trackerActionsPending]) keeps its place disabled.
  */
-data class DetailActionFit(val shown: List<DetailAction>, val more: List<DetailAction>)
+data class DetailActionFit(val shown: List<DetailAction>, val more: List<DetailAction>, val menu: Boolean = more.isNotEmpty())
 
 /**
  * The action row's round buttons this title has, in the row's order: Choose a stream, the download, the trailer, Share,
@@ -68,15 +69,16 @@ private val TV_ORDER = listOf(
  * have room; else the ⋯ button takes the last slot, the most important actions ([IMPORTANCE]) the others, and the rest
  * go behind ⋯. The watchlists ([DetailAction.WATCHLIST]), the rating ([DetailAction.RATE]) and Block on this profile
  * ([DetailAction.KIDS_BLOCK]) have no button of their own here: they are always behind ⋯, which then takes a slot
- * however much room the others have. With room for none ([slots] below 1) the row is Play and ⋯ alone. Every UI
+ * however much room the others have, as it does while the trackers' are still to come
+ * ([DetailUiState.trackerActionsPending]). With room for none ([slots] below 1) the row is Play and ⋯ alone. Every UI
  * measures its own [slots] and collapses the same actions.
  */
 fun DetailUiState.fitActions(slots: Int): DetailActionFit {
     val all = actions
     val buttons = all - MENU_ONLY
-    if (buttons.size == all.size && all.size <= slots) return DetailActionFit(all, emptyList())
+    if (buttons.size == all.size && !trackerActionsPending && all.size <= slots) return DetailActionFit(all, emptyList())
     val kept = IMPORTANCE.filter { it in buttons }.take((slots - 1).coerceAtLeast(0))
-    return DetailActionFit(all.filter { it in kept }, all.filterNot { it in kept })
+    return DetailActionFit(all.filter { it in kept }, all.filterNot { it in kept }, menu = true)
 }
 
 /** The actions [fitActions] always puts behind ⋯. */

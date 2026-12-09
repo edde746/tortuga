@@ -1,6 +1,11 @@
 package com.edde746.tortuga.ui.detail
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.hasClickAction
+import com.edde746.tortuga.presentation.detail.DetailUserRating
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
@@ -151,6 +156,36 @@ class DetailRatingsRowTest {
         detail(FormFactor.TV, 960, 540) {}
         waitForIdle()
         for (rating in ratings) onNode(hasContentDescription(rating.label)).assert(hasNoClickAction())
+    }
+
+    /**
+     * On a phone, with a tracker connected, the ratings row's line and ⋯ are there before the tracker answers
+     * ([DetailUiState.ratingsLine], [DetailUiState.trackerActionsPending]): Play stays where it was when its scores and
+     * the user's rating come in.
+     */
+    @Test
+    fun playStaysPutWhenATrackersScoresComeIn() = runComposeUiTest {
+        val header = (state.body as DetailBody.Loaded).header.copy(ratings = emptyList())
+        val asking = state.copy(body = DetailBody.Loaded(header), ratingsLine = true, trackerActionsPending = true)
+        val answered = state.copy(
+            body = DetailBody.Loaded(header.copy(ratings = ratings.take(2))),
+            ratingsLine = true,
+            userRating = DetailUserRating(text = "8", label = "Your rating: 8", score = 8, trackers = emptyList()),
+        )
+        var shown by mutableStateOf(asking)
+        setContent {
+            TortugaTheme {
+                Box(Modifier.size(411.dp, 1400.dp).background(TortugaColors.Background)) {
+                    AdaptiveLayout(FormFactor.HANDHELD, Modifier.arrowKeyFocus()) {
+                        DetailScreen(shown, testDetailIntents(), onBack = null)
+                    }
+                }
+            }
+        }
+        val before = bounds(hasText("Play") and hasClickAction())
+        shown = answered
+        waitForIdle()
+        assertEquals(before, bounds(hasText("Play") and hasClickAction()), "Play moved when the scores came in")
     }
 
     private fun ComposeUiTest.bounds(matcher: SemanticsMatcher): DpRect = onNode(matcher).getUnclippedBoundsInRoot()
