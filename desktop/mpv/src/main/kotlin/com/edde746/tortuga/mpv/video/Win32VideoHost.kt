@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.ComposeWindow
 import com.edde746.tortuga.mpv.core.MpvCore
+import com.edde746.tortuga.mpv.os.Dxgi
 import com.edde746.tortuga.mpv.os.Win32
 import com.edde746.tortuga.playback.HardwareDecoder
 import java.awt.Component
@@ -88,11 +89,13 @@ internal class Win32VideoHost : VideoHost {
     override fun options(): Map<String, String> {
         val child = hwnd
         check(child != 0L) { "could not create the video host window (CreateWindowExW)" }
-        return options(child)
+        val qualcomm = Dxgi.rendersOnQualcomm
+        if (qualcomm) log.log(System.Logger.Level.INFO, "Qualcomm GPU: tone mapping on static HDR10 metadata (hdr-compute-peak=no, vf=format:hdr10plus=no)")
+        return options(child, qualcomm)
     }
 
-    /** The options for mpv rendering into the window [child]. */
-    internal fun options(child: Long): Map<String, String> = linkedMapOf(
+    /** The options for mpv rendering into the window [child], on a Qualcomm Adreno when [qualcomm] ([Dxgi.rendersOnQualcomm]). */
+    internal fun options(child: Long, qualcomm: Boolean = false): Map<String, String> = linkedMapOf(
         "wid" to child.toString(),
         "vo" to "gpu-next",
         "gpu-api" to "d3d11",
@@ -105,8 +108,14 @@ internal class Win32VideoHost : VideoHost {
         // display maps PQ itself. A user's `--mpv-opt target-contrast=…` still wins.
         "target-contrast" to "inf",
         "tone-mapping" to "auto",
-        "hdr-compute-peak" to "auto",
-    )
+        // libplacebo regenerates its tone-mapping LUT whenever the frame's HDR metadata moves, which peak detection and
+        // HDR10+ per-scene metadata do every frame. Qualcomm's D3D11 driver has no host-visible upload path, so each
+        // regeneration costs tens of milliseconds (4K HDR to SDR drops to single-digit fps and flickers): there both
+        // sources are silenced and tone mapping uses the static HDR10 mastering metadata.
+        "hdr-compute-peak" to if (qualcomm) "no" else "auto",
+    ).apply {
+        if (qualcomm) put("vf", "format:hdr10plus=no")
+    }
 
     override fun bind(core: MpvCore, onVideoReady: (error: String?) -> Unit) = onVideoReady(null)
 

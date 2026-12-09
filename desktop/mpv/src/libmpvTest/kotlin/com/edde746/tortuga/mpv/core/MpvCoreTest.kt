@@ -60,6 +60,15 @@ class MpvCoreTest {
         assertFailsWith<IllegalStateException> { core.requestLogMessages("chatty") }
     }
 
+    /**
+     * mpv takes the options the video output gets on a Qualcomm Adreno ([com.edde746.tortuga.mpv.video.Win32VideoHost]):
+     * one it refused would fail every playback there.
+     */
+    @Test
+    fun mpvTakesTheAdrenoToneMappingOptions() {
+        MpvCore.create(mapOf("vo" to "null", "ao" to "null", "hdr-compute-peak" to "no", "vf" to "format:hdr10plus=no")).terminateDestroy()
+    }
+
     private companion object {
         /** The scripts mpv 0.41 builds in (`player/lua/`), by the client names they run under. */
         val BUILTIN_SCRIPTS = listOf(

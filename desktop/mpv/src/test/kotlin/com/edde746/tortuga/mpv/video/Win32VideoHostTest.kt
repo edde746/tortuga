@@ -2,6 +2,7 @@ package com.edde746.tortuga.mpv.video
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class Win32VideoHostTest {
     /**
@@ -12,5 +13,20 @@ class Win32VideoHostTest {
     @Test
     fun videoBlackStaysAbsoluteBlack() {
         assertEquals("inf", Win32VideoHost().options(child = 42)["target-contrast"])
+    }
+
+    /**
+     * On an Adreno each tone-mapping LUT rebuild costs tens of milliseconds, so both per-frame inputs that rebuild it
+     * are silenced there (peak detection, HDR10+ metadata); every other GPU keeps them.
+     */
+    @Test
+    fun onlyAQualcommGpuTonemapsOnStaticMetadata() {
+        val other = Win32VideoHost().options(child = 42)
+        assertEquals("auto", other["hdr-compute-peak"])
+        assertNull(other["vf"])
+        val qualcomm = Win32VideoHost().options(child = 42, qualcomm = true)
+        assertEquals("no", qualcomm["hdr-compute-peak"])
+        assertEquals("format:hdr10plus=no", qualcomm["vf"])
+        assertEquals("auto", qualcomm["tone-mapping"])
     }
 }
