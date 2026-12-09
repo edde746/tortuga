@@ -25,6 +25,10 @@ val COMMON_MPV_OPTIONS: Map<String, String> = linkedMapOf(
     "volume-max" to VOLUME_MAX.toString(),
     // The app keeps the display awake by the player's rule (PlatformPlayback.keepDisplayAwake), not mpv's.
     "stop-screensaver" to "no",
+    // Text subtitles (SRT and the like) take a left-to-right base direction, as VSFilter and ExoPlayer draw them:
+    // right-to-left subtitles are written for that, their punctuation at the line's logical start (Hebrew, Arabic).
+    // Only a startup option: mpv doesn't restyle a loaded track when it changes.
+    "sub-vsfilter-bidi-compat" to "yes",
     "ytdl" to "no",
     "load-stats-overlay" to "no",
     "load-console" to "no",
