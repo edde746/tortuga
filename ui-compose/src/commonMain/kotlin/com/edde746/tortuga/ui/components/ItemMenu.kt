@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -88,6 +89,7 @@ import com.edde746.tortuga.presentation.menu.FilterChip
 import com.edde746.tortuga.ui.adaptive.LocalWindowLayout
 import com.edde746.tortuga.ui.adaptive.LocalWindowSize
 import com.edde746.tortuga.ui.focus.arrowKeyFocus
+import com.edde746.tortuga.ui.focus.desktopApp
 import com.edde746.tortuga.ui.focus.focusReach
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.probe.layoutProbe
@@ -305,7 +307,18 @@ fun SectionedItemMenu(
         entry.onClick()
     }
     if (LocalWindowLayout.current.formFactor == FormFactor.TV) {
-        TortugaSheet(onDismiss = onDismiss, title = title, visible = expanded, probe = "$probe.sheet", bottom = media, contentTitle = contentTitle) {
+        // A pick closes the panel first and acts once the panel has given focus back to its opener, so an overlay the
+        // entry opens (Watchlists' picker) opens from that opener, not from the panel's entry that is leaving, and gives
+        // focus back there.
+        val picked = remember { PendingPick() }
+        TortugaSheet(
+            onDismiss = onDismiss,
+            title = title,
+            visible = expanded && !picked.closing,
+            probe = "$probe.sheet",
+            bottom = media,
+            contentTitle = contentTitle,
+        ) {
             // A long menu (a series' download choices) scrolls; focus brings the entry it moves to into view.
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 var index = 0
@@ -314,7 +327,7 @@ fun SectionedItemMenu(
                     for (entry in section.entries) {
                         SheetOption(
                             label = entry.label,
-                            onClick = { pick(entry) },
+                            onClick = { picked.close { pick(entry) } },
                             modifier = Modifier.layoutProbe("$probe.${entry.probe ?: index}"),
                             selected = entry.selected,
                             choice = false,
@@ -327,6 +340,8 @@ fun SectionedItemMenu(
                 }
             }
         }
+        // After the sheet's own closing effect, which gives focus back to its opener.
+        if (picked.closing) SideEffect { picked.run() }
         return
     }
     TortugaDropdownMenu(expanded = expanded, onDismiss = onDismiss) {
@@ -369,18 +384,23 @@ private fun MenuSectionTitle(text: String) {
 /**
  * A dropdown menu in the app's look: a [TortugaColors.SurfaceHighest] card with rounded corners and Material's menu
  * shadow, a step above the rows and sheets it opens over, no tonal tint. It opens at its anchor, the layout it is placed
- * in ([MenuAtAnchor]), inside the window's safe area ([InSafeArea]: clear of the status and navigation bars, a display
+ * in ([menuAtAnchor]), inside the window's safe area ([InSafeArea]: clear of the status and navigation bars, a display
  * cutout and the keyboard) and [MenuMargin] clear of that area's top and bottom; a longer menu scrolls inside that
- * height, and the arrow keys walk its entries.
+ * height, and the arrow keys walk its entries. Closed on the desktop, it leaves at once: Material's menu stays for its
+ * scale spring to settle, invisible within a frame but still taking the pointer, so the element under the pointer would
+ * show its hover, and take a click, only once that had settled. Elsewhere (touch: no hover) it keeps Material's exit.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun TortugaDropdownMenu(expanded: Boolean, onDismiss: () -> Unit, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    if (desktopApp && !expanded) return
     val window = LocalWindowSize.current
+    val margin = with(LocalDensity.current) { MenuMargin.roundToPx() }
+    val position = remember(margin) { menuAtAnchor(margin) }
     DropdownMenuPopup(
         expanded = expanded,
         onDismissRequest = onDismiss,
-        popupPositionProvider = rememberInSafeArea(MenuDefaults.rememberDropdownMenuPopupPositionProvider(MenuAtAnchor)),
+        popupPositionProvider = rememberInSafeArea(MenuDefaults.rememberDropdownMenuPopupPositionProvider(position)),
     ) {
         Surface(shape = MaterialTheme.shapes.medium, color = TortugaColors.SurfaceHighest, shadowElevation = MenuDefaults.ShadowElevation) {
             Column(
@@ -397,6 +417,30 @@ fun TortugaDropdownMenu(expanded: Boolean, onDismiss: () -> Unit, modifier: Modi
     }
 }
 
+/**
+ * A TV menu's pick waiting for the menu to go: [close] hides the menu ([closing]) and keeps the pick, which [run] calls
+ * once the panel has given focus back. A second pick while the first waits is dropped, as a press on an entry already
+ * leaving.
+ */
+private class PendingPick {
+    var closing by mutableStateOf(false)
+        private set
+    private var action: (() -> Unit)? = null
+
+    fun close(pick: () -> Unit) {
+        if (action != null) return
+        action = pick
+        closing = true
+    }
+
+    fun run() {
+        val pending = action ?: return
+        action = null
+        pending()
+        closing = false
+    }
+}
+
 /** At most [window]'s height less [MenuMargin] above and below, read as it lays out (the window resizes under it). */
 private fun Modifier.maxHeightOf(window: State<DpSize>): Modifier = layout { measurable, constraints ->
     val max = (window.value.height - MenuMargin * 2).roundToPx().coerceAtLeast(0)
@@ -408,23 +452,31 @@ private fun Modifier.maxHeightOf(window: State<DpSize>): Modifier = layout { mea
 
 /**
  * Where a [TortugaDropdownMenu] opens: the candidates Material tries in turn, the first that fits inside the safe area's
- * margins (the last one moved inside them when none does). The window here is the safe area ([InSafeArea]).
+ * margins ([margin] px from its top and bottom; the last candidate moved inside them when none does). The window here is
+ * the safe area ([InSafeArea]).
  *
  * From a row, an anchor wider than the menu (a setting, a stream, an ordered row, an episode), the menu opens over the
  * row's end, where its value, ⋮ or button is: its end at the row's end, its top at the row's top, else (a sheet's last
  * rows have no room below them) its bottom at the row's bottom. It never opens off at the row's start or beside the
  * row, over the row before or after it, where it would read as that row's. From anything smaller (a chip, a button) it
  * is Material's dropdown: its start at the anchor's start, else its end at the anchor's end; below the anchor, else
- * above it, else centred on its top edge, else at the window's edge nearer to it.
+ * above it, else centred on its top edge, else at the window's edge nearer to it. A menu with room neither below nor
+ * above the small anchor (a long menu in a short window: a phone on its side) opens beside it, after it else before it,
+ * so it never covers the button that opened it.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-private val MenuAtAnchor = MenuAnchorPosition.Custom(
+private fun menuAtAnchor(margin: Int) = MenuAnchorPosition.Custom(
     xCandidates = {
         val ltr = layoutDirection == LayoutDirection.Ltr
         val start = if (ltr) anchorBounds.left else anchorBounds.right - menuSize.width
         val end = if (ltr) anchorBounds.right - menuSize.width else anchorBounds.left
+        val below = anchorBounds.bottom + menuSize.height <= windowSize.height - margin
+        val above = anchorBounds.top - menuSize.height >= margin
+        val after = if (ltr) anchorBounds.right else anchorBounds.left - menuSize.width
+        val before = if (ltr) anchorBounds.left - menuSize.width else anchorBounds.right
         when {
             anchorBounds.width > menuSize.width -> intListOf(end)
+            !below && !above -> intListOf(after, before, start, end)
             anchorBounds.center.x < windowSize.width / 2 -> intListOf(start, end, 0)
             else -> intListOf(start, end, windowSize.width - menuSize.width)
         }
@@ -637,8 +689,18 @@ fun ChoiceMenu(
     }
     val selectedIndex = choices.indexOfFirst { it.selected }.coerceAtLeast(0)
     if (LocalWindowLayout.current.formFactor == FormFactor.TV) {
+        // A pick that closes the panel acts once the panel has given focus back, as an item menu's does
+        // ([SectionedItemMenu]).
+        val picked = remember { PendingPick() }
         val initial = remember { FocusRequester() }
-        TortugaSheet(onDismiss = onDismiss, title = title, visible = expanded, initialFocus = initial, probe = "$probe.sheet", contentTitle = contentTitle) {
+        TortugaSheet(
+            onDismiss = onDismiss,
+            title = title,
+            visible = expanded && !picked.closing,
+            initialFocus = initial,
+            probe = "$probe.sheet",
+            contentTitle = contentTitle,
+        ) {
             LazyColumn(
                 Modifier.weight(1f, fill = false),
                 state = rememberLazyListState(initialFirstVisibleItemIndex = (selectedIndex - 2).coerceAtLeast(0)),
@@ -648,7 +710,7 @@ fun ChoiceMenu(
                 itemsIndexed(choices) { index, choice ->
                     SheetOption(
                         choice.label,
-                        onClick = { pick(index) },
+                        onClick = { if (closeOnPick) picked.close { pick(index) } else pick(index) },
                         selected = choice.selected,
                         detail = choice.detail,
                         contentLabel = choice.contentLabel,
@@ -660,6 +722,8 @@ fun ChoiceMenu(
                 }
             }
         }
+        // After the sheet's own closing effect, which gives focus back to its opener.
+        if (picked.closing) SideEffect { picked.run() }
         return
     }
     TortugaDropdownMenu(expanded = expanded, onDismiss = onDismiss) {

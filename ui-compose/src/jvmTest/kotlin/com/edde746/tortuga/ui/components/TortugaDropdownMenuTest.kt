@@ -16,6 +16,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -32,7 +33,8 @@ import kotlin.test.assertTrue
 
 /**
  * Where a [TortugaDropdownMenu] opens against the element it belongs to, in an 800 × 1000 px window (2 px per dp): below
- * the anchor where it fits there 48 dp clear of the window's edges, above it where it doesn't, and inside the window.
+ * the anchor where it fits there 48 dp clear of the window's edges, above it where it doesn't, beside a button with room
+ * neither below nor above it, and inside the window. Closed on the desktop, it is gone at once.
  */
 @OptIn(ExperimentalTestApi::class)
 class TortugaDropdownMenuTest {
@@ -83,6 +85,28 @@ class TortugaDropdownMenuTest {
             val menu = openAt(top)
             assertTrue(menu.top >= 0f && menu.bottom <= Window, "the menu from a row at $top runs off the window: $menu")
         }
+    }
+
+    /** A long menu from a button in the middle of a short window opens beside the button, never over it. */
+    @Test
+    fun aButtonsMenuWithNoRoomBelowOrAboveOpensBesideIt() = window {
+        wide = false
+        entries = 6
+        val menu = openAt(400f)
+        val anchor = bounds.getValue("anchor")
+        assertTrue(menu.right <= anchor.left + 1f || menu.left >= anchor.right - 1f, "the menu covers its button: $menu over $anchor")
+    }
+
+    /** Closed, the menu is gone by the next frames: no invisible menu left over the window, taking the pointer. */
+    @Test
+    fun aClosedMenuLeavesAtOnce() = window {
+        open = true
+        waitForIdle()
+        onNodeWithText("Entry 0").assertExists()
+        mainClock.autoAdvance = false
+        open = false
+        repeat(2) { mainClock.advanceTimeByFrame() }
+        onNodeWithText("Entry 0").assertDoesNotExist()
     }
 
     /** Opens the menu with its anchor's top [top] px down the window and returns the menu's bounds, then closes it. */
