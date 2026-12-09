@@ -623,6 +623,12 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
         ]
         #endif
         if !audioOutput.isEmpty { options.append(("ao", audioOutput)) }
+        #if !os(macOS)
+        // ao_audiounit sets the audio session's category with MixWithOthers unless the output is exclusive, and the
+        // system gives a session that mixes with other apps' audio no Now Playing and no remote media controls. The
+        // other iOS and tvOS outputs ignore the option.
+        options.append(("audio-exclusive", "yes"))
+        #endif
         options += [
             ("hwdec-codecs", "all"),
             ("hwdec-software-fallback", "yes"),
@@ -649,7 +655,8 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
     ///   track its renderer can't play (TrueHD or DTS-HD MA without objects) reopens the output, and mpv decodes it. On
     ///   tvOS the trailing comma keeps mpv's default outputs after it.
     ///
-    /// `audio-exclusive` stays off: on the Mac it would open every CoreAudio output, PCM included, in hog mode.
+    /// `audio-exclusive` is on for iOS and tvOS alone (`options`): on the Mac it would open every CoreAudio output, PCM
+    /// included, in hog mode.
     private static let audioOutput: String = {
         #if os(macOS)
         return "coreaudio,avfoundation"

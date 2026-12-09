@@ -1,9 +1,9 @@
+import AVFoundation
 import Foundation
 import Observation
 import OSLog
 import TortugaKit
 #if os(macOS)
-import AVFoundation
 import CoreMedia
 import SwiftUI
 #endif
@@ -26,6 +26,11 @@ final class EngineDebug: @unchecked Sendable {
     private var outputFormat = "none"
     /// mpv's `avsync` as last reported, to a tenth of a second (`avSyncChanged`).
     private var avSync = "none"
+    #if !os(macOS)
+    /// Whether the audio session mixes with other apps' audio as the audio output mpv last reported left it (`mixes`,
+    /// `solo`): a mixable session gets no Now Playing and no remote media controls.
+    private var audioSession = "none"
+    #endif
     #if os(iOS)
     /// The UI tests' view of where mpv holds the subtitles (`SubtitlePlacement`).
     let subtitlePlacement: SubtitlePlacement
@@ -90,11 +95,16 @@ final class EngineDebug: @unchecked Sendable {
         handOverEngine()
     }
 
-    /// mpv reported one of the audio output's properties: `current-ao`, `audio-spdif` or `audio-out-params/format`.
+    /// mpv reported one of the audio output's properties: `current-ao`, `audio-spdif` or `audio-out-params/format`. An
+    /// output sets the audio session's category as it opens, before mpv reports it.
     func audioChanged(_ name: String, _ value: String?) {
         let shown = value.flatMap { $0.isEmpty ? nil : $0 } ?? "none"
         switch name {
-        case "current-ao": audioOutput = shown
+        case "current-ao":
+            audioOutput = shown
+            #if !os(macOS)
+            audioSession = AVAudioSession.sharedInstance().categoryOptions.contains(.mixWithOthers) ? "mixes" : "solo"
+            #endif
         case "audio-spdif": spdif = shown
         default: outputFormat = shown
         }
@@ -108,7 +118,10 @@ final class EngineDebug: @unchecked Sendable {
     }
 
     private func handOverEngine() {
-        let summary = "\(engineFields) ao=\(audioOutput) spdif=\(spdif) format=\(outputFormat) avsync=\(avSync)"
+        var summary = "\(engineFields) ao=\(audioOutput) spdif=\(spdif) format=\(outputFormat) avsync=\(avSync)"
+        #if !os(macOS)
+        summary += " session=\(audioSession)"
+        #endif
         guard summary != engineSummary else { return }
         engineSummary = summary
         DispatchQueue.main.async { [engineReading] in
@@ -214,11 +227,12 @@ struct VideoTeardownProbe: View {
 /// Debug builds: the engine's loads, position, speed and audio output, for the UI tests' probe `player.engine`
 /// (`PlayerProbes`):
 /// `loads=<n> position=<s> cacheStart=<s|none> video=<id|no> speed=<x> ao=<name|none> spdif=<codecs|none>
-/// format=<format|none>`, the loads of this playback so far (a live rewind's reopen is one), mpv's position in the open
-/// file, where what it holds read around the position starts (`EngineState.cacheStartSeconds`), which the live tests
-/// tell a seek within what mpv holds from a reopen by, the video track mpv decodes (`no` while none, as in the
-/// background on iOS: `setVideoSuspended`), mpv's `speed`, and mpv's `current-ao`, `audio-spdif` and
-/// `audio-out-params/format` (`spdif-eac3` while passthrough is in effect), which the passthrough tests read.
+/// format=<format|none> avsync=<s|none>` and on iOS and tvOS `session=<mixes|solo|none>`, the loads of this playback so
+/// far (a live rewind's reopen is one), mpv's position in the open file, where what it holds read around the position
+/// starts (`EngineState.cacheStartSeconds`), which the live tests tell a seek within what mpv holds from a reopen by,
+/// the video track mpv decodes (`no` while none, as in the background on iOS: `setVideoSuspended`), mpv's `speed`,
+/// mpv's `current-ao`, `audio-spdif` and `audio-out-params/format` (`spdif-eac3` while passthrough is in effect), which
+/// the passthrough tests read, and whether the audio session mixes with other apps' audio once that output opened.
 @MainActor
 @Observable
 final class EngineReading {

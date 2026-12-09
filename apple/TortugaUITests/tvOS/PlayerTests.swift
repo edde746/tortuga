@@ -301,6 +301,15 @@ final class PlayerTests: TortugaUITestCase {
         requireNowPlaying("title=\(video.label);", "Now Playing shows the title")
         requireNowPlaying("rate=1.0", "Now Playing shows the video playing at normal speed")
         requireNowPlaying("duration=20", "Now Playing shows the 20 s duration")
+        // The system gives Now Playing and the remote's media controls only to an app whose audio session doesn't mix
+        // with other apps' audio, whichever of mpv's outputs set it as it opened (the H.264 file's AAC: audiounit).
+        var probe: [String: String] = [:]
+        if !waitUntil(10, { probe = audioProbe(); return (probe["ao"] ?? "none") != "none" }) {
+            fail("mpv reports no audio output for the H.264 file: the engine reads \(probe)")
+        }
+        if probe["session"] != "solo" {
+            fail("through mpv's \(probe["ao"] ?? "none") output the audio session reads '\(probe["session"] ?? "nothing")', not solo: it mixes with other apps' audio")
+        }
         shot("playing")
 
         requireGone("player.scrub", timeout: 15, "the controls hide while the video plays")
