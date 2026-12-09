@@ -3,9 +3,7 @@
 # pinned release); the .xcodeproj is not committed. This file is the only place the Apple build is described, and
 # tools/set_native_revision.sh keeps the MPVKit pin below equal to mpv-build.lock.json's apple commit by rewriting one
 # line (the Gradle build fails when they differ). A committed project.pbxproj would carry a second copy of that pin
-# for the script to miss. Apple's pin is ahead of Android's, which stays below mpv-build's pull request #14 until
-# the Android engine sets vo-mediacodec-osd-vsync-delay=1 on MediaTek boxes (subtitles show a refresh early there
-# otherwise); then one plain `tools/set_native_revision.sh <rev>` puts every platform on one revision again.
+# for the script to miss.
 name: Tortuga
 
 options:

@@ -36,14 +36,13 @@ commit it is pinned to:
   revision in `apple/project.yml`, which must equal the lock's apple commit (the `tortuga.mpv-artifacts` plugin fails
   the Gradle build when they differ).
 
-The platforms are pinned apart for now. Android must stay below mpv-build's pull request #14 (069cc95f5): from its
-patch 0142 on, subtitles show a refresh early on MediaTek Android TV boxes unless the embedder sets
-`vo-mediacodec-osd-vsync-delay=1` there, as mpv-build's README says. Apple, Linux and Windows are on one later
-revision. `tools/set_native_revision.sh --only <android|linux|windows|apple> <commit>` moves one platform, and
-`tools/set_native_revision.sh <commit|latest>` moves every pin site together; once the Android engine sets that
-option, that brings every platform back to one revision. Each artefact carries the licence texts
-of the components linked into it, which every app ships and About shows; a pin whose artefacts lack them fails the
-builds ([licenses/README.md](licenses/README.md#mpv-builds-texts)).
+Every platform is on one revision. From mpv-build's pull request #14 (069cc95f5, patch 0142) on, subtitles show a
+refresh early on MediaTek Android TV boxes, as on Amlogic ones, unless the embedder sets
+`vo-mediacodec-osd-vsync-delay=1` there, as mpv-build's README says; the Android engine does.
+`tools/set_native_revision.sh <commit|latest>` moves every pin site together, and
+`tools/set_native_revision.sh --only <android|linux|windows|apple> <commit>` moves one platform. Each artefact carries
+the licence texts of the components linked into it, which every app ships and About shows; a pin whose artefacts lack
+them fails the builds ([licenses/README.md](licenses/README.md#mpv-builds-texts)).
 
 ## Repository map
 

@@ -2,12 +2,13 @@
   "artifacts": {
     "android": {
       "aar": {
-        "asset": "mpv-android-8fa5f2dff4ee.aar",
-        "checksum": "3d2f7b2183246ef6839f66ba5b885f25d8499c6b48321dff89ddbcf23a036a29",
-        "key": "8fa5f2dff4ee"
+        "asset": "mpv-android-e8c353ea2cfa.aar",
+        "assetBase": "https://github.com/edde746/mpv-build/releases/download/binaries-80dd15672986",
+        "checksum": "8903a2b7831ca495cfb6cb37b3c8dad99cce9c2df640b91749c11ce223cbd7e0",
+        "key": "e8c353ea2cfa"
       },
       "assetBase": "https://github.com/edde746/mpv-build/releases/download/binaries-android",
-      "commit": "863bd50bffac8ef7a49b2584ed2adef5ac73a080"
+      "commit": "e5dac97857aa1ea4d4acbbd9d5ba28fc405ff52e"
     },
     "apple": {
       "commit": "e5dac97857aa1ea4d4acbbd9d5ba28fc405ff52e",

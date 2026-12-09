@@ -11,11 +11,9 @@
 #                                       must equal the lock's apple commit (the tortuga.mpv-artifacts plugin fails
 #                                       the build when they differ)
 #
-# The platforms are pinned apart for now. Android stays below mpv-build's pull request #14 (069cc95f5): from its
-# patch 0142 on, subtitles show a refresh early on MediaTek Android TV boxes unless the embedder sets
-# vo-mediacodec-osd-vsync-delay=1 there, as mpv-build's README says. Apple, Linux and Windows are on one later
-# revision. Once the Android engine sets that option, one plain `tools/set_native_revision.sh <rev>` brings every
-# platform back to one revision.
+# Every platform is on one revision. From mpv-build's pull request #14 (069cc95f5, patch 0142) on, subtitles show a
+# refresh early on MediaTek Android TV boxes, as on Amlogic ones, unless the embedder sets
+# vo-mediacodec-osd-vsync-delay=1 there (mpv-build's README); the Android engine does.
 #
 # mpv-build.lock.json schema (JSON has no comments):
 #   {
