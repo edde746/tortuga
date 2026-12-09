@@ -53,15 +53,23 @@ internal class MdblistTracker(private val api: MdblistApi) : RealtimeScrobble, E
     /** `null` for a TVDB-only item, which no write could reach. */
     override fun historyRowIdentity(context: TrackerContext): String? = mdblistIds(context.ids)?.let { context.ids.rowIdentity() }
 
-    override suspend fun markWatched(context: TrackerContext, watchedAt: Instant?) = writeHistory(listOf(HistoryItem(context, watchedAt)), watched = true)
+    override suspend fun markWatched(context: TrackerContext, watchedAt: Instant?) {
+        writeHistory(listOf(HistoryItem(context, watchedAt)), watched = true)
+    }
 
-    override suspend fun markUnwatched(context: TrackerContext) = writeHistory(listOf(HistoryItem(context)), watched = false)
+    override suspend fun markUnwatched(context: TrackerContext) {
+        writeHistory(listOf(HistoryItem(context)), watched = false)
+    }
 
-    /** `/sync/watched` and its `/remove` share one shape; the removal carries no dates. */
-    override suspend fun writeHistory(items: List<HistoryItem>, watched: Boolean) {
-        val body = historyBody(items, dated = watched) { context -> mdblistIds(context.ids) } ?: return
+    /**
+     * `/sync/watched` and its `/remove` share one shape; the removal carries no dates. MDBList answers with counts
+     * only, so no item comes back as unknown.
+     */
+    override suspend fun writeHistory(items: List<HistoryItem>, watched: Boolean): List<HistoryItem> {
+        val body = historyBody(items, dated = watched) { context -> mdblistIds(context.ids) } ?: return emptyList()
         api.post(if (watched) "/sync/watched" else "/sync/watched/remove", body)
         Log.d(TAG) { "mdblist: marked ${if (watched) "watched" else "unwatched"} ${items.joinToString { it.context.videoId }}" }
+        return emptyList()
     }
 
     override suspend fun scrobble(context: TrackerContext, state: ScrobbleState, progressPercent: Double) {

@@ -10,6 +10,7 @@ import com.edde746.tortuga.trackers.catalog.TrackerCatalogSource
 import com.edde746.tortuga.trackers.catalog.TrackerWatchlist
 import com.edde746.tortuga.trackers.catalog.WatchlistTarget
 import com.edde746.tortuga.trackers.client.TrackerHttp
+import com.edde746.tortuga.trackers.client.anyNotFound
 import com.edde746.tortuga.trackers.client.flexibleLong
 import com.edde746.tortuga.trackers.client.obj
 import com.edde746.tortuga.trackers.client.objects
@@ -28,9 +29,13 @@ import kotlinx.serialization.json.put
 internal class MdblistCatalog(private val api: MdblistApi) : TrackerCatalogSource, TrackerWatchlist {
     override val service: TrackerService get() = TrackerService.MDBLIST
 
-    /** `POST /watchlist/items/add` and `/remove` with the documented `{"movies": [{"ids": …}]}` shape. */
+    /**
+     * `POST /watchlist/items/add` and `/remove` with the documented `{"movies": [{"ids": …}]}` shape. An add answers
+     * how many items MDBList couldn't find (`not_found`): then the title isn't on the list.
+     */
     override suspend fun addToWatchlist(target: WatchlistTarget) {
-        api.post("/watchlist/items/add", watchlistBody(target))
+        val answer = api.post("/watchlist/items/add", watchlistBody(target)).fields()
+        if (anyNotFound(answer)) throw TrackerException.Unsupported(service, "watchlist add of a title MDBList doesn't know")
     }
 
     override suspend fun removeFromWatchlist(target: WatchlistTarget) {

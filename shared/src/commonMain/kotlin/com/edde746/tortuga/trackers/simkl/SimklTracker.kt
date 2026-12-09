@@ -14,7 +14,9 @@ import com.edde746.tortuga.trackers.TrackerException
 import com.edde746.tortuga.trackers.TrackerService
 import com.edde746.tortuga.trackers.client.RatingMatch
 import com.edde746.tortuga.trackers.client.TrackerHttp
+import com.edde746.tortuga.trackers.client.anyNotFound
 import com.edde746.tortuga.trackers.client.historyBody
+import com.edde746.tortuga.trackers.client.notFound
 import com.edde746.tortuga.trackers.client.obj
 import com.edde746.tortuga.trackers.client.objects
 import kotlin.math.round
@@ -61,21 +63,27 @@ internal class SimklTracker(private val api: SimklApi) : RealtimeScrobble, Episo
     override fun historyRowIdentity(context: TrackerContext): String? =
         context.ids.rowIdentity() ?: context.anime?.simkl?.let { "simkl=$it" }
 
-    override suspend fun markWatched(context: TrackerContext, watchedAt: Instant?) = writeHistory(listOf(HistoryItem(context, watchedAt)), watched = true)
+    override suspend fun markWatched(context: TrackerContext, watchedAt: Instant?) {
+        writeHistory(listOf(HistoryItem(context, watchedAt)), watched = true)
+    }
 
-    override suspend fun markUnwatched(context: TrackerContext) = writeHistory(listOf(HistoryItem(context)), watched = false)
+    override suspend fun markUnwatched(context: TrackerContext) {
+        writeHistory(listOf(HistoryItem(context)), watched = false)
+    }
 
     /**
      * A movie by its ids, an episode under its show's in TVDB numbering: `use_tvdb_anime_seasons` has Simkl read the
-     * season as TVDB's for anime (api.simkl.org/api-reference/simkl/add-to-history); other shows ignore it.
-     * [HistoryItem.watchedAt] is dropped: the watch records as now.
+     * season as TVDB's for anime (api.simkl.org/api-reference/simkl/add-to-history); other shows ignore it. A watch
+     * carries its [HistoryItem.watchedAt] as `watched_at`, so a replayed one keeps when it happened. Simkl answers 201
+     * whatever it resolved, listing under `not_found` what it couldn't.
      */
-    override suspend fun writeHistory(items: List<HistoryItem>, watched: Boolean) {
-        val body = historyBody(items, dated = false, show = { put("use_tvdb_anime_seasons", true) }) { context ->
-            simklIds(context.ids, if (context.isMovie) context.anime else null)
-        } ?: return
-        api.post(if (watched) "/sync/history" else "/sync/history/remove", body)
+    override suspend fun writeHistory(items: List<HistoryItem>, watched: Boolean): List<HistoryItem> {
+        val ids = { context: TrackerContext -> simklIds(context.ids, if (context.isMovie) context.anime else null) }
+        val body = historyBody(items, dated = watched, show = { put("use_tvdb_anime_seasons", true) }, ids = ids) ?: return emptyList()
+        val rejected = notFound(api.post(if (watched) "/sync/history" else "/sync/history/remove", body).fields(), items, ids)
         Log.d(TAG) { "simkl: marked ${if (watched) "watched" else "unwatched"} ${items.joinToString { it.context.videoId }}" }
+        if (rejected.isNotEmpty()) Log.w(TAG) { "simkl: not found ${rejected.joinToString { it.context.videoId }}" }
+        return rejected
     }
 
     override suspend fun scrobble(context: TrackerContext, state: ScrobbleState, progressPercent: Double) {
@@ -117,8 +125,10 @@ internal class SimklTracker(private val api: SimklApi) : RealtimeScrobble, Episo
         return null
     }
 
+    /** Simkl answers 201 whatever it resolved, listing under `not_found` what it couldn't: then nothing was rated. */
     override suspend fun rate(target: RatingTarget, score: Int) {
-        api.post("/sync/ratings", ratingBody(target, ratingIds(target), score.coerceIn(1, 10)))
+        val answer = api.post("/sync/ratings", ratingBody(target, ratingIds(target), score.coerceIn(1, 10))).fields()
+        if (anyNotFound(answer)) throw TrackerException.Unsupported(service, "rating of a title Simkl doesn't know")
     }
 
     override suspend fun clearRating(target: RatingTarget) {

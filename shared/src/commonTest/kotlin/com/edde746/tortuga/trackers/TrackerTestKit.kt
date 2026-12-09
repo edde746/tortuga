@@ -121,11 +121,14 @@ internal class FakeRealtimeTracker(service: TrackerService, scope: TestScope, lo
     override fun historyRowIdentity(context: TrackerContext): String? = context.ids.rowIdentity()
 
     /** One call, as one request, with the items as [markWatched] and [markUnwatched] name theirs, comma-separated. */
-    override suspend fun writeHistory(items: List<HistoryItem>, watched: Boolean) = call(
-        if (watched) "watched" else "unwatched",
-        items.joinToString(", ") { item -> "${item.context.videoId}${item.watchedAt?.let { " at=${it.toEpochMilliseconds()}" }.orEmpty()}" },
-        items.first().context,
-    )
+    override suspend fun writeHistory(items: List<HistoryItem>, watched: Boolean): List<HistoryItem> {
+        call(
+            if (watched) "watched" else "unwatched",
+            items.joinToString(", ") { item -> "${item.context.videoId}${item.watchedAt?.let { " at=${it.toEpochMilliseconds()}" }.orEmpty()}" },
+            items.first().context,
+        )
+        return emptyList()
+    }
 }
 
 /** MyAnimeList or AniList: one progress counter per anime entry. */

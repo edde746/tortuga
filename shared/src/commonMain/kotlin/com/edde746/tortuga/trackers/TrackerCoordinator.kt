@@ -857,8 +857,9 @@ class TrackerCoordinator internal constructor(
 
     /**
      * One watched/unwatched write of [contexts], run in its service's channel: several only for a history tracker,
-     * as one request. A success drops queued writes it covers; a failure, or a service waiting out a rate limit,
-     * queues them for a retry, unless the account was signed out or reconnected meanwhile.
+     * as one request. A success drops queued writes it covers, except those of items the service answered it doesn't
+     * know; a failure, or a service waiting out a rate limit, queues them for a retry, unless the account was signed
+     * out or reconnected meanwhile.
      */
     private suspend fun applyWrite(tracker: Tracker, contexts: List<TrackerContext>, watched: Boolean): Boolean {
         val b = current(tracker) ?: return false
@@ -870,8 +871,8 @@ class TrackerCoordinator internal constructor(
             retryLater(tracker, b, taken, watched)
             return false
         }
-        try {
-            write(tracker, taken.map { HistoryItem(it) }, watched)
+        val rejected = try {
+            write(tracker, taken.map { HistoryItem(it) }, watched).mapTo(HashSet()) { it.context }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -879,20 +880,26 @@ class TrackerCoordinator internal constructor(
             retryLater(tracker, b, taken, watched)
             return true
         }
+        if (rejected.isNotEmpty()) Log.w(TAG) { "${b.service.id}: $what of ${rejected.size} item(s) not applied, the service doesn't know them" }
         for (context in taken) {
+            if (context in rejected) continue
             val key = coalesceKey(tracker, context) ?: continue
             invalidate(b.service, key, if (watched) progressClaim(tracker, context) else null)
         }
         return true
     }
 
-    /** [items] to [tracker]: several only to a history tracker, which takes them in one request. */
-    private suspend fun write(tracker: Tracker, items: List<HistoryItem>, watched: Boolean) {
+    /**
+     * [items] to [tracker]: several only to a history tracker, which takes them in one request. Returns the items the
+     * service answered it doesn't know.
+     */
+    private suspend fun write(tracker: Tracker, items: List<HistoryItem>, watched: Boolean): List<HistoryItem> {
         when {
-            tracker is EpisodeHistory && items.size > 1 -> tracker.writeHistory(items, watched)
+            tracker is EpisodeHistory -> return tracker.writeHistory(items, watched)
             watched -> tracker.markWatched(items.single().context, items.single().watchedAt)
             else -> tracker.markUnwatched(items.single().context)
         }
+        return emptyList()
     }
 
     /** Queues the writes of [contexts] that name a remote row for a retry under the sign-in [b]. */
@@ -1002,7 +1009,10 @@ class TrackerCoordinator internal constructor(
         return false
     }
 
-    /** Replays [replays], one service's rows in one direction, as one write. */
+    /**
+     * Replays [replays], one service's rows in one direction, as one write. A row whose item the service answers it
+     * doesn't know is dropped with the rest: no retry could apply it.
+     */
     private suspend fun replayRows(tracker: Tracker, replays: List<Replay>, deferred: MutableSet<TrackerService>): Boolean {
         if (!replaying(tracker, deferred)) return false
         // A newer write for a row may have replaced or covered it while this waited its turn.
@@ -1010,7 +1020,8 @@ class TrackerCoordinator internal constructor(
         if (live.isEmpty()) return false
         val watched = live.first().mark.watched
         return replay(tracker, live.map { it.row }, deferred) {
-            write(tracker, live.map { HistoryItem(it.mark.context, if (watched) Instant.fromEpochMilliseconds(it.row.watchedAt) else null) }, watched)
+            val rejected = write(tracker, live.map { HistoryItem(it.mark.context, if (watched) Instant.fromEpochMilliseconds(it.row.watchedAt) else null) }, watched)
+            if (rejected.isNotEmpty()) Log.w(TAG) { "${tracker.service.id}: ${rejected.size} queued write(s) dropped, the service doesn't know the item" }
         }
     }
 

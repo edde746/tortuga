@@ -230,12 +230,20 @@ class MdblistTest {
 
     @Test
     fun theWatchlistTakesTheDocumentedIdShape() = runTest {
-        val service = ScriptedService(this) { json("""{"added":1,"existing":0,"not_found":0}""") }
+        val service = ScriptedService(this) { json("""{"added":{"movies":1,"shows":0},"existing":{"movies":0,"shows":0},"not_found":{"movies":0,"shows":0}}""") }
         val watchlist = provider(service).catalog(FakeCredentials(TrackerService.MDBLIST)) as TrackerWatchlist
         watchlist.addToWatchlist(WatchlistTarget(isMovie = true, ids = ExternalIds(imdb = "tt0111161", tmdb = 278, tvdb = 1)))
         watchlist.removeFromWatchlist(WatchlistTarget(isMovie = false, ids = ExternalIds(tmdb = 1396)))
         assertEquals(listOf("/watchlist/items/add", "/watchlist/items/remove"), service.requests.map { it.path })
         assertEquals(parse("""{"movies":[{"ids":{"imdb":"tt0111161","tmdb":278}}]}"""), parse(service.requests[0].body))
         assertEquals(parse("""{"shows":[{"ids":{"tmdb":1396}}]}"""), parse(service.requests[1].body))
+    }
+
+    /** The add's answer counts what MDBList couldn't find: then the title isn't on the list. */
+    @Test
+    fun aWatchlistAddOfATitleMdblistDoesntKnowFails() = runTest {
+        val service = ScriptedService(this) { json("""{"added":{"movies":0,"shows":0},"existing":{"movies":0,"shows":0},"not_found":{"movies":1,"shows":0}}""") }
+        val watchlist = provider(service).catalog(FakeCredentials(TrackerService.MDBLIST)) as TrackerWatchlist
+        assertFailsWith<TrackerException.Unsupported> { watchlist.addToWatchlist(WatchlistTarget(isMovie = true, ids = ExternalIds(tmdb = 424242))) }
     }
 }

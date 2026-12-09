@@ -216,6 +216,20 @@ class TraktTest {
         )
     }
 
+    /** docs.trakt.tv/reference/postsynchistory: 201 whatever resolved, the ids Trakt couldn't echoed under `not_found`. */
+    @Test
+    fun aHistoryWriteReturnsTheItemsTraktDoesntKnow() = runTest {
+        val service = ScriptedService(this) {
+            json("""{"added":{"movies":1,"episodes":0},"not_found":{"movies":[],"shows":[{"ids":{"tvdb":81189}}],"seasons":[],"episodes":[]}}""", 201)
+        }
+        val tracker = provider(service).tracker(FakeCredentials(TrackerService.TRAKT)) as EpisodeHistory
+        val nextEpisode = HistoryItem(episode.copy(videoId = "tt0903747:1:3", episode = 3))
+
+        val rejected = tracker.writeHistory(listOf(HistoryItem(episode), HistoryItem(movie), nextEpisode), watched = true)
+
+        assertEquals(listOf(episode.videoId, nextEpisode.context.videoId), rejected.map { it.context.videoId })
+    }
+
     @Test
     fun anEpisodeWithoutExternalNumbersIsNotWritten() = runTest {
         val service = ScriptedService(this) { error("no request expected") }
@@ -391,5 +405,15 @@ class TraktTest {
         watchlist.removeFromWatchlist(WatchlistTarget(isMovie = true, ids = ExternalIds(tmdb = 11)))
         assertEquals(parse("""{"movies":[{"ids":{"tmdb":11}}]}"""), parse(service.to("/sync/watchlist/remove").single().body))
         assertFailsWith<TrackerException.Unsupported> { watchlist.addToWatchlist(WatchlistTarget(isMovie = true)) }
+    }
+
+    /** An id Trakt can't resolve is answered 201 under `not_found`: the title isn't on the list. */
+    @Test
+    fun aWatchlistAddOfATitleTraktDoesntKnowFails() = runTest {
+        val service = ScriptedService(this) {
+            json("""{"added":{"movies":0,"shows":0},"existing":{"movies":0,"shows":0},"not_found":{"movies":[{"ids":{"tmdb":424242}}],"shows":[]}}""", 201)
+        }
+        val watchlist = provider(service).catalog(FakeCredentials(TrackerService.TRAKT)) as TrackerWatchlist
+        assertFailsWith<TrackerException.Unsupported> { watchlist.addToWatchlist(WatchlistTarget(isMovie = true, ids = ExternalIds(tmdb = 424242))) }
     }
 }

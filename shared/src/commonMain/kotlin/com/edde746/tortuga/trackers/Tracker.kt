@@ -57,9 +57,10 @@ interface EpisodeHistory : Tracker {
 
     /**
      * Records ([watched]) or removes every one of [items] in one request: [markWatched] and [markUnwatched] for many.
-     * Items the service can't address are left out, and nothing is sent when none is left.
+     * Items the service can't address are left out, and nothing is sent when none is left. Returns the items the
+     * service answered it doesn't know: the write didn't apply to them, and no retry would.
      */
-    suspend fun writeHistory(items: List<HistoryItem>, watched: Boolean)
+    suspend fun writeHistory(items: List<HistoryItem>, watched: Boolean): List<HistoryItem>
 }
 
 /** One item of a [EpisodeHistory.writeHistory]; [watchedAt] as [Tracker.markWatched]'s, ignored by a removal. */

@@ -12,7 +12,9 @@ import com.edde746.tortuga.trackers.TrackerContext
 import com.edde746.tortuga.trackers.TrackerException
 import com.edde746.tortuga.trackers.TrackerService
 import com.edde746.tortuga.trackers.client.RatingMatch
+import com.edde746.tortuga.trackers.client.anyNotFound
 import com.edde746.tortuga.trackers.client.historyBody
+import com.edde746.tortuga.trackers.client.notFound
 import com.edde746.tortuga.trackers.client.objects
 import com.edde746.tortuga.trackers.client.toJson
 import kotlin.time.Duration
@@ -52,15 +54,25 @@ internal class TraktTracker(private val api: TraktApi) : RealtimeScrobble, Episo
     /** Trakt matches on the external ids only; the anime mappings never reach its requests. */
     override fun historyRowIdentity(context: TrackerContext): String? = context.ids.rowIdentity()
 
-    override suspend fun markWatched(context: TrackerContext, watchedAt: Instant?) = writeHistory(listOf(HistoryItem(context, watchedAt)), watched = true)
+    override suspend fun markWatched(context: TrackerContext, watchedAt: Instant?) {
+        writeHistory(listOf(HistoryItem(context, watchedAt)), watched = true)
+    }
 
-    override suspend fun markUnwatched(context: TrackerContext) = writeHistory(listOf(HistoryItem(context)), watched = false)
+    override suspend fun markUnwatched(context: TrackerContext) {
+        writeHistory(listOf(HistoryItem(context)), watched = false)
+    }
 
-    /** Movies by their ids, episodes by their show's plus the season and number; [HistoryItem.watchedAt] dates a watch. */
-    override suspend fun writeHistory(items: List<HistoryItem>, watched: Boolean) {
-        val body = historyBody(items, dated = watched) { context -> context.ids.takeUnless { it.isEmpty }?.toJson() } ?: return
-        api.post(if (watched) "/sync/history" else "/sync/history/remove", body)
+    /**
+     * Movies by their ids, episodes by their show's plus the season and number; [HistoryItem.watchedAt] dates a watch.
+     * Trakt answers 201 whatever it resolved, listing under `not_found` what it couldn't.
+     */
+    override suspend fun writeHistory(items: List<HistoryItem>, watched: Boolean): List<HistoryItem> {
+        val ids = { context: TrackerContext -> context.ids.takeUnless { it.isEmpty }?.toJson() }
+        val body = historyBody(items, dated = watched, ids = ids) ?: return emptyList()
+        val rejected = notFound(api.post(if (watched) "/sync/history" else "/sync/history/remove", body).fields(), items, ids)
         Log.d(TAG) { "trakt: marked ${if (watched) "watched" else "unwatched"} ${items.joinToString { it.context.videoId }}" }
+        if (rejected.isNotEmpty()) Log.w(TAG) { "trakt: not found ${rejected.joinToString { it.context.videoId }}" }
+        return rejected
     }
 
     override suspend fun scrobble(context: TrackerContext, state: ScrobbleState, progressPercent: Double) {
@@ -94,8 +106,10 @@ internal class TraktTracker(private val api: TraktApi) : RealtimeScrobble, Episo
         return RatingMatch.score(entry["rating"])
     }
 
+    /** Trakt answers 201 whatever it resolved, listing under `not_found` what it couldn't: then nothing was rated. */
     override suspend fun rate(target: RatingTarget, score: Int) {
-        api.post("/sync/ratings", RatingMatch.body(target, ratingIds(target), score.coerceIn(1, 10))) { isRatingAdded(it) }
+        val answer = api.post("/sync/ratings", RatingMatch.body(target, ratingIds(target), score.coerceIn(1, 10))) { isRatingAdded(it) }.fields()
+        if (anyNotFound(answer)) throw TrackerException.Unsupported(service, "rating of a title Trakt doesn't know")
     }
 
     override suspend fun clearRating(target: RatingTarget) {

@@ -3,8 +3,11 @@ package com.edde746.tortuga.trackers.client
 import com.edde746.tortuga.trackers.HistoryItem
 import com.edde746.tortuga.trackers.TrackerContext
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -65,3 +68,40 @@ internal fun historyBody(
         })
     }
 }
+
+/**
+ * The [items] a write's answer lists under `not_found` (Trakt and Simkl answer 201 and echo there the ids they couldn't
+ * resolve): a movie by any of its [ids], an episode by its show's with its season and number, or every episode of a
+ * show listed without seasons.
+ */
+internal fun notFound(answer: JsonObject, items: List<HistoryItem>, ids: (TrackerContext) -> JsonObject?): List<HistoryItem> {
+    val notFound = answer["not_found"].obj ?: return emptyList()
+    val movies = notFound["movies"].objects
+    val shows = notFound["shows"].objects
+    if (movies.isEmpty() && shows.isEmpty()) return emptyList()
+    return items.filter { (context) ->
+        val itemIds = ids(context) ?: return@filter false
+        if (context.isMovie) return@filter movies.any { sharesId(it["ids"].obj, itemIds) }
+        shows.any { show ->
+            if (!sharesId(show["ids"].obj, itemIds)) return@any false
+            val seasons = show["seasons"].arr ?: return@any true
+            seasons.objects.any { season ->
+                season["number"].flexibleInt == context.season && season["episodes"].objects.any { it["number"].flexibleInt == context.episode }
+            }
+        }
+    }
+}
+
+/**
+ * Whether a list write's answer says the service didn't know something it was sent: a `not_found` group holding an
+ * entry (Trakt and Simkl list the items) or a count above zero (MDBList counts them).
+ */
+internal fun anyNotFound(answer: JsonObject): Boolean = answer["not_found"].obj?.values.orEmpty().any { group ->
+    group.arr?.isNotEmpty() == true || (group.flexibleLong ?: 0) > 0
+}
+
+/** Both entries carry one id scheme with the same value (a number or a string): they name the same title. */
+private fun sharesId(listed: JsonObject?, sent: JsonObject): Boolean =
+    listed != null && sent.any { (key, value) -> idValue(value)?.let { it == idValue(listed[key]) } == true }
+
+private fun idValue(value: JsonElement?): String? = (value as? JsonPrimitive)?.takeUnless { it is JsonNull }?.content

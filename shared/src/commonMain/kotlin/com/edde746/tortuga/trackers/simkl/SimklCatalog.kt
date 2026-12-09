@@ -10,6 +10,7 @@ import com.edde746.tortuga.trackers.catalog.TrackerCatalogSource
 import com.edde746.tortuga.trackers.catalog.TrackerWatchlist
 import com.edde746.tortuga.trackers.catalog.WatchlistTarget
 import com.edde746.tortuga.trackers.client.RatingMatch
+import com.edde746.tortuga.trackers.client.anyNotFound
 import com.edde746.tortuga.trackers.client.flexibleLong
 import com.edde746.tortuga.trackers.client.obj
 import com.edde746.tortuga.trackers.client.objects
@@ -26,10 +27,13 @@ import kotlinx.serialization.json.put
 internal class SimklCatalog(private val api: SimklApi) : TrackerCatalogSource, TrackerWatchlist {
     override val service: TrackerService get() = TrackerService.SIMKL
 
-    /** api.simkl.org/api-reference/simkl/add-to-list. */
+    /**
+     * api.simkl.org/api-reference/simkl/add-to-list. Simkl answers 201 whatever it resolved, listing under `not_found`
+     * what it couldn't: then the title isn't on the list.
+     */
     override suspend fun addToWatchlist(target: WatchlistTarget) {
         val ids = ids(target)
-        api.post(
+        val answer = api.post(
             "/sync/add-to-list",
             buildJsonObject {
                 put(bucket(target), buildJsonArray {
@@ -39,7 +43,8 @@ internal class SimklCatalog(private val api: SimklApi) : TrackerCatalogSource, T
                     })
                 })
             },
-        )
+        ).fields()
+        if (anyNotFound(answer)) throw TrackerException.Unsupported(service, "watchlist add of a title Simkl doesn't know")
     }
 
     /**

@@ -10,6 +10,7 @@ import com.edde746.tortuga.trackers.catalog.TrackerCatalogSource
 import com.edde746.tortuga.trackers.catalog.TrackerWatchlist
 import com.edde746.tortuga.trackers.catalog.WatchlistTarget
 import com.edde746.tortuga.trackers.client.TrackerHttp
+import com.edde746.tortuga.trackers.client.anyNotFound
 import com.edde746.tortuga.trackers.client.arr
 import com.edde746.tortuga.trackers.client.flexibleLong
 import com.edde746.tortuga.trackers.client.obj
@@ -40,9 +41,13 @@ internal class TraktCatalog(private val api: TraktApi) : TrackerCatalogSource, T
         TrackerCatalog(service, "$LIST_PREFIX$id", TrackerCatalog.Kind.LIST, type = null, name = list["name"].string)
     }
 
-    /** docs.trakt.tv/reference/postsyncwatchlist and its `/remove`. */
+    /**
+     * docs.trakt.tv/reference/postsyncwatchlist and its `/remove`. Trakt answers an add with 201 whatever it resolved,
+     * listing under `not_found` what it couldn't: then the title isn't on the list.
+     */
     override suspend fun addToWatchlist(target: WatchlistTarget) {
-        api.post("/sync/watchlist", watchlistBody(target)) { it == 200 || it == 201 }
+        val answer = api.post("/sync/watchlist", watchlistBody(target)) { it == 200 || it == 201 }.fields()
+        if (anyNotFound(answer)) throw TrackerException.Unsupported(service, "watchlist add of a title Trakt doesn't know")
     }
 
     override suspend fun removeFromWatchlist(target: WatchlistTarget) {

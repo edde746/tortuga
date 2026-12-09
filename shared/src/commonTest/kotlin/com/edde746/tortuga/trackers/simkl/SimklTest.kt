@@ -4,7 +4,9 @@ import com.edde746.tortuga.trackers.AnimeIds
 import com.edde746.tortuga.trackers.DeviceCodeGrant
 import com.edde746.tortuga.trackers.DeviceCodePoller
 import com.edde746.tortuga.trackers.DevicePoll
+import com.edde746.tortuga.trackers.EpisodeHistory
 import com.edde746.tortuga.trackers.ExternalIds
+import com.edde746.tortuga.trackers.HistoryItem
 import com.edde746.tortuga.trackers.Rating
 import com.edde746.tortuga.trackers.RatingKind
 import com.edde746.tortuga.trackers.RatingTarget
@@ -32,6 +34,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.jsonObject
 
@@ -194,6 +197,44 @@ class SimklTest {
         assertEquals(parse("""{"movies":[{"ids":{"imdb":"tt1375666"}}]}"""), parse(service.requests[1].body))
     }
 
+    /** A watch replayed late (queued offline or while rate limited) keeps when it happened; a removal has no date. */
+    @Test
+    fun aWatchCarriesItsDateAndARemovalNone() = runTest {
+        val service = ScriptedService(this) { json("""{"added":{"movies":0,"shows":1,"episodes":1}}""", 201) }
+        val tracker = provider(service).tracker(FakeCredentials(TrackerService.SIMKL)) as EpisodeHistory
+        val at = Instant.parse("2026-09-28T20:00:00Z")
+        tracker.writeHistory(listOf(HistoryItem(episode, at), HistoryItem(movie, at)), watched = true)
+        tracker.writeHistory(listOf(HistoryItem(movie, at)), watched = false)
+
+        assertEquals(
+            parse(
+                """{"movies":[{"ids":{"imdb":"tt1375666"},"watched_at":"2026-09-28T20:00:00Z"}],"shows":[{"ids":{"tmdb":1399,"imdb":"tt0944947"},""" +
+                    """"use_tvdb_anime_seasons":true,"seasons":[{"number":1,"episodes":[{"number":2,"watched_at":"2026-09-28T20:00:00Z"}]}]}]}""",
+            ),
+            parse(service.to("/sync/history").single().body),
+        )
+        assertEquals(parse("""{"movies":[{"ids":{"imdb":"tt1375666"}}]}"""), parse(service.to("/sync/history/remove").single().body))
+    }
+
+    /** api.simkl.org/api-reference/simkl/add-to-history: 201 whatever resolved, the rest echoed under `not_found`. */
+    @Test
+    fun aHistoryWriteReturnsTheItemsSimklDoesntKnow() = runTest {
+        val service = ScriptedService(this) {
+            json(
+                """{"added":{"movies":1,"shows":0,"episodes":1},"not_found":{"movies":[{"ids":{"imdb":"tt1375666"}}],""" +
+                    """"shows":[{"ids":{"tmdb":1399,"imdb":"tt0944947"},"seasons":[{"number":1,"episodes":[{"number":2}]}]}]}}""",
+                201,
+            )
+        }
+        val tracker = provider(service).tracker(FakeCredentials(TrackerService.SIMKL)) as EpisodeHistory
+        val known = HistoryItem(episode.copy(videoId = "tt0944947:1:3", episode = 3))
+        val otherMovie = HistoryItem(movie.copy(metaId = "tt0133093", videoId = "tt0133093", ids = ExternalIds(imdb = "tt0133093")))
+
+        val rejected = tracker.writeHistory(listOf(HistoryItem(episode), known, HistoryItem(movie), otherMovie), watched = true)
+
+        assertEquals(listOf(episode.videoId, movie.videoId), rejected.map { it.context.videoId })
+    }
+
     /**
      * An anime episode goes by its show's external ids in their own (TVDB) numbering, which Simkl maps onto its anime
      * entries; the mapping's Simkl id would pick one entry the numbers don't count in. An anime movie keeps it.
@@ -285,6 +326,13 @@ class SimklTest {
     }
 
     @Test
+    fun aRatingOfATitleSimklDoesntKnowFails() = runTest {
+        val service = ScriptedService(this) { json("""{"added":{"movies":0,"shows":0},"not_found":{"movies":[],"shows":[{"ids":{"imdb":"tt0000001"},"rating":9}]}}""", 201) }
+        val tracker = provider(service).tracker(FakeCredentials(TrackerService.SIMKL)) as Rating
+        assertFailsWith<TrackerException.Unsupported> { tracker.rate(RatingTarget(RatingKind.SHOW, ExternalIds(imdb = "tt0000001")), 9) }
+    }
+
+    @Test
     fun planToWatchSeriesIncludeAnimeByTheirAnimeIds() = runTest {
         val service = ScriptedService(this) { request ->
             when (request.path) {
@@ -324,6 +372,14 @@ class SimklTest {
         assertTrue(service.to("/sync/history/remove").isEmpty())
         watchlist.removeFromWatchlist(WatchlistTarget(isMovie = false, ids = ExternalIds(imdb = "tt11280740")))
         assertEquals(parse("""{"shows":[{"ids":{"imdb":"tt11280740"}}]}"""), parse(service.to("/sync/history/remove").single().body))
+    }
+
+    /** api.simkl.org/api-reference/simkl/add-to-list: an id Simkl can't resolve is answered 201 under `not_found`. */
+    @Test
+    fun planToWatchFailsForATitleSimklDoesntKnow() = runTest {
+        val service = ScriptedService(this) { json("""{"added":{"movies":[],"shows":[]},"not_found":{"movies":[],"shows":[{"to":"plantowatch","ids":{"tmdb":999999}}]}}""", 201) }
+        val watchlist = provider(service).catalog(FakeCredentials(TrackerService.SIMKL)) as TrackerWatchlist
+        assertFailsWith<TrackerException.Unsupported> { watchlist.addToWatchlist(WatchlistTarget(isMovie = false, ids = ExternalIds(tmdb = 999999))) }
     }
 
     /**
