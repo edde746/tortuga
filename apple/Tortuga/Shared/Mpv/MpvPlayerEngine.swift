@@ -50,8 +50,9 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
     private let lifecycle = MpvLifecycle()
     /// The load in flight's start gate, until it opens.
     private var gate: StartGate?
-    /// What each facet of the state read when it was last logged (`logChanges`).
+    /// What each facet of the state read when it was last logged (`logChanges`), and what it was built from.
     private var logged: [String: String] = [:]
+    private var loggedFrom: LogSource?
     private var released = false
     private var nextRequestId: UInt64 = 1
     /// What each request in flight is, for its failure's log line; a load's value or `loadfile` also names its load,
@@ -628,6 +629,9 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
         // system gives a session that mixes with other apps' audio no Now Playing and no remote media controls. The
         // other iOS and tvOS outputs ignore the option.
         options.append(("audio-exclusive", "yes"))
+        // mpv expands its default title (`${?media-title:…}`) on every OSD update, to name a window and an audio stream
+        // that iOS and tvOS don't have.
+        options.append(("title", "mpv"))
         #endif
         options += [
             ("hwdec-codecs", "all"),
@@ -1112,21 +1116,26 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
         #endif
     }
 
-    /// The unified-log record of a run: what the engine reports, one line per changed facet. The position line
-    /// changes every second and stays at info level (memory only unless streamed); the rest change a few times per
-    /// file and persist.
+    /// The unified-log record of a run: what the engine reports, one line per changed facet, each built only when what
+    /// it reads changed (a publish comes with every observed property: the position, the cache, the clocks). The
+    /// position line changes every second and stays at info level (memory only unless streamed); the rest change a few
+    /// times per file and persist.
     private func logChanges(_ state: EngineState) {
-        let facets: [(String, String, OSLogType)] = [
-            ("state", state.playbackSummary(gate: gate != nil), .info),
-            ("video", state.videoSummary(transfer: lifecycle.transfer), .default),
-            ("audio", state.audioSummary, .default),
-            ("tracks", state.trackSummary(videoTracks: lifecycle.videoTracks), .default),
-            ("settings", state.settingsSummary, .default),
-        ]
-        for (name, line, level) in facets where logged[name] != line {
-            logged[name] = line
-            log.log(level: level, "\(name, privacy: .public) \(line, privacy: .public)")
-        }
+        let now = LogSource(state: state, gate: gate != nil, transfer: lifecycle.transfer, videoTracks: lifecycle.videoTracks)
+        let last = loggedFrom
+        loggedFrom = now
+        func changed(_ same: (LogSource, LogSource) -> Bool) -> Bool { last.map { !same($0, now) } ?? true }
+        if changed(LogSource.samePlayback) { logChange("state", state.playbackSummary(gate: now.gate), .info) }
+        if changed(LogSource.sameVideo) { logChange("video", state.videoSummary(transfer: now.transfer)) }
+        if changed(LogSource.sameAudio) { logChange("audio", state.audioSummary) }
+        if changed(LogSource.sameTracks) { logChange("tracks", state.trackSummary(videoTracks: now.videoTracks)) }
+        if changed(LogSource.sameSettings) { logChange("settings", state.settingsSummary) }
+    }
+
+    private func logChange(_ name: String, _ line: String, _ level: OSLogType = .default) {
+        guard logged[name] != line else { return }
+        logged[name] = line
+        log.log(level: level, "\(name, privacy: .public) \(line, privacy: .public)")
     }
 
     private func fail(_ message: String, kind: EngineErrorKind = .other) {
@@ -1184,6 +1193,44 @@ private struct StartGate: Equatable {
     var presenting = false
     /// The wait for `video-params` after the first frame is bounded (`MpvPlayerEngine.videoParamsWait`).
     var timeoutArmed = false
+}
+
+/// What `logChanges` builds the log lines from: the published state and the engine's own facts each line reads. Each
+/// `same…` compares the fields one facet's line reads.
+private struct LogSource {
+    let state: EngineState
+    let gate: Bool
+    let transfer: String?
+    let videoTracks: [MpvState.VideoTrack]
+
+    static func samePlayback(_ lhs: Self, _ rhs: Self) -> Bool {
+        let left = lhs.state, right = rhs.state
+        return Int(left.positionSeconds) == Int(right.positionSeconds) && left.durationSeconds == right.durationSeconds
+            && left.paused == right.paused && lhs.gate == rhs.gate && left.buffering == right.buffering
+            && left.loaded == right.loaded && left.playbackRestarts == right.playbackRestarts && left.seekable == right.seekable
+            && left.eof == right.eof && left.cacheStartSeconds?.intValue == right.cacheStartSeconds?.intValue
+            && left.error == right.error
+    }
+
+    static func sameVideo(_ lhs: Self, _ rhs: Self) -> Bool {
+        lhs.state.video == rhs.state.video && lhs.transfer == rhs.transfer && lhs.state.hwdec == rhs.state.hwdec
+    }
+
+    static func sameAudio(_ lhs: Self, _ rhs: Self) -> Bool {
+        lhs.state.audio == rhs.state.audio && lhs.state.audioPassthrough == rhs.state.audioPassthrough
+    }
+
+    static func sameTracks(_ lhs: Self, _ rhs: Self) -> Bool {
+        lhs.state.tracks == rhs.state.tracks && lhs.videoTracks == rhs.videoTracks
+    }
+
+    static func sameSettings(_ lhs: Self, _ rhs: Self) -> Bool {
+        let left = lhs.state, right = rhs.state
+        return left.speed == right.speed && left.subtitleDelaySeconds == right.subtitleDelaySeconds
+            && left.audioDelaySeconds == right.audioDelaySeconds && left.volume == right.volume && left.muted == right.muted
+            && left.chapters.count == right.chapters.count && left.audioDevice == right.audioDevice
+            && left.audioDevices.count == right.audioDevices.count
+    }
 }
 
 /// Log lines (diagnostics, not user-visible text).
