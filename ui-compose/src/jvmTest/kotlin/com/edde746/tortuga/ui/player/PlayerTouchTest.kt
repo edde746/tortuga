@@ -4,12 +4,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.edde746.tortuga.input.InputEvent
+import com.edde746.tortuga.input.PlayerCommand
 import com.edde746.tortuga.model.FormFactor
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -72,5 +74,28 @@ class PlayerTouchTest {
     fun aDragSidewaysIsNothing() {
         val events = touches { swipeLeft(startX = width * 0.8f, endX = width * 0.2f, durationMillis = 300) }
         assertEquals(emptyList(), events)
+    }
+
+    /**
+     * A finger on Play/Pause holds the controls (`PointerDown`) from the moment it goes down, so their timer can't take
+     * the button away under it, and lets them go as it lifts, the tap pausing.
+     */
+    @Test
+    fun aFingerOnAControlHoldsTheControlsUntilItLiftsAndTheTapActs() {
+        val events = mutableListOf<InputEvent>()
+        val commands = mutableListOf<PlayerCommand>()
+        val presses = { events.filter { it is InputEvent.PointerDown || it is InputEvent.PointerUp }.map { it::class } }
+        runComposeUiTest {
+            player(FormFactor.HANDHELD, onCommand = { commands += it }, onInput = { events += it; false }) { testPlayerState() }
+            val button = onNodeWithContentDescription("Pause")
+            button.performTouchInput { down(center) }
+            waitForIdle()
+            assertEquals(listOf(InputEvent.PointerDown::class), presses(), "held as the finger goes down")
+            assertEquals(emptyList(), commands, "nothing acts before the finger lifts")
+            button.performTouchInput { up() }
+            waitForIdle()
+        }
+        assertEquals(listOf(InputEvent.PointerDown::class, InputEvent.PointerUp::class), presses(), "let go as it lifts")
+        assertEquals(listOf<PlayerCommand>(PlayerCommand.TogglePause), commands)
     }
 }

@@ -53,6 +53,16 @@ sealed interface InputEvent {
     /** The mouse left the player window. */
     data object PointerExit : InputEvent
 
+    /**
+     * A press (a finger, a mouse button: [pointer], the platform's id for it) went down on the controls: they stay up
+     * until it lifts ([PointerUp]), so their timer never takes a button away under a tap or a slider from under a drag.
+     * The platform still handles the press itself.
+     */
+    data class PointerDown(val pointer: Long) : InputEvent
+
+    /** The press [pointer] lifted, or the platform cancelled it. */
+    data class PointerUp(val pointer: Long) : InputEvent
+
     /** Scroll wheel or trackpad scroll: [steps] in wheel notches (fractional for trackpads), positive scrolling up. */
     data class Wheel(val steps: Double) : InputEvent
 

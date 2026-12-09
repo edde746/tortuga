@@ -827,6 +827,21 @@ extension PlayerTests {
         Self.quitAndTurn(to: .portrait)
     }
 
+    /// A finger held on play/pause past the controls' 5 s timer, which runs while the video plays: the controls stay up
+    /// while it is down, and the press pauses the video as it lifts.
+    func testAControlHeldPastTheTimerActsAsItLifts() throws {
+        try launchDev(addon: true, open: ["streams:movie:tt0111161:tt0111161"])
+        ready(require("streams.row.0", timeout: 60, "the Streams screen lists the test addon's streams")).tap()
+        let video = require("player.video", timeout: 20, "a tap on the stream opens the player")
+        requirePlayback(2, timeout: 90)
+        let playPause = element("player.playPause")
+        if !playPause.exists { video.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap() }
+        ready(require("player.playPause", timeout: 5, "a tap on the video brings the controls up")).press(forDuration: 7)
+        if !waitUntil(3, { playPause.exists && playPause.label == "Play" }) {
+            fail("play/pause held past the controls' timer didn't pause the video as it lifted: it reads '\(playPause.exists ? playPause.label : "nothing")'")
+        }
+    }
+
     /// The test addon's cut-link series (tortuga-cut: episode 1 tracks-next.mkv, 30 s, in the binge group of episode 2's
     /// h264-sdr.mkv, 20 s): each CDN link of episode 1 drops its transfer after 1.2 MB, about 10 s in, and answers 403
     /// from then on, as a link that expires while the player holds what it read. Left without a touch (the playhead probe

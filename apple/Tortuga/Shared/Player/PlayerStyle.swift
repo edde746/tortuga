@@ -185,16 +185,15 @@ enum PlayerMetrics {
 extension View {
     /// Part of the controls: a pointer resting on it keeps them up (`PointerMove` over the controls), the Mac's and an
     /// iPad's trackpad or mouse. On iPad the pointer leaving it for none of the player's views (a touch hides it) is off
-    /// the controls, which then hide on their timer.
+    /// the controls, which then hide on their timer. On iOS a finger's press on it keeps them up until it lifts
+    /// (`PointerDown`): their timer running out under a tap would take the button away before the tap ended.
     func controlRegion(_ store: PlayerStore) -> some View {
         #if os(macOS)
         onContinuousHover { phase in
             if case .active = phase { _ = store.onInput(event: InputEventPointerMove(overControls: true)) }
         }
         #elseif os(iOS)
-        onContinuousHover { phase in
-            _ = store.onInput(event: InputEventPointerMove(overControls: phase != .ended))
-        }
+        modifier(ControlRegion(store: store))
         #else
         self
         #endif
@@ -239,6 +238,36 @@ extension View {
         #endif
     }
 }
+
+#if os(iOS)
+/// `controlRegion` on iOS: the hover, and the press held while it lasts. Going away with a press still down (the
+/// controls hidden by another rule), it lets the press go.
+private struct ControlRegion: ViewModifier {
+    let store: PlayerStore
+
+    @GestureState private var pressed = false
+    /// The store holds this region's press.
+    @State private var held = false
+    /// The store's pointer for this region's presses.
+    @State private var pointer = Int64.random(in: 1...Int64.max)
+
+    func body(content: Content) -> some View {
+        content
+            .onContinuousHover { phase in
+                _ = store.onInput(event: InputEventPointerMove(overControls: phase != .ended))
+            }
+            .simultaneousGesture(LongPressGesture(minimumDuration: .infinity).updating($pressed) { down, state, _ in state = down })
+            .onChange(of: pressed) { _, down in press(down) }
+            .onDisappear { press(false) }
+    }
+
+    private func press(_ down: Bool) {
+        guard down != held else { return }
+        held = down
+        _ = store.onInput(event: down ? InputEventPointerDown(pointer: pointer) : InputEventPointerUp(pointer: pointer))
+    }
+}
+#endif
 
 extension EnvironmentValues {
     /// The player's picture goes out as HDR (`PlayerUiState.hdrPicture`): what the controls draw behind themselves

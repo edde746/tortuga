@@ -75,8 +75,9 @@ import kotlin.time.TimeSource
  *
  * - Controls hide after [PlayerConfig.autoHideDelayMillis] without input while playing, or after the viewer's time to
  *   act on controls when that is longer ([onControlsTimeoutChanged]). They stay up while paused, scrubbing, loading,
- *   ended, failed, with a menu open or with the mouse on them, and while an assistive technology that moves through
- *   them one at a time runs ([onAssistiveTechnologyChanged]).
+ *   ended, failed, with a menu open or with the mouse on them, while a finger or a mouse button is down on them (a
+ *   tap or a slider's drag, even out of the window: [InputEvent.PointerDown]), and while an assistive technology that
+ *   moves through them one at a time runs ([onAssistiveTechnologyChanged]).
  * - Scrubbing moves a preview without seeking; releasing commits it with one exact seek. Remote scrubbing accelerates
  *   while the key is held and commits after a pause ([ScrubConfig]).
  * - A held seek key (an arrow, a keyboard's or a remote's fast forward and rewind) seeks exactly as it goes down; its
@@ -158,6 +159,8 @@ class PlayerStore(
 
     private var controlsShown = true
     private var pointerOverControls = false
+    /** The presses down on the controls ([InputEvent.PointerDown]), by the platform's pointer id: they hold them up. */
+    private val pressedPointers = mutableSetOf<Long>()
     /** An assistive technology that moves through the controls one at a time runs ([onAssistiveTechnologyChanged]). */
     private var assistiveTechnology = false
     /** The least time the controls stay before hiding by themselves ([onControlsTimeoutChanged]). */
@@ -362,9 +365,13 @@ class PlayerStore(
         return handleInput(event)
     }
 
-    /** The pointer and touch events: the ones a locked screen shields ([onLockedTouch]). Keys and focus moves pass. */
+    /**
+     * The pointer and touch events: the ones a locked screen shields ([onLockedTouch]). Keys, focus moves and the
+     * controls' presses pass: a press that went down before the lock still lifts.
+     */
     private fun InputEvent.touchesVideo(): Boolean = when (this) {
-        is InputEvent.KeyDown, is InputEvent.KeyUp, InputEvent.FocusMove, is InputEvent.ControlFocus -> false
+        is InputEvent.KeyDown, is InputEvent.KeyUp, InputEvent.FocusMove, is InputEvent.ControlFocus, is InputEvent.PointerDown,
+        is InputEvent.PointerUp -> false
         is InputEvent.Click, is InputEvent.PointerMove, InputEvent.PointerExit, is InputEvent.Wheel,
         is InputEvent.Pinch, InputEvent.PinchEnd, is InputEvent.Swipe, is InputEvent.Hold -> true
     }
@@ -449,6 +456,15 @@ class PlayerStore(
             update { pointerOverControls = false }
             hideControls()
             true
+        }
+        // The platform handles the press itself; the store only holds the controls while it lasts.
+        is InputEvent.PointerDown -> {
+            update { pressedPointers += event.pointer }
+            false
+        }
+        is InputEvent.PointerUp -> {
+            if (event.pointer in pressedPointers) update { pressedPointers -= event.pointer }
+            false
         }
         is InputEvent.Wheel -> keymap.wheel(event.steps, inputContext())?.let { execute(it); true } ?: false
         is InputEvent.Pinch -> {
@@ -1314,7 +1330,7 @@ class PlayerStore(
 
     /** Whatever keeps the controls up regardless of the auto-hide timer. */
     private fun pinned(): Boolean {
-        if (assistiveTechnology || scrubber.active || menu != null || pointerOverControls) return true
+        if (assistiveTechnology || scrubber.active || menu != null || pointerOverControls || pressedPointers.isNotEmpty()) return true
         return when (status()) {
             PlaybackStatus.PLAYING, PlaybackStatus.BUFFERING -> false
             else -> true

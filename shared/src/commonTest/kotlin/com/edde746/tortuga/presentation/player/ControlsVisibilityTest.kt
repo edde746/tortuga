@@ -162,6 +162,38 @@ class ControlsVisibilityTest {
         assertFalse(state.controlsVisible)
     }
 
+    /**
+     * A finger on a control as the touch timer runs out keeps the controls up until it lifts, so the tap acts on the
+     * button it went down on; the timer starts over from the lift.
+     */
+    @Test
+    fun aFingerOnTheControlsHoldsThemPastTheTimerUntilItLifts() = playerTest(InputProfile.TOUCH) {
+        playing()
+        advance(4900.milliseconds)
+        assertFalse(input(InputEvent.PointerDown(pointer = 1)), "the platform still handles the press")
+        advance(2.seconds)
+        assertTrue(state.controlsVisible)
+        input(InputEvent.PointerUp(pointer = 1))
+        advance(4900.milliseconds)
+        assertTrue(state.controlsVisible)
+        advance(200.milliseconds)
+        assertFalse(state.controlsVisible)
+    }
+
+    /** A drag on the controls (a slider) that leaves the window keeps them up until the mouse button comes up. */
+    @Test
+    fun aDragOutOfTheWindowKeepsTheControlsUntilItEnds() = playerTest {
+        playing()
+        input(InputEvent.PointerMove(overControls = true))
+        input(InputEvent.PointerDown(pointer = 7))
+        input(InputEvent.PointerExit)
+        advance(10.seconds)
+        assertTrue(state.controlsVisible, "the drag goes on outside the window")
+        input(InputEvent.PointerUp(pointer = 7))
+        advance(3.seconds)
+        assertFalse(state.controlsVisible)
+    }
+
     @Test
     fun backClosesTheInnermostLayerFirst() = playerTest {
         playing()
