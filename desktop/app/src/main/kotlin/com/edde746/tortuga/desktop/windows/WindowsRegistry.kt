@@ -10,7 +10,10 @@ import java.lang.foreign.ValueLayout.ADDRESS
 import java.lang.foreign.ValueLayout.JAVA_INT
 import java.nio.charset.StandardCharsets.UTF_16LE
 
-/** String values of the Windows registry (`RegGetValueW`), as installers and players leave their paths there. */
+/**
+ * String values of the Windows registry (`RegGetValueW`), as installers and players leave their paths there, and the
+ * app's own ([setString], [delete]).
+ */
 internal object WindowsRegistry {
     /** The predefined keys read from; [handle] is the `HKEY` constant, sign-extended as `winreg.h` defines it. */
     enum class Root(val handle: Long) {
@@ -41,7 +44,22 @@ internal object WindowsRegistry {
         }
     }.getOrNull()
 
+    /** Writes [data] as the string [value] of [key] under [root], creating the key; throws when Windows refuses. */
+    fun setString(root: Root, key: String, value: String, data: String) = Arena.ofConfined().use { a ->
+        val bytes = a.allocateFrom(data, UTF_16LE)
+        val rc = Api.regSetKeyValueW.int(MemorySegment.ofAddress(root.handle), a.allocateFrom(key, UTF_16LE), a.allocateFrom(value, UTF_16LE), REG_SZ, bytes, bytes.byteSize().toInt())
+        check(rc == ERROR_SUCCESS) { "RegSetKeyValueW $key\\$value failed: $rc" }
+    }
+
+    /** Deletes the [value] of [key] under [root], when there; throws when Windows refuses. */
+    fun delete(root: Root, key: String, value: String) = Arena.ofConfined().use { a ->
+        val rc = Api.regDeleteKeyValueW.int(MemorySegment.ofAddress(root.handle), a.allocateFrom(key, UTF_16LE), a.allocateFrom(value, UTF_16LE))
+        check(rc == ERROR_SUCCESS || rc == ERROR_FILE_NOT_FOUND) { "RegDeleteKeyValueW $key\\$value failed: $rc" }
+    }
+
     private const val ERROR_SUCCESS = 0
+    private const val ERROR_FILE_NOT_FOUND = 2
+    private const val REG_SZ = 1
 
     /** `REG_SZ` only; a `REG_EXPAND_SZ` value comes expanded as one. */
     private const val RRF_RT_REG_SZ = 0x2
@@ -54,5 +72,7 @@ internal object WindowsRegistry {
             "RegGetValueW",
             FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS, JAVA_INT, ADDRESS, ADDRESS, ADDRESS),
         )
+        val regSetKeyValueW = advapi32.bind("RegSetKeyValueW", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS, JAVA_INT, ADDRESS, JAVA_INT))
+        val regDeleteKeyValueW = advapi32.bind("RegDeleteKeyValueW", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS))
     }
 }

@@ -31,6 +31,7 @@ import com.edde746.tortuga.desktop.linux.PipeWirePassthrough
 import com.edde746.tortuga.desktop.linux.inFlatpak
 import com.edde746.tortuga.desktop.players.DesktopPlayerApps
 import com.edde746.tortuga.desktop.windows.WindowsDisplayAwake
+import com.edde746.tortuga.desktop.windows.WindowsDisplayChanges
 import com.edde746.tortuga.desktop.windows.WindowsDisplayMatching
 import com.edde746.tortuga.desktop.windows.WindowsMediaControls
 import com.edde746.tortuga.input.InputProfile
@@ -271,6 +272,10 @@ private class DesktopApp(
         else -> null
     }
     private val displayMatching = if (isWindows) WindowsDisplayMatching({ window.windowHandle }) { name, detail -> test?.event(name, detail) } else null
+
+    /** Windows' display changes: the display matching puts back what a run that died left switched ([WindowsDisplayMatching.recover]). */
+    @Suppress("unused") // Kept for its listener thread.
+    private val windowsEvents = if (isWindows) WindowsDisplayChanges(onChange = { displayMatching?.recover() }) else null
     private val displayAwake: DesktopDisplayAwake? = when {
         isWindows -> WindowsDisplayAwake()
         isLinux -> LinuxDisplayAwake()
