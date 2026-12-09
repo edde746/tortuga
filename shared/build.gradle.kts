@@ -557,14 +557,26 @@ tasks.named("check") { dependsOn(licenseTest) }
 // -- secrets: Keychain tests --
 // The Keychain tests (appleTest secrets/KeychainSecretStoreTest) need a booted simulator (a standalone spawn has no
 // securityd) and an application identifier, which simulator binaries carry as simulated entitlements in a
-// __TEXT,__entitlements section, as Xcode writes them. The macOS test binary is unsigned and the data protection
-// keychain accepts only team-signed apps, so they don't run on macOS.
+// __TEXT,__entitlements section, as Xcode writes them. The simulator's securityd reads that section from the binary's
+// file, which macOS's folder protection keeps it from in ~/Documents, ~/Desktop and ~/Downloads (OSStatus -34018), so
+// the tests run a copy of the binary in the temporary directory. The macOS test binary is unsigned and the data
+// protection keychain accepts only team-signed apps, so they don't run on macOS.
 if (System.getProperty("os.name").startsWith("Mac")) {
     val entitlements = layout.projectDirectory.file("src/appleTest/keychain-tests.entitlements")
+    // One folder per checkout, so two checkouts' runs never share a copy.
+    val staging = File(System.getProperty("java.io.tmpdir"), "tortuga-simulator-tests")
+        .resolve(projectDir.absolutePath.hashCode().toUInt().toString())
     listOf(kotlin.iosSimulatorArm64(), kotlin.tvosSimulatorArm64()).forEach { target ->
-        target.binaries.getTest("DEBUG").apply {
-            linkerOpts("-sectcreate", "__TEXT", "__entitlements", entitlements.asFile.absolutePath)
-            linkTaskProvider.configure { inputs.file(entitlements).withPropertyName("simulatedEntitlements") }
+        val binary = target.binaries.getTest("DEBUG")
+        binary.linkerOpts("-sectcreate", "__TEXT", "__entitlements", entitlements.asFile.absolutePath)
+        binary.linkTaskProvider.configure { inputs.file(entitlements).withPropertyName("simulatedEntitlements") }
+        val stage = tasks.register<Sync>("stage${target.name.replaceFirstChar { it.uppercase() }}TestBinary") {
+            from(binary.linkTaskProvider.map { it.outputFile })
+            into(File(staging, target.name))
+        }
+        tasks.named<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest>("${target.name}Test") {
+            val staged = File(File(staging, target.name), binary.outputFile.name)
+            executable(stage.get()) { staged }
         }
     }
     tasks.withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest>().configureEach {
