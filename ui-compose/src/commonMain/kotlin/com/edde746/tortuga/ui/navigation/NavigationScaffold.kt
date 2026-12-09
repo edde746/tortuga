@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -159,7 +160,8 @@ private const val NAVIGATION_DIM_REACH = 3f
  *
  * On phones a top-level screen is drawn from the window's top edge, under the status bar ([statusBarOverlap] says how
  * far, so the screen starts its content that much lower); while its content is scrolled up under the status bar
- * ([ScrimWhileScrolled]) a black-to-transparent scrim behind the status bar softens the edge.
+ * ([ScrimWhileScrolled]) a black-to-transparent scrim behind the status bar softens the edge. While the on-screen
+ * keyboard is up the bottom bar gives its room to the screen (Search's results above the keyboard).
  *
  * @param footer drawn at the bottom of the rail and the TV column (the running profile's avatar and the sync status),
  *   given whether the TV column shows its labels; phones' bottom bar has none (their profile is in Settings' card).
@@ -200,6 +202,8 @@ fun NavigationScaffold(
     val density = LocalDensity.current
     val statusBar = if (show && kind == NavigationKind.BAR) with(density) { WindowInsets.safeDrawing.getTop(this).toDp() } else 0.dp
     val overlap = remember(statusBar) { if (statusBar > 0.dp) StatusBarOverlap(statusBar) else null }
+    val ime = WindowInsets.ime
+    val keyboardUp by remember(ime, density) { derivedStateOf { ime.getBottom(density) > 0 } }
     val tvColumnEntry = remember { FocusRequester() }
     val towardColumn = if (side != null && kind == NavigationKind.TV_SIDE) Modifier.towardTvColumn(tvColumnEntry) else Modifier
     Box(modifier.fillMaxSize()) {
@@ -212,7 +216,7 @@ fun NavigationScaffold(
                     LocalSideNavigation provides side,
                 ) { content() }
             }
-            if (show && kind == NavigationKind.BAR) BottomBar(destinations, selected, onSelect)
+            if (show && kind == NavigationKind.BAR && !keyboardUp) BottomBar(destinations, selected, onSelect)
         }
         overlap?.let { StatusBarScrim(it) }
         // Focus that sat on the navigation as an overlay opened goes to the screen as it closes.
