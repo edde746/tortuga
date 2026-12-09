@@ -1049,8 +1049,8 @@ class MpvPlayerEngine(
                 setOption("opengl-es", "yes")
                 setOption("vd-lavc-o", decoderOptions(Build.VERSION.SDK_INT))
                 setOption("hwdec-codecs", HWDEC_CODECS)
-                val soc = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Build.SOC_MANUFACTURER else null
-                for ((name, value) in osdPlaneOptions(soc, tv)) setOption(name, value)
+                val soc = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Build.SOC_MANUFACTURER.takeUnless { it == Build.UNKNOWN } else null
+                for ((name, value) in osdPlaneOptions(soc, Build.HARDWARE, tv)) setOption(name, value)
                 for ((name, value) in DECODER_QUEUE_OPTIONS) setOption(name, value)
                 // AV1 film grain stays in the decoder: gpu-next's GLES raster grain renders luma upside-down.
                 setOption("vd-lavc-film-grain", "cpu")
