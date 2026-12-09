@@ -16,6 +16,7 @@ import com.edde746.tortuga.presentation.menu.WatchlistMarks
 import com.edde746.tortuga.presentation.menu.choosesStream
 import com.edde746.tortuga.presentation.menu.mediaMenu
 import com.edde746.tortuga.presentation.menu.menuDownload
+import com.edde746.tortuga.presentation.player.localeOrder
 import com.edde746.tortuga.strings.T
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -251,12 +252,15 @@ class LibraryStore internal constructor(
             LibrarySort.NOT_WATCHED -> T.library.sort.notWatched
         }
 
-        /** stremio-core `Sort::sort_items` (a stable sort over the most recently changed first); missing times count as oldest. */
+        /**
+         * stremio-core `Sort::sort_items` (a stable sort over the most recently changed first); missing times count as
+         * oldest. Names go in the app language's collation, so "Élite" sorts among the E's, not after "Zorro".
+         */
         private fun comparator(sort: LibrarySort): Comparator<LibraryItem> = when (sort) {
             LibrarySort.LAST_WATCHED -> compareByDescending<LibraryItem, Long?>(nullsFirst()) { it.state.lastWatched }
             LibrarySort.ADDED -> compareByDescending<LibraryItem, Long?>(nullsFirst()) { it.ctime }
-            LibrarySort.NAME -> compareBy { it.name.lowercase() }
-            LibrarySort.NAME_REVERSE -> compareByDescending { it.name.lowercase() }
+            LibrarySort.NAME -> compareBy(localeOrder(T.locale)) { it.name }
+            LibrarySort.NAME_REVERSE -> compareBy(localeOrder(T.locale).reversed()) { it.name }
             LibrarySort.TIMES_WATCHED -> compareByDescending { it.state.timesWatched }
             LibrarySort.WATCHED -> compareByDescending<LibraryItem> { it.isWatched }
                 .thenByDescending<LibraryItem, Long?>(nullsFirst()) { it.state.lastWatched }

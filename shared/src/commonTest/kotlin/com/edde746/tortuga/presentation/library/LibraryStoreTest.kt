@@ -210,6 +210,26 @@ class LibraryStoreTest {
     }
 
     @Test
+    fun namesSortInTheAppLanguagesCollation() = runTest {
+        val f = Fixture(this)
+        f.add("z", "movie", "Zorro")
+        f.add("e", "movie", "Élite")
+        f.add("o", "movie", "Ölrausch")
+        f.add("b", "movie", "breaking")
+        val store = f.store(LibraryMode.LIBRARY)
+        runCurrent()
+        fun order(sort: LibrarySort): List<String> {
+            store.selectSort(sort)
+            return store.state.value.items.map { it.id }
+        }
+        assertEquals(listOf("b", "e", "o", "z"), order(LibrarySort.NAME), "accents and case aside in English")
+        assertEquals(listOf("z", "o", "e", "b"), order(LibrarySort.NAME_REVERSE))
+        // Swedish puts Ö after Z.
+        T.locale = "sv"
+        assertEquals(listOf("b", "e", "z", "o"), order(LibrarySort.NAME))
+    }
+
+    @Test
     fun pagesHoldAHundredItems() = runTest {
         val f = Fixture(this)
         repeat(230) { f.add("tt$it", "movie", "Movie $it") }
