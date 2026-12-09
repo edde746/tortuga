@@ -24,6 +24,8 @@ import java.awt.event.HierarchyEvent
 class DesktopWindow(private val window: ComposeWindow) {
     private var savedStyle = 0L
     private var savedRect: WinRect? = null
+    /** The window was maximized as it went fullscreen, and is maximized again as it leaves. */
+    private var maximizedBefore = false
 
     var isFullscreen: Boolean = false
         private set
@@ -31,12 +33,18 @@ class DesktopWindow(private val window: ComposeWindow) {
     fun setFullscreen(fullscreen: Boolean) {
         if (fullscreen == isFullscreen) return
         if (!isWindows) {
-            window.placement = if (fullscreen) WindowPlacement.Fullscreen else WindowPlacement.Floating
+            if (fullscreen) maximizedBefore = window.placement == WindowPlacement.Maximized
+            window.placement = when {
+                fullscreen -> WindowPlacement.Fullscreen
+                maximizedBefore -> WindowPlacement.Maximized
+                else -> WindowPlacement.Floating
+            }
         } else {
             val frame = window.windowHandle
             if (fullscreen) {
                 savedStyle = Win32.style(frame)
                 savedRect = Win32.windowRect(frame)
+                maximizedBefore = Win32.isZoomed(frame)
                 val frameStyles = Win32.WS_CAPTION or Win32.WS_THICKFRAME or Win32.WS_SYSMENU or Win32.WS_MINIMIZEBOX or Win32.WS_MAXIMIZEBOX
                 Win32.setStyle(frame, savedStyle and frameStyles.toLong().inv())
                 val m = Win32.monitorRect(frame)
@@ -45,6 +53,9 @@ class DesktopWindow(private val window: ComposeWindow) {
                 Win32.setStyle(frame, savedStyle)
                 val r = checkNotNull(savedRect)
                 Win32.setPos(frame, r.left, r.top, r.width, r.height, Win32.SWP_FRAMECHANGED)
+                // Given back its old rect, a maximized window's frame fits the work area again, but AWT keeps the
+                // content at the monitor's size (the bottom of every page and the player's controls under the taskbar).
+                if (maximizedBefore) Win32.remaximize(frame, r)
             }
         }
         isFullscreen = fullscreen
