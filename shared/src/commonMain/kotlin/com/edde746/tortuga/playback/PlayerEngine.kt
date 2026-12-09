@@ -343,9 +343,10 @@ data class EngineState(
     /**
      * The file waits for its picture rather than playing or holding: from [PlayerEngine.load] until its first frame
      * shows, while mpv waits for data (`paused-for-cache`), while a seek is under way (mpv's `seeking`, until its
-     * `playback-restart`) and while the platform holds playback (a display mode switch; Apple's start gate). Never with
-     * an [error] or at the end ([eof]), nor once a file failed to open. A pause by the caller doesn't end it (the player
-     * shows the pause first). [com.edde746.tortuga.playback.mpv.MpvState.buffering] is the rule.
+     * `playback-restart`; not the engine's own seek to where it plays, which a speed change may make) and while the
+     * platform holds playback (a display mode switch; Apple's start gate). Never with an [error] or at the end ([eof]),
+     * nor once a file failed to open. A pause by the caller doesn't end it (the player shows the pause first).
+     * [com.edde746.tortuga.playback.mpv.MpvState.buffering] is the rule.
      */
     val buffering: Boolean = false,
     /**

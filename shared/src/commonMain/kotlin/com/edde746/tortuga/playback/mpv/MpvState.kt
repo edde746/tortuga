@@ -69,7 +69,8 @@ object MpvState {
      * Whether the engine shows a file as buffering ([com.edde746.tortuga.playback.EngineState.buffering], whose KDoc
      * is the contract): [open] a load went out and its file hasn't ended, [failed] it ended in an error, [eof] mpv
      * reached its end, [firstFrameShown] its first `playback-restart` came, [held] the platform holds playback (a display
-     * mode switch, Apple's start gate), [pausedForCache] mpv's `paused-for-cache`, [seeking] mpv's `seeking`.
+     * mode switch, Apple's start gate), [pausedForCache] mpv's `paused-for-cache`, [seeking] mpv's `seeking` for a seek
+     * that moves playback (not one in place, [MpvLifecycle.seekInPlace]).
      */
     internal fun buffering(
         open: Boolean,

@@ -199,7 +199,8 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
     /// write lands: playback would go on (old - new) × 4 s away from where the new speed puts it, the video waiting for
     /// the clock meanwhile, and a watch-together room's guest would drift off the room. A seek back to the position
     /// before the write (or to a seek's target still on its way) drops that audio, and playback goes on at the new
-    /// speed from there. The other outputs keep a short buffer and need no seek.
+    /// speed from there; a seek to where the picture is shows no buffering (`MpvLifecycle.seekInPlace`). The other
+    /// outputs keep a short buffer and need no seek.
     func setSpeed(speed: Double) {
         queue.async { [self] in
             let flush = speed != self.speed && audioOutputDriver == "avfoundation" && gate == nil && lifecycle.state.loaded
@@ -207,6 +208,7 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
             changingAudio { setProperty("speed", speed) }
             guard flush else { return }
             let position = seekTarget ?? lifecycle.state.positionSeconds
+            if seekTarget == nil { lifecycle.seekInPlace() }
             seekTarget = position
             command(["seek", String(position), "absolute+exact"])
         }

@@ -307,6 +307,32 @@ class MpvLifecycleTest {
     }
 
     @Test
+    fun aSeekInPlaceIsNoWaitButTheCacheRunningDryDuringItIs() {
+        playing()
+        mpv.seekInPlace()
+        mpv.flag("seeking", true)
+        assertFalse(mpv.state.buffering, "a speed change's seek to where it plays")
+        mpv.flag("paused-for-cache", true)
+        assertTrue(mpv.state.buffering, "the cache ran dry meanwhile")
+        mpv.flag("paused-for-cache", false)
+        assertFalse(mpv.playbackRestart())
+        mpv.flag("seeking", false)
+        assertFalse(mpv.state.buffering)
+
+        mpv.flag("seeking", true)
+        assertTrue(mpv.state.buffering, "the next seek moves playback")
+    }
+
+    @Test
+    fun aSeekInPlaceMpvNeverReportedEndsAtItsRestart() {
+        playing()
+        mpv.seekInPlace()
+        assertFalse(mpv.playbackRestart())
+        mpv.flag("seeking", true)
+        assertTrue(mpv.state.buffering, "a seek after it moves playback")
+    }
+
+    @Test
     fun anUnavailableOrEndlessValueIsNone() {
         playing()
         mpv.double("time-pos", 10.0)

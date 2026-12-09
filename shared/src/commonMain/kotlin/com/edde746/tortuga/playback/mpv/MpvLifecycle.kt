@@ -68,6 +68,9 @@ class MpvLifecycle {
     private var pausedForCache = false
     private var seeking = false
 
+    /** The seek under way only drops what the output holds ([seekInPlace]): no wait. */
+    private var seekingInPlace = false
+
     /** mpv's `pause`, and while the platform holds playback ([hold]) the viewer's own pause. */
     private var mpvPaused = false
     private var heldPaused: Boolean? = null
@@ -130,6 +133,8 @@ class MpvLifecycle {
     fun playbackRestart(): Boolean {
         if (startFilePending) return false
         frameShown = true
+        // A seek in place mpv ran too fast to report `seeking` for ends here.
+        if (!seeking) seekingInPlace = false
         set(state.copy(playbackRestarts = state.playbackRestarts + 1))
         return state.playbackRestarts == 1
     }
@@ -216,6 +221,15 @@ class MpvLifecycle {
         set(state)
     }
 
+    /**
+     * The engine seeks to where it plays to drop what its output holds (a speed change on an audio output that keeps
+     * seconds of audio at the old speed): the picture stays where it is, so mpv's `seeking` for it reports no
+     * buffering ([MpvState.buffering]) until the seek ends. A wait for the cache meanwhile still does.
+     */
+    fun seekInPlace() {
+        seekingInPlace = true
+    }
+
     /** What the display gets ([EngineState.outputDynamicRange]), as the platform's video output says. */
     fun outputRange(range: DynamicRange?) = set(state.copy(outputDynamicRange = range))
 
@@ -272,7 +286,10 @@ class MpvLifecycle {
                 "mute" -> (value as Boolean?)?.let { s.copy(muted = it) } ?: s
                 "pause" -> s.also { mpvPaused = value as Boolean? ?: false }
                 "paused-for-cache" -> s.also { pausedForCache = value as Boolean? ?: false }
-                "seeking" -> s.also { seeking = value as Boolean? ?: false }
+                "seeking" -> s.also {
+                    seeking = value as Boolean? ?: false
+                    if (!seeking) seekingInPlace = false
+                }
                 "eof-reached" -> s.copy(eof = value as Boolean? ?: false)
                 "seekable" -> s.copy(seekable = value as Boolean? ?: false)
                 "estimated-vf-fps" -> s.also { estimatedFps = value as Double? }.withRateFactor()
@@ -356,6 +373,7 @@ class MpvLifecycle {
         cacheState = null
         // The last file's cadence says nothing of this one's, and the next frames report it anew.
         estimatedFps = null
+        seekingInPlace = false
         set(
             from.copy(
                 positionSeconds = 0.0,
@@ -386,7 +404,7 @@ class MpvLifecycle {
                 firstFrameShown = frameShown,
                 held = heldPaused != null,
                 pausedForCache = pausedForCache,
-                seeking = seeking,
+                seeking = seeking && !seekingInPlace,
             ),
         )
     }
