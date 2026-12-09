@@ -12,11 +12,16 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
+import com.edde746.tortuga.input.InputContext
+import com.edde746.tortuga.input.InputEvent
+import com.edde746.tortuga.input.InputProfile
+import com.edde746.tortuga.input.Keymap
 import com.edde746.tortuga.input.PlayerCommand
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.player.VolumeState
@@ -24,9 +29,13 @@ import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.ui.theme.TortugaColors
 import kotlin.math.roundToInt
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** The desktop control bar's volume slider: a small round thumb on a thin track, set by the pointer and the keys. */
+/**
+ * The desktop control bar's volume slider: a small round thumb on a thin track, set by the pointer and the keys; the
+ * wheel over it, as over the rest of the bars, sets the player's volume as over the video.
+ */
 @OptIn(ExperimentalTestApi::class)
 class VolumeSliderTest {
     private val commands = mutableListOf<PlayerCommand>()
@@ -45,11 +54,11 @@ class VolumeSliderTest {
 
     /**
      * It says the volume to screen readers, and with keyboard focus (the thumb grows a step for it) the arrow keys step
-     * it up and down.
+     * it up and down: the player's keymap, which seeks with Right and Left over the video, leaves them to it.
      */
     @Test
     fun theArrowKeysStepTheVolume() = runComposeUiTest {
-        player(FormFactor.DESKTOP, onCommand = { commands += it }) { testPlayerState().copy(volume = sixtyPercent) }
+        player(FormFactor.DESKTOP, onCommand = { commands += it }, onInput = desktopKeymap()) { testPlayerState().copy(volume = sixtyPercent) }
         val slider = slider().assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "60%"))
         val sixty = 60.0
         slider.requestFocus().performKeyInput { pressKey(Key.DirectionRight) }
@@ -59,6 +68,47 @@ class VolumeSliderTest {
         slider.assertIsFocused()
         val focused = thumbHeight(slider)
         assertTrue(focused in 14..16, "the focused thumb is $focused dp tall")
+        runOnIdle { assertEquals(emptyList(), commands.filterIsInstance<PlayerCommand.SeekBy>(), "seeks while the slider had focus") }
+    }
+
+    /**
+     * A wheel notch up over the slider, and over the top bar's Back, reaches the player once each; the slider moves only
+     * as the player sets it.
+     */
+    @Test
+    fun theWheelOverTheBarsGoesToThePlayerOnce() = runComposeUiTest {
+        val wheels = mutableListOf<Double>()
+        val onInput = { event: InputEvent ->
+            if (event is InputEvent.Wheel) wheels += event.steps
+            event is InputEvent.Wheel
+        }
+        player(FormFactor.DESKTOP, onCommand = { commands += it }, onInput = onInput) { testPlayerState().copy(volume = sixtyPercent) }
+        slider().performMouseInput { moveTo(center); scroll(-1f) }
+        onNodeWithContentDescription(T.nav.player.close).performMouseInput { moveTo(center); scroll(-1f) }
+        runOnIdle {
+            assertEquals(2, wheels.size, "wheel events the player got: $wheels")
+            assertTrue(wheels.all { it > 0.0 }, "notches up: $wheels")
+            assertEquals(emptyList(), commands.filterIsInstance<PlayerCommand.SetVolume>(), "the slider's own volume changes")
+        }
+    }
+
+    /**
+     * The player's keys as the desktop keymap takes them with the controls up and the focus the player reports
+     * ([InputEvent.ControlFocus]); what it takes goes to [commands].
+     */
+    private fun desktopKeymap(): (InputEvent) -> Boolean {
+        val keymap = Keymap.forProfile(InputProfile.DESKTOP)
+        var onControl = false
+        return { event ->
+            when (event) {
+                is InputEvent.ControlFocus -> {
+                    onControl = event.onControl
+                    true
+                }
+                is InputEvent.KeyDown -> keymap.key(event.key, event.modifiers, InputContext(controlsVisible = true, controlFocused = onControl))?.also { commands += it } != null
+                else -> false
+            }
+        }
     }
 
     private val sixtyPercent = VolumeState(60, 0.6f, muted = false, label = "60%")

@@ -145,6 +145,15 @@ class UpNextTest {
         assertEquals(upNext(progress = null), state.prompt)
     }
 
+    /** Focus moving by itself (the controls taking it as they come up) is no input of the viewer's: the countdown goes on. */
+    @Test
+    fun onTvFocusTheControlsTakeLeavesIt() = playerTest(InputProfile.TV) {
+        sessionInfo { it.copy(nextEpisode = next) }
+        playing(position = 590.0, duration = 600.0)
+        input(InputEvent.ControlFocus(onControl = true))
+        assertNotNull(state.prompt?.progress, "the countdown after focus came to the controls")
+    }
+
     @Test
     fun onTvBackDismissesItUntilThePositionIsBackBeforeItsStart() = playerTest(InputProfile.TV) {
         sessionInfo { it.copy(nextEpisode = next.copy(countdownSeconds = 30)) }

@@ -152,12 +152,14 @@ fun PlayerRoute(app: AppSession) {
  * player's place by as much, under them, as video players do; the controls keep to the player's place.
  *
  * Input: keys go to [onInput] before any focused control sees them (with key-up, and auto-repeat marked), so the
- * keymap decides and only what it leaves alone moves focus or presses the focused button; Back goes to the store as
- * [PlayerCommand.Back] once, on its release. Clicks and taps on the video go with the platform's click count (the
- * store tells a click from a double click), pointer moves say whether they are over the controls, the wheel goes as
- * notches, and on a touch screen two fingers pinching the video as [InputEvent.Pinch] (the zoom), one finger held on it
- * as [InputEvent.Hold] (2×) and one dragged up or down it as [InputEvent.Swipe] (the brightness and the volume, with
- * the edges the system swipes from). The held speed shows with the transient message, a swipe's level on its side.
+ * keymap decides and only what it leaves alone moves focus or presses the focused button (focus moving onto a control
+ * or off them goes as [InputEvent.ControlFocus]: a keyboard's arrows and Enter are then the control's); Back goes to
+ * the store as [PlayerCommand.Back] once, on its release. Clicks and taps on the video go with the platform's click
+ * count (the store tells a click from a double click), pointer moves say whether they are over the controls, the wheel
+ * goes as notches (over the video, and over the top and bottom bars where no control takes it), and on a touch screen
+ * two fingers pinching the video as [InputEvent.Pinch] (the zoom), one finger held on it as [InputEvent.Hold] (2×) and
+ * one dragged up or down it as [InputEvent.Swipe] (the brightness and the volume, with the edges the system swipes
+ * from). The held speed shows with the transient message, a swipe's level on its side.
  * Buttons, menus and the seek bar send [onCommand] directly.
  *
  * Menus open in a [com.edde746.tortuga.ui.components.TortugaSheet] on phones, tablets and TV (a bottom sheet, a side
@@ -284,7 +286,9 @@ fun PlayerScreen(
             .onPreviewKeyEvent(::onKey)
             .onFocusChanged {
                 focus.inPlayer = it.hasFocus
-                focus.onControl = it.hasFocus && !it.isFocused
+                val onControl = it.hasFocus && !it.isFocused
+                if (onControl != focus.onControl) input(InputEvent.ControlFocus(onControl))
+                focus.onControl = onControl
                 if (!it.hasFocus) releaseKeys()
             }
             .focusHome(::home)
@@ -459,18 +463,7 @@ private fun BoxScope.PlayerOverlays(
             .fillMaxSize()
             .pointerInput(Unit) { detectVideoTouch({ edges }) { input(it) } }
             .pointerInput(Unit) { detectPinch { input(it) } }
-            .pointerInput(Unit) {
-                awaitPointerEventScope {
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        if (event.type != PointerEventType.Scroll) continue
-                        val change = event.changes.firstOrNull() ?: continue
-                        // Compose reports wheel-down as positive; the store counts notches scrolled up.
-                        val notches = -change.scrollDelta.y.toDouble()
-                        if (notches != 0.0 && input(InputEvent.Wheel(notches))) change.consume()
-                    }
-                }
-            },
+            .wheelToPlayer { input(it) },
     )
 
     // While a desktop menu's panel is open a screen reader reaches it alone, as it does a sheet (the overlay host hides
@@ -487,7 +480,8 @@ private fun BoxScope.PlayerOverlays(
                 buttons = focus.menuButtons,
                 onCommand = onCommand,
                 onReach = { topReach = it },
-                modifier = Modifier.align(Alignment.TopCenter).controlRegion(regions, "top"),
+                // The wheel over the bars goes to the player as over the video, where no control takes it.
+                modifier = Modifier.align(Alignment.TopCenter).wheelToPlayer { input(it) }.controlRegion(regions, "top"),
             )
             // Over the error, the top bar's title and Back alone: nothing behind its black to reach.
             if (state.showsPlaybackControls) {
@@ -500,7 +494,7 @@ private fun BoxScope.PlayerOverlays(
                     onTimelineFocusChanged = onTimelineFocusChanged,
                     onControlsHeight = { controlsReach = it },
                     onReach = { bottomReach = it },
-                    modifier = Modifier.align(Alignment.BottomCenter).controlRegion(regions, "bottom"),
+                    modifier = Modifier.align(Alignment.BottomCenter).wheelToPlayer { input(it) }.controlRegion(regions, "bottom"),
                 )
             }
         }
@@ -943,6 +937,22 @@ private fun Modifier.controlRegion(regions: ControlRegions, name: String): Modif
     this then ControlRegionElement(regions, name) then Modifier.pointerInput(Unit) {
         awaitPointerEventScope { while (true) awaitPointerEvent() }
     }
+
+/**
+ * The wheel, once nothing under the pointer took it (the volume slider, the buttons and the timeline don't), to the
+ * player as [InputEvent.Wheel]: Compose reports wheel-down as positive, the store counts notches scrolled up.
+ */
+private fun Modifier.wheelToPlayer(onInput: (InputEvent) -> Boolean): Modifier = pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Final)
+            if (event.type != PointerEventType.Scroll) continue
+            val change = event.changes.firstOrNull()?.takeUnless { it.isConsumed } ?: continue
+            val notches = -change.scrollDelta.y.toDouble()
+            if (notches != 0.0 && onInput(InputEvent.Wheel(notches))) change.consume()
+        }
+    }
+}
 
 private data class ControlRegionElement(val regions: ControlRegions, val name: String) : ModifierNodeElement<ControlRegionNode>() {
     override fun create() = ControlRegionNode(regions, name)

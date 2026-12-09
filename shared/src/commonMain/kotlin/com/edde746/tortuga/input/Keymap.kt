@@ -35,8 +35,17 @@ data class InputSteps(
 data class InputContext(
     val controlsVisible: Boolean = false,
     val menuOpen: Boolean = false,
-    /** The seek bar has focus (TV): left/right then scrub instead of moving focus. */
+    /**
+     * The seek bar has focus: on TV left/right then scrub instead of moving focus; with a keyboard they seek, as the
+     * bar has no keys of its own.
+     */
     val timelineFocused: Boolean = false,
+    /**
+     * Keyboard focus is on one of the player's controls (the seek bar too), not on the player itself
+     * ([InputEvent.ControlFocus]): with the controls up a keyboard's arrows and Enter are the control's (they move
+     * focus, step the volume slider, press the button).
+     */
+    val controlFocused: Boolean = false,
     val scrubbing: Boolean = false,
     /** The prompt button's command while it shows (the skip button, up next: `PlayerUiState.prompt`): Select or Enter presses it. */
     val prompt: PlayerCommand? = null,

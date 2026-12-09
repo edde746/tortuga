@@ -85,6 +85,14 @@ sealed interface InputEvent {
      * on a swipe or a press, outside the views that forward presses). It keeps the controls up, as using them does.
      */
     data object FocusMove : InputEvent
+
+    /**
+     * Keyboard focus moved onto one of the player's controls ([onControl]) or off them, back to the player itself or
+     * out of it. While a control has it and the controls show, the arrows and Enter are the control's
+     * ([InputContext.controlFocused]). Focus moving by itself (the controls taking it as they show) is no input of the
+     * viewer's: it keeps no controls up and stops no countdown.
+     */
+    data class ControlFocus(val onControl: Boolean) : InputEvent
 }
 
 /**

@@ -149,6 +149,31 @@ class KeymapTest {
         }
     }
 
+    /**
+     * With the controls up and keyboard focus on a control, the arrows and Enter are the control's, the prompt button
+     * showing or not; the other keys stay the player's. On the seek bar Left and Right still seek, and with the
+     * controls down (focus back on the player) the arrows seek and change the volume again.
+     */
+    @Test
+    fun keyboardsLeaveTheArrowsAndEnterToAFocusedControl() {
+        val onControl = InputContext(controlsVisible = true, controlFocused = true, prompt = PlayerCommand.SkipSegment)
+        for (keymap in listOf(desktop, touch)) {
+            for (key in listOf(InputKey.LEFT, InputKey.RIGHT, InputKey.UP, InputKey.DOWN, InputKey.SELECT)) {
+                assertNull(keymap.key(key, KeyModifiers.NONE, onControl), "$key on a focused control")
+            }
+            assertEquals(PlayerCommand.TogglePause, keymap.key(InputKey.SPACE, KeyModifiers.NONE, onControl))
+            assertEquals(PlayerCommand.ToggleMute, keymap.key(InputKey.M, KeyModifiers.NONE, onControl))
+            val onTimeline = onControl.copy(timelineFocused = true)
+            assertEquals(SeekBy(10.0), keymap.key(InputKey.RIGHT, KeyModifiers.NONE, onTimeline))
+            assertEquals(SeekBy(-10.0), keymap.key(InputKey.LEFT, KeyModifiers.NONE, onTimeline))
+            assertNull(keymap.key(InputKey.UP, KeyModifiers.NONE, onTimeline), "Up moves focus off the seek bar")
+            val down = onControl.copy(controlsVisible = false)
+            assertEquals(SeekBy(10.0), keymap.key(InputKey.RIGHT, KeyModifiers.NONE, down))
+            assertEquals(AdjustVolume(5.0), keymap.key(InputKey.UP, KeyModifiers.NONE, down))
+            assertEquals(PlayerCommand.SkipSegment, keymap.key(InputKey.SELECT, KeyModifiers.NONE, down))
+        }
+    }
+
     @Test
     fun tvRemoteKeys() {
         assertEquals(PlayerCommand.ToggleInfo, tv.key(InputKey.INFO, KeyModifiers.NONE, playing))

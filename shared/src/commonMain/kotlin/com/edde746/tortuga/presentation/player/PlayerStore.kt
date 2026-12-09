@@ -162,6 +162,8 @@ class PlayerStore(
     private var subtitleLanguage: String? = null
     private var infoVisible = false
     private var timelineFocused = false
+    /** Keyboard focus is on one of the controls, not the player itself ([InputEvent.ControlFocus]). */
+    private var controlFocused = false
     private var fullscreen = false
     /** How much of the player's height the bottom controls cover (the view measures it), and the lift last applied. */
     private var controlsHeight = 0.0
@@ -344,13 +346,14 @@ class PlayerStore(
      */
     fun onInput(event: InputEvent): Boolean {
         if (lock != null && event.touchesVideo()) return onLockedTouch(event)
-        interruptPrompt()
+        // Focus moving by itself (the controls taking it as they show) is no input of the viewer's.
+        if (event !is InputEvent.ControlFocus) interruptPrompt()
         return handleInput(event)
     }
 
     /** The pointer and touch events: the ones a locked screen shields ([onLockedTouch]). Keys and focus moves pass. */
     private fun InputEvent.touchesVideo(): Boolean = when (this) {
-        is InputEvent.KeyDown, is InputEvent.KeyUp, InputEvent.FocusMove -> false
+        is InputEvent.KeyDown, is InputEvent.KeyUp, InputEvent.FocusMove, is InputEvent.ControlFocus -> false
         is InputEvent.Click, is InputEvent.PointerMove, InputEvent.PointerExit, is InputEvent.Wheel,
         is InputEvent.Pinch, InputEvent.PinchEnd, is InputEvent.Swipe, is InputEvent.Hold -> true
     }
@@ -453,6 +456,10 @@ class PlayerStore(
         is InputEvent.Hold -> keymap.hold(event.held, inputContext())?.let { execute(it); true } ?: false
         InputEvent.FocusMove -> {
             if (controlsVisible()) restartAutoHide()
+            true
+        }
+        is InputEvent.ControlFocus -> {
+            controlFocused = event.onControl
             true
         }
     }
@@ -575,6 +582,7 @@ class PlayerStore(
         controlsVisible = controlsVisible(),
         menuOpen = menu != null,
         timelineFocused = timelineFocused,
+        controlFocused = controlFocused,
         scrubbing = scrubber.active,
         prompt = prompt()?.command,
         stillWatchingShown = sleep.asking != null,
