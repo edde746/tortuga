@@ -248,7 +248,7 @@ private fun Choices(state: GuideUiState, focus: FocusMemory, intents: GuideInten
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onNow != null) {
-            item(key = "now") { TortugaChip(T.guide.now, selected = false, onClick = onNow, modifier = Modifier.layoutProbe("guide.now")) }
+            item(key = "now") { TortugaChip(T.guide.now, selected = false, onClick = onNow, modifier = Modifier.layoutProbe("guide.now"), command = true) }
             item(key = "nowGap") { Spacer(Modifier.width(16.dp)) }
         }
         itemsIndexed(state.days, key = { _, day -> "day:${day.epochDay}" }) { index, day ->

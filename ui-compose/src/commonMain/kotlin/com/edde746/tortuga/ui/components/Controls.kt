@@ -483,11 +483,13 @@ fun TortugaIconButton(
  * narrower look centred ([widestLook]), so a pick moves no chip of its row. Focused it keeps its size and draws
  * nothing past its edge, so a row of chips keeps one height: the primary fill and a ring inside the edge, which marks a
  * selected chip's focus too ([TortugaSurface]'s `focusInset`). A [dropdown] chip opens a menu: it ends in the dropdown
- * arrow, and a screen reader hears a dropdown list ("selected" while it narrows what is shown) where the others are
- * tabs. An empty [label] leaves the icons alone (a menu chip where the row has no room for its text; name it for
- * screen readers through [modifier]). A chip given less than its width (a row that fits its chips to the window) cuts
- * its label short; the icons keep their room. [onLongClick] is a long press (touch) or a held Select (a remote), for
- * the chip's menu. On a touch screen it takes taps in at least 48 dp of height ([TortugaSurface]'s `hitTarget`).
+ * arrow, and a screen reader hears a dropdown list ("selected" while it narrows what is shown). A [command] chip acts
+ * rather than picks (a shortcut to a screen, a jump): a screen reader hears a button with no selected state, where the
+ * others are tabs, selected or not. An empty [label] leaves the icons alone (a menu chip where the row has no room for
+ * its text; name it for screen readers through [modifier]). A chip given less than its width (a row that fits its chips
+ * to the window) cuts its label short; the icons keep their room. [onLongClick] is a long press (touch) or a held
+ * Select (a remote), for the chip's menu. On a touch screen it takes taps in at least 48 dp of height
+ * ([TortugaSurface]'s `hitTarget`).
  * [contentLabel]: whether [label] is content text (an addon's or a person's), which takes its direction from its first
  * letter ([contentDirection]). [iconProbe]: the leading icon's harness name ([layoutProbe]), its bounds alone.
  */
@@ -504,6 +506,7 @@ fun TortugaChip(
     checkmark: Boolean = false,
     contentLabel: Boolean = false,
     iconProbe: String? = null,
+    command: Boolean = false,
 ) {
     val dimens = LocalTortugaDimens.current
     val filled = selected && !checkmark
@@ -516,8 +519,12 @@ fun TortugaChip(
         color = if (filled) MaterialTheme.colorScheme.primary else TortugaColors.SurfaceHigh,
         contentColor = if (filled) TortugaColors.OnPrimary else MaterialTheme.colorScheme.onSurface,
         enabled = enabled,
-        selected = if (dropdown && !selected) null else selected,
-        role = if (dropdown) Role.DropdownList else Role.Tab,
+        selected = if (command || dropdown && !selected) null else selected,
+        role = when {
+            dropdown -> Role.DropdownList
+            command -> Role.Button
+            else -> Role.Tab
+        },
         onLongClick = onLongClick,
         contentAlignment = Alignment.Center,
         focusInset = true,

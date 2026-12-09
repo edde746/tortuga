@@ -1,5 +1,6 @@
 package com.edde746.tortuga.ui.components
 
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -24,8 +25,9 @@ import com.edde746.tortuga.ui.theme.TortugaTheme
 import kotlin.test.Test
 
 /**
- * What a screen reader hears of the menus: a dropdown chip as a dropdown list whose options are radio buttons, the
- * one in effect selected; an item's menu on TV as buttons (the one in effect selected), not as choices.
+ * What a screen reader hears of the menus and chips: a dropdown chip as a dropdown list whose options are radio
+ * buttons, the one in effect selected; an item's menu on TV as buttons (the one in effect selected), not as choices; a
+ * chip that acts (a shortcut, a jump) as a button with no selected state, a chip that picks as a tab, selected or not.
  */
 @OptIn(ExperimentalTestApi::class)
 class MenuRolesTest {
@@ -46,6 +48,20 @@ class MenuRolesTest {
         }
         onNode(hasClickAction() and hasText("Mark as watched")).assert(hasRole(Role.Button)).assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Selected))
         onNode(hasClickAction() and hasText("Keep synced")).assert(hasRole(Role.Button)).assertIsSelected()
+    }
+
+    @Test
+    fun aChipThatActsIsAButtonAndAChipThatPicksATab() = runComposeUiTest {
+        menu(FormFactor.TV) {
+            Row {
+                TortugaChip("Now", selected = false, onClick = {}, command = true)
+                TortugaChip("Today", selected = true, onClick = {})
+                TortugaChip("Tomorrow", selected = false, onClick = {})
+            }
+        }
+        onNode(hasClickAction() and hasText("Now")).assert(hasRole(Role.Button)).assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Selected))
+        onNode(hasClickAction() and hasText("Today")).assert(hasRole(Role.Tab)).assertIsSelected()
+        onNode(hasClickAction() and hasText("Tomorrow")).assert(hasRole(Role.Tab)).assertIsNotSelected()
     }
 
     private fun hasRole(role: Role) = SemanticsMatcher.expectValue(SemanticsProperties.Role, role)

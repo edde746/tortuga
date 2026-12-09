@@ -85,6 +85,7 @@ internal fun BoardShortcuts(
                     .layoutProbe("board.shortcut.${shortcut.key}"),
                 leadingIcon = shortcut.tracker?.mark ?: shortcut.kind.icon,
                 iconProbe = "board.shortcut.${shortcut.key}.icon",
+                command = true,
             )
         }
     }
