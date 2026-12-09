@@ -8,6 +8,10 @@
 // (vendor JETBRAINS, provisioned by the foojay resolver): on another runtime AWT may miss the window manager's resizes.
 // The test-only options (a dev session, the test report) are the harness launcher's, in the harness source set below,
 // started without Gradle through `writeHarnessArgs`' argfile (the desktop test harness does that).
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.compose.multiplatform)
@@ -69,6 +73,72 @@ dependencies {
     testImplementation(libs.dbus.java.core)
 }
 
+// sqlite-jdbc carries its native library for every OS and architecture it supports (13 of its 14 MB). Each app image is
+// built on the OS and architecture it runs on (as its Skiko library is), so the jar the app, the harness launcher and
+// the tests take keeps only that one: org/sqlite/native/<OS>/<arch>/, in sqlite-jdbc's names (its OSInfo).
+val sqliteNativeFolder = run {
+    val os = System.getProperty("os.name")
+    val osFolder = when {
+        os.startsWith("Windows") -> "Windows"
+        os.startsWith("Linux") -> "Linux"
+        os.startsWith("Mac") -> "Mac"
+        else -> throw GradleException("sqlite-jdbc has no native library folder for $os")
+    }
+    val archFolder = when (val arch = System.getProperty("os.arch")) {
+        "amd64", "x86_64" -> "x86_64"
+        "aarch64" -> "aarch64"
+        else -> throw GradleException("sqlite-jdbc has no native library folder for $arch")
+    }
+    "$osFolder/$archFolder"
+}
+
+abstract class KeepSqliteNative : TransformAction<KeepSqliteNative.Parameters> {
+    interface Parameters : TransformParameters {
+        @get:Input
+        val folder: Property<String>
+    }
+
+    @get:InputArtifact
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val jar: Provider<FileSystemLocation>
+
+    override fun transform(outputs: TransformOutputs) {
+        val input = jar.get().asFile
+        if (!input.name.startsWith("sqlite-jdbc-")) {
+            outputs.file(input)
+            return
+        }
+        val natives = "org/sqlite/native/"
+        val keep = natives + parameters.folder.get() + "/"
+        var kept = 0
+        ZipFile(input).use { zip ->
+            ZipOutputStream(outputs.file(input.name).outputStream()).use { out ->
+                for (entry in zip.entries()) {
+                    if (entry.name.startsWith(natives) && !entry.name.startsWith(keep)) continue
+                    if (entry.name.startsWith(keep) && !entry.isDirectory) kept++
+                    out.putNextEntry(ZipEntry(entry.name).apply { time = entry.time })
+                    zip.getInputStream(entry).use { it.copyTo(out) }
+                    out.closeEntry()
+                }
+            }
+        }
+        if (kept == 0) throw GradleException("$input has no native library in $keep")
+    }
+}
+
+val sqliteNatives = Attribute.of("com.edde746.tortuga.sqlite-natives", String::class.java)
+dependencies {
+    attributesSchema { attribute(sqliteNatives) }
+    artifactTypes.getByName("jar").attributes.attribute(sqliteNatives, "all")
+    registerTransform(KeepSqliteNative::class) {
+        from.attribute(sqliteNatives, "all")
+        to.attribute(sqliteNatives, sqliteNativeFolder)
+        parameters.folder.set(sqliteNativeFolder)
+    }
+}
+configurations.matching { it.name in setOf("runtimeClasspath", "harnessRuntimeClasspath", "testRuntimeClasspath") }
+    .configureEach { attributes.attribute(sqliteNatives, sqliteNativeFolder) }
+
 // The modules the app ships, a group:name per line, for which :shared's ThirdPartyNoticesCoverageTest finds a notice.
 tasks.register("shippedModules") {
     val modules = configurations.runtimeClasspath.map { classpath ->
@@ -99,6 +169,8 @@ val licenseGroups = listOf("linux", "windows").associateWith { os -> (licenseApp
 // per component, which mpv-build collects from the sources it built; and in licenses/ the licence texts of what else the
 // app ships (licenses/README.md). About shows both: the groups both desktops take in common/, the others in their OS's.
 // Two groups never hold the same folder: the copy fails on a duplicate. An artifact without licence texts fails it too.
+// mpv-build's Linux libmpv carries its DWARF (about 22 MB); the copy here loses it on Linux, where the packages are built
+// (strip --strip-debug keeps the symbol table and the build ID).
 val packagedResources = tasks.register<Sync>("packagedResources") {
     from(mpvNativesPath) {
         include("**/libmpv-2.dll", "**/libmpv.so.2", "licenses/**")
@@ -111,12 +183,21 @@ val packagedResources = tasks.register<Sync>("packagedResources") {
     // The player's bundled shaders (one copy in the repository, which the Android app ships as assets).
     from(rootProject.file("android/mpv/src/main/assets/shaders")) { into("common/shaders") }
     includeEmptyDirs = false
-    into(layout.buildDirectory.dir("app-resources"))
+    val destination = layout.buildDirectory.dir("app-resources")
+    into(destination)
     val natives = files(mpvNativesPath)
     doFirst {
         val licenses = natives.singleFile.resolve("licenses")
         if (licenses.walk().none { it.isFile && it.length() > 0 }) {
             throw GradleException("libmpv's artifact has no licence texts in $licenses (mpv-build.lock.json's pin)")
+        }
+    }
+    if (isLinux) {
+        doLast {
+            destination.get().asFile.walk().filter { it.name == "libmpv.so.2" }.forEach { library ->
+                val status = ProcessBuilder("strip", "--strip-debug", library.absolutePath).inheritIO().start().waitFor()
+                if (status != 0) throw GradleException("strip --strip-debug $library exited $status")
+            }
         }
     }
 }
