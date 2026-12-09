@@ -146,6 +146,8 @@ struct AppShell: View {
             .onChange(of: coverShown, initial: true) { _, shown in PlayerOrientation.playerShown(shown) }
             #endif
             #if os(tvOS)
+            // Select on the tab bar picks the focused tab, which is the selected one there: the tab view doesn't tell.
+            .background(TabBarSelect { app.navigator.pick(destination: app.navigator.stacks.value.shown) })
             .trailingPanel(item: overlayBinding, id: "overlay.panel") { item in overlayPage(item) }
             .installLinkCover(app)
             .openOnPhoneCover(app)
@@ -321,7 +323,8 @@ struct AppShell: View {
         }
     }
 
-    /// The tab bar's selection: a tap on a tab, the selected one too, is a pick (`TortugaNavigator.pick`).
+    /// The tab bar's selection: a tap on a tab, the selected one too, is a pick (`TortugaNavigator.pick`). Apple TV's
+    /// tab view doesn't call the setter for the selected tab: there `TabBarSelect` picks it.
     private func tabBinding(_ selected: TopLevelDestination) -> Binding<TopLevelDestination> {
         Binding(get: { selected }, set: { app.navigator.pick(destination: $0) })
     }
@@ -470,3 +473,58 @@ private struct OverlayView: View {
         }
     }
 }
+
+#if os(tvOS)
+/// Calls `action` as the remote's Select is pressed while the tab bar has focus (`FocusRestore.focusInTabBar`): on the
+/// window, beside the tab bar's own handling of the press, which goes on.
+private struct TabBarSelect: UIViewRepresentable {
+    let action: @MainActor () -> Void
+
+    func makeUIView(context: Context) -> Probe {
+        let probe = Probe()
+        probe.isUserInteractionEnabled = false
+        return probe
+    }
+
+    func updateUIView(_ probe: Probe, context: Context) { probe.press.action = action }
+
+    final class Probe: UIView {
+        let press = TabBarSelectPress()
+
+        override func willMove(toWindow newWindow: UIWindow?) {
+            super.willMove(toWindow: newWindow)
+            window?.removeGestureRecognizer(press.recognizer)
+            newWindow?.addGestureRecognizer(press.recognizer)
+        }
+    }
+}
+
+/// The Select press of `TabBarSelect`: taken only while the tab bar has focus as it begins, never cancelling it.
+@MainActor
+private final class TabBarSelectPress: NSObject, UIGestureRecognizerDelegate {
+    let recognizer = UITapGestureRecognizer()
+    var action: @MainActor () -> Void = {}
+
+    override init() {
+        super.init()
+        recognizer.allowedPressTypes = [NSNumber(value: UIPress.PressType.select.rawValue)]
+        recognizer.allowedTouchTypes = []
+        recognizer.cancelsTouchesInView = false
+        recognizer.delegate = self
+        recognizer.addTarget(self, action: #selector(pressed))
+    }
+
+    @objc private func pressed() { action() }
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive press: UIPress) -> Bool {
+        FocusRestore.focusInTabBar
+    }
+
+    func gestureRecognizer(
+        _ gestureRecognizer: UIGestureRecognizer,
+        shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
+    ) -> Bool {
+        true
+    }
+}
+#endif

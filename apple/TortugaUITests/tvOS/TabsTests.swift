@@ -179,6 +179,24 @@ final class TabsTests: TortugaUITestCase {
         shot("menu: the board")
     }
 
+    /// Select on the tab bar's selected tab takes its stack back to its root, as a tap on the selected tab does on iOS:
+    /// Home's Calendar (a pushed screen that keeps the tab bar), then Select on Home's tab shows Home again.
+    func testSelectOnTheSelectedTabGoesBackToItsRoot() throws {
+        try launchDev(addon: true)
+        requireFocus("board.row.0.item.0", timeout: 90, "the first card has focus once Home's shelves load")
+        press(.up)
+        moveFocus(to: "board.shortcut.calendar", with: Self.rightToLeft ? .left : .right, limit: 6, "Right along Home's shortcuts reaches the Calendar")
+        press(.select)
+        require("calendar.month", timeout: 30, "the Calendar shortcut opens the Calendar")
+        focusTabBar()
+        requireFocus("nav.board", "Up from the Calendar reaches Home's tab")
+        shot("calendar, home tab focused")
+        press(.select)
+        requireGone("calendar.month", timeout: 10, "Select on Home's tab over the Calendar leaves the Calendar")
+        require("board.row.0.item.0", timeout: 10, "Select on Home's tab shows Home's shelves")
+        shot("home again")
+    }
+
     /// The test addon's series opened over Library, its first episode playing from the Streams sheet as the app ends:
     /// launched again on the same data, as a profile's session starts (`--dev-open restored`), the app shows the series'
     /// Detail, with no player and no sheet, and Menu from it shows Library.
