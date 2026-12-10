@@ -113,8 +113,9 @@ extension PlayerTests {
             fail("with hardware decoding off, the decoder row reads '\(decoder.exists ? fullText(of: decoder) : "nothing")', not Software")
         }
         shot("info")
-        // An iPhone's half-height sheet has the grabber alone, an iPad's form sheet Close.
-        if !isPad, element("player.info.close").exists { fail("the iPhone's info sheet shows Close besides its grabber") }
+        // An iPad's form sheet has Close, and so has an iPhone's: its player is turned, a compact height, where the
+        // sheet covers the screen and has no grabber to pull.
+        require("player.info.close", timeout: 2, "the info sheet has Close")
         closeSheet("player.info.close", showing: "player.info.panel", "Close (an iPhone: a pull down) closes the playback info")
 
         let before = playerPosition() ?? 0
