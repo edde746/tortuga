@@ -1,7 +1,7 @@
 package com.edde746.tortuga.playback.session
 
-import com.edde746.mpv.engine.EngineState
-import com.edde746.mpv.engine.MpvLoad
+import dev.edde746.mpv.engine.EngineState
+import dev.edde746.mpv.engine.MpvLoad
 import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.model.MetaItemPreview
 import com.edde746.tortuga.playback.resolve.lcgBytes

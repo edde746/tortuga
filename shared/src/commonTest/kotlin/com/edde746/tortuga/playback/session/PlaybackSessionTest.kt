@@ -1,11 +1,11 @@
 package com.edde746.tortuga.playback.session
 
-import com.edde746.mpv.engine.Chapter
-import com.edde746.mpv.engine.EngineError
-import com.edde746.mpv.engine.EngineErrorKind
-import com.edde746.mpv.engine.PlaybackOptions
-import com.edde746.mpv.engine.SubtitleStyle
-import com.edde746.mpv.engine.TrackKind
+import dev.edde746.mpv.engine.Chapter
+import dev.edde746.mpv.engine.EngineError
+import dev.edde746.mpv.engine.EngineErrorKind
+import dev.edde746.mpv.engine.PlaybackOptions
+import dev.edde746.mpv.engine.SubtitleStyle
+import dev.edde746.mpv.engine.TrackKind
 import com.edde746.tortuga.data.library.MetaSnapshot
 import com.edde746.tortuga.data.library.WatchedBitField
 import com.edde746.tortuga.data.settings.AutoPlayMode

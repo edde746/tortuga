@@ -1,23 +1,22 @@
 package com.edde746.tortuga.presentation.player
 
-import com.edde746.mpv.engine.AudioChannels
-import com.edde746.mpv.engine.Chapter
-import com.edde746.mpv.engine.CustomShader
-import com.edde746.mpv.engine.DynamicRange
-import com.edde746.mpv.engine.EngineState
-import com.edde746.mpv.engine.PlayerEngine
-import com.edde746.mpv.engine.ShaderFile
-import com.edde746.mpv.engine.ShaderFiles
-import com.edde746.mpv.engine.ShaderPreset
-import com.edde746.mpv.engine.SkipSegment
-import com.edde746.mpv.engine.SkipSegments
-import com.edde746.mpv.engine.Track
-import com.edde746.mpv.engine.TrackKind
-import com.edde746.mpv.engine.VideoFit
-import com.edde746.mpv.engine.VideoLayout
-import com.edde746.mpv.engine.files
-import com.edde746.mpv.engine.runsCustomShaders
-import com.edde746.mpv.engine.runsOn
+import dev.edde746.mpv.engine.AudioChannels
+import dev.edde746.mpv.engine.Chapter
+import dev.edde746.mpv.engine.CustomShader
+import dev.edde746.mpv.engine.DynamicRange
+import dev.edde746.mpv.engine.EngineState
+import dev.edde746.mpv.engine.PlayerEngine
+import dev.edde746.mpv.engine.ShaderFile
+import dev.edde746.mpv.engine.ShaderFiles
+import dev.edde746.mpv.engine.ShaderPreset
+import dev.edde746.mpv.engine.SkipSegment
+import dev.edde746.mpv.engine.SkipSegments
+import dev.edde746.mpv.engine.Track
+import dev.edde746.mpv.engine.TrackKind
+import dev.edde746.mpv.engine.VideoFit
+import dev.edde746.mpv.engine.VideoLayout
+import dev.edde746.mpv.engine.files
+import dev.edde746.mpv.engine.runsOn
 import com.edde746.tortuga.data.settings.SkipMode
 import com.edde746.tortuga.input.InputContext
 import com.edde746.tortuga.input.InputEvent
@@ -1008,11 +1007,8 @@ class PlayerStore(
         return if (preset.runsOn(renderer)) preset else ShaderPreset.Off
     }
 
-    /** The Shaders page imports: the device has file dialogs and its renderer runs imported shaders. */
-    private fun importsCustomShaders(): Boolean {
-        val renderer = shaderFiles?.renderer ?: return false
-        return importsShaders && renderer.runsCustomShaders
-    }
+    /** The Shaders page imports: the device has file dialogs and shader files (every renderer runs imported shaders). */
+    private fun importsCustomShaders(): Boolean = importsShaders && shaderFiles != null
 
     /** Forgets the imported shader [id] and deletes its copy; the shaders go off if it was running. */
     private fun deleteShader(files: ShaderFiles, id: String) {

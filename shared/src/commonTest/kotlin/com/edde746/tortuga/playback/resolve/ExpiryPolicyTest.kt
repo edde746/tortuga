@@ -1,6 +1,6 @@
 package com.edde746.tortuga.playback.resolve
 
-import com.edde746.mpv.engine.EngineError
+import dev.edde746.mpv.engine.EngineError
 import com.edde746.tortuga.playback.PlaybackFailure
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode

@@ -10,7 +10,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
-import com.edde746.mpv.engine.PlayerEngine
+import dev.edde746.mpv.engine.PlayerEngine
 import com.edde746.tortuga.app.BundledText
 import com.edde746.tortuga.app.PlatformPlayback
 import com.edde746.tortuga.input.PlayerCommand

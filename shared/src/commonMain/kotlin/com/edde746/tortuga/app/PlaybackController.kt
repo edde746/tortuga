@@ -1,6 +1,6 @@
 package com.edde746.tortuga.app
 
-import com.edde746.mpv.engine.PlayerEngine
+import dev.edde746.mpv.engine.PlayerEngine
 import com.edde746.tortuga.kids.KidsVerdict
 import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.playback.output.PlaybackOutput
@@ -197,7 +197,7 @@ class PlaybackController internal constructor(
         stopPlayback(replaced = true)
         choosing = null
         val playback = platform.createPlayback()
-        val session = graph.playbackSession(profileId, playback.engine, playback.hardwareDecoder, picks)
+        val session = graph.playbackSession(profileId, playback.engine, playback.hardwareDecoder, picks, playback.subtitleMargins)
         session.trackCarries = trackCarries
         val config = graph.playerConfig(platform.playerConfig)
         val store = graph.playerStore(session, host, config, platform.shaderFiles, platform.hasFileDialogs)

@@ -1,7 +1,7 @@
 package com.edde746.tortuga.presentation.player
 
-import com.edde746.mpv.engine.Track
-import com.edde746.mpv.engine.TrackKind
+import dev.edde746.mpv.engine.Track
+import dev.edde746.mpv.engine.TrackKind
 import com.edde746.tortuga.lang.LanguageNames
 import com.edde746.tortuga.playback.session.TrackChooser
 import com.edde746.tortuga.strings.T

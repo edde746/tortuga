@@ -1,7 +1,7 @@
 package com.edde746.tortuga.playback.resolve
 
-import com.edde746.mpv.engine.EngineError
-import com.edde746.mpv.engine.EngineErrorKind
+import dev.edde746.mpv.engine.EngineError
+import dev.edde746.mpv.engine.EngineErrorKind
 import com.edde746.tortuga.playback.PlaybackFailure
 
 /**

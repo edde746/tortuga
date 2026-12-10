@@ -1,6 +1,6 @@
 package com.edde746.tortuga.presentation.player
 
-import com.edde746.mpv.engine.Chapter
+import dev.edde746.mpv.engine.Chapter
 import com.edde746.tortuga.input.InputKey
 import com.edde746.tortuga.input.InputProfile
 import com.edde746.tortuga.input.PlayerCommand

@@ -1,7 +1,7 @@
 package com.edde746.tortuga.presentation.player
 
-import com.edde746.mpv.engine.SkipKind
-import com.edde746.mpv.engine.SkipSegment
+import dev.edde746.mpv.engine.SkipKind
+import dev.edde746.mpv.engine.SkipSegment
 import com.edde746.tortuga.data.settings.SkipMode
 import com.edde746.tortuga.playback.session.SkipModes
 import kotlinx.coroutines.CoroutineScope

@@ -1,18 +1,19 @@
 package com.edde746.tortuga.playback.session
 
-import com.edde746.mpv.engine.AudioChannels
-import com.edde746.mpv.engine.EngineError
-import com.edde746.mpv.engine.EngineErrorKind
-import com.edde746.mpv.engine.EngineState
-import com.edde746.mpv.engine.HardwareDecoder
-import com.edde746.mpv.engine.LoadRequest
-import com.edde746.mpv.engine.PlaybackOptions
-import com.edde746.mpv.engine.PlayerEngine
-import com.edde746.mpv.engine.PlayerEngineListener
-import com.edde746.mpv.engine.SubtitleStyle
-import com.edde746.mpv.engine.Track
-import com.edde746.mpv.engine.TrackKind
-import com.edde746.mpv.engine.VideoLayout
+import dev.edde746.mpv.engine.AudioChannels
+import dev.edde746.mpv.engine.Downmix
+import dev.edde746.mpv.engine.EngineError
+import dev.edde746.mpv.engine.EngineErrorKind
+import dev.edde746.mpv.engine.EngineState
+import dev.edde746.mpv.engine.HardwareDecoder
+import dev.edde746.mpv.engine.LoadRequest
+import dev.edde746.mpv.engine.PlaybackOptions
+import dev.edde746.mpv.engine.PlayerEngine
+import dev.edde746.mpv.engine.PlayerEngineListener
+import dev.edde746.mpv.engine.SubtitleStyle
+import dev.edde746.mpv.engine.Track
+import dev.edde746.mpv.engine.TrackKind
+import dev.edde746.mpv.engine.VideoLayout
 import com.edde746.tortuga.addons.AddonAggregator
 import com.edde746.tortuga.addons.AddonTransport
 import com.edde746.tortuga.data.LocalData
@@ -151,7 +152,8 @@ internal class ScriptedEngine : PlayerEngine {
     override fun setMuted(muted: Boolean) = report { it.copy(muted = muted) }
     override fun setVideoLayout(layout: VideoLayout) = Unit
     override fun setAudioNormalization(enabled: Boolean) = Unit
-    override fun setAudioChannels(channels: AudioChannels) = Unit
+    override fun setAudioChannels(channels: AudioChannels, downmix: Downmix) = Unit
+    override fun stop() = Unit
     override fun setShaders(paths: List<String>) = Unit
     override fun setAudioDevice(name: String) = Unit
     override fun setStatsWanted(wanted: Boolean) = Unit

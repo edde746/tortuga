@@ -1,15 +1,16 @@
 package com.edde746.tortuga.watch.e2e
 
-import com.edde746.mpv.engine.AudioChannels
-import com.edde746.mpv.engine.EngineError
-import com.edde746.mpv.engine.EngineErrorKind
-import com.edde746.mpv.engine.EngineState
-import com.edde746.mpv.engine.LoadRequest
-import com.edde746.mpv.engine.PlayerEngine
-import com.edde746.mpv.engine.PlayerEngineListener
-import com.edde746.mpv.engine.SubtitleStyle
-import com.edde746.mpv.engine.TrackKind
-import com.edde746.mpv.engine.VideoLayout
+import dev.edde746.mpv.engine.AudioChannels
+import dev.edde746.mpv.engine.Downmix
+import dev.edde746.mpv.engine.EngineError
+import dev.edde746.mpv.engine.EngineErrorKind
+import dev.edde746.mpv.engine.EngineState
+import dev.edde746.mpv.engine.LoadRequest
+import dev.edde746.mpv.engine.PlayerEngine
+import dev.edde746.mpv.engine.PlayerEngineListener
+import dev.edde746.mpv.engine.SubtitleStyle
+import dev.edde746.mpv.engine.TrackKind
+import dev.edde746.mpv.engine.VideoLayout
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -138,7 +139,8 @@ internal class SimulatedEngine(
     override fun setMuted(muted: Boolean) = report { it.copy(muted = muted) }
     override fun setVideoLayout(layout: VideoLayout) = Unit
     override fun setAudioNormalization(enabled: Boolean) = Unit
-    override fun setAudioChannels(channels: AudioChannels) = Unit
+    override fun setAudioChannels(channels: AudioChannels, downmix: Downmix) = Unit
+    override fun stop() = Unit
     override fun setShaders(paths: List<String>) = Unit
     override fun setAudioDevice(name: String) = Unit
     override fun setStatsWanted(wanted: Boolean) = Unit

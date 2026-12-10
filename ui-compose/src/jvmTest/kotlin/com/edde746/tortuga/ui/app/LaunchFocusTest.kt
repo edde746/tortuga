@@ -23,7 +23,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
-import com.edde746.mpv.engine.PlayerEngine
+import dev.edde746.mpv.engine.PlayerEngine
 import com.edde746.tortuga.app.AppBootstrap
 import com.edde746.tortuga.app.BuildFlavor
 import com.edde746.tortuga.app.BundledText

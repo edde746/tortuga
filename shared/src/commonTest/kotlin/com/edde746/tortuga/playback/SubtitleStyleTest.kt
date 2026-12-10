@@ -1,6 +1,6 @@
 package com.edde746.tortuga.playback
 
-import com.edde746.mpv.engine.SubtitleStyle
+import dev.edde746.mpv.engine.SubtitleStyle
 import com.edde746.tortuga.data.settings.DeviceSettings
 import com.edde746.tortuga.data.settings.SubtitleAppearance
 import com.edde746.tortuga.data.settings.SubtitleColor
@@ -79,6 +79,7 @@ class SubtitleStyleTest {
         assertEquals(
             mapOf(
                 "sub-ass-override" to "scale",
+                "sub-font" to "sans-serif",
                 "sub-font-size" to "57",
                 "sub-color" to "#FFFFFF00",
                 "sub-outline-size" to "2.475",
@@ -87,6 +88,7 @@ class SubtitleStyleTest {
                 "sub-back-color" to "#800000FF",
                 "sub-shadow-offset" to "6",
                 "sub-bold" to "no",
+                "sub-italic" to "no",
             ),
             SubtitleStyle.of(default, system).properties(),
         )

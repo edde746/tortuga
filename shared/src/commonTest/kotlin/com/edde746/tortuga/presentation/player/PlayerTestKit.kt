@@ -1,19 +1,20 @@
 package com.edde746.tortuga.presentation.player
 
-import com.edde746.mpv.engine.AudioChannels
-import com.edde746.mpv.engine.CustomShader
-import com.edde746.mpv.engine.EngineState
-import com.edde746.mpv.engine.LoadRequest
-import com.edde746.mpv.engine.PlayerEngine
-import com.edde746.mpv.engine.PlayerEngineListener
-import com.edde746.mpv.engine.ShaderFile
-import com.edde746.mpv.engine.ShaderFiles
-import com.edde746.mpv.engine.ShaderPreset
-import com.edde746.mpv.engine.ShaderRenderer
-import com.edde746.mpv.engine.SubtitleStyle
-import com.edde746.mpv.engine.TrackKind
-import com.edde746.mpv.engine.VideoFit
-import com.edde746.mpv.engine.VideoLayout
+import dev.edde746.mpv.engine.AudioChannels
+import dev.edde746.mpv.engine.Downmix
+import dev.edde746.mpv.engine.CustomShader
+import dev.edde746.mpv.engine.EngineState
+import dev.edde746.mpv.engine.LoadRequest
+import dev.edde746.mpv.engine.PlayerEngine
+import dev.edde746.mpv.engine.PlayerEngineListener
+import dev.edde746.mpv.engine.ShaderFile
+import dev.edde746.mpv.engine.ShaderFiles
+import dev.edde746.mpv.engine.ShaderPreset
+import dev.edde746.mpv.engine.ShaderRenderer
+import dev.edde746.mpv.engine.SubtitleStyle
+import dev.edde746.mpv.engine.TrackKind
+import dev.edde746.mpv.engine.VideoFit
+import dev.edde746.mpv.engine.VideoLayout
 import com.edde746.tortuga.input.InputEvent
 import com.edde746.tortuga.input.InputKey
 import com.edde746.tortuga.input.InputProfile
@@ -128,7 +129,7 @@ class FakeEngine(private val state: MutableStateFlow<EngineState>) : PlayerEngin
         normalizations += enabled
     }
 
-    override fun setAudioChannels(channels: AudioChannels) {
+    override fun setAudioChannels(channels: AudioChannels, downmix: Downmix) {
         this.channels += channels
     }
 
@@ -146,6 +147,8 @@ class FakeEngine(private val state: MutableStateFlow<EngineState>) : PlayerEngin
     }
 
     override fun load(request: LoadRequest) = error("the session loads streams, not the store")
+
+    override fun stop() = error("the session stops the engine, not the store")
 
     override fun addSubtitle(url: String, title: String?, lang: String?) = error("the session adds subtitles, not the store")
 
@@ -357,6 +360,8 @@ class FakeShaderFiles(override val renderer: ShaderRenderer = ShaderRenderer.LIB
     override suspend fun delete(fileName: String) {
         deleted += fileName
     }
+
+    override suspend fun ambientLighting(): String = "/app/shaders/ambient-lighting.glsl"
 }
 
 class FakeHost : PlayerHost {

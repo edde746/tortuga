@@ -3,7 +3,7 @@ package com.edde746.tortuga.ui.app
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import com.edde746.mpv.engine.PlayerEngine
+import dev.edde746.mpv.engine.PlayerEngine
 import com.edde746.tortuga.app.AppPlatform
 import java.io.File
 import kotlin.time.Duration

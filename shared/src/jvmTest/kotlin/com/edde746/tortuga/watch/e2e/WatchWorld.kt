@@ -1,7 +1,7 @@
 package com.edde746.tortuga.watch.e2e
 
-import com.edde746.mpv.engine.HardwareDecoder
-import com.edde746.mpv.engine.PlayerEngine
+import dev.edde746.mpv.engine.HardwareDecoder
+import dev.edde746.mpv.engine.PlayerEngine
 import com.edde746.tortuga.addons.Loadable
 import com.edde746.tortuga.app.ActivePlayback
 import com.edde746.tortuga.app.AppGraph

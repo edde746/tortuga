@@ -1,7 +1,7 @@
 package com.edde746.tortuga.app
 
-import com.edde746.mpv.engine.AudioChannels
-import com.edde746.mpv.engine.VideoFit
+import dev.edde746.mpv.engine.AudioChannels
+import dev.edde746.mpv.engine.VideoFit
 import com.edde746.tortuga.data.settings.DeviceSetting
 import com.edde746.tortuga.data.settings.SubtitleColor
 import com.edde746.tortuga.data.settings.SubtitleOutline

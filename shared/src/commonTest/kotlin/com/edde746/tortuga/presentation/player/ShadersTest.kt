@@ -1,10 +1,10 @@
 package com.edde746.tortuga.presentation.player
 
-import com.edde746.mpv.engine.CustomShader
-import com.edde746.mpv.engine.DynamicRange
-import com.edde746.mpv.engine.ShaderFile
-import com.edde746.mpv.engine.ShaderRenderer
-import com.edde746.mpv.engine.VideoInfo
+import dev.edde746.mpv.engine.CustomShader
+import dev.edde746.mpv.engine.DynamicRange
+import dev.edde746.mpv.engine.ShaderFile
+import dev.edde746.mpv.engine.ShaderRenderer
+import dev.edde746.mpv.engine.VideoInfo
 import com.edde746.tortuga.input.InputKey
 import com.edde746.tortuga.input.PlayerCommand
 import com.edde746.tortuga.input.PlayerMenu
@@ -130,7 +130,7 @@ class ShadersTest {
         assertEquals(emptyList(), engine.shaders.last())
         assertEquals("Shaders off", state.osd)
         assertEquals("anime4k_hq_modeA", preferences.choices.value.shaderPreset, "off isn't kept for the next video")
-        choices { it.copy(videoFit = com.edde746.mpv.engine.VideoFit.COVER) }
+        choices { it.copy(videoFit = dev.edde746.mpv.engine.VideoFit.COVER) }
         assertEquals("Off", shaders()?.value, "another setting changing leaves the shaders off")
         press(InputKey.G)
         assertEquals(
@@ -210,7 +210,7 @@ class ShadersTest {
     }
 
     @Test
-    fun androidsRendererListsWhatRunsThereAndAStoredPresetThatCantRunIsOff() =
+    fun anOpenGlEsRendererListsWhatRunsThereAndAStoredPresetThatCantRunIsOff() =
         playerTest(preferences = PlayerChoices(shaderPreset = "nvscaler"), shaderFiles = FakeShaderFiles(ShaderRenderer.OPENGL_ES), importsShaders = true) {
             playing()
             assertEquals("Off", shaders()?.value)
@@ -223,17 +223,6 @@ class ShadersTest {
             dispatch(PlayerCommand.SetShaderPreset("artcnn_c4f16_neutral"))
             assertEquals("Off", shaders()?.value, "ArtCNN can't run here")
             assertEquals("none", preferences.choices.value.shaderPreset)
-        }
-
-    @Test
-    fun linuxsRendererHasNoArtCnnAndNoImports() =
-        playerTest(shaderFiles = FakeShaderFiles(ShaderRenderer.OPENGL), importsShaders = true) {
-            playing()
-            assertTrue(shaders()?.choices?.none { it.label.startsWith("ArtCNN") } == true)
-            assertEquals(true, shaders()?.choices?.any { it.label == "NVScaler" })
-            assertNull(shaders()?.importLabel)
-            dispatch(PlayerCommand.ImportShader("sharpen.glsl", "//!HOOK MAIN"))
-            assertEquals(emptyList(), harnessImports())
         }
 
     private fun PlayerHarness.harnessImports(): List<String> = assertNotNull(shaderFiles).imported

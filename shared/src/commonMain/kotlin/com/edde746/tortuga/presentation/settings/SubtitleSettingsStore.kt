@@ -1,6 +1,6 @@
 package com.edde746.tortuga.presentation.settings
 
-import com.edde746.mpv.engine.SubtitleStyle
+import dev.edde746.mpv.engine.SubtitleStyle
 import com.edde746.tortuga.data.settings.DeviceSetting
 import com.edde746.tortuga.data.settings.DeviceSettingsRepository
 import com.edde746.tortuga.data.settings.SubtitleAppearance

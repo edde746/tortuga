@@ -1,9 +1,9 @@
 package com.edde746.tortuga.playback.session
 
-import com.edde746.mpv.engine.EngineState
-import com.edde746.mpv.engine.SkipKind
-import com.edde746.mpv.engine.SkipSegment
-import com.edde746.mpv.engine.TrackKind
+import dev.edde746.mpv.engine.EngineState
+import dev.edde746.mpv.engine.SkipKind
+import dev.edde746.mpv.engine.SkipSegment
+import dev.edde746.mpv.engine.TrackKind
 import com.edde746.tortuga.data.settings.ProfileSetting
 import com.edde746.tortuga.data.settings.ProfileSettings
 import com.edde746.tortuga.data.settings.SkipMode
@@ -27,7 +27,7 @@ import kotlin.time.TimeMark
 interface PlayerSession {
     /**
      * The engine's latest state, as the session takes it: an end of the file it takes for the stream failing (cut
-     * short) comes as the engine's failure instead ([com.edde746.mpv.engine.EngineErrorKind.CUT_SHORT]).
+     * short) comes as the engine's failure instead ([dev.edde746.mpv.engine.EngineErrorKind.CUT_SHORT]).
      */
     val engineState: StateFlow<EngineState>
 

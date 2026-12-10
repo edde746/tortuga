@@ -1,6 +1,6 @@
 package com.edde746.tortuga.playback.resolve
 
-import com.edde746.mpv.engine.MpvLoad
+import dev.edde746.mpv.engine.MpvLoad
 
 /**
  * A live stream's HLS media playlist as its rewind window: its segments' durations in order

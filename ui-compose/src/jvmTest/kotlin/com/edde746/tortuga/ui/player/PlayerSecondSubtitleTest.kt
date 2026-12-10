@@ -18,7 +18,7 @@ import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.test.v2.runComposeUiTest
-import com.edde746.mpv.engine.TrackKind
+import dev.edde746.mpv.engine.TrackKind
 import com.edde746.tortuga.input.PlayerCommand
 import com.edde746.tortuga.input.PlayerMenu
 import com.edde746.tortuga.model.FormFactor

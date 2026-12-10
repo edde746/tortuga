@@ -1,15 +1,14 @@
 package com.edde746.tortuga.app
 
-import com.edde746.mpv.engine.AudioChannels
-import com.edde746.mpv.engine.CustomShader
-import com.edde746.mpv.engine.EngineLog
-import com.edde746.mpv.engine.HardwareDecoder
-import com.edde746.mpv.engine.PlaybackOptions
-import com.edde746.mpv.engine.PlayerEngine
-import com.edde746.mpv.engine.ShaderFiles
-import com.edde746.mpv.engine.ShaderPreset
-import com.edde746.mpv.engine.SubtitleStyle
-import com.edde746.mpv.engine.VideoFit
+import dev.edde746.mpv.engine.AudioChannels
+import dev.edde746.mpv.engine.CustomShader
+import dev.edde746.mpv.engine.HardwareDecoder
+import dev.edde746.mpv.engine.PlaybackOptions
+import dev.edde746.mpv.engine.PlayerEngine
+import dev.edde746.mpv.engine.ShaderFiles
+import dev.edde746.mpv.engine.ShaderPreset
+import dev.edde746.mpv.engine.SubtitleStyle
+import dev.edde746.mpv.engine.VideoFit
 import com.edde746.tortuga.addons.AddonAggregator
 import com.edde746.tortuga.addons.AddonEvents
 import com.edde746.tortuga.addons.AddonRegistry
@@ -23,7 +22,6 @@ import com.edde746.tortuga.data.streams.PickContext
 import com.edde746.tortuga.downloads.DownloadManager
 import com.edde746.tortuga.kids.AgeRatings
 import com.edde746.tortuga.kids.KidsGate
-import com.edde746.tortuga.log.AppEngineLogger
 import com.edde746.tortuga.model.Descriptor
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.model.MetaItem
@@ -155,10 +153,6 @@ class AppGraph internal constructor(
         scope: CoroutineScope,
         clock: Clock = Clock.System,
     ) : this(LocalData(database), secrets, sync, flavor, device, appVersion, http, scope, clock)
-
-    init {
-        EngineLog.logger = AppEngineLogger
-    }
 
     val responseCache: AddonResponseCache = AddonResponseCache()
     val transport: AddonTransport = AddonTransport(http, responseCache, scope, parseDispatcher)
@@ -321,12 +315,19 @@ class AppGraph internal constructor(
     /**
      * A playback session over the platform's [engine], whose files load with [PlaybackOptions] from this device's
      * settings for the platform's [decoder], whose subtitles follow this device's subtitle style and the system's caption
-     * style ([SubtitleStyle]), and whose tracks follow the system's caption and audio-description settings
+     * style ([SubtitleStyle]), plain-text ones in the bands around the picture where [subtitleMargins]
+     * ([PlatformPlayback.subtitleMargins]), and whose tracks follow the system's caption and audio-description settings
      * ([SystemMediaAccessibility]); start it
      * with `PlaybackSession.start` and hand it to [playerStore]. [PlaybackSession.close] saves the progress and releases
      * the engine. What comes of a hand-picked stream, and the player's next stream as a pick, go to [picks].
      */
-    fun playbackSession(profileId: String, engine: PlayerEngine, decoder: HardwareDecoder, picks: StreamPicks? = null): PlaybackSession = PlaybackSession(
+    fun playbackSession(
+        profileId: String,
+        engine: PlayerEngine,
+        decoder: HardwareDecoder,
+        picks: StreamPicks? = null,
+        subtitleMargins: Boolean = false,
+    ): PlaybackSession = PlaybackSession(
         engine = engine,
         profileId = profileId,
         resolver = streamResolver,
@@ -340,7 +341,7 @@ class AppGraph internal constructor(
             val settings = data.deviceSettings.settings()
             PlaybackOptions.of(settings.hardwareDecoding, settings.cacheSizeMegabytes, decoder)
         },
-        subtitleStyle = SubtitleStyle.follow(data.deviceSettings.observe()),
+        subtitleStyle = SubtitleStyle.follow(data.deviceSettings.observe()).map { it.copy(useMargins = subtitleMargins) },
         mediaAccessibility = SystemMediaAccessibility.preferences,
         installedAddons = installedAddons(profileId),
         sync = sync,

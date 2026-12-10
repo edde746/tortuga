@@ -1,7 +1,7 @@
 package com.edde746.tortuga.playback.session
 
-import com.edde746.mpv.engine.EngineState
-import com.edde746.mpv.engine.TrackKind
+import dev.edde746.mpv.engine.EngineState
+import dev.edde746.mpv.engine.TrackKind
 import com.edde746.tortuga.playback.resolve.LiveJoin
 import com.edde746.tortuga.playback.resolve.LivePlaylist
 import com.edde746.tortuga.playback.resolve.ResolvedStream

@@ -1,14 +1,14 @@
 package com.edde746.tortuga.presentation.player
 
-import com.edde746.mpv.engine.AudioDevice
-import com.edde746.mpv.engine.AudioInfo
-import com.edde746.mpv.engine.AudioRendering
-import com.edde746.mpv.engine.DynamicRange
-import com.edde746.mpv.engine.EngineState
-import com.edde746.mpv.engine.PlaybackStats
-import com.edde746.mpv.engine.Track
-import com.edde746.mpv.engine.TrackKind
-import com.edde746.mpv.engine.VideoInfo
+import dev.edde746.mpv.engine.AudioDevice
+import dev.edde746.mpv.engine.AudioInfo
+import dev.edde746.mpv.engine.AudioRendering
+import dev.edde746.mpv.engine.DynamicRange
+import dev.edde746.mpv.engine.EngineState
+import dev.edde746.mpv.engine.PlaybackStats
+import dev.edde746.mpv.engine.Track
+import dev.edde746.mpv.engine.TrackKind
+import dev.edde746.mpv.engine.VideoInfo
 import com.edde746.tortuga.input.InputKey
 import com.edde746.tortuga.playback.session.AutoPlayPick
 import com.edde746.tortuga.playback.session.PlayingStream

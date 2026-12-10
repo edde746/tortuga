@@ -1,12 +1,12 @@
 package com.edde746.tortuga.presentation.player
 
-import com.edde746.mpv.engine.Anime4kQuality
-import com.edde746.mpv.engine.ArtCnnVariant
-import com.edde746.mpv.engine.AudioChannels
-import com.edde746.mpv.engine.AudioDevice
-import com.edde746.mpv.engine.ShaderPreset
-import com.edde746.mpv.engine.VideoFit
-import com.edde746.mpv.engine.VideoLayout
+import dev.edde746.mpv.engine.Anime4kQuality
+import dev.edde746.mpv.engine.ArtCnnVariant
+import dev.edde746.mpv.engine.AudioChannels
+import dev.edde746.mpv.engine.AudioDevice
+import dev.edde746.mpv.engine.ShaderPreset
+import dev.edde746.mpv.engine.VideoFit
+import dev.edde746.mpv.engine.VideoLayout
 import com.edde746.tortuga.format.formatTimecode
 import com.edde746.tortuga.input.PlayerCommand
 import com.edde746.tortuga.input.PlayerMenu

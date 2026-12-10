@@ -1,7 +1,7 @@
 package com.edde746.tortuga.playback
 
-import com.edde746.mpv.engine.EngineError
-import com.edde746.mpv.engine.EngineErrorKind
+import dev.edde746.mpv.engine.EngineError
+import dev.edde746.mpv.engine.EngineErrorKind
 import com.edde746.tortuga.format.formatByteSize
 import com.edde746.tortuga.format.formatTimecode
 import com.edde746.tortuga.log.Redactor

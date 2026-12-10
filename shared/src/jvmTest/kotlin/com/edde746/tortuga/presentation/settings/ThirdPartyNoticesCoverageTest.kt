@@ -29,8 +29,8 @@ class ThirdPartyNoticesCoverageTest {
         "com.google.zxing" to "ZXing",
         "com.squareup.okhttp3" to "OkHttp",
         "com.squareup.okio" to "Okio",
+        "dev.edde746:mpv-android" to "mpv-build",
         "dev.whyoleg.cryptography" to "cryptography-kotlin",
-        "edde746:mpv-android" to "mpv-build",
         "io.coil-kt.coil3" to "Coil",
         "io.ktor" to "Ktor",
         "io.sentry:sentry" to "Sentry Java SDK",
@@ -67,10 +67,10 @@ class ThirdPartyNoticesCoverageTest {
 
     /**
      * The app's own libraries, under the app's licence (GPL-3.0, the same owner): no third-party notice. They are the
-     * `dev.edde746` group: kmp-kit's (desktop-platform, trackers, compose-focus) and mpv-build's Kotlin engine
-     * (mpv-engine, mpv-engine-jvm, mpv-engine-android), the app's code that moved out to be shared, which bundles none
-     * of mpv-build's third-party components: those come with `edde746:mpv-android` and the libmpv artifacts, under the
-     * mpv-build notice.
+     * `dev.edde746` group but for mpv-android: kmp-kit's (desktop-platform, trackers, compose-focus) and mpv-build's
+     * Kotlin engine (mpv-engine-core, mpv-engine-desktop, mpv-engine-android), the app's code that moved out to be
+     * shared, which bundles none of mpv-build's third-party components: those come with `dev.edde746:mpv-android`
+     * (libmpv, FFmpeg and the JNI glue for Android) and the libmpv artifacts, under the mpv-build notice.
      */
     private val firstParty = "dev.edde746:"
 
@@ -94,7 +94,10 @@ class ThirdPartyNoticesCoverageTest {
         for ((platform, modules) in shipped) assertTrue(modules.any { it.isNotBlank() }, "$platform ships no modules")
         val unlisted = shipped.mapValues { (platform, modules) ->
             val listed = ThirdPartyNotices.forPlatform(platform).map { it.name }
-            modules.filter { !it.startsWith(firstParty) && noticeOf(it) !in listed }
+            modules.filter { module ->
+                val notice = noticeOf(module)
+                notice !in listed && !(notice == null && module.startsWith(firstParty))
+            }
         }.filterValues { it.isNotEmpty() }
         assertEquals(emptyMap(), unlisted, "modules shipped without their notice")
     }

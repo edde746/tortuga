@@ -2,7 +2,7 @@
 
 package com.edde746.tortuga.playback.session
 
-import com.edde746.mpv.engine.EngineState
+import dev.edde746.mpv.engine.EngineState
 import com.edde746.tortuga.playback.resolve.FakeHttp
 import com.edde746.tortuga.playback.resolve.ResolvedStream
 import com.edde746.tortuga.playback.resolve.StreamResolver

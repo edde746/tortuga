@@ -1,14 +1,14 @@
 package com.edde746.tortuga.playback
 
-import com.edde746.mpv.engine.SubtitleStyle
-import com.edde746.mpv.engine.SubtitleStyle.Companion.ASS_FORCE
-import com.edde746.mpv.engine.SubtitleStyle.Companion.ASS_KEEP
-import com.edde746.mpv.engine.SubtitleStyle.Companion.BACKGROUND_BOX
-import com.edde746.mpv.engine.SubtitleStyle.Companion.BOX_MARGIN
-import com.edde746.mpv.engine.SubtitleStyle.Companion.DEFAULT_BACK_COLOR
-import com.edde746.mpv.engine.SubtitleStyle.Companion.FONT_SIZE
-import com.edde746.mpv.engine.SubtitleStyle.Companion.OUTLINE
-import com.edde746.mpv.engine.SubtitleStyle.Companion.THIN_OUTLINE
+import dev.edde746.mpv.engine.SubtitleStyle
+import dev.edde746.mpv.engine.SubtitleStyle.Companion.ASS_FORCE
+import dev.edde746.mpv.engine.SubtitleStyle.Companion.ASS_KEEP
+import dev.edde746.mpv.engine.SubtitleStyle.Companion.BACKGROUND_BOX
+import dev.edde746.mpv.engine.SubtitleStyle.Companion.BOX_MARGIN
+import dev.edde746.mpv.engine.SubtitleStyle.Companion.DEFAULT_BACK_COLOR
+import dev.edde746.mpv.engine.SubtitleStyle.Companion.FONT_SIZE
+import dev.edde746.mpv.engine.SubtitleStyle.Companion.OUTLINE
+import dev.edde746.mpv.engine.SubtitleStyle.Companion.THIN_OUTLINE
 import com.edde746.tortuga.data.settings.DeviceSettings
 import com.edde746.tortuga.data.settings.SubtitleAppearance
 import com.edde746.tortuga.data.settings.SubtitleColor

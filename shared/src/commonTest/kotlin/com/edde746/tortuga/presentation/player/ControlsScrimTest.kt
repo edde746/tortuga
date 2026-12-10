@@ -1,7 +1,7 @@
 package com.edde746.tortuga.presentation.player
 
-import com.edde746.mpv.engine.DynamicRange
-import com.edde746.mpv.engine.VideoInfo
+import dev.edde746.mpv.engine.DynamicRange
+import dev.edde746.mpv.engine.VideoInfo
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

@@ -1,8 +1,8 @@
 package com.edde746.tortuga.app
 
-import com.edde746.mpv.engine.HardwareDecoder
-import com.edde746.mpv.engine.PlayerEngine
-import com.edde746.mpv.engine.ShaderFiles
+import dev.edde746.mpv.engine.HardwareDecoder
+import dev.edde746.mpv.engine.PlayerEngine
+import dev.edde746.mpv.engine.ShaderFiles
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.playback.output.PlaybackOutputHost
 import com.edde746.tortuga.playback.output.VideoCapabilities
@@ -88,7 +88,7 @@ interface AppPlatform {
     val hasFileDialogs: Boolean get() = false
 
     /**
-     * Where the player's shaders are on this device ([com.edde746.mpv.engine.ShaderPreset]): the app's own and the
+     * Where the player's shaders are on this device ([dev.edde746.mpv.engine.ShaderPreset]): the app's own and the
      * imported ones. Every app's mpv runs them: Android moves a playback off its video plane to the GPU output while one
      * runs. Null hides the player's Shaders option (tests, tools).
      */
@@ -142,6 +142,12 @@ interface PlatformPlayback {
 
     /** Display mode, HDR and passthrough switching for [engine]; null where the platform switches none of them. */
     val output: PlaybackOutputHost?
+
+    /**
+     * Plain-text subtitles may sit in the bands around the picture ([SubtitleStyle.useMargins], mpv's
+     * `sub-use-margins`): the desktop's place for them, the whole window. Elsewhere they sit on the picture.
+     */
+    val subtitleMargins: Boolean get() = false
 
     /**
      * The playback's store exists, before its first file loads: glue that drives the store starts here (the Apple audio

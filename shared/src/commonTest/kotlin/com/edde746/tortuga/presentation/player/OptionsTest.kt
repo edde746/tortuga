@@ -1,9 +1,9 @@
 package com.edde746.tortuga.presentation.player
 
-import com.edde746.mpv.engine.AudioChannels
-import com.edde746.mpv.engine.AudioDevice
-import com.edde746.mpv.engine.VideoFit
-import com.edde746.mpv.engine.VideoLayout
+import dev.edde746.mpv.engine.AudioChannels
+import dev.edde746.mpv.engine.AudioDevice
+import dev.edde746.mpv.engine.VideoFit
+import dev.edde746.mpv.engine.VideoLayout
 import com.edde746.tortuga.input.InputEvent
 import com.edde746.tortuga.input.InputKey
 import com.edde746.tortuga.input.InputProfile

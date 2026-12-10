@@ -1,8 +1,8 @@
 package com.edde746.tortuga.presentation.player
 
-import com.edde746.mpv.engine.EngineError
-import com.edde746.mpv.engine.Track
-import com.edde746.mpv.engine.TrackKind
+import dev.edde746.mpv.engine.EngineError
+import dev.edde746.mpv.engine.Track
+import dev.edde746.mpv.engine.TrackKind
 import com.edde746.tortuga.input.PlayerCommand
 import com.edde746.tortuga.input.PlayerMenu
 import com.edde746.tortuga.playback.PlaybackFailure

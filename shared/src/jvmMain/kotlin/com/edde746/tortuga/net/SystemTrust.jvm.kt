@@ -54,8 +54,11 @@ internal actual fun OkHttpClient.Builder.useSystemTrust() {
     sslSocketFactory(trust.socketFactory, trust.trustManager)
 }
 
-/** The roots of [useSystemTrust]'s trust manager, else (where the JDK's roots are the system's) the JDK's. */
-internal actual fun trustedRoots(): Collection<X509Certificate> = (systemTrust?.trustManager ?: defaultTrustManager()).acceptedIssuers.asList()
+/** The JDK's default trust manager: its own roots. */
+private fun defaultTrustManager(): X509TrustManager {
+    val factory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(null as KeyStore?) }
+    return factory.trustManagers.filterIsInstance<X509TrustManager>().single()
+}
 
 /** The trusted roots of Windows's certificate store, as the current user sees it (the machine's included). */
 private fun windowsRoots(): List<X509Certificate> {

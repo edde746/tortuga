@@ -1,9 +1,9 @@
 package com.edde746.tortuga.presentation.player
 
-import com.edde746.mpv.engine.Chapter
-import com.edde746.mpv.engine.SkipKind
-import com.edde746.mpv.engine.SkipSegment
-import com.edde746.mpv.engine.TrackKind
+import dev.edde746.mpv.engine.Chapter
+import dev.edde746.mpv.engine.SkipKind
+import dev.edde746.mpv.engine.SkipSegment
+import dev.edde746.mpv.engine.TrackKind
 import com.edde746.tortuga.format.formatTimecode
 import com.edde746.tortuga.input.PlayerCommand
 import com.edde746.tortuga.input.PlayerMenu
@@ -267,7 +267,7 @@ internal object PlayerStates {
 
     /**
      * The top of the player's volume, in percent: unity gain. The engines could amplify up to
-     * [com.edde746.mpv.engine.VOLUME_MAX]; no control does.
+     * [dev.edde746.mpv.engine.MPV_VOLUME_MAX]; no control does.
      */
     const val FULL_VOLUME = 100.0
 
