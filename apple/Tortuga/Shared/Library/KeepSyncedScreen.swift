@@ -33,15 +33,16 @@ struct KeepSyncedRoute: View {
 
 /// Keep synced, a settings page under its title and Back (the navigation bar's): what a rule does (`note`, the group's
 /// heading), then the profile's rules as one group of rows, each its series' poster, name (up to two lines), the count
-/// it keeps ("Keep 3 unwatched episodes") and where it is, muted ("Paused", "Downloading 2 episodes"); a press opens the
-/// series. Beside each row its Pause (Resume while paused) and Stop (×), plain icon buttons named by the row's
-/// `pauseLabel` and `stopLabel`, which go under the row's text where they would squeeze it (`SettingsRowLayout`). At the
-/// accessibility text sizes the text goes under the poster and shows whole. The same actions are in the row's context
-/// menu (a long press, a right click) and on iPhone and iPad its swipes: Pause or Resume from the leading edge, Stop
-/// from the trailing edge. Stop asks first (`KeepSyncedUiState.stopDialog`, the system alert): Keep downloads, Delete
-/// downloads or Cancel; where the rule downloaded nothing, Stop or Cancel. Without rules, the store's empty text under
-/// Keep synced's symbol; while the rules load, the spinner. An action that failed (`KeepSyncedUiState.notice`) shows as
-/// a toast, then `KeepSyncedStore.dismissNotice`. Every text comes from `KeepSyncedUiState`.
+/// it keeps ("Keep 3 unwatched episodes"), where it is, muted ("Paused", "Downloading 2 episodes") and, when its last
+/// run failed, when and why in the download rows' failure colour ("Last sync failed 5 minutes ago: no connection"); a
+/// press opens the series. Beside each row its Pause (Resume while paused) and Stop (×), plain icon buttons named by the
+/// row's `pauseLabel` and `stopLabel`, which go under the row's text where they would squeeze it (`SettingsRowLayout`).
+/// At the accessibility text sizes the text goes under the poster and shows whole. The same actions are in the row's
+/// context menu (a long press, a right click) and on iPhone and iPad its swipes: Pause or Resume from the leading edge,
+/// Stop from the trailing edge. Stop asks first (`KeepSyncedUiState.stopDialog`, the system alert): Keep downloads,
+/// Delete downloads or Cancel; where the rule downloaded nothing, Stop or Cancel. Without rules, the store's empty text
+/// under Keep synced's symbol; while the rules load, the spinner. An action that failed (`KeepSyncedUiState.notice`)
+/// shows as a toast, then `KeepSyncedStore.dismissNotice`. Every text comes from `KeepSyncedUiState`.
 ///
 /// Accessibility identifiers: `keepSynced.list`, `keepSynced.note`, `keepSynced.empty`, `keepSynced.rule.<meta id>`
 /// with its buttons `.pause`, `.resume` and `.stop` and its context menu's `.menu.pause`, `.menu.resume` and
@@ -138,7 +139,7 @@ private struct KeepSyncedRuleRow: View {
     }
 
     /// The poster beside the text, or above it at the accessibility text sizes (`stacked`), where the title shows whole
-    /// too; the count and the state always do, on as many lines as they take.
+    /// too; the count, the state and the last failure always do, on as many lines as they take.
     private func label(stacked: Bool) -> some View {
         let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(spacing: 12))
         return layout {
@@ -152,6 +153,11 @@ private struct KeepSyncedRuleRow: View {
                 Text(row.statusText)
                     .font(.subheadline)
                     .foregroundStyle(Palette.onSurfaceVariant)
+                if let failure = row.failureText {
+                    Text(failure)
+                        .font(.subheadline)
+                        .foregroundStyle(Palette.error)
+                }
             }
             .foregroundStyle(Palette.onBackground)
             .multilineTextAlignment(.leading)

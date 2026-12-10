@@ -1829,7 +1829,14 @@
         "few": "Funkce „Průběžně stahovat“ přidala ${n} epizody",
         "other": "Funkce „Průběžně stahovat“ přidala ${n} epizod"
       },
-      "actionFailed": "Funkci „Průběžně stahovat“ se nepodařilo změnit. Zkuste to znovu."
+      "actionFailed": "Funkci „Průběžně stahovat“ se nepodařilo změnit. Zkuste to znovu.",
+      "lastRunFailed": "Poslední synchronizace selhala ${time}",
+      "lastRunFailedBecause": "Poslední synchronizace selhala ${time}: ${reason}",
+      "failure": {
+        "offline": "bez připojení",
+        "addons": "jeho doplňky seriál neposlaly",
+        "diskFull": "v zařízení došlo místo"
+      }
     },
     "failure": {
       "noStream": "Pro tuto epizodu se nepodařilo vybrat žádný stream. Vyberte ho ručně.",

@@ -103,6 +103,9 @@ CREATE TABLE download_sync_rule (
     -- NULL for a rule older than these columns whose series had no download, until its next run.
     title TEXT,
     poster TEXT,
+    -- Why the last run failed (a KeepSyncedFailureKind name) and when (epoch milliseconds); both NULL once a run works.
+    failure TEXT,
+    failed_at INTEGER,
     PRIMARY KEY (profile_id, meta_id)
 );
 
@@ -280,6 +283,9 @@ INSERT OR REPLACE INTO download_sync_rule VALUES ?;
 
 setRuleRun:
 UPDATE download_sync_rule SET last_run = :lastRun WHERE profile_id = :profileId AND meta_id = :metaId;
+
+setRuleFailure:
+UPDATE download_sync_rule SET failure = :failure, failed_at = :failedAt WHERE profile_id = :profileId AND meta_id = :metaId;
 
 setRulePaused:
 UPDATE download_sync_rule SET paused = :paused WHERE profile_id = :profileId AND meta_id = :metaId;

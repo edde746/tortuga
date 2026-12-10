@@ -3,9 +3,12 @@ package com.edde746.tortuga.presentation.downloads
 import com.edde746.tortuga.downloads.Download
 import com.edde746.tortuga.downloads.DownloadManager
 import com.edde746.tortuga.downloads.DownloadStatus
+import com.edde746.tortuga.downloads.KeepSyncedFailure
+import com.edde746.tortuga.downloads.KeepSyncedFailureKind
 import com.edde746.tortuga.downloads.KeepSyncedNotice
 import com.edde746.tortuga.downloads.KeepSyncedRule
 import com.edde746.tortuga.net.NetworkState
+import com.edde746.tortuga.presentation.settings.AccountText
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
 import kotlinx.coroutines.CancellationException
@@ -14,6 +17,7 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,7 +25,8 @@ import kotlinx.coroutines.launch
 
 /**
  * The Keep synced screen's store: [profileId]'s rules as they change, each with its series' name and poster as this
- * device saved them (no addon is asked), how many unwatched episodes it keeps and where its downloads are.
+ * device saved them (no addon is asked), how many unwatched episodes it keeps, where its downloads are and, when its
+ * last run failed, when and why ([KeepSyncedRow.failureText], its "… ago" kept current on the clock [now]).
  *
  * - A row's press ([open]) opens the series, where its count is chosen.
  * - [pause] stops a rule from queueing episodes (its downloads carry on); [resume] runs it again at once.
@@ -36,6 +41,7 @@ class KeepSyncedStore internal constructor(
     private val downloads: DownloadManager,
     private val network: StateFlow<NetworkState>,
     private val host: DownloadsHost,
+    private val now: () -> Long,
     parentScope: CoroutineScope,
 ) {
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
@@ -48,6 +54,10 @@ class KeepSyncedStore internal constructor(
 
     /** The series [stop] asks about; null while nothing is asked. */
     private var stopping: String? = null
+
+    /** When the first failure's "… ago" shown next changes ([followAgo]), and the publish waiting for it. */
+    private var agoChangesAt: Long? = null
+    private var agoJob: Job? = null
 
     private val mutableState = MutableStateFlow(buildState())
     val state: StateFlow<KeepSyncedUiState> = mutableState.asStateFlow()
@@ -132,6 +142,23 @@ class KeepSyncedStore internal constructor(
 
     private fun publish() {
         mutableState.value = buildState()
+        followAgo()
+    }
+
+    /** Publishes again when the first failure's "… ago" shown next changes. */
+    private fun followAgo() {
+        val time = now()
+        val next = rules.mapNotNull { it.failure }.minOfOrNull { AccountText.agoChangesAt(it.atMillis, time) }
+        if (next == agoChangesAt) return
+        agoChangesAt = next
+        agoJob?.cancel()
+        agoJob = next?.let {
+            scope.launch {
+                delay(it - time)
+                agoChangesAt = null
+                publish()
+            }
+        }
     }
 
     private fun buildState(): KeepSyncedUiState {
@@ -140,20 +167,21 @@ class KeepSyncedStore internal constructor(
         // A rule gone meanwhile (stopped on another screen) is no longer asked about.
         val asked = stopping?.let { metaId -> rules.firstOrNull { it.metaId == metaId } }
         if (asked == null) stopping = null
+        val time = now()
         return KeepSyncedUiState(
             title = text.title,
             note = text.note.takeIf { rules.isNotEmpty() },
             body = when {
                 !rulesKnown -> KeepSyncedBody.Loading
                 rules.isEmpty() -> KeepSyncedBody.Empty(text.empty)
-                else -> KeepSyncedBody.Rules(rules.map { row(it, bySeries[it.metaId].orEmpty()) })
+                else -> KeepSyncedBody.Rules(rules.map { row(it, bySeries[it.metaId].orEmpty(), time) })
             },
             notice = notice,
             stopDialog = asked?.let { stopDialog(it, bySeries[it.metaId].orEmpty()) },
         )
     }
 
-    private fun row(rule: KeepSyncedRule, downloads: List<Download>): KeepSyncedRow {
+    private fun row(rule: KeepSyncedRule, downloads: List<Download>, time: Long): KeepSyncedRow {
         val text = T.downloads.keepSynced
         val count = rule.rule.episodes
         return KeepSyncedRow(
@@ -162,10 +190,24 @@ class KeepSyncedStore internal constructor(
             poster = rule.poster,
             countText = count?.let(T.detail.download::keepSyncedCount) ?: T.detail.download.keepSyncedAll,
             statusText = status(rule, downloads),
+            failureText = rule.failure?.let { failureText(it, time) },
             paused = rule.paused,
             pauseLabel = if (rule.paused) text.resumeRule(isolate(rule.title)) else text.pauseRule(isolate(rule.title)),
             stopLabel = text.stopRule(isolate(rule.title)),
         )
+    }
+
+    /** "Last sync failed 5 minutes ago: no connection"; without the reason where the app has none. */
+    private fun failureText(failure: KeepSyncedFailure, time: Long): String {
+        val text = T.downloads.keepSynced
+        val ago = AccountText.ago(failure.atMillis, time)
+        val reason = when (failure.kind) {
+            KeepSyncedFailureKind.OFFLINE -> text.failure.offline
+            KeepSyncedFailureKind.ADDONS -> text.failure.addons
+            KeepSyncedFailureKind.DISK_FULL -> text.failure.diskFull
+            KeepSyncedFailureKind.OTHER -> null
+        }
+        return reason?.let { text.lastRunFailedBecause(ago, it) } ?: text.lastRunFailed(ago)
     }
 
     /** Paused, else what its series' downloads are doing: on their way, failed, else how many are downloaded. */

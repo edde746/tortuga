@@ -1741,7 +1741,14 @@
       "noticeSeveral": {
         "other": "“Tetap sinkron” menambahkan ${n} episode"
       },
-      "actionFailed": "Tidak dapat mengubah “Tetap sinkron”. Coba lagi."
+      "actionFailed": "Tidak dapat mengubah “Tetap sinkron”. Coba lagi.",
+      "lastRunFailed": "Sinkronisasi terakhir gagal ${time}",
+      "lastRunFailedBecause": "Sinkronisasi terakhir gagal ${time}: ${reason}",
+      "failure": {
+        "offline": "tidak ada koneksi",
+        "addons": "add-on-nya tidak mengirim serial ini",
+        "diskFull": "ruang penyimpanan perangkat habis"
+      }
     },
     "failure": {
       "noStream": "Tidak ada stream yang dapat dipilih untuk episode ini. Pilih secara manual.",

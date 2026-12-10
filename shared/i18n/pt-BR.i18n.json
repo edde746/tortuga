@@ -1827,7 +1827,14 @@
         "many": "“Manter sincronizado” adicionou ${n} de episódios",
         "other": "“Manter sincronizado” adicionou ${n} episódios"
       },
-      "actionFailed": "Não foi possível alterar o “Manter sincronizado”. Tente novamente."
+      "actionFailed": "Não foi possível alterar o “Manter sincronizado”. Tente novamente.",
+      "lastRunFailed": "A última sincronização falhou ${time}",
+      "lastRunFailedBecause": "A última sincronização falhou ${time}: ${reason}",
+      "failure": {
+        "offline": "sem conexão",
+        "addons": "os addons não enviaram a série",
+        "diskFull": "o dispositivo ficou sem espaço"
+      }
     },
     "failure": {
       "noStream": "Não foi possível escolher um stream para este episódio. Escolha um manualmente.",

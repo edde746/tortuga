@@ -1870,7 +1870,14 @@
         "many": "Funkcja „Pobieraj na bieżąco” dodała ${n} odcinków",
         "other": "Funkcja „Pobieraj na bieżąco” dodała ${n} odcinków"
       },
-      "actionFailed": "Nie udało się zmienić funkcji „Pobieraj na bieżąco”. Spróbuj ponownie."
+      "actionFailed": "Nie udało się zmienić funkcji „Pobieraj na bieżąco”. Spróbuj ponownie.",
+      "lastRunFailed": "Ostatnia synchronizacja nie powiodła się ${time}",
+      "lastRunFailedBecause": "Ostatnia synchronizacja nie powiodła się ${time}: ${reason}",
+      "failure": {
+        "offline": "brak połączenia",
+        "addons": "jego dodatki nie przesłały serialu",
+        "diskFull": "na urządzeniu zabrakło miejsca"
+      }
     },
     "failure": {
       "noStream": "Nie udało się wybrać źródła dla tego odcinka. Wybierz je ręcznie.",

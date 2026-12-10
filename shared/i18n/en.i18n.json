@@ -1784,7 +1784,14 @@
         "one": "Keep synced added ${n} episode",
         "other": "Keep synced added ${n} episodes"
       },
-      "actionFailed": "Couldn't change Keep synced. Try again."
+      "actionFailed": "Couldn't change Keep synced. Try again.",
+      "lastRunFailed": "Last sync failed ${time}",
+      "lastRunFailedBecause": "Last sync failed ${time}: ${reason}",
+      "failure": {
+        "offline": "no connection",
+        "addons": "its addons didn't send the series",
+        "diskFull": "the device is out of space"
+      }
     },
     "failure": {
       "noStream": "No stream could be picked for this episode. Pick one by hand.",

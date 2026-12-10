@@ -10,6 +10,8 @@ import com.edde746.tortuga.data.db.SelectRules
 import com.edde746.tortuga.downloads.DownloadFailure
 import com.edde746.tortuga.downloads.DownloadFailureKind
 import com.edde746.tortuga.downloads.DownloadStatus
+import com.edde746.tortuga.downloads.KeepSyncedFailure
+import com.edde746.tortuga.downloads.KeepSyncedFailureKind
 import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.model.AddonJson
 import com.edde746.tortuga.model.MetaItem
@@ -104,6 +106,8 @@ internal data class SyncRule(
     val paused: Boolean,
     val title: String?,
     val poster: String?,
+    /** Why and when its last run failed; null once a run works. */
+    val failure: KeepSyncedFailure?,
     /** The series' saved artwork (addon URL → path under [artworkLocationId]); only filled by [DownloadRepository.observeRules]. */
     val artwork: Map<String, String> = emptyMap(),
     val artworkLocationId: String? = null,
@@ -382,11 +386,13 @@ internal class DownloadRepository(private val db: Db) {
     suspend fun rule(profileId: String, metaId: String): SyncRule? =
         db.read { downloadQueries.selectRule(profileId, metaId).executeAsOneOrNull()?.toModel() }
 
-    /** Sets [profileId]'s rule for [metaId] running (not paused), keeping when it last ran. */
+    /** Sets [profileId]'s rule for [metaId] running (not paused), keeping when it last ran and how that run went. */
     suspend fun setRule(profileId: String, metaId: String, type: String, episodes: Int?, title: String, poster: String?) {
         db.write {
-            val lastRun = q.downloadQueries.selectRule(profileId, metaId).executeAsOneOrNull()?.last_run
-            q.downloadQueries.upsertRule(Download_sync_rule(profileId, metaId, type, episodes?.toLong(), lastRun, false, title, poster))
+            val before = q.downloadQueries.selectRule(profileId, metaId).executeAsOneOrNull()
+            q.downloadQueries.upsertRule(
+                Download_sync_rule(profileId, metaId, type, episodes?.toLong(), before?.last_run, false, title, poster, before?.failure, before?.failed_at),
+            )
         }
     }
 
@@ -405,6 +411,11 @@ internal class DownloadRepository(private val db: Db) {
 
     suspend fun setRuleRun(profileId: String, metaId: String, at: Long) {
         db.write { q.downloadQueries.setRuleRun(at, profileId, metaId) }
+    }
+
+    /** How [profileId]'s rule for [metaId] last ran: [failure], or null when it worked. */
+    suspend fun setRuleFailure(profileId: String, metaId: String, failure: KeepSyncedFailure?) {
+        db.write { q.downloadQueries.setRuleFailure(failure?.kind?.name, failure?.atMillis, profileId, metaId) }
     }
 
     /** The watch state of every (profile, item) a download or a rule follows. */
@@ -500,7 +511,8 @@ private fun metaOf(metaId: String, json: String): MetaItem? = try {
     null
 }
 
-private fun Download_sync_rule.toModel() = SyncRule(profile_id, meta_id, type, episodes?.toInt(), last_run, paused, title, poster)
+private fun Download_sync_rule.toModel() =
+    SyncRule(profile_id, meta_id, type, episodes?.toInt(), last_run, paused, title, poster, ruleFailureOf(failure, failed_at))
 
 private fun SelectRules.toModel() = SyncRule(
     profileId = profile_id,
@@ -511,9 +523,16 @@ private fun SelectRules.toModel() = SyncRule(
     paused = paused,
     title = title,
     poster = poster,
+    failure = ruleFailureOf(failure, failed_at),
     artwork = artwork_json?.let { ArtworkJson.decode(meta_id, it) }.orEmpty(),
     artworkLocationId = artwork_location_id,
 )
+
+/** An unknown kind (a later version's) reads as [KeepSyncedFailureKind.OTHER]. */
+private fun ruleFailureOf(kind: String?, at: Long?): KeepSyncedFailure? {
+    if (kind == null || at == null) return null
+    return KeepSyncedFailure(KeepSyncedFailureKind.entries.firstOrNull { it.name == kind } ?: KeepSyncedFailureKind.OTHER, at)
+}
 
 /** An unknown name (a later version's) reads as failed, so it can be retried or deleted. */
 private fun statusOf(name: String): DownloadStatus = DownloadStatus.entries.firstOrNull { it.name == name } ?: DownloadStatus.FAILED

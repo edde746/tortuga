@@ -5,6 +5,8 @@ import XCTest
 ///    each rule queueing what it keeps; the menu's Manage Keep synced opens Keep synced listing both, and so does
 ///    Downloads' row, which reads 2 series.
 /// 2. The other series' rule paused from its row: the row says Paused and offers Resume, the season's keeps running.
+/// 2b. The other series' meta failing at the test addon, its rule resumed: its row says its last sync failed and why, the
+///    season's says nothing of it; the meta back, the rule's next run (a pause and a resume) clears it. Paused again.
 /// 3. S1E1 marked watched on the season series' Detail: the rule tops itself up with S1E4, and the app's notice says so
 ///    over Detail.
 /// 4. iPhone at the largest accessibility text size: the rows and their Stop within reach, Stop's question with its three
@@ -79,6 +81,32 @@ extension DownloadsTests {
             fail("pausing one rule pauses the season series' too")
         }
         shot("keep synced: one rule paused")
+    }
+
+    /// After step 2 in either name order XCTest may use (case-sensitive or not): "2P…" before "2R…".
+    func test8KeepSynced2RuleWhoseSyncFailed() throws {
+        executionTimeAllowance = 300
+        let rule = "keepSynced.rule.\(Self.otherSeries)"
+        let season = "keepSynced.rule.\(Self.seasonSeries)"
+        // Down before the launch, so this app process never holds the meta in its cache.
+        try addonMeta(of: Self.otherSeries, down: true)
+        defer { try? addonMeta(of: Self.otherSeries, down: false) }
+        try openKeepSynced()
+        activate(require("\(rule).resume", "the other series' paused rule offers Resume"))
+        requireText(rule, contains: "Last sync failed", timeout: 45, "the resumed rule whose addon fails")
+        requireText(rule, contains: ": its addons didn't send the series", "the failed rule's reason")
+        if allText(of: element(season)).contains("Last sync failed") { fail("the season series' rule says its last sync failed too") }
+        shot("keep synced: a rule whose last sync failed")
+
+        try addonMeta(of: Self.otherSeries, down: false)
+        activate(require("\(rule).pause", timeout: 10, "the resumed rule offers Pause"))
+        activate(require("\(rule).resume", timeout: 10, "paused, the rule offers Resume"))
+        let row = element(rule)
+        if !waitUntil(45, { !allText(of: row).contains("Last sync failed") }) {
+            fail("a run that worked leaves the rule saying \"\(allText(of: row))\"")
+        }
+        activate(require("\(rule).pause", timeout: 10, "the rule offers Pause"))
+        require("\(rule).resume", timeout: 10, "the rule is paused again, as the next steps expect")
     }
 
     func test8KeepSynced3NoticeAfterATopUp() throws {
@@ -158,6 +186,13 @@ extension DownloadsTests {
         requireGone("downloads.group.\(season).menu", "Delete downloads deletes the season series' downloads")
         require("downloads.group.\(other).menu", "the paused rule's download stays")
         shot("downloads: after Stop and Delete downloads")
+    }
+
+    /// Makes the test addon's meta of `id` fail (`/meta-down/<id>`), or answer again (`/meta-up/<id>`).
+    private func addonMeta(of id: String, down: Bool) throws {
+        let control = try addonURL.replacingOccurrences(of: "/manifest.json", with: "/meta-\(down ? "down" : "up")/\(id)")
+        guard let url = URL(string: control) else { throw HarnessError("TORTUGA_ADDON is not a URL") }
+        _ = try Data(contentsOf: url)
     }
 
     /// Launches on the Keep synced steps' database and opens Keep synced from Downloads' row.

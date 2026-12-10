@@ -155,6 +155,7 @@ data class KeepSynced(val episodes: Int?) {
  * @param poster the series' poster: a `file://` URL once saved with its downloads, else the addon's URL; null for none.
  * @param rule how many unwatched episodes it keeps.
  * @param paused it doesn't run until resumed; its downloads carry on.
+ * @param failure why and when its last run failed; null when it worked, or before its first run.
  */
 data class KeepSyncedRule(
     val metaId: String,
@@ -163,7 +164,26 @@ data class KeepSyncedRule(
     val poster: String?,
     val rule: KeepSynced,
     val paused: Boolean,
+    val failure: KeepSyncedFailure?,
 )
+
+/** A Keep synced rule's last run failed at [atMillis] (epoch milliseconds), for [kind]. */
+data class KeepSyncedFailure(val kind: KeepSyncedFailureKind, val atMillis: Long)
+
+/** Why a Keep synced rule's run failed. */
+enum class KeepSyncedFailureKind {
+    /** The connection dropped while the series was fetched. */
+    OFFLINE,
+
+    /** Online, but the profile's addons gave no series (none answered in time, all failed, or none has it). */
+    ADDONS,
+
+    /** The download location is full: the queue stopped, so the episodes the rule wants don't download. */
+    DISK_FULL,
+
+    /** Something else failed (the app's database, a file); the app has no plain reason for it. */
+    OTHER,
+}
 
 /**
  * What Keep synced queued on its own (at launch, after a watch, on a network change) for a profile since the profile

@@ -427,12 +427,12 @@ class Report(private val listLimit: Int = Int.MAX_VALUE) {
         "progress" to r.progress, "failureText" to r.failureText, "actions" to r.actions.map { it.action.name },
     )
 
-    /** `keepSynced`, the Keep synced screen: each rule's series, count, state and pause, the stop question and the notice. */
+    /** `keepSynced`, the Keep synced screen: each rule's series, count, state, last failure and pause, the stop question and the notice. */
     fun keepSynced(s: KeepSyncedUiState): JsonObject = obj(
         "loading" to (s.body == KeepSyncedBody.Loading),
         "emptyText" to (s.body as? KeepSyncedBody.Empty)?.text,
         "rules" to (s.body as? KeepSyncedBody.Rules)?.rules.orEmpty().cut().map {
-            obj("metaId" to it.metaId, "title" to it.title, "count" to it.countText, "status" to it.statusText, "paused" to it.paused)
+            obj("metaId" to it.metaId, "title" to it.title, "count" to it.countText, "status" to it.statusText, "failure" to it.failureText, "paused" to it.paused)
         },
         "stopDialog" to s.stopDialog?.let { obj("title" to it.title, "message" to it.message, "delete" to it.deleteLabel) },
         "notice" to s.notice,

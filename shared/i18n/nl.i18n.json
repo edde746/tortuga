@@ -1785,7 +1785,14 @@
         "one": "“Gesynchroniseerd houden” heeft ${n} aflevering toegevoegd",
         "other": "“Gesynchroniseerd houden” heeft ${n} afleveringen toegevoegd"
       },
-      "actionFailed": "Kan “Gesynchroniseerd houden” niet wijzigen. Probeer het opnieuw."
+      "actionFailed": "Kan “Gesynchroniseerd houden” niet wijzigen. Probeer het opnieuw.",
+      "lastRunFailed": "Laatste synchronisatie mislukt ${time}",
+      "lastRunFailedBecause": "Laatste synchronisatie mislukt ${time}: ${reason}",
+      "failure": {
+        "offline": "geen verbinding",
+        "addons": "de add-ons stuurden de serie niet",
+        "diskFull": "het apparaat heeft geen ruimte meer"
+      }
     },
     "failure": {
       "noStream": "Er kon geen stream voor deze aflevering worden gekozen. Kies er zelf een.",

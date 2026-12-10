@@ -1784,7 +1784,14 @@
         "one": "„Synchron halten“ hat ${n} Folge hinzugefügt",
         "other": "„Synchron halten“ hat ${n} Folgen hinzugefügt"
       },
-      "actionFailed": "„Synchron halten“ konnte nicht geändert werden. Versuchen Sie es erneut."
+      "actionFailed": "„Synchron halten“ konnte nicht geändert werden. Versuchen Sie es erneut.",
+      "lastRunFailed": "Letzte Synchronisierung ${time} fehlgeschlagen",
+      "lastRunFailedBecause": "Letzte Synchronisierung ${time} fehlgeschlagen: ${reason}",
+      "failure": {
+        "offline": "keine Verbindung",
+        "addons": "die Add-ons haben die Serie nicht geliefert",
+        "diskFull": "auf dem Gerät ist kein Speicherplatz mehr frei"
+      }
     },
     "failure": {
       "noStream": "Für diese Folge konnte kein Stream ausgewählt werden. Wählen Sie selbst einen aus.",

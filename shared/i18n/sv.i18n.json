@@ -1784,7 +1784,14 @@
         "one": "”Håll synkroniserad” lade till ${n} avsnitt",
         "other": "”Håll synkroniserad” lade till ${n} avsnitt"
       },
-      "actionFailed": "Kunde inte ändra ”Håll synkroniserad”. Försök igen."
+      "actionFailed": "Kunde inte ändra ”Håll synkroniserad”. Försök igen.",
+      "lastRunFailed": "Senaste synkroniseringen misslyckades ${time}",
+      "lastRunFailedBecause": "Senaste synkroniseringen misslyckades ${time}: ${reason}",
+      "failure": {
+        "offline": "ingen anslutning",
+        "addons": "tilläggen skickade inte serien",
+        "diskFull": "enheten har slut på utrymme"
+      }
     },
     "failure": {
       "noStream": "Ingen ström kunde väljas för det här avsnittet. Välj en själv.",

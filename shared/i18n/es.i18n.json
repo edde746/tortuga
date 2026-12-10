@@ -1827,7 +1827,14 @@
         "many": "«Mantener sincronizado» añadió ${n} de episodios",
         "other": "«Mantener sincronizado» añadió ${n} episodios"
       },
-      "actionFailed": "No se pudo cambiar «Mantener sincronizado». Inténtalo de nuevo."
+      "actionFailed": "No se pudo cambiar «Mantener sincronizado». Inténtalo de nuevo.",
+      "lastRunFailed": "La última sincronización falló ${time}",
+      "lastRunFailedBecause": "La última sincronización falló ${time}: ${reason}",
+      "failure": {
+        "offline": "sin conexión",
+        "addons": "sus complementos no enviaron la serie",
+        "diskFull": "el dispositivo se quedó sin espacio"
+      }
     },
     "failure": {
       "noStream": "No se pudo elegir ninguna transmisión para este episodio. Elige una manualmente.",

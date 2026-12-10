@@ -1829,7 +1829,14 @@
         "many": "«Mantieni sincronizzati» ha aggiunto ${n} di episodi",
         "other": "«Mantieni sincronizzati» ha aggiunto ${n} episodi"
       },
-      "actionFailed": "Impossibile modificare «Mantieni sincronizzati». Riprova."
+      "actionFailed": "Impossibile modificare «Mantieni sincronizzati». Riprova.",
+      "lastRunFailed": "Ultima sincronizzazione non riuscita ${time}",
+      "lastRunFailedBecause": "Ultima sincronizzazione non riuscita ${time}: ${reason}",
+      "failure": {
+        "offline": "nessuna connessione",
+        "addons": "i suoi add-on non hanno inviato la serie",
+        "diskFull": "spazio esaurito sul dispositivo"
+      }
     },
     "failure": {
       "noStream": "Non è stato possibile scegliere uno stream per questo episodio. Scegline uno manualmente.",

@@ -1,14 +1,20 @@
 package com.edde746.tortuga.presentation.downloads
 
 import com.edde746.tortuga.downloads.KeepSynced
+import com.edde746.tortuga.downloads.META_ADDON
 import com.edde746.tortuga.downloads.SHOW
 import com.edde746.tortuga.downloads.cdnChoice
 import com.edde746.tortuga.downloads.complete
 import com.edde746.tortuga.downloads.downloadsTest
 import com.edde746.tortuga.model.MetaItem
+import com.edde746.tortuga.model.MetaItemPreview
+import com.edde746.tortuga.model.SeriesInfo
 import com.edde746.tortuga.model.Stream
+import com.edde746.tortuga.model.Video
 import com.edde746.tortuga.playback.resolve.lcgBytes
 import com.edde746.tortuga.playback.session.PlayRequest
+import com.edde746.tortuga.playback.session.STREAM_ADDON
+import com.edde746.tortuga.playback.session.SUBTITLE_ADDON
 import com.edde746.tortuga.playback.session.urlStream
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
@@ -18,6 +24,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 
 /** The Keep synced screen over a real DownloadManager and a scripted transport: each rule, its state and its stop. */
 class KeepSyncedStoreTest {
@@ -165,6 +173,55 @@ class KeepSyncedStoreTest {
         downloads.release()
     }
 
+    @Test
+    fun aRuleWhoseRunFailedSaysWhenAndWhyBesideTheOthersUntilARunWorks() = downloadsTest(fake = true) { h ->
+        h.serveCdn(bytes)
+        h.serveStreams(::stream)
+        val down = mutableSetOf<String>()
+        h.serveMeta(listOf(SHOW, SOPRANOS)) { it in down }
+        val profileId = h.createProfile("Sam", listOf(STREAM_ADDON, SUBTITLE_ADDON, META_ADDON))
+        val manager = h.install()
+        manager.keepSynced(profileId, SHOW, KeepSynced(1))
+        manager.keepSynced(profileId, SOPRANOS, KeepSynced(1))
+        h.settle()
+        val store = assertNotNull(h.graph.keepSyncedStore(profileId, Host()))
+        h.settle()
+        fun failure(metaId: String) = assertIs<KeepSyncedBody.Rules>(store.state.value.body).rules.single { it.metaId == metaId }.failureText
+        assertNull(failure(SHOW.id))
+        assertNull(failure(SOPRANOS.id))
+
+        // Both rules run again on the network's return, past their spacing; Breaking Bad's addon fails.
+        down += SHOW.id
+        h.wallClock.now += 1.hours.inWholeMilliseconds
+        h.network(online = false)
+        h.network(online = true)
+        h.advance(1.minutes)
+        val text = T.downloads.keepSynced
+        assertEquals(text.lastRunFailedBecause(T.settings.time.justNow, text.failure.addons), failure(SHOW.id))
+        assertNull(failure(SOPRANOS.id), "the other rule's run worked")
+
+        h.wallClock.now += 5.minutes.inWholeMilliseconds
+        h.advance(5.minutes)
+        assertEquals(text.lastRunFailedBecause(T.settings.time.minutesAgo(5), text.failure.addons), failure(SHOW.id), "its time stays current")
+
+        // The addon answers again: the rule's next run clears it.
+        down -= SHOW.id
+        h.wallClock.now += 1.hours.inWholeMilliseconds
+        h.network(online = false)
+        h.network(online = true)
+        h.advance(1.minutes)
+        assertNull(failure(SHOW.id))
+        assertNull(failure(SOPRANOS.id))
+        store.release()
+    }
+
     private fun stream(videoId: String): List<Stream> =
         listOf(urlStream("https://cdn.example/${videoId.replace(':', '-')}.mkv", name = "720p", bingeGroup = "rel-720"))
+
+    private companion object {
+        val SOPRANOS = MetaItem(
+            MetaItemPreview(id = "tt0141842", type = "series", name = "The Sopranos", poster = "https://img.example/sopranos.jpg"),
+            videos = listOf(Video(id = "tt0141842:1:1", title = "Pilot", seriesInfo = SeriesInfo(1, 1))),
+        )
+    }
 }

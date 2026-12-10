@@ -8,11 +8,13 @@ import com.edde746.tortuga.data.addon.AddonDescriptor
 import com.edde746.tortuga.data.inMemoryDatabase
 import com.edde746.tortuga.data.sync.HybridClock
 import com.edde746.tortuga.model.Descriptor
+import com.edde746.tortuga.model.Manifest
 import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.model.MetaItemPreview
 import com.edde746.tortuga.model.SeriesInfo
 import com.edde746.tortuga.model.Stream
 import com.edde746.tortuga.model.Video
+import com.edde746.tortuga.model.transportUrl
 import com.edde746.tortuga.net.NetworkState
 import com.edde746.tortuga.playback.resolve.FakeHttp
 import com.edde746.tortuga.playback.resolve.headers
@@ -238,6 +240,22 @@ internal class DownloadsHarness(val scope: TestScope, fake: Boolean = false, fla
         }
     }
 
+    /**
+     * [META_ADDON] answers each of [metas] by its id, uncached (`cacheMaxAge` 0), so every run asks again; another id,
+     * or one [down] names at the time, gets an HTTP 500.
+     */
+    fun serveMeta(metas: List<MetaItem>, down: (id: String) -> Boolean = { false }) {
+        routes["meta.example.com"] = { request ->
+            val id = request.url.segments.last().removeSuffix(".json")
+            val meta = metas.firstOrNull { it.id == id }?.takeUnless { down(id) }
+            if (meta == null) {
+                respond("", HttpStatusCode.InternalServerError)
+            } else {
+                json("""{"meta":${AddonJson.encodeToString(MetaItem.serializer(), meta)},"cacheMaxAge":0}""")
+            }
+        }
+    }
+
     /** The transfers' requests to `cdn.example` (not the resolves' ranged reads): whole, or from an offset on. */
     fun transferRequests(): List<HttpRequestData> =
         http.requests.filter { it.url.host == "cdn.example" && it.headers[HttpHeaders.Range]?.endsWith("-") != false }
@@ -277,7 +295,14 @@ internal fun showEpisode(season: Int, episode: Int, title: String) =
 internal fun cdnChoice(path: String = "film.mkv", name: String? = null, bingeGroup: String? = null): StreamChoice =
     choice(urlStream("https://cdn.example/$path", name = name, bingeGroup = bingeGroup))
 
+/** An addon at `meta.example.com` that gives series' meta ([DownloadsHarness.serveMeta]); only a profile created with it has it. */
+internal val META_ADDON = Descriptor(
+    Manifest.decode("""{"id":"org.example.meta","version":"1.0.0","name":"Meta","types":["series"],"resources":["meta"]}"""),
+    "https://meta.example.com/manifest.json".transportUrl(),
+)
+
 private val ADDON_MANIFESTS = mapOf(
+    META_ADDON.transportUrl to """{"id":"org.example.meta","version":"1.0.0","name":"Meta","types":["series"],"resources":["meta"]}""",
     STREAM_ADDON.transportUrl to """{"id":"org.example.streams","version":"1.0.0","name":"Streams","types":["movie","series"],"resources":["stream"]}""",
     SUBTITLE_ADDON.transportUrl to """{"id":"org.example.subs","version":"1.0.0","name":"Subs","types":["movie","series"],"resources":["subtitles"]}""",
 )

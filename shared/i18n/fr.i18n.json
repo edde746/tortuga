@@ -1829,7 +1829,14 @@
         "many": "La synchronisation automatique a ajouté ${n} d’épisodes",
         "other": "La synchronisation automatique a ajouté ${n} épisodes"
       },
-      "actionFailed": "Impossible de modifier la synchronisation automatique. Réessayez."
+      "actionFailed": "Impossible de modifier la synchronisation automatique. Réessayez.",
+      "lastRunFailed": "Échec de la dernière synchronisation ${time}",
+      "lastRunFailedBecause": "Échec de la dernière synchronisation ${time} : ${reason}",
+      "failure": {
+        "offline": "pas de connexion",
+        "addons": "ses add-ons n’ont pas envoyé la série",
+        "diskFull": "l’appareil n’a plus d’espace libre"
+      }
     },
     "failure": {
       "noStream": "Aucune source n’a pu être choisie pour cet épisode. Choisissez-en une manuellement.",

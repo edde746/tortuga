@@ -1,0 +1,6 @@
+-- Version 13 → 14: a Keep synced rule keeps why and when its last run failed, NULL once a run works. A rule from before
+-- has no failure until its next run.
+
+ALTER TABLE download_sync_rule ADD COLUMN failure TEXT;
+
+ALTER TABLE download_sync_rule ADD COLUMN failed_at INTEGER;

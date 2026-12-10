@@ -41,6 +41,8 @@ sealed interface KeepSyncedBody {
  * @param countText "Keep 3 unwatched episodes", "Keep every unwatched episode".
  * @param statusText where it is: "Paused", "Waiting for Wi-Fi", "Waiting for a connection", "Downloading 2 episodes",
  *   "1 episode failed", "3 episodes downloaded", "No episodes downloaded".
+ * @param failureText the rule's last run failed: "Last sync failed 5 minutes ago: no connection", or without a reason
+ *   where the app has none ("Last sync failed 2 hours ago"); null when it worked. A failure, shown as one.
  * @param paused [KeepSyncedStore.resume] applies, not [KeepSyncedStore.pause].
  * @param pauseLabel the pause or resume button's label: "Pause Breaking Bad", "Resume Breaking Bad".
  * @param stopLabel the stop button's label: "Stop keeping Breaking Bad synced".
@@ -51,6 +53,7 @@ data class KeepSyncedRow(
     val poster: String?,
     val countText: String,
     val statusText: String,
+    val failureText: String?,
     val paused: Boolean,
     val pauseLabel: String,
     val stopLabel: String,

@@ -1741,7 +1741,14 @@
       "noticeSeveral": {
         "other": "自動同期で${n}エピソードを追加しました"
       },
-      "actionFailed": "自動同期を変更できませんでした。もう一度お試しください。"
+      "actionFailed": "自動同期を変更できませんでした。もう一度お試しください。",
+      "lastRunFailed": "前回の同期に失敗しました（${time}）",
+      "lastRunFailedBecause": "前回の同期に失敗しました（${time}）：${reason}",
+      "failure": {
+        "offline": "接続がありません",
+        "addons": "アドオンからシリーズが届きませんでした",
+        "diskFull": "デバイスの空き容量がありません"
+      }
     },
     "failure": {
       "noStream": "このエピソードのストリームを選べませんでした。手動で選択してください。",

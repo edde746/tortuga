@@ -1741,7 +1741,14 @@
       "noticeSeveral": {
         "other": "“Luôn đồng bộ” đã thêm ${n} tập"
       },
-      "actionFailed": "Không thể thay đổi “Luôn đồng bộ”. Hãy thử lại."
+      "actionFailed": "Không thể thay đổi “Luôn đồng bộ”. Hãy thử lại.",
+      "lastRunFailed": "Đồng bộ lần cuối thất bại ${time}",
+      "lastRunFailedBecause": "Đồng bộ lần cuối thất bại ${time}: ${reason}",
+      "failure": {
+        "offline": "không có kết nối",
+        "addons": "tiện ích không gửi bộ phim",
+        "diskFull": "thiết bị đã hết dung lượng"
+      }
     },
     "failure": {
       "noStream": "Không chọn được nguồn phát nào cho tập này. Hãy tự chọn một nguồn.",

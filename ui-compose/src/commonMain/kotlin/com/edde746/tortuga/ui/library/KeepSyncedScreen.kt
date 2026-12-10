@@ -62,6 +62,7 @@ import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.contentDirection
+import com.edde746.tortuga.ui.theme.errorColor
 
 /** The Keep synced screen of [app] ([Route.KeepSynced]): its [KeepSyncedStore] lives while the route is on the back stack. */
 @Composable
@@ -100,8 +101,9 @@ class KeepSyncedIntents(
 
 /**
  * Keep synced (pushed over Downloads or Detail): what a rule does, then the profile's rules as one connected group of
- * rows, each its series' poster, name, the count it keeps ("Keep 3 unwatched episodes") and where it is ("Paused",
- * "Downloading 2 episodes"); a press opens the series. Beside each row, its Pause (Resume while paused) and Stop
+ * rows, each its series' poster, name, the count it keeps ("Keep 3 unwatched episodes"), where it is ("Paused",
+ * "Downloading 2 episodes") and, when its last run failed, when and why in the download rows' failure colour; a press
+ * opens the series. Beside each row, its Pause (Resume while paused) and Stop
  * buttons, the round plain ones of the download rows' ⋮. Stop asks first ([KeepSyncedUiState.stopDialog]): Cancel,
  * keep the downloads, or delete the ones the rule added. At a large font scale a row's text goes under its poster,
  * whole. With no rules, the store's empty text. A failed action shows as a toast at the bottom. Back leaves it.
@@ -216,6 +218,9 @@ private fun RuleRow(row: KeepSyncedRow, shape: Shape, focus: FocusMemory, intent
                 )
                 Text(row.countText, style = MaterialTheme.typography.bodySmall, maxLines = if (stacked) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis)
                 Text(row.statusText, style = MaterialTheme.typography.bodySmall, color = muted, maxLines = if (stacked) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis)
+                row.failureText?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = errorColor, maxLines = if (stacked) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
         // One button for both, so the press that pauses or resumes leaves focus where it was.

@@ -6,6 +6,7 @@ import com.edde746.tortuga.data.downloads.DownloadRow
 import com.edde746.tortuga.data.downloads.DownloadStream
 import com.edde746.tortuga.data.downloads.Enqueued
 import com.edde746.tortuga.data.downloads.NewDownload
+import com.edde746.tortuga.data.downloads.SyncRule
 import com.edde746.tortuga.data.downloads.WatchState
 import com.edde746.tortuga.data.library.WatchedBitField
 import com.edde746.tortuga.data.settings.DeviceSetting
@@ -243,6 +244,7 @@ class DownloadManager internal constructor(
                 poster = savedUrl(rule.poster, rule.artwork, rule.artworkLocationId, locations),
                 rule = KeepSynced(rule.episodes),
                 paused = rule.paused,
+                failure = rule.failure,
             )
         }
     }.distinctUntilChanged()
@@ -1063,10 +1065,10 @@ class DownloadManager internal constructor(
     private class RuleRun(val episodes: Int, val title: String)
 
     /**
-     * Tops [profileId]'s rule for [metaId] up to its count of unwatched episodes downloaded, in episode order from the
-     * library's pointer on, never deleting; the meta is fetched again first (new episodes; the rule keeps its name and
-     * poster), else [known] or the saved one. A paused rule doesn't run; unless [force]d, a rule run less than
-     * [ruleSpacing] ago waits. Returns what it queued; null when it didn't run.
+     * Tops [profileId]'s rule for [metaId] up to its count of unwatched episodes downloaded ([topUp]). A paused rule
+     * doesn't run; unless [force]d, a rule run less than [ruleSpacing] ago waits. A run that throws is saved on the rule
+     * as failed ([KeepSyncedFailureKind.OTHER]) before the exception goes on. Returns what it queued; null when it
+     * didn't run.
      */
     private suspend fun runRule(profileId: String, metaId: String, force: Boolean, known: MetaItem? = null): RuleRun? = syncLock.withLock {
         val rule = repo.rule(profileId, metaId)?.takeIf { !it.paused } ?: return@withLock null
@@ -1076,11 +1078,43 @@ class DownloadManager internal constructor(
         val last = rule.lastRun
         if (!force && last != null && now - last < ruleSpacing(network).inWholeMilliseconds) return@withLock null
         repo.setRuleRun(profileId, metaId, now)
-        val meta = fetchMeta(profileId, rule.type, metaId)
-            ?: (known ?: repo.savedMeta(metaId)?.meta).also { Log.w(TAG) { "Keep synced $metaId: its addons gave no meta; episodes they added since wait for its next run" } }
-            ?: return@withLock null
+        try {
+            topUp(rule, known, now)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logFailures("saving the failure of Keep synced $metaId") { repo.setRuleFailure(profileId, metaId, KeepSyncedFailure(KeepSyncedFailureKind.OTHER, now)) }
+            throw e
+        }
+    }
+
+    /**
+     * [runRule]'s run of [rule], started at [now]: in episode order from the library's pointer on, never deleting. The
+     * meta is fetched again first (new episodes; the rule keeps its name and poster), else [known] or the saved one. How
+     * it went is saved on the rule ([KeepSyncedRule.failure]): failed when the addons gave no meta (the run goes on
+     * with the meta it has; the episodes they added since wait for its next run), or when it wants episodes while a
+     * full disk stopped the queue; else not failed. Returns what it queued; null when it had no meta at all, or the
+     * rule was paused or stopped meanwhile.
+     */
+    private suspend fun topUp(rule: SyncRule, known: MetaItem?, now: Long): RuleRun? {
+        val profileId = rule.profileId
+        val metaId = rule.metaId
+        val fetched = fetchMeta(profileId, rule.type, metaId)
+        val failed = when {
+            fetched != null || known != null -> null
+            env.network.value.online -> KeepSyncedFailureKind.ADDONS
+            else -> KeepSyncedFailureKind.OFFLINE
+        }
+        if (failed != null) Log.w(TAG) { "Keep synced $metaId: its addons gave no meta ($failed); episodes they added since wait for its next run" }
+
+        suspend fun ran(run: RuleRun?, kind: KeepSyncedFailureKind?): RuleRun? {
+            repo.setRuleFailure(profileId, metaId, kind?.let { KeepSyncedFailure(it, now) })
+            return run
+        }
+
+        val meta = fetched ?: known ?: repo.savedMeta(metaId)?.meta ?: return ran(null, failed)
         // Paused or stopped while the meta was fetched.
-        if (repo.rule(profileId, metaId)?.paused != false) return@withLock null
+        if (repo.rule(profileId, metaId)?.paused != false) return null
         repo.setRuleTitle(metaId, meta.name, meta.preview.poster)
         if (repo.hasSavedMeta(metaId)) repo.saveMeta(metaId, meta, mutableLocations.value.selected)
         val item = env.library.item(profileId, metaId)
@@ -1091,7 +1125,7 @@ class DownloadManager internal constructor(
         }
         val target = rule.episodes ?: Int.MAX_VALUE
         var missing = target - kept
-        if (missing <= 0) return@withLock RuleRun(0, meta.name)
+        if (missing <= 0) return ran(RuleRun(0, meta.name), failed)
         val byVideo = rows.associateBy { it.videoId }
         val wanted = mutableListOf<Video>()
         for (video in picker.syncCandidates(meta, item, env.clock.now())) {
@@ -1109,7 +1143,8 @@ class DownloadManager internal constructor(
         }
         val queued = queueEpisodes(profileId, meta, wanted, reference = null, keepSynced = true)
         wake()
-        RuleRun(queued, meta.name)
+        val full = KeepSyncedFailureKind.DISK_FULL.takeIf { wanted.isNotEmpty() && stopped.value == QueueStop.DISK_FULL }
+        return ran(RuleRun(queued, meta.name), failed ?: full)
     }
 
     /** The meta as [profileId]'s addons answer now, as Detail picks it ([com.edde746.tortuga.addons.AddonAggregator.firstMeta]). */

@@ -17,5 +17,5 @@ fun AppGraph.downloadsStore(profileId: String, host: DownloadsHost, playerApps: 
 /** The Keep synced screen of [profileId]; null where this device has no downloads (Apple TV). */
 fun AppGraph.keepSyncedStore(profileId: String, host: DownloadsHost): KeepSyncedStore? {
     val manager = downloads ?: return null
-    return KeepSyncedStore(profileId, manager, network, host, scope)
+    return KeepSyncedStore(profileId, manager, network, host, { clock.now().toEpochMilliseconds() }, scope)
 }

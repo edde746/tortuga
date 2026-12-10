@@ -33,8 +33,8 @@ class KeepSyncedRulesTest {
 
         assertEquals(
             listOf(
-                KeepSyncedRule(SHOW.id, "series", "Breaking Bad", "https://img.example/bb.jpg", KeepSynced(null), paused = false),
-                KeepSyncedRule(SOPRANOS.id, "series", "The Sopranos", "https://img.example/sopranos.jpg", KeepSynced(1), paused = false),
+                KeepSyncedRule(SHOW.id, "series", "Breaking Bad", "https://img.example/bb.jpg", KeepSynced(null), paused = false, failure = null),
+                KeepSyncedRule(SOPRANOS.id, "series", "The Sopranos", "https://img.example/sopranos.jpg", KeepSynced(1), paused = false, failure = null),
             ),
             rules,
         )
@@ -82,7 +82,10 @@ class KeepSyncedRulesTest {
         manager.keepSynced(h.profileId, SHOW, KeepSynced(3))
         h.settle()
 
-        assertEquals(KeepSyncedRule(SHOW.id, "series", "Breaking Bad", "https://img.example/bb.jpg", KeepSynced(3), paused = false), manager.keepSyncedRules(h.profileId).first().single())
+        assertEquals(
+            KeepSyncedRule(SHOW.id, "series", "Breaking Bad", "https://img.example/bb.jpg", KeepSynced(3), paused = false, failure = null),
+            manager.keepSyncedRules(h.profileId).first().single(),
+        )
         assertEquals(listOf("tt0903747:1:1", "tt0903747:1:2", "tt0903747:1:3"), episodes(manager, h))
     }
 

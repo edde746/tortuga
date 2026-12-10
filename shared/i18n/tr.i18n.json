@@ -1784,7 +1784,14 @@
         "one": "“Eşitlenmiş tut” ${n} bölüm ekledi",
         "other": "“Eşitlenmiş tut” ${n} bölüm ekledi"
       },
-      "actionFailed": "“Eşitlenmiş tut” değiştirilemedi. Tekrar deneyin."
+      "actionFailed": "“Eşitlenmiş tut” değiştirilemedi. Tekrar deneyin.",
+      "lastRunFailed": "Son eşitleme başarısız oldu: ${time}",
+      "lastRunFailedBecause": "Son eşitleme başarısız oldu: ${time}, ${reason}",
+      "failure": {
+        "offline": "bağlantı yok",
+        "addons": "eklentileri diziyi göndermedi",
+        "diskFull": "cihazda yer kalmadı"
+      }
     },
     "failure": {
       "noStream": "Bu bölüm için bir akış seçilemedi. Akışı elle seçin.",

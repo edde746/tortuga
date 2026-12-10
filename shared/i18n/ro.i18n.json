@@ -1827,7 +1827,14 @@
         "few": "Sincronizarea automată a adăugat ${n} episoade",
         "other": "Sincronizarea automată a adăugat ${n} de episoade"
       },
-      "actionFailed": "Sincronizarea automată nu a putut fi modificată. Încearcă din nou."
+      "actionFailed": "Sincronizarea automată nu a putut fi modificată. Încearcă din nou.",
+      "lastRunFailed": "Ultima sincronizare a eșuat ${time}",
+      "lastRunFailedBecause": "Ultima sincronizare a eșuat ${time}: ${reason}",
+      "failure": {
+        "offline": "fără conexiune",
+        "addons": "extensiile lui n-au trimis serialul",
+        "diskFull": "dispozitivul a rămas fără spațiu"
+      }
     },
     "failure": {
       "noStream": "Nu s-a putut alege niciun stream pentru acest episod. Alege unul manual.",

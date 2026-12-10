@@ -235,6 +235,8 @@ Routes (the addon protocol; ids are URL-decoded):
                                            seconds each), so a UI test sees the sign-in screen while its options load
                                            for as long as it looks, then lets them come (the Apple SignInTests)
   /signin/hold, /signin/release            hold the answers from now on; answer the held ones and the next at once
+  /meta-down/<id>, /meta-up/<id>           every /meta answer for <id> fails (503) from now on; answers again (a Keep
+                                           synced rule whose addon fails: the Apple DownloadsTests)
 With --all-movies, every Cinemeta movie (any tt id) has those streams, so whichever card a Board shows first plays
 (the Android tests). Alone, it declares movie streams only: the series above get theirs without it, or with
 --tour or --downloads.
@@ -2554,6 +2556,8 @@ def main():
     # for the late catalog (/late/release, /late/hold).
     signin_released = threading.Event()
     late_released = threading.Event()
+    # The ids whose /meta answers fail (/meta-down/<id>) until /meta-up/<id>.
+    meta_down = set()
 
     class Handler(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
@@ -2567,6 +2571,16 @@ def main():
                 (signin_released.clear if path == "/signin/hold" else signin_released.set)()
                 self.log_message("sign-in options %s", path.removeprefix("/signin/"))
                 self.reply(200, "text/plain", b"ok")
+                return
+            found = re.fullmatch(r"/meta-(down|up)/([^/]+)", path)
+            if found:
+                (meta_down.add if found.group(1) == "down" else meta_down.discard)(found.group(2))
+                self.log_message("meta of %s %s", found.group(2), found.group(1))
+                self.reply(200, "text/plain", b"ok")
+                return
+            found = re.fullmatch(r"/meta/[^/]+/([^/]+)\.json", path)
+            if found and found.group(1) in meta_down:
+                self.reply(503, "application/json", json.dumps({"err": "this meta fails on purpose"}).encode())
                 return
             if path == "/signin/v2/info":
                 if not signin_released.wait(SIGNIN_HOLD_LIMIT):

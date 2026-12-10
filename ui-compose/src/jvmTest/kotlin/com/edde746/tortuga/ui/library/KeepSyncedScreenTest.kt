@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
@@ -67,6 +68,7 @@ import java.io.File
 import javax.imageio.ImageIO
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -83,6 +85,7 @@ class KeepSyncedScreenTest {
         poster = null,
         countText = T.detail.download.keepSyncedCount(3),
         statusText = text.status.downloading(2),
+        failureText = null,
         paused = false,
         pauseLabel = text.pauseRule("Breaking Bad"),
         stopLabel = text.stopRule("Breaking Bad"),
@@ -93,6 +96,7 @@ class KeepSyncedScreenTest {
         poster = null,
         countText = T.detail.download.keepSyncedAll,
         statusText = T.downloads.status.paused,
+        failureText = null,
         paused = true,
         pauseLabel = text.resumeRule("The Sopranos"),
         stopLabel = text.stopRule("The Sopranos"),
@@ -158,14 +162,17 @@ class KeepSyncedScreenTest {
         }
     }
 
-    /** At the largest font scale (2.0) a rule's name, count and state go under its poster, whole. */
+    /** At the largest font scale (2.0) a rule's name, count, state and last failure go under its poster, whole. */
     @Test
     fun atTheLargestFontScaleARulesTextGoesUnderItsPosterWhole() = runSkikoComposeUiTest(size = Size(824f, 1600f), density = Density(2f)) {
-        val long = breakingBad.copy(title = "Breaking Bad: The Complete Series, Remastered With Every Extra")
+        val long = breakingBad.copy(
+            title = "Breaking Bad: The Complete Series, Remastered With Every Extra",
+            failureText = text.lastRunFailedBecause(T.settings.time.minutesAgo(5), text.failure.addons),
+        )
         phone(fontScale = 2f) { KeepSyncedScreen(rules.copy(body = KeepSyncedBody.Rules(listOf(long, sopranos))), intents(), onBack = {}) }
         val row = onNode(hasClickAction() and hasText(long.title)).getUnclippedBoundsInRoot()
         val wrong = mutableListOf<String>()
-        for (line in listOf(long.title, long.countText, long.statusText)) {
+        for (line in listOf(long.title, long.countText, long.statusText, long.failureText!!)) {
             val bounds = onNode(hasText(line), useUnmergedTree = true).getUnclippedBoundsInRoot()
             // Under the 48 dp poster (72 dp tall) and the row's 12 dp inset.
             if (bounds.top < row.top + 12.dp + 72.dp) wrong += "\"$line\" starts at ${bounds.top}, beside the poster (the row's top is ${row.top})"
@@ -173,6 +180,24 @@ class KeepSyncedScreenTest {
         }
         assertTrue(wrong.isEmpty(), wrong.joinToString("\n"))
         shot("keep-synced-phone-font-2")
+    }
+
+    /**
+     * A rule whose last run failed says when and why under where it is, whole; the healthy rule beside it says only its
+     * name, count and state. The picture is kept as build/screenshots/keep-synced-failure.png.
+     */
+    @Test
+    fun aRuleWhoseLastRunFailedSaysSoBesideAHealthyOne() = runSkikoComposeUiTest(size = Size(824f, 1600f), density = Density(2f)) {
+        val failing = breakingBad.copy(failureText = text.lastRunFailedBecause(T.settings.time.minutesAgo(5), text.failure.offline))
+        val healthy = sopranos.copy(statusText = text.status.downloaded(4), paused = false, pauseLabel = text.pauseRule("The Sopranos"))
+        phone(fontScale = 1f) { KeepSyncedScreen(rules.copy(body = KeepSyncedBody.Rules(listOf(failing, healthy))), intents(), onBack = {}) }
+        onNodeWithText(failing.failureText!!).assertIsDisplayed()
+        assertFalse(cut(failing.failureText!!), "the failure is cut")
+        assertEquals(
+            listOf(healthy.title, healthy.countText, healthy.statusText),
+            onNode(hasClickAction() and hasText(healthy.title)).fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text },
+        )
+        shot("keep-synced-failure")
     }
 
     /**
