@@ -2,8 +2,10 @@ package com.edde746.tortuga.desktop
 
 import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.ui.app.SaveResult
+import dev.edde746.desktop.DesktopWindow
 import dev.edde746.desktop.FileDialogs
 import dev.edde746.desktop.FileType
+import dev.edde746.mpv.engine.jvm.WaylandSession
 import java.awt.EventQueue
 import java.awt.Window
 import java.io.ByteArrayOutputStream
@@ -21,11 +23,17 @@ internal const val MAX_OPENED_BYTES = 32 * 1024 * 1024
 
 /*
  * The app's file dialogs, the platform library's [FileDialogs] (a JFileChooser in the system's look, the desktop
- * portal's inside the Flatpak: over the window's X window in an X11 session, on its own over a native Wayland window,
- * whose handle the portal would need exported), and the reading and writing of the files they choose. Call each on the
- * AWT event thread (Compose's main thread). None logs a path or a file's text.
+ * portal's inside the Flatpak), and the reading and writing of the files they choose. A portal dialog is attached to
+ * the window: a native Wayland window as `wayland:<handle>` (exported through xdg-foreign,
+ * [WaylandSession.portalParent]), an X11 one as its X window ([DesktopWindow.portalParent]); one the compositor
+ * doesn't export within a second shows on its own. [FileDialogs] asks for the parent on its portal thread, off the AWT
+ * event thread, which the export needs free. Call each on the AWT event thread (Compose's main thread). None logs a
+ * path or a file's text.
  */
-private val dialogs = FileDialogs(log = PlatformLog)
+private val dialogs = FileDialogs(
+    portalParent = { window -> WaylandSession.portalParent(window) ?: DesktopWindow.portalParent(window) },
+    log = PlatformLog,
+)
 
 /**
  * The folder picker of Settings → Downloads' folder over [parent], titled [title], opened at [initial] where that
