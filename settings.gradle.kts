@@ -1,9 +1,16 @@
 pluginManagement {
     repositories {
-        // Until kmp-kit's and mpv-build's 0.1.0 reach Maven Central: their plugins as published from their mains into
-        // a folder of their own (`./gradlew publishToMavenLocal -Dmaven.repo.local=<that folder>`, under the user's
-        // home). Delete at the release, with its twin below.
-        maven { url = uri(System.getProperty("user.home") + "/Documents/tortuga-libs/m2-tortuga"); content { includeGroupAndSubgroups("dev.edde746") } }
+        // Until kmp-kit's and mpv-build's 0.1.0 reach Maven Central: their plugins as published into folders of their
+        // own under the user's home (`./gradlew publishToMavenLocal -Dmaven.repo.local=<folder>`): kmp-kit's
+        // integration and mpv-build's main. Delete at the release, with their twins below.
+        maven {
+            url = uri(System.getProperty("user.home") + "/Documents/tortuga-libs/m2-integration") // temporary-maven-local
+            content { includeGroup("dev.edde746.strings"); includeModule("dev.edde746", "strings-gradle-plugin") }
+        }
+        maven {
+            url = uri(System.getProperty("user.home") + "/Documents/tortuga-libs/m2-tortuga") // temporary-maven-local
+            content { includeGroup("dev.edde746.mpv-artifacts"); includeModule("dev.edde746", "mpv-artifacts-gradle-plugin") }
+        }
         google()
         mavenCentral()
         gradlePluginPortal()
@@ -39,9 +46,16 @@ check(mpvAarVerified.containsMatchIn(providers.fileContents(layout.rootDirectory
 
 dependencyResolutionManagement {
     repositories {
-        // Until kmp-kit's and mpv-build's 0.1.0 reach Maven Central: their libraries from the folder above. Delete at
-        // the release, with its twin above.
-        maven { url = uri(System.getProperty("user.home") + "/Documents/tortuga-libs/m2-tortuga"); content { includeGroupAndSubgroups("dev.edde746") } }
+        // Until kmp-kit's and mpv-build's 0.1.0 reach Maven Central: their libraries from the folders above. Delete at
+        // the release, with their twins above.
+        maven {
+            url = uri(System.getProperty("user.home") + "/Documents/tortuga-libs/m2-integration") // temporary-maven-local
+            content { includeModuleByRegex("dev\\.edde746", "(compose-focus|desktop-platform|trackers)(-.+)?") }
+        }
+        maven {
+            url = uri(System.getProperty("user.home") + "/Documents/tortuga-libs/m2-tortuga") // temporary-maven-local
+            content { includeModuleByRegex("dev\\.edde746", "mpv-engine.*") }
+        }
         google()
         mavenCentral()
         exclusiveContent {
