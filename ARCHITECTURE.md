@@ -134,9 +134,10 @@ The implementations:
   (`WaylandSession.compositorDescribesHdr`). In an X11 session the app runs on a `ComposeWindow`, and playback fails
   saying video needs a Wayland session.
 - **Apple** (`apple/Tortuga/Shared/Mpv/`, Swift): `MpvPlayerEngine` conforms to the Kotlin protocol exported through
-  TortugaKit, runs on mpv-build's `MpvEngine` package product (the libmpv handle, its requests and events, the display
-  layer and format, over MPVKit), uses `MpvLoad` and `MpvState` from Kotlin, and draws into an
-  `AVSampleBufferDisplayLayer` (`vo=avfoundation`) on every Apple platform.
+  TortugaKit, runs on mpv-build's `MpvEngine` package product (`MpvCore`: the libmpv handle, its requests and events;
+  `MpvDisplayLayer` and `MpvDisplayFormat`: the display layer and format; over MPVKit), uses `MpvLifecycle`, `MpvLoad`,
+  `MpvState` and `AudioStateReconciler` from Kotlin, and draws into an `AVSampleBufferDisplayLayer` (`vo=avfoundation`)
+  on every Apple platform.
 
 Above the engine:
 

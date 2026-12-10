@@ -37,15 +37,13 @@ platforms `mpv-build.lock.json` records the mpv-build commit each is pinned to:
   engine over them) from mpv-build at the revision in `apple/project.yml`, which must equal the lock's apple commit
   (the `dev.edde746.mpv-artifacts` plugin fails the Gradle build when they differ).
 
-Android and Windows are on e5dac97, Apple on dfe5b5d, which adds the `MpvEngine` product over e5dac97's binaries (the
-same key). Linux stays on 863bd50: from e5dac97 on, its libmpv draws with gpu-next,
-whose libplacebo calls libstdc++'s `std::from_chars` for floats on the user shader path without listing libstdc++ as
-a needed library, so a system whose libstdc++ lacks that symbol (SteamOS 3.8) fails the first shader with an undefined
-symbol. From mpv-build's pull request #14 (069cc95f5, patch 0142) on, subtitles show a
-refresh early on MediaTek Android TV boxes, as on Amlogic ones, unless the embedder sets
-`vo-mediacodec-osd-vsync-delay=1` there, as mpv-build's README says; the Android engine does.
-`tools/set_native_revision.sh <commit|latest>` moves every pin site together, and
-`tools/set_native_revision.sh --only <android|linux|windows|apple> <commit>` moves one platform. Each artefact carries
+Windows is on e5dac97, Apple on 40d49b7 (mpv-build's 0.1.0 `MpvEngine` product over e5dac97's binaries, the same
+key), Linux on 2fb622f: its libmpv links libstdc++, which libplacebo's `std::from_chars` calls on the user shader path
+need (mpv-build #34; before it, SteamOS 3.8 failed the first shader with an undefined symbol). From mpv-build's pull
+request #14 (069cc95f5, patch 0142) on, subtitles show a refresh early on MediaTek Android TV boxes, as on Amlogic
+ones, unless the embedder sets `vo-mediacodec-osd-vsync-delay=1` there, as mpv-build's README says; the Android engine
+does. `tools/set_native_revision.sh <commit|latest>` moves every pin site together, and
+`tools/set_native_revision.sh --only <linux|windows|apple> <commit>` moves one platform. Each artefact carries
 the licence texts of the components linked into it, which every app ships and About shows; a pin whose artefacts lack
 them fails the builds ([licenses/README.md](licenses/README.md#mpv-builds-texts)).
 
