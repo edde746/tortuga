@@ -228,9 +228,11 @@ private fun startCore(start: CoreStart) {
         }
         return
     } catch (e: Exception) {
-        // Without the core there is no app: the window goes, so the process ends with the error.
-        SwingUtilities.invokeLater { start.window().dispose() }
-        throw e
+        // Without the core there is no app: the process ends with the error. The window isn't disposed first: after a
+        // retry it may still hold an engine that never let go of it ([DesktopApp.close]).
+        System.err.println("tortuga: the start failed")
+        e.printStackTrace()
+        exitProcess(1)
     }
     test?.mark("bootstrapped")
     // Crash reports through Sentry's Java SDK while this device has them on: the product's to this build's endpoint, a
@@ -675,7 +677,9 @@ private class DesktopApp(private val start: CoreStart, private val boot: AppBoot
             test?.event("released", mapOf("terminated" to released, "engines" to playbacks, "ms" to (System.nanoTime() - began) / 1_000_000))
             test?.finish(if (released) "ok" else "terminate-timeout")
             runBlocking { teardown.join() }
-            // An engine that never let go leaves its video output on the window: the window must outlive it.
+            // An engine that never let go (ABANDONED, or still PENDING) leaves its video output on the window, so the
+            // window stays as it is, displayable and showing, until the process ends: on Wayland disposing or hiding it
+            // destroys the surface the video plane is attached to. Only a window every engine let go of is disposed.
             if (released) SwingUtilities.invokeLater { window.dispose() }
             network.close()
             boot.close()
@@ -706,11 +710,13 @@ private class DesktopApp(private val start: CoreStart, private val boot: AppBoot
 
     /**
      * Waits for mpv and the display to be released and closes the desktop's integrations; whether every engine let go of
-     * the window ([ReleaseOutcome.RELEASED]).
+     * the window ([ReleaseOutcome.RELEASED]). One that didn't is logged with its outcome: the window then must stay
+     * displayable and showing, neither disposed nor hidden ([close]).
      */
     private fun releasePlayback(): Boolean {
-        val released = engines.all { it.awaitReleased(10.seconds) == ReleaseOutcome.RELEASED }
-        if (!released) System.err.println("tortuga: mpv did not release the window within 10 s")
+        val held = engines.map { it.awaitReleased(10.seconds) }.filter { it != ReleaseOutcome.RELEASED }
+        if (held.isNotEmpty()) System.err.println("tortuga: mpv kept the window after 10 s (${held.joinToString()}); keeping it showing")
+        val released = held.isEmpty()
         displayMatching?.close()
         mediaControls?.close()
         discord?.close()
