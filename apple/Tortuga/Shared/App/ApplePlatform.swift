@@ -182,6 +182,10 @@ final class AppleAppPlatform: @preconcurrency AppPlatform {
     var homeScreen: (any HomeScreen)? { nil }
     #endif
 
+    /// The system's setting of the app's language (`AppPlatform.appLanguage`): none the app reads or writes. iOS's
+    /// per-app language relaunches the app, which then finds it first among its preferred languages (`SystemInputs`).
+    var appLanguage: (any SystemAppLanguage)? { nil }
+
     /// Every file under `folder` in the app bundle's resources (`AppPlatform.bundledTexts`), at any depth, its path
     /// relative to `folder` and its text as UTF-8, sorted by path; none when the bundle has no such folder. The shared
     /// core calls it off the main thread, so it is nonisolated: it only reads the bundle.

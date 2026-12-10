@@ -227,9 +227,11 @@ class SettingsSession internal constructor(private val app: AppSession, private 
 
         override fun bundledTexts(folder: String) = platform.bundledTexts(folder)
 
-        // Null is the system's language, as the platform reports it (InterfaceLocale).
+        // Null is the system's language, as the platform reports it (InterfaceLocale). The system's own setting of the
+        // app's language takes the pick too.
         override fun interfaceLanguageChanged(tag: String?) {
             InterfaceLocale.setChosen(tag)
+            app.interfaceLanguagePicked(tag)
         }
 
         override fun linkIdentity() = app.linkIdentity()

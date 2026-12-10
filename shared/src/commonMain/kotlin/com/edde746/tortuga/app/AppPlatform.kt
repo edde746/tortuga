@@ -108,6 +108,12 @@ interface AppPlatform {
     val homeScreen: HomeScreen? get() = null
 
     /**
+     * The system's own setting of this app's interface language ([SystemAppLanguage]: Android 13+'s per-app language),
+     * which the profile's Interface language follows and writes. Null where the system has none.
+     */
+    val appLanguage: SystemAppLanguage? get() = null
+
+    /**
      * Every file under [folder] (a path such as `licenses/ktor`) in the app's bundled resources, at any depth: Android's
      * assets, the desktop app's resources folder (`compose.application.resources.dir`), the Apple app's bundle. Each
      * with its path relative to [folder] and its text read as UTF-8, sorted by path; none when the folder isn't there.

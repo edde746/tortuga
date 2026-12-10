@@ -87,6 +87,13 @@ abstract class DeviceSetting<T>(val key: String, val default: T, internal val se
     data object ActiveProfileId : DeviceSetting<String?>("app.activeProfileId", null, String.serializer().nullable)
 
     /**
+     * The value this app last wrote to the system's own setting of its interface language
+     * ([com.edde746.tortuga.app.SystemAppLanguage]): a value there that differs is the user's change in the system
+     * settings. A tag, or `null` for the system's languages.
+     */
+    internal data object SystemAppLanguageWritten : DeviceSetting<String?>("app.systemLanguageWritten", null, String.serializer().nullable)
+
+    /**
      * The PIN entries' wrong-PIN counts and lockouts on this device, by profile id (or `PinThrottle.PARENT` for a
      * parent's PIN), so relaunching the app doesn't reset them (`PinThrottle`).
      */

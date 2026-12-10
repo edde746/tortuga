@@ -32,6 +32,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.edde746.tortuga.app.BundledText
 import com.edde746.tortuga.app.PlatformPlayback
+import com.edde746.tortuga.app.SystemAppLanguage
 import com.edde746.tortuga.input.InputProfile
 import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.media.AndroidMediaControls
@@ -149,6 +150,9 @@ internal class AndroidPlatform(context: Context) : TortugaPlatform {
 
     /** A phone's or tablet's brightness and media volume, for the player's swipes; a TV has no swipes. */
     override val deviceLevels: DeviceLevels? = if (isTelevision) null else AndroidDeviceLevels(this.context) { activity?.window }
+
+    /** Android 13+'s per-app language ([AndroidAppLanguage]); none before. */
+    override val appLanguage: SystemAppLanguage? = if (Build.VERSION.SDK_INT >= 33) AndroidAppLanguage(this.context) else null
 
     /** The media session every playback shows in (notification, lock screen, media keys). */
     val mediaControls: AndroidMediaControls by lazy { AndroidMediaControls(this.context, playerConfig.steps.seekSeconds) }

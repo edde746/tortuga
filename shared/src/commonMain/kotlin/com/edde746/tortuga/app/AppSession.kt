@@ -1,6 +1,8 @@
 package com.edde746.tortuga.app
 
 import com.edde746.tortuga.data.profile.Profile
+import com.edde746.tortuga.data.settings.DeviceSetting
+import com.edde746.tortuga.data.settings.ProfileSetting
 import com.edde746.tortuga.kids.isKidsProfile
 import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.model.DeepLink
@@ -81,6 +83,7 @@ import com.edde746.tortuga.presentation.streams.StreamsStore
 import com.edde746.tortuga.presentation.watch.RoomPlayerWatch
 import com.edde746.tortuga.presentation.watch.WatchStore
 import com.edde746.tortuga.strings.InterfaceLocale
+import com.edde746.tortuga.strings.Locales
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.sync.account.SyncAccount
 import com.edde746.tortuga.sync.account.signin.SignInPlatform
@@ -318,6 +321,8 @@ class AppSession internal constructor(
     init {
         // The profile's interface language, as it is stored and as another device changes it (null: the system's).
         scope.launch { graph.data.settings.observe(profileId).map { it.interfaceLanguage }.distinctUntilChanged().collect(InterfaceLocale::setChosen) }
+        // The system's own setting of the app's language: the user's change there becomes the profile's language.
+        platform.appLanguage?.let { system -> scope.launch { system.picked.collect(::followSystemLanguage) } }
         // Continue Watching holds to the library's rule for states written without their meta: a sync from another
         // device's older build, a file import, a state an older build left here (LibraryRepository.settleContinueWatching).
         scope.launch { graph.data.library.settleContinueWatching(profileId) { type, id -> graph.firstMeta(profileId, type, id) } }
@@ -384,6 +389,34 @@ class AppSession internal constructor(
     /** Opens "add a sign-in method" (another provider for the account) over the app. */
     fun linkIdentity() {
         if (profileAccount != null) mutableState.update { it.copy(overlay = AppOverlay.LinkIdentity) }
+    }
+
+    /**
+     * The user picked the interface language [tag] in the app's settings (null: the system's): the system's own setting
+     * of the app's language ([AppPlatform.appLanguage]) takes it too, noted as the app's write first, so that the change
+     * reaching the app back isn't taken for the user's ([followSystemLanguage]).
+     */
+    internal fun interfaceLanguagePicked(tag: String?) {
+        val system = platform.appLanguage ?: return
+        scope.launch {
+            graph.data.deviceSettings.set(DeviceSetting.SystemAppLanguageWritten, tag)
+            system.pick(tag)
+        }
+    }
+
+    /**
+     * The system's own setting of the app's language is [picked]. Where that differs from what the app last wrote there
+     * ([DeviceSetting.SystemAppLanguageWritten]), the user changed it in the system settings, and the profile's
+     * Interface language takes it (none: the system's languages; one without strings changes nothing). Where it doesn't,
+     * the profile's own language stands though the two differ: another device may have changed it, its sync arriving
+     * while the app was closed.
+     */
+    private suspend fun followSystemLanguage(picked: String?) {
+        val device = graph.data.deviceSettings
+        if (picked == device.value(DeviceSetting.SystemAppLanguageWritten)) return
+        device.set(DeviceSetting.SystemAppLanguageWritten, picked)
+        if (picked != null && !Locales.hasStrings(picked)) return
+        graph.data.settings.set(profileId, ProfileSetting.InterfaceLanguage, picked?.let(Locales::resolve))
     }
 
     /**

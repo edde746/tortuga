@@ -39,6 +39,7 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlin.time.Clock
@@ -48,7 +49,8 @@ import com.edde746.tortuga.data.db.Profile as ProfileRow
  * The OS side of the tests' app: every playback, fullscreen change and release lands in [log] in the order it happened,
  * a playback's entries prefixed with its number (`1: engine released`). With [playerApps], the device has player apps.
  * [opensUrls] false is a device where nothing opens a link (an Apple TV): [opened] still records what was asked. With
- * [homeScreen], the device is a TV with a home screen. [formFactor]: a desktop unless a test says otherwise.
+ * [homeScreen], the device is a TV with a home screen; with [appLanguage], the system has a setting of the app's
+ * language. [formFactor]: a desktop unless a test says otherwise.
  */
 internal class FakeAppPlatform(
     override val installLinksOverScreen: Boolean = false,
@@ -56,6 +58,7 @@ internal class FakeAppPlatform(
     var opensUrls: Boolean = true,
     override val homeScreen: FakeHomeScreen? = null,
     override val formFactor: FormFactor = FormFactor.DESKTOP,
+    override val appLanguage: FakeAppLanguage? = null,
 ) : AppPlatform {
     val log = mutableListOf<String>()
     val playbacks = mutableListOf<FakePlatformPlayback>()
@@ -97,6 +100,20 @@ internal class FakeHomeScreen : HomeScreen {
 
     override fun publish(items: List<HomeScreenItem>) {
         published += items
+    }
+}
+
+/**
+ * The system's setting of the app's language, [picked] as it is now ([initial] at first): a test changes it as the user
+ * does in the system settings by setting [picked]; [picks] is every value the app wrote.
+ */
+internal class FakeAppLanguage(initial: String? = null) : SystemAppLanguage {
+    override val picked = MutableStateFlow(initial)
+    val picks = mutableListOf<String?>()
+
+    override fun pick(tag: String?) {
+        picks += tag
+        picked.value = tag
     }
 }
 
