@@ -120,6 +120,11 @@ final class BrowseTests: TortugaUITestCase {
         activate(field)
         field.typeText("matrix")
         requireCard("search.group.0.item.0", timeout: 30, "typing matrix lists results")
+        // VoiceOver's focus stays in the field: what the search found is said once every catalog has answered.
+        let announced = require("app.announcements", "the app keeps what it announced")
+        if !waitUntil(30, { announced.label.components(separatedBy: "\n").contains { $0.hasSuffix(" results") } }) {
+            fail("the search's results weren't announced; the app announced \(announced.label.debugDescription)")
+        }
         requireHitTarget(require("search.clear", "the field with text has its clear button"), "the field's clear button")
         #if os(macOS)
         if (field.value as? String) != "matrix" { fail("typed matrix, the field shows \(String(describing: field.value))") }
