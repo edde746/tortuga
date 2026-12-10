@@ -7,7 +7,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.Log as AndroidLog
 import androidx.compose.ui.geometry.Rect
-import com.edde746.mpv.engine.android.MpvPlayerEngine
+import dev.edde746.mpv.engine.android.MpvPlayerEngine
 import com.edde746.tortuga.app.AppSession
 import com.edde746.tortuga.app.RootScreen
 import com.edde746.tortuga.app.RootSession

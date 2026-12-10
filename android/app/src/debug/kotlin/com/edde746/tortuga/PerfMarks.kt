@@ -9,7 +9,8 @@ import android.util.Log as AndroidLog
 import android.view.KeyEvent
 import android.view.Window
 import androidx.compose.ui.geometry.Rect
-import com.edde746.mpv.engine.android.MpvPlayerEngine
+import dev.edde746.mpv.engine.android.MpvEngineEvents
+import dev.edde746.mpv.engine.android.MpvPlayerEngine
 import com.edde746.tortuga.ui.probe.HOME_CONTENT_MARK
 import com.edde746.tortuga.ui.probe.LayoutProbe
 import com.edde746.tortuga.ui.probe.PerfProbe
@@ -59,7 +60,15 @@ internal class PerfMarks(private val application: TortugaApplication) : PerfProb
     /** Starts reading the activities' key presses and the engine's events. */
     fun start() {
         application.registerActivityLifecycleCallbacks(this)
-        application.platform.mpvEvents = { mark("engine.$it", "") }
+        application.platform.mpvEvents = object : MpvEngineEvents {
+            override fun onLoad() = mark("engine.load", "")
+
+            override fun onLoadfile() = mark("engine.loadfile", "")
+
+            override fun onPlaying() = mark("engine.playing", "")
+
+            override fun onTerminate() = mark("engine.terminate", "")
+        }
     }
 
     fun stop() {

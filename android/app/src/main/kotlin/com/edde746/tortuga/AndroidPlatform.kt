@@ -30,22 +30,25 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import com.edde746.mpv.engine.HardwareDecoder
-import com.edde746.mpv.engine.PlayerEngine
-import com.edde746.mpv.engine.ShaderDirectories
-import com.edde746.mpv.engine.ShaderFiles
-import com.edde746.mpv.engine.ShaderRenderer
-import com.edde746.mpv.engine.android.MpvPlayerEngine
-import com.edde746.mpv.engine.android.MpvVideoView
+import dev.edde746.mpv.engine.BundledShaders
+import dev.edde746.mpv.engine.HardwareDecoder
+import dev.edde746.mpv.engine.PlayerEngine
+import dev.edde746.mpv.engine.ShaderDirectories
+import dev.edde746.mpv.engine.ShaderFiles
+import dev.edde746.mpv.engine.ShaderRenderer
+import dev.edde746.mpv.engine.android.AndroidEngineOptions
+import dev.edde746.mpv.engine.android.MpvEngineEvents
+import dev.edde746.mpv.engine.android.MpvPlayerEngine
+import dev.edde746.mpv.engine.android.MpvVideoView
 import com.edde746.tortuga.app.BundledText
 import com.edde746.tortuga.app.PlatformPlayback
 import com.edde746.tortuga.app.SystemAppLanguage
 import com.edde746.tortuga.input.InputProfile
 import com.edde746.tortuga.log.Log
+import com.edde746.tortuga.log.appEngineLog
 import com.edde746.tortuga.media.AndroidMediaControls
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.net.WebUrl
-import com.edde746.tortuga.net.trustedRootsFile
 import com.edde746.tortuga.output.AndroidPlaybackOutput
 import com.edde746.tortuga.output.DeviceOutput
 import com.edde746.tortuga.playback.output.PlaybackOutputHost
@@ -80,8 +83,8 @@ internal class AndroidPlatform(context: Context) : TortugaPlatform {
     /** More mpv options for every engine, applied last. Only debug launches set them (test runs pass `ao=null`). */
     var mpvOptions: Map<String, String> = emptyMap()
 
-    /** Every new engine's events (`MpvPlayerEngine`'s `events`). Only a debug launch's perf marks set them. */
-    var mpvEvents: ((String) -> Unit)? = null
+    /** Every new engine's events ([AndroidEngineOptions.events]). Only a debug launch's perf marks set them. */
+    var mpvEvents: MpvEngineEvents? = null
 
     override val formFactor: FormFactor = if (isTelevision(this.context)) FormFactor.TV else FormFactor.HANDHELD
 
@@ -163,9 +166,16 @@ internal class AndroidPlatform(context: Context) : TortugaPlatform {
         private set
 
     override fun createPlayback(): PlatformPlayback {
-        // The roots the app's HTTP client trusts, for mpv's tls-verify.
-        val roots = { trustedRootsFile(context.cacheDir).path }
-        val mpv = MpvPlayerEngine(context, mpvOptions, isTelevision, tlsCaFile = roots, events = mpvEvents)
+        // mpv's TLS trusts the engine's default roots: those of the app's network security config, as its HTTP client.
+        val mpv = MpvPlayerEngine(
+            context,
+            AndroidEngineOptions {
+                extraOptions = mpvOptions
+                tv = isTelevision
+                events = mpvEvents
+                log = appEngineLog
+            },
+        )
         val playback = object : PlatformPlayback {
             override val engine: PlayerEngine = mpv
             override val hardwareDecoder = HardwareDecoder.ANDROID
@@ -324,39 +334,21 @@ internal class AndroidPlatform(context: Context) : TortugaPlatform {
 
     /**
      * The player's shaders, run by mpv's GL vo on OpenGL ES ([ShaderRenderer.OPENGL_ES]). mpv reads files, not the APK's
-     * assets, so the shipped ones ([SHADER_ASSETS]) are copied into a folder of this build's version (older versions'
-     * folders deleted) before the first one runs, off the main thread; the imported ones are kept with the app's files.
+     * assets, so each shipped one ([SHADER_ASSETS]) is copied out (checked against the APK's) before it first runs,
+     * off the main thread; the imported ones are kept with the app's files. Earlier versions kept the copies in a
+     * folder per version code there, which the first copy deletes.
      */
-    override val shaderFiles: ShaderFiles = File(this.context.noBackupFilesDir, SHADER_ASSETS).let { shaders ->
-        val bundled = File(shaders, BuildConfig.VERSION_CODE.toString())
+    override val shaderFiles: ShaderFiles = File(this.context.noBackupFilesDir, SHADER_ASSETS).let { copies ->
+        val earlierCopies = lazy { copies.listFiles { file -> file.isDirectory && file.name.all(Char::isDigit) }?.forEach { it.deleteRecursively() } }
         ShaderDirectories(
             ShaderRenderer.OPENGL_ES,
-            bundled.path,
-            File(this.context.filesDir, SHADER_ASSETS).path,
-            installBundled = {
-                shaders.listFiles()?.filter { it != bundled }?.forEach { it.deleteRecursively() }
-                installAssets(SHADER_ASSETS, bundled)
+            BundledShaders.Packaged { path ->
+                earlierCopies.value
+                context.assets.open("$SHADER_ASSETS/$path").use { it.readBytes() }
             },
+            cacheDirectory = copies.path,
+            customDirectory = File(this.context.filesDir, SHADER_ASSETS).path,
         )
-    }
-
-    /** Copies the asset folder [folder] into [target] at any depth, skipping a file already there at its size. */
-    private fun installAssets(folder: String, target: File) {
-        val assets = context.assets
-        for (entry in assets.list(folder).orEmpty()) {
-            val path = "$folder/$entry"
-            val file = File(target, entry)
-            if (assets.list(path).orEmpty().isNotEmpty()) {
-                installAssets(path, file)
-                continue
-            }
-            assets.open(path).use { input ->
-                // An asset's stream knows its whole (uncompressed) length before a byte is read.
-                if (file.length() == input.available().toLong()) return@use
-                file.parentFile?.mkdirs()
-                file.outputStream().use { input.copyTo(it) }
-            }
-        }
     }
 
     override fun exit() {

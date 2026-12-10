@@ -11,8 +11,7 @@ import android.os.Looper
 import android.util.Log
 import android.view.Display
 import android.view.Window
-import com.edde746.mpv.engine.android.MpvPlayerEngine
-import com.edde746.mpv.engine.android.SurfaceHints
+import dev.edde746.mpv.engine.android.MpvPlayerEngine
 import com.edde746.tortuga.playback.output.DisplayInfo
 import com.edde746.tortuga.playback.output.OutputPlan
 import com.edde746.tortuga.playback.output.OutputPolicy
@@ -20,11 +19,12 @@ import com.edde746.tortuga.playback.output.PlaybackOutputHost
 
 /**
  * One playback's output on Android (frame rate, HDR, passthrough), following the shared [OutputPlan]:
- * - Frame rate: the video's Surface votes for the video's rate with every plan (`Surface.setFrameRate`, API 30+),
- *   whatever the app's settings; from API 31 a long video's vote may switch the display even where that blanks it
- *   (`CHANGE_FRAME_RATE_ALWAYS`), a short one's only seamlessly ([OutputPlan.seamlessOnly]). The system's own "Match
- *   content frame rate" setting decides whether the display switches. On a TV with the MatchFrameRate setting on the
- *   window also asks for the plan's mode (`preferredDisplayModeId`), which forces the switch.
+ * - Frame rate: the engine's video Surface votes for the presented frame rate times the speed while playback runs
+ *   (`Surface.setFrameRate`, API 30+), whatever the app's settings; from API 31 a long video's vote may switch the
+ *   display even where that blanks it (`CHANGE_FRAME_RATE_ALWAYS`), a short one's only seamlessly
+ *   ([OutputPlan.seamlessOnly], [MpvPlayerEngine.setFrameRateSwitching]). The system's own "Match content frame rate"
+ *   setting decides whether the display switches. On a TV with the MatchFrameRate setting on the window also asks for
+ *   the plan's mode (`preferredDisplayModeId`), which forces the switch.
  * - The switch: a mode switch that blanks the screen holds playback ([MpvPlayerEngine.holdForDisplay]) until the
  *   display has settled, [SETTLE_MS] after its last mode change, so the picture doesn't go blank under the sound. A
  *   plan that is expected to switch (a forced mode; a long video's vote where the user's setting allows a blank and
@@ -36,12 +36,12 @@ import com.edde746.tortuga.playback.output.PlaybackOutputHost
  * - HDR: without HDR output ([OutputPlan.hdrOutput]: the Hdr setting off, or no HDR display) the video Surface's HDR
  *   headroom is capped at SDR (API 35+). On a display that takes the video's HDR format the compositor then
  *   tone-maps it; below API 35, and on every API for a format the display doesn't take (no HDR display at all
- *   included), the engine moves it to its GL vo, where mpv tone-maps it ([SurfaceHints.sdr]).
+ *   included), the engine moves it to its GL vo, where mpv tone-maps it ([MpvPlayerEngine.setHdrOutput]).
  * - Passthrough: with the setting on, mpv's `audio-spdif` lists the formats the current route takes undecoded, again
  *   whenever the route changes (a receiver or headphones come and go).
  *
- * [restore] (the playback ended) withdraws the window's mode and lets go of a hold; the Surface's hints go with the
- * engine. Main thread.
+ * [restore] (the playback ended) withdraws the window's mode and lets go of a hold; the Surface's frame-rate vote and
+ * HDR headroom go with the engine. Main thread.
  */
 internal class AndroidPlaybackOutput(
     context: Context,
@@ -114,7 +114,8 @@ internal class AndroidPlaybackOutput(
                 handler.postDelayed(noSwitch, SWITCH_START_MS)
             }
         }
-        engine.setSurfaceHints(SurfaceHints(frameRate = plan.frameRate?.toFloat(), changeAlways = !plan.seamlessOnly, sdr = !plan.hdrOutput))
+        engine.setFrameRateSwitching(seamlessOnly = plan.seamlessOnly)
+        engine.setHdrOutput(plan.hdrOutput)
         requestMode(modeId)
         passthrough = plan.audioPassthrough
         if (passthrough && !routeWatched) {

@@ -15,7 +15,7 @@ import android.util.Log
 import android.util.Rational
 import androidx.activity.ComponentActivity
 import androidx.core.content.ContextCompat
-import com.edde746.mpv.engine.android.MpvVideoView
+import dev.edde746.mpv.engine.android.MpvVideoView
 import com.edde746.tortuga.media.AndroidMediaControls
 import com.edde746.tortuga.presentation.player.MediaCommand
 import com.edde746.tortuga.presentation.player.NowPlaying

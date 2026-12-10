@@ -7,7 +7,7 @@ import android.content.res.Resources
 import android.os.Build
 import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.CaptioningManager
-import com.edde746.mpv.engine.android.MpvPlayerEngine
+import dev.edde746.mpv.engine.android.MpvPlayerEngine
 import com.edde746.tortuga.app.AppBootstrap
 import com.edde746.tortuga.app.AppSession
 import com.edde746.tortuga.app.BuildFlavor

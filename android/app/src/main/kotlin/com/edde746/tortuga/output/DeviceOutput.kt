@@ -13,7 +13,7 @@ import android.media.MediaCodecList
 import android.media.MediaFormat
 import android.os.Build
 import android.view.Display
-import com.edde746.mpv.engine.android.DisplayHdr
+import dev.edde746.mpv.engine.android.DisplayHdr
 import com.edde746.tortuga.playback.output.DisplayInfo
 import com.edde746.tortuga.playback.output.DisplayMode
 import com.edde746.tortuga.playback.output.VideoCapabilities
