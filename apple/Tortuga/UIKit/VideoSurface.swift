@@ -80,7 +80,7 @@ final class VideoSurface: UIView {
     /// layer by the layer's scale: at the interface's they would be drawn at another size than the panel's and resampled.
     override func layoutSubviews() {
         super.layoutSubviews()
-        displayLayer.place(in: bounds, scale: window?.screen.nativeScale ?? traitCollection.displayScale)
+        MpvDisplayLayer.place(displayLayer, in: bounds, scale: window?.screen.nativeScale ?? traitCollection.displayScale)
     }
 
     #if os(iOS)
@@ -127,7 +127,7 @@ final class VideoSurface: UIView {
         format = nil
         #if os(iOS)
         shownRange = nil
-        displayLayer.showExtendedDynamicRange(false, logger: log)
+        MpvDisplayLayer.showExtendedDynamicRange(displayLayer, false, logger: log)
         #endif
         onOutputRangeChange?()
     }
@@ -183,10 +183,10 @@ final class VideoSurface: UIView {
     }
 
     /// Shows the picture with `fit` and `zoom` (the player's `VideoLayout`, from the engine) on the display layer
-    /// (`AVSampleBufferDisplayLayer.show`), the container clipping it only while zoomed.
+    /// (`MpvDisplayLayer.show`), the container clipping it only while zoomed.
     func show(fit: VideoFit, zoom: Double, stretchX: Double, stretchY: Double) {
         let gravity: AVLayerVideoGravity = fit == .cover ? .resizeAspectFill : .resizeAspect
-        displayLayer.show(gravity: gravity, zoom: zoom, stretchX: stretchX, stretchY: stretchY, logger: log) {
+        MpvDisplayLayer.show(displayLayer, gravity: gravity, zoom: zoom, stretchX: stretchX, stretchY: stretchY, logger: log) {
             clipsToBounds = $0
         }
     }
@@ -202,7 +202,7 @@ final class VideoSurface: UIView {
         let range = plan.hdrOutput ? DynamicRange.of(format.dynamicRange) : .sdr
         #if os(tvOS)
         guard let window else { return waitingForWindow.append(completion) }
-        let refreshRate = format.refreshRate > 0 ? format.refreshRate : Double(window.screen.maximumFramesPerSecond)
+        let refreshRate = format.refreshRate ?? Double(window.screen.maximumFramesPerSecond)
         Self.displayCriteria.apply(
             format,
             range: range,
@@ -213,7 +213,7 @@ final class VideoSurface: UIView {
         onOutputRangeChange?()
         #else
         shownRange = range
-        displayLayer.showExtendedDynamicRange(range != .sdr, logger: log)
+        MpvDisplayLayer.showExtendedDynamicRange(displayLayer, range != .sdr, logger: log)
         onOutputRangeChange?()
         completion()
         #endif

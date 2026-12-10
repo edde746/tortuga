@@ -200,7 +200,7 @@ private final class PictureInPictureView: NSView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         for case let display as AVSampleBufferDisplayLayer in layers {
-            display.place(in: bounds, scale: scale)
+            MpvDisplayLayer.place(display, in: bounds, scale: scale)
         }
         CATransaction.commit()
     }

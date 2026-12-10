@@ -120,14 +120,14 @@ final class VideoSurface: NSView {
     /// HDR frames to SDR. Before the first plan and format nothing changes.
     private func showDynamicRange() {
         guard let plan, let format else { return }
-        sampleBufferLayer.showExtendedDynamicRange(plan.hdr && format.dynamicRange != .sdr, logger: log)
+        MpvDisplayLayer.showExtendedDynamicRange(sampleBufferLayer, plan.hdr && format.dynamicRange != .sdr, logger: log)
     }
 
     /// Shows the picture with `fit` and `zoom` (the player's `VideoLayout`, from the engine) on the
-    /// display layer, as iOS's surface does (`AVSampleBufferDisplayLayer.show`), the view clipping it only while zoomed.
+    /// display layer, as iOS's surface does (`MpvDisplayLayer.show`), the view clipping it only while zoomed.
     func show(fit: VideoFit, zoom: Double, stretchX: Double, stretchY: Double) {
         let gravity: AVLayerVideoGravity = fit == .cover ? .resizeAspectFill : .resizeAspect
-        sampleBufferLayer.show(gravity: gravity, zoom: zoom, stretchX: stretchX, stretchY: stretchY, logger: log) {
+        MpvDisplayLayer.show(sampleBufferLayer, gravity: gravity, zoom: zoom, stretchX: stretchX, stretchY: stretchY, logger: log) {
             clipsToBounds = $0
         }
     }
@@ -202,11 +202,11 @@ final class VideoSurface: NSView {
         withoutAnimation { endedLayers.removeFromSuperlayer() }
     }
 
-    /// The display layer at the view's size, in its window's scale (`AVSampleBufferDisplayLayer.place`).
+    /// The display layer at the view's size, in its window's scale (`MpvDisplayLayer.place`).
     private func updateSampleBufferLayer() {
         guard !layerLent else { return }
         let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
-        sampleBufferLayer.place(in: bounds, scale: scale)
+        MpvDisplayLayer.place(sampleBufferLayer, in: bounds, scale: scale)
     }
 
     private func withoutAnimation(_ changes: () -> Void) {

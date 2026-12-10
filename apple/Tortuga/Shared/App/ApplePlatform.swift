@@ -156,21 +156,24 @@ final class AppleAppPlatform: @preconcurrency AppPlatform {
         #endif
     }
 
-    /// The player's shaders: the presets' files in the bundle's `shaders` folder, mpv reading them where they are, and
-    /// the imported ones in Application Support's `shaders` (the app's own folder there on the Mac).
+    /// The player's shaders: the presets' files in the bundle's `shaders` folder, mpv reading them where they are, the
+    /// imported ones in Application Support's `shaders` and ambient lighting's in Caches' `shaders` (the app's own
+    /// folders there on the Mac).
     let shaderFiles: (any ShaderFiles)? = {
         let support = NSSearchPathForDirectoriesInDomains(.applicationSupportDirectory, .userDomainMask, true).first
             ?? NSHomeDirectory() + "/Library/Application Support"
+        let caches = NSSearchPathForDirectoriesInDomains(.cachesDirectory, .userDomainMask, true).first
+            ?? NSHomeDirectory() + "/Library/Caches"
         #if os(macOS)
-        let custom = support + "/" + (Bundle.main.bundleIdentifier ?? "com.edde746.tortuga") + "/shaders"
+        let app = "/" + (Bundle.main.bundleIdentifier ?? "com.edde746.tortuga")
         #else
-        let custom = support + "/shaders"
+        let app = ""
         #endif
         return ShaderDirectories(
             renderer: .libplacebo,
-            bundledDirectory: Bundle.main.resourcePath! + "/shaders",
-            customDirectory: custom,
-            installBundled: {}
+            bundled: BundledShadersDirectory(path: Bundle.main.resourcePath! + "/shaders"),
+            cacheDirectory: caches + app + "/shaders",
+            customDirectory: support + app + "/shaders"
         )
     }()
 

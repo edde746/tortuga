@@ -11,9 +11,9 @@
 # Android has no pin here: mpv-build's mpv-engine-android library brings its runtime as dev.edde746:mpv-android from
 # Maven Central, at the engine's version in gradle/libs.versions.toml.
 #
-# Windows is on e5dac97, Apple on dfe5b5d (the MpvEngine Swift product over e5dac97's binaries, the same key), Linux
-# on 2fb622f: its libmpv links libstdc++, which libplacebo's std::from_chars calls on the user shader path need
-# (mpv-build #34; before it, SteamOS 3.8 failed the first shader with an undefined symbol).
+# Windows is on e5dac97, Apple on 40d49b7 (mpv-build's 0.1.0 MpvEngine Swift product over e5dac97's binaries, the
+# same key), Linux on 2fb622f: its libmpv links libstdc++, which libplacebo's std::from_chars calls on the user shader
+# path need (mpv-build #34; before it, SteamOS 3.8 failed the first shader with an undefined symbol).
 #
 # mpv-build.lock.json schema (JSON has no comments):
 #   {

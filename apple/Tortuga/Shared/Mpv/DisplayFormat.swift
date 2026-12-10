@@ -7,14 +7,14 @@ import TortugaKit
 extension MpvDisplayFormat {
     /// The shown `video` (`MpvState.videoInfo`) and its track's Dolby Vision level (`MpvState.videoTracks`), which counts
     /// only for Dolby Vision. The rate is the track's `demux-fps` (`VideoInfo.fps`) snapped to the standard rate it
-    /// stands for (`OutputPolicy.contentRate`); `tall` is the shared `VideoInfo.tall` (Android's rule too), which the
-    /// iPhone's player follows the device for (`PlayerOrientation`).
+    /// stands for (`OutputPolicy.contentRate`), nil where it declares none; `tall` is the shared `VideoInfo.tall`
+    /// (Android's rule too), which the iPhone's player follows the device for (`PlayerOrientation`).
     init(video: VideoInfo, doviLevel: Int?) {
         self.init(
             dynamicRange: MpvDynamicRange(video.dynamicRange),
             width: Int(video.width),
             height: Int(video.height),
-            refreshRate: video.fps.flatMap { OutputPolicy.shared.contentRate(fps: $0.doubleValue)?.doubleValue } ?? 0,
+            refreshRate: video.fps.flatMap { OutputPolicy.shared.contentRate(fps: $0.doubleValue)?.doubleValue },
             doviProfile: video.doviProfile?.intValue,
             doviLevel: doviLevel,
             tall: video.tall

@@ -77,6 +77,10 @@ final class ApplePlayback: @preconcurrency PlatformPlayback {
 
     var output: (any PlaybackOutputHost)? { outputHost }
 
+    /// The style's margins stay off: the engine places plain-text subtitles itself (`MpvPlayerEngine`'s
+    /// `sub-use-margins`: by the picture on iOS, by mpv's default margins on tvOS and macOS).
+    var subtitleMargins: Bool { false }
+
     func attach(store: PlayerStore) {
         #if os(iOS) || os(tvOS)
         audio = PlaybackAudioSession(store: store) { [mpv] in mpv.reloadAudioOutput() }
