@@ -81,6 +81,13 @@ struct PlayerScreen: View {
             VideoSurfaceHost(surface: playback.surface)
                 .ignoresSafeArea()
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { surfaceFrame = $0 }
+            // The engine keeps the last item's last frame until the next one's first (the next episode resolving,
+            // opening): black in its place until then.
+            if !state.hasFirstFrame {
+                Color.black
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+            }
             // Its taps seek on the side of the screen they land on, in every language, as the timeline runs.
             #if os(macOS)
             PlayerInputLayer(

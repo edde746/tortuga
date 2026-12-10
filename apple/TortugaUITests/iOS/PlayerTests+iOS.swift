@@ -953,6 +953,38 @@ extension PlayerTests {
         Self.quitAndTurn(to: .portrait)
     }
 
+    /// The engine keeps the last episode's last frame until the next one's first: Next episode on tortuga-series's first
+    /// episode (its binge-group stream, the 6 s-late "Tortuga Slow" source added, so the next episode's streams take a
+    /// while to come) turns the picture black while the next episode resolves and opens, instead of leaving the first
+    /// episode's picture under the second's title; the second episode then plays.
+    func testThePictureGoesBlackUntilTheNextEpisodesFirstFrame() throws {
+        let slow = try addonURL.replacingOccurrences(of: "/manifest.json", with: "/sources/slow/manifest.json")
+        try launchDev(
+            addon: true,
+            open: ["board", "detail:series:tortuga-series", "streams:series:tortuga-series:tortuga-series:1:1"],
+            arguments: ["--dev-addon", slow]
+        )
+        ready(require("streams.row.1", timeout: 60, "the first episode's Streams sheet lists the stream in a binge group")).tap()
+        let video = require("player.video", timeout: 20, "a tap on the stream opens the player")
+        requirePlayback(2, timeout: 90)
+        if !element("player.next").exists { ready(video).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+        // Inside the picture (the screen is wider than the video), clear of the controls, the spinner and the scrim:
+        // left of the middle, between the top bar's scrim and the transport.
+        let frame = video.frame
+        let strip = CGRect(x: frame.minX + frame.width * 0.2, y: frame.minY + frame.height * 0.25, width: frame.width * 0.15, height: frame.height * 0.1)
+        guard let playing = ScreenPixels() else { return fail("no screenshot of the first episode playing") }
+        let lit = playing.medianLuminance(in: strip)
+        if lit < 0.02 { return fail("the first episode's picture is too dark to tell from black there: \(lit)") }
+        // XCUITest's tap returns only once the app is idle again, the next episode playing by then: the frames in
+        // between come from another thread (`ScreenSampler`).
+        let sampler = ScreenSampler()
+        sampler.start(limit: 10)
+        ready("player.next").tap()
+        pauseOnEpisode("S1E2", video, "Next episode on the first episode")
+        let darkest = sampler.stop().compactMap { ScreenPixels($0)?.medianLuminance(in: strip) }.min() ?? lit
+        if darkest >= 0.005 { fail("the picture never went black while the next episode loaded: the darkest \(darkest), the first episode's \(lit)") }
+    }
+
     /// In Arabic, laid out right to left, the player's episode line under the series' name ("م1:ح1 · What If...?") holds
     /// the test addon's Latin episode title whole between U+2068 and U+2069, so the title keeps "...?" at its end beside
     /// the code (tortuga-bidi's first episode; the controls shot as `bidi-player-ar` before the line is read).
