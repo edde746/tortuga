@@ -1,9 +1,9 @@
 package com.edde746.tortuga.desktop.harness
 
-import androidx.compose.ui.awt.ComposeWindow
-import com.edde746.mpv.engine.PlayerEngine
-import com.edde746.mpv.engine.jvm.DesktopWindow
-import com.edde746.mpv.engine.jvm.MpvPlayerEngine
+import dev.edde746.desktop.DesktopWindow
+import dev.edde746.mpv.engine.PlayerEngine
+import dev.edde746.mpv.engine.jvm.MpvPlayerEngine
+import dev.edde746.mpv.engine.jvm.WaylandSession
 import com.edde746.tortuga.app.AppBootstrap
 import com.edde746.tortuga.app.AppSession
 import com.edde746.tortuga.app.DevCrashException
@@ -29,6 +29,7 @@ import com.edde746.tortuga.ui.app.TortugaPlatform
 import kotlinx.coroutines.runBlocking
 import java.awt.Frame
 import java.nio.file.Path
+import javax.swing.JFrame
 import javax.swing.SwingUtilities
 import kotlin.math.roundToInt
 import kotlin.system.exitProcess
@@ -44,6 +45,8 @@ private val startedAt = System.nanoTime()
  *     java @harness.args com.edde746.tortuga.desktop.harness.TestMainKt [test options] [app options] [<stremio: link>]
  */
 fun main(args: Array<String>) {
+    // Before anything touches AWT, as the app's own main.
+    WaylandSession.useNativeToolkit()
     val (cli, options) = try {
         TestOptions.parse(args)
     } catch (e: Cli.Error) {
@@ -110,10 +113,14 @@ private class HarnessLaunch(private val options: TestOptions) : TestLaunch {
         if (number == 1) options.engineSets.filter { it.atSeconds == 0.0 }.forEach { call(engine, it) }
     }
 
-    override fun onShow(window: ComposeWindow, desktop: DesktopWindow, root: RootSession?, app: AppSession?, close: () -> Unit) {
+    override fun frameRect(window: JFrame, desktop: DesktopWindow): List<Int> = WindowProbe.frameRect(window, desktop.isFullscreen)
+
+    override fun monitorRect(window: JFrame): List<Int> = WindowProbe.monitorRect(window)
+
+    override fun onShow(window: JFrame, desktop: DesktopWindow, root: RootSession?, app: AppSession?, close: () -> Unit) {
         report?.root = root
         report?.app = app
-        report?.window = desktop
+        report?.window = window to desktop
         report?.isFocused = { window.isFocused }
         report?.isActive = { window.isActive }
         report?.isMinimized = { window.extendedState and Frame.ICONIFIED != 0 }

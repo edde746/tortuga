@@ -1,7 +1,5 @@
 package com.edde746.tortuga.desktop
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -17,14 +15,15 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.window.WindowExceptionHandler
-import com.edde746.mpv.engine.PlayerEngine
-import com.edde746.mpv.engine.ShaderDirectories
-import com.edde746.mpv.engine.ShaderRenderer
-import com.edde746.mpv.engine.jvm.DesktopWindow
-import com.edde746.mpv.engine.jvm.MpvEngineOptions
-import com.edde746.mpv.engine.jvm.MpvPlayerEngine
-import com.edde746.mpv.engine.jvm.MpvVideoSurface
-import com.edde746.mpv.engine.jvm.mpvRenderHook
+import dev.edde746.mpv.engine.BundledShaders
+import dev.edde746.mpv.engine.PlayerEngine
+import dev.edde746.mpv.engine.ShaderDirectories
+import dev.edde746.mpv.engine.ShaderRenderer
+import dev.edde746.mpv.engine.jvm.MpvEngineOptions
+import dev.edde746.mpv.engine.jvm.MpvPlayerEngine
+import dev.edde746.mpv.engine.jvm.MpvVideoSurface
+import dev.edde746.mpv.engine.jvm.WaylandSession
+import dev.edde746.mpv.engine.jvm.WaylandWindow
 import com.edde746.tortuga.app.AppBootstrap
 import com.edde746.tortuga.app.AppSession
 import com.edde746.tortuga.app.BundledText
@@ -42,8 +41,8 @@ import com.edde746.tortuga.desktop.windows.WindowsAccessibility
 import com.edde746.tortuga.desktop.windows.WindowsDisplayMatching
 import com.edde746.tortuga.input.InputProfile
 import com.edde746.tortuga.log.Log
+import com.edde746.tortuga.log.appEngineLog
 import com.edde746.tortuga.model.FormFactor
-import com.edde746.tortuga.net.trustedRootsFile
 import com.edde746.tortuga.playback.output.PlaybackOutputHost
 import com.edde746.tortuga.playback.players.PlayerAppLauncher
 import com.edde746.tortuga.presentation.player.BuildDiscordConfig
@@ -64,6 +63,7 @@ import com.edde746.tortuga.ui.probe.LocalStoreProbe
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.TortugaTheme
 import dev.edde746.desktop.DesktopNetwork
+import dev.edde746.desktop.DesktopWindow
 import dev.edde746.desktop.DisplayAwake
 import dev.edde746.desktop.SingleInstance
 import dev.edde746.desktop.linux.Flatpak
@@ -89,6 +89,7 @@ import java.nio.file.Path
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.imageio.ImageIO
+import javax.swing.JFrame
 import javax.swing.SwingUtilities
 import javax.swing.WindowConstants
 import kotlin.io.path.invariantSeparatorsPathString
@@ -113,10 +114,13 @@ private val isLinux = System.getProperty("os.name").startsWith("Linux")
 internal val MinimumWindowSize = 640 to 480
 
 /**
- * The desktop app (Windows; Linux through Xwayland) in one window, with mpv's video under the
- * Compose layer behind the player route: the product's account shell ([TortugaRoot]). See [Cli] for its options.
+ * The desktop app (Windows; Linux natively on Wayland) in one window, with mpv's video under the Compose layer behind
+ * the player route: the product's account shell ([TortugaRoot]). See [Cli] for its options.
  */
 fun main(args: Array<String>) {
+    // Before anything touches AWT: in a Wayland session AWT runs on JetBrains Runtime's Wayland toolkit, the window is
+    // a WaylandWindow and video shows on the engine's video plane (it fails here, naming what the JVM lacks).
+    WaylandSession.useNativeToolkit()
     val cli = try {
         Cli.parse(args)
     } catch (e: Cli.Error) {
@@ -154,10 +158,14 @@ internal fun runApp(cli: Cli, test: TestLaunch?) {
     // otherwise, which left the look and feel's light grey or the video host's last pixels there.
     if (isWindows) System.setProperty("skiko.rendering.noerasebackground", "false")
     if (isLinux && !System.getProperty("java.vm.vendor").orEmpty().contains("JetBrains")) {
-        System.err.println("tortuga: warning: not running on JetBrains Runtime; window resizes by the window manager may be missed. Start Tortuga with JetBrains Runtime 25, which the Flatpak bundles.")
+        System.err.println("tortuga: warning: not running on JetBrains Runtime; without its Wayland toolkit the window shows no video. Start Tortuga with JetBrains Runtime 25, which the Flatpak bundles.")
     }
-    // Every window's title bar and frame dark, whatever the system's light or dark mode, from its first frame.
-    DesktopWindow.useDarkChrome()
+    // Every window's title bar and frame dark, whatever the system's light or dark mode, from its first frame: DWM's
+    // on Windows and the X hints in an X11 session (DesktopWindow), KWin's decoration palette in a Wayland session.
+    SwingUtilities.invokeLater {
+        DesktopWindow.useChrome(dark = true, log = PlatformLog)
+        WaylandSession.useChrome(dark = true)
+    }
 
     // The system's languages, region and caption settings, before the window or the core reads them.
     Bootstrap.reportSystemInputs()
@@ -166,7 +174,7 @@ internal fun runApp(cli: Cli, test: TestLaunch?) {
     // account), and DesktopApp fills it once the core is up: the UI thread runs the two in order. The product's start
     // begins first, so the splash can name its steps.
     val startup = if (session != null) null else Startup(test?.slowStartMillis ?: 0)
-    lateinit var window: ComposeWindow
+    lateinit var window: JFrame
     SwingUtilities.invokeLater {
         test?.mark("windowStart")
         window = openWindow(test?.windowSize, startup, test)
@@ -186,7 +194,7 @@ private class CoreStart(
     val startup: Startup?,
     val version: String,
     /** The window [openWindow] opened, once it has (the UI thread). */
-    val window: () -> ComposeWindow,
+    val window: () -> JFrame,
 )
 
 /**
@@ -248,7 +256,7 @@ private fun startCoreAgain(start: CoreStart) {
 }
 
 /** [content] in the window, in the app's theme, at the desktop's scale ([DesktopWindow.uiScale]). */
-private fun ComposeWindow.setScaledContent(content: @Composable () -> Unit) = setContent {
+private fun JFrame.setScaledContent(content: @Composable () -> Unit) = setComposeContent {
     val base = LocalDensity.current
     CompositionLocalProvider(LocalDensity provides Density(base.density * DesktopWindow.uiScale, base.fontScale)) {
         TortugaTheme { content() }
@@ -256,26 +264,44 @@ private fun ComposeWindow.setScaledContent(content: @Composable () -> Unit) = se
 }
 
 /**
- * The app's window, whose Compose frames report an exception (in layout, drawing or input) where an uncaught one on the
- * UI thread goes (stderr, crash reports) and go on drawing: thrown on, it would end the window's frame loop, leaving a
- * window that never paints again while the app runs on.
+ * The app's window: in a Wayland session a [WaylandWindow], under whose surface the engine shows video
+ * ([MpvVideoSurface]); elsewhere a [ComposeWindow] (in an X11 session it shows no video: every playback fails, saying
+ * video needs a Wayland session). Its Compose frames report an exception (in layout, drawing or input) where an
+ * uncaught one on the UI thread goes (stderr, crash reports) and go on drawing: thrown on, it would end the window's
+ * frame loop, leaving a window that never paints again while the app runs on.
  */
 @OptIn(ExperimentalComposeUiApi::class)
-internal fun appWindow(): ComposeWindow = ComposeWindow().apply {
-    exceptionHandler = WindowExceptionHandler { e -> Thread.currentThread().let { it.uncaughtExceptionHandler.uncaughtException(it, e) } }
+internal fun appWindow(): JFrame {
+    val handler = WindowExceptionHandler { e -> Thread.currentThread().let { it.uncaughtExceptionHandler.uncaughtException(it, e) } }
+    return if (WaylandSession.active) {
+        WaylandWindow(log = appEngineLog).apply { compose.exceptionHandler = handler }
+    } else {
+        ComposeWindow().apply { exceptionHandler = handler }
+    }
 }
+
+/** Sets [content] as the Compose content of an [appWindow]. */
+internal fun JFrame.setComposeContent(content: @Composable () -> Unit) = when (this) {
+    is WaylandWindow -> setContent(content)
+    is ComposeWindow -> setContent { content() }
+    else -> throw IllegalArgumentException("${javaClass.name} is no app window")
+}
+
+/** The window's HWND on Windows, where the [appWindow] is a [ComposeWindow]. */
+private val JFrame.windowHandle: Long get() = (this as ComposeWindow).windowHandle
 
 /**
  * The window, with the splash ([StartingScreen], naming [startup]'s step; a test session's has none; its first frame is
  * [test]'s `firstFrame`): the theme's background (what Swing paints where the window grows before Compose catches up,
- * and Skiko's clear colour on Linux; the look and feel's light grey otherwise), a 16:9 content area (or [windowSize])
+ * and under a Wayland window's Compose; the look and feel's light grey otherwise), a 16:9 content area (or [windowSize])
  * scaled down to fit the screen's work area (the screen without its taskbar or panels: Windows clamps a larger frame to
  * the whole screen, which puts the player's controls under the taskbar), shown and in front. The frame is sized once
- * the peer exists and its insets are known (pack() would use Compose's intrinsic size). Physical pixels on Linux, where
- * Compose applies the desktop scale itself; AWT scales on Windows. Resizing stops at [MinimumWindowSize], or at the
- * fitted size on a work area smaller than that. Closing it does nothing until [DesktopApp] takes it, and fills it.
+ * the peer exists and its insets are known (pack() would use Compose's intrinsic size). AWT scales on Windows and on
+ * Wayland; under X11 Compose applies the desktop's scale itself ([DesktopWindow.uiScale]). Resizing stops at
+ * [MinimumWindowSize], or at the fitted size on a work area smaller than that. Closing it does nothing until
+ * [DesktopApp] takes it, and fills it.
  */
-private fun openWindow(windowSize: Pair<Int, Int>?, startup: Startup?, test: TestLaunch?): ComposeWindow {
+private fun openWindow(windowSize: Pair<Int, Int>?, startup: Startup?, test: TestLaunch?): JFrame {
     val window = appWindow()
     val scale = DesktopWindow.uiScale
     window.title = T.app.name
@@ -318,10 +344,10 @@ private fun openWindow(windowSize: Pair<Int, Int>?, startup: Startup?, test: Tes
  * ([WindowsDisplayMatching], [LinuxPlaybackOutput]), and with the Discord setting on, the playbacks show on Discord
  * ([DesktopDiscordPresence]). A playing video keeps the display awake ([WindowsDisplayAwake], [LinuxDisplayAwake])
  * while the window isn't minimized. The app follows the `stremio:` link it started with and the ones later starts hand
- * it ([SingleInstance]), bringing its window forward. Closing releases the playback while the window is still up (Linux
- * frees mpv's render context on the render thread, which needs the window drawing) and puts the display back, then
- * exits. A start whose database couldn't be opened after all shows the startup failure screen, whose Retry and Reset
- * data release the app and start the core again in the window ([restart]).
+ * it ([SingleInstance]), bringing its window forward. Closing releases the playback and waits for mpv before the window
+ * goes (Linux's video plane lives under the window's surface) and puts the display back, then exits. A start whose
+ * database couldn't be opened after all shows the startup failure screen, whose Retry and Reset data release the app
+ * and start the core again in the window ([restart]).
  */
 private class DesktopApp(private val start: CoreStart, private val boot: AppBootstrap, private val network: DesktopNetwork) {
     private val cli = start.cli
@@ -397,13 +423,13 @@ private class DesktopApp(private val start: CoreStart, private val boot: AppBoot
 
     /**
      * The device settings this desktop offers: hardware decoding everywhere; HDR and frame-rate matching where the
-     * display under the window can switch them (Windows; the Linux path has no HDR); passthrough on Windows and Linux,
-     * in the formats the output takes undecoded where Linux's PipeWire says so ([PipeWirePassthrough]). Crash reporting
-     * isn't integrated. Detected when Settings first shows.
+     * display under the window can switch them (Windows), HDR on Linux where the compositor shows an HDR video plane
+     * ([LinuxPlaybackOutput]); passthrough on Windows and Linux, in the formats the output takes undecoded where Linux's
+     * PipeWire says so ([PipeWirePassthrough]). Crash reporting isn't integrated. Detected when Settings first shows.
      */
     private val deviceFeatures by lazy {
         displayMatching?.features()
-            ?: DeviceFeatures(hardwareDecoding = true, hdr = false, matchFrameRate = false, audioPassthrough = isLinux)
+            ?: DeviceFeatures(hardwareDecoding = true, hdr = isLinux && WaylandSession.compositorDescribesHdr, matchFrameRate = false, audioPassthrough = isLinux)
     }
 
     /**
@@ -431,11 +457,17 @@ private class DesktopApp(private val start: CoreStart, private val boot: AppBoot
             engines.removeIf { it.awaitReleased(Duration.ZERO) }
             playbacks++
             // Every playback gets its own engine; a later one logs next to the first (each starts its log file anew).
-            val log = cli.mpvLog?.let { if (playbacks == 1) it else it.resolveSibling("${it.fileName.toString().substringBeforeLast('.')}-$playbacks.log") }
-            // The roots the app's HTTP client trusts, for mpv's tls-verify, in the app's cache folder.
-            val roots = { trustedRootsFile(DatabaseFactory.defaultDirectory().resolve("cache").toFile()).path }
-            val options = MpvEngineOptions(logFile = log, shaderCache = shaderCache, extraOptions = cli.mpvOptions, tlsCaFile = roots)
-            val mpv = MpvPlayerEngine(if (isLinux) options.copy(passthroughCodecs = PipeWirePassthrough::codecs) else options)
+            val mpvLog = cli.mpvLog?.let { if (playbacks == 1) it else it.resolveSibling("${it.fileName.toString().substringBeforeLast('.')}-$playbacks.log") }
+            // The engine's TLS roots are its default: the JDK's and the system's, as the app's HTTP client trusts.
+            val mpv = MpvPlayerEngine(
+                MpvEngineOptions {
+                    log = appEngineLog
+                    logFile = mpvLog
+                    shaderCache = this@DesktopApp.shaderCache
+                    extraOptions = cli.mpvOptions
+                    if (isLinux) passthroughCodecs = PipeWirePassthrough::codecs
+                },
+            )
             engines += mpv
             test?.onEngine(mpv, playbacks)
             return object : PlatformPlayback {
@@ -443,6 +475,9 @@ private class DesktopApp(private val start: CoreStart, private val boot: AppBoot
                 override val hardwareDecoder = mpv.hardwareDecoder
                 override val mediaControls: MediaControlsHost? = this@DesktopApp.mediaControls
                 override val output: PlaybackOutputHost? = displayMatching?.host(mpv) ?: if (isLinux) LinuxPlaybackOutput(mpv) else null
+
+                /** Plain-text subtitles keep to the window, their place on the desktop, not to the picture. */
+                override val subtitleMargins = true
 
                 override fun keepDisplayAwake(awake: Boolean) {
                     displayAwake?.keepAwake(awake)
@@ -464,11 +499,14 @@ private class DesktopApp(private val start: CoreStart, private val boot: AppBoot
         override val playerApps: PlayerAppLauncher? = if (isWindows || (isLinux && !Flatpak.sandboxed)) DesktopPlayerApps(observer = test?.playerApps) else null
 
         override fun setFullscreen(fullscreen: Boolean) {
-            val before = desktop.frameRect()
+            val before = test?.frameRect(window, desktop)
             desktop.setFullscreen(fullscreen)
             test?.event(
                 "fullscreen",
-                mapOf("fullscreen" to desktop.isFullscreen, "frameBefore" to before, "frameAfter" to desktop.frameRect(), "monitor" to desktop.monitorRect()),
+                mapOf(
+                    "fullscreen" to desktop.isFullscreen, "frameBefore" to before, "frameAfter" to test.frameRect(window, desktop),
+                    "monitor" to test.monitorRect(window),
+                ),
             )
         }
 
@@ -485,15 +523,21 @@ private class DesktopApp(private val start: CoreStart, private val boot: AppBoot
 
         /**
          * The bundled shaders in the app's resources folder's shaders/ (`compose.application.resources.dir`), the
-         * imported ones in shaders/ beside the database; a test session without a data directory, whose database is in
-         * memory, imports into a temporary folder. Windows renders through libplacebo (`gpu-next`), Linux through
-         * mpv's OpenGL renderer (the render API), whose failing compute shaders abort libmpv.
+         * imported ones in shaders/ beside the database (a test session without a data directory, whose database is in
+         * memory, imports into a temporary folder), ambient lighting's in the cache beside [shaderCache]. Windows renders
+         * through libplacebo (`gpu-next`), Linux's video plane through mpv's renderer on OpenGL ES, whose failing compute
+         * shaders (NVScaler's, ArtCNN's) it doesn't offer.
          */
         override val shaderFiles = System.getProperty("compose.application.resources.dir")?.let { resources ->
             val data = test?.dataDir ?: DatabaseFactory.defaultDirectory().takeUnless { test?.session != null }
                 ?: Files.createTempDirectory("tortuga-shaders")
-            val renderer = if (isWindows) ShaderRenderer.LIBPLACEBO else ShaderRenderer.OPENGL
-            ShaderDirectories(renderer, Path.of(resources, "shaders").toString(), data.resolve("shaders").toString(), installBundled = {})
+            val renderer = if (isWindows) ShaderRenderer.LIBPLACEBO else ShaderRenderer.OPENGL_ES
+            ShaderDirectories(
+                renderer,
+                BundledShaders.Directory(Path.of(resources, "shaders").toString()),
+                cacheDirectory = shaderCache.resolveSibling("shader-files").toString(),
+                customDirectory = data.resolve("shaders").toString(),
+            )
         }
 
         override fun saveFile(fileName: String, text: String, done: (SaveResult) -> Unit) = saveTextFile(window, fileName, text, done)
@@ -542,17 +586,15 @@ private class DesktopApp(private val start: CoreStart, private val boot: AppBoot
         platform.windowVisible = window.extendedState and Frame.ICONIFIED == 0
         if (platform.windowVisible) boot.onForeground()
         readAccessibility()
-        window.setContent {
+        window.setComposeContent {
             if (test != null) LaunchedEffect(test) { test.watchStartup() }
             val base = LocalDensity.current
             CompositionLocalProvider(
                 LocalDensity provides Density(base.density * scale, base.fontScale * textScale),
                 LocalLayoutProbe provides test?.layoutProbe,
                 LocalStoreProbe provides test?.storeProbe,
-            ) {
-                // The root draws mpv's GL teardown once the player is gone (Linux).
-                Box(Modifier.fillMaxSize().mpvRenderHook()) { content() }
-            }
+                content = content,
+            )
         }
         test?.mark("contentSet")
         cli.link?.let(::openLink)

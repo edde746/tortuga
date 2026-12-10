@@ -9,7 +9,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.awt.ComposeWindow
 import androidx.compose.ui.draw.drawBehind
 import org.junit.Assume.assumeFalse
 import java.awt.EventQueue
@@ -17,6 +16,7 @@ import java.awt.GraphicsEnvironment
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import javax.swing.JFrame
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
@@ -30,13 +30,13 @@ class AppWindowTest {
         Thread.setDefaultUncaughtExceptionHandler { _, e -> reported += e }
         val drawnAfter = CountDownLatch(1)
         var thrown = false
-        var window: ComposeWindow? = null
+        var window: JFrame? = null
         try {
             EventQueue.invokeAndWait {
                 val opened = appWindow()
                 window = opened
                 opened.setSize(200, 200)
-                opened.setContent {
+                opened.setComposeContent {
                     // A new frame, and a new draw, every frame.
                     var tick by remember { mutableIntStateOf(0) }
                     LaunchedEffect(Unit) { while (true) withFrameNanos { tick++ } }

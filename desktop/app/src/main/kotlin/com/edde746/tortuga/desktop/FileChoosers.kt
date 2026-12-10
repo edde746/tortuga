@@ -1,6 +1,5 @@
 package com.edde746.tortuga.desktop
 
-import com.edde746.mpv.engine.jvm.DesktopWindow
 import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.ui.app.SaveResult
 import dev.edde746.desktop.FileDialogs
@@ -22,11 +21,11 @@ internal const val MAX_OPENED_BYTES = 32 * 1024 * 1024
 
 /*
  * The app's file dialogs, the platform library's [FileDialogs] (a JFileChooser in the system's look, the desktop
- * portal's inside the Flatpak, whose dialogs show over the window's X window: the app is an Xwayland client), and the
- * reading and writing of the files they choose. Call each on the AWT event thread (Compose's main thread). None logs a
- * path or a file's text.
+ * portal's inside the Flatpak: over the window's X window in an X11 session, on its own over a native Wayland window,
+ * whose handle the portal would need exported), and the reading and writing of the files they choose. Call each on the
+ * AWT event thread (Compose's main thread). None logs a path or a file's text.
  */
-private val dialogs = FileDialogs(portalParent = { window -> "x11:" + DesktopWindow.xWindow(window).toString(16) }, log = PlatformLog)
+private val dialogs = FileDialogs(log = PlatformLog)
 
 /**
  * The folder picker of Settings → Downloads' folder over [parent], titled [title], opened at [initial] where that

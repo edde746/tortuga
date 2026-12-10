@@ -1,6 +1,6 @@
 package com.edde746.tortuga.desktop.windows
 
-import com.edde746.mpv.engine.jvm.MpvPlayerEngine
+import dev.edde746.mpv.engine.jvm.MpvPlayerEngine
 import com.edde746.tortuga.desktop.windows.WindowsRegistry.Root.CURRENT_USER
 import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.playback.output.DisplayInfo

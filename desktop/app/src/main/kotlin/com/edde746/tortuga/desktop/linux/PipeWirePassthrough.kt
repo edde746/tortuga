@@ -1,6 +1,6 @@
 package com.edde746.tortuga.desktop.linux
 
-import com.edde746.mpv.engine.jvm.PASSTHROUGH_CODECS
+import dev.edde746.mpv.engine.jvm.MPV_PASSTHROUGH_CODECS
 import com.edde746.tortuga.log.Log
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -20,14 +20,14 @@ import java.util.concurrent.TimeUnit
  * the video playing on silent: mpv decodes only a format the output refuses as it opens. So under PipeWire passthrough
  * offers the formats the sink lists, read from `pw-dump`, and none where that can't be read.
  *
- * Every format where PipeWire doesn't decide ([PASSTHROUGH_CODECS]): no PipeWire running, a graph with no sink (where
+ * Every format where PipeWire doesn't decide ([MPV_PASSTHROUGH_CODECS]): no PipeWire running, a graph with no sink (where
  * mpv's PipeWire output steps aside too) or an output mpv opens itself (`alsa/…`); PulseAudio and ALSA refuse a format
  * as they open.
  */
 internal object PipeWirePassthrough {
     /** The formats [audioDevice] (an `audio-device` name, "auto" for the default sink) takes undecoded. */
     fun codecs(audioDevice: String): List<String> {
-        if (audioDevice.startsWith("alsa/") || !pipeWireRunning()) return PASSTHROUGH_CODECS
+        if (audioDevice.startsWith("alsa/") || !pipeWireRunning()) return MPV_PASSTHROUGH_CODECS
         val graph = dump()?.let { text ->
             try {
                 Json.parseToJsonElement(text) as? JsonArray
@@ -45,11 +45,11 @@ internal object PipeWirePassthrough {
     internal fun codecs(dump: JsonArray, audioDevice: String): List<String> {
         val objects = dump.filterIsInstance<JsonObject>()
         val sinks = objects.filter { it.type == NODE && it.props?.string("media.class") == "Audio/Sink" }
-        if (sinks.isEmpty()) return PASSTHROUGH_CODECS
+        if (sinks.isEmpty()) return MPV_PASSTHROUGH_CODECS
         val name = when {
             audioDevice == "auto" -> objects.firstNotNullOfOrNull(::defaultSink)
             audioDevice.startsWith("pipewire/") || audioDevice.startsWith("pulse/") -> audioDevice.substringAfter('/')
-            else -> return PASSTHROUGH_CODECS
+            else -> return MPV_PASSTHROUGH_CODECS
         }
         val sink = sinks.firstOrNull { it.props?.string("node.name") == name } ?: return emptyList()
         val props = (sink.info?.get("params") as? JsonObject)?.get("Props") as? JsonArray
@@ -57,7 +57,7 @@ internal object PipeWirePassthrough {
             .flatMap { (it["iec958Codecs"] as? JsonArray).orEmpty() }
             .mapNotNull { (it as? JsonPrimitive)?.content }
             .toSet()
-        return PASSTHROUGH_CODECS.filter { IEC958_NAMES[it] in listed }
+        return MPV_PASSTHROUGH_CODECS.filter { IEC958_NAMES[it] in listed }
     }
 
     /** The default sink's node name, from the `default` metadata's `default.audio.sink` ({"name": …}). */

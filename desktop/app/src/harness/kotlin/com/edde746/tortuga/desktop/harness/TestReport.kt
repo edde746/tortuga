@@ -2,9 +2,10 @@ package com.edde746.tortuga.desktop.harness
 
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.geometry.Rect
-import com.edde746.mpv.engine.EngineState
-import com.edde746.mpv.engine.jvm.DesktopWindow
-import com.edde746.mpv.engine.jvm.MpvPlayerEngine
+import dev.edde746.mpv.engine.EngineState
+import dev.edde746.desktop.DesktopWindow
+import dev.edde746.mpv.engine.jvm.WaylandSession
+import dev.edde746.mpv.engine.jvm.MpvPlayerEngine
 import com.edde746.tortuga.app.AppOverlay
 import com.edde746.tortuga.app.AppSession
 import com.edde746.tortuga.app.RootScreen
@@ -50,6 +51,7 @@ import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import javax.swing.JFileChooser
+import javax.swing.JFrame
 import javax.swing.JTextField
 import javax.swing.SwingUtilities
 import kotlin.math.abs
@@ -92,7 +94,8 @@ internal class TestReport(private val path: Path) : PlayerAppsObserver {
         }
     }
 
-    @Volatile var window: DesktopWindow? = null
+    /** The app's window and its fullscreen ([DesktopWindow]), once it shows. */
+    @Volatile var window: Pair<JFrame, DesktopWindow>? = null
     @Volatile var isFocused: () -> Boolean = { false }
 
     /** The window is the active one (its own popups can hold the keyboard focus meanwhile). */
@@ -103,7 +106,7 @@ internal class TestReport(private val path: Path) : PlayerAppsObserver {
 
     /**
      * The window's bounds as AWT holds them, `[x, y, width, height]` scaled to physical pixels: what Compose lays the
-     * content out to, which matches the frame ([DesktopWindow.frameRect]) unless AWT missed a change of it.
+     * content out to, which matches the frame ([WindowProbe.frameRect]) unless AWT missed a change of it.
      */
     @Volatile var awtBounds: () -> List<Int>? = { null }
 
@@ -436,16 +439,17 @@ internal class TestReport(private val path: Path) : PlayerAppsObserver {
                 name to listOf(r.left.roundToInt(), r.top.roundToInt(), r.width.roundToInt(), r.height.roundToInt())
             },
             "focus" to focused,
-            "window" to w?.let {
+            "window" to w?.let { (frame, desktop) ->
                 linkedMapOf(
-                    "frame" to it.frameRect(), "awt" to awtBounds(), "content" to runCatching { it.contentRect() }.getOrNull(),
-                    "monitor" to it.monitorRect(),
-                    "fullscreen" to it.isFullscreen, "focused" to isFocused(), "active" to isActive(), "minimized" to isMinimized(),
-                    "darkChrome" to it.hasDarkChrome(),
+                    "frame" to WindowProbe.frameRect(frame, desktop.isFullscreen), "awt" to awtBounds(),
+                    "content" to runCatching { WindowProbe.contentRect(frame) }.getOrNull(),
+                    "monitor" to WindowProbe.monitorRect(frame),
+                    "fullscreen" to desktop.isFullscreen, "focused" to isFocused(), "active" to isActive(), "minimized" to isMinimized(),
+                    "darkChrome" to WindowProbe.darkChrome(frame),
                 )
             },
             "dialogs" to ui?.dialogs,
-            "handles" to DesktopWindow.processHandleCounts().ifEmpty { null },
+            "handles" to WindowProbe.handleCounts().ifEmpty { null },
         )
         val element = toJson(sample)
         append("sample", element)
@@ -480,7 +484,8 @@ internal class TestReport(private val path: Path) : PlayerAppsObserver {
         "vendor" to System.getProperty("java.vm.vendor"),
         "interopBlending" to System.getProperty("compose.interop.blending"),
         "uiScale" to DesktopWindow.uiScale,
-        "mpvLibrary" to runCatching { com.edde746.mpv.engine.jvm.MpvNatives.library.toString() }.getOrNull(),
+        "waylandSession" to WaylandSession.active,
+        "mpvLibrary" to runCatching { dev.edde746.mpv.engine.jvm.MpvNatives.library.toString() }.getOrNull(),
     )
 
     /** Writes [text] to [target] through a temporary file moved over it, so a reader never sees half a file. */
@@ -543,7 +548,7 @@ internal class TestReport(private val path: Path) : PlayerAppsObserver {
                 "title" to d.title,
                 "frame" to listOf(d.x, d.y, d.width, d.height),
                 "active" to d.isActive,
-                "darkChrome" to DesktopWindow.hasDarkChrome(d),
+                "darkChrome" to WindowProbe.darkChrome(d),
                 "chooser" to chooser?.let { c ->
                     linkedMapOf(
                         "type" to when (c.dialogType) {

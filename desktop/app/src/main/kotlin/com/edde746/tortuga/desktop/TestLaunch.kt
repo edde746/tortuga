@@ -1,8 +1,7 @@
 package com.edde746.tortuga.desktop
 
-import androidx.compose.ui.awt.ComposeWindow
-import com.edde746.mpv.engine.jvm.DesktopWindow
-import com.edde746.mpv.engine.jvm.MpvPlayerEngine
+import dev.edde746.desktop.DesktopWindow
+import dev.edde746.mpv.engine.jvm.MpvPlayerEngine
 import com.edde746.tortuga.app.AppBootstrap
 import com.edde746.tortuga.app.AppSession
 import com.edde746.tortuga.app.RootSession
@@ -12,6 +11,7 @@ import com.edde746.tortuga.ui.app.TortugaPlatform
 import com.edde746.tortuga.ui.probe.LayoutProbe
 import com.edde746.tortuga.ui.probe.StoreProbe
 import java.nio.file.Path
+import javax.swing.JFrame
 
 /**
  * What a test launch asks of the app beyond the product: the harness launcher's (desktop/app/src/harness,
@@ -59,11 +59,17 @@ internal interface TestLaunch {
     /** The run's [number]th playback starts on [engine]. */
     fun onEngine(engine: MpvPlayerEngine, number: Int)
 
+    /** [window]'s outer rect `[x, y, width, height]` as the OS has it, fullscreen or not ([desktop]). */
+    fun frameRect(window: JFrame, desktop: DesktopWindow): List<Int>
+
+    /** The monitor under [window], `[x, y, width, height]`. */
+    fun monitorRect(window: JFrame): List<Int>
+
     /**
      * [window] ([desktop]) shows [root]'s account shell or the session's [app]; [close] closes the app as the window's
      * close button does (on the UI thread).
      */
-    fun onShow(window: ComposeWindow, desktop: DesktopWindow, root: RootSession?, app: AppSession?, close: () -> Unit)
+    fun onShow(window: JFrame, desktop: DesktopWindow, root: RootSession?, app: AppSession?, close: () -> Unit)
 
     /** Runs in the window's composition from its content's first frame, on the UI thread. */
     suspend fun watchStartup()
