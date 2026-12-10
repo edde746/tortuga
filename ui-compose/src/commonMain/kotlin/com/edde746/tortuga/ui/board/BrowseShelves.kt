@@ -152,7 +152,7 @@ private fun BlankCard(shape: PosterShape) {
     val fill = TortugaColors.SurfaceHigh
     Column(Modifier.width(LocalTortugaDimens.current.cardWidth(shape))) {
         Box(Modifier.fillMaxWidth().aspectRatio(shape.aspectRatio).background(fill, MaterialTheme.shapes.medium))
-        Spacer(Modifier.height(if (LocalTortugaDimens.current.focusGrows) 12.dp else 8.dp))
+        Spacer(Modifier.height(if (LocalTortugaDimens.current.focus.grows) 12.dp else 8.dp))
         Box(Modifier.fillMaxWidth(0.7f).height(12.dp).background(fill, MaterialTheme.shapes.extraSmall))
         Spacer(Modifier.height(6.dp))
         Box(Modifier.fillMaxWidth(0.4f).height(10.dp).background(fill, MaterialTheme.shapes.extraSmall))

@@ -61,6 +61,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.edde746.focus.FocusMemory
+import com.edde746.focus.LocalFocusVisibility
+import com.edde746.focus.RestoreFocus
+import com.edde746.focus.focusEntry
+import com.edde746.focus.isFocusVisible
+import com.edde746.focus.rememberFocus
+import com.edde746.focus.rememberFocusMemory
 import com.edde746.tortuga.app.AppSession
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.guide.GuideBody
@@ -81,13 +88,6 @@ import com.edde746.tortuga.ui.components.TortugaButton
 import com.edde746.tortuga.ui.components.TortugaChip
 import com.edde746.tortuga.ui.components.TortugaSheet
 import com.edde746.tortuga.ui.components.TortugaSurface
-import com.edde746.tortuga.ui.focus.FocusMemory
-import com.edde746.tortuga.ui.focus.LocalFocusVisibility
-import com.edde746.tortuga.ui.focus.RestoreFocus
-import com.edde746.tortuga.ui.focus.focusEntry
-import com.edde746.tortuga.ui.focus.isFocusVisible
-import com.edde746.tortuga.ui.focus.rememberFocus
-import com.edde746.tortuga.ui.focus.rememberFocusMemory
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.image.RemoteImage
 import com.edde746.tortuga.ui.navigation.statusBarOverlap

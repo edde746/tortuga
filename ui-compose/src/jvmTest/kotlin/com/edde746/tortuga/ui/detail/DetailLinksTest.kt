@@ -19,6 +19,8 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import com.edde746.focus.arrowKeyFocus
+import com.edde746.focus.rememberFocusMemory
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.model.PosterShape
 import com.edde746.tortuga.presentation.detail.DetailBody
@@ -29,8 +31,6 @@ import com.edde746.tortuga.presentation.detail.DetailLinkGroup
 import com.edde746.tortuga.presentation.detail.DetailPrimaryAction
 import com.edde746.tortuga.presentation.detail.DetailUiState
 import com.edde746.tortuga.ui.adaptive.AdaptiveLayout
-import com.edde746.tortuga.ui.focus.arrowKeyFocus
-import com.edde746.tortuga.ui.focus.rememberFocusMemory
 import com.edde746.tortuga.ui.probe.FocusedProbe
 import com.edde746.tortuga.ui.probe.LocalLayoutProbe
 import com.edde746.tortuga.ui.theme.TortugaTheme

@@ -44,6 +44,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.edde746.focus.focusEntry
+import com.edde746.focus.focusRing
+import com.edde746.focus.overlayOpener
 import com.edde746.tortuga.app.RootSession
 import com.edde746.tortuga.presentation.profiles.PinPromptUiState
 import com.edde746.tortuga.presentation.profiles.ProfileBadge
@@ -59,9 +62,6 @@ import com.edde746.tortuga.ui.components.ButtonStyle
 import com.edde746.tortuga.ui.components.LoadingState
 import com.edde746.tortuga.ui.components.SystemBackHandler
 import com.edde746.tortuga.ui.components.TortugaButton
-import com.edde746.tortuga.ui.components.overlayOpener
-import com.edde746.tortuga.ui.focus.focusEntry
-import com.edde746.tortuga.ui.focus.focusRing
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.probe.rememberLiveStore

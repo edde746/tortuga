@@ -36,6 +36,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.edde746.focus.FocusMemory
+import com.edde746.focus.focusEntry
+import com.edde746.focus.rememberFocus
+import com.edde746.focus.rememberFocusMemory
 import com.edde746.tortuga.presentation.probeName
 import com.edde746.tortuga.presentation.watch.ConfirmAction
 import com.edde746.tortuga.presentation.watch.ControlModeChoice
@@ -62,10 +66,6 @@ import com.edde746.tortuga.ui.components.TortugaChip
 import com.edde746.tortuga.ui.components.TortugaIconButton
 import com.edde746.tortuga.ui.components.TortugaToggleSurface
 import com.edde746.tortuga.ui.components.groupShape
-import com.edde746.tortuga.ui.focus.FocusMemory
-import com.edde746.tortuga.ui.focus.rememberFocus
-import com.edde746.tortuga.ui.focus.focusEntry
-import com.edde746.tortuga.ui.focus.rememberFocusMemory
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.TortugaColors

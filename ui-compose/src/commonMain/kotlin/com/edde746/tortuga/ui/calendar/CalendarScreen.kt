@@ -44,6 +44,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.edde746.focus.FocusMemory
+import com.edde746.focus.RestoreFocus
+import com.edde746.focus.focusEntry
+import com.edde746.focus.focusRing
+import com.edde746.focus.rememberFocus
+import com.edde746.focus.rememberFocusMemory
 import com.edde746.tortuga.app.AppSession
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.calendar.CalendarAgendaDay
@@ -70,13 +76,7 @@ import com.edde746.tortuga.ui.detail.EpisodeThumbnail
 import com.edde746.tortuga.ui.detail.RowInset
 import com.edde746.tortuga.ui.detail.ThumbnailShape
 import com.edde746.tortuga.ui.detail.listThumbnailWidth
-import com.edde746.tortuga.ui.focus.FocusMemory
-import com.edde746.tortuga.ui.focus.RestoreFocus
 import com.edde746.tortuga.ui.focus.StayInViewSpec
-import com.edde746.tortuga.ui.focus.focusEntry
-import com.edde746.tortuga.ui.focus.focusRing
-import com.edde746.tortuga.ui.focus.rememberFocus
-import com.edde746.tortuga.ui.focus.rememberFocusMemory
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.navigation.statusBarOverlap
 import com.edde746.tortuga.ui.probe.layoutProbe

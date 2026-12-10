@@ -36,6 +36,8 @@ import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.unit.dp
+import com.edde746.focus.OnTextChange
+import com.edde746.focus.arrowKeyFocus
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.model.PosterShape
 import com.edde746.tortuga.presentation.board.MetaCard
@@ -50,8 +52,6 @@ import com.edde746.tortuga.presentation.search.SearchUiState
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
 import com.edde746.tortuga.ui.adaptive.AdaptiveLayout
-import com.edde746.tortuga.ui.focus.OnTextChange
-import com.edde746.tortuga.ui.focus.arrowKeyFocus
 import com.edde746.tortuga.ui.navigation.NavigationScaffold
 import com.edde746.tortuga.ui.probe.FocusedProbe
 import com.edde746.tortuga.ui.probe.LocalLayoutProbe

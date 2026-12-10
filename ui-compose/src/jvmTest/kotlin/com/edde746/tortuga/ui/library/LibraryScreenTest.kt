@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
+import com.edde746.focus.arrowKeyFocus
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.model.PosterShape
 import com.edde746.tortuga.presentation.library.LibraryBody
@@ -53,7 +54,6 @@ import com.edde746.tortuga.presentation.navigation.TopLevelDestination
 import com.edde746.tortuga.strings.InterfaceLocale
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.ui.adaptive.AdaptiveLayout
-import com.edde746.tortuga.ui.focus.arrowKeyFocus
 import com.edde746.tortuga.ui.navigation.NavigationScaffold
 import com.edde746.tortuga.ui.probe.LayoutProbe
 import com.edde746.tortuga.ui.probe.LocalLayoutProbe

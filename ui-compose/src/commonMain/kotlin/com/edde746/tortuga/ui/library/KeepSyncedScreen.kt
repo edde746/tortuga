@@ -28,6 +28,10 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.edde746.focus.FocusMemory
+import com.edde746.focus.RestoreFocus
+import com.edde746.focus.rememberFocus
+import com.edde746.focus.rememberFocusMemory
 import com.edde746.tortuga.app.AppSession
 import com.edde746.tortuga.presentation.downloads.KeepSyncedBody
 import com.edde746.tortuga.presentation.downloads.KeepSyncedRow
@@ -51,11 +55,6 @@ import com.edde746.tortuga.ui.components.TortugaIconButton
 import com.edde746.tortuga.ui.components.TortugaSurface
 import com.edde746.tortuga.ui.components.contentColumn
 import com.edde746.tortuga.ui.components.groupShape
-import com.edde746.tortuga.ui.focus.FocusMemory
-import com.edde746.tortuga.ui.focus.RestoreFocus
-import com.edde746.tortuga.ui.focus.focusReach
-import com.edde746.tortuga.ui.focus.rememberFocus
-import com.edde746.tortuga.ui.focus.rememberFocusMemory
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.navigation.statusBarOverlap
 import com.edde746.tortuga.ui.probe.layoutProbe
@@ -175,7 +174,7 @@ private fun RuleList(state: KeepSyncedUiState, body: LazyListScope.() -> Unit) {
         modifier = Modifier.contentColumn().fillMaxSize().layoutProbe("keepSynced.list", reportsFocus = false),
         state = rememberLazyListState(),
         // Room at the top for a focused button's growth (TV).
-        contentPadding = PaddingValues(start = dimens.screenPadding, end = dimens.screenPadding, top = dimens.focusReach, bottom = dimens.sectionSpacing),
+        contentPadding = PaddingValues(start = dimens.screenPadding, end = dimens.screenPadding, top = dimens.focus.reach, bottom = dimens.sectionSpacing),
     ) {
         state.note?.let { note ->
             item(key = "note") {

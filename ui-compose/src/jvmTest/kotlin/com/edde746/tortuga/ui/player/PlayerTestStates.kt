@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEventDispatcher
 import androidx.navigationevent.NavigationEventDispatcherOwner
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import com.edde746.focus.arrowKeyFocus
 import com.edde746.tortuga.input.InputEvent
 import com.edde746.tortuga.input.InputProfile
 import com.edde746.tortuga.input.PlayerCommand
@@ -46,7 +47,6 @@ import com.edde746.tortuga.ui.adaptive.AdaptiveLayout
 import com.edde746.tortuga.ui.app.LocalTortugaPlatform
 import com.edde746.tortuga.ui.app.TortugaPlatform
 import com.edde746.tortuga.ui.components.OverlayHostBox
-import com.edde746.tortuga.ui.focus.arrowKeyFocus
 import com.edde746.tortuga.ui.probe.LayoutProbe
 import com.edde746.tortuga.ui.probe.LocalLayoutProbe
 import com.edde746.tortuga.ui.theme.TortugaTheme

@@ -70,6 +70,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import com.edde746.focus.FocusMemory
+import com.edde746.focus.OnTextChange
+import com.edde746.focus.RestoreFocus
+import com.edde746.focus.focusGrowth
+import com.edde746.focus.inViewAboveKeyboard
+import com.edde746.focus.rememberFocus
+import com.edde746.focus.rememberFocusMemory
+import com.edde746.focus.rememberKeyboardOnSelect
+import com.edde746.focus.remoteLeavesField
+import com.edde746.focus.remoteScroll
+import com.edde746.focus.scrollPastControls
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.addons.AddonBrowseBody
 import com.edde746.tortuga.presentation.addons.AddonBrowseItem
@@ -111,18 +122,6 @@ import com.edde746.tortuga.ui.components.TortugaToggleSurface
 import com.edde746.tortuga.ui.components.contentColumn
 import com.edde746.tortuga.ui.components.fadeStops
 import com.edde746.tortuga.ui.components.groupShape
-import com.edde746.tortuga.ui.focus.FocusMemory
-import com.edde746.tortuga.ui.focus.OnTextChange
-import com.edde746.tortuga.ui.focus.RestoreFocus
-import com.edde746.tortuga.ui.focus.focusGrowth
-import com.edde746.tortuga.ui.focus.focusReach
-import com.edde746.tortuga.ui.focus.inViewAboveKeyboard
-import com.edde746.tortuga.ui.focus.rememberFocus
-import com.edde746.tortuga.ui.focus.rememberFocusMemory
-import com.edde746.tortuga.ui.focus.rememberKeyboardOnSelect
-import com.edde746.tortuga.ui.focus.remoteLeavesField
-import com.edde746.tortuga.ui.focus.remoteScroll
-import com.edde746.tortuga.ui.focus.scrollPastControls
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.image.RemoteImage
 import com.edde746.tortuga.ui.probe.layoutProbe
@@ -363,7 +362,7 @@ private fun BrowseList(browse: AddonBrowseUiState, intents: AddonsIntents, focus
                     Modifier.weight(1f).fillMaxWidth(),
                     state = list,
                     // The list clips above the first row: room there for a focused row's ring.
-                    contentPadding = PaddingValues(top = dimens.focusReach, bottom = dimens.sectionSpacing),
+                    contentPadding = PaddingValues(top = dimens.focus.reach, bottom = dimens.sectionSpacing),
                     verticalArrangement = Arrangement.spacedBy(GroupGap),
                 ) {
                     itemsIndexed(body.items, key = { _, item -> item.id }) { index, item ->
@@ -409,7 +408,7 @@ private fun AddonList(
     val dimens = LocalTortugaDimens.current
     Column(
         // The scroll clips above the first row: room there for a focused control's ring.
-        modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = dimens.sectionSpacing, top = dimens.focusReach),
+        modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = dimens.sectionSpacing, top = dimens.focus.reach),
         verticalArrangement = Arrangement.spacedBy(GroupGap),
     ) {
         addons.forEachIndexed { index, row ->

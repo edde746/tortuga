@@ -49,6 +49,11 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.edde746.focus.FocusInto
+import com.edde746.focus.OnTextChange
+import com.edde746.focus.inViewAboveKeyboard
+import com.edde746.focus.rememberKeyboardOnSelect
+import com.edde746.focus.remoteLeavesField
 import com.edde746.tortuga.app.AppSession
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.navigation.Route
@@ -79,12 +84,6 @@ import com.edde746.tortuga.ui.components.TortugaIconButton
 import com.edde746.tortuga.ui.components.TortugaSurface
 import com.edde746.tortuga.ui.components.contentColumn
 import com.edde746.tortuga.ui.components.groupShape
-import com.edde746.tortuga.ui.focus.FocusInto
-import com.edde746.tortuga.ui.focus.OnTextChange
-import com.edde746.tortuga.ui.focus.focusReach
-import com.edde746.tortuga.ui.focus.inViewAboveKeyboard
-import com.edde746.tortuga.ui.focus.rememberKeyboardOnSelect
-import com.edde746.tortuga.ui.focus.remoteLeavesField
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.navigation.statusBarOverlap
 import com.edde746.tortuga.ui.probe.layoutProbe
@@ -205,7 +204,7 @@ fun WatchScreen(state: WatchLobbyUiState, intents: WatchIntents, onBack: (() -> 
                         .focusRequester(content)
                         .focusGroup()
                         .verticalScroll(rememberScrollState())
-                        .padding(start = dimens.screenPadding, end = dimens.screenPadding, top = dimens.focusReach, bottom = dimens.sectionSpacing),
+                        .padding(start = dimens.screenPadding, end = dimens.screenPadding, top = dimens.focus.reach, bottom = dimens.sectionSpacing),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     state.failure?.let { NoticeCard(it, intents.dismissFailure, Modifier.layoutProbe("watch.failure")) }

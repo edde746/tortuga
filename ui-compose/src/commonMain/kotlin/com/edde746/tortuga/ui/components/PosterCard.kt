@@ -47,13 +47,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.edde746.focus.focusRing
+import com.edde746.focus.overlayOpener
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.model.PosterShape
 import com.edde746.tortuga.presentation.board.PosterTemplate
 import com.edde746.tortuga.presentation.board.itemStateText
 import com.edde746.tortuga.ui.adaptive.LocalWindowLayout
 import com.edde746.tortuga.ui.adaptive.largeFontScale
-import com.edde746.tortuga.ui.focus.focusRing
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.image.RemoteImage
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
@@ -153,7 +154,7 @@ fun PosterCard(
         }
         if (!caption && !tv) return@Column
         // On TV the focused artwork grows over the gap: the caption stays clear of it.
-        Spacer(Modifier.height(if (dimens.focusGrows) 10.dp else 6.dp))
+        Spacer(Modifier.height(if (dimens.focus.grows) 10.dp else 6.dp))
         val lines = if (largeFontScale()) 2 else 1
         // A TV card without its caption keeps the room, shown while focused.
         val shown = Modifier.semantics { hideFromAccessibility() }.alpha(if (caption || focused) 1f else 0f)

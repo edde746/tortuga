@@ -31,6 +31,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
+import com.edde746.focus.OnTextChange
+import com.edde746.focus.rememberKeyboardOnSelect
+import com.edde746.focus.remoteLeavesField
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.settings.LanguageListKind
 import com.edde746.tortuga.presentation.settings.LanguagePickerUiState
@@ -54,9 +57,6 @@ import com.edde746.tortuga.ui.components.OrderedRowActions
 import com.edde746.tortuga.ui.components.OverlayActions
 import com.edde746.tortuga.ui.components.TortugaButton
 import com.edde746.tortuga.ui.components.TortugaSurface
-import com.edde746.tortuga.ui.focus.OnTextChange
-import com.edde746.tortuga.ui.focus.rememberKeyboardOnSelect
-import com.edde746.tortuga.ui.focus.remoteLeavesField
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.TortugaColors

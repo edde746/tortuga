@@ -40,7 +40,6 @@ import com.edde746.tortuga.presentation.settings.SubtitlePreview
 import com.edde746.tortuga.presentation.settings.SubtitleSettingsStore
 import com.edde746.tortuga.presentation.settings.SubtitleSettingsUiState
 import com.edde746.tortuga.ui.components.contentColumn
-import com.edde746.tortuga.ui.focus.focusReach
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 
@@ -80,7 +79,7 @@ internal fun SubtitleSettingsPane(
                 SettingsList(Modifier.weight(1f)) { rows(state, onStep, onChoose, onToggle) }
                 SubtitlePreviewFrame(
                     state.preview,
-                    Modifier.padding(top = dimens.focusReach, end = dimens.screenPadding).width(min(column * 0.4f, 480.dp)),
+                    Modifier.padding(top = dimens.focus.reach, end = dimens.screenPadding).width(min(column * 0.4f, 480.dp)),
                 )
             }
         } else {

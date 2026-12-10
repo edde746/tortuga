@@ -84,13 +84,11 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.edde746.focus.arrowKeyFocus
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.menu.FilterChip
 import com.edde746.tortuga.ui.adaptive.LocalWindowLayout
 import com.edde746.tortuga.ui.adaptive.LocalWindowSize
-import com.edde746.tortuga.ui.focus.arrowKeyFocus
-import com.edde746.tortuga.ui.focus.desktopApp
-import com.edde746.tortuga.ui.focus.focusReach
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
@@ -175,6 +173,9 @@ private class PlayKeyNode(var onPlay: () -> Unit) : Modifier.Node(), KeyInputMod
  * code, not as `Key.Menu`); a remote's or keyboard's menu key, or a gamepad's X or Y, on Android.
  */
 internal expect val KeyEvent.isContextMenuKey: Boolean
+
+/** Whether this is the desktop app (Windows, Linux), whose menus have no exit to play out ([TortugaDropdownMenu]). */
+internal expect val desktopApp: Boolean
 
 /**
  * The key that presses a focused element (Compose's: Select, Enter, the keypad's Enter, Space) held down now, as the app
@@ -706,7 +707,7 @@ fun ChoiceMenu(
             LazyColumn(
                 Modifier.weight(1f, fill = false),
                 state = rememberLazyListState(initialFirstVisibleItemIndex = (selectedIndex - 2).coerceAtLeast(0)),
-                contentPadding = PaddingValues(vertical = LocalTortugaDimens.current.focusReach),
+                contentPadding = PaddingValues(vertical = LocalTortugaDimens.current.focus.reach),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 itemsIndexed(choices) { index, choice ->

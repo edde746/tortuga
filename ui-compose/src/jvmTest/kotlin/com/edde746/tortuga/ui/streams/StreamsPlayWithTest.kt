@@ -27,6 +27,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.edde746.focus.arrowKeyFocus
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.players.PlayWithEntry
 import com.edde746.tortuga.presentation.players.PlayWithMenu
@@ -38,7 +39,6 @@ import com.edde746.tortuga.presentation.streams.StreamsBody
 import com.edde746.tortuga.presentation.streams.StreamsUiState
 import com.edde746.tortuga.ui.adaptive.AdaptiveLayout
 import com.edde746.tortuga.ui.components.OverlayHostBox
-import com.edde746.tortuga.ui.focus.arrowKeyFocus
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.TortugaTheme
 import java.io.File

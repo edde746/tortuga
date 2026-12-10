@@ -41,6 +41,7 @@ import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.NavigationEventDispatcher
 import androidx.navigationevent.NavigationEventDispatcherOwner
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import com.edde746.focus.arrowKeyFocus
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.watch.ConfirmAction
 import com.edde746.tortuga.presentation.watch.RelayStatusUi
@@ -49,7 +50,6 @@ import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.ui.adaptive.AdaptiveLayout
 import com.edde746.tortuga.ui.components.OverlayHostBox
 import com.edde746.tortuga.ui.components.TOAST_MILLIS
-import com.edde746.tortuga.ui.focus.arrowKeyFocus
 import com.edde746.tortuga.ui.player.PlayerProbe
 import com.edde746.tortuga.ui.player.press
 import com.edde746.tortuga.ui.probe.FocusedProbe

@@ -21,6 +21,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import com.edde746.focus.LocalScreenFocus
+import com.edde746.focus.ScreenFocus
+import com.edde746.focus.focusGate
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.navigation.TopLevelDestination
 import com.edde746.tortuga.presentation.settings.SettingToggleRow
@@ -33,9 +36,6 @@ import com.edde746.tortuga.presentation.settings.TrackersSettingsUiState
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.trackers.TrackerService
 import com.edde746.tortuga.ui.adaptive.AdaptiveLayout
-import com.edde746.tortuga.ui.focus.LocalScreenFocus
-import com.edde746.tortuga.ui.focus.ScreenFocus
-import com.edde746.tortuga.ui.focus.focusGate
 import com.edde746.tortuga.ui.navigation.NavigationScaffold
 import com.edde746.tortuga.ui.settings.TrackersSettingsIntents
 import com.edde746.tortuga.ui.settings.TrackersSettingsPane

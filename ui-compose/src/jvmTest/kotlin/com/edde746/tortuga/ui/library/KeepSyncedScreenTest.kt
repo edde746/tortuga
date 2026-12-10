@@ -48,6 +48,10 @@ import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.NavigationEventDispatcher
 import androidx.navigationevent.NavigationEventDispatcherOwner
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import com.edde746.focus.LocalScreenFocus
+import com.edde746.focus.ScreenFocus
+import com.edde746.focus.arrowKeyFocus
+import com.edde746.focus.focusGate
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.downloads.KeepSyncedBody
 import com.edde746.tortuga.presentation.downloads.KeepSyncedRow
@@ -56,10 +60,6 @@ import com.edde746.tortuga.presentation.downloads.KeepSyncedUiState
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.ui.adaptive.AdaptiveLayout
 import com.edde746.tortuga.ui.components.OverlayHostBox
-import com.edde746.tortuga.ui.focus.LocalScreenFocus
-import com.edde746.tortuga.ui.focus.ScreenFocus
-import com.edde746.tortuga.ui.focus.arrowKeyFocus
-import com.edde746.tortuga.ui.focus.focusGate
 import com.edde746.tortuga.ui.probe.FocusedProbe
 import com.edde746.tortuga.ui.probe.LocalLayoutProbe
 import com.edde746.tortuga.ui.theme.TortugaColors

@@ -45,12 +45,12 @@ import coil3.size.Precision
 import coil3.size.Scale
 import coil3.size.Size
 import coil3.transform.Transformation
+import com.edde746.focus.focusRing
+import com.edde746.focus.overlayOpener
 import com.edde746.tortuga.model.PosterShape
 import com.edde746.tortuga.presentation.board.FolderTile
 import com.edde746.tortuga.ui.components.aspectRatio
 import com.edde746.tortuga.ui.components.inViewOnFocus
-import com.edde746.tortuga.ui.components.overlayOpener
-import com.edde746.tortuga.ui.focus.focusRing
 import com.edde746.tortuga.ui.image.RemoteImage
 import com.edde746.tortuga.ui.image.toCoilBitmap
 import com.edde746.tortuga.ui.image.toComposeBitmap
@@ -120,7 +120,7 @@ internal fun FolderTileCard(tile: FolderTile, shape: PosterShape, onClick: () ->
                 )
             }
         }
-        Spacer(Modifier.height(if (dimens.focusGrows) 10.dp else 6.dp))
+        Spacer(Modifier.height(if (dimens.focus.grows) 10.dp else 6.dp))
         val hidden = Modifier.semantics { hideFromAccessibility() }
         Text(
             // A space when there's no caption: an empty text lays out with no height.

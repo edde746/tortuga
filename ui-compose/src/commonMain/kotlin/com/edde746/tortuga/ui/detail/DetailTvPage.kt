@@ -93,6 +93,11 @@ import coil3.request.ImageRequest
 import coil3.request.transformations
 import coil3.size.pxOrElse
 import coil3.transform.Transformation
+import com.edde746.focus.FocusMemory
+import com.edde746.focus.focusRing
+import com.edde746.focus.overlayOpener
+import com.edde746.focus.rememberFocus
+import com.edde746.focus.rememberFocusMemory
 import com.edde746.tortuga.presentation.detail.DetailAction
 import com.edde746.tortuga.presentation.detail.DetailEpisode
 import com.edde746.tortuga.presentation.detail.DetailHeader
@@ -110,14 +115,9 @@ import com.edde746.tortuga.ui.components.TortugaSurface
 import com.edde746.tortuga.ui.components.fadeStops
 import com.edde746.tortuga.ui.components.itemEntry
 import com.edde746.tortuga.ui.components.menuGestures
-import com.edde746.tortuga.ui.components.overlayOpener
 import com.edde746.tortuga.ui.components.playKey
 import com.edde746.tortuga.ui.components.shelfBottom
-import com.edde746.tortuga.ui.focus.FocusMemory
 import com.edde746.tortuga.ui.focus.StayInViewSpec
-import com.edde746.tortuga.ui.focus.focusRing
-import com.edde746.tortuga.ui.focus.rememberFocus
-import com.edde746.tortuga.ui.focus.rememberFocusMemory
 import com.edde746.tortuga.ui.focus.tvRow
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.image.toCoilBitmap

@@ -59,6 +59,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.edde746.focus.OnTextChange
+import com.edde746.focus.inViewAboveKeyboard
+import com.edde746.focus.rememberKeyboardOnSelect
+import com.edde746.focus.remoteLeavesField
 import com.edde746.tortuga.presentation.settings.AccountActionRow
 import com.edde746.tortuga.presentation.settings.AccountConfirmDialog
 import com.edde746.tortuga.presentation.settings.AccountSettingsStore
@@ -80,10 +84,6 @@ import com.edde746.tortuga.ui.components.OverlayActions
 import com.edde746.tortuga.ui.components.TextAndTrailing
 import com.edde746.tortuga.ui.components.TortugaButton
 import com.edde746.tortuga.ui.components.TortugaIconButton
-import com.edde746.tortuga.ui.focus.OnTextChange
-import com.edde746.tortuga.ui.focus.inViewAboveKeyboard
-import com.edde746.tortuga.ui.focus.rememberKeyboardOnSelect
-import com.edde746.tortuga.ui.focus.remoteLeavesField
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens

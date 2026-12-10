@@ -49,6 +49,13 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import com.edde746.focus.FocusVisibility
+import com.edde746.focus.LocalFocusVisibility
+import com.edde746.focus.LocalScreenFocus
+import com.edde746.focus.ScreenFocus
+import com.edde746.focus.arrowKeyFocus
+import com.edde746.focus.focusGate
+import com.edde746.focus.trackFocusVisibility
 import com.edde746.tortuga.app.AppGraph
 import com.edde746.tortuga.app.AppOverlay
 import com.edde746.tortuga.app.AppSession
@@ -81,13 +88,6 @@ import com.edde746.tortuga.ui.components.TortugaButton
 import com.edde746.tortuga.ui.components.TortugaSurface
 import com.edde746.tortuga.ui.detail.DetailRoute
 import com.edde746.tortuga.ui.discover.DiscoverRoute
-import com.edde746.tortuga.ui.focus.FocusVisibility
-import com.edde746.tortuga.ui.focus.LocalFocusVisibility
-import com.edde746.tortuga.ui.focus.LocalScreenFocus
-import com.edde746.tortuga.ui.focus.ScreenFocus
-import com.edde746.tortuga.ui.focus.arrowKeyFocus
-import com.edde746.tortuga.ui.focus.focusGate
-import com.edde746.tortuga.ui.focus.trackFocusVisibility
 import com.edde746.tortuga.ui.guide.GuideRoute
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.image.ProvideImageLoader

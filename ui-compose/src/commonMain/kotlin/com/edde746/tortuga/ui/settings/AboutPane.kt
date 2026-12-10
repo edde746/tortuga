@@ -13,12 +13,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.edde746.focus.RestoreFocus
+import com.edde746.focus.rememberFocus
+import com.edde746.focus.rememberFocusMemory
 import com.edde746.tortuga.presentation.settings.AboutUiState
 import com.edde746.tortuga.ui.components.ButtonStyle
 import com.edde746.tortuga.ui.components.TortugaButton
-import com.edde746.tortuga.ui.focus.RestoreFocus
-import com.edde746.tortuga.ui.focus.rememberFocus
-import com.edde746.tortuga.ui.focus.rememberFocusMemory
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.TortugaColors
 

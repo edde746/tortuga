@@ -69,6 +69,10 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
+import com.edde746.focus.DirectionalMoves
+import com.edde746.focus.FocusMemory
+import com.edde746.focus.overlayOpener
+import com.edde746.focus.rememberFocus
 import com.edde746.tortuga.presentation.detail.DetailAction
 import com.edde746.tortuga.presentation.detail.DetailActionFit
 import com.edde746.tortuga.presentation.detail.DetailBody
@@ -94,12 +98,7 @@ import com.edde746.tortuga.ui.components.fadeStops
 import com.edde746.tortuga.ui.components.icon
 import com.edde746.tortuga.ui.components.itemEntry
 import com.edde746.tortuga.ui.components.menuGestures
-import com.edde746.tortuga.ui.components.overlayOpener
-import com.edde746.tortuga.ui.focus.DirectionalMoves
-import com.edde746.tortuga.ui.focus.FocusMemory
 import com.edde746.tortuga.ui.focus.StayInViewSpec
-import com.edde746.tortuga.ui.focus.focusReach
-import com.edde746.tortuga.ui.focus.rememberFocus
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.image.RemoteImage
 import com.edde746.tortuga.ui.image.TrimToArt
@@ -259,7 +258,7 @@ internal fun NarrowPage(state: DetailUiState, header: DetailHeader, focus: Focus
 internal fun WidePage(state: DetailUiState, header: DetailHeader, focus: FocusMemory, intents: DetailIntents, width: Dp, height: Dp) {
     val dimens = LocalTortugaDimens.current
     // The focused control's growth and ring stay inside the scrolling column.
-    val reach = dimens.focusReach
+    val reach = dimens.focus.reach
     val series = state.hasEpisodes
     val usable = width - dimens.screenPadding * 2
     val gap = 48.dp

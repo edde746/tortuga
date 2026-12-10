@@ -39,6 +39,10 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.edde746.focus.OnTextChange
+import com.edde746.focus.inViewAboveKeyboard
+import com.edde746.focus.rememberKeyboardOnSelect
+import com.edde746.focus.remoteLeavesField
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.collections.CollectionEditorStore
 import com.edde746.tortuga.presentation.collections.CollectionEditorUiState
@@ -59,11 +63,6 @@ import com.edde746.tortuga.ui.components.OverlayActions
 import com.edde746.tortuga.ui.components.TortugaButton
 import com.edde746.tortuga.ui.components.TortugaSheet
 import com.edde746.tortuga.ui.components.groupShape
-import com.edde746.tortuga.ui.focus.OnTextChange
-import com.edde746.tortuga.ui.focus.focusReach
-import com.edde746.tortuga.ui.focus.inViewAboveKeyboard
-import com.edde746.tortuga.ui.focus.rememberKeyboardOnSelect
-import com.edde746.tortuga.ui.focus.remoteLeavesField
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
@@ -308,7 +307,7 @@ private fun ColumnScope.ListUrlPage(form: ListUrlForm, first: FocusRequester, on
 /** A page's content, scrolling when taller than the sheet, with room for a focused control's growth. */
 @Composable
 private fun ColumnScope.PageColumn(content: @Composable () -> Unit) {
-    val reach = LocalTortugaDimens.current.focusReach
+    val reach = LocalTortugaDimens.current.focus.reach
     Column(
         Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(vertical = reach),
         verticalArrangement = Arrangement.spacedBy(16.dp),

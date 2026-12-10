@@ -54,6 +54,12 @@ import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.edde746.focus.FocusVisibility
+import com.edde746.focus.LocalFocusVisibility
+import com.edde746.focus.LocalScreenFocus
+import com.edde746.focus.ScreenFocus
+import com.edde746.focus.arrowKeyFocus
+import com.edde746.focus.trackFocusVisibility
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.model.PosterShape
 import com.edde746.tortuga.presentation.board.BoardBody
@@ -70,12 +76,6 @@ import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.trackers.TrackerService
 import com.edde746.tortuga.ui.adaptive.AdaptiveLayout
 import com.edde746.tortuga.ui.components.OverlayHostBox
-import com.edde746.tortuga.ui.focus.FocusVisibility
-import com.edde746.tortuga.ui.focus.LocalFocusVisibility
-import com.edde746.tortuga.ui.focus.LocalScreenFocus
-import com.edde746.tortuga.ui.focus.ScreenFocus
-import com.edde746.tortuga.ui.focus.arrowKeyFocus
-import com.edde746.tortuga.ui.focus.trackFocusVisibility
 import com.edde746.tortuga.ui.navigation.NavigationScaffold
 import com.edde746.tortuga.ui.probe.FocusedProbe
 import com.edde746.tortuga.ui.probe.LayoutProbe

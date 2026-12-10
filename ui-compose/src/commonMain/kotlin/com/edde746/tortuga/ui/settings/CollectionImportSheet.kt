@@ -28,6 +28,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
+import com.edde746.focus.focusGrowth
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.collections.CollectionImportStep
 import com.edde746.tortuga.presentation.collections.CollectionImportStore
@@ -41,7 +42,6 @@ import com.edde746.tortuga.ui.components.OverlayActions
 import com.edde746.tortuga.ui.components.TortugaButton
 import com.edde746.tortuga.ui.components.TortugaSheet
 import com.edde746.tortuga.ui.components.groupShape
-import com.edde746.tortuga.ui.focus.focusGrowth
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.TortugaColors

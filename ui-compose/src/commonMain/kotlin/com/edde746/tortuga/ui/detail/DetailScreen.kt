@@ -17,6 +17,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.unit.dp
+import com.edde746.focus.FocusMemory
+import com.edde746.focus.RestoreFocus
+import com.edde746.focus.rememberFocus
+import com.edde746.focus.rememberFocusMemory
 import com.edde746.tortuga.app.AppSession
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.board.MetaCard
@@ -36,10 +40,6 @@ import com.edde746.tortuga.ui.components.IconButtonStyle
 import com.edde746.tortuga.ui.components.LoadingState
 import com.edde746.tortuga.ui.components.TimedToast
 import com.edde746.tortuga.ui.components.TortugaIconButton
-import com.edde746.tortuga.ui.focus.FocusMemory
-import com.edde746.tortuga.ui.focus.RestoreFocus
-import com.edde746.tortuga.ui.focus.rememberFocus
-import com.edde746.tortuga.ui.focus.rememberFocusMemory
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.library.DownloadDeleteOverlay
 import com.edde746.tortuga.ui.probe.DETAIL_CONTENT_MARK

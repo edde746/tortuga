@@ -77,6 +77,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.zIndex
+import com.edde746.focus.focusHome
 import com.edde746.tortuga.app.AppSession
 import com.edde746.tortuga.input.InputEvent
 import com.edde746.tortuga.input.InputKey
@@ -99,7 +100,6 @@ import com.edde746.tortuga.ui.adaptive.LocalWindowLayout
 import com.edde746.tortuga.ui.app.LocalTortugaPlatform
 import com.edde746.tortuga.ui.components.LocalBackPress
 import com.edde746.tortuga.ui.components.SystemBackHandler
-import com.edde746.tortuga.ui.focus.focusHome
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.probe.perfMark
 import com.edde746.tortuga.ui.theme.OnVideoTheme

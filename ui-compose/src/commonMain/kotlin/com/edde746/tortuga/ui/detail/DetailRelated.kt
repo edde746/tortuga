@@ -14,14 +14,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.unit.Dp
+import com.edde746.focus.FocusMemory
+import com.edde746.focus.rememberFocus
 import com.edde746.tortuga.presentation.detail.DetailRelated
 import com.edde746.tortuga.ui.board.LoadingShelf
 import com.edde746.tortuga.ui.board.MetaPoster
 import com.edde746.tortuga.ui.components.HeaderHeight
 import com.edde746.tortuga.ui.components.SectionTitle
 import com.edde746.tortuga.ui.components.ShelfRow
-import com.edde746.tortuga.ui.focus.FocusMemory
-import com.edde746.tortuga.ui.focus.rememberFocus
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaColors

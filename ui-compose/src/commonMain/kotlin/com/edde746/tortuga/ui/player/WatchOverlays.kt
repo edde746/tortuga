@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.edde746.focus.focusEntry
 import com.edde746.tortuga.input.PlayerCommand
 import com.edde746.tortuga.input.PlayerMenu
 import com.edde746.tortuga.input.WatchCommand
@@ -51,8 +52,6 @@ import com.edde746.tortuga.ui.components.ButtonStyle
 import com.edde746.tortuga.ui.components.TortugaButton
 import com.edde746.tortuga.ui.components.TortugaSurface
 import com.edde746.tortuga.ui.focus.StayInViewSpec
-import com.edde746.tortuga.ui.focus.focusEntry
-import com.edde746.tortuga.ui.focus.focusReach
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
@@ -187,7 +186,7 @@ internal fun WatchPanelContent(watch: PlayerWatchUi?, room: RoomActions, initial
     val stayInView = remember(platformScroll) { StayInViewSpec(platformScroll) }
     CompositionLocalProvider(LocalBringIntoViewSpec provides stayInView) {
         Column(
-            modifier.verticalScroll(rememberScrollState()).padding(PaddingValues(horizontal = 8.dp, vertical = dimens.focusReach)).layoutProbe("player.watch.panel", reportsFocus = false),
+            modifier.verticalScroll(rememberScrollState()).padding(PaddingValues(horizontal = 8.dp, vertical = dimens.focus.reach)).layoutProbe("player.watch.panel", reportsFocus = false),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (watch == null) return@Column

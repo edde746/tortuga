@@ -67,6 +67,8 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.edde746.focus.isFocusVisible
+import com.edde746.focus.remoteScroll
 import com.edde746.tortuga.input.PlayerCommand
 import com.edde746.tortuga.presentation.player.ControlsScrim
 import com.edde746.tortuga.presentation.player.ErrorAction
@@ -83,8 +85,6 @@ import com.edde746.tortuga.presentation.probeName
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.ui.components.ButtonStyle
 import com.edde746.tortuga.ui.components.TortugaButton
-import com.edde746.tortuga.ui.focus.isFocusVisible
-import com.edde746.tortuga.ui.focus.remoteScroll
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.TortugaColors

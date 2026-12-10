@@ -42,6 +42,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import com.edde746.focus.OnTextChange
+import com.edde746.focus.focusEntry
+import com.edde746.focus.focusRing
+import com.edde746.focus.inViewAboveKeyboard
+import com.edde746.focus.rememberKeyboardOnSelect
+import com.edde746.focus.remoteLeavesField
 import com.edde746.tortuga.app.AppGraph
 import com.edde746.tortuga.kids.AgeStep
 import com.edde746.tortuga.presentation.profiles.KidsSectionUiState
@@ -67,12 +73,6 @@ import com.edde746.tortuga.ui.components.TortugaButton
 import com.edde746.tortuga.ui.components.TortugaIconButton
 import com.edde746.tortuga.ui.components.TortugaSurface
 import com.edde746.tortuga.ui.components.groupShape
-import com.edde746.tortuga.ui.focus.OnTextChange
-import com.edde746.tortuga.ui.focus.focusEntry
-import com.edde746.tortuga.ui.focus.focusRing
-import com.edde746.tortuga.ui.focus.inViewAboveKeyboard
-import com.edde746.tortuga.ui.focus.rememberKeyboardOnSelect
-import com.edde746.tortuga.ui.focus.remoteLeavesField
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.probe.rememberLiveStore

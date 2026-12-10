@@ -46,6 +46,7 @@ import coil3.fetch.FetchResult
 import coil3.fetch.Fetcher
 import coil3.fetch.ImageFetchResult
 import coil3.request.Options
+import com.edde746.focus.arrowKeyFocus
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.model.PosterShape
 import com.edde746.tortuga.presentation.detail.DetailBody
@@ -54,7 +55,6 @@ import com.edde746.tortuga.presentation.detail.DetailPrimaryAction
 import com.edde746.tortuga.presentation.detail.DetailUiState
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.ui.adaptive.AdaptiveLayout
-import com.edde746.tortuga.ui.focus.arrowKeyFocus
 import com.edde746.tortuga.ui.image.toCoilBitmap
 import com.edde746.tortuga.ui.theme.TortugaTheme
 import kotlin.math.abs

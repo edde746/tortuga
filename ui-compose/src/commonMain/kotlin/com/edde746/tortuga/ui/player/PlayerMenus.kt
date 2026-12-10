@@ -68,7 +68,6 @@ import com.edde746.tortuga.ui.components.TortugaSheet
 import com.edde746.tortuga.ui.components.TortugaSurface
 import com.edde746.tortuga.ui.components.TortugaToggleSurface
 import com.edde746.tortuga.ui.components.menuGestures
-import com.edde746.tortuga.ui.focus.focusReach
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
@@ -570,7 +569,7 @@ private fun TrackList(
 ) {
     // Every subtitle row has the second action, so a held Select never falls through to a pick; the store decides.
     val second = kind == TrackKind.SUBTITLE
-    Column(modifier.padding(bottom = LocalTortugaDimens.current.focusReach)) {
+    Column(modifier.padding(bottom = LocalTortugaDimens.current.focus.reach)) {
         MenuList(Modifier.weight(1f, fill = false)) {
             tracks.forEachIndexed { index, track ->
                 val toggleSecond = { onCommand(PlayerCommand.ToggleSecondSubtitle(track.id)) }
@@ -610,7 +609,7 @@ private fun SecondBadge(modifier: Modifier) {
 /** The entries, scrolling when they don't fit, with room around them for a focused entry's growth. */
 @Composable
 private fun MenuList(modifier: Modifier, content: @Composable () -> Unit) {
-    val reach = LocalTortugaDimens.current.focusReach
+    val reach = LocalTortugaDimens.current.focus.reach
     Column(modifier.verticalScroll(rememberScrollState()).padding(PaddingValues(vertical = reach))) { content() }
 }
 
@@ -660,7 +659,7 @@ private fun DelayEntry(delay: DelayState, onCommand: (PlayerCommand) -> Unit) {
  */
 @Composable
 private fun DelayControl(delay: DelayState, initial: FocusRequester, onCommand: (PlayerCommand) -> Unit) {
-    val reach = LocalTortugaDimens.current.focusReach
+    val reach = LocalTortugaDimens.current.focus.reach
     Column(Modifier.fillMaxWidth().padding(vertical = reach + 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             PlayerButton(

@@ -20,6 +20,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
+import com.edde746.focus.FocusInto
+import com.edde746.focus.scrollPastControls
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.settings.NoticePage
 import com.edde746.tortuga.presentation.settings.NoticeText
@@ -28,9 +30,6 @@ import com.edde746.tortuga.ui.components.ButtonStyle
 import com.edde746.tortuga.ui.components.GroupHeader
 import com.edde746.tortuga.ui.components.TortugaButton
 import com.edde746.tortuga.ui.components.contentColumn
-import com.edde746.tortuga.ui.focus.FocusInto
-import com.edde746.tortuga.ui.focus.focusReach
-import com.edde746.tortuga.ui.focus.scrollPastControls
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
@@ -58,7 +57,7 @@ internal fun NoticePane(page: NoticePage, onLink: () -> Unit, modifier: Modifier
         LazyColumn(
             modifier.contentColumn().fillMaxSize().scrollPastControls(list),
             state = list,
-            contentPadding = PaddingValues(start = dimens.screenPadding, end = dimens.screenPadding, top = dimens.focusReach, bottom = dimens.sectionSpacing),
+            contentPadding = PaddingValues(start = dimens.screenPadding, end = dimens.screenPadding, top = dimens.focus.reach, bottom = dimens.sectionSpacing),
         ) {
             item(key = "card") {
                 Column(

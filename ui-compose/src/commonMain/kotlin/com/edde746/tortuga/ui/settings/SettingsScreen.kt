@@ -34,6 +34,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.edde746.focus.FocusInto
+import com.edde746.focus.RestoreFocus
+import com.edde746.focus.focusHomeGroup
+import com.edde746.focus.rememberFocus
+import com.edde746.focus.rememberFocusMemory
 import com.edde746.tortuga.app.AppSession
 import com.edde746.tortuga.app.SettingsSession
 import com.edde746.tortuga.model.FormFactor
@@ -53,11 +58,6 @@ import com.edde746.tortuga.ui.components.SystemBackHandler
 import com.edde746.tortuga.ui.components.TortugaIconButton
 import com.edde746.tortuga.ui.components.contentColumn
 import com.edde746.tortuga.ui.components.groupShape
-import com.edde746.tortuga.ui.focus.FocusInto
-import com.edde746.tortuga.ui.focus.RestoreFocus
-import com.edde746.tortuga.ui.focus.focusHomeGroup
-import com.edde746.tortuga.ui.focus.rememberFocus
-import com.edde746.tortuga.ui.focus.rememberFocusMemory
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.navigation.ScrimWhileScrolled
 import com.edde746.tortuga.ui.navigation.statusBarOverlap

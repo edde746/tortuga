@@ -35,6 +35,10 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.edde746.focus.FocusVisibility
+import com.edde746.focus.LocalFocusVisibility
+import com.edde746.focus.arrowKeyFocus
+import com.edde746.focus.trackFocusVisibility
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.streams.GroupStatus
 import com.edde746.tortuga.presentation.streams.StreamFilterBar
@@ -48,10 +52,6 @@ import com.edde746.tortuga.ui.adaptive.AdaptiveLayout
 import com.edde746.tortuga.ui.components.OverlayHostBox
 import com.edde746.tortuga.ui.components.TortugaSheet
 import com.edde746.tortuga.ui.components.getDrawnBoundsInRoot
-import com.edde746.tortuga.ui.focus.FocusVisibility
-import com.edde746.tortuga.ui.focus.LocalFocusVisibility
-import com.edde746.tortuga.ui.focus.arrowKeyFocus
-import com.edde746.tortuga.ui.focus.trackFocusVisibility
 import com.edde746.tortuga.ui.theme.TortugaTheme
 import kotlin.math.abs
 import kotlin.test.Test

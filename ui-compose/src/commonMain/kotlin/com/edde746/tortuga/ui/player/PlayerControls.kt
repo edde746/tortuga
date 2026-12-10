@@ -87,6 +87,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.edde746.focus.isFocusVisible
 import com.edde746.tortuga.input.PlayerCommand
 import com.edde746.tortuga.input.PlayerMenu
 import com.edde746.tortuga.model.FormFactor
@@ -100,7 +101,6 @@ import com.edde746.tortuga.presentation.watch.PlayerWatchUi
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.ui.adaptive.LocalWindowLayout
 import com.edde746.tortuga.ui.components.TortugaSurface
-import com.edde746.tortuga.ui.focus.isFocusVisible
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens

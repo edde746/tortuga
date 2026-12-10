@@ -72,6 +72,11 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.transformations
 import coil3.size.Scale
+import com.edde746.focus.FocusMemory
+import com.edde746.focus.focusEntry
+import com.edde746.focus.isFocusVisible
+import com.edde746.focus.overlayOpener
+import com.edde746.focus.rememberFocus
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.detail.DetailDownload
 import com.edde746.tortuga.presentation.detail.DetailDownloadState
@@ -96,11 +101,6 @@ import com.edde746.tortuga.ui.components.TortugaSurface
 import com.edde746.tortuga.ui.components.contentOn
 import com.edde746.tortuga.ui.components.icon
 import com.edde746.tortuga.ui.components.menuGestures
-import com.edde746.tortuga.ui.components.overlayOpener
-import com.edde746.tortuga.ui.focus.FocusMemory
-import com.edde746.tortuga.ui.focus.focusEntry
-import com.edde746.tortuga.ui.focus.isFocusVisible
-import com.edde746.tortuga.ui.focus.rememberFocus
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.image.TrimToArt
 import com.edde746.tortuga.ui.probe.layoutProbe

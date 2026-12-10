@@ -5,3 +5,5 @@ import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.key
 
 internal actual val KeyEvent.isContextMenuKey: Boolean get() = key == Key.Menu || key == Key.ButtonX || key == Key.ButtonY
+
+internal actual val desktopApp: Boolean = false

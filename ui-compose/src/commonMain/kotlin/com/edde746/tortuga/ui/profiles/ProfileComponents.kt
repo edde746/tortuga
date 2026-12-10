@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.edde746.focus.focusEntry
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.profiles.ProfileAvatar
 import com.edde746.tortuga.strings.T
@@ -47,7 +48,6 @@ import com.edde746.tortuga.ui.components.SystemBackHandler
 import com.edde746.tortuga.ui.components.TortugaButton
 import com.edde746.tortuga.ui.components.TortugaIconButton
 import com.edde746.tortuga.ui.components.TortugaSurface
-import com.edde746.tortuga.ui.focus.focusEntry
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens

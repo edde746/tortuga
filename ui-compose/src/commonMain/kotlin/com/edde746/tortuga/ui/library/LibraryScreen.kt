@@ -38,6 +38,10 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
+import com.edde746.focus.FocusMemory
+import com.edde746.focus.RestoreFocus
+import com.edde746.focus.rememberFocus
+import com.edde746.focus.rememberFocusMemory
 import com.edde746.tortuga.app.AppSession
 import com.edde746.tortuga.model.PosterShape
 import com.edde746.tortuga.presentation.downloads.DownloadsStore
@@ -65,10 +69,6 @@ import com.edde746.tortuga.ui.components.TortugaIconButton
 import com.edde746.tortuga.ui.components.gridTop
 import com.edde746.tortuga.ui.components.menuGestures
 import com.edde746.tortuga.ui.components.playKey
-import com.edde746.tortuga.ui.focus.FocusMemory
-import com.edde746.tortuga.ui.focus.RestoreFocus
-import com.edde746.tortuga.ui.focus.rememberFocus
-import com.edde746.tortuga.ui.focus.rememberFocusMemory
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.navigation.statusBarOverlap
 import com.edde746.tortuga.ui.probe.LocalLayoutProbe

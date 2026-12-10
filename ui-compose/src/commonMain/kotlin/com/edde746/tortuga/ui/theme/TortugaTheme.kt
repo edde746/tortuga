@@ -10,6 +10,7 @@ import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
@@ -28,8 +29,8 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.edde746.focus.FocusVisibleIndication
 import com.edde746.tortuga.strings.InterfaceLocale
-import com.edde746.tortuga.ui.focus.FocusVisibleRipple
 
 /**
  * The OLED palette: true black screens, neutral greys for everything raised, near-white text and
@@ -268,3 +269,6 @@ fun ColorsTheme(colors: ColorScheme, content: @Composable () -> Unit) {
         CompositionLocalProvider(LocalContentColor provides colors.onSurface, LocalIndication provides FocusVisibleRipple, content = content)
     }
 }
+
+/** Material's ripple, its focus layer drawn only while focus shows, as the app's own focus looks. */
+private val FocusVisibleRipple = FocusVisibleIndication(ripple())

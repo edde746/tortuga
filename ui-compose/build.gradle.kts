@@ -40,6 +40,8 @@ kotlin {
             api(libs.compose.foundation)
             api(libs.compose.ui)
             api(libs.compose.material3)
+            // D-pad, remote and keyboard focus: TortugaDimens carries its look, AdaptiveLayout provides its input.
+            api(libs.compose.focus)
             // Navigation 3: it draws the shared TortugaNavigator's back stack (a StateFlow the app owns), so screens
             // navigate through their stores' host interfaces and routes stay plain Kotlin values.
             api(libs.navigation3.ui)

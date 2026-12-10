@@ -19,6 +19,9 @@ import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import com.edde746.focus.LocalFocusLook
+import com.edde746.focus.LocalPrimaryInput
+import com.edde746.focus.PrimaryInput
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaDimens
@@ -79,9 +82,10 @@ val LocalWindowSize = compositionLocalOf<State<DpSize>> { mutableStateOf(DpSize(
 
 /**
  * Measures the space the app has and provides [LocalWindowLayout], [LocalWindowSize] and the matching
- * [LocalTortugaDimens] to [content]. Placed once at the root, so every screen adapts to the window, not the device. On
- * TV a hold of Select is a long press after 500 ms, whatever the system's timeout (400 ms from Android 12):
- * it opens an item's menu, a shorter press activates the item.
+ * [LocalTortugaDimens] to [content], with the focus kit's look ([LocalFocusLook]) and input ([LocalPrimaryInput]: touch on
+ * phones and tablets, the remote on TV, the pointer on the desktop). Placed once at the root, so every screen adapts to
+ * the window, not the device. On TV a hold of Select is a long press after 500 ms, whatever the system's timeout (400 ms
+ * from Android 12): it opens an item's menu, a shorter press activates the item.
  */
 @Composable
 fun AdaptiveLayout(formFactor: FormFactor, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
@@ -106,6 +110,12 @@ fun AdaptiveLayout(formFactor: FormFactor, modifier: Modifier = Modifier, conten
             LocalWindowLayout provides layout,
             LocalWindowSize provides size,
             LocalTortugaDimens provides dimens,
+            LocalFocusLook provides dimens.focus,
+            LocalPrimaryInput provides when (formFactor) {
+                FormFactor.HANDHELD -> PrimaryInput.Touch
+                FormFactor.TV -> PrimaryInput.Remote
+                FormFactor.DESKTOP -> PrimaryInput.Pointer
+            },
             LocalViewConfiguration provides configuration,
         ) {
             content()

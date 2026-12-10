@@ -23,6 +23,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -65,9 +66,11 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.edde746.tortuga.ui.focus.focusGrowth
-import com.edde746.tortuga.ui.focus.focusInset
-import com.edde746.tortuga.ui.focus.isFocusVisible
+import com.edde746.focus.focusGrowth
+import com.edde746.focus.focusInset
+import com.edde746.focus.isFocusVisible
+import com.edde746.focus.overlayOpener
+import com.edde746.focus.rememberHitTarget
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
@@ -180,7 +183,7 @@ fun TortugaSurface(
 ) {
     val interactions = remember { MutableInteractionSource() }
     val state = surfaceState(interactions, color, contentColor, enabled)
-    val target = if (hitTarget) rememberHitTarget() else null
+    val target = if (hitTarget) rememberHitTarget(LocalMinimumInteractiveComponentSize.current) else null
     val restsPrimary = color == MaterialTheme.colorScheme.primary
     Box(
         modifier
@@ -530,7 +533,7 @@ fun TortugaChip(
         focusInset = true,
         hitTarget = true,
     ) {
-        val tv = dimens.focusGrows
+        val tv = dimens.focus.grows
         val style = if (tv) MaterialTheme.typography.titleSmall else MaterialTheme.typography.labelLarge
         val checkedStyle = style.copy(fontWeight = FontWeight.SemiBold)
         val start = if (icon != null) CHIP_ICON_START else if (tv) 18.dp else 14.dp

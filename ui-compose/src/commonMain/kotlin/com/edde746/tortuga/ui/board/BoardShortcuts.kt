@@ -16,13 +16,13 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.edde746.focus.FocusMemory
+import com.edde746.focus.rememberFocus
 import com.edde746.tortuga.presentation.board.BoardShortcut
 import com.edde746.tortuga.presentation.board.BoardShortcutKind
 import com.edde746.tortuga.presentation.board.BoardUiState
 import com.edde746.tortuga.ui.components.TortugaChip
 import com.edde746.tortuga.ui.detail.mark
-import com.edde746.tortuga.ui.focus.FocusMemory
-import com.edde746.tortuga.ui.focus.rememberFocus
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.navigation.clipStart
 import com.edde746.tortuga.ui.navigation.navigationOverlap

@@ -63,6 +63,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.edde746.focus.FOCUS_RETRY_FRAMES
+import com.edde746.focus.FocusMemory
+import com.edde746.focus.OnTextChange
+import com.edde746.focus.RestoreFocus
+import com.edde746.focus.rememberFocus
+import com.edde746.focus.rememberFocusMemory
+import com.edde746.focus.rememberKeyboardOnSelect
+import com.edde746.focus.remoteLeavesField
 import com.edde746.tortuga.app.AppSession
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.board.MetaCard
@@ -93,15 +101,6 @@ import com.edde746.tortuga.ui.components.TortugaIconButton
 import com.edde746.tortuga.ui.components.TortugaSurface
 import com.edde746.tortuga.ui.components.contentColumn
 import com.edde746.tortuga.ui.components.shelfSpacing
-import com.edde746.tortuga.ui.focus.FOCUS_RETRY_FRAMES
-import com.edde746.tortuga.ui.focus.FocusMemory
-import com.edde746.tortuga.ui.focus.OnTextChange
-import com.edde746.tortuga.ui.focus.RestoreFocus
-import com.edde746.tortuga.ui.focus.focusReach
-import com.edde746.tortuga.ui.focus.rememberFocus
-import com.edde746.tortuga.ui.focus.rememberFocusMemory
-import com.edde746.tortuga.ui.focus.rememberKeyboardOnSelect
-import com.edde746.tortuga.ui.focus.remoteLeavesField
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.navigation.statusBarOverlap
 import com.edde746.tortuga.ui.probe.layoutProbe
@@ -371,7 +370,7 @@ private fun RecentSearches(
     LazyColumn(
         modifier = Modifier.contentColumn().fillMaxSize(),
         // Room at every edge for a focused row's growth (TV): nothing clips it.
-        contentPadding = PaddingValues(horizontal = dimens.screenPadding, vertical = dimens.focusReach),
+        contentPadding = PaddingValues(horizontal = dimens.screenPadding, vertical = dimens.focus.reach),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         item(key = "heading") {

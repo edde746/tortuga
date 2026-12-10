@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -65,6 +66,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.edde746.focus.HitTarget
+import com.edde746.focus.focusGrowth
+import com.edde746.focus.isFocusVisible
+import com.edde746.focus.overlayOpener
+import com.edde746.focus.rememberHitTarget
 import com.edde746.tortuga.presentation.settings.SettingChoiceRow
 import com.edde746.tortuga.presentation.settings.SettingStepperRow
 import com.edde746.tortuga.presentation.settings.SettingToggleRow
@@ -74,7 +80,6 @@ import com.edde746.tortuga.ui.components.GroupGap
 import com.edde746.tortuga.ui.components.GroupHeader
 import com.edde746.tortuga.ui.components.GroupSpacing
 import com.edde746.tortuga.ui.components.GroupRow
-import com.edde746.tortuga.ui.components.HitTarget
 import com.edde746.tortuga.ui.components.IconButtonStyle
 import com.edde746.tortuga.ui.components.MenuChoice
 import com.edde746.tortuga.ui.components.RowCheckbox
@@ -84,11 +89,6 @@ import com.edde746.tortuga.ui.components.TortugaIconButton
 import com.edde746.tortuga.ui.components.TortugaToggleSurface
 import com.edde746.tortuga.ui.components.contentColumn
 import com.edde746.tortuga.ui.components.groupShape
-import com.edde746.tortuga.ui.components.overlayOpener
-import com.edde746.tortuga.ui.components.rememberHitTarget
-import com.edde746.tortuga.ui.focus.focusGrowth
-import com.edde746.tortuga.ui.focus.isFocusVisible
-import com.edde746.tortuga.ui.focus.focusReach
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
@@ -151,7 +151,7 @@ internal fun SettingsList(modifier: Modifier = Modifier, state: LazyListState = 
     LazyColumn(
         modifier.contentColumn().fillMaxSize().layoutProbe("settings.list", reportsFocus = false),
         state = state,
-        contentPadding = PaddingValues(start = dimens.screenPadding, end = dimens.screenPadding, top = dimens.focusReach, bottom = dimens.sectionSpacing),
+        contentPadding = PaddingValues(start = dimens.screenPadding, end = dimens.screenPadding, top = dimens.focus.reach, bottom = dimens.sectionSpacing),
         verticalArrangement = Arrangement.spacedBy(GroupGap),
         content = content,
     )
@@ -504,7 +504,7 @@ internal fun Modifier.reorderHandle(state: ReorderState, key: String, index: Int
  */
 @Composable
 internal fun DragHandleIcon(description: String, modifier: Modifier = Modifier) {
-    val target = rememberHitTarget()
+    val target = rememberHitTarget(LocalMinimumInteractiveComponentSize.current)
     Icon(
         SettingsIcons.DragIndicator,
         contentDescription = description,

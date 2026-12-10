@@ -51,7 +51,6 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,7 +65,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
@@ -101,15 +99,15 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import com.edde746.focus.FocusHost
+import com.edde746.focus.FocusHostBox
+import com.edde746.focus.FocusOpener
+import com.edde746.focus.focusEntry
+import com.edde746.focus.focusHomeGroup
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.ui.adaptive.LocalWindowLayout
 import com.edde746.tortuga.ui.adaptive.WidthClass
 import com.edde746.tortuga.ui.adaptive.WindowLayout
-import com.edde746.tortuga.ui.focus.AppFocus
-import com.edde746.tortuga.ui.focus.FocusMemory
-import com.edde746.tortuga.ui.focus.ScreenFocus
-import com.edde746.tortuga.ui.focus.focusHomeGroup
-import com.edde746.tortuga.ui.focus.focusEntry
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.ColorsTheme
 import com.edde746.tortuga.ui.theme.OnVideoTheme
@@ -123,8 +121,9 @@ import kotlinx.coroutines.launch
  * app's own window, so the harness's probes and the TV's focus stay in one place. Lines that show whatever covers the
  * screens ([TopOverlay]) are drawn over them.
  *
- * Focus an overlay held goes back, once it closes, to the control that had focus as it opened ([opener]), or, when that
- * control is gone, to the control nearest its place on its screen; never to the navigation ([closed]).
+ * Focus an overlay held goes back, once it closes, to the control that had focus as it opened, or, when that control is
+ * gone, to the control nearest its place on its screen; never to the navigation ([focus]: [FocusHost.opener] as an
+ * overlay opens, [FocusHost.closed] once it is gone).
  */
 internal class OverlayHost {
     val entries = mutableStateListOf<@Composable () -> Unit>()
@@ -138,116 +137,8 @@ internal class OverlayHost {
      */
     var topHasFocus by mutableStateOf(false)
 
-    /**
-     * The app under the overlays, focus's last way back to it ([home]). Its focus restorer finds only the child of the
-     * app that had focus, one level deep: an element inside a group of its own (a scrolling column) isn't found again,
-     * and focus goes to the app's first element, the navigation. The restorer is there only while no overlay is open:
-     * it sends any focus coming into the app to the child it kept, and focus passes through the app while one is open
-     * (Android drops focus on the navigation, the window's first element, as the focused control in a sheet leaves:
-     * Remove rating going with the score), which it would keep, sending the opener's focus there as the overlay closes.
-     * So an overlay that closes with its opener gone and no screen on view able to take focus leaves focus on the app's
-     * first element, the navigation, not on the part of the app the restorer had kept.
-     */
-    val contentFocus = FocusRequester()
-
-    /** The [FocusMemory]s composed in the app ([rememberFocusMemory]): the screens' elements focus can go back to. */
-    val memories = mutableListOf<FocusMemory>()
-
-    /** The screens composed in the app ([ScreenFocus]): the one on view takes focus no opener gets back ([home]). */
-    val screens = mutableListOf<ScreenFocus>()
-
-    /** Whether anything in the app or its overlays has focus ([com.edde746.tortuga.ui.focus.focusHome]). */
-    val appFocus = AppFocus()
-
-    /** The control ([overlayOpener]) that has focus, while one has; focus arriving at one ends a pending [follow]. */
-    var focusedControl: OpenerNode? = null
-        set(value) {
-            field = value
-            if (value != null) leaving = null
-        }
-
-    /**
-     * The control an overlay gave focus back to ([FocusOpener]) while it keeps it: gone with it (the action the overlay
-     * confirmed replaced it after the overlay closed: Disconnect turning into Connect once the server answers), it
-     * hands focus to the control taking its place ([left]).
-     */
-    var returned: OpenerNode? = null
-
-    /** Holds focus between an overlay leaving and focus going back ([closed]). */
-    val holder = FocusHolder()
-
-    /** The opener of the overlay that closed last, until [settle] has given focus back. */
-    private var closing: FocusOpener? = null
-
-    /** Counts the overlays that closed: each has [settle] run a frame later. */
-    var closings by mutableIntStateOf(0)
-        private set
-
-    /** The place of the [returned] control that left with focus, until [follow] has moved focus on. */
-    private var leaving: ControlPlace? = null
-
-    /**
-     * Where focus goes back to from an overlay opening now: the element that has focus, by its key where a screen's
-     * [FocusMemory] knows it, and as the control it is ([overlayOpener]); null when focus is on neither (the
-     * navigation, nothing).
-     */
-    fun opener(): FocusOpener? {
-        val memory = memories.firstOrNull { it.focusedKey != null }
-        val control = focusedControl
-        if (memory == null && control == null) return null
-        return FocusOpener(memory, memory?.focusedKey, control, control?.currentPlace())
-    }
-
-    /**
-     * An overlay opened from [opener] has closed; [held]: it had focus. Focus leaves it at once, while its focused
-     * control is still there to leave (once that control is gone, the platform puts focus on the window's first
-     * control, the navigation): to the opener if it can take it now, else to the [holder]. A frame later, once the
-     * screens under it have changed with what closed it (Trakt's Connect enabled again as its dialog closes, or turned
-     * into Disconnect as Trakt connects), [settle] gives focus back.
-     */
-    fun closed(opener: FocusOpener?, held: Boolean) {
-        closing = opener
-        if (held && opener?.exact(this) != true) holder.take()
-        closings++
-    }
-
-    /**
-     * [closed]'s second half. Focus that is in no screen (the [holder] kept it, or the overlay had let it go as it slid
-     * away and nothing took it) goes to the opener, else (gone) to its screen's place for it or the control nearest its
-     * place, else to the screen on view ([home]); focus something took meanwhile (the next screen) stays. While an
-     * overlay is still open (one a menu opened over) focus goes back to an opener in it, else that overlay takes it
-     * back itself.
-     */
-    fun settle(contentFocused: Boolean) {
-        val opener = closing
-        closing = null
-        if (entries.isNotEmpty() || topHasFocus) {
-            if (holder.held) opener?.exact(this)
-            return
-        }
-        if (!contentFocused && opener?.restore(this) != true) home()
-    }
-
-    /** The [returned] control at [place] left with focus: the surface that takes the drop [follow]s it. */
-    fun left(place: ControlPlace) {
-        leaving = place
-    }
-
-    /**
-     * Focus to the control nearest the place of the [returned] control that left with it, unless an overlay has opened
-     * since; true if it moved. Asked first by the surface that takes the drop ([com.edde746.tortuga.ui.focus.focusHome]),
-     * once what replaced the control is laid out.
-     */
-    fun follow(): Boolean {
-        val place = leaving ?: return false
-        leaving = null
-        if (entries.isNotEmpty() || topHasFocus) return false
-        returned = place.nearest() ?: return false
-        return true
-    }
-
-    /** Focus to the screen on view (its remembered element, else its first), else through the app's restorer. */
-    private fun home(): Boolean = screens.firstOrNull { it.onView() }?.home() == true || contentFocus.requestFocus()
+    /** The focus of the app and its overlays: an overlay still open (a dialog or sheet, a focused line) takes it back. */
+    val focus = FocusHost { entries.isNotEmpty() || topHasFocus }
 }
 
 internal val LocalOverlayHost = staticCompositionLocalOf<OverlayHost?> { null }
@@ -255,7 +146,7 @@ internal val LocalOverlayHost = staticCompositionLocalOf<OverlayHost?> { null }
 /**
  * [content] with its dialogs and sheets drawn over all of it, newest on top, and the [TopOverlay]s over those. Placed
  * once around the app ([com.edde746.tortuga.ui.app.TortugaFrame]). An overlay that closes gives focus back to the
- * control that opened it ([OverlayHost.closed]). The content and the overlays share the window's Back key press
+ * control that opened it ([FocusHostBox]). The content and the overlays share the window's Back key press
  * ([LocalBackPress]) and know the press key held down ([LocalHeldSelect]); on the desktop the mouse's back button is
  * Back as well ([mouseBack]). A screen reader reaches only the newest dialog or sheet: what lies under it (the app, an
  * earlier one) has no semantics while it is open, as the scrim keeps touch and focus from it.
@@ -265,32 +156,21 @@ internal fun OverlayHostBox(modifier: Modifier = Modifier, content: @Composable 
     val host = remember { OverlayHost() }
     val backPress = remember { BackPress() }
     val heldSelect = remember { HeldSelect() }
-    val contentFocused = remember { booleanArrayOf(false) }
-    Box(modifier.then(host.appFocus.modifier).onPreviewKeyEvent(heldSelect::watch).mouseBack()) {
-        CompositionLocalProvider(LocalOverlayHost provides host, LocalBackPress provides backPress, LocalHeldSelect provides heldSelect) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .then(if (host.entries.isEmpty()) Modifier else Modifier.clearAndSetSemantics { })
-                    .onFocusChanged { contentFocused[0] = it.hasFocus }
-                    .focusRequester(host.contentFocus)
-                    .then(if (host.entries.isEmpty()) Modifier.focusRestorer() else Modifier)
-                    .focusGroup(),
-            ) { content() }
-            Box(host.holder.modifier)
-            for ((index, entry) in host.entries.withIndex()) {
-                key(entry) {
-                    Box(if (index == host.entries.lastIndex) Modifier else Modifier.clearAndSetSemantics { }) { entry() }
+    CompositionLocalProvider(LocalOverlayHost provides host, LocalBackPress provides backPress, LocalHeldSelect provides heldSelect) {
+        FocusHostBox(
+            host.focus,
+            modifier.onPreviewKeyEvent(heldSelect::watch).mouseBack(),
+            covered = host.entries.isNotEmpty(),
+            overlays = {
+                for ((index, entry) in host.entries.withIndex()) {
+                    key(entry) {
+                        Box(if (index == host.entries.lastIndex) Modifier else Modifier.clearAndSetSemantics { }) { entry() }
+                    }
                 }
-            }
-            for (top in host.tops) key(top) { top() }
-        }
-    }
-    LaunchedEffect(host.closings) {
-        if (host.closings == 0) return@LaunchedEffect
-        // After the overlay has left the layout, and the screens under it have changed with what closed it.
-        withFrameNanos { }
-        host.settle(contentFocused[0])
+                for (top in host.tops) key(top) { top() }
+            },
+            content = content,
+        )
     }
 }
 
@@ -392,7 +272,7 @@ private fun ForPass(pass: OverlayPass, content: @Composable () -> Unit) {
  * focus on its own nor keeps it: each time [focus] turns non-null focus moves there (a sheet under it lets it go), and
  * while focus is in it Back (Esc, the remote's Back) runs [onBack]. Gone while it has focus, it gives focus back to the
  * control that had it before, else to the dialog or sheet under it, else to the control nearest the opener's place
- * ([OverlayHost.closed]).
+ * ([FocusHost.closed]).
  */
 @NonSkippableComposable
 @Composable
@@ -427,7 +307,7 @@ internal fun TopOverlay(focus: FocusRequester?, onBack: () -> Unit, content: @Co
                 host.tops -= entry
                 if (top.held) {
                     host.topHasFocus = false
-                    host.closed(top.opener, held = true)
+                    host.focus.closed(top.opener, held = true)
                 }
             }
         }
@@ -435,7 +315,7 @@ internal fun TopOverlay(focus: FocusRequester?, onBack: () -> Unit, content: @Co
     LaunchedEffect(focus) {
         if (focus == null) return@LaunchedEffect
         withFrameNanos { }
-        top.opener = host?.opener()
+        top.opener = host?.focus?.opener()
         // First, so the sheet under it lets focus go.
         host?.topHasFocus = true
         val moved = focus.requestFocus()
@@ -445,7 +325,7 @@ internal fun TopOverlay(focus: FocusRequester?, onBack: () -> Unit, content: @Co
 
 /**
  * A [TopOverlay]'s focus: whether it has it, and where it goes back to once the line is gone
- * ([OverlayHost.opener]).
+ * ([FocusHost.opener]).
  */
 private class TopFocus {
     var held by mutableStateOf(false)
@@ -458,7 +338,7 @@ private class TopFocus {
  * again when the focused control is disabled or leaves (a step that replaces the dialog's controls: [focusHome]), or
  * when the dialog is on top again without it (a menu sheet over it closed over a control that is gone); once the
  * dialog is gone it returns to the control that had it before, else to the one nearest its place
- * ([OverlayHost.closed]). [content] follows each pass of the composable that shows the dialog ([OverlayPass]). A
+ * ([FocusHost.closed]). [content] follows each pass of the composable that shows the dialog ([OverlayPass]). A
  * screen reader announces the card as a pane titled [title] and reaches nothing else meanwhile.
  *
  * The card is as tall as its content up to the window; content that can grow scrolls itself (a `weight(1f, false)`
@@ -477,12 +357,12 @@ fun ModalOverlay(
 ) {
     val host = LocalOverlayHost.current
     // Opening: the element that has focus now, before anything in the dialog takes it, is where it goes back to.
-    val focus = remember { DialogFocus(host?.opener()) }
+    val focus = remember { DialogFocus(host?.focus?.opener()) }
     HostedOverlay { isTop, pass -> OverlayCard(title, onDismiss, modifier, initialFocus, maxWidth, focus, isTop, pass, content) }
     DisposableEffect(host) {
         onDispose {
             focus.closed = true
-            host?.closed(focus.opener, focus.held)
+            host?.focus?.closed(focus.opener, focus.held)
         }
     }
 }
@@ -490,22 +370,22 @@ fun ModalOverlay(
 /**
  * [content] as a page over the whole app, the navigation too (the profile editor, adding a sign-in method:
  * [com.edde746.tortuga.ui.app.AppContent]): focus it has goes back, once it closes, to the control that had focus as
- * it opened, else to the one nearest its place, as from a dialog ([OverlayHost.closed]).
+ * it opened, else to the one nearest its place, as from a dialog ([FocusHost.closed]).
  */
 @Composable
 internal fun OverlayPage(content: @Composable () -> Unit) {
     val host = LocalOverlayHost.current
     // Opening: the element that has focus now, before anything in the page takes it, is where it goes back to.
-    val focus = remember { DialogFocus(host?.opener()) }
+    val focus = remember { DialogFocus(host?.focus?.opener()) }
     Box(Modifier.onFocusChanged { focus.held = it.hasFocus }) { content() }
     DisposableEffect(host) {
-        onDispose { host?.closed(focus.opener, focus.held) }
+        onDispose { host?.focus?.closed(focus.opener, focus.held) }
     }
 }
 
 /**
  * A [ModalOverlay]'s or [OverlayPage]'s focus: whether it has it, where it goes back to once it is gone
- * ([OverlayHost.opener]), and whether the dialog has closed, when focus may leave it.
+ * ([FocusHost.opener]), and whether the dialog has closed, when focus may leave it.
  */
 private class DialogFocus(val opener: FocusOpener?) {
     var held = false
@@ -665,7 +545,7 @@ fun OverlayActions(modifier: Modifier = Modifier, primary: FocusRequester? = nul
  * sheet's first control, else (nothing in it can take focus yet: a list still loading) to the sheet itself. Focus it
  * has goes back as it starts closing, while its focused control is still there to leave (left to go with the control
  * once the sheet has slid away, it drops, and Android hands it to the window's first element, the navigation), to the
- * control that had it before, else to the one nearest its place ([OverlayHost.closed]).
+ * control that had it before, else to the one nearest its place ([FocusHost.closed]).
  *
  * While it is open and on top of the other overlays the sheet holds focus: when focus leaves it (the focused control
  * went away, a screen under it asked for focus) it takes focus back the same way, so keys and Back always reach the
@@ -698,10 +578,10 @@ fun TortugaSheet(
     val focus = remember { SheetFocus() }
     val host = LocalOverlayHost.current
     // Opening: the element that has focus now, before anything in the sheet takes it, is where it goes back to.
-    if (visible && !shown.targetState) focus.opener = host?.opener()
+    if (visible && !shown.targetState) focus.opener = host?.focus?.opener()
     val closing = !visible && shown.targetState
     shown.targetState = visible
-    if (closing && focus.held && host != null) SideEffect { host.closed(focus.opener, held = true) }
+    if (closing && focus.held && host != null) SideEffect { host.focus.closed(focus.opener, held = true) }
     if (!visible && !shown.currentState && shown.isIdle) return
     HostedOverlay { isTop, pass ->
         SheetFrame(shown, focus, onDismiss, onBack, modifier, title, contentTitle, label, initialFocus, probe, bottom, isTop, pass, content)
@@ -711,7 +591,7 @@ fun TortugaSheet(
             // No longer composed while open (its caller dropped it): closing, so the trap lets focus leave it.
             shown.targetState = false
             // Focus back to the app once the sheet has gone (dismissed, or no longer composed).
-            host?.closed(focus.opener, focus.held)
+            host?.focus?.closed(focus.opener, focus.held)
         }
     }
 }
@@ -818,7 +698,7 @@ private fun SheetFrame(
 
 /**
  * A sheet's focus: the sheet itself, its controls (the group of them), whether focus is in it, and where it goes back
- * to once the sheet is gone ([OverlayHost.opener]).
+ * to once the sheet is gone ([FocusHost.opener]).
  */
 private class SheetFocus {
     val sheet = FocusRequester()

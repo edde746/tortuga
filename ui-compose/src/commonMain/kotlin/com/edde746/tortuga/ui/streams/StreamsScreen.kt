@@ -57,6 +57,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
+import com.edde746.focus.FocusMemory
+import com.edde746.focus.RestoreFocus
+import com.edde746.focus.rememberFocus
+import com.edde746.focus.rememberFocusMemory
 import com.edde746.tortuga.app.AppSession
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.navigation.Route
@@ -96,12 +100,7 @@ import com.edde746.tortuga.ui.components.groupShape
 import com.edde746.tortuga.ui.components.menuGestures
 import com.edde746.tortuga.ui.components.sheetSides
 import com.edde746.tortuga.ui.detail.ChipMaxWidth
-import com.edde746.tortuga.ui.focus.FocusMemory
-import com.edde746.tortuga.ui.focus.RestoreFocus
 import com.edde746.tortuga.ui.focus.StayInViewSpec
-import com.edde746.tortuga.ui.focus.focusReach
-import com.edde746.tortuga.ui.focus.rememberFocus
-import com.edde746.tortuga.ui.focus.rememberFocusMemory
 import com.edde746.tortuga.ui.focus.tvRow
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.players.menuSection
@@ -220,7 +219,7 @@ fun StreamsScreen(
                             state = rememberLazyListState(),
                             modifier = Modifier.contentColumn().fillMaxSize(),
                             // At the top only the room for a retry button's focus: the header's own margin is the gap.
-                            contentPadding = PaddingValues(start = dimens.screenPadding, end = dimens.screenPadding, top = dimens.focusReach, bottom = dimens.gutter),
+                            contentPadding = PaddingValues(start = dimens.screenPadding, end = dimens.screenPadding, top = dimens.focus.reach, bottom = dimens.gutter),
                         ) { streamGroups(state, focus, intents) }
                     }
                 }
@@ -311,7 +310,7 @@ internal fun ColumnScope.StreamsSheetContent(state: StreamsUiState, intents: Str
                     modifier = Modifier.weight(1f, fill = false),
                     state = rememberLazyListState(),
                     // Room at the list's ends for the focus of the retry buttons beside the addons' names.
-                    contentPadding = PaddingValues(vertical = LocalTortugaDimens.current.focusReach),
+                    contentPadding = PaddingValues(vertical = LocalTortugaDimens.current.focus.reach),
                 ) { streamGroups(state, focus, intents) }
             }
         }
@@ -542,7 +541,7 @@ private val StreamsUiState.noticeIcon: ImageVector
  * Focus to the stream picked last time, else the first, else the filters' Show when they hide every stream, once there
  * is one ([firstFocus]); since Refresh and the row over the list hold focus too, only until one of the list's elements
  * has had focus: streams that go and come back after that (Refresh, another addon's chip) leave focus where it is, and
- * focus whose element went (a Retry) goes back through the screen's memory ([com.edde746.tortuga.ui.focus.ScreenFocus]).
+ * focus whose element went (a Retry) goes back through the screen's memory ([com.edde746.focus.ScreenFocus]).
  *
  * The addons answer in any order (one whose answer is cached first), so the first stream can change after focus came
  * to it: focus the list placed there itself follows to the new first stream ([RestoreFocus]); left where it was, it

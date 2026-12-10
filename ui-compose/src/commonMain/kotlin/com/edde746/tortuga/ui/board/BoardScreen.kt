@@ -72,6 +72,12 @@ import coil3.request.ImageRequest
 import coil3.request.transformations
 import coil3.size.pxOrElse
 import coil3.transform.Transformation
+import com.edde746.focus.FocusMemory
+import com.edde746.focus.RestoreFocus
+import com.edde746.focus.focusRing
+import com.edde746.focus.overlayOpener
+import com.edde746.focus.rememberFocus
+import com.edde746.focus.rememberFocusMemory
 import com.edde746.tortuga.app.AppSession
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.model.PosterShape
@@ -100,14 +106,8 @@ import com.edde746.tortuga.ui.components.ShelfRow
 import com.edde746.tortuga.ui.components.aspectRatio
 import com.edde746.tortuga.ui.components.fadeStops
 import com.edde746.tortuga.ui.components.menuGestures
-import com.edde746.tortuga.ui.components.overlayOpener
 import com.edde746.tortuga.ui.components.playKey
 import com.edde746.tortuga.ui.components.shelfSpacing
-import com.edde746.tortuga.ui.focus.FocusMemory
-import com.edde746.tortuga.ui.focus.RestoreFocus
-import com.edde746.tortuga.ui.focus.focusRing
-import com.edde746.tortuga.ui.focus.rememberFocus
-import com.edde746.tortuga.ui.focus.rememberFocusMemory
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.image.toCoilBitmap
 import com.edde746.tortuga.ui.image.toComposeBitmap
@@ -210,7 +210,7 @@ fun BoardScreen(
         when (body) {
             is BoardBody.Offline -> LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(top = (if (dimens.focusGrows) 24.dp else 12.dp) + statusBarOverlap, bottom = dimens.sectionSpacing),
+                contentPadding = PaddingValues(top = (if (dimens.focus.grows) 24.dp else 12.dp) + statusBarOverlap, bottom = dimens.sectionSpacing),
                 verticalArrangement = Arrangement.spacedBy(dimens.shelfSpacing),
             ) {
                 if (state.continueWatching.isNotEmpty()) {
@@ -254,7 +254,7 @@ fun BoardScreen(
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize().then(navigation.modifier),
-                    contentPadding = PaddingValues(top = (if (dimens.focusGrows) 24.dp else 12.dp) + statusBarOverlap, bottom = dimens.sectionSpacing),
+                    contentPadding = PaddingValues(top = (if (dimens.focus.grows) 24.dp else 12.dp) + statusBarOverlap, bottom = dimens.sectionSpacing),
                     verticalArrangement = Arrangement.spacedBy(dimens.shelfSpacing),
                 ) {
                     if (state.continueWatching.isNotEmpty()) {

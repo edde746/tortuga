@@ -39,6 +39,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.edde746.focus.FocusMemory
+import com.edde746.focus.RestoreFocus
+import com.edde746.focus.rememberFocus
+import com.edde746.focus.rememberFocusMemory
 import com.edde746.tortuga.downloads.DownloadStatus
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.downloads.DownloadAction
@@ -79,11 +83,6 @@ import com.edde746.tortuga.ui.components.contentColumn
 import com.edde746.tortuga.ui.components.groupShape
 import com.edde746.tortuga.ui.components.icon
 import com.edde746.tortuga.ui.components.menuGestures
-import com.edde746.tortuga.ui.focus.FocusMemory
-import com.edde746.tortuga.ui.focus.RestoreFocus
-import com.edde746.tortuga.ui.focus.focusReach
-import com.edde746.tortuga.ui.focus.rememberFocus
-import com.edde746.tortuga.ui.focus.rememberFocusMemory
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.image.RemoteImage
 import com.edde746.tortuga.ui.navigation.statusBarOverlap
@@ -200,7 +199,7 @@ private fun DownloadsList(state: DownloadsUiState, focus: FocusMemory, intents: 
         modifier = Modifier.contentColumn().fillMaxSize().layoutProbe("downloads.list", reportsFocus = false),
         state = rememberLazyListState(),
         // Room at the top for a focused button's growth (TV).
-        contentPadding = PaddingValues(start = dimens.screenPadding, end = dimens.screenPadding, top = dimens.focusReach, bottom = dimens.sectionSpacing),
+        contentPadding = PaddingValues(start = dimens.screenPadding, end = dimens.screenPadding, top = dimens.focus.reach, bottom = dimens.sectionSpacing),
     ) {
         state.offlineNote?.let { note -> item(key = "offline") { OfflineNote(note) } }
         // Down from the toolbar: the Keep synced row while it shows, else a film's row first in the list.

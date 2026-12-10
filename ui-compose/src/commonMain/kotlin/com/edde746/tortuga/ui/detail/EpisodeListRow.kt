@@ -38,14 +38,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.edde746.focus.isFocusVisible
+import com.edde746.focus.overlayOpener
 import com.edde746.tortuga.ui.adaptive.LocalWindowLayout
 import com.edde746.tortuga.ui.adaptive.WidthClass
 import com.edde746.tortuga.ui.adaptive.largeFontScale
 import com.edde746.tortuga.ui.components.ArtworkProgress
 import com.edde746.tortuga.ui.components.ArtworkRow
 import com.edde746.tortuga.ui.components.contentOn
-import com.edde746.tortuga.ui.components.overlayOpener
-import com.edde746.tortuga.ui.focus.isFocusVisible
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.image.RemoteImage
 import com.edde746.tortuga.ui.theme.TortugaColors
