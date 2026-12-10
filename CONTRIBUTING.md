@@ -25,12 +25,12 @@ and Linux, SwiftUI apps for iOS, iPadOS, macOS and tvOS, libmpv from
 
 ### libmpv
 
-libmpv arrives with the build; there is no manual step. `mpv-build.lock.json` records, per platform, the mpv-build
-commit it is pinned to:
+libmpv arrives with the build; there is no manual step. On Android the engine's version pins it; for the other
+platforms `mpv-build.lock.json` records the mpv-build commit each is pinned to:
 
 - Android: Gradle fetches mpv-build's `mpv-android` AAR (libmpv, FFmpeg and the JNI glue) from Maven Central as
   `dev.edde746:mpv-android`, at the engine's version in `gradle/libs.versions.toml` (`mpv-engine`), with
-  `mpv-engine-android`.
+  `mpv-engine-android`; the lock has no Android entry.
 - Windows and Linux: mpv-build's `dev.edde746.mpv-artifacts` Gradle plugin downloads the pinned libmpv tarballs from
   `mpv-build.lock.json` and checks their sha256.
 - Apple: Swift Package Manager fetches MPVKit (libmpv, FFmpeg and libass as XCFrameworks, and the `MpvEngine` Swift

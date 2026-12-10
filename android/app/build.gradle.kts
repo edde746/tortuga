@@ -284,7 +284,7 @@ abstract class CheckLicenseTexts : DefaultTask() {
             zip.entries().asSequence().filter { !it.isDirectory && it.name.startsWith("assets/licenses/") }
                 .map { it.name.removePrefix("assets/licenses/") to it.crc }.toList()
         }
-        if (carried.isEmpty()) throw GradleException("${library.name} has no licence texts in assets/licenses/ (mpv-build.lock.json's pin)")
+        if (carried.isEmpty()) throw GradleException("${library.name} has no licence texts in assets/licenses/ (dev.edde746:mpv-android)")
         val texts = carried + groups.files.flatMap { group ->
             group.walk().filter { it.isFile }.map { it.relativeTo(group).invariantSeparatorsPath to CRC32().apply { update(it.readBytes()) }.value }.toList()
         }

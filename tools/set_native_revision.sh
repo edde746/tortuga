@@ -3,21 +3,17 @@
 #
 # mpv-build publishes content-addressed binaries on every push to main, so a commit names the exact bytes for
 # every platform. Each platform records its own commit, and these sites carry the pins:
-#   mpv-build.lock.json                 every platform's commit; the Linux and Windows tarballs (read by mpv-build's
-#                                       dev.edde746.mpv-artifacts plugin) and Android's AAR: the one mpv-build's
-#                                       mpv-engine-android library brings as dev.edde746:mpv-android (the engine's
-#                                       version in gradle/libs.versions.toml decides which), recorded here beside the
-#                                       other platforms' pins
+#   mpv-build.lock.json                 the Linux, Windows and Apple commits; the Linux and Windows tarballs (read by
+#                                       mpv-build's dev.edde746.mpv-artifacts plugin)
 #   apple/project.yml                   the MPVKit Swift package revision (the line tagged "# mpv-build pin"), which
 #                                       must equal the lock's apple commit (the dev.edde746.mpv-artifacts plugin fails
 #                                       the build when they differ)
+# Android has no pin here: mpv-build's mpv-engine-android library brings its runtime as dev.edde746:mpv-android from
+# Maven Central, at the engine's version in gradle/libs.versions.toml.
 #
-# Android and Windows are on e5dac97, Apple on dfe5b5d (the MpvEngine Swift product over e5dac97's binaries, the same
-# key), Linux on 2fb622f: its libmpv links libstdc++, which libplacebo's std::from_chars calls on the user shader
-# path need (mpv-build #34; before it, SteamOS 3.8 failed the first shader with an undefined symbol). From
-# mpv-build's pull request #14 (069cc95f5, patch 0142) on, subtitles show a refresh early on MediaTek Android TV
-# boxes, as on Amlogic ones, unless the embedder sets vo-mediacodec-osd-vsync-delay=1 there (mpv-build's README); the
-# Android engine does.
+# Windows is on e5dac97, Apple on dfe5b5d (the MpvEngine Swift product over e5dac97's binaries, the same key), Linux
+# on 2fb622f: its libmpv links libstdc++, which libplacebo's std::from_chars calls on the user shader path need
+# (mpv-build #34; before it, SteamOS 3.8 failed the first shader with an undefined symbol).
 #
 # mpv-build.lock.json schema (JSON has no comments):
 #   {
@@ -28,26 +24,16 @@
 #         "commit": "<40-char sha>",  the revision apple/project.yml pins
 #         "key": "<12-hex>"           its libmpv's content-address key
 #       },
-#       "android": {                  the mpv-android library (artifacts.json's mpv-android entry)
-#         "commit": "<40-char sha>",  the mpv-build commit this platform is pinned to
-#         "assetBase": "https://...", the group's release download base
-#         "aar": {
-#           "key": "<12-hex>",        its content-address key
-#           "asset": "<file name>",   downloaded as <assetBase>/<asset>
-#           "checksum": "<sha256>",
-#           "assetBase": "https://..."  only when artifacts.json records one: the release of the publish run that
-#                                       built it, which <assetBase>/<asset> uses instead of the group's
-#         }
-#       },
 #       "<group>": {                  linux | windows
-#         "commit": "<40-char sha>",  as android's
+#         "commit": "<40-char sha>",  the mpv-build commit this platform is pinned to
 #         "key": "<12-hex>",          the group's content-address key
 #         "assetBase": "https://...", the group's release download base
 #         "assets": {
 #           "<variant>": {            CPU arch
 #             "asset": "<file name>", downloaded as <assetBase>/<asset>
 #             "checksum": "<sha256>",
-#             "assetBase": "https://..."  as the aar's: the asset's own release, when it has one
+#             "assetBase": "https://..."  only when artifacts.json records one: the release of the publish run that
+#                                       built it, which <assetBase>/<asset> uses instead of the group's
 #           }
 #         }
 #       }
@@ -59,18 +45,18 @@
 # Serialization is deterministic (two-space indent, sorted keys, trailing newline). A group the commit has not
 # published is omitted and reported; consumers then fail instead of falling back to an unpinned source.
 #
-# Usage: tools/set_native_revision.sh [--only <android|linux|windows|apple>] <40-char sha | latest>
+# Usage: tools/set_native_revision.sh [--only <linux|windows|apple>] <40-char sha | latest>
 #   latest = the current head of mpv-build's main branch. Without --only every platform moves to the commit; with it
 #   only that platform's entry (and for apple apple/project.yml) does.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo="edde746/mpv-build"
-usage="usage: $0 [--only <android|linux|windows|apple>] <40-char sha | latest>"
+usage="usage: $0 [--only <linux|windows|apple>] <40-char sha | latest>"
 only=""
 if [[ "${1:-}" == --only ]]; then
   only="${2:?$usage}"
   shift 2
-  [[ "$only" =~ ^(android|linux|windows|apple)$ ]] || { echo "unknown platform: $only" >&2; exit 1; }
+  [[ "$only" =~ ^(linux|windows|apple)$ ]] || { echo "unknown platform: $only" >&2; exit 1; }
 fi
 rev="${1:?$usage}"
 if [[ "$rev" == latest ]]; then
@@ -97,13 +83,11 @@ def located(recorded, entry):
         entry["assetBase"] = recorded["assetBase"]
     return entry
 
-for group in [only] if only else ("android", "apple", "linux", "windows"):
+for group in [only] if only else ("apple", "linux", "windows"):
     platform = manifest.get("platforms", {}).get(group)
     libs = (platform or {}).get("libraries", {})
     out["artifacts"].pop(group, None)
-    if group == "android":
-        lib = libs.get("mpv-android")
-    elif group == "apple":
+    if group == "apple":
         lib = libs.get("libmpv")
     else:
         lib = libs.get(f"libmpv-{group}")
@@ -113,13 +97,7 @@ for group in [only] if only else ("android", "apple", "linux", "windows"):
             sys.exit(f"{group} is not published at {rev}")
         print(f"note: {group} is not published at this commit; omitted")
         continue
-    if group == "android":
-        out["artifacts"][group] = {
-            "commit": rev,
-            "assetBase": platform["assetBase"],
-            "aar": located(lib, {"key": lib["key"], "asset": lib["asset"], "checksum": lib["checksum"]}),
-        }
-    elif group == "apple":
+    if group == "apple":
         out["artifacts"][group] = {"commit": rev, "key": lib["key"]}
     else:
         out["artifacts"][group] = {
@@ -131,7 +109,7 @@ for group in [only] if only else ("android", "apple", "linux", "windows"):
 with open("mpv-build.lock.json", "w") as f:
     json.dump(out, f, indent=2, sort_keys=True)
     f.write("\n")
-pins = {g: (a["commit"][:12], (a.get("aar") or a)["key"]) for g, a in out["artifacts"].items()}
+pins = {g: (a["commit"][:12], a["key"]) for g, a in out["artifacts"].items()}
 print("mpv-build.lock.json (commit, key) ->", pins)
 EOF
 
