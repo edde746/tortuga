@@ -3,7 +3,9 @@
 
 Run after `flatpak install --user tortuga-linux-<arch>.flatpak`, under a session bus (`dbus-run-session -- ...`).
 Inside the sandbox, with nothing on LD_LIBRARY_PATH: every ELF object of the app image and /app/lib resolves all its
-dependencies, the bundled runtime is JetBrains Runtime, libmpv is in the app's resources and every licence text the
+dependencies (among them the runtime's libawt_wlawt.so, JetBrains Runtime's Wayland toolkit, against the freedesktop
+runtime's libwayland-client, libwayland-cursor and libxkbcommon), the bundled runtime is JetBrains Runtime, libmpv is in
+the app's resources and every licence text the
 Linux app ships is in the app image's resources, where About reads it, and in /app/share/licenses/com.edde746.tortuga:
 licenses/apps.json's linux groups of the repository's licenses/ in the resources' licenses/ and at that folder's top,
 and the licenses/ folder of the libmpv artifact the app image was built with (desktop/mpv/build/mpv/<arch>/licenses)
@@ -11,8 +13,9 @@ in the resources' mpv/licenses/ and that folder's mpv-build/. Then what the
 app relies on in the sandbox, whose home folder is in memory: with a Videos folder on the host (a temporary one, named
 in a user-dirs.dirs of its own), the sandbox's Videos folder is the host's and a file written in its Tortuga folder
 (the default downloads folder, DesktopDownloads.linuxFolder) is on the host; and the session bus lets the app own its
-MPRIS name (the media controls' appId in Main.kt) while it refuses one outside the app id's. This does not replace
-running the app in a Wayland session.
+MPRIS name (the media controls' appId in Main.kt) while it refuses one outside the app id's. The sandbox's Wayland
+socket (--socket=wayland, which sets WAYLAND_DISPLAY) is what makes the app pick that toolkit at start; under X11 alone
+(--socket=fallback-x11) it runs on XToolkit without video. This does not replace running the app in a Wayland session.
 """
 
 import argparse
