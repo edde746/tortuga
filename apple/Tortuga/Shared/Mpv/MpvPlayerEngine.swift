@@ -60,6 +60,12 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
     private var startupFailure: String?
     /// Loads and START_FILE events so far: a stats reading that spans one is of the replaced file.
     private var fileStarts: UInt64 = 0
+    /// Which load each playlist entry belongs to (`MpvLoadEntries`): every `loadfile`'s entry as mpv answers it
+    /// (`open`), so a replaced file's late events never start, open or end the next load's file.
+    private let entries = MpvLoadEntries()
+    /// The load of the last START_FILE's entry: `file-loaded` and `playback-restart` name no entry, and belong to the
+    /// file that started last.
+    private var startedLoad: KotlinLong?
     /// The playback info shows (`setStatsWanted`).
     private var statsWanted = false
     /// Bumped by each change of `statsWanted`: a reading, a reply or a timer of an earlier run finds itself stale.
@@ -197,7 +203,7 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
     func seek(seconds: Double, exact: Bool) {
         queue.async { [self] in
             seekTarget = seconds
-            command(["seek", String(seconds), exact ? "absolute+exact" : "absolute+keyframes"])
+            mpv.command(["seek", String(seconds), exact ? "absolute+exact" : "absolute+keyframes"])
         }
     }
 
@@ -216,7 +222,7 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
             let position = seekTarget ?? lifecycle.state.positionSeconds
             if seekTarget == nil { lifecycle.seekInPlace() }
             seekTarget = position
-            command(["seek", String(position), "absolute+exact"])
+            mpv.command(["seek", String(position), "absolute+exact"])
         }
     }
 
@@ -237,8 +243,8 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
     /// subtitles and while the app is inactive.
     func setShaders(paths: [String]) {
         queue.async { [self] in
-            command(["change-list", "glsl-shaders", "clr", ""])
-            for path in paths { command(["change-list", "glsl-shaders", "append", path]) }
+            mpv.command(["change-list", "glsl-shaders", "clr", ""])
+            for path in paths { mpv.command(["change-list", "glsl-shaders", "append", path]) }
         }
     }
 
@@ -346,7 +352,7 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
     /// Has mpv open its audio output again (`ao-reload`): a media-services reset takes the old one down with every
     /// audio object of the app (`PlaybackAudioSession`).
     func reloadAudioOutput() {
-        queue.async { [self] in command(["ao-reload"]) }
+        queue.async { [self] in mpv.command(["ao-reload"]) }
     }
     #endif
 
@@ -405,11 +411,11 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
         var args = ["sub-add", url, "auto"]
         if title != nil || lang != nil { args.append(title ?? "") }
         if let lang { args.append(lang) }
-        queue.async { [self, args] in command(args) }
+        queue.async { [self, args] in mpv.command(args) }
     }
 
     func stop() {
-        queue.async { [self] in command(["stop"]) }
+        queue.async { [self] in mpv.command(["stop"]) }
     }
 
     // What the shared engine offers beyond the common contract (`features`): the Mac lists its audio outputs. HDR
@@ -640,23 +646,24 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
     /// `queue` after the `sid` write).
     private func redrawPausedFrame() {
         guard !released, lifecycle.state.loaded, lifecycle.state.paused else { return }
-        command(["seek", "0", "relative+exact"])
+        mpv.command(["seek", "0", "relative+exact"])
     }
     #endif
 
     // MARK: Requests
 
-    /// `load`: the load (`MpvLifecycle.load`) this is the `loadfile` of; mpv refusing it is that load's error
-    /// (`loadValueFailed`).
-    private func command(_ args: [String], load: Int64? = nil) {
-        mpv.command(args, completion: completion(load: load))
-    }
-
-    /// The load's file, once mpv took every value of it (`lastValueTaken`). `pause` survives loadfile: the new file
-    /// starts paused and openGate starts it. Written after loadfile so nothing changes for the outgoing file before it
-    /// is replaced.
+    /// The load's file, once mpv took every value of it (`lastValueTaken`): its playlist entry, as mpv answers it before
+    /// the file starts, is the load's (`entries`); mpv refusing it is the load's error (`loadValueFailed`). `pause`
+    /// survives loadfile: the new file starts paused and openGate starts it. Written after loadfile so nothing changes
+    /// for the outgoing file before it is replaced.
     private func open(load: Int64, url: String) {
-        command(["loadfile", url, "replace"], load: load)
+        mpv.loadfile([url, "replace"]) { [weak self] result in
+            guard let self, !released else { return }
+            switch result {
+            case let .success(entry): entries.issued(loadId: load, entry: entry)
+            case let .failure(error): loadValueFailed(error, load: load)
+            }
+        }
         setProperty("pause", "yes")
     }
 
@@ -703,14 +710,16 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
         switch event {
         case let .propertyChanged(name, value):
             propertyChanged(name, value)
-        case .startFile:
+        case let .startFile(entry):
             fileStarts += 1
-            lifecycle.startFile()
+            startedLoad = entries.loadOf(entry: KotlinLong(value: entry))
+            _ = lifecycle.startFileOf(load: startedLoad)
         case .fileLoaded:
-            _ = lifecycle.fileLoaded()
+            _ = lifecycle.fileLoadedOf(load: startedLoad)
         case .playbackRestart:
-            seekTarget = nil
-            _ = lifecycle.playbackRestart()
+            // A seek's target is the current load's file's: a replaced file's restart leaves it.
+            if startedLoad?.int64Value == lifecycle.state.loadId { seekTarget = nil }
+            _ = lifecycle.playbackRestartOf(load: startedLoad)
         case let .endFile(endFile):
             self.endFile(endFile)
         case let .logMessage(message):
@@ -800,7 +809,12 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
 
     private func endFile(_ endFile: MpvEndFile) {
         log.notice("file ended (reason \(endFile.reason.rawValue)); the VO dropped \(self.droppedFrames) frames")
-        lifecycle.endFile(reason: endFile.reason.rawValue, error: endFile.error, message: endFile.errorMessage)
+        lifecycle.endFileOf(
+            load: entries.loadOf(entry: KotlinLong(value: endFile.playlistEntryId)),
+            reason: endFile.reason.rawValue,
+            error: endFile.error,
+            message: endFile.errorMessage
+        )
     }
 
     /// mpv's own lines go to the unified log (kept on disk, public), redacted as the core hands them over (`mpv`'s
