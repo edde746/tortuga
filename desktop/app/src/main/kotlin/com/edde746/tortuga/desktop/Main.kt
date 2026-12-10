@@ -17,6 +17,16 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.window.WindowExceptionHandler
+import com.edde746.desktop.DesktopLog
+import com.edde746.desktop.DesktopNetwork
+import com.edde746.desktop.DisplayAwake
+import com.edde746.desktop.SingleInstance
+import com.edde746.desktop.linux.LinuxDisplayAwake
+import com.edde746.desktop.linux.LinuxMediaControls
+import com.edde746.desktop.linux.inFlatpak
+import com.edde746.desktop.windows.WindowsDisplayAwake
+import com.edde746.desktop.windows.WindowsDisplayChanges
+import com.edde746.desktop.windows.WindowsMediaControls
 import com.edde746.tortuga.app.AppBootstrap
 import com.edde746.tortuga.app.AppSession
 import com.edde746.tortuga.app.BundledText
@@ -27,18 +37,13 @@ import com.edde746.tortuga.app.StartupFailedException
 import com.edde746.tortuga.crash.crashReports
 import com.edde746.tortuga.data.DatabaseFactory
 import com.edde746.tortuga.desktop.discord.DesktopDiscordPresence
-import com.edde746.tortuga.desktop.linux.LinuxDisplayAwake
-import com.edde746.tortuga.desktop.linux.LinuxMediaControls
 import com.edde746.tortuga.desktop.linux.LinuxPlaybackOutput
 import com.edde746.tortuga.desktop.linux.PipeWirePassthrough
-import com.edde746.tortuga.desktop.linux.inFlatpak
 import com.edde746.tortuga.desktop.players.DesktopPlayerApps
 import com.edde746.tortuga.desktop.windows.WindowsAccessibility
-import com.edde746.tortuga.desktop.windows.WindowsDisplayAwake
-import com.edde746.tortuga.desktop.windows.WindowsDisplayChanges
 import com.edde746.tortuga.desktop.windows.WindowsDisplayMatching
-import com.edde746.tortuga.desktop.windows.WindowsMediaControls
 import com.edde746.tortuga.input.InputProfile
+import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.mpv.DesktopWindow
 import com.edde746.tortuga.mpv.MpvEngineOptions
@@ -127,6 +132,16 @@ fun main(args: Array<String>) {
  * test report). Returns once the window and the core are on their way; the UI thread fills the window.
  */
 internal fun runApp(cli: Cli, test: TestLaunch?) {
+    // The platform library's log lines go to the app's log, through its redaction.
+    DesktopLog.sink = DesktopLog.Sink { level, tag, message, error ->
+        val appLevel = when (level) {
+            DesktopLog.Level.DEBUG -> Log.Level.DEBUG
+            DesktopLog.Level.INFO -> Log.Level.INFO
+            DesktopLog.Level.WARN -> Log.Level.WARN
+            DesktopLog.Level.ERROR -> Log.Level.ERROR
+        }
+        Log.log(appLevel, tag, error) { message }
+    }
     val session = test?.session
     // One app per data directory (SingleInstance): a later start, such as the one the OS makes for a stremio: link
     // while Tortuga runs, hands its link to the running app and exits, before it touches the database or starts the
@@ -134,7 +149,7 @@ internal fun runApp(cli: Cli, test: TestLaunch?) {
     // by side.
     val instance = (test?.dataDir?.toAbsolutePath() ?: DatabaseFactory.defaultDirectory().takeUnless { session != null })?.let { directory ->
         try {
-            SingleInstance.claim(directory, cli.link) ?: exitProcess(0)
+            SingleInstance.claim(directory, cli.link, appName = "Tortuga", linkScheme = "stremio:") ?: exitProcess(0)
         } catch (e: IOException) {
             System.err.println("tortuga: ${e.message}")
             exitProcess(1)
@@ -340,12 +355,19 @@ private class DesktopApp(private val start: CoreStart, private val boot: AppBoot
     private var textScale by mutableStateOf(1f)
 
     private val mediaControls: DesktopMediaControls? = when {
-        isWindows -> WindowsMediaControls(boot.graph.http, { window.windowHandle }) { command ->
-            test?.event("mediaCommand", mapOf("command" to command.toString()))
-        }
-        isLinux -> LinuxMediaControls(boot.graph.http, raise = { window.toFront(); window.requestFocus() }) { command ->
-            test?.event("mediaCommand", mapOf("command" to command.toString()))
-        }
+        isWindows -> DesktopMediaControls({ onCommand ->
+            WindowsMediaControls(DesktopMediaControls.artwork(boot.graph.http), { window.windowHandle }, onCommand)
+        }) { command -> test?.event("mediaCommand", mapOf("command" to command.toString())) }
+        // The bus name under the app id, which the Flatpak's sandbox lets the app own; its desktop entry has that name.
+        isLinux -> DesktopMediaControls({ onCommand ->
+            LinuxMediaControls(
+                appId = "com.edde746.tortuga",
+                identity = "Tortuga",
+                loader = DesktopMediaControls.artwork(boot.graph.http),
+                raise = { SwingUtilities.invokeLater { window.toFront(); window.requestFocus() } },
+                onCommand = onCommand,
+            )
+        }) { command -> test?.event("mediaCommand", mapOf("command" to command.toString())) }
         else -> null
     }
     private val displayMatching = if (isWindows) WindowsDisplayMatching({ window.windowHandle }) { name, detail -> test?.event(name, detail) } else null
@@ -361,9 +383,9 @@ private class DesktopApp(private val start: CoreStart, private val boot: AppBoot
     } else {
         null
     }
-    private val displayAwake: DesktopDisplayAwake? = when {
+    private val displayAwake: DisplayAwake? = when {
         isWindows -> WindowsDisplayAwake()
-        isLinux -> LinuxDisplayAwake()
+        isLinux -> LinuxDisplayAwake(application = "Tortuga", reason = "Playing a video")
         else -> null
     }
 
@@ -372,7 +394,7 @@ private class DesktopApp(private val start: CoreStart, private val boot: AppBoot
      * ([TestSession.discordApplicationId]); none without one: Settings offers no Discord switch and nothing connects.
      */
     private val discord = test?.session.let { if (it != null) it.discordApplicationId else BuildDiscordConfig.config.applicationId }
-        ?.let { DesktopDiscordPresence.system(isWindows, it) }
+        ?.let { DesktopDiscordPresence(isWindows, it) }
 
     /**
      * The device settings this desktop offers: hardware decoding everywhere; HDR and frame-rate matching where the

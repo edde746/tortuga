@@ -1,8 +1,8 @@
 package com.edde746.tortuga.desktop
 
+import com.edde746.desktop.linux.inFlatpak
+import com.edde746.desktop.windows.WindowsKnownFolders
 import com.edde746.tortuga.data.DatabaseFactory
-import com.edde746.tortuga.desktop.linux.inFlatpak
-import com.edde746.tortuga.desktop.windows.WindowsKnownFolders
 import com.edde746.tortuga.downloads.DownloadLocation
 import com.edde746.tortuga.downloads.DownloadPlatform
 import com.edde746.tortuga.downloads.DownloadTransport

@@ -87,10 +87,11 @@ function New-AppxManifest {
     #
     # The stremio protocol opens Stremio links (an addon's install link, stremio:///detail/...) in Tortuga: Windows
     # starts Tortuga.exe with the link as its one argument (uap3's Parameters, "%1"; Cli.kt), and a start while Tortuga
-    # runs hands it over and exits (SingleInstance.kt). Cli.kt takes nothing after a link, so a link holding a quote,
-    # which splits there into more arguments, can't add options. With the official Stremio app installed too, the
-    # user's choice decides: Windows asks which app opens them, then Settings > Apps > Default apps keeps it. There is no
-    # tortuga protocol: a watch-together invite link is pasted into the app on Windows.
+    # runs hands it over and exits (Main.kt, through desktop-platform's SingleInstance). Cli.kt takes nothing after a
+    # link, so a link holding a quote, which splits there into more arguments, can't add options. With the official
+    # Stremio app installed too, the user's choice decides: Windows asks which app opens them, then Settings > Apps >
+    # Default apps keeps it. There is no tortuga protocol: a watch-together invite link is pasted into the app on
+    # Windows.
     $ResourceLines = ($Languages | ForEach-Object { "    <Resource Language=""$_"" />" }) -join "`n"
     return @"
 <?xml version="1.0" encoding="utf-8"?>

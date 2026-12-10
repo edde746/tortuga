@@ -24,8 +24,11 @@ mpv-artifacts = "0.1.0"
 # Slices add their own versions under their marker (keeps parallel merges apart).
 # -- addons --
 slf4j = "2.0.19"
-# app-desktop on Linux: MPRIS over the D-Bus session bus.
+# app-desktop on Linux: desktop-platform's D-Bus services (MPRIS, the screen saver, the file chooser portal), at the
+# version the library compiles against.
 dbus-java = "5.2.2"
+# app-desktop: the kit's Windows and Linux system services.
+desktop-platform = "0.1.0"
 
 # -- data --
 # Publishes tvOS artifacts (native-driver, coroutines-extensions).
@@ -110,6 +113,7 @@ cryptography-provider-jdk = { module = "dev.whyoleg.cryptography:cryptography-pr
 slf4j-nop = { module = "org.slf4j:slf4j-nop", version.ref = "slf4j" }
 dbus-java-core = { module = "com.github.hypfvieh:dbus-java-core", version.ref = "dbus-java" }
 dbus-java-transport-unixsocket = { module = "com.github.hypfvieh:dbus-java-transport-native-unixsocket", version.ref = "dbus-java" }
+desktop-platform = { module = "dev.edde746:desktop-platform", version.ref = "desktop-platform" }
 
 # -- data --
 sqldelight-coroutines-extensions = { module = "app.cash.sqldelight:coroutines-extensions", version.ref = "sqldelight" }

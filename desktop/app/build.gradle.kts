@@ -62,16 +62,17 @@ dependencies {
     implementation(libs.ktor.client.core)
     // Crash reports (Main.kt starts Sentry's Java SDK through ui-compose's SentryReports).
     implementation(libs.sentry.java)
-    // MPRIS (linux/LinuxMediaControls.kt): compiled everywhere, shipped only in Linux builds.
-    compileOnly(libs.dbus.java.core)
+    // The Windows and Linux system services (media controls, secret stores, display awake, single instance, Discord's
+    // IPC, file dialogs, network changes): the kit's desktop-platform library.
+    implementation(libs.desktop.platform)
+    // Its D-Bus services (MPRIS, the screen saver inhibition, the Flatpak's file dialogs), which it compiles against
+    // only: shipped in Linux builds alone.
     if (isLinux) {
-        implementation(libs.dbus.java.core)
+        runtimeOnly(libs.dbus.java.core)
         runtimeOnly(libs.dbus.java.transport.unixsocket)
     }
     add(mpvNatives.name, project(":mpv-jvm"))
     testImplementation(kotlin("test"))
-    // The portal's answers in FileChooserPortalTest are dbus-java types, on every build host.
-    testImplementation(libs.dbus.java.core)
 }
 
 // sqlite-jdbc carries its native library for every OS and architecture it supports (13 of its 14 MB). Each app image is

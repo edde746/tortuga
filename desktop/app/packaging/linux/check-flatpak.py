@@ -11,8 +11,8 @@ in the resources' mpv/licenses/ and that folder's mpv-build/. Then what the
 app relies on in the sandbox, whose home folder is in memory: with a Videos folder on the host (a temporary one, named
 in a user-dirs.dirs of its own), the sandbox's Videos folder is the host's and a file written in its Tortuga folder
 (the default downloads folder, DesktopDownloads.linuxFolder) is on the host; and the session bus lets the app own its
-MPRIS name (LinuxMediaControls.BUS_NAME) while it refuses one outside the app id's. This does not replace running the
-app in a Wayland session.
+MPRIS name (the media controls' appId in Main.kt) while it refuses one outside the app id's. This does not replace
+running the app in a Wayland session.
 """
 
 import argparse

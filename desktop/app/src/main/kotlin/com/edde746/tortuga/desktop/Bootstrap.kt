@@ -1,13 +1,13 @@
 package com.edde746.tortuga.desktop
 
+import com.edde746.desktop.linux.systemLanguages
+import com.edde746.desktop.windows.WindowsLocale
 import com.edde746.tortuga.app.AppBootstrap
 import com.edde746.tortuga.app.BuildFlavor
 import com.edde746.tortuga.app.Startup
 import com.edde746.tortuga.app.SystemInputs
 import com.edde746.tortuga.data.DatabaseFactory
-import com.edde746.tortuga.desktop.linux.systemLanguages
 import com.edde746.tortuga.desktop.secrets.desktopSecretStore
-import com.edde746.tortuga.desktop.windows.WindowsLocale
 import com.edde746.tortuga.downloads.installDownloads
 import com.edde746.tortuga.secrets.SecretStore
 import com.edde746.tortuga.sync.api.DeviceDescriptor
