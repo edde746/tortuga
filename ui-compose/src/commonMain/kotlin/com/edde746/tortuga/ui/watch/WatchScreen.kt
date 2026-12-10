@@ -356,7 +356,7 @@ private fun JoinField(state: WatchLobbyUiState, intents: WatchIntents) {
                             else -> false
                         }
                     }
-                    .remoteLeavesField(field)
+                    .remoteLeavesField(field, keyboard)
                     .inViewAboveKeyboard()
                     .layoutProbe("watch.join.field"),
             )
@@ -451,7 +451,7 @@ private fun WatchRelayOverlay(row: WatchRelayRow, onSave: (String) -> Boolean, o
                         else -> false
                     }
                 }
-                .remoteLeavesField(text)
+                .remoteLeavesField(text, keyboard)
                 .inViewAboveKeyboard()
                 .layoutProbe("watch.relay.field"),
         )

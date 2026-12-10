@@ -251,7 +251,7 @@ private fun Server(server: SignInServerUiState, intents: SignInIntents, editFocu
                         else -> false
                     }
                 }
-                .remoteLeavesField(text)
+                .remoteLeavesField(text, keyboard)
                 .inViewAboveKeyboard()
                 .layoutProbe("signIn.server.field"),
         )

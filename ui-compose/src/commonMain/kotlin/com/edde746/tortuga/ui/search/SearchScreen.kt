@@ -302,7 +302,7 @@ private fun SearchField(
                             else -> false
                         }
                     }
-                    .remoteLeavesField(field),
+                    .remoteLeavesField(field, keyboard),
                 placeholder = { Text(T.browse.search.placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 leadingIcon = { Icon(TortugaIcons.Search, contentDescription = null) },
                 trailingIcon = if (field.text.isEmpty() && !loading) {

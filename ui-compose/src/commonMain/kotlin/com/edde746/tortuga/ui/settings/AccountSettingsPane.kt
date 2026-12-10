@@ -441,7 +441,7 @@ internal fun LinkCodeField(codeHint: String, entry: LinkApprovalStep.EnterCode, 
                 if (enter && event.type == KeyEventType.KeyDown) submit()
                 enter
             }
-            .remoteLeavesField(code)
+            .remoteLeavesField(code, keyboard)
             .inViewAboveKeyboard()
             .layoutProbe("settings.account.link.code"),
     )

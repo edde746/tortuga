@@ -1,12 +1,15 @@
 package com.edde746.tortuga.ui.focus
 
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -15,11 +18,13 @@ import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.text.TextRange
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.ui.adaptive.AdaptiveLayout
 import com.edde746.tortuga.ui.components.TortugaButton
 import com.edde746.tortuga.ui.theme.TortugaTheme
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -75,6 +80,47 @@ class KeyboardFocusTest {
         onNodeWithTag("field").requestFocus()
         onNodeWithTag("field").performKeyInput { pressKey(Key.ButtonA) }
         runOnIdle { assertFalse(keyboard.readOnly) }
+    }
+
+    /**
+     * A TV field waiting for Select (as it took focus, or its keyboard put away) leaves with Left and Right wherever its
+     * cursor is, the cursor left where it was; typing, the arrows move the cursor within the text.
+     */
+    @Test
+    fun onTvAFieldWaitingForSelectLeavesWithLeftAndRight() = runComposeUiTest {
+        val text = TextFieldState("Text")
+        setContent {
+            TortugaTheme {
+                AdaptiveLayout(FormFactor.TV) {
+                    Row {
+                        TortugaButton("Before", {}, Modifier.testTag("before"))
+                        keyboard = rememberKeyboardOnSelect()
+                        BasicTextField(text, Modifier.then(keyboard.modifier).remoteLeavesField(text, keyboard).testTag("field"), readOnly = keyboard.readOnly)
+                        TortugaButton("After", {}, Modifier.testTag("after"))
+                    }
+                }
+            }
+        }
+        // The cursor at the text's end: Left would move it.
+        onNodeWithTag("field").requestFocus()
+        onNodeWithTag("field").performKeyInput { pressKey(Key.DirectionLeft) }
+        onNodeWithTag("before").assertIsFocused()
+        runOnIdle { assertEquals(TextRange(4), text.selection) }
+
+        // The cursor at the start: Right would move it.
+        runOnIdle { text.edit { placeCursorBeforeCharAt(0) } }
+        onNodeWithTag("field").requestFocus()
+        onNodeWithTag("field").performKeyInput { pressKey(Key.DirectionRight) }
+        onNodeWithTag("after").assertIsFocused()
+
+        // Typing, Right moves the cursor.
+        onNodeWithTag("field").requestFocus()
+        onNodeWithTag("field").performKeyInput {
+            pressKey(Key.DirectionCenter)
+            pressKey(Key.DirectionRight)
+        }
+        onNodeWithTag("field").assertIsFocused()
+        runOnIdle { assertEquals(TextRange(1), text.selection) }
     }
 
     private fun ComposeUiTest.button(formFactor: FormFactor) = setContent {

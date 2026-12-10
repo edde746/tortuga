@@ -136,8 +136,8 @@ class WatchScreenTest {
     /**
      * On TV a remote leaves the join field by Up, to Back above it (the field moved its cursor to the text's start
      * instead, where Right only moved it on, as the Fire TV's keyboard put it there), and by Right at the
-     * text's end, to Join; within the text Left and Right move the cursor: Left from the end, Right back to it, staying
-     * on the field, then Right once more to Join.
+     * text's end, to Join; once Select has it typing, within the text Left and Right move the cursor: Left from the end,
+     * Right back to it, staying on the field, then Right once more to Join.
      */
     @Test
     fun onTvARemoteLeavesTheJoinFieldUpAndRightAtItsEnd() = runComposeUiTest {
@@ -148,6 +148,7 @@ class WatchScreenTest {
         runOnIdle { assertEquals("header.back", probe.focused, "Up didn't leave the field") }
         press(Key.DirectionDown)
         runOnIdle { assertEquals("watch.join.field", probe.focused, "Down from Back didn't come back to the field") }
+        press(Key.DirectionCenter)
         press(Key.DirectionLeft)
         runOnIdle { assertEquals("watch.join.field", probe.focused, "Left within the text left the field") }
         press(Key.DirectionRight)

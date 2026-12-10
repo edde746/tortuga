@@ -208,7 +208,7 @@ fun ProfileEditorScreen(state: ProfileEditorUiState, intents: ProfileEditorInten
                     .weight(1f)
                     .focusRequester(nameFocus)
                     .then(keyboard.modifier)
-                    .remoteLeavesField(name)
+                    .remoteLeavesField(name, keyboard)
                     .inViewAboveKeyboard()
                     .layoutProbe("editor.name"),
             )

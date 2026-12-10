@@ -792,7 +792,7 @@ private fun InstallSheet(install: AddonInstallUiState, intents: AddonsIntents) {
                             if (enter && event.type == KeyEventType.KeyDown) submit()
                             enter
                         }
-                        .remoteLeavesField(link)
+                        .remoteLeavesField(link, keyboard)
                         .inViewAboveKeyboard()
                         .layoutProbe("addons.install.link"),
                 )

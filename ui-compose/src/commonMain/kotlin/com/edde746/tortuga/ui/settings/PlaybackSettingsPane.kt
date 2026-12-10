@@ -333,7 +333,7 @@ private fun LazyListScope.available(picker: LanguagePickerUiState, onSearch: (St
                 .padding(bottom = 4.dp)
                 .focusRequester(searchFocus)
                 .then(keyboard.modifier)
-                .remoteLeavesField(query)
+                .remoteLeavesField(query, keyboard)
                 .layoutProbe("settings.languages.search"),
         )
         OnTextChange(query, onSearch)

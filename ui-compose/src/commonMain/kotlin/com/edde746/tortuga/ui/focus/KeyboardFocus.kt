@@ -257,17 +257,20 @@ fun rememberKeyboardOnSelect(): KeyboardOnSelect {
 internal expect fun keyboardShows(): Boolean
 
 /**
- * A single-line text field a remote can always leave, on TV: Right with the cursor at the text's end goes on to the
- * next control and Left with it at the start to the one before (the other way round in a right-to-left layout);
- * within the text they move the cursor. Up and Down move focus that way, else do nothing: a single-line field moves
- * its cursor to the text's start on Up and to its end on Down, and a cursor at the start keeps Right inside the text.
- * Compose's text fields move focus for a D-pad device's arrows themselves, but keep a virtual device's (the system's
- * injected keys, the harnesses') and a keyboard's for the cursor; on 26 Oct the Fire TV's join field, its cursor put
- * at the start by the keyboard as it closed, kept Right. Elsewhere the arrows are the field's. [state] is the field's
- * text and cursor, read as each key comes; place it after the field's own key handling, which comes first.
+ * A single-line text field a remote can always leave, on TV: while it waits for Select ([keyboard], the field's
+ * [KeyboardOnSelect]: not yet pressed, or its keyboard put away) Left and Right move focus wherever the cursor is; while
+ * it types, Right with the cursor at the text's end goes on to the next control and Left with it at the start to the one
+ * before (the other way round in a right-to-left layout), and within the text they move the cursor. Up and Down move
+ * focus that way, else do nothing: a single-line field moves its cursor to the text's start on Up and to its end on
+ * Down, and a cursor at the start keeps Right inside the text. Compose's text fields move focus for a D-pad device's
+ * arrows themselves, but keep a virtual device's (the system's injected keys, the harnesses') and a keyboard's for the
+ * cursor, also while the field is read-only; on 26 Oct the Fire TV's join field, its cursor put at the start by the
+ * keyboard as it closed, kept Right, and on 10 Dec the TV emulator's Search field, its keyboard put away by Back, kept
+ * Left. Elsewhere the arrows are the field's. [state] is the field's text and cursor, read as each key comes; place it
+ * after the field's own key handling, which comes first.
  */
 @Composable
-fun Modifier.remoteLeavesField(state: TextFieldState): Modifier {
+fun Modifier.remoteLeavesField(state: TextFieldState, keyboard: KeyboardOnSelect): Modifier {
     if (LocalWindowLayout.current.formFactor != FormFactor.TV) return this
     val focusManager = LocalFocusManager.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -281,8 +284,16 @@ fun Modifier.remoteLeavesField(state: TextFieldState): Modifier {
                 focusManager.moveFocus(if (event.key == Key.DirectionUp) FocusDirection.Up else FocusDirection.Down)
                 true
             }
-            Key.DirectionRight -> (if (rtl) atStart else atEnd) && focusManager.moveFocus(FocusDirection.Right)
-            Key.DirectionLeft -> (if (rtl) atEnd else atStart) && focusManager.moveFocus(FocusDirection.Left)
+            Key.DirectionRight, Key.DirectionLeft -> {
+                val right = event.key == Key.DirectionRight
+                val toward = if (right) FocusDirection.Right else FocusDirection.Left
+                if (keyboard.readOnly) {
+                    focusManager.moveFocus(toward)
+                    true
+                } else {
+                    (if (right != rtl) atEnd else atStart) && focusManager.moveFocus(toward)
+                }
+            }
             else -> false
         }
     }
