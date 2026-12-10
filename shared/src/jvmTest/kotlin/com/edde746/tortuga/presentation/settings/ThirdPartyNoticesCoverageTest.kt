@@ -30,8 +30,7 @@ class ThirdPartyNoticesCoverageTest {
         "com.squareup.okhttp3" to "OkHttp",
         "com.squareup.okio" to "Okio",
         "dev.whyoleg.cryptography" to "cryptography-kotlin",
-        // mpv-build's: the mpv-android AAR and the Kotlin engine (mpv-engine, mpv-engine-jvm, mpv-engine-android).
-        "edde746" to "mpv-build",
+        "edde746:mpv-android" to "mpv-build",
         "io.coil-kt.coil3" to "Coil",
         "io.ktor" to "Ktor",
         "io.sentry:sentry" to "Sentry Java SDK",
@@ -66,6 +65,15 @@ class ThirdPartyNoticesCoverageTest {
         "Sparkle" to "Sparkle",
     )
 
+    /**
+     * The app's own libraries, under the app's licence (GPL-3.0, the same owner): no third-party notice. They are the
+     * `dev.edde746` group: kmp-kit's (desktop-platform, trackers, compose-focus) and mpv-build's Kotlin engine
+     * (mpv-engine, mpv-engine-jvm, mpv-engine-android), the app's code that moved out to be shared, which bundles none
+     * of mpv-build's third-party components: those come with `edde746:mpv-android` and the libmpv artifacts, under the
+     * mpv-build notice.
+     */
+    private val firstParty = "dev.edde746:"
+
     private fun noticeOf(module: String): String? = notices.entries
         .filter { (prefix, _) -> module == prefix || module.startsWith(prefix) && module[prefix.length] in ".:-" }
         .maxByOrNull { it.key.length }?.value
@@ -86,7 +94,7 @@ class ThirdPartyNoticesCoverageTest {
         for ((platform, modules) in shipped) assertTrue(modules.any { it.isNotBlank() }, "$platform ships no modules")
         val unlisted = shipped.mapValues { (platform, modules) ->
             val listed = ThirdPartyNotices.forPlatform(platform).map { it.name }
-            modules.filter { noticeOf(it) !in listed }
+            modules.filter { !it.startsWith(firstParty) && noticeOf(it) !in listed }
         }.filterValues { it.isNotEmpty() }
         assertEquals(emptyMap(), unlisted, "modules shipped without their notice")
     }
