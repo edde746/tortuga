@@ -358,7 +358,8 @@ val generateDiscordConfig = registrations(
 // Crash reports' Sentry DSN: blank by default, so only a build given one sends reports. The release workflow passes
 // its secret as TORTUGA_SENTRY_DSN; development, CI and harness builds have none. The commit labels Sentry's release
 // (`tortuga@<version>+<commit7>`): -Ptortuga.crashReports.commit, else GitHub Actions' GITHUB_SHA, else the checkout's
-// HEAD, else blank (`tortuga@<version>`) where the sources aren't a git checkout.
+// HEAD, else blank (`tortuga@<version>`) where the sources aren't a git checkout: the server image's context has no
+// `.git` and its build image no git, so git is asked only where `.git` exists.
 val generateCrashReportConfig = registrations(
     task = "generateCrashReportConfig",
     objectName = "com.edde746.tortuga.crash.BuildCrashReportConfig",
@@ -369,11 +370,15 @@ val generateCrashReportConfig = registrations(
     fields = mapOf("dsn" to "TORTUGA_SENTRY_DSN"),
 )
 generateCrashReportConfig.configure {
-    val head = providers.exec {
-        commandLine("git", "rev-parse", "HEAD")
-        workingDir = rootDir
-        isIgnoreExitValue = true
-    }.standardOutput.asText.map { it.trim() }
+    val head = if (rootDir.resolve(".git").exists()) {
+        providers.exec {
+            commandLine("git", "rev-parse", "HEAD")
+            workingDir = rootDir
+            isIgnoreExitValue = true
+        }.standardOutput.asText.map { it.trim() }
+    } else {
+        providers.provider { "" }
+    }
     values.put(
         "commit",
         providers.gradleProperty("tortuga.crashReports.commit").orElse(providers.environmentVariable("GITHUB_SHA")).orElse(head),
