@@ -39,7 +39,6 @@ folders of their names.
 | `app-desktop` | JVM app (JDK 25) | `ui-compose`, `mpv-jvm`; `dev` in its harness source set only |
 | `baselineprofile` | Android test module | `app-android` |
 | `server` | JVM (JDK 27) | `shared`, for the sync protocol's types |
-| `gradle/build-logic` | Gradle plugins | `tortuga.strings` (used by `shared`), `tortuga.mpv-artifacts` (used by `mpv-jvm`) |
 
 The Apple apps link `shared` as one static framework, TortugaKit, which the Xcode build makes through Gradle
 (`embedAndSignAppleFrameworkForXcode`). Debug builds link `dev`'s framework, which exports `shared` together with the
@@ -209,10 +208,11 @@ background `URLSession`, Windows and Linux in the app's process. Apple TV has no
 
 ## Strings
 
-`shared/i18n/<locale>.i18n.json` holds every string in 21 languages, English the base. build-logic's
-`tortuga.strings` plugin generates the Kotlin accessors (`T`) into `shared` and the Apple apps' `InfoPlist.strings`.
-Stores format their text with `T`, so both UIs show the same words. [CONTRIBUTING.md](CONTRIBUTING.md) has the file
-format and the coverage test.
+`shared/i18n/<locale>.i18n.json` holds every string in 21 languages, English the base. kmp-kit's `dev.edde746.strings`
+Gradle plugin generates the Kotlin accessors (`T`) into `shared` and the Apple apps' `InfoPlist.strings`; `shared`'s
+handwritten runtime beside them (`LocaleTable`, `PluralRule`) picks the locale and the plural forms. Stores format their
+text with `T`, so both UIs show the same words. [CONTRIBUTING.md](CONTRIBUTING.md) has the file format and the
+coverage check.
 
 ## Platform code
 

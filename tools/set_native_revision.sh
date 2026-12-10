@@ -4,11 +4,11 @@
 # mpv-build publishes content-addressed binaries on every push to main, so a commit names the exact bytes for
 # every platform. Each platform records its own commit, and these sites carry the pins:
 #   mpv-build.lock.json                 every platform's commit; Android's AAR and the Linux and Windows tarballs
-#                                       (Linux and Windows read by build-logic's tortuga.mpv-artifacts plugin;
+#                                       (Linux and Windows read by mpv-build's dev.edde746.mpv-artifacts plugin;
 #                                       Android's by settings.gradle.kts)
 #   gradle/verification-metadata.xml    the Android AAR's sha256 again, which Gradle's dependency verification checks
 #   apple/project.yml                   the MPVKit Swift package revision (the line tagged "# mpv-build pin"), which
-#                                       must equal the lock's apple commit (the tortuga.mpv-artifacts plugin fails
+#                                       must equal the lock's apple commit (the dev.edde746.mpv-artifacts plugin fails
 #                                       the build when they differ)
 #
 # Every platform but Linux is on one revision. Linux stays on 863bd50: from e5dac97 on, its libmpv draws with

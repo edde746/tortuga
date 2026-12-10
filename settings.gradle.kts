@@ -1,6 +1,9 @@
 pluginManagement {
-    includeBuild("gradle/build-logic")
     repositories {
+        // Until kmp-kit's and mpv-build's 0.1.0 reach Maven Central: their plugins as published from their mains into
+        // a folder of their own (`./gradlew publishToMavenLocal -Dmaven.repo.local=<that folder>`, under the user's
+        // home). Delete at the release, with its twin below.
+        maven { url = uri(System.getProperty("user.home") + "/Documents/tortuga-libs/m2-tortuga"); content { includeGroupAndSubgroups("dev.edde746") } }
         google()
         mavenCentral()
         gradlePluginPortal()
@@ -36,6 +39,9 @@ check(mpvAarVerified.containsMatchIn(providers.fileContents(layout.rootDirectory
 
 dependencyResolutionManagement {
     repositories {
+        // Until kmp-kit's and mpv-build's 0.1.0 reach Maven Central: their libraries from the folder above. Delete at
+        // the release, with its twin above.
+        maven { url = uri(System.getProperty("user.home") + "/Documents/tortuga-libs/m2-tortuga"); content { includeGroupAndSubgroups("dev.edde746") } }
         google()
         mavenCentral()
         exclusiveContent {
