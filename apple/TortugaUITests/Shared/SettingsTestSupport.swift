@@ -80,8 +80,9 @@ extension TortugaUITestCase {
             fail("\(what): \(title)'s row moves from y \(Int(place.midY)) to y \(Int(row.frame.midY)) once the profile shows")
         }
         let frames = sampler.stop()
-        // The row's column down the whole screen: Vision reads the row's title wherever a frame shows it.
-        let column = CGRect(x: place.minX, y: 0, width: place.width, height: 10_000)
+        // Vision reads the row's title wherever a frame shows it in the row's column: the whole frame read, the lines
+        // across the column kept. Read from the column alone, an iPad's frames gave "Plavback" for nearly every frame.
+        let screen = CGRect(x: 0, y: 0, width: 10_000, height: 10_000)
         func attach(_ frame: XCUIScreenshot, _ name: String) {
             let attachment = XCTAttachment(screenshot: frame)
             attachment.name = name
@@ -90,7 +91,7 @@ extension TortugaUITestCase {
         }
         var shown = false
         for (index, frame) in frames.enumerated() {
-            let read = frame.texts(in: column).filter { $0.text.hasSuffix(title) }
+            let read = frame.texts(in: screen).filter { $0.text.hasSuffix(title) && $0.frame.maxX > place.minX && $0.frame.minX < place.maxX }
             if let away = read.first(where: { abs($0.frame.midY - place.midY) > place.height / 2 }) {
                 attach(frame, "settings rows away from their place")
                 fail("\(what): frame \(index + 1) of \(frames.count) shows \(title) at y \(Int(away.frame.midY)), its row's place is y \(Int(place.midY))")
