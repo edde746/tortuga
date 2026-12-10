@@ -28,8 +28,9 @@ and Linux, SwiftUI apps for iOS, iPadOS, macOS and tvOS, libmpv from
 libmpv arrives with the build; there is no manual step. `mpv-build.lock.json` records, per platform, the mpv-build
 commit it is pinned to:
 
-- Android: Gradle fetches mpv-build's `mpv-android` AAR (libmpv, FFmpeg and the JNI glue) from mpv-build's GitHub
-  release. `mpv-build.lock.json` names it, and `gradle/verification-metadata.xml` checks its sha256.
+- Android: Gradle fetches mpv-build's `mpv-android` AAR (libmpv, FFmpeg and the JNI glue) from Maven Central as
+  `dev.edde746:mpv-android`, at the engine's version in `gradle/libs.versions.toml` (`mpv-engine`), with
+  `mpv-engine-android`.
 - Windows and Linux: mpv-build's `dev.edde746.mpv-artifacts` Gradle plugin downloads the pinned libmpv tarballs from
   `mpv-build.lock.json` and checks their sha256.
 - Apple: Swift Package Manager fetches MPVKit (libmpv, FFmpeg and libass as XCFrameworks, and the `MpvEngine` Swift
@@ -57,10 +58,10 @@ them fails the builds ([licenses/README.md](licenses/README.md#mpv-builds-texts)
 | `dev/` | test-only KMP code that no release build links: the development session (`--dev` and its options), the test report's model, and the addon fixture recorder (`:dev:recordFixtures`: Cinemeta's and OpenSubtitles' answers, into `shared/src/commonTest/fixtures/live`; the stream lists in `fixtures/streams` are invented) |
 | `ui-compose/` | the Compose UI for Android, Android TV, Windows and Linux, and its UI tests |
 | `android/app/` | the Android app (Gradle project `:app-android`): phones, tablets and TVs in one APK |
-| `android/mpv/` | the Android engine's assets (`:mpv-android`: subtitle fonts, shaders) over mpv-build's `mpv-engine-android` library and `mpv-android` AAR |
+| `android/mpv/` | the Android engine (`:mpv-android`) over mpv-build's `mpv-engine-android` library, which brings the `mpv-android` AAR and the subtitle fonts; holds only the bundled shaders |
 | `android/baselineprofile/` | the Android app's Baseline Profile generator (`:baselineprofile`: D-pad journeys on a TV emulator) |
 | `desktop/app/` | the Compose Desktop app for Windows and Linux (`:app-desktop`); its packaging (MSIX, Flatpak) in `desktop/app/packaging/` |
-| `desktop/mpv/` | the desktop's pinned libmpv natives (`:mpv-jvm`) over mpv-build's `mpv-engine-jvm` library (FFM bindings, Windows and Linux video glue) |
+| `desktop/mpv/` | the desktop's pinned libmpv natives (`:mpv-jvm`) over mpv-build's `mpv-engine-desktop` library (FFM bindings, the Windows video host and Linux's Wayland video plane) |
 | `apple/` | the SwiftUI apps for iOS, iPadOS, macOS and tvOS (`project.yml`, for XcodeGen) and their UI tests |
 | `server/` | the sync server and the trackers' sign-in relay: Ktor and Postgres, shipped as one Docker image |
 | `gradle/` | the Gradle wrapper, the version catalog (with the Gradle plugins `dev.edde746.strings`, kmp-kit's strings code generator, and mpv-build's `dev.edde746.mpv-artifacts`, the pinned libmpv artifacts) and the mpv AAR's dependency verification |
