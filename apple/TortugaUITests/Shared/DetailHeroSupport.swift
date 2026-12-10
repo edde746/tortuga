@@ -56,11 +56,12 @@ extension TortugaUITestCase {
     /// the headline's spacing under the title (`what`): with `art`, a logo, under what shows of it (the lowest row in its
     /// box with a channel at 230 or more), give or take 4 pt; else a name, under its line's bottom (the font's descent
     /// under its glyphs grows with the font: 2 pt on iPhone, 5 on TV, 8 on the Mac), give or take 1 pt. And where Play's
-    /// top sits other than the spacing under the block's last line (the ratings row where there is one; on Apple TV the
-    /// title block's last, the description or the "With" line, 40 pt over Play), give or take 1 pt: no row keeps room
-    /// for one that isn't there (on tvOS Play has focus, drawn 1.05 times its size, its frame 1.65 pt higher); or,
-    /// `overBrightBackdrop`, where nothing of the picture shows behind the metadata line's first line (its median
-    /// luminance under 0.01) or it reads under 4.5:1.
+    /// top sits other than the spacing under the block's last line (the ratings row where there is one; on an iPhone on
+    /// its side, whose ratings row comes under the actions, the metadata line, and a score there above Play's bottom
+    /// fails; on Apple TV the title block's last, the description or the "With" line, 40 pt over Play), give or take
+    /// 1 pt: no row keeps room for one that isn't there (on tvOS Play has focus, drawn 1.05 times its size, its frame
+    /// 1.65 pt higher); or, `overBrightBackdrop`, where nothing of the picture shows behind the metadata line's first line
+    /// (its median luminance under 0.01) or it reads under 4.5:1.
     func requireHero(_ what: String, shot name: String, art: Bool, overBrightBackdrop: Bool) {
         requireArtDrawn(what)
         #if os(macOS)
@@ -98,11 +99,20 @@ extension TortugaUITestCase {
         #endif
         let line = require("detail.infoLine", "\(what): the metadata line shows").frame
         let ratings = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "detail.rating."))
-        let ends = blockEnds.map { element($0) }.filter(\.exists)
-        let blockBottom = (ratings.allElementsBoundByIndex + ends).map(\.frame.maxY).reduce(line.maxY, max)
+            .allElementsBoundByIndex.map(\.frame)
+        #if os(iOS)
+        let ratingsUnderActions = !isPad && app.frame.width > app.frame.height
+        #else
+        let ratingsUnderActions = false
+        #endif
+        let ends = blockEnds.map { element($0) }.filter(\.exists).map(\.frame)
+        let blockBottom = ((ratingsUnderActions ? [] : ratings) + ends).map(\.maxY).reduce(line.maxY, max)
         let playButton = require("detail.play", "\(what): the details show Play")
         let play = playButton.frame
         if play.maxY > fold() { fail("\(what): Play stays under the fold at \(play), the screen ending at y \(fold())") }
+        if ratingsUnderActions, let above = ratings.first(where: { $0.minY < play.maxY }) {
+            fail("\(what): a score at \(above) sits above Play's bottom (y \(play.maxY)): on its side the ratings row comes under the actions")
+        }
         guard let pixels = ScreenPixels() else { return fail("\(what): no screenshot to measure") }
         let title = require("detail.title", timeout: 5, "\(what): the details show the title").frame
         guard let bottom = pixels.lowestRow(in: title, matching: { max($0, $1, $2) >= (art ? 230 : 200) }) else {

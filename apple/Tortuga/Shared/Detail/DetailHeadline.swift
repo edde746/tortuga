@@ -14,9 +14,11 @@ import UIKit
 /// it, the row of actions with the episode the primary action plays, the download's state and the title's playback in
 /// a player app under it, then, while the details shown are the ones saved with the downloads, a banner saying so
 /// (`detail.offlineNote`), and the description. On phones (`centred`) the title, the metadata line, the ratings and the
-/// actions sit centred under the backdrop, as in the Apple TV app; the description stays at the leading edge. A
-/// preview (the catalog item's header while the title loads) is the title, the metadata line and the ratings alone,
-/// where the whole headline has them. Apple TV's page has its own title block (`DetailTvPage`).
+/// actions sit centred under the backdrop, as in the Apple TV app; the description stays at the leading edge. In a
+/// compact height (an iPhone on its side) the ratings row comes under the actions instead, so Play sits higher on the
+/// short screen and the scores, which come as the trackers answer, never push it down. A preview (the catalog item's
+/// header while the title loads) is the title, the metadata line and the ratings alone, where the whole headline has
+/// them. Apple TV's page has its own title block (`DetailTvPage`).
 struct DetailHeadline: View {
     let state: DetailUiState
     let header: DetailHeader
@@ -36,6 +38,18 @@ struct DetailHeadline: View {
 
     @Environment(\.formFactor) private var formFactor
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    #if os(iOS)
+    @Environment(\.verticalSizeClass) private var heightClass
+    #endif
+
+    /// The ratings row goes under the actions: a page (not a preview) in a compact height.
+    private var ratingsUnderActions: Bool {
+        #if os(iOS)
+        heightClass == .compact && !state.preview
+        #else
+        false
+        #endif
+    }
 
     var body: some View {
         // Where the title has a box (a logo; a narrow page's name over the backdrop), the box rises by the room a
@@ -54,13 +68,9 @@ struct DetailHeadline: View {
             if state.showsMetaLine {
                 VStack(alignment: alignment, spacing: 8) {
                     DetailMetaLine(header: header, centred: centred)
-                    DetailRatingsRow(
-                        ratings: header.ratings,
-                        userRating: state.userRating,
-                        reserved: state.ratingsLine,
-                        centred: centred,
-                        onOpenLink: intents.openLink
-                    )
+                    if !ratingsUnderActions {
+                        ratingsRow
+                    }
                 }
             }
             // What a long wait waits for, in the actions' place.
@@ -89,6 +99,9 @@ struct DetailHeadline: View {
                         DetailPlayerAppLine(playerApp: playerApp, centred: centred, focus: focus, onAnswer: intents.answerPlayerApp)
                     }
                 }
+                if state.showsMetaLine, ratingsUnderActions {
+                    ratingsRow
+                }
                 if let note = state.offlineNote {
                     DetailOfflineNote(text: note)
                 }
@@ -97,6 +110,16 @@ struct DetailHeadline: View {
                 }
             }
         }
+    }
+
+    private var ratingsRow: some View {
+        DetailRatingsRow(
+            ratings: header.ratings,
+            userRating: state.userRating,
+            reserved: state.ratingsLine,
+            centred: centred,
+            onOpenLink: intents.openLink
+        )
     }
 }
 #endif

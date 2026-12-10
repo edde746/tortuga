@@ -401,7 +401,8 @@ extension DetailTests {
     /// largest short of the accessibility sizes, the name without a logo and the long name at the largest accessibility
     /// size (each whole, the title's box growing downwards where the name is taller: the long name's metadata line on
     /// the black page under the backdrop, Play dragged into view), then in landscape, still the narrow page (a phone's
-    /// window is under 1000 pt wide), the long name also at the largest accessibility size.
+    /// window is under 1000 pt wide) with its ratings row under the actions, the long name also at the largest
+    /// accessibility size.
     func testTheMetadataLineSitsUnderTheTitleOverTheBackdrop() throws {
         if isPad {
             try requireHeroTitles("ipad", narrow: false) { try launchDev(addon: true, open: [$0]) }

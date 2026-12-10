@@ -4,12 +4,12 @@ import SwiftUI
 import TortugaKit
 
 #if !os(tvOS)
-/// The ratings row under the metadata line (`DetailHeader.ratings`, as the trackers answer): one item per score in the
-/// store's order, then the user's own score (`DetailUserRatingScore`, read-only) once a tracker has one, plain on the
-/// page, wrapping onto more lines when narrow, centred on phones. Absent while nobody has a score, unless the line is
-/// `reserved` (`DetailUiState.ratingsLine`: the trackers' scores are still to come), when it is an empty line of an
-/// item's height, so the scores don't push the actions down. The items are 1.2 times the scores' text size apart (16 pt
-/// on phones), the lines 0.6 times (8 pt).
+/// The ratings row under the metadata line, or under the actions in a compact height (`DetailHeadline`)
+/// (`DetailHeader.ratings`, as the trackers answer): one item per score in the store's order, then the user's own score
+/// (`DetailUserRatingScore`, read-only) once a tracker has one, plain on the page, wrapping onto more lines when narrow,
+/// centred on phones. Absent while nobody has a score, unless the line is `reserved` (`DetailUiState.ratingsLine`: the
+/// trackers' scores are still to come), when it is an empty line of an item's height, so the scores don't push down
+/// what follows. The items are 1.2 times the scores' text size apart (16 pt on phones), the lines 0.6 times (8 pt).
 struct DetailRatingsRow: View {
     let ratings: [DetailRating]
     let userRating: DetailUserRating?
