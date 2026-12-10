@@ -2,6 +2,7 @@ package com.edde746.tortuga.ui.detail
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -39,7 +40,9 @@ class EpisodeListRowTextTest {
                 TortugaTheme {
                     Box(Modifier.size(360.dp, 400.dp)) {
                         AdaptiveLayout(FormFactor.HANDHELD) {
-                            EpisodeListRow(title, infoLine, overview = null, hiddenOverviewLabel = null, onClick = {}) { EpisodeThumbnail(null, blurred = false, Modifier) }
+                            EpisodeListRow(title, infoLine, overview = null, hiddenOverviewLabel = null, onClick = {}) {
+                                EpisodeThumbnail(null, blurred = false, Modifier.width(128.dp))
+                            }
                         }
                     }
                 }
