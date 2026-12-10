@@ -3,7 +3,7 @@ import XCTest
 /// What the passthrough tests read of mpv's audio output: the engine probe's `ao`, `spdif` and `format` fields
 /// (`EngineReading`: mpv's `current-ao`, `audio-spdif` and `audio-out-params/format`), off `player.engine`.
 extension TortugaUITestCase {
-    /// The formats passthrough names in `audio-spdif` here (`MpvPlayerEngine.passthroughCodecs`): AC-3 and E-AC-3 for
+    /// The formats passthrough names in `audio-spdif` here (`MpvAppleOutput.passthroughCodecs`): AC-3 and E-AC-3 for
     /// the system's Dolby decoder, and from iOS and tvOS 26 TrueHD and DTS-HD for mpv-build's `spatial` output.
     static var passthroughCodecs: String {
         #if !os(macOS)
@@ -12,7 +12,7 @@ extension TortugaUITestCase {
         return "ac3,eac3"
     }
 
-    /// The outputs mpv may settle on here (`MpvPlayerEngine.audioOutput`).
+    /// The outputs mpv may settle on here (`MpvAppleOutput.audioOutput`).
     static var passthroughAudioOutputs: Set<String> {
         #if os(macOS)
         ["coreaudio", "avfoundation"]

@@ -1,4 +1,5 @@
-# Tortuga for iOS/iPadOS, macOS and tvOS: SwiftUI over the shared Kotlin core (TortugaKit), with mpv through MPVKit.
+# Tortuga for iOS/iPadOS, macOS and tvOS: SwiftUI over the shared Kotlin core (TortugaKit), with mpv through mpv-build's
+# MpvEngine (MPVKit's libmpv and a Swift engine over it).
 # Generate the Xcode project with XcodeGen in this directory: `"$(../tools/install_xcodegen.sh <dir>)" generate` (the
 # pinned release); the .xcodeproj is not committed. This file is the only place the Apple build is described, and
 # tools/set_native_revision.sh keeps the MPVKit pin below equal to mpv-build.lock.json's apple commit by rewriting one
@@ -48,10 +49,11 @@ settings:
 
 packages:
   # MPVKit is mpv-build's Apple distribution: libmpv, FFmpeg and libass as XCFrameworks, and in its resource bundle
-  # (MPVKit__MPVKit.bundle, which the apps embed) the licence texts of every component it links.
+  # (MPVKit__MPVKit.bundle, which the apps embed) the licence texts of every component it links. Its MpvEngine product
+  # is the Swift engine over libmpv (the handle, requests, events, display layer and format) the player builds on.
   MPVKit:
     url: https://github.com/edde746/mpv-build
-    revision: e5dac97857aa1ea4d4acbbd9d5ba28fc405ff52e # mpv-build pin
+    revision: dfe5b5d6f1f105b1a9a5710fcaa02759ce7a7db4 # mpv-build pin
   # Image loading and caching for posters and backgrounds: image loading is native, not in the shared core.
   Nuke:
     url: https://github.com/kean/Nuke
@@ -141,7 +143,7 @@ targetTemplates:
           EXCLUDED_SOURCE_FILE_NAMES: $(SRCROOT)/Tortuga/Debug/*
     dependencies:
       - package: MPVKit
-        product: MPVKit
+        product: MpvEngine
       - package: Nuke
         product: Nuke
       - package: Nuke

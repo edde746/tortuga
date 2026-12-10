@@ -32,11 +32,12 @@ commit it is pinned to:
   release. `mpv-build.lock.json` names it, and `gradle/verification-metadata.xml` checks its sha256.
 - Windows and Linux: mpv-build's `dev.edde746.mpv-artifacts` Gradle plugin downloads the pinned libmpv tarballs from
   `mpv-build.lock.json` and checks their sha256.
-- Apple: Swift Package Manager fetches MPVKit (libmpv, FFmpeg and libass as XCFrameworks) from mpv-build at the
-  revision in `apple/project.yml`, which must equal the lock's apple commit (the `edde746.mpv-artifacts` plugin fails
-  the Gradle build when they differ).
+- Apple: Swift Package Manager fetches MPVKit (libmpv, FFmpeg and libass as XCFrameworks, and the `MpvEngine` Swift
+  engine over them) from mpv-build at the revision in `apple/project.yml`, which must equal the lock's apple commit
+  (the `dev.edde746.mpv-artifacts` plugin fails the Gradle build when they differ).
 
-Every platform but Linux is on one revision. Linux stays on 863bd50: from e5dac97 on, its libmpv draws with gpu-next,
+Android and Windows are on e5dac97, Apple on dfe5b5d, which adds the `MpvEngine` product over e5dac97's binaries (the
+same key). Linux stays on 863bd50: from e5dac97 on, its libmpv draws with gpu-next,
 whose libplacebo calls libstdc++'s `std::from_chars` for floats on the user shader path without listing libstdc++ as
 a needed library, so a system whose libstdc++ lacks that symbol (SteamOS 3.8) fails the first shader with an undefined
 symbol. From mpv-build's pull request #14 (069cc95f5, patch 0142) on, subtitles show a

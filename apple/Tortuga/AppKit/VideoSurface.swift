@@ -1,8 +1,12 @@
 import AppKit
 import AVFoundation
+import MpvEngine
+import OSLog
 import QuartzCore
 import SwiftUI
 import TortugaKit
+
+private let log = Logger(subsystem: "com.edde746.tortuga", category: "display")
 
 /// The view mpv presents into (macOS): vo_avfoundation's `AVSampleBufferDisplayLayer`, mpv's `wid`, as on iOS
 /// (UIKit/VideoSurface.swift). The view's own layer is the plain container vo_avfoundation adds its subtitle layer to,
@@ -23,7 +27,7 @@ final class VideoSurface: NSView {
     /// The shared policy's latest plan for this playback.
     private var plan: OutputPlan?
     /// The format of the video, since the engine presented it.
-    private var format: DisplayFormat?
+    private var format: MpvDisplayFormat?
     /// The layer is in the picture in picture window.
     private var layerLent = false
     /// The playback ended: the layers are hidden for good.
@@ -71,7 +75,7 @@ final class VideoSurface: NSView {
 
     /// EDR on the display layer as the plan has the video (`showDynamicRange`), ready at once; the video's first frame
     /// is up, so picture in picture can start.
-    func present(_ format: DisplayFormat, completion: @escaping @Sendable () -> Void) {
+    func present(_ format: MpvDisplayFormat, completion: @escaping @Sendable () -> Void) {
         self.format = format
         showDynamicRange()
         pictureInPicture.videoShown(width: format.width, height: format.height)
@@ -116,13 +120,16 @@ final class VideoSurface: NSView {
     /// HDR frames to SDR. Before the first plan and format nothing changes.
     private func showDynamicRange() {
         guard let plan, let format else { return }
-        sampleBufferLayer.showExtendedDynamicRange(plan.hdr && format.dynamicRange != .sdr)
+        sampleBufferLayer.showExtendedDynamicRange(plan.hdr && format.dynamicRange != .sdr, logger: log)
     }
 
     /// Shows the picture with `fit` and `zoom` (the player's `VideoLayout`, from the engine) on the
     /// display layer, as iOS's surface does (`AVSampleBufferDisplayLayer.show`), the view clipping it only while zoomed.
     func show(fit: VideoFit, zoom: Double, stretchX: Double, stretchY: Double) {
-        sampleBufferLayer.show(fit: fit, zoom: zoom, stretchX: stretchX, stretchY: stretchY) { clipsToBounds = $0 }
+        let gravity: AVLayerVideoGravity = fit == .cover ? .resizeAspectFill : .resizeAspect
+        sampleBufferLayer.show(gravity: gravity, zoom: zoom, stretchX: stretchX, stretchY: stretchY, logger: log) {
+            clipsToBounds = $0
+        }
     }
 
     /// Back in sight (`ApplePlayback`: the window uncovered, the screens awake), a display layer that failed meanwhile,

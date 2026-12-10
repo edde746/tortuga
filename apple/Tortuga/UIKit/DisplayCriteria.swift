@@ -2,6 +2,7 @@
 import AVFoundation
 import AVKit
 import CoreMedia
+import MpvEngine
 import OSLog
 import TortugaKit
 
@@ -78,7 +79,7 @@ final class DisplayCriteria {
     /// the same mode, it waits with it (a switch that mode started may not show as in progress yet); asking for
     /// another, the earlier callers wait for the new switch too. So nobody starts during either switch.
     func apply(
-        _ format: DisplayFormat,
+        _ format: MpvDisplayFormat,
         range requested: DynamicRange,
         refreshRate rate: Double,
         manager: any DisplayManaging,
@@ -91,12 +92,12 @@ final class DisplayCriteria {
             return completion()
         }
         var range = requested
-        var description = Self.formatDescription(range: range, format: format)
+        var description = format.formatDescription(range: MpvDynamicRange(range))
         if description == nil, range == .dolbyVision {
             // Profile 8 and converted profile 7 have an HDR10 base layer; profile 5's base is not viewable, but HDR10
             // is still the closest mode.
             range = .hdr10
-            description = Self.formatDescription(range: range, format: format)
+            description = format.formatDescription(range: MpvDynamicRange(range))
         }
         guard let description else {
             clear(reason: "format description failed")
@@ -123,9 +124,10 @@ final class DisplayCriteria {
         #if DEBUG
         DisplaySwitchReading.shared.rate = Int((Double(refreshRate) * 1000).rounded())
         #endif
+        let source = DynamicRange.of(format.dynamicRange)
         log.notice(
             """
-            preferredDisplayCriteria \(range.name, privacy: .public) (source \(format.dynamicRange.name, privacy: .public)) \
+            preferredDisplayCriteria \(range.name, privacy: .public) (source \(source.name, privacy: .public)) \
             \(refreshRate) Hz \(format.width)x\(format.height) dovi=\(format.doviProfile ?? 0).\(format.doviLevel ?? 0)
             """
         )
@@ -143,67 +145,6 @@ final class DisplayCriteria {
         manager?.preferredDisplayCriteria = nil
         active = nil
         log.notice("preferredDisplayCriteria cleared (\(reason, privacy: .public))")
-    }
-
-    /// A format description that only describes the mode wanted (it is never enqueued): HEVC with the range's
-    /// colour tags, or a synthetic `dvh1` with a Dolby Vision configuration record.
-    private static func formatDescription(range: DynamicRange, format: DisplayFormat) -> CMVideoFormatDescription? {
-        let width = Int32(clamping: format.width)
-        let height = Int32(clamping: format.height)
-        var codec = kCMVideoCodecType_HEVC
-        var extensions: [CFString: Any]
-        switch range {
-        case .sdr:
-            extensions = [
-                kCMFormatDescriptionExtension_ColorPrimaries: kCMFormatDescriptionColorPrimaries_ITU_R_709_2,
-                kCMFormatDescriptionExtension_TransferFunction: kCMFormatDescriptionTransferFunction_ITU_R_709_2,
-                kCMFormatDescriptionExtension_YCbCrMatrix: kCMFormatDescriptionYCbCrMatrix_ITU_R_709_2,
-            ]
-        case .hdr10, .hlg:
-            extensions = [
-                kCMFormatDescriptionExtension_ColorPrimaries: kCMFormatDescriptionColorPrimaries_ITU_R_2020,
-                kCMFormatDescriptionExtension_TransferFunction: range == .hlg
-                    ? kCMFormatDescriptionTransferFunction_ITU_R_2100_HLG
-                    : kCMFormatDescriptionTransferFunction_SMPTE_ST_2084_PQ,
-                kCMFormatDescriptionExtension_YCbCrMatrix: kCMFormatDescriptionYCbCrMatrix_ITU_R_2020,
-            ]
-        case .dolbyVision:
-            guard let profile = format.doviProfile else { return nil }
-            // Profile 8 without a known compatibility id is almost always HDR10-based (mpv does not expose the id).
-            let compatibility = format.doviCompatibility ?? (profile == 8 ? 1 : 0)
-            let record = doviConfigurationRecord(profile: profile, level: format.doviLevel ?? 0, compatibility: compatibility)
-            codec = kCMVideoCodecType_DolbyVisionHEVC
-            extensions = [
-                kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms:
-                    [(profile > 7 ? "dvvC" : "dvcC") as CFString: record as CFData] as CFDictionary,
-                kCMFormatDescriptionExtension_ColorPrimaries: kCMFormatDescriptionColorPrimaries_ITU_R_2020,
-                kCMFormatDescriptionExtension_TransferFunction: kCMFormatDescriptionTransferFunction_SMPTE_ST_2084_PQ,
-                kCMFormatDescriptionExtension_YCbCrMatrix: kCMFormatDescriptionYCbCrMatrix_ITU_R_2020,
-            ]
-        }
-        var description: CMVideoFormatDescription?
-        let status = CMVideoFormatDescriptionCreate(
-            allocator: kCFAllocatorDefault,
-            codecType: codec,
-            width: width,
-            height: height,
-            extensions: extensions as CFDictionary,
-            formatDescriptionOut: &description
-        )
-        return status == noErr ? description : nil
-    }
-
-    /// The 24-byte Dolby Vision decoder configuration record (ETSI TS 103 572 §7.1.1; the packing FFmpeg's
-    /// VideoToolbox patch in mpv-build uses): version 1.0, then profile, level and the RPU/BL present flags, then the
-    /// base layer's compatibility id.
-    private static func doviConfigurationRecord(profile: Int, level: Int, compatibility: Int) -> Data {
-        var record = [UInt8](repeating: 0, count: 24)
-        record[0] = 1
-        let flags = UInt16(profile & 0x7f) << 9 | UInt16(level & 0x3f) << 3 | 1 << 2 | 1 << 0
-        record[2] = UInt8(flags >> 8)
-        record[3] = UInt8(flags & 0xff)
-        record[4] = UInt8(compatibility & 0x0f) << 4
-        return Data(record)
     }
 }
 

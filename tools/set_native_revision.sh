@@ -11,7 +11,8 @@
 #                                       must equal the lock's apple commit (the dev.edde746.mpv-artifacts plugin fails
 #                                       the build when they differ)
 #
-# Every platform but Linux is on one revision. Linux stays on 863bd50: from e5dac97 on, its libmpv draws with
+# Android and Windows are on e5dac97, Apple on dfe5b5d (the MpvEngine Swift product over e5dac97's binaries, the same
+# key). Linux stays on 863bd50: from e5dac97 on, its libmpv draws with
 # gpu-next, whose libplacebo calls libstdc++'s std::from_chars for floats on the user shader path without listing
 # libstdc++ as a needed library, so SteamOS 3.8 fails the first shader with an undefined symbol. Check that symbol
 # (readelf -d, nm -D) before moving Linux. From mpv-build's pull request #14 (069cc95f5, patch 0142) on, subtitles

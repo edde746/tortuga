@@ -122,8 +122,9 @@ The implementations:
   surface; on Linux it renders through mpv's render API into a framebuffer on Skiko's OpenGL context, under Xwayland
   in a Wayland session.
 - **Apple** (`apple/Tortuga/Shared/Mpv/`, Swift): `MpvPlayerEngine` conforms to the Kotlin protocol exported through
-  TortugaKit, runs on MPVKit, uses `MpvLoad` and `MpvState` from Kotlin, and draws into an `AVSampleBufferDisplayLayer`
-  (`vo=avfoundation`) on every Apple platform.
+  TortugaKit, runs on mpv-build's `MpvEngine` package product (the libmpv handle, its requests and events, the display
+  layer and format, over MPVKit), uses `MpvLoad` and `MpvState` from Kotlin, and draws into an
+  `AVSampleBufferDisplayLayer` (`vo=avfoundation`) on every Apple platform.
 
 Above the engine:
 

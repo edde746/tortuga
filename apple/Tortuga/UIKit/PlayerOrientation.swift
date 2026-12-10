@@ -6,7 +6,7 @@ import UIKit
 private let log = Logger(subsystem: "com.edde746.tortuga", category: "player")
 
 /// The iPhone player's orientation: the player turns to landscape as it opens (either side, as the device is held, and
-/// it turns over with the device); a video taller than wide (its rotation counted, `DisplayFormat.tall`) releases the
+/// it turns over with the device); a video taller than wide (its rotation counted, `MpvDisplayFormat.tall`) releases the
 /// lock and the player follows the device; leaving the player gives back the orientation the app had before. The iPad
 /// is left as it is.
 ///
