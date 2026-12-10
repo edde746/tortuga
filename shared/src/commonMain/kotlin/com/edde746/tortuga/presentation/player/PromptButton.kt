@@ -19,12 +19,12 @@ import kotlin.time.TimeSource
  *   plays ([tickWhile]: not paused, buffering or scrubbing). Meanwhile a ticker wakes every [STEP_MILLIS] and at the
  *   moment the countdown runs out, for the store to publish its fill ([progress]) and ask [step] whether it ran out.
  *   Both follow the time measured, so the countdown ends on time however late each wake-up comes.
- * - [interrupt] stops the countdown and leaves the plain button; [dismiss] hides it until it comes up again.
+ * - Any input ([interrupt]) stops the countdown and leaves the plain button; [dismiss] hides it until it comes up again.
  *
  * What differs stays with the owners: which countdowns there are and how long (the skip's [SkipPrompt.COUNTDOWN_MILLIS],
  * up next's seconds from the profile, cut to what is left to play), what ends one early (the end of the file plays the
- * next episode at once) and what stops one (any input stops a skip's, until the playback leaves the segment; only
- * dismissing up next stops its own, for the rest of the file).
+ * next episode at once) and how long an interruption lasts (a skip's until the playback leaves the segment, up next's
+ * for the rest of the file).
  *
  * [onTimer] runs when the show window closes and [onStep] at each wake-up of the ticker; the store publishes from both.
  */

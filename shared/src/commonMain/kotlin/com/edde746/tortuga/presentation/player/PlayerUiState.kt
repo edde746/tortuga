@@ -491,12 +491,11 @@ data class StillWatchingState(
  * The player's prompt button: the skip button or up next, one pill in the bottom trailing corner, above the controls
  * while they show, beneath the sleep timer's question when that shows too. While [progress] is set it counts down to
  * doing [command] on its own and fills from its leading edge as it does, a step every tenth of a second of played time;
- * any input on the player (a tap, a click, a pointer move, a key, a remote's press, a scrub, a menu) stops an automatic
- * skip's and leaves the plain button, which still does [command] when pressed; a countdown to the next episode goes on
- * through it. It shows while it counts down, for 8 seconds as it comes up plain or stops counting, and after that with
- * the controls ([withControls]). Back ([PlayerCommand.Back]) hides it: a skip button until the playback leaves the
- * segment, up next with its auto-play cancelled for the file (the end of the file stops on the plain button). Select or
- * Enter presses it ([InputContext.prompt]); on TV it takes focus as it comes up by itself, not as it
+ * any input on the player (a tap, a click, a pointer move, a key, a remote's press, a scrub, a menu) stops that and
+ * leaves the plain button, which still does [command] when pressed. It shows while it counts down, for 8 seconds as it
+ * comes up plain or stops counting, and after that with the controls ([withControls]). Back ([PlayerCommand.Back])
+ * hides it: a skip button until the playback leaves the segment, up next until the position is back before where it
+ * came up. Select or Enter presses it ([InputContext.prompt]); on TV it takes focus as it comes up by itself, not as it
  * comes back with the controls the viewer brought up.
  * @param kind what it does; the views' icon (fast-forward, skip-next) and identifier (`player.skip`, `player.upNext`)
  *   go by it.

@@ -766,11 +766,10 @@ final class PlayerTests: TortugaUITestCase {
     /// Up next on the test addon's own series (three 20 s episodes; the stream in a binge group, so the next episode
     /// plays on without asking), 10 s before the first episode's end: it offers "S1E2 · Episode 2" with focus on it,
     /// read as "Play the next episode: S1E2 · Episode 2" with its seconds left as its value ("Automatically in 8
-    /// seconds"), counting down (shot as "upnext-counting"). Up on it, a move the store hears, leaves it counting; Menu
-    /// (Back) dismisses it: the episode ends with the plain button up, no seconds left in its value, and the second
-    /// doesn't follow (shot as "upnext-cancelled"); focus moved back to it by the remote, Select plays the second
-    /// episode.
-    func testUpNextTakesFocusAndBackDismissesIt() throws {
+    /// seconds"), counting down (shot as "upnext-counting"). Up on it, a move the store hears, stops the countdown: the
+    /// plain button stays, no seconds left in its value, the episode ends and the second doesn't follow (shot as
+    /// "upnext-cancelled"); focus moved back to it by the remote, Select plays the second episode.
+    func testUpNextTakesFocusAndAMoveStopsItsCountdown() throws {
         try launchDev(addon: true, open: ["board", "detail:series:tortuga-series", "streams:series:tortuga-series:tortuga-series:1:1"])
         requireFocus("streams.row.0", timeout: 60, "the first episode's Streams panel focuses its first stream")
         moveFocus(to: "streams.row.1", with: .down, "Down reaches the stream in a binge group")
@@ -788,11 +787,6 @@ final class PlayerTests: TortugaUITestCase {
         _ = settledFrame(of: element("player.upNext"))
         shot("upnext-counting")
         press(.up)
-        if !promptCountdown("player.upNext").hasPrefix("Automatically in") {
-            fail("after Up up next says '\(promptCountdown("player.upNext"))' as its value: its countdown stopped")
-        }
-        press(.menu)
-        requireGone("player.upNext", timeout: 5, "Menu dismisses up next")
         var ended = requirePlayback(19, timeout: 20)
         // The episode's end passes (20 s) unless the second follows, which takes the position back; then up next is the
         // plain S1E2 button and the player is at the end, read once as they show there (the button is made anew as the
@@ -800,9 +794,9 @@ final class PlayerTests: TortugaUITestCase {
         _ = holds(for: 3) { (playerPosition() ?? ended) >= 19 }
         ended = playerPosition() ?? ended
         let label = promptLabel("player.upNext"), countdown = promptCountdown("player.upNext")
-        if !label.contains("S1E2") { fail("after Menu and the episode's end up next reads '\(label)', not the plain S1E2 button") }
+        if !label.contains("S1E2") { fail("after Up and the episode's end up next reads '\(label)', not the plain S1E2 button") }
         if !countdown.isEmpty { fail("the plain up next at the episode's end still says '\(countdown)' as its value") }
-        if ended < 19 { fail("after Menu on up next it still played the next episode (the player at \(ended) s)") }
+        if ended < 19 { fail("after Up on up next it still played the next episode (the player at \(ended) s)") }
         shot("upnext-cancelled")
         moveFocus(to: "player.upNext", with: .up, limit: 4, "Up from the controls at the episode's end reaches up next")
         press(.select)
