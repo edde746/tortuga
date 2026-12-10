@@ -82,8 +82,9 @@ sentry = "8.61.1"
 sentry-android-gradle = "6.24.0"
 
 # -- mpv engine --
-# mpv-build's Kotlin engine: the engine API and mpv's state machine (mpv-engine), the desktop engine (mpv-engine-jvm) and
-# the Android engine (mpv-engine-android).
+# mpv-build's Kotlin engine: the engine API and mpv's state machine (mpv-engine-core), the desktop engine
+# (mpv-engine-desktop) and the Android engine (mpv-engine-android), which brings mpv-build's native runtime for Android
+# (mpv-android: libmpv, FFmpeg and the JNI glue, one AAR).
 mpv-engine = "0.1.0"
 
 
@@ -183,9 +184,10 @@ sentry-android-core = { module = "io.sentry:sentry-android-core", version.ref = 
 sentry-android-ndk = { module = "io.sentry:sentry-android-ndk", version.ref = "sentry" }
 
 # -- mpv engine --
-mpv-engine = { module = "dev.edde746:mpv-engine", version.ref = "mpv-engine" }
-mpv-engine-jvm = { module = "dev.edde746:mpv-engine-jvm", version.ref = "mpv-engine" }
+mpv-engine-core = { module = "dev.edde746:mpv-engine-core", version.ref = "mpv-engine" }
+mpv-engine-desktop = { module = "dev.edde746:mpv-engine-desktop", version.ref = "mpv-engine" }
 mpv-engine-android = { module = "dev.edde746:mpv-engine-android", version.ref = "mpv-engine" }
+mpv-android = { module = "dev.edde746:mpv-android", version.ref = "mpv-engine" }
 
 
 [plugins]

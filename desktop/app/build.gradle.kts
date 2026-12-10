@@ -1,4 +1,4 @@
-// The desktop app: Windows, and Linux as an Xwayland client inside a Wayland session.
+// The desktop app: Windows, and Linux natively on Wayland (JetBrains Runtime's Wayland toolkit).
 //
 //   ./gradlew :app-desktop:run --args="--mpv-log mpv.log"
 //   ./gradlew :app-desktop:writeHarnessArgs && "$(cat desktop/app/build/run/java.txt)" @desktop/app/build/run/harness.args \
@@ -25,8 +25,11 @@ val isLinux = System.getProperty("os.name").startsWith("Linux")
 val isWindows = System.getProperty("os.name").startsWith("Windows")
 val mainClassName = "com.edde746.tortuga.desktop.MainKt"
 val nativeAccess = "--enable-native-access=ALL-UNNAMED"
-// The app's JVM flags: FFM, and the AWT internals that reach each window's native window (its HWND, or its X window
-// and AWT's X connection) for its dark title bar and frame (desktop-platform's and mpv-engine-jvm's DesktopWindow). On
+// The app's JVM flags: FFM, and the AWT internals that reach each window's native window: its HWND on Windows, for
+// its dark title bar and frame and its borderless fullscreen (desktop-platform's DesktopWindow); on Linux the Wayland
+// toolkit's windows, where mpv-engine-desktop's WaylandWindow puts the video plane under the window's surface, and
+// AWT's X connection, for the chrome of a window in an X11 session (DesktopWindow). No -Dawt.toolkit.name (the engine's
+// WaylandSession picks the toolkit) and no -Dsun.java2d.uiScale (a window would shrink at a fractional scale). On
 // Windows also Windows's proxy settings, which the JDK's default proxy selector (and so the HTTP client) reads only
 // with java.net.useSystemProxies.
 // -XX:-UseBASE64Intrinsics turns off HotSpot's AVX-512 Base64 decoder, which writes past its output on malformed input
@@ -39,14 +42,18 @@ val appJvmFlags = listOf(
     nativeAccess,
     "-XX:-UseBASE64Intrinsics",
     "--add-exports=java.desktop/sun.awt=ALL-UNNAMED",
-    if (isLinux) "--add-opens=java.desktop/sun.awt.X11=ALL-UNNAMED" else "--add-exports=java.desktop/sun.awt.windows=ALL-UNNAMED",
-) + (if (isLinux) emptyList() else listOf("-Djava.net.useSystemProxies=true")) +
-    if (isWindows) listOf("-Djavax.accessibility.assistive_technologies=com.sun.java.accessibility.AccessBridge") else emptyList()
+) + (
+    if (isLinux) {
+        listOf("--add-exports=java.desktop/sun.awt.wl=ALL-UNNAMED", "--add-opens=java.desktop/sun.awt.X11=ALL-UNNAMED")
+    } else {
+        listOf("--add-exports=java.desktop/sun.awt.windows=ALL-UNNAMED", "-Djava.net.useSystemProxies=true")
+    }
+) + if (isWindows) listOf("-Djavax.accessibility.assistive_technologies=com.sun.java.accessibility.AccessBridge") else emptyList()
 // version.xcconfig, through settings.gradle.kts.
 val appVersion = project.extra["tortuga.version"] as String
 
-// mpv-jvm's extracted libmpv artifact, passed to the app as -Dmpv.dir (mpv-engine-jvm's MpvNatives), and packaged with
-// the app (below).
+// mpv-jvm's extracted libmpv artifact, passed to the app as -Ddev.edde746.mpv.dir (mpv-engine-desktop's MpvNatives),
+// and packaged with the app (below).
 val mpvNatives = configurations.dependencyScope("mpvNatives")
 val mpvNativesPath = configurations.resolvable("mpvNativesPath") {
     extendsFrom(mpvNatives.get())
@@ -256,7 +263,7 @@ abstract class MpvDirArgument : CommandLineArgumentProvider {
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val natives: ConfigurableFileCollection
 
-    override fun asArguments() = listOf("-Dmpv.dir=${natives.singleFile.absolutePath}")
+    override fun asArguments() = listOf("-Ddev.edde746.mpv.dir=${natives.singleFile.absolutePath}")
 }
 
 tasks.withType<JavaExec>().configureEach {
@@ -310,7 +317,7 @@ tasks.register("writeHarnessArgs") {
         val harness = classpath.files.filter { it !in app && it.exists() }
         val cp = (listOf(jar.get().asFile) + harness).joinToString(File.pathSeparator, transform = ::path)
         val flags = appJvmFlags + listOf(
-            "-Dmpv.dir=\"${path(natives.get().singleFile)}\"",
+            "-Ddev.edde746.mpv.dir=\"${path(natives.get().singleFile)}\"",
             "-Dcompose.application.resources.dir=\"${path(appResources.get().destinationDir)}\"",
             "-cp \"$cp\"",
         )

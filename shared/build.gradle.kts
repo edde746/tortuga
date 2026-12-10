@@ -103,7 +103,7 @@ kotlin {
             export(libs.edde746.trackers)
             // The engine API the Swift engine implements and the playback code hands it (PlayerEngine, EngineState,
             // MpvLifecycle...), under the names Swift has always seen.
-            export(libs.mpv.engine)
+            export(libs.mpv.engine.core)
         }
     }
 
@@ -111,8 +111,8 @@ kotlin {
         commonMain.dependencies {
             // The tracker service clients, whose types the app's tracker API takes and returns.
             api(libs.edde746.trackers)
-            // The engine API (PlayerEngine and its types) and mpv's state machine: mpv-build's mpv-engine.
-            api(libs.mpv.engine)
+            // The engine API (PlayerEngine and its types) and mpv's state machine: mpv-build's mpv-engine-core.
+            api(libs.mpv.engine.core)
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.serialization.json)
             // JCA on JVM/Android, CryptoKit (CommonCrypto fallback) on Apple.
@@ -494,7 +494,7 @@ val mpvNativesPath = configurations.resolvable("mpvNativesPath") {
     attributes { attribute(Usage.USAGE_ATTRIBUTE, objects.named("tortuga-mpv-natives")) }
 }
 dependencies {
-    add(mpvArtefacts.name, project.extra["mpv.aar"] as String)
+    add(mpvArtefacts.name, variantOf(libs.mpv.android) { artifactType("aar") })
     add(mpvNatives.name, project(":mpv-jvm"))
 }
 tasks.named<Test>("jvmTest") { filter { licenseTests.forEach { excludeTestsMatching(it) } } }

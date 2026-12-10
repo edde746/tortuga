@@ -1,7 +1,6 @@
-// The Android engine for app-android: mpv-build's mpv-engine-android (MpvPlayerEngine, its Surfaces and views) on the
-// mpv-android AAR pinned in mpv-build.lock.json, which settings.gradle.kts declares where Gradle fetches it and names
-// `mpv.aar`; and the files the engine reads from the APK's assets (src/main/assets): the subtitle fonts
-// (`subtitle-fonts/`) and the player's bundled shaders (`shaders/`), which the desktop and Apple apps ship too.
+// The Android engine for app-android: mpv-build's mpv-engine-android (MpvPlayerEngine, its Surfaces and views, the
+// subtitle fonts, and mpv-build's mpv-android runtime: libmpv, FFmpeg and the JNI glue), and the player's bundled
+// shaders in the APK's assets (src/main/assets/shaders/), which the desktop and Apple apps ship too.
 plugins {
     alias(libs.plugins.android.library)
 }
@@ -23,5 +22,4 @@ android {
 dependencies {
     api(project(":shared"))
     api(libs.mpv.engine.android)
-    implementation(project.extra["mpv.aar"] as String)
 }

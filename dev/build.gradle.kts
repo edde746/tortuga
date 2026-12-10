@@ -80,7 +80,7 @@ kotlin {
             export(project(":shared"))
             // As :shared's TortugaKit: the tracker types the Swift code names keep their Swift names.
             export(libs.edde746.trackers)
-            export(libs.mpv.engine)
+            export(libs.mpv.engine.core)
         }
     }
 
@@ -88,7 +88,7 @@ kotlin {
         commonMain.dependencies {
             api(project(":shared"))
             api(libs.edde746.trackers)
-            api(libs.mpv.engine)
+            api(libs.mpv.engine.core)
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.ktor.client.core)
             implementation(libs.cryptography.core)

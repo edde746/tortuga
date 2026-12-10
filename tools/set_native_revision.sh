@@ -3,21 +3,21 @@
 #
 # mpv-build publishes content-addressed binaries on every push to main, so a commit names the exact bytes for
 # every platform. Each platform records its own commit, and these sites carry the pins:
-#   mpv-build.lock.json                 every platform's commit; Android's AAR and the Linux and Windows tarballs
-#                                       (Linux and Windows read by mpv-build's dev.edde746.mpv-artifacts plugin;
-#                                       Android's by settings.gradle.kts)
-#   gradle/verification-metadata.xml    the Android AAR's sha256 again, which Gradle's dependency verification checks
+#   mpv-build.lock.json                 every platform's commit; the Linux and Windows tarballs (read by mpv-build's
+#                                       dev.edde746.mpv-artifacts plugin) and Android's AAR: the one mpv-build's
+#                                       mpv-engine-android library brings as dev.edde746:mpv-android (the engine's
+#                                       version in gradle/libs.versions.toml decides which), recorded here beside the
+#                                       other platforms' pins
 #   apple/project.yml                   the MPVKit Swift package revision (the line tagged "# mpv-build pin"), which
 #                                       must equal the lock's apple commit (the dev.edde746.mpv-artifacts plugin fails
 #                                       the build when they differ)
 #
 # Android and Windows are on e5dac97, Apple on dfe5b5d (the MpvEngine Swift product over e5dac97's binaries, the same
-# key). Linux stays on 863bd50: from e5dac97 on, its libmpv draws with
-# gpu-next, whose libplacebo calls libstdc++'s std::from_chars for floats on the user shader path without listing
-# libstdc++ as a needed library, so SteamOS 3.8 fails the first shader with an undefined symbol. Check that symbol
-# (readelf -d, nm -D) before moving Linux. From mpv-build's pull request #14 (069cc95f5, patch 0142) on, subtitles
-# show a refresh early on MediaTek Android TV boxes, as on Amlogic ones, unless the embedder sets
-# vo-mediacodec-osd-vsync-delay=1 there (mpv-build's README); the Android engine does.
+# key), Linux on 2fb622f: its libmpv links libstdc++, which libplacebo's std::from_chars calls on the user shader
+# path need (mpv-build #34; before it, SteamOS 3.8 failed the first shader with an undefined symbol). From
+# mpv-build's pull request #14 (069cc95f5, patch 0142) on, subtitles show a refresh early on MediaTek Android TV
+# boxes, as on Amlogic ones, unless the embedder sets vo-mediacodec-osd-vsync-delay=1 there (mpv-build's README); the
+# Android engine does.
 #
 # mpv-build.lock.json schema (JSON has no comments):
 #   {
@@ -32,7 +32,7 @@
 #         "commit": "<40-char sha>",  the mpv-build commit this platform is pinned to
 #         "assetBase": "https://...", the group's release download base
 #         "aar": {
-#           "key": "<12-hex>",        its content-address key: the version Gradle resolves
+#           "key": "<12-hex>",        its content-address key
 #           "asset": "<file name>",   downloaded as <assetBase>/<asset>
 #           "checksum": "<sha256>",
 #           "assetBase": "https://..."  only when artifacts.json records one: the release of the publish run that
@@ -61,7 +61,7 @@
 #
 # Usage: tools/set_native_revision.sh [--only <android|linux|windows|apple>] <40-char sha | latest>
 #   latest = the current head of mpv-build's main branch. Without --only every platform moves to the commit; with it
-#   only that platform's entry (and for android gradle/verification-metadata.xml, for apple apple/project.yml) does.
+#   only that platform's entry (and for apple apple/project.yml) does.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo="edde746/mpv-build"
@@ -133,34 +133,6 @@ with open("mpv-build.lock.json", "w") as f:
     f.write("\n")
 pins = {g: (a["commit"][:12], (a.get("aar") or a)["key"]) for g, a in out["artifacts"].items()}
 print("mpv-build.lock.json (commit, key) ->", pins)
-if only and only != "android":
-    sys.exit(0)
-
-# Gradle verifies only what this names; every other dependency stays trusted, as without the file.
-aar = out["artifacts"].get("android", {}).get("aar")
-component = "" if not aar else f"""
-      <component group="edde746" name="mpv-android" version="{aar['key']}">
-         <artifact name="mpv-android-{aar['key']}.aar">
-            <sha256 value="{aar['checksum']}" origin="mpv-build.lock.json"/>
-         </artifact>
-      </component>"""
-with open("gradle/verification-metadata.xml", "w") as f:
-    f.write(f"""<?xml version="1.0" encoding="UTF-8"?>
-<!-- Written by tools/set_native_revision.sh with mpv-build.lock.json: the mpv-android AAR's sha256, checked by Gradle
-     wherever it resolves the AAR. Every other group is trusted. -->
-<verification-metadata xmlns="https://schema.gradle.org/dependency-verification" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="https://schema.gradle.org/dependency-verification https://schema.gradle.org/dependency-verification/dependency-verification-1.3.xsd">
-   <configuration>
-      <verify-metadata>true</verify-metadata>
-      <verify-signatures>false</verify-signatures>
-      <trusted-artifacts>
-         <trust group="^(?!edde746$).*$" regex="true"/>
-      </trusted-artifacts>
-   </configuration>
-   <components>{component}
-   </components>
-</verification-metadata>
-""")
-print("gradle/verification-metadata.xml ->", aar["key"] if aar else "no mpv-android")
 EOF
 
 [[ -z "$only" || "$only" == apple ]] || exit 0

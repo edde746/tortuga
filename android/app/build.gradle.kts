@@ -303,7 +303,7 @@ abstract class CheckLicenseTexts : DefaultTask() {
 
 val mpvAar = configurations.dependencyScope("mpvAar")
 val mpvAarFile = configurations.resolvable("mpvAarFile") { extendsFrom(mpvAar.get()) }
-dependencies { add(mpvAar.name, project.extra["mpv.aar"] as String) }
+dependencies { add(mpvAar.name, variantOf(libs.mpv.android) { artifactType("aar") }) }
 
 // The digit a per-ABI APK's versionCode ends in (onVariants, below), by which a store's APK slot names its ABI.
 val abiDigits = mapOf("armeabi-v7a" to 1, "arm64-v8a" to 2, "x86_64" to 3)
