@@ -27,11 +27,12 @@ import com.edde746.tortuga.presentation.menu.MediaAction
 import com.edde746.tortuga.presentation.menu.MediaActions
 import com.edde746.tortuga.presentation.navigation.DetailVideoAction
 import com.edde746.tortuga.strings.T
-import com.edde746.trackers.TrackerException
-import com.edde746.trackers.TrackerService
-import com.edde746.trackers.catalog.TrackerCatalog
-import com.edde746.trackers.catalog.TrackerCatalogPage
-import com.edde746.trackers.catalog.TrackerCatalogSource
+import dev.edde746.trackers.TrackerException
+import dev.edde746.trackers.TrackerService
+import dev.edde746.trackers.catalog.CatalogType
+import dev.edde746.trackers.catalog.TrackerCatalog
+import dev.edde746.trackers.catalog.TrackerCatalogPage
+import dev.edde746.trackers.catalog.TrackerCatalogSource
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -367,8 +368,8 @@ class BoardStoreTest {
         TrackerService.TRAKT,
         listOf(
             TrackerCatalog(TrackerService.TRAKT, "watchlist", TrackerCatalog.Kind.WATCHLIST, type = null),
-            TrackerCatalog(TrackerService.TRAKT, "trending.movie", TrackerCatalog.Kind.TRENDING, "movie"),
-            TrackerCatalog(TrackerService.TRAKT, "recommended.series", TrackerCatalog.Kind.RECOMMENDED, "series"),
+            TrackerCatalog(TrackerService.TRAKT, "trending.movie", TrackerCatalog.Kind.TRENDING, CatalogType.MOVIE),
+            TrackerCatalog(TrackerService.TRAKT, "recommended.series", TrackerCatalog.Kind.RECOMMENDED, CatalogType.SERIES),
         ),
         mapOf(
             "watchlist" to mapOf(
@@ -510,7 +511,7 @@ class BoardStoreTest {
             TrackerService.TRAKT,
             listOf(
                 TrackerCatalog(TrackerService.TRAKT, "watchlist", TrackerCatalog.Kind.WATCHLIST, type = null),
-                TrackerCatalog(TrackerService.TRAKT, "recommended.series", TrackerCatalog.Kind.RECOMMENDED, "series"),
+                TrackerCatalog(TrackerService.TRAKT, "recommended.series", TrackerCatalog.Kind.RECOMMENDED, CatalogType.SERIES),
             ),
             mapOf(
                 "watchlist" to mapOf(
@@ -555,10 +556,10 @@ class BoardStoreTest {
             TrackerService.TRAKT,
             listOf(
                 TrackerCatalog(TrackerService.TRAKT, "watchlist", TrackerCatalog.Kind.WATCHLIST, type = null),
-                TrackerCatalog(TrackerService.TRAKT, "recommended.movie", TrackerCatalog.Kind.RECOMMENDED, "movie"),
-                TrackerCatalog(TrackerService.TRAKT, "recommended.series", TrackerCatalog.Kind.RECOMMENDED, "series"),
-                TrackerCatalog(TrackerService.TRAKT, "trending.movie", TrackerCatalog.Kind.TRENDING, "movie"),
-                TrackerCatalog(TrackerService.TRAKT, "trending.series", TrackerCatalog.Kind.TRENDING, "series"),
+                TrackerCatalog(TrackerService.TRAKT, "recommended.movie", TrackerCatalog.Kind.RECOMMENDED, CatalogType.MOVIE),
+                TrackerCatalog(TrackerService.TRAKT, "recommended.series", TrackerCatalog.Kind.RECOMMENDED, CatalogType.SERIES),
+                TrackerCatalog(TrackerService.TRAKT, "trending.movie", TrackerCatalog.Kind.TRENDING, CatalogType.MOVIE),
+                TrackerCatalog(TrackerService.TRAKT, "trending.series", TrackerCatalog.Kind.TRENDING, CatalogType.SERIES),
             ),
             mapOf(
                 "watchlist" to mapOf(null to TrackerCatalogPage(listOf(trackerItem("tt0903747", "series", "Breaking Bad")), next = null)),
@@ -802,7 +803,7 @@ class BoardStoreTest {
     @Test
     fun homesShortcutsAreWatchTogetherDownloadsLibraryCalendarThenEachTrackersLists() = runTest {
         val simkl = FakeCatalogSource(TrackerService.SIMKL, listOf(TrackerCatalog(TrackerService.SIMKL, "watchlist", TrackerCatalog.Kind.WATCHLIST, type = null)), emptyMap())
-        val mdblist = FakeCatalogSource(TrackerService.MDBLIST, listOf(TrackerCatalog(TrackerService.MDBLIST, "1", TrackerCatalog.Kind.LIST, "movie", name = "Classics")), emptyMap())
+        val mdblist = FakeCatalogSource(TrackerService.MDBLIST, listOf(TrackerCatalog(TrackerService.MDBLIST, "1", TrackerCatalog.Kind.LIST, CatalogType.MOVIE, name = "Classics")), emptyMap())
         mdblist.failLists = TrackerException.Network(TrackerService.MDBLIST, IllegalStateException("offline"))
         val f = Fixture(this, listOf(CINEMETA), listOf(trakt(), mdblist, simkl), HomeLayout(hidden = listOf("tracker|trakt|recommended.series")))
         runCurrent()

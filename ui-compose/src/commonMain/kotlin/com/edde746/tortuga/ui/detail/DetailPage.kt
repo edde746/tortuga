@@ -46,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -69,10 +70,6 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
-import com.edde746.focus.DirectionalMoves
-import com.edde746.focus.FocusMemory
-import com.edde746.focus.overlayOpener
-import com.edde746.focus.rememberFocus
 import com.edde746.tortuga.presentation.detail.DetailAction
 import com.edde746.tortuga.presentation.detail.DetailActionFit
 import com.edde746.tortuga.presentation.detail.DetailBody
@@ -98,6 +95,7 @@ import com.edde746.tortuga.ui.components.fadeStops
 import com.edde746.tortuga.ui.components.icon
 import com.edde746.tortuga.ui.components.itemEntry
 import com.edde746.tortuga.ui.components.menuGestures
+import com.edde746.tortuga.ui.focus.DirectionalMoves
 import com.edde746.tortuga.ui.focus.StayInViewSpec
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.image.RemoteImage
@@ -109,6 +107,9 @@ import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.contentDirection
+import dev.edde746.focus.FocusMemory
+import dev.edde746.focus.overlayOpener
+import dev.edde746.focus.rememberFocus
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -444,12 +445,14 @@ private fun Headline(
     onNameLift: (Dp) -> Unit = {},
 ) {
     val alignment = if (centred) Alignment.CenterHorizontally else Alignment.Start
+    // The action Down from the IMDb rating goes to: Play, else the library toggle.
+    val below = remember { FocusRequester() }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp), horizontalAlignment = alignment) {
         TitleArt(header, centred, titleBox, onNameLift)
         if (state.showsMetaLine) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = alignment) {
                 MetaLine(header, centred)
-                RatingsRow(state, header.ratings, focus, intents, centred)
+                RatingsRow(state, header.ratings, focus, below, intents, centred)
             }
         }
         if (state.preview) {
@@ -465,7 +468,7 @@ private fun Headline(
             return@Column
         }
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = alignment) {
-            ActionRow(state, focus, intents, centred)
+            ActionRow(state, focus, below, intents, centred)
             state.primaryAction?.episodeTitle?.let {
                 // Whole at a large font scale, on as many lines as it takes.
                 Text(
@@ -509,11 +512,10 @@ private fun MetaLine(header: DetailHeader, centred: Boolean) {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun RatingsRow(state: DetailUiState, ratings: List<DetailRating>, focus: FocusMemory, intents: DetailIntents, centred: Boolean) {
+private fun RatingsRow(state: DetailUiState, ratings: List<DetailRating>, focus: FocusMemory, below: FocusRequester, intents: DetailIntents, centred: Boolean) {
     val userRating = state.userRating?.takeIf { it.text != null }
     if (ratings.isEmpty() && userRating == null && !state.ratingsLine) return
     val metrics = ratingMetrics(tv = false)
-    val below = if (state.primaryAction != null) FOCUS_PLAY else FOCUS_LIBRARY
     // As wide as the content, so each line is centred in it directly: a row as wide as its widest line, centred in
     // turn, rounds twice and can sit a pixel or two off centre.
     FlowRow(
@@ -534,7 +536,7 @@ private fun RatingsRow(state: DetailUiState, ratings: List<DetailRating>, focus:
                     onClick = { intents.openLink(linkId) },
                     modifier = probe
                         .rememberFocus(focus, "rating:${rating.source.key}")
-                        .focusProperties { down = focus.requester(below) },
+                        .focusProperties { down = below },
                 )
             } else {
                 RatingItem(rating, metrics, probe)
@@ -571,12 +573,12 @@ private fun RatingLink(rating: DetailRating, metrics: RatingMetrics, onClick: ()
  * and ⋯ alone don't fit. [centred] (narrow windows): the row is one compact group, which the headline centres.
  */
 @Composable
-private fun ActionRow(state: DetailUiState, focus: FocusMemory, intents: DetailIntents, centred: Boolean) {
+private fun ActionRow(state: DetailUiState, focus: FocusMemory, below: FocusRequester, intents: DetailIntents, centred: Boolean) {
     val buttonSize = LocalTortugaDimens.current.iconButtonSize
     SubcomposeLayout { constraints ->
         val gap = ActionGap.roundToPx()
         val play = state.primaryAction?.let { action ->
-            subcompose("play") { PlayButton(action, focus, intents.play, if (centred) CentredPlayMinWidth else PlayMinWidth) }.single()
+            subcompose("play") { PlayButton(action, focus, intents.play, if (centred) CentredPlayMinWidth else PlayMinWidth, requester = below) }.single()
         }
         // Play at its label's full width, then as many round buttons as fit beside it, each after a gap.
         val slots = when {
@@ -601,7 +603,7 @@ private fun ActionRow(state: DetailUiState, focus: FocusMemory, intents: DetailI
                                 if (state.inLibrary) TortugaIcons.Check else TortugaIcons.Add,
                                 state.libraryActionText,
                                 intents.toggleLibrary,
-                                Modifier.rememberFocus(focus, FOCUS_LIBRARY).layoutProbe("detail.library"),
+                                Modifier.rememberFocus(focus, FOCUS_LIBRARY, below.takeIf { state.primaryAction == null }).layoutProbe("detail.library"),
                                 style = IconButtonStyle.OVER_PICTURE,
                                 selected = state.inLibrary,
                             )

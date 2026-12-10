@@ -17,12 +17,13 @@ import com.edde746.tortuga.presentation.discover.DiscoverUiState
 import com.edde746.tortuga.presentation.search.SearchBody
 import com.edde746.tortuga.presentation.search.SearchGroup
 import com.edde746.tortuga.presentation.search.SearchUiState
-import com.edde746.trackers.ExternalIds
-import com.edde746.trackers.TrackerService
-import com.edde746.trackers.catalog.CatalogItem
-import com.edde746.trackers.catalog.TrackerCatalog
-import com.edde746.trackers.catalog.TrackerCatalogPage
-import com.edde746.trackers.catalog.TrackerCatalogSource
+import com.edde746.tortuga.trackers.catalog.catalogType
+import dev.edde746.trackers.ExternalIds
+import dev.edde746.trackers.TrackerService
+import dev.edde746.trackers.catalog.CatalogItem
+import dev.edde746.trackers.catalog.TrackerCatalog
+import dev.edde746.trackers.catalog.TrackerCatalogPage
+import dev.edde746.trackers.catalog.TrackerCatalogSource
 import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.HttpResponseData
@@ -111,4 +112,4 @@ internal class FakeCatalogSource(
 
 /** A tracker list item as the services give them: an IMDb id, a name and a poster. */
 internal fun trackerItem(imdb: String, type: String, name: String) =
-    CatalogItem(type = type, name = name, ids = ExternalIds(imdb = imdb), poster = "https://img.example/$imdb.jpg")
+    CatalogItem(type = checkNotNull(catalogType(type)), name = name, ids = ExternalIds(imdb = imdb), poster = "https://img.example/$imdb.jpg")

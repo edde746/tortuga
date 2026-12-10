@@ -24,7 +24,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
-import com.edde746.focus.arrowKeyFocus
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.model.PosterShape
 import com.edde746.tortuga.presentation.board.MetaCard
@@ -46,6 +45,7 @@ import com.edde746.tortuga.ui.navigation.NavigationScaffold
 import com.edde746.tortuga.ui.probe.FocusedProbe
 import com.edde746.tortuga.ui.probe.LocalLayoutProbe
 import com.edde746.tortuga.ui.theme.TortugaTheme
+import dev.edde746.focus.arrowKeyFocus
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals

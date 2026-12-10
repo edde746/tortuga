@@ -1,6 +1,8 @@
 package com.edde746.tortuga.strings
 
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Which language the interface is in, and the observable behind `T.locale`. The platform reports the system's
@@ -13,12 +15,14 @@ object InterfaceLocale {
     private var system: List<String> = emptyList()
     private var chosen: String? = null
 
+    private val shown = MutableStateFlow(T.locale)
+
     /**
-     * `T.locale` as the UI should see it: a new value means every string changed. It is `T.locale` whoever set it, so it
-     * never shows a language the strings have left (a test that switches the strings' language and back). A language
-     * without a region gets the system's ([withSystemRegion]), so dates and numbers keep the system's formats.
+     * `T.locale` as the UI should see it: a new value means every string changed. Every change of `T.locale` goes
+     * through here ([apply], [showStrings]), so it never shows a language the strings have left. A language without a
+     * region gets the system's ([withSystemRegion]), so dates and numbers keep the system's formats.
      */
-    val tag: StateFlow<String> = Locales.selected
+    val tag: StateFlow<String> = shown.asStateFlow()
 
     /**
      * The languages this build has strings for (`shared/i18n/<tag>.i18n.json`), English first: those a profile can
@@ -50,8 +54,17 @@ object InterfaceLocale {
         return shown.substringBefore('-').lowercase() in RIGHT_TO_LEFT
     }
 
+    /**
+     * Shows the strings in [tag] as they stand, past the system's languages and the chosen one: the tests that go
+     * through every language, then back to English.
+     */
+    internal fun showStrings(tag: String) {
+        T.locale = tag
+        shown.value = T.locale
+    }
+
     private fun apply() {
-        T.locale = withSystemRegion(chosen ?: system.firstOrNull { Locales.hasStrings(it) } ?: system.firstOrNull() ?: Locales.available[0])
+        showStrings(withSystemRegion(chosen ?: system.firstOrNull { Locales.hasStrings(it) } ?: system.firstOrNull() ?: Locales.available[0]))
     }
 
     /**

@@ -84,7 +84,6 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.edde746.focus.arrowKeyFocus
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.menu.FilterChip
 import com.edde746.tortuga.ui.adaptive.LocalWindowLayout
@@ -94,6 +93,7 @@ import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.contentDirection
+import dev.edde746.focus.arrowKeyFocus
 
 /**
  * Opens an item's menu the way each input asks for one: a secondary (right) click on the element, or the Menu key (a

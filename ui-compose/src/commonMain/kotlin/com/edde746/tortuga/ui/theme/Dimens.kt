@@ -7,11 +7,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.edde746.focus.FocusLook
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.model.PosterShape
 import com.edde746.tortuga.ui.adaptive.WidthClass
 import com.edde746.tortuga.ui.adaptive.WindowLayout
+import dev.edde746.focus.FocusLook
 
 /** The overscan-safe band along a TV's top and bottom edges: 5 % of its 540 dp height. */
 val TvSafeVertical = 27.dp
@@ -21,6 +21,18 @@ val TvSafeVertical = 27.dp
  * the content colour of the primary fill it takes; nothing grows.
  */
 private val FlatFocus = FocusLook(ring = 2.dp, ringColor = LocalContentColor, insetRingColor = TortugaColors.OnPrimary)
+
+/** How focus looks on TV: [FlatFocus]'s ring, on artwork that grows by 6 % and controls by 5 %. */
+private val TvFocus = FocusLook(
+    ring = 2.dp,
+    artworkScale = 1.06f,
+    controlScale = 1.05f,
+    ringColor = LocalContentColor,
+    insetRingColor = TortugaColors.OnPrimary,
+)
+
+/** Whether focused controls grow (on TV): the layout then keeps room around them. */
+val FocusLook.grows: Boolean get() = controlScale > 1f
 
 /**
  * Size tokens for the window at hand ([com.edde746.tortuga.ui.adaptive.AdaptiveLayout] provides them): dense on
@@ -65,7 +77,7 @@ data class TortugaDimens(
             layout.formFactor == FormFactor.TV -> TortugaDimens(
                 screenPadding = 48.dp, gutter = 16.dp, sectionSpacing = 24.dp, shelfHeaderGap = 8.dp, posterWidth = 150.dp,
                 sectionTitleSize = 22.sp, chipHeight = 40.dp, controlHeight = 48.dp, iconButtonSize = 48.dp,
-                focus = FlatFocus.copy(artworkScale = 1.06f, controlScale = 1.05f), contentMaxWidth = 1100.dp,
+                focus = TvFocus, contentMaxWidth = 1100.dp,
             )
             layout.widthClass == WidthClass.COMPACT -> TortugaDimens(
                 screenPadding = 16.dp, gutter = 10.dp, sectionSpacing = 16.dp, shelfHeaderGap = 8.dp, posterWidth = 104.dp,

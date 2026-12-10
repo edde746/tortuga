@@ -77,7 +77,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.zIndex
-import com.edde746.focus.focusHome
 import com.edde746.tortuga.app.AppSession
 import com.edde746.tortuga.input.InputEvent
 import com.edde746.tortuga.input.InputKey
@@ -107,6 +106,7 @@ import com.edde746.tortuga.ui.watch.RoomActions
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
+import dev.edde746.focus.focusHome
 import kotlinx.coroutines.flow.StateFlow
 
 /**

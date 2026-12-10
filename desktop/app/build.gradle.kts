@@ -26,9 +26,9 @@ val isWindows = System.getProperty("os.name").startsWith("Windows")
 val mainClassName = "com.edde746.tortuga.desktop.MainKt"
 val nativeAccess = "--enable-native-access=ALL-UNNAMED"
 // The app's JVM flags: FFM, and the AWT internals that reach each window's native window (its HWND, or its X window
-// and AWT's X connection) for its dark title bar and frame (mpv-engine-jvm's DesktopWindow.useDarkChrome). On Windows also
-// Windows's proxy settings, which the JDK's default proxy selector (and so the HTTP client) reads only with
-// java.net.useSystemProxies.
+// and AWT's X connection) for its dark title bar and frame (desktop-platform's and mpv-engine-jvm's DesktopWindow). On
+// Windows also Windows's proxy settings, which the JDK's default proxy selector (and so the HTTP client) reads only
+// with java.net.useSystemProxies.
 // -XX:-UseBASE64Intrinsics turns off HotSpot's AVX-512 Base64 decoder, which writes past its output on malformed input
 // (CVE-2026-114938, "Java4Shell") on the shipped 25.0.4 runtimes. Remove it once both runtimes (Temurin on Windows,
 // JetBrains Runtime on Linux, both pinned in .github/workflows/build.yml) are a build with the fix: 25.0.5.1 or later.
@@ -39,7 +39,7 @@ val appJvmFlags = listOf(
     nativeAccess,
     "-XX:-UseBASE64Intrinsics",
     "--add-exports=java.desktop/sun.awt=ALL-UNNAMED",
-    "--add-exports=java.desktop/sun.awt.${if (isLinux) "X11" else "windows"}=ALL-UNNAMED",
+    if (isLinux) "--add-opens=java.desktop/sun.awt.X11=ALL-UNNAMED" else "--add-exports=java.desktop/sun.awt.windows=ALL-UNNAMED",
 ) + (if (isLinux) emptyList() else listOf("-Djava.net.useSystemProxies=true")) +
     if (isWindows) listOf("-Djavax.accessibility.assistive_technologies=com.sun.java.accessibility.AccessBridge") else emptyList()
 // version.xcconfig, through settings.gradle.kts.
@@ -64,13 +64,11 @@ dependencies {
     // Crash reports (Main.kt starts Sentry's Java SDK through ui-compose's SentryReports).
     implementation(libs.sentry.java)
     // The Windows and Linux system services (media controls, secret stores, display awake, single instance, Discord's
-    // IPC, file dialogs, network changes): the kit's desktop-platform library.
-    implementation(libs.desktop.platform)
-    // Its D-Bus services (MPRIS, the screen saver inhibition, the Flatpak's file dialogs), which it compiles against
-    // only: shipped in Linux builds alone.
-    if (isLinux) {
-        runtimeOnly(libs.dbus.java.core)
-        runtimeOnly(libs.dbus.java.transport.unixsocket)
+    // IPC, file dialogs, network changes): the kit's desktop-platform library. Linux builds take its linux feature,
+    // which brings dbus-java for its D-Bus services (MPRIS, the screen saver inhibition, the Flatpak's file dialogs);
+    // the other builds ship without it.
+    implementation(libs.desktop.platform) {
+        if (isLinux) capabilities { requireCapability("dev.edde746:desktop-platform-linux") }
     }
     add(mpvNatives.name, project(":mpv-jvm"))
     testImplementation(kotlin("test"))

@@ -39,10 +39,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.edde746.focus.FocusMemory
-import com.edde746.focus.RestoreFocus
-import com.edde746.focus.rememberFocus
-import com.edde746.focus.rememberFocusMemory
 import com.edde746.tortuga.downloads.DownloadStatus
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.downloads.DownloadAction
@@ -92,6 +88,10 @@ import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.contentDirection
 import com.edde746.tortuga.ui.theme.errorColor
+import dev.edde746.focus.FocusMemory
+import dev.edde746.focus.RestoreFocus
+import dev.edde746.focus.rememberFocus
+import dev.edde746.focus.rememberFocusMemory
 
 /**
  * Library's Downloads section ([DownloadsUiState]): the Library's tabs ([FilterBar], the tabs alone), then the offline

@@ -30,7 +30,7 @@ import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.errorColor
-import com.edde746.trackers.TrackerService
+import dev.edde746.trackers.TrackerService
 
 /**
  * The trackers' watchlists for one title ([WatchlistSheet]), a [TortugaSheet] (on TV the side panel) as the rating

@@ -30,9 +30,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.edde746.focus.inViewAboveKeyboard
-import com.edde746.focus.rememberKeyboardOnSelect
-import com.edde746.focus.remoteLeavesField
 import com.edde746.tortuga.presentation.settings.SettingMultiChoiceRow
 import com.edde746.tortuga.presentation.settings.SettingToggleRow
 import com.edde746.tortuga.presentation.settings.StreamPatternKind
@@ -49,6 +46,9 @@ import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.errorColor
+import dev.edde746.focus.inViewAboveKeyboard
+import dev.edde746.focus.rememberKeyboardOnSelect
+import dev.edde746.focus.remoteLeavesField
 
 /** What the Streams group has open over the pane: the qualities', ranges' or codecs' switches, or one pattern's editor. */
 internal sealed interface StreamSettingsOverlay {

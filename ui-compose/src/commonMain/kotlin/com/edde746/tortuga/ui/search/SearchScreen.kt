@@ -63,14 +63,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.edde746.focus.FOCUS_RETRY_FRAMES
-import com.edde746.focus.FocusMemory
-import com.edde746.focus.OnTextChange
-import com.edde746.focus.RestoreFocus
-import com.edde746.focus.rememberFocus
-import com.edde746.focus.rememberFocusMemory
-import com.edde746.focus.rememberKeyboardOnSelect
-import com.edde746.focus.remoteLeavesField
 import com.edde746.tortuga.app.AppSession
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.board.MetaCard
@@ -101,12 +93,22 @@ import com.edde746.tortuga.ui.components.TortugaIconButton
 import com.edde746.tortuga.ui.components.TortugaSurface
 import com.edde746.tortuga.ui.components.contentColumn
 import com.edde746.tortuga.ui.components.shelfSpacing
+import com.edde746.tortuga.ui.focus.FOCUS_RETRY_FRAMES
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.navigation.statusBarOverlap
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.contentDirection
+import dev.edde746.focus.FocusMemory
+import dev.edde746.focus.OnTextChange
+import dev.edde746.focus.PrimaryInput
+import dev.edde746.focus.RestoreFocus
+import dev.edde746.focus.primaryInput
+import dev.edde746.focus.rememberFocus
+import dev.edde746.focus.rememberFocusMemory
+import dev.edde746.focus.rememberKeyboardOnSelect
+import dev.edde746.focus.remoteLeavesField
 
 /**
  * Search for [app]'s profile, over a store the navigator keeps for the session (Search is a tab: shown again, it has
@@ -262,8 +264,8 @@ private fun SearchField(
     val dimens = LocalTortugaDimens.current
     val focusManager = LocalFocusManager.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    // TV: focus lands here on open, and the keyboard waits for Select.
-    val keyboard = rememberKeyboardOnSelect()
+    // TV (the desktop's TV layout too): focus lands here on open, and the keyboard waits for Select.
+    val keyboard = rememberKeyboardOnSelect(waitsForSelect = primaryInput() == PrimaryInput.Remote)
     val fieldFocus = remember { FocusRequester() }
     val clearFocus = remember { FocusRequester() }
     Box(Modifier.fillMaxWidth().padding(start = dimens.screenPadding, end = dimens.screenPadding, top = 12.dp, bottom = 8.dp)) {

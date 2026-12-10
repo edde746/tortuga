@@ -1,6 +1,6 @@
 package com.edde746.tortuga.trackers.connections
 
-import com.edde746.trackers.TrackerSession
+import dev.edde746.trackers.TrackerSession
 import io.ktor.http.encodeURLPathPart
 import kotlinx.serialization.Serializable
 

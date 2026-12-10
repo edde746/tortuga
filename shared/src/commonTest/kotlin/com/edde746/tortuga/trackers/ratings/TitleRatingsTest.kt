@@ -2,9 +2,9 @@ package com.edde746.tortuga.trackers.ratings
 
 import com.edde746.tortuga.presentation.detail.DetailRatings
 import com.edde746.tortuga.presentation.detail.RatingLogo
-import com.edde746.trackers.TrackerService
-import com.edde746.trackers.ratings.RatingSource
-import com.edde746.trackers.ratings.TitleRating
+import dev.edde746.trackers.TrackerService
+import dev.edde746.trackers.ratings.RatingSource
+import dev.edde746.trackers.ratings.TitleRating
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

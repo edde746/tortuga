@@ -54,12 +54,6 @@ import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import com.edde746.focus.FocusVisibility
-import com.edde746.focus.LocalFocusVisibility
-import com.edde746.focus.LocalScreenFocus
-import com.edde746.focus.ScreenFocus
-import com.edde746.focus.arrowKeyFocus
-import com.edde746.focus.trackFocusVisibility
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.model.PosterShape
 import com.edde746.tortuga.presentation.board.BoardBody
@@ -81,7 +75,13 @@ import com.edde746.tortuga.ui.probe.LayoutProbe
 import com.edde746.tortuga.ui.probe.LocalLayoutProbe
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.TortugaTheme
-import com.edde746.trackers.TrackerService
+import dev.edde746.focus.FocusVisibility
+import dev.edde746.focus.LocalFocusVisibility
+import dev.edde746.focus.LocalScreenFocus
+import dev.edde746.focus.ScreenFocus
+import dev.edde746.focus.arrowKeyFocus
+import dev.edde746.focus.trackFocusVisibility
+import dev.edde746.trackers.TrackerService
 import java.awt.event.KeyEvent
 import java.io.File
 import javax.imageio.ImageIO

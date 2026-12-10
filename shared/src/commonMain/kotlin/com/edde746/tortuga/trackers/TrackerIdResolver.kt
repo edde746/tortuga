@@ -2,8 +2,8 @@ package com.edde746.tortuga.trackers
 
 import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.model.StremioId
-import com.edde746.trackers.AnimeIds
-import com.edde746.trackers.ExternalIds
+import dev.edde746.trackers.AnimeIds
+import dev.edde746.trackers.ExternalIds
 
 /**
  * A Stremio video to identify for the trackers.

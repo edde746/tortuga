@@ -73,7 +73,7 @@ import com.edde746.tortuga.trackers.WatchlistLine
 import com.edde746.tortuga.trackers.ids.AnimeEntryTitles
 import com.edde746.tortuga.trackers.ids.EntryTitle
 import com.edde746.tortuga.trackers.ratings.TitleRatings
-import com.edde746.trackers.ratings.TitleRating
+import dev.edde746.trackers.ratings.TitleRating
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob

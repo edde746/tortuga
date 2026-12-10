@@ -1,7 +1,7 @@
 package com.edde746.tortuga.presentation.settings
 
 import com.edde746.tortuga.presentation.account.DeviceCodeUiState
-import com.edde746.trackers.TrackerService
+import dev.edde746.trackers.TrackerService
 
 /**
  * The Trackers section of Settings: the tracker services this build can connect, each with its

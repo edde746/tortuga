@@ -16,11 +16,11 @@ import com.edde746.tortuga.playback.session.StreamAutoPicker
 import com.edde746.tortuga.presentation.navigation.DetailVideoAction
 import com.edde746.tortuga.presentation.profiles.ParentCheck
 import com.edde746.tortuga.trackers.TrackerFixture
-import com.edde746.trackers.TrackerException
-import com.edde746.trackers.TrackerService
-import com.edde746.trackers.TrackerService.MDBLIST
-import com.edde746.trackers.TrackerService.SIMKL
-import com.edde746.trackers.TrackerService.TRAKT
+import dev.edde746.trackers.TrackerException
+import dev.edde746.trackers.TrackerService
+import dev.edde746.trackers.TrackerService.Companion.MDBLIST
+import dev.edde746.trackers.TrackerService.Companion.SIMKL
+import dev.edde746.trackers.TrackerService.Companion.TRAKT
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.flow.MutableStateFlow

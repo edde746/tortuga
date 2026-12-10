@@ -34,11 +34,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.edde746.focus.FocusInto
-import com.edde746.focus.RestoreFocus
-import com.edde746.focus.focusHomeGroup
-import com.edde746.focus.rememberFocus
-import com.edde746.focus.rememberFocusMemory
 import com.edde746.tortuga.app.AppSession
 import com.edde746.tortuga.app.SettingsSession
 import com.edde746.tortuga.model.FormFactor
@@ -66,6 +61,11 @@ import com.edde746.tortuga.ui.profiles.ProfileAvatarTile
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.contentDirection
+import dev.edde746.focus.FocusInto
+import dev.edde746.focus.RestoreFocus
+import dev.edde746.focus.focusHomeGroup
+import dev.edde746.focus.rememberFocus
+import dev.edde746.focus.rememberFocusMemory
 
 /**
  * The Settings screen of [app] over its [SettingsSession] (shared: kept for the session, Settings being a tab, so a

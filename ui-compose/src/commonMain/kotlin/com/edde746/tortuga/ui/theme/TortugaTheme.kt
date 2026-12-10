@@ -29,8 +29,8 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.edde746.focus.FocusVisibleIndication
 import com.edde746.tortuga.strings.InterfaceLocale
+import dev.edde746.focus.FocusVisibleIndication
 
 /**
  * The OLED palette: true black screens, neutral greys for everything raised, near-white text and

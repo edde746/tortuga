@@ -17,8 +17,8 @@ import com.edde746.tortuga.presentation.menu.WatchlistMarks
 import com.edde746.tortuga.presentation.menu.menuDownload
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
-import com.edde746.trackers.ratings.RatingSource
-import com.edde746.trackers.ratings.TitleRating
+import dev.edde746.trackers.ratings.RatingSource
+import dev.edde746.trackers.ratings.TitleRating
 
 // Text and cards shared by the Board, Discover, Search and Library stores.
 

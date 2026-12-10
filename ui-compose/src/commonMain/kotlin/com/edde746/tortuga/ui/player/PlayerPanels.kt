@@ -67,8 +67,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.edde746.focus.isFocusVisible
-import com.edde746.focus.remoteScroll
 import com.edde746.tortuga.input.PlayerCommand
 import com.edde746.tortuga.presentation.player.ControlsScrim
 import com.edde746.tortuga.presentation.player.ErrorAction
@@ -90,6 +88,8 @@ import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.contentDirection
 import com.edde746.tortuga.ui.theme.errorColor
+import dev.edde746.focus.isFocusVisible
+import dev.edde746.focus.remoteScroll
 import kotlin.math.min
 
 /**

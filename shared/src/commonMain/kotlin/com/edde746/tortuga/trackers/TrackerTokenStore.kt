@@ -5,10 +5,10 @@ import com.edde746.tortuga.secrets.SecretStore
 import com.edde746.tortuga.sync.account.AccountError
 import com.edde746.tortuga.sync.account.AccountException
 import com.edde746.tortuga.sync.account.SessionVault
-import com.edde746.trackers.TrackerException
-import com.edde746.trackers.TrackerService
-import com.edde746.trackers.TrackerSession
 import kotlin.coroutines.cancellation.CancellationException
+import dev.edde746.trackers.TrackerException
+import dev.edde746.trackers.TrackerService
+import dev.edde746.trackers.TrackerSession
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json

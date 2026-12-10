@@ -18,7 +18,6 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
-import com.edde746.focus.arrowKeyFocus
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.streams.GroupStatus
 import com.edde746.tortuga.presentation.streams.StreamGroup
@@ -28,6 +27,7 @@ import com.edde746.tortuga.presentation.streams.StreamsBody
 import com.edde746.tortuga.presentation.streams.StreamsUiState
 import com.edde746.tortuga.ui.adaptive.AdaptiveLayout
 import com.edde746.tortuga.ui.theme.TortugaTheme
+import dev.edde746.focus.arrowKeyFocus
 import kotlin.test.Test
 
 /** The suggested stream's mark: "Suggested" above its name and why under it, part of its row on every layout. */

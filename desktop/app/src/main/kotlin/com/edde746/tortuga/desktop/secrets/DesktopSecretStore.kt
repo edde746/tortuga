@@ -1,12 +1,12 @@
 package com.edde746.tortuga.desktop.secrets
 
-import com.edde746.desktop.secrets.LibsecretStore
-import com.edde746.desktop.secrets.LinuxSecretStore
-import com.edde746.desktop.secrets.SecretFile
-import com.edde746.desktop.secrets.WindowsCredentialStore
+import com.edde746.tortuga.desktop.PlatformLog
 import com.edde746.tortuga.secrets.SecretStore
+import dev.edde746.desktop.secrets.LibsecretStore
+import dev.edde746.desktop.secrets.LinuxSecretStore
+import dev.edde746.desktop.secrets.SecretStore as PlatformSecretStore
+import dev.edde746.desktop.secrets.WindowsCredentialStore
 import java.nio.file.Path
-import com.edde746.desktop.secrets.SecretStore as PlatformSecretStore
 
 /**
  * The [SecretStore] of the OS the app runs on: Windows Credential Manager ([WindowsCredentialStore], targets
@@ -18,7 +18,7 @@ internal fun desktopSecretStore(dataDirectory: Path): SecretStore {
     val os = System.getProperty("os.name")
     return when {
         os.startsWith("Windows") -> DesktopSecretStore(windowsCredentials())
-        os.startsWith("Linux") -> DesktopSecretStore(LinuxSecretStore(libsecret(), SecretFile(dataDirectory.resolve("secrets.properties"))))
+        os.startsWith("Linux") -> DesktopSecretStore(LinuxSecretStore(libsecret(), dataDirectory.resolve("secrets.properties"), PlatformLog))
         else -> throw UnsupportedOperationException("No secret store for $os: the desktop app supports Windows and Linux")
     }
 }

@@ -43,7 +43,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.edde746.focus.arrowKeyFocus
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.addons.AddonBrowseBody
 import com.edde746.tortuga.presentation.addons.AddonBrowseChoice
@@ -67,6 +66,7 @@ import com.edde746.tortuga.ui.adaptive.AdaptiveLayout
 import com.edde746.tortuga.ui.probe.FocusedProbe
 import com.edde746.tortuga.ui.probe.LocalLayoutProbe
 import com.edde746.tortuga.ui.theme.TortugaTheme
+import dev.edde746.focus.arrowKeyFocus
 import java.io.File
 import javax.imageio.ImageIO
 import kotlin.test.Test

@@ -13,7 +13,7 @@ import com.edde746.tortuga.presentation.menu.FilterChip
 import com.edde746.tortuga.presentation.menu.MediaAction
 import com.edde746.tortuga.presentation.menu.MediaActions
 import com.edde746.tortuga.presentation.navigation.DetailVideoAction
-import com.edde746.tortuga.strings.T
+import com.edde746.tortuga.strings.InterfaceLocale
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -29,7 +29,7 @@ import kotlinx.coroutines.test.runTest
 class LibraryStoreTest {
     @AfterTest
     fun resetLocale() {
-        T.locale = "en"
+        InterfaceLocale.showStrings("en")
     }
 
     private class Host : LibraryHost {
@@ -143,7 +143,7 @@ class LibraryStoreTest {
 
     @Test
     fun typesAreWordedAsDiscoverAndAddonsWordThem() = runTest {
-        T.locale = "ar"
+        InterfaceLocale.showStrings("ar")
         val f = Fixture(this)
         f.add("tt2", "series", "Breaking Bad")
         f.add("tt1", "movie", "Alien")
@@ -225,7 +225,7 @@ class LibraryStoreTest {
         assertEquals(listOf("b", "e", "o", "z"), order(LibrarySort.NAME), "accents and case aside in English")
         assertEquals(listOf("z", "o", "e", "b"), order(LibrarySort.NAME_REVERSE))
         // Swedish puts Ö after Z.
-        T.locale = "sv"
+        InterfaceLocale.showStrings("sv")
         assertEquals(listOf("b", "e", "z", "o"), order(LibrarySort.NAME))
     }
 

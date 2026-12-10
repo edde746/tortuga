@@ -37,7 +37,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.edde746.focus.focusEntry
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.profiles.ProfileAvatar
 import com.edde746.tortuga.strings.T
@@ -53,6 +52,7 @@ import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.errorColor
+import dev.edde746.focus.focusEntry
 
 /** A profile's avatar: its [initial] on the avatar's colours (from the shared avatar set), in a circle [size] wide. */
 @Composable

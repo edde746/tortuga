@@ -66,11 +66,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import com.edde746.focus.HitTarget
-import com.edde746.focus.focusGrowth
-import com.edde746.focus.isFocusVisible
-import com.edde746.focus.overlayOpener
-import com.edde746.focus.rememberHitTarget
 import com.edde746.tortuga.presentation.settings.SettingChoiceRow
 import com.edde746.tortuga.presentation.settings.SettingStepperRow
 import com.edde746.tortuga.presentation.settings.SettingToggleRow
@@ -95,6 +90,11 @@ import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.contentDirection
 import com.edde746.tortuga.ui.theme.errorColor
+import dev.edde746.focus.HitTarget
+import dev.edde746.focus.focusGrowth
+import dev.edde746.focus.isFocusVisible
+import dev.edde746.focus.overlayOpener
+import dev.edde746.focus.rememberHitTarget
 import kotlin.math.abs
 
 /** A page's explanation under its title: what the settings apply to. */

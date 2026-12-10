@@ -32,8 +32,9 @@ import com.edde746.tortuga.presentation.menu.WatchlistMarks
 import com.edde746.tortuga.presentation.settings.serviceName
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
-import com.edde746.trackers.catalog.TrackerCatalogSource
-import com.edde746.trackers.trakt.TraktLists
+import com.edde746.tortuga.trackers.catalog.stremioType
+import dev.edde746.trackers.catalog.TrackerCatalogSource
+import dev.edde746.trackers.trakt.TraktLists
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -423,7 +424,7 @@ class BoardStore internal constructor(
             }
             // A list of both types opens on the type of its first item.
             is RowFeed.Tracker -> {
-                val type = feed.catalog.type ?: row.items.firstOrNull()?.type ?: return
+                val type = feed.catalog.type?.stremioType ?: row.items.firstOrNull()?.type ?: return
                 host.openDiscover(trackerDiscoverLink(feed.source.service, feed.catalog, type))
             }
             null -> Unit
@@ -467,7 +468,7 @@ class BoardStore internal constructor(
             CALENDAR -> host.openCalendar()
             else -> {
                 val (row, list) = trackerLists().firstOrNull { (_, list) -> shortcutKey(list) == key } ?: return
-                val type = list.catalog.type ?: row.items.firstOrNull()?.type ?: "movie"
+                val type = list.catalog.type?.stremioType ?: row.items.firstOrNull()?.type ?: "movie"
                 host.openDiscover(trackerDiscoverLink(list.source.service, list.catalog, type))
             }
         }

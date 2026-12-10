@@ -147,15 +147,7 @@ extension TrackerService {
     /// Its mark in RatingLogos.xcassets, Detail's ratings row's (see `RatingLogo.imageName` for where they come from),
     /// also before its line in Detail's rating picker (`DetailRatingTrackers`) and on its lists' chips on Home
     /// (`BoardShortcuts`).
-    var markImageName: String {
-        switch self {
-        case .trakt: "rating-trakt"
-        case .simkl: "rating-simkl"
-        case .mdblist: "rating-mdblist"
-        case .myanimelist: "rating-myanimelist"
-        case .anilist: "rating-anilist"
-        }
-    }
+    var markImageName: String { id == "mal" ? "rating-myanimelist" : "rating-\(id)" }
 }
 
 /// Connecting a service, in a form: the device code, large, with its QR code, the line offering it to a phone and the

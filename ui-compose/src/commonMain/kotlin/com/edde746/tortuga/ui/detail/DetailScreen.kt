@@ -17,10 +17,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.unit.dp
-import com.edde746.focus.FocusMemory
-import com.edde746.focus.RestoreFocus
-import com.edde746.focus.rememberFocus
-import com.edde746.focus.rememberFocusMemory
 import com.edde746.tortuga.app.AppSession
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.board.MetaCard
@@ -48,6 +44,10 @@ import com.edde746.tortuga.ui.probe.DETAIL_HEADER_MARK
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.probe.perfMark
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
+import dev.edde746.focus.FocusMemory
+import dev.edde746.focus.RestoreFocus
+import dev.edde746.focus.rememberFocus
+import dev.edde746.focus.rememberFocusMemory
 import kotlinx.coroutines.flow.first
 
 /**

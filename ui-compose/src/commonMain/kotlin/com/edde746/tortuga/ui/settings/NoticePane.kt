@@ -20,8 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
-import com.edde746.focus.FocusInto
-import com.edde746.focus.scrollPastControls
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.settings.NoticePage
 import com.edde746.tortuga.presentation.settings.NoticeText
@@ -35,6 +33,8 @@ import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.contentDirection
+import dev.edde746.focus.FocusInto
+import dev.edde746.focus.scrollPastControls
 
 /**
  * A third-party component's page in About's place ([NoticePage]; the section's heading names the component and its

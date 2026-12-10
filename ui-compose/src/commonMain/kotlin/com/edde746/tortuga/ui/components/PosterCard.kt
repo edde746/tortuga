@@ -47,8 +47,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.edde746.focus.focusRing
-import com.edde746.focus.overlayOpener
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.model.PosterShape
 import com.edde746.tortuga.presentation.board.PosterTemplate
@@ -60,7 +58,10 @@ import com.edde746.tortuga.ui.image.RemoteImage
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.contentDirection
+import com.edde746.tortuga.ui.theme.grows
 import com.edde746.tortuga.ui.theme.hyphenated
+import dev.edde746.focus.focusRing
+import dev.edde746.focus.overlayOpener
 import kotlinx.coroutines.launch
 
 /** Where the app's posters come from in place of the addons' ([PosterTemplate.url]); null for the addons' own. */

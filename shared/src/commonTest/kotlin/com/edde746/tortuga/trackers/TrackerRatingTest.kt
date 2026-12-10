@@ -2,14 +2,13 @@ package com.edde746.tortuga.trackers
 
 import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.model.MetaItemPreview
-import com.edde746.trackers.TrackerContentType
-import com.edde746.trackers.TrackerException
-import com.edde746.trackers.TrackerService
-import com.edde746.trackers.TrackerService.ANILIST
-import com.edde746.trackers.TrackerService.MDBLIST
-import com.edde746.trackers.TrackerService.MYANIMELIST
-import com.edde746.trackers.TrackerService.SIMKL
-import com.edde746.trackers.TrackerService.TRAKT
+import dev.edde746.trackers.TrackerException
+import dev.edde746.trackers.TrackerService
+import dev.edde746.trackers.TrackerService.Companion.ANILIST
+import dev.edde746.trackers.TrackerService.Companion.MDBLIST
+import dev.edde746.trackers.TrackerService.Companion.MYANIMELIST
+import dev.edde746.trackers.TrackerService.Companion.SIMKL
+import dev.edde746.trackers.TrackerService.Companion.TRAKT
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -40,7 +39,7 @@ class TrackerRatingTest {
     private fun TrackerFixture.shown(flow: Flow<List<UserScore>>, following: Boolean = false): List<List<String>> {
         val seen = mutableListOf<List<String>>()
         val collecting = scope.backgroundScope.launch {
-            flow.collect { lines -> seen += lines.sortedBy { it.service.ordinal }.map { "${it.service.id} ${it.score} ${it.state}" } }
+            flow.collect { lines -> seen += lines.sortedBy { TrackerService.entries.indexOf(it.service) }.map { "${it.service.id} ${it.score} ${it.state}" } }
         }
         drain()
         if (!following) collecting.cancel()

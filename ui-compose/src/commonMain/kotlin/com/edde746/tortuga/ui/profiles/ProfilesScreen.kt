@@ -44,9 +44,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.edde746.focus.focusEntry
-import com.edde746.focus.focusRing
-import com.edde746.focus.overlayOpener
 import com.edde746.tortuga.app.RootSession
 import com.edde746.tortuga.presentation.profiles.PinPromptUiState
 import com.edde746.tortuga.presentation.profiles.ProfileBadge
@@ -69,6 +66,9 @@ import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.contentDirection
 import com.edde746.tortuga.ui.theme.hyphenated
+import dev.edde746.focus.focusEntry
+import dev.edde746.focus.focusRing
+import dev.edde746.focus.overlayOpener
 
 /**
  * The profile picker of [root] ([com.edde746.tortuga.presentation.account.AccountDestination.Profiles]) and its

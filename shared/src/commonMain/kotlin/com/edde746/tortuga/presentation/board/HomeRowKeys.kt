@@ -1,8 +1,8 @@
 package com.edde746.tortuga.presentation.board
 
 import com.edde746.tortuga.addons.PlannedRequest
-import com.edde746.trackers.TrackerService
-import com.edde746.trackers.catalog.TrackerCatalog
+import dev.edde746.trackers.TrackerService
+import dev.edde746.trackers.catalog.TrackerCatalog
 
 // The keys of Home's rows in the profile's layout (data/settings/HomeLayout): the same on every launch and device, so
 // a row keeps its place and visibility. They hold an addon's transport URL, which may carry its configuration's keys:

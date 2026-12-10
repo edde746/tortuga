@@ -1,10 +1,10 @@
 package com.edde746.tortuga.desktop
 
-import com.edde746.desktop.FileDialogs
-import com.edde746.desktop.FileType
 import com.edde746.mpv.engine.jvm.DesktopWindow
 import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.ui.app.SaveResult
+import dev.edde746.desktop.FileDialogs
+import dev.edde746.desktop.FileType
 import java.awt.EventQueue
 import java.awt.Window
 import java.io.ByteArrayOutputStream
@@ -26,7 +26,7 @@ internal const val MAX_OPENED_BYTES = 32 * 1024 * 1024
  * reading and writing of the files they choose. Call each on the AWT event thread (Compose's main thread). None logs a
  * path or a file's text.
  */
-private val dialogs = FileDialogs { window -> "x11:" + DesktopWindow.xWindow(window).toString(16) }
+private val dialogs = FileDialogs(portalParent = { window -> "x11:" + DesktopWindow.xWindow(window).toString(16) }, log = PlatformLog)
 
 /**
  * The folder picker of Settings → Downloads' folder over [parent], titled [title], opened at [initial] where that
@@ -34,7 +34,11 @@ private val dialogs = FileDialogs { window -> "x11:" + DesktopWindow.xWindow(win
  * (logged).
  */
 internal fun chooseDirectory(parent: Window, title: String, initial: String?, chosen: (String) -> Unit) =
-    dialogs.chooseDirectory(parent, title, initial, answered = { folder -> folder?.let { chosen(it.absolutePath) } })
+    dialogs.chooseDirectory(
+        parent, title, initial,
+        answered = { folder -> folder?.let { chosen(it.absolutePath) } },
+        failed = { e -> Log.w(TAG) { "The folder picker failed: ${e.javaClass.simpleName}" } },
+    )
 
 /**
  * The save dialog of Settings → Export and import and of Settings → Home's Export collections
@@ -56,7 +60,7 @@ internal fun saveTextFile(parent: Window, fileName: String, text: String, done: 
  * UTF-8 or the portal failed, on the AWT event thread; nothing when the user cancels.
  */
 internal fun openTextFile(parent: Window, opened: (name: String, text: String) -> Unit, failed: () -> Unit) =
-    dialogs.chooseOpenFile(parent, answered = { file -> file?.let { read(it, opened, failed) } }, failed = failed)
+    dialogs.chooseOpenFile(parent, answered = { file -> file?.let { read(it, opened, failed) } }, failed = { failed() })
 
 /** Writes [text] into [file] as UTF-8 on a thread of its own, then [done] on the AWT event thread. */
 private fun write(file: File, text: String, done: (SaveResult) -> Unit) {

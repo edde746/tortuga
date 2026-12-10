@@ -23,8 +23,8 @@ import com.edde746.tortuga.presentation.menu.MediaAction
 import com.edde746.tortuga.presentation.menu.MediaActions
 import com.edde746.tortuga.presentation.menu.WatchlistMarks
 import com.edde746.tortuga.strings.T
-import com.edde746.trackers.catalog.TrackerCatalogSource
-import com.edde746.trackers.trakt.TraktLists
+import dev.edde746.trackers.catalog.TrackerCatalogSource
+import dev.edde746.trackers.trakt.TraktLists
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob

@@ -28,10 +28,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.edde746.focus.FocusMemory
-import com.edde746.focus.RestoreFocus
-import com.edde746.focus.rememberFocus
-import com.edde746.focus.rememberFocusMemory
 import com.edde746.tortuga.app.AppSession
 import com.edde746.tortuga.presentation.downloads.KeepSyncedBody
 import com.edde746.tortuga.presentation.downloads.KeepSyncedRow
@@ -62,6 +58,10 @@ import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.contentDirection
 import com.edde746.tortuga.ui.theme.errorColor
+import dev.edde746.focus.FocusMemory
+import dev.edde746.focus.RestoreFocus
+import dev.edde746.focus.rememberFocus
+import dev.edde746.focus.rememberFocusMemory
 
 /** The Keep synced screen of [app] ([Route.KeepSynced]): its [KeepSyncedStore] lives while the route is on the back stack. */
 @Composable

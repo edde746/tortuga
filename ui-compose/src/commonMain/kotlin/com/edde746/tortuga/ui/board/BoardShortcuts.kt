@@ -16,8 +16,6 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.edde746.focus.FocusMemory
-import com.edde746.focus.rememberFocus
 import com.edde746.tortuga.presentation.board.BoardShortcut
 import com.edde746.tortuga.presentation.board.BoardShortcutKind
 import com.edde746.tortuga.presentation.board.BoardUiState
@@ -28,6 +26,8 @@ import com.edde746.tortuga.ui.navigation.clipStart
 import com.edde746.tortuga.ui.navigation.navigationOverlap
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
+import dev.edde746.focus.FocusMemory
+import dev.edde746.focus.rememberFocus
 
 /**
  * Home's shortcuts ([BoardUiState.shortcuts]: Watch together, Downloads, Library, the TV guide, the Calendar, the

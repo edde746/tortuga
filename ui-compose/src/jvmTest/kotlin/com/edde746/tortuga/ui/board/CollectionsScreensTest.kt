@@ -30,7 +30,6 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
-import com.edde746.focus.arrowKeyFocus
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.model.PosterShape
 import com.edde746.tortuga.presentation.board.BoardBody
@@ -54,6 +53,7 @@ import com.edde746.tortuga.ui.probe.LocalLayoutProbe
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaTheme
+import dev.edde746.focus.arrowKeyFocus
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals

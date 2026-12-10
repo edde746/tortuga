@@ -10,10 +10,11 @@ import com.edde746.tortuga.model.Resources
 import com.edde746.tortuga.presentation.board.RowFeed
 import com.edde746.tortuga.presentation.settings.serviceName
 import com.edde746.tortuga.strings.T
-import com.edde746.trackers.TrackerService
-import com.edde746.trackers.catalog.TrackerCatalog
-import com.edde746.trackers.catalog.TrackerCatalogSource
-import com.edde746.trackers.trakt.TraktLists
+import com.edde746.tortuga.trackers.catalog.catalogType
+import dev.edde746.trackers.TrackerService
+import dev.edde746.trackers.catalog.TrackerCatalog
+import dev.edde746.trackers.catalog.TrackerCatalogSource
+import dev.edde746.trackers.trakt.TraktLists
 
 /** Whether a folder's source can show its titles now, and what it lacks when it can't ([note]). */
 sealed interface SourceState {
@@ -80,7 +81,7 @@ object CollectionSources {
 
     private fun tracker(source: CollectionSource.TrackerList, trackers: List<TrackerCatalogSource>, traktLists: TraktLists?): SourceState {
         val service = TrackerService.fromId(source.service) ?: return SourceState.Unavailable(T.collections.kind.unknown(name = source.service))
-        val catalog = TrackerCatalog(service, source.listId, source.kind, source.type, source.name)
+        val catalog = TrackerCatalog(service, source.listId, source.kind, source.type?.let(::catalogType), source.name)
         if (service == TrackerService.TRAKT && source.kind == TrackerCatalog.Kind.PUBLIC_LIST) {
             return traktLists?.let { SourceState.Ready(RowFeed.Tracker(it, catalog)) }
                 ?: SourceState.Unavailable(T.collections.traktUnavailable)

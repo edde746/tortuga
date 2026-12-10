@@ -16,12 +16,12 @@ import com.edde746.tortuga.sync.account.AccountError
 import com.edde746.tortuga.sync.account.signin.SignInPlatform
 import com.edde746.tortuga.trackers.SignInPrompt
 import com.edde746.tortuga.trackers.TrackerAccounts
+import com.edde746.tortuga.trackers.TrackerContentType
 import com.edde746.tortuga.trackers.accountError
-import com.edde746.trackers.DeviceCodeGrant
-import com.edde746.trackers.RelayStart
-import com.edde746.trackers.TrackerContentType
-import com.edde746.trackers.TrackerException
-import com.edde746.trackers.TrackerService
+import dev.edde746.trackers.DeviceCodeGrant
+import dev.edde746.trackers.RelayStart
+import dev.edde746.trackers.TrackerException
+import dev.edde746.trackers.TrackerService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -371,11 +371,11 @@ class TrackersSettingsStore internal constructor(
                 val failed = writes?.failed ?: 0
                 val on = switches.getValue(service)
                 TrackerAccountUiState(
-                    scrobble = SettingToggleRow("${service.name}.scrobble", text.scrobble, text.scrobbleHint(serviceName(service)), on.sending),
+                    scrobble = SettingToggleRow("${service.id}.scrobble", text.scrobble, text.scrobbleHint(serviceName(service)), on.sending),
                     filtersHeader = text.filtersHeader,
-                    movies = SettingToggleRow("${service.name}.movies", text.movies, null, on.movies),
-                    series = SettingToggleRow("${service.name}.series", text.series, null, on.series),
-                    anime = SettingToggleRow("${service.name}.anime", text.anime, null, on.anime),
+                    movies = SettingToggleRow("${service.id}.movies", text.movies, null, on.movies),
+                    series = SettingToggleRow("${service.id}.series", text.series, null, on.series),
+                    anime = SettingToggleRow("${service.id}.anime", text.anime, null, on.anime),
                     queuedCount = queued,
                     queued = if (queued > 0) text.queued(queued) else null,
                     failedCount = failed,
@@ -466,5 +466,6 @@ internal fun serviceName(service: TrackerService): String {
         TrackerService.MDBLIST -> names.mdblist
         TrackerService.MYANIMELIST -> names.myanimelist
         TrackerService.ANILIST -> names.anilist
+        else -> service.id
     }
 }

@@ -1,12 +1,12 @@
 package com.edde746.tortuga.trackers
 
 import com.edde746.tortuga.log.Log
-import com.edde746.trackers.TrackerApp
-import com.edde746.trackers.TrackerLog
-import com.edde746.trackers.TrackerLogger
-import com.edde746.trackers.TrackerProvider
-import com.edde746.trackers.TrackerService
-import com.edde746.trackers.trackerProvider
+import dev.edde746.trackers.TrackerApp
+import dev.edde746.trackers.TrackerLogger
+import dev.edde746.trackers.TrackerProvider
+import dev.edde746.trackers.TrackerService
+import dev.edde746.trackers.TrackerSetup
+import dev.edde746.trackers.trackerProvider
 import io.ktor.client.HttpClient
 
 /**
@@ -31,7 +31,7 @@ data class TrackerConfig(
  * Trakt, Simkl and MDBList need their client ids, MyAnimeList its client id (for refreshes) and the relay, AniList the
  * relay. A service left out is reported as unavailable, never half-offered.
  *
- * Every provider also implements [com.edde746.trackers.catalog.TrackerCatalogProvider].
+ * Every provider also implements [dev.edde746.trackers.catalog.TrackerCatalogProvider].
  */
 fun trackerProviders(http: HttpClient, config: TrackerConfig): List<TrackerProvider> = TrackerService.entries.mapNotNull { service ->
     val available = when (service) {
@@ -40,9 +40,17 @@ fun trackerProviders(http: HttpClient, config: TrackerConfig): List<TrackerProvi
         TrackerService.MDBLIST -> config.mdblistClientId.isNotBlank()
         TrackerService.MYANIMELIST -> config.malClientId.isNotBlank() && config.relayBaseUrl.isNotBlank()
         TrackerService.ANILIST -> config.relayBaseUrl.isNotBlank()
+        else -> false
     }
-    if (available) trackerProvider(http, service, config.clientId(service), TORTUGA_TRACKER_APP, MAX_APP_ANSWER_BYTES) else null
+    if (available) trackerProvider(trackerSetup(http), service, config.clientId(service)) else null
 }
+
+/**
+ * What the tracker clients run with in the apps and on the account server: [http], this app's name to the services
+ * that ask, at most [maxBodyBytes] of one answer, and their log lines in the app's log ([TORTUGA_TRACKER_LOGGER]).
+ */
+fun trackerSetup(http: HttpClient, maxBodyBytes: Long = MAX_APP_ANSWER_BYTES): TrackerSetup =
+    TrackerSetup(http, TORTUGA_TRACKER_APP, maxBodyBytes, logger = TORTUGA_TRACKER_LOGGER)
 
 /** The client ID [service]'s grants are issued to in this build: what a sign-in hands the account server. */
 fun TrackerConfig.clientId(service: TrackerService): String = when (service) {
@@ -50,7 +58,7 @@ fun TrackerConfig.clientId(service: TrackerService): String = when (service) {
     TrackerService.SIMKL -> simklClientId
     TrackerService.MDBLIST -> mdblistClientId
     TrackerService.MYANIMELIST -> malClientId
-    TrackerService.ANILIST -> ""
+    else -> ""
 }
 
 /** How the apps and the account server name themselves to the services that ask (Simkl). */
@@ -59,15 +67,13 @@ val TORTUGA_TRACKER_APP: TrackerApp = TrackerApp(name = "tortuga", version = "1"
 /** The apps' cap on one answer: 32 MiB, far above the longest list a service sends whole (Simkl's plan-to-watch). */
 const val MAX_APP_ANSWER_BYTES: Long = 32L * 1024 * 1024
 
-/** Sends the tracker clients' log lines through [Log], so they are redacted and filtered as the app's own. */
-fun routeTrackerLogs() {
-    TrackerLog.logger = TrackerLogger { level, tag, message, error ->
-        val appLevel = when (level) {
-            TrackerLogger.Level.DEBUG -> Log.Level.DEBUG
-            TrackerLogger.Level.INFO -> Log.Level.INFO
-            TrackerLogger.Level.WARN -> Log.Level.WARN
-            TrackerLogger.Level.ERROR -> Log.Level.ERROR
-        }
-        Log.log(appLevel, tag, error) { message }
+/** The tracker clients' log lines, through [Log], so they are redacted and filtered as the app's own. */
+val TORTUGA_TRACKER_LOGGER: TrackerLogger = TrackerLogger { level, message ->
+    val appLevel = when (level) {
+        TrackerLogger.Level.DEBUG -> Log.Level.DEBUG
+        TrackerLogger.Level.INFO -> Log.Level.INFO
+        TrackerLogger.Level.WARN -> Log.Level.WARN
+        TrackerLogger.Level.ERROR -> Log.Level.ERROR
     }
+    Log.log(appLevel, "trackers", null) { message }
 }

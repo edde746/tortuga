@@ -14,10 +14,12 @@ import com.edde746.tortuga.presentation.board.trackerItem
 import com.edde746.tortuga.presentation.menu.MediaActions
 import com.edde746.tortuga.presentation.navigation.DetailVideoAction
 import com.edde746.tortuga.strings.T
-import com.edde746.trackers.TrackerService
-import com.edde746.trackers.catalog.TrackerCatalog
-import com.edde746.trackers.catalog.TrackerCatalogPage
-import com.edde746.trackers.catalog.TrackerCatalogSource
+import com.edde746.tortuga.trackers.catalog.stremioType
+import dev.edde746.trackers.TrackerService
+import dev.edde746.trackers.catalog.CatalogType
+import dev.edde746.trackers.catalog.TrackerCatalog
+import dev.edde746.trackers.catalog.TrackerCatalogPage
+import dev.edde746.trackers.catalog.TrackerCatalogSource
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -149,8 +151,8 @@ class FolderStoreTest {
 
     @Test
     fun itFollowsAddonsTrackersAndTheCollection() = runTest {
-        val list = TrackerCatalog(TrackerService.SIMKL, "plantowatch", TrackerCatalog.Kind.PLAN_TO_WATCH, "movie")
-        val watchlist = CollectionSource.TrackerList("simkl", list.id, list.kind, list.type)
+        val list = TrackerCatalog(TrackerService.SIMKL, "plantowatch", TrackerCatalog.Kind.PLAN_TO_WATCH, CatalogType.MOVIE)
+        val watchlist = CollectionSource.TrackerList("simkl", list.id, list.kind, list.type?.stremioType)
         val f = Fixture(this, collection(EMBER_MOVIES, watchlist, mode = CollectionViewMode.ROWS), addons = emptyList())
         runCurrent()
         assertEquals(FolderNoteAction.OPEN_ADDONS, f.state.rows[0].note?.action)

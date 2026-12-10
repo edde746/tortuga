@@ -99,11 +99,6 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
-import com.edde746.focus.FocusHost
-import com.edde746.focus.FocusHostBox
-import com.edde746.focus.FocusOpener
-import com.edde746.focus.focusEntry
-import com.edde746.focus.focusHomeGroup
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.ui.adaptive.LocalWindowLayout
 import com.edde746.tortuga.ui.adaptive.WidthClass
@@ -114,6 +109,11 @@ import com.edde746.tortuga.ui.theme.OnVideoTheme
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.TvSafeVertical
 import com.edde746.tortuga.ui.theme.contentDirection
+import dev.edde746.focus.FocusHost
+import dev.edde746.focus.FocusHostBox
+import dev.edde746.focus.FocusOpener
+import dev.edde746.focus.focusEntry
+import dev.edde746.focus.focusHomeGroup
 import kotlinx.coroutines.launch
 
 /**
@@ -138,7 +138,7 @@ internal class OverlayHost {
     var topHasFocus by mutableStateOf(false)
 
     /** The focus of the app and its overlays: an overlay still open (a dialog or sheet, a focused line) takes it back. */
-    val focus = FocusHost { entries.isNotEmpty() || topHasFocus }
+    val focus = FocusHost(covered = { entries.isNotEmpty() }, overlayFocused = { topHasFocus })
 }
 
 internal val LocalOverlayHost = staticCompositionLocalOf<OverlayHost?> { null }
@@ -160,7 +160,6 @@ internal fun OverlayHostBox(modifier: Modifier = Modifier, content: @Composable 
         FocusHostBox(
             host.focus,
             modifier.onPreviewKeyEvent(heldSelect::watch).mouseBack(),
-            covered = host.entries.isNotEmpty(),
             overlays = {
                 for ((index, entry) in host.entries.withIndex()) {
                     key(entry) {

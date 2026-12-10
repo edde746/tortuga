@@ -49,13 +49,6 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
-import com.edde746.focus.FocusVisibility
-import com.edde746.focus.LocalFocusVisibility
-import com.edde746.focus.LocalScreenFocus
-import com.edde746.focus.ScreenFocus
-import com.edde746.focus.arrowKeyFocus
-import com.edde746.focus.focusGate
-import com.edde746.focus.trackFocusVisibility
 import com.edde746.tortuga.app.AppGraph
 import com.edde746.tortuga.app.AppOverlay
 import com.edde746.tortuga.app.AppSession
@@ -112,6 +105,13 @@ import com.edde746.tortuga.ui.theme.TortugaTheme
 import com.edde746.tortuga.ui.theme.contentDirection
 import com.edde746.tortuga.ui.theme.errorColor
 import com.edde746.tortuga.ui.watch.WatchRoute
+import dev.edde746.focus.FocusVisibility
+import dev.edde746.focus.LocalFocusVisibility
+import dev.edde746.focus.LocalScreenFocus
+import dev.edde746.focus.ScreenFocus
+import dev.edde746.focus.arrowKeyFocus
+import dev.edde746.focus.focusGate
+import dev.edde746.focus.trackFocusVisibility
 
 /**
  * A development session's app: [app] alone, without the account shell ([TortugaRoot] runs the product), on

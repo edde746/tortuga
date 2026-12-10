@@ -8,8 +8,8 @@ import com.edde746.tortuga.addons.Loadable
 import com.edde746.tortuga.addons.PlannedRequest
 import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.trackers.catalog.previews
-import com.edde746.trackers.catalog.TrackerCatalog
-import com.edde746.trackers.catalog.TrackerCatalogSource
+import dev.edde746.trackers.catalog.TrackerCatalog
+import dev.edde746.trackers.catalog.TrackerCatalogSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch

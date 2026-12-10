@@ -58,9 +58,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.edde746.focus.FocusMemory
-import com.edde746.focus.isFocusVisible
-import com.edde746.focus.rememberFocus
 import com.edde746.tortuga.presentation.detail.DetailTrackerScore
 import com.edde746.tortuga.presentation.detail.DetailUserRating
 import com.edde746.tortuga.strings.T
@@ -76,6 +73,9 @@ import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.errorColor
+import dev.edde746.focus.FocusMemory
+import dev.edde746.focus.isFocusVisible
+import dev.edde746.focus.rememberFocus
 import kotlin.math.roundToInt
 
 /**

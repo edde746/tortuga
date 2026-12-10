@@ -23,13 +23,13 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
-import com.edde746.focus.FocusVisibility
-import com.edde746.focus.LocalFocusVisibility
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.ui.adaptive.AdaptiveLayout
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.TortugaTheme
+import dev.edde746.focus.FocusVisibility
+import dev.edde746.focus.LocalFocusVisibility
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.test.Test

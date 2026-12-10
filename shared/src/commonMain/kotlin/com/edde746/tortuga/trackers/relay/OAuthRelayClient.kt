@@ -4,11 +4,11 @@ import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.net.Backoff
 import com.edde746.tortuga.net.readText
 import com.edde746.tortuga.sync.api.ApiError
-import com.edde746.trackers.OAuthRelay
-import com.edde746.trackers.RelayResult
-import com.edde746.trackers.RelayStart
-import com.edde746.trackers.TrackerException
-import com.edde746.trackers.TrackerService
+import dev.edde746.trackers.OAuthRelay
+import dev.edde746.trackers.RelayResult
+import dev.edde746.trackers.RelayStart
+import dev.edde746.trackers.TrackerException
+import dev.edde746.trackers.TrackerService
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.preparePost

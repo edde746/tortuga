@@ -22,15 +22,14 @@ import com.edde746.tortuga.trackers.TrackerTokenStore
 import com.edde746.tortuga.trackers.clientId
 import com.edde746.tortuga.trackers.devTrackerRedirect
 import com.edde746.tortuga.trackers.trackerProviders
-import com.edde746.trackers.ExternalIds
-import com.edde746.trackers.RealtimeScrobble
-import com.edde746.trackers.ScrobbleState
-import com.edde746.trackers.TrackerContentType
-import com.edde746.trackers.TrackerContext
-import com.edde746.trackers.TrackerException
-import com.edde746.trackers.TrackerMediaKind
-import com.edde746.trackers.TrackerService
-import com.edde746.trackers.TrackerService.TRAKT
+import dev.edde746.trackers.ExternalIds
+import dev.edde746.trackers.RealtimeScrobble
+import dev.edde746.trackers.ScrobbleState
+import dev.edde746.trackers.TrackerContext
+import dev.edde746.trackers.TrackerException
+import dev.edde746.trackers.TrackerMediaKind
+import dev.edde746.trackers.TrackerService
+import dev.edde746.trackers.TrackerService.Companion.TRAKT
 import io.ktor.client.request.forms.submitForm
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
@@ -224,7 +223,7 @@ class TrackerEndToEndTest {
         assertEquals(TRAKT to "tortuga-tester", listed.service to listed.username)
         val pollsBefore = fakeLog().count("polls")
         val tracker = b.trackers.bound(profile.id).first().single().tracker
-        val movie = TrackerContext("tt0111161", "tt0111161", TrackerMediaKind.MOVIE, TrackerContentType.MOVIE, ExternalIds(imdb = "tt0111161"))
+        val movie = TrackerContext("tt0111161", "tt0111161", TrackerMediaKind.MOVIE, ExternalIds(imdb = "tt0111161"))
         (tracker as RealtimeScrobble).scrobble(movie, ScrobbleState.START, 12.5)
         val afterScrobble = fakeLog()
         assertEquals(listOf("201 bearer=true"), afterScrobble.requests("/scrobble/start"))

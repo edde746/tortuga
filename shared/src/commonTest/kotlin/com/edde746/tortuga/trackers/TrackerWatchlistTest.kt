@@ -6,15 +6,16 @@ import com.edde746.tortuga.data.tracker.TrackerWriteFailure
 import com.edde746.tortuga.data.tracker.TrackerWriteQueue
 import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.model.MetaItemPreview
-import com.edde746.trackers.ExternalIds
-import com.edde746.trackers.TrackerException
-import com.edde746.trackers.TrackerService
-import com.edde746.trackers.TrackerService.ANILIST
-import com.edde746.trackers.TrackerService.MDBLIST
-import com.edde746.trackers.TrackerService.MYANIMELIST
-import com.edde746.trackers.TrackerService.SIMKL
-import com.edde746.trackers.TrackerService.TRAKT
-import com.edde746.trackers.catalog.CatalogItem
+import dev.edde746.trackers.ExternalIds
+import dev.edde746.trackers.TrackerException
+import dev.edde746.trackers.TrackerService
+import dev.edde746.trackers.TrackerService.Companion.ANILIST
+import dev.edde746.trackers.TrackerService.Companion.MDBLIST
+import dev.edde746.trackers.TrackerService.Companion.MYANIMELIST
+import dev.edde746.trackers.TrackerService.Companion.SIMKL
+import dev.edde746.trackers.TrackerService.Companion.TRAKT
+import dev.edde746.trackers.catalog.CatalogItem
+import dev.edde746.trackers.catalog.CatalogType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -79,7 +80,7 @@ class TrackerWatchlistTest {
         assertEquals(emptyList(), f.log, "no request to know it")
 
         // The Board reads the lists: Trakt's has the title; Simkl's and MDBList's, read to their end, don't.
-        f.watchlist(TRAKT).titles += CatalogItem(type = "movie", name = "The Shawshank Redemption", ids = ExternalIds(imdb = "tt0111161"))
+        f.watchlist(TRAKT).titles += CatalogItem(type = CatalogType.MOVIE, name = "The Shawshank Redemption", ids = ExternalIds(imdb = "tt0111161"))
         f.readLists()
         assertEquals(listOf("trakt true IDLE", "simkl false IDLE", "mdblist false IDLE"), lines.last())
 
@@ -108,7 +109,7 @@ class TrackerWatchlistTest {
         assertEquals(listOf("watchlist add tt0111161", "watchlist remove tt0111161"), f.calls(TRAKT))
 
         // A page read before the write doesn't take it back; a page read after it is the service's answer.
-        f.watchlist(TRAKT).titles += CatalogItem(type = "movie", name = "The Shawshank Redemption", ids = ExternalIds(imdb = "tt0111161"))
+        f.watchlist(TRAKT).titles += CatalogItem(type = CatalogType.MOVIE, name = "The Shawshank Redemption", ids = ExternalIds(imdb = "tt0111161"))
         f.readLists()
         assertEquals(listOf("trakt true IDLE", "simkl false IDLE"), lines.last())
     }

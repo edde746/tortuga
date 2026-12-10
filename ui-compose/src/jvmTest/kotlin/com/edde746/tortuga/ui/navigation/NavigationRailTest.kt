@@ -34,12 +34,6 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
-import com.edde746.focus.LocalScreenFocus
-import com.edde746.focus.RestoreFocus
-import com.edde746.focus.ScreenFocus
-import com.edde746.focus.arrowKeyFocus
-import com.edde746.focus.rememberFocus
-import com.edde746.focus.rememberFocusMemory
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.navigation.TopLevelDestination
 import com.edde746.tortuga.presentation.probeName
@@ -49,6 +43,12 @@ import com.edde746.tortuga.ui.probe.FocusedProbe
 import com.edde746.tortuga.ui.probe.LocalLayoutProbe
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.TortugaTheme
+import dev.edde746.focus.LocalScreenFocus
+import dev.edde746.focus.RestoreFocus
+import dev.edde746.focus.ScreenFocus
+import dev.edde746.focus.arrowKeyFocus
+import dev.edde746.focus.rememberFocus
+import dev.edde746.focus.rememberFocusMemory
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals

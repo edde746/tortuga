@@ -38,12 +38,12 @@ class ArtworkTest {
 
     @Test
     fun theArtworkComesThroughTheAppsClient() = runBlocking {
-        assertContentEquals(image, fetchArtwork(http, "$base/KEY/poster/tt1.jpg"))
+        assertContentEquals(image, fetchArtwork(http, "$base/KEY/poster/tt1.jpg", maxBytes = image.size.toLong()))
     }
 
     @Test
     fun aFailedOrOversizedAnswerIsNoArtwork() = runBlocking {
-        assertNull(fetchArtwork(http, "$base/missing"))
+        assertNull(fetchArtwork(http, "$base/missing", maxBytes = image.size.toLong()))
         assertNull(fetchArtwork(http, "$base/KEY/poster/tt1.jpg", maxBytes = image.size - 1L))
     }
 }

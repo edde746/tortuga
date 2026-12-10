@@ -3,7 +3,7 @@ package com.edde746.tortuga.presentation.board
 import com.edde746.tortuga.model.DeepLink
 import com.edde746.tortuga.model.PosterShape
 import com.edde746.tortuga.presentation.menu.MediaMenuHost
-import com.edde746.trackers.TrackerService
+import dev.edde746.trackers.TrackerService
 
 /**
  * The Board: Continue Watching, then the lists of the profile's connected trackers

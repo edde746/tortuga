@@ -4,8 +4,13 @@ import com.edde746.tortuga.data.tracker.QueuedTrackerContent
 import com.edde746.tortuga.data.tracker.TrackerQueueCounts
 import com.edde746.tortuga.data.tracker.TrackerWriteFailure
 import com.edde746.tortuga.data.tracker.TrackerWriteQueue
+import com.edde746.tortuga.trackers.TrackerContentType
+import com.edde746.tortuga.trackers.contentType
 import com.edde746.tortuga.trackers.movieMark
-import com.edde746.trackers.TrackerService
+import dev.edde746.trackers.AnimeIds
+import dev.edde746.trackers.ExternalIds
+import dev.edde746.trackers.RatingKind
+import dev.edde746.trackers.TrackerService
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
@@ -143,6 +148,40 @@ class TrackerRepositoryTest {
         assertTrue(enqueue(trakt, "movie:tt2", false))
         assertEquals(listOf("trakt/movie:tt1/true", "trakt/movie:tt2/false"), keys())
         assertEquals(mapOf(trakt to TrackerQueueCounts(2, 0, null)), counts())
+    }
+
+    @Test
+    fun writesQueuedWithTheContentTypeInTheirContextStillReplayAndGoWhereTheyWent() = runTest {
+        connected(trakt)
+        // Rows as earlier builds stored them: a mark's context carried its content type, which the context no longer has.
+        val rows = listOf(
+            "anime" to """{"metaId":"kitsu:1376","videoId":"kitsu:1376:5","kind":"EPISODE","contentType":"ANIME","anime":{"mal":21,"kitsu":1376},"animeEpisode":5,"animeProgress":5}""",
+            "series" to """{"metaId":"tt0944947","videoId":"tt0944947:1:2","kind":"EPISODE","contentType":"SERIES","ids":{"imdb":"tt0944947"},"season":1,"episode":2}""",
+            "movie" to """{"metaId":"tt0111161","videoId":"tt0111161","kind":"MOVIE","contentType":"MOVIE","ids":{"imdb":"tt0111161","tmdb":278}}""",
+        )
+        for ((key, json) in rows) data.db.database.trackerQueries.insertQueued(p, trakt.id, key, true, json, null, 1, null, false)
+        data.db.database.trackerQueries.insertQueued(
+            p, trakt.id, "rating", false, """{"target":{"kind":"SHOW","ids":{"imdb":"tt0944947"}},"contentType":"SERIES"}""", null, 1, 8, false,
+        )
+        data.db.database.trackerQueries.insertQueued(
+            p, trakt.id, "watchlist", true, """{"target":{"isMovie":true,"ids":{"imdb":"tt0111161"}},"contentType":"MOVIE"}""", null, 1, null, true,
+        )
+
+        assertEquals(mapOf(trakt to TrackerQueueCounts(5, 0, null)), counts(), "none reads as unreadable")
+        val pending = queue.pending(p).associateBy { it.coalesceKey }
+        val marks = rows.map { (key, _) -> pending.getValue(key).content as QueuedTrackerContent.Mark }
+        assertEquals(listOf(TrackerContentType.ANIME, TrackerContentType.SERIES, TrackerContentType.MOVIE), marks.map { it.context.contentType })
+        assertEquals(AnimeIds(mal = 21, kitsu = 1376), marks[0].context.anime)
+        assertEquals(2, marks[1].context.episode)
+        assertEquals(ExternalIds(imdb = "tt0111161", tmdb = 278), marks[2].context.ids)
+        val rating = pending.getValue("rating").content as QueuedTrackerContent.Rate
+        assertEquals(8, rating.score)
+        assertEquals(TrackerContentType.SERIES, rating.rating.contentType)
+        assertEquals(RatingKind.SHOW, rating.rating.target.kind)
+        val watchlist = pending.getValue("watchlist").content as QueuedTrackerContent.Watchlist
+        assertTrue(watchlist.listed)
+        assertEquals(TrackerContentType.MOVIE, watchlist.watchlist.contentType)
+        assertEquals(ExternalIds(imdb = "tt0111161"), watchlist.watchlist.target.ids)
     }
 
     @Test

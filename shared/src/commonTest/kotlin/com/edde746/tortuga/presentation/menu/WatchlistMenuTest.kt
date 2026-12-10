@@ -9,13 +9,14 @@ import com.edde746.tortuga.presentation.board.MetaCard
 import com.edde746.tortuga.presentation.navigation.DetailVideoAction
 import com.edde746.tortuga.trackers.TrackerFixture
 import com.edde746.tortuga.trackers.WatchlistLine
-import com.edde746.trackers.ExternalIds
-import com.edde746.trackers.TrackerException
-import com.edde746.trackers.TrackerService
-import com.edde746.trackers.TrackerService.MYANIMELIST
-import com.edde746.trackers.TrackerService.SIMKL
-import com.edde746.trackers.TrackerService.TRAKT
-import com.edde746.trackers.catalog.CatalogItem
+import dev.edde746.trackers.ExternalIds
+import dev.edde746.trackers.TrackerException
+import dev.edde746.trackers.TrackerService
+import dev.edde746.trackers.TrackerService.Companion.MYANIMELIST
+import dev.edde746.trackers.TrackerService.Companion.SIMKL
+import dev.edde746.trackers.TrackerService.Companion.TRAKT
+import dev.edde746.trackers.catalog.CatalogItem
+import dev.edde746.trackers.catalog.CatalogType
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -78,7 +79,7 @@ class WatchlistMenuTest {
         val actions = actions(f)
         assertEquals(listOf("addToWatchlist Add to Trakt watchlist"), actions.entries(), "unknown counts as not on the list")
 
-        f.watchlist(TRAKT).titles += CatalogItem(type = "movie", name = "The Shawshank Redemption", ids = ExternalIds(imdb = MOVIE))
+        f.watchlist(TRAKT).titles += CatalogItem(type = CatalogType.MOVIE, name = "The Shawshank Redemption", ids = ExternalIds(imdb = MOVIE))
         f.readLists()
         assertEquals(listOf("removeFromWatchlist Remove from Trakt watchlist"), actions.entries())
 

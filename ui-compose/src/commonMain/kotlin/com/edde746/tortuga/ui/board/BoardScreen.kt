@@ -72,12 +72,6 @@ import coil3.request.ImageRequest
 import coil3.request.transformations
 import coil3.size.pxOrElse
 import coil3.transform.Transformation
-import com.edde746.focus.FocusMemory
-import com.edde746.focus.RestoreFocus
-import com.edde746.focus.focusRing
-import com.edde746.focus.overlayOpener
-import com.edde746.focus.rememberFocus
-import com.edde746.focus.rememberFocusMemory
 import com.edde746.tortuga.app.AppSession
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.model.PosterShape
@@ -122,6 +116,13 @@ import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaColors
 import kotlin.math.max
 import kotlin.math.roundToInt
+import com.edde746.tortuga.ui.theme.grows
+import dev.edde746.focus.FocusMemory
+import dev.edde746.focus.RestoreFocus
+import dev.edde746.focus.focusRing
+import dev.edde746.focus.overlayOpener
+import dev.edde746.focus.rememberFocus
+import dev.edde746.focus.rememberFocusMemory
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import coil3.size.Size as ImageSize
@@ -337,7 +338,7 @@ private fun KeepAtTop(
     // it was laid out.
     SideEffect {
         val focused = focus.focusedKey
-        val placed = focus.placedFocus.let { it != null && it == shown.card }
+        val placed = focus.focusPlaced && focused == shown.card
         val atTop = state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0
         if (placed && firstCard != null && firstCard != focused) {
             state.requestScrollToItem(0)

@@ -3,9 +3,10 @@ package com.edde746.tortuga.presentation.board
 import com.edde746.tortuga.model.DeepLink
 import com.edde746.tortuga.presentation.settings.serviceName
 import com.edde746.tortuga.strings.T
-import com.edde746.trackers.TrackerException
-import com.edde746.trackers.TrackerService
-import com.edde746.trackers.catalog.TrackerCatalog
+import com.edde746.tortuga.trackers.catalog.stremioType
+import dev.edde746.trackers.TrackerException
+import dev.edde746.trackers.TrackerService
+import dev.edde746.trackers.catalog.TrackerCatalog
 
 // Text and links for the connected trackers' lists, as the Board and Discover show them.
 
@@ -19,13 +20,14 @@ internal fun trackerCatalogName(catalog: TrackerCatalog): String {
         TrackerCatalog.Kind.PLAN_TO_WATCH -> text.planToWatch
         TrackerCatalog.Kind.PLANNING -> text.planning
         TrackerCatalog.Kind.AIRING -> text.airing
-        TrackerCatalog.Kind.LIST, TrackerCatalog.Kind.PUBLIC_LIST -> catalog.name?.trim()?.takeIf { it.isNotEmpty() } ?: text.list
+        // The user's own lists and public ones, and a kind a later trackers library adds, go by their own name.
+        else -> catalog.name?.trim()?.takeIf { it.isNotEmpty() } ?: text.list
     }
 }
 
 /** A tracker list as a Board row's title: "Watchlist", "Trending · Movies" (a list of one type says which). */
 internal fun trackerRowTitle(catalog: TrackerCatalog): String =
-    catalog.type?.let { rowTitle(trackerCatalogName(catalog), it) } ?: trackerCatalogName(catalog)
+    catalog.type?.let { rowTitle(trackerCatalogName(catalog), it.stremioType) } ?: trackerCatalogName(catalog)
 
 /** Why a tracker's lists or a page of one didn't load, worded for the row. */
 internal fun trackerErrorText(service: TrackerService, error: Throwable): String {

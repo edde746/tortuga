@@ -49,11 +49,6 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.edde746.focus.FocusInto
-import com.edde746.focus.OnTextChange
-import com.edde746.focus.inViewAboveKeyboard
-import com.edde746.focus.rememberKeyboardOnSelect
-import com.edde746.focus.remoteLeavesField
 import com.edde746.tortuga.app.AppSession
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.navigation.Route
@@ -91,6 +86,11 @@ import com.edde746.tortuga.ui.settings.InlineError
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.watch.WatchControlMode
+import dev.edde746.focus.FocusInto
+import dev.edde746.focus.OnTextChange
+import dev.edde746.focus.inViewAboveKeyboard
+import dev.edde746.focus.rememberKeyboardOnSelect
+import dev.edde746.focus.remoteLeavesField
 
 /**
  * The Watch together screen of [app] ([Route.WatchTogether]): its [WatchStore] lives while the route is on the back

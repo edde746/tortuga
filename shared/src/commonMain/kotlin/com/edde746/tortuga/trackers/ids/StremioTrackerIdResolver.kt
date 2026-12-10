@@ -6,8 +6,8 @@ import com.edde746.tortuga.model.videoIsTitle
 import com.edde746.tortuga.trackers.ResolvedIds
 import com.edde746.tortuga.trackers.TrackerIdResolver
 import com.edde746.tortuga.trackers.TrackerItem
-import com.edde746.trackers.AnimeIds
-import com.edde746.trackers.ExternalIds
+import dev.edde746.trackers.AnimeIds
+import dev.edde746.trackers.ExternalIds
 
 /**
  * The [TrackerIdResolver] for Stremio ids over the Fribb and Anime-Lists mappings:

@@ -61,13 +61,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.edde746.focus.FocusMemory
-import com.edde746.focus.LocalFocusVisibility
-import com.edde746.focus.RestoreFocus
-import com.edde746.focus.focusEntry
-import com.edde746.focus.isFocusVisible
-import com.edde746.focus.rememberFocus
-import com.edde746.focus.rememberFocusMemory
 import com.edde746.tortuga.app.AppSession
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.guide.GuideBody
@@ -94,6 +87,13 @@ import com.edde746.tortuga.ui.navigation.statusBarOverlap
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaColors
+import dev.edde746.focus.FocusMemory
+import dev.edde746.focus.LocalFocusVisibility
+import dev.edde746.focus.RestoreFocus
+import dev.edde746.focus.focusEntry
+import dev.edde746.focus.isFocusVisible
+import dev.edde746.focus.rememberFocus
+import dev.edde746.focus.rememberFocusMemory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -428,7 +428,7 @@ private fun Grid(
         Column(Modifier.fillMaxSize().then(if (form == GuideForm.TV) Modifier else Modifier.scrollable(drag, Orientation.Horizontal))) {
             Ruler(state, form, time)
             LazyColumn(
-                Modifier.fillMaxSize().focusEntry(state.channels.firstOrNull()?.let { focus.requester(startKey(it)) }),
+                Modifier.fillMaxSize().focusEntry(focus, state.channels.firstOrNull()?.let { startKey(it) }),
                 state = list,
                 contentPadding = PaddingValues(bottom = dimens.sectionSpacing),
             ) {

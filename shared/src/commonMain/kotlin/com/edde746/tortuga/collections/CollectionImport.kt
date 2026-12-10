@@ -3,9 +3,9 @@ package com.edde746.tortuga.collections
 import com.edde746.tortuga.model.Descriptor
 import com.edde746.tortuga.presentation.settings.serviceName
 import com.edde746.tortuga.strings.T
-import com.edde746.trackers.TrackerService
-import com.edde746.trackers.catalog.TrackerCatalogSource
-import com.edde746.trackers.trakt.TraktLists
+import dev.edde746.trackers.TrackerService
+import dev.edde746.trackers.catalog.TrackerCatalogSource
+import dev.edde746.trackers.trakt.TraktLists
 
 /**
  * What importing a file would do, before it is done.

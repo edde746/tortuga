@@ -45,8 +45,6 @@ import coil3.size.Precision
 import coil3.size.Scale
 import coil3.size.Size
 import coil3.transform.Transformation
-import com.edde746.focus.focusRing
-import com.edde746.focus.overlayOpener
 import com.edde746.tortuga.model.PosterShape
 import com.edde746.tortuga.presentation.board.FolderTile
 import com.edde746.tortuga.ui.components.aspectRatio
@@ -58,7 +56,10 @@ import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.contentDirection
+import com.edde746.tortuga.ui.theme.grows
 import com.edde746.tortuga.ui.theme.hyphenated
+import dev.edde746.focus.focusRing
+import dev.edde746.focus.overlayOpener
 import kotlin.math.abs
 
 /**

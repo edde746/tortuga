@@ -10,8 +10,8 @@ import com.edde746.tortuga.trackers.ids.FixtureMappings
 import com.edde746.tortuga.trackers.ids.FribbIndex
 import com.edde746.tortuga.trackers.ids.FribbRow
 import com.edde746.tortuga.trackers.ids.StremioTrackerIdResolver
-import com.edde746.trackers.TrackerService.MYANIMELIST
-import com.edde746.trackers.mal.MalProvider
+import dev.edde746.trackers.TrackerService.Companion.MYANIMELIST
+import dev.edde746.trackers.mal.MalProvider
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockEngineConfig
@@ -54,7 +54,7 @@ class AnimeListUnmarkTest {
         val f = TrackerFixture(
             this,
             services = emptyList(),
-            realProviders = listOf(MalProvider(list.client, "client-id", MAX_APP_ANSWER_BYTES)),
+            realProviders = listOf(MalProvider(trackerSetup(list.client), "client-id")),
             idResolver = StremioTrackerIdResolver(mappings),
         ).also { fixtures += it }
         f.connect(MYANIMELIST)

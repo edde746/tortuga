@@ -5,7 +5,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.hasClickAction
-import com.edde746.focus.arrowKeyFocus
 import com.edde746.tortuga.presentation.detail.DetailUserRating
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.BringIntoViewSpec
@@ -47,7 +46,8 @@ import com.edde746.tortuga.presentation.detail.RatingLogo
 import com.edde746.tortuga.ui.adaptive.AdaptiveLayout
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.TortugaTheme
-import com.edde746.trackers.ratings.RatingSource
+import dev.edde746.focus.arrowKeyFocus
+import dev.edde746.trackers.ratings.RatingSource
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.test.Test

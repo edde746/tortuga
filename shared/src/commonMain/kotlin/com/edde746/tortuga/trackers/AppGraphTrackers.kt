@@ -13,7 +13,7 @@ import com.edde746.tortuga.trackers.ids.AnimeEntryTitles
 import com.edde746.tortuga.trackers.ids.AnimeMappings
 import com.edde746.tortuga.trackers.ids.StremioTrackerIdResolver
 import com.edde746.tortuga.trackers.relay.OAuthRelayClient
-import com.edde746.trackers.TrackerService
+import dev.edde746.trackers.TrackerService
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withTimeoutOrNull
@@ -53,7 +53,6 @@ internal fun AppGraph.installTrackers(
     server: ServerSession,
 ): TrackerHub {
     check(trackers == null) { "trackers are already installed" }
-    routeTrackerLogs()
     val mappings = AnimeMappings(http, Path(cacheDirectory, DATASETS_DIRECTORY).toString(), scope)
     val hub = TrackerHub(
         accountRepository = data.trackerAccounts,

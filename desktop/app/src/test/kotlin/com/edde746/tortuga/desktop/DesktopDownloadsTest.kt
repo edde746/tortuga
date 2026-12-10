@@ -1,7 +1,7 @@
 package com.edde746.tortuga.desktop
 
-import com.edde746.desktop.windows.WindowsKnownFolders
 import com.edde746.tortuga.downloads.DownloadLocation
+import dev.edde746.desktop.windows.WindowsKnownFolders
 import io.ktor.client.HttpClient
 import java.nio.file.Files
 import kotlin.io.path.ExperimentalPathApi

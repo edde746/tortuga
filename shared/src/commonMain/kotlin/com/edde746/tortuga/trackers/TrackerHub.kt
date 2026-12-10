@@ -9,12 +9,12 @@ import com.edde746.tortuga.sync.account.ServerSession
 import com.edde746.tortuga.sync.account.SyncApi
 import com.edde746.tortuga.trackers.ids.AnimeEntryTitles
 import com.edde746.tortuga.trackers.ratings.TrackerRatings
-import com.edde746.trackers.OAuthRelay
-import com.edde746.trackers.TrackerProvider
-import com.edde746.trackers.TrackerService
-import com.edde746.trackers.trakt.TraktLists
-import com.edde746.trackers.trakt.TraktProvider
-import com.edde746.trackers.trakt.TraktRelated
+import dev.edde746.trackers.OAuthRelay
+import dev.edde746.trackers.TrackerProvider
+import dev.edde746.trackers.TrackerService
+import dev.edde746.trackers.trakt.TraktLists
+import dev.edde746.trackers.trakt.TraktProvider
+import dev.edde746.trackers.trakt.TraktRelated
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -78,10 +78,10 @@ class TrackerHub internal constructor(
     internal val ratings: TrackerRatings = TrackerRatings({ accounts.ratingsSources(it) }, resolver, timeSource)
 
     /** Trakt's related titles for Detail's "More like this" where this build has Trakt: no account needed. */
-    internal val related: TraktRelated? = providers.firstNotNullOfOrNull { (it as? TraktProvider)?.related(timeSource) }
+    internal val related: TraktRelated? = providers.firstNotNullOfOrNull { (it as? TraktProvider)?.related }
 
     /** Trakt's public lists for collections where this build has Trakt: no account needed. */
-    internal val traktLists: TraktLists? = providers.firstNotNullOfOrNull { (it as? TraktProvider)?.lists(timeSource) }
+    internal val traktLists: TraktLists? = providers.firstNotNullOfOrNull { (it as? TraktProvider)?.lists }
 
     init {
         // Tokens never outlive their connection, whichever way it went (a deleted profile, sync dropping the data).

@@ -94,7 +94,7 @@ import com.edde746.tortuga.watch.RoomPlayback
 import com.edde746.tortuga.watch.WatchPlaybackHost
 import com.edde746.tortuga.watch.WatchTogether
 import com.edde746.tortuga.watch.watchTogether
-import com.edde746.trackers.TrackerService
+import dev.edde746.trackers.TrackerService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job

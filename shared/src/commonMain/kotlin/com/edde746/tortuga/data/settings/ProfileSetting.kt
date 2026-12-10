@@ -7,7 +7,7 @@ import com.edde746.tortuga.input.VideoClickAction
 import com.edde746.tortuga.kids.AgeStep
 import com.edde746.tortuga.kids.KidsTitle
 import com.edde746.tortuga.log.Log
-import com.edde746.trackers.TrackerService
+import dev.edde746.trackers.TrackerService
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.nullable

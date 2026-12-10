@@ -44,12 +44,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.edde746.focus.FocusMemory
-import com.edde746.focus.RestoreFocus
-import com.edde746.focus.focusEntry
-import com.edde746.focus.focusRing
-import com.edde746.focus.rememberFocus
-import com.edde746.focus.rememberFocusMemory
 import com.edde746.tortuga.app.AppSession
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.calendar.CalendarAgendaDay
@@ -82,6 +76,12 @@ import com.edde746.tortuga.ui.navigation.statusBarOverlap
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaColors
+import dev.edde746.focus.FocusMemory
+import dev.edde746.focus.RestoreFocus
+import dev.edde746.focus.focusEntry
+import dev.edde746.focus.focusRing
+import dev.edde746.focus.rememberFocus
+import dev.edde746.focus.rememberFocusMemory
 import kotlinx.coroutines.launch
 
 /** The Calendar screen of [app] ([Route.Calendar]): its [CalendarStore] lives while the route is on the back stack. */
@@ -219,7 +219,7 @@ private fun agendaIndex(state: CalendarUiState, day: Int): Int =
 private fun MonthBar(state: CalendarUiState, intents: CalendarIntents, focus: FocusMemory, modifier: Modifier) {
     val inputMode = LocalInputModeManager.current
     Row(
-        modifier.fillMaxWidth().padding(bottom = 8.dp).focusEntry(focus.requester(if (state.currentMonth) PREVIOUS_KEY else THIS_MONTH_KEY)),
+        modifier.fillMaxWidth().padding(bottom = 8.dp).focusEntry(focus, if (state.currentMonth) PREVIOUS_KEY else THIS_MONTH_KEY),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -248,7 +248,7 @@ private fun MonthBar(state: CalendarUiState, intents: CalendarIntents, focus: Fo
 private fun MonthGrid(state: CalendarUiState, focus: FocusMemory, everyDay: Boolean, entry: CalendarDay?, onDay: (Int) -> Unit, modifier: Modifier) {
     val cells: List<CalendarDay?> = List(state.leadingDays) { null } + state.days
     Column(
-        modifier.fillMaxWidth().padding(bottom = 8.dp).layoutProbe("calendar.grid", reportsFocus = false).focusEntry(entry?.let { focus.requester(dayKey(it.day)) }),
+        modifier.fillMaxWidth().padding(bottom = 8.dp).layoutProbe("calendar.grid", reportsFocus = false).focusEntry(focus, entry?.let { dayKey(it.day) }),
     ) {
         Row(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
             for (weekday in state.weekdays) {

@@ -19,25 +19,24 @@ import com.edde746.tortuga.trackers.catalog.WatchlistMembership
 import com.edde746.tortuga.trackers.connections.TrackerConnectRequest
 import com.edde746.tortuga.trackers.connections.TrackerTokenRequest
 import com.edde746.tortuga.trackers.relay.OAuthRelayApi
-import com.edde746.trackers.DeviceCodeGrant
-import com.edde746.trackers.DeviceCodePoller
-import com.edde746.trackers.DevicePoll
-import com.edde746.trackers.OAuthRelay
-import com.edde746.trackers.RelayResult
-import com.edde746.trackers.RelayStart
-import com.edde746.trackers.Tracker
-import com.edde746.trackers.TrackerContentType
-import com.edde746.trackers.TrackerCredentials
-import com.edde746.trackers.TrackerException
-import com.edde746.trackers.TrackerProvider
-import com.edde746.trackers.TrackerService
-import com.edde746.trackers.TrackerSession
-import com.edde746.trackers.TrackerSignIn
-import com.edde746.trackers.catalog.TrackerCatalogProvider
-import com.edde746.trackers.catalog.TrackerCatalogSource
-import com.edde746.trackers.catalog.TrackerWatchlist
-import com.edde746.trackers.ratings.TrackerRatingsProvider
-import com.edde746.trackers.ratings.TrackerRatingsSource
+import dev.edde746.trackers.DeviceCodeGrant
+import dev.edde746.trackers.DeviceCodePoller
+import dev.edde746.trackers.DevicePoll
+import dev.edde746.trackers.OAuthRelay
+import dev.edde746.trackers.RelayResult
+import dev.edde746.trackers.RelayStart
+import dev.edde746.trackers.Tracker
+import dev.edde746.trackers.TrackerCredentials
+import dev.edde746.trackers.TrackerException
+import dev.edde746.trackers.TrackerProvider
+import dev.edde746.trackers.TrackerService
+import dev.edde746.trackers.TrackerSession
+import dev.edde746.trackers.TrackerSignIn
+import dev.edde746.trackers.catalog.TrackerCatalogProvider
+import dev.edde746.trackers.catalog.TrackerCatalogSource
+import dev.edde746.trackers.catalog.TrackerWatchlist
+import dev.edde746.trackers.ratings.TrackerRatingsProvider
+import dev.edde746.trackers.ratings.TrackerRatingsSource
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
@@ -354,7 +353,7 @@ class TrackerAccounts internal constructor(
      * through them are what the app knows of it ([WatchlistMembership]).
      */
     internal fun catalogSources(profileId: String): Flow<List<TrackerCatalogSource>> = observe(profileId).map { accounts ->
-        accounts.sortedBy { it.service.ordinal }.mapNotNull { account -> binding(profileId, account)?.listed }
+        accounts.sortedBy { TrackerService.entries.indexOf(it.service) }.mapNotNull { account -> binding(profileId, account)?.listed }
     }.distinctUntilChanged { old, new -> old.size == new.size && old.indices.all { old[it] === new[it] } }
 
     /**
@@ -363,7 +362,7 @@ class TrackerAccounts internal constructor(
      * lasts.
      */
     internal fun ratingsSources(profileId: String): Flow<List<TrackerRatingsSource>> = observe(profileId).map { accounts ->
-        accounts.sortedBy { it.service.ordinal }.mapNotNull { account -> binding(profileId, account)?.ratings }
+        accounts.sortedBy { TrackerService.entries.indexOf(it.service) }.mapNotNull { account -> binding(profileId, account)?.ratings }
     }
 
     /**

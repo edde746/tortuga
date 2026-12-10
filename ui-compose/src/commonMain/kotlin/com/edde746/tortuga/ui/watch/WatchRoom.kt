@@ -36,10 +36,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.edde746.focus.FocusMemory
-import com.edde746.focus.focusEntry
-import com.edde746.focus.rememberFocus
-import com.edde746.focus.rememberFocusMemory
 import com.edde746.tortuga.presentation.probeName
 import com.edde746.tortuga.presentation.watch.ConfirmAction
 import com.edde746.tortuga.presentation.watch.ControlModeChoice
@@ -72,6 +68,10 @@ import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.contentDirection
 import com.edde746.tortuga.ui.theme.errorColor
 import com.edde746.tortuga.watch.WatchControlMode
+import dev.edde746.focus.FocusMemory
+import dev.edde746.focus.focusEntry
+import dev.edde746.focus.rememberFocus
+import dev.edde746.focus.rememberFocusMemory
 
 /**
  * What the room's controls do, in the lobby and in the player's room panel: copy the code, open the share sheet with
@@ -426,7 +426,7 @@ private val ParticipantTone.icon
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RoomExits(room: WatchRoomUi, actions: RoomActions, enabled: Boolean, focus: FocusMemory) {
-    FlowRow(Modifier.focusEntry(focus.requester(LEAVE_PROBE)), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(Modifier.focusEntry(focus, LEAVE_PROBE), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ConfirmButton(room.leave, LEAVE_PROBE, TortugaIcons.Logout, actions.onLeave, enabled, focus)
         room.end?.let { ConfirmButton(it, "watch.room.end", TortugaIcons.Close, actions.onEnd, enabled, focus) }
     }

@@ -1,13 +1,13 @@
 package com.edde746.tortuga.desktop
 
-import com.edde746.desktop.linux.inFlatpak
-import com.edde746.desktop.windows.WindowsKnownFolders
 import com.edde746.tortuga.data.DatabaseFactory
 import com.edde746.tortuga.downloads.DownloadLocation
 import com.edde746.tortuga.downloads.DownloadPlatform
 import com.edde746.tortuga.downloads.DownloadTransport
 import com.edde746.tortuga.downloads.KtorTransport
 import com.edde746.tortuga.log.Log
+import dev.edde746.desktop.linux.Flatpak
+import dev.edde746.desktop.windows.WindowsKnownFolders
 import io.ktor.client.HttpClient
 import java.io.File
 import java.nio.file.Files
@@ -47,7 +47,7 @@ internal class DesktopDownloads(http: HttpClient, private val root: Path) : Down
          */
         fun videosFolder(): Path {
             val home = Path.of(System.getProperty("user.home"))
-            if (!isWindows) return linuxFolder(xdgVideos(home), home, inFlatpak, DatabaseFactory.defaultDirectory())
+            if (!isWindows) return linuxFolder(xdgVideos(home), home, Flatpak.sandboxed, DatabaseFactory.defaultDirectory())
             val videos = windowsVideos() ?: (System.getenv("USERPROFILE")?.takeIf { it.isNotBlank() }?.let { Path.of(it) } ?: home).resolve("Videos")
             return videos.resolve("Tortuga")
         }

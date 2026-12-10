@@ -14,7 +14,7 @@ import com.edde746.tortuga.trackers.connections.TrackerConnectionList
 import com.edde746.tortuga.trackers.connections.TrackerConnectionPaths
 import com.edde746.tortuga.trackers.connections.TrackerConnectionsApi
 import com.edde746.tortuga.trackers.connections.TrackerTokenRequest
-import com.edde746.trackers.TrackerService
+import dev.edde746.trackers.TrackerService
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope

@@ -7,19 +7,20 @@ import com.edde746.tortuga.model.ResourcePath
 import com.edde746.tortuga.model.transportUrl
 import com.edde746.tortuga.presentation.board.RowFeed
 import com.edde746.tortuga.strings.T
-import com.edde746.trackers.TrackerService
-import com.edde746.trackers.catalog.TrackerCatalog
-import com.edde746.trackers.catalog.TrackerCatalogPage
-import com.edde746.trackers.catalog.TrackerCatalogSource
-import com.edde746.trackers.trakt.TraktLists
-import com.edde746.trackers.trakt.TraktProvider
+import com.edde746.tortuga.trackers.trackerSetup
+import dev.edde746.trackers.TrackerService
+import dev.edde746.trackers.catalog.CatalogType
+import dev.edde746.trackers.catalog.TrackerCatalog
+import dev.edde746.trackers.catalog.TrackerCatalogPage
+import dev.edde746.trackers.catalog.TrackerCatalogSource
+import dev.edde746.trackers.trakt.TraktLists
+import dev.edde746.trackers.trakt.TraktProvider
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respondError
 import io.ktor.http.HttpStatusCode
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.time.TestTimeSource
 
 /** Which addon, catalog or tracker a collection's source reads, and what it lacks when it can't. */
 class CollectionSourcesTest {
@@ -45,8 +46,8 @@ class CollectionSourcesTest {
         override suspend fun page(catalog: TrackerCatalog, cursor: String?) = TrackerCatalogPage(emptyList(), null)
     }
 
-    private val traktLists = TraktProvider(HttpClient(MockEngine { respondError(HttpStatusCode.NotFound) }), "client-id", maxBodyBytes = 1024)
-        .lists(TestTimeSource())
+    private val traktLists = TraktProvider(trackerSetup(HttpClient(MockEngine { respondError(HttpStatusCode.NotFound) }), maxBodyBytes = 1024), "client-id")
+        .lists
 
     private fun resolve(
         source: CollectionSource,
@@ -105,7 +106,7 @@ class CollectionSourcesTest {
         assertEquals(T.settings.trackers.connectNamed(name = "Simkl"), SourceState.NeedsTracker(TrackerService.SIMKL).note)
         val simkl = Account(TrackerService.SIMKL)
         assertEquals(
-            SourceState.Ready(RowFeed.Tracker(simkl, TrackerCatalog(TrackerService.SIMKL, "plantowatch", TrackerCatalog.Kind.PLAN_TO_WATCH, "movie"))),
+            SourceState.Ready(RowFeed.Tracker(simkl, TrackerCatalog(TrackerService.SIMKL, "plantowatch", TrackerCatalog.Kind.PLAN_TO_WATCH, CatalogType.MOVIE))),
             resolve(watchlist, trackers = listOf(simkl)),
         )
         // MDBList's public lists are read with the connected account's key.
@@ -117,7 +118,7 @@ class CollectionSourcesTest {
     fun aTraktPublicListNeedsNoConnectionButABuildWithTrakt() {
         val list = CollectionSource.TrackerList("trakt", "4325279", TrackerCatalog.Kind.PUBLIC_LIST, "movie", "Best Picture")
         assertEquals(
-            SourceState.Ready(RowFeed.Tracker(traktLists, TrackerCatalog(TrackerService.TRAKT, "4325279", TrackerCatalog.Kind.PUBLIC_LIST, "movie", "Best Picture"))),
+            SourceState.Ready(RowFeed.Tracker(traktLists, TrackerCatalog(TrackerService.TRAKT, "4325279", TrackerCatalog.Kind.PUBLIC_LIST, CatalogType.MOVIE, "Best Picture"))),
             resolve(list, trackers = emptyList()),
         )
         assertEquals(SourceState.Unavailable(T.collections.traktUnavailable), resolve(list, trakt = null))

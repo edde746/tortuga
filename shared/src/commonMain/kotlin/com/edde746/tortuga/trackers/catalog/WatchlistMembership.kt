@@ -1,10 +1,11 @@
 package com.edde746.tortuga.trackers.catalog
 
-import com.edde746.trackers.catalog.TrackerCatalog
-import com.edde746.trackers.catalog.TrackerCatalogPage
-import com.edde746.trackers.catalog.TrackerCatalogSource
-import com.edde746.trackers.catalog.TrackerWatchlist
-import com.edde746.trackers.catalog.WatchlistTarget
+import dev.edde746.trackers.catalog.CatalogType
+import dev.edde746.trackers.catalog.TrackerCatalog
+import dev.edde746.trackers.catalog.TrackerCatalogPage
+import dev.edde746.trackers.catalog.TrackerCatalogSource
+import dev.edde746.trackers.catalog.TrackerWatchlist
+import dev.edde746.trackers.catalog.WatchlistTarget
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -93,12 +94,12 @@ internal class WatchlistMembership {
          * overlap), any other id as it is.
          */
         fun titleKey(type: String, id: String): String =
-            if (id.startsWith(TMDB)) "$TMDB${if (type == TrackerCatalog.MOVIE) TrackerCatalog.MOVIE else TrackerCatalog.SERIES}:${id.removePrefix(TMDB)}" else id
+            if (id.startsWith(TMDB)) "$TMDB${(catalogType(type) ?: CatalogType.SERIES).stremioType}:${id.removePrefix(TMDB)}" else id
 
         /** Every key the resolved title [target] goes by on the lists. */
         fun titleKeys(target: WatchlistTarget): Set<String> = buildSet {
             target.ids.imdb?.let(::add)
-            target.ids.tmdb?.let { add(titleKey(if (target.isMovie) TrackerCatalog.MOVIE else TrackerCatalog.SERIES, "$TMDB$it")) }
+            target.ids.tmdb?.let { add(titleKey((if (target.isMovie) CatalogType.MOVIE else CatalogType.SERIES).stremioType, "$TMDB$it")) }
             target.anime?.let { anime ->
                 listOfNotNull(
                     CatalogItems.animeId(kitsu = anime.kitsu?.toLong()),

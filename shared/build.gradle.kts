@@ -13,9 +13,10 @@ plugins {
     alias(libs.plugins.sqldelight)
 }
 
-// `T` and the other string accessors, generated from i18n/<locale>.i18n.json with English the base, into the package
-// of their runtime (LocaleTable.kt, PluralRule.kt). The Apple apps' InfoPlist.strings carry the local network prompt's
-// purpose. `checkTranslations` fails on every English string a translation lacks.
+// `T` and the other string accessors, generated from i18n/<locale>.i18n.json with English the base, with their runtime
+// (Locales, LocaleTable, PluralCategory), into commonMain, which the plugin wires itself. The Apple apps'
+// InfoPlist.strings carry the local network prompt's purpose. `checkTranslations` fails on every English string a
+// translation lacks.
 strings {
     sourceDir.set(layout.projectDirectory.dir("i18n"))
     packageName.set("com.edde746.tortuga.strings")
@@ -107,9 +108,6 @@ kotlin {
     }
 
     sourceSets {
-        // `T` and the other string accessors (the strings block above).
-        // As a task-backed source directory it makes every compilation of commonMain depend on the generator.
-        commonMain { kotlin.srcDir(tasks.named("generateStrings")) }
         commonMain.dependencies {
             // The tracker service clients, whose types the app's tracker API takes and returns.
             api(libs.edde746.trackers)

@@ -37,9 +37,10 @@ import com.edde746.tortuga.presentation.settings.serviceName
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
 import com.edde746.tortuga.trackers.catalog.previews
-import com.edde746.trackers.TrackerService
-import com.edde746.trackers.catalog.TrackerCatalog
-import com.edde746.trackers.catalog.TrackerCatalogSource
+import com.edde746.tortuga.trackers.catalog.stremioType
+import dev.edde746.trackers.TrackerService
+import dev.edde746.trackers.catalog.TrackerCatalog
+import dev.edde746.trackers.catalog.TrackerCatalogSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -397,7 +398,7 @@ class DiscoverStore internal constructor(
     private fun onCatalogs() {
         entries = addonCatalogs.map { AddonEntry(it.addon, it.catalog, it.request) } + trackers.flatMap { lists ->
             lists.catalogs.orEmpty().flatMap { catalog ->
-                (catalog.type?.let(::listOf) ?: MIXED_TYPES).map { TrackerEntry(lists.source, catalog, it) }
+                (catalog.type?.stremioType?.let(::listOf) ?: MIXED_TYPES).map { TrackerEntry(lists.source, catalog, it) }
             }
         }
         linked = linked?.let { unlisted(it.request) }

@@ -11,7 +11,7 @@ import com.edde746.tortuga.trackers.TrackerHub
 import com.edde746.tortuga.trackers.checkDevTrackerServer
 import com.edde746.tortuga.trackers.devTrackerRedirect
 import com.edde746.tortuga.trackers.installTrackers
-import com.edde746.trackers.TrackerSession
+import dev.edde746.trackers.TrackerSession
 import io.ktor.http.URLProtocol
 import io.ktor.http.Url
 

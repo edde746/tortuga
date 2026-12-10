@@ -87,7 +87,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import com.edde746.focus.isFocusVisible
 import com.edde746.tortuga.input.PlayerCommand
 import com.edde746.tortuga.input.PlayerMenu
 import com.edde746.tortuga.model.FormFactor
@@ -110,6 +109,7 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
+import dev.edde746.focus.isFocusVisible
 import kotlinx.coroutines.flow.StateFlow
 
 /**

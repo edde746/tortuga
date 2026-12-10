@@ -1,7 +1,5 @@
 package com.edde746.tortuga.desktop
 
-import com.edde746.desktop.linux.systemLanguages
-import com.edde746.desktop.windows.WindowsLocale
 import com.edde746.tortuga.app.AppBootstrap
 import com.edde746.tortuga.app.BuildFlavor
 import com.edde746.tortuga.app.Startup
@@ -13,6 +11,8 @@ import com.edde746.tortuga.secrets.SecretStore
 import com.edde746.tortuga.sync.api.DeviceDescriptor
 import com.edde746.tortuga.sync.api.DevicePlatform
 import com.edde746.tortuga.sync.api.deviceName
+import dev.edde746.desktop.linux.LinuxLocale
+import dev.edde746.desktop.windows.WindowsLocale
 import java.io.File
 import java.nio.file.Path
 import java.security.MessageDigest
@@ -37,7 +37,7 @@ internal object Bootstrap {
     fun reportSystemInputs() {
         val windows = System.getProperty("os.name").startsWith("Windows")
         SystemInputs.report(
-            languages = if (windows) WindowsLocale.preferredLanguages() else systemLanguages(System.getenv(), Locale.getDefault()),
+            languages = if (windows) WindowsLocale.preferredLanguages() else LinuxLocale.preferredLanguages(System.getenv(), Locale.getDefault()),
             region = if (windows) WindowsLocale.region() else Locale.getDefault(Locale.Category.FORMAT).country.takeIf { it.isNotEmpty() },
             captions = false,
             audioDescriptions = false,

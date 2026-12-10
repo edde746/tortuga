@@ -18,7 +18,6 @@ import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEventDispatcher
 import androidx.navigationevent.NavigationEventDispatcherOwner
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
-import com.edde746.focus.arrowKeyFocus
 import com.edde746.mpv.engine.AudioChannels
 import com.edde746.mpv.engine.VideoFit
 import com.edde746.tortuga.input.InputEvent
@@ -50,6 +49,7 @@ import com.edde746.tortuga.ui.components.OverlayHostBox
 import com.edde746.tortuga.ui.probe.LayoutProbe
 import com.edde746.tortuga.ui.probe.LocalLayoutProbe
 import com.edde746.tortuga.ui.theme.TortugaTheme
+import dev.edde746.focus.arrowKeyFocus
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.max

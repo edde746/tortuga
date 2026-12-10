@@ -40,11 +40,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import com.edde746.focus.OnTextChange
-import com.edde746.focus.focusEntry
-import com.edde746.focus.inViewAboveKeyboard
-import com.edde746.focus.rememberKeyboardOnSelect
-import com.edde746.focus.remoteLeavesField
 import com.edde746.tortuga.app.RootSession
 import com.edde746.tortuga.presentation.account.SignInConfirmUiState
 import com.edde746.tortuga.presentation.account.SignInServerUiState
@@ -63,6 +58,11 @@ import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.probe.rememberLiveStore
 import com.edde746.tortuga.ui.theme.TortugaColors
+import dev.edde746.focus.OnTextChange
+import dev.edde746.focus.focusEntry
+import dev.edde746.focus.inViewAboveKeyboard
+import dev.edde746.focus.rememberKeyboardOnSelect
+import dev.edde746.focus.remoteLeavesField
 
 /**
  * The sign-in screen of [root] ([com.edde746.tortuga.presentation.account.AccountDestination.SignIn]): its

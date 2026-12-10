@@ -38,8 +38,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.edde746.focus.isFocusVisible
-import com.edde746.focus.overlayOpener
 import com.edde746.tortuga.ui.adaptive.LocalWindowLayout
 import com.edde746.tortuga.ui.adaptive.WidthClass
 import com.edde746.tortuga.ui.adaptive.largeFontScale
@@ -50,6 +48,8 @@ import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.image.RemoteImage
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.contentDirection
+import dev.edde746.focus.isFocusVisible
+import dev.edde746.focus.overlayOpener
 
 /**
  * An episode row's inset on every side of its thumbnail and text, and the gap between them: its hover and focus fill

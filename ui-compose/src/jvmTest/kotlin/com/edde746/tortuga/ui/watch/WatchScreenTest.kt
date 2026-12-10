@@ -41,7 +41,6 @@ import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.NavigationEventDispatcher
 import androidx.navigationevent.NavigationEventDispatcherOwner
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
-import com.edde746.focus.arrowKeyFocus
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.watch.ConfirmAction
 import com.edde746.tortuga.presentation.watch.RelayStatusUi
@@ -57,6 +56,7 @@ import com.edde746.tortuga.ui.probe.LayoutProbe
 import com.edde746.tortuga.ui.probe.LocalLayoutProbe
 import com.edde746.tortuga.ui.theme.TortugaTheme
 import com.edde746.tortuga.watch.WatchControlMode
+import dev.edde746.focus.arrowKeyFocus
 import java.io.File
 import javax.imageio.ImageIO
 import kotlin.test.Test

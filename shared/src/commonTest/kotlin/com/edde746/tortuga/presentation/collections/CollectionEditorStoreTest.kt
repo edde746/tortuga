@@ -10,10 +10,10 @@ import com.edde746.tortuga.model.PosterShape
 import com.edde746.tortuga.presentation.board.BrowseEnv
 import com.edde746.tortuga.presentation.board.FakeCatalogSource
 import com.edde746.tortuga.strings.T
-import com.edde746.trackers.TrackerService
-import com.edde746.trackers.catalog.TrackerCatalog
-import com.edde746.trackers.catalog.TrackerCatalogPage
-import com.edde746.trackers.catalog.TrackerCatalogSource
+import dev.edde746.trackers.TrackerService
+import dev.edde746.trackers.catalog.TrackerCatalog
+import dev.edde746.trackers.catalog.TrackerCatalogPage
+import dev.edde746.trackers.catalog.TrackerCatalogSource
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CompletableDeferred

@@ -18,18 +18,18 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
-import com.edde746.focus.LocalOverlayOpeners
-import com.edde746.focus.LocalScreenFocus
-import com.edde746.focus.RestoreFocus
-import com.edde746.focus.ScreenFocus
-import com.edde746.focus.focusGate
-import com.edde746.focus.rememberFocus
-import com.edde746.focus.rememberFocusMemory
 import com.edde746.tortuga.ui.components.OverlayHostBox
 import com.edde746.tortuga.ui.components.ShelfRow
 import com.edde746.tortuga.ui.components.TortugaButton
 import com.edde746.tortuga.ui.components.TortugaSheet
 import com.edde746.tortuga.ui.theme.TortugaTheme
+import dev.edde746.focus.LocalOverlayOpeners
+import dev.edde746.focus.LocalScreenFocus
+import dev.edde746.focus.RestoreFocus
+import dev.edde746.focus.ScreenFocus
+import dev.edde746.focus.focusGate
+import dev.edde746.focus.rememberFocus
+import dev.edde746.focus.rememberFocusMemory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

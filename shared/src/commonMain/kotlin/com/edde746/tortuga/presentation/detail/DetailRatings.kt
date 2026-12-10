@@ -4,8 +4,9 @@ import com.edde746.tortuga.presentation.settings.serviceName
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.trackers.UserScore
 import com.edde746.tortuga.trackers.UserScoreState
-import com.edde746.trackers.ratings.RatingSource
-import com.edde746.trackers.ratings.TitleRating
+import dev.edde746.trackers.TrackerService
+import dev.edde746.trackers.ratings.RatingSource
+import dev.edde746.trackers.ratings.TitleRating
 import kotlin.math.roundToLong
 
 /**
@@ -57,7 +58,7 @@ internal object DetailRatings {
             text = text,
             label = text?.let { T.detail.userRating.label(it) } ?: T.detail.userRating.rateLabel,
             score = given.singleOrNull(),
-            trackers = scores.sortedBy { it.service.ordinal }.map(::trackerLine),
+            trackers = scores.sortedBy { TrackerService.entries.indexOf(it.service) }.map(::trackerLine),
         )
     }
 
@@ -93,6 +94,7 @@ internal object DetailRatings {
         RatingSource.ROTTEN_TOMATOES_CRITICS, RatingSource.ROTTEN_TOMATOES_AUDIENCE, RatingSource.TMDB,
         RatingSource.TRAKT, RatingSource.ANILIST,
         -> fixed(rating.value, 0) + "%"
+        else -> unshown(rating.source)
     }
 
     /** Every source's mark; Rotten Tomatoes' by the score. */
@@ -107,6 +109,7 @@ internal object DetailRatings {
         RatingSource.SIMKL -> RatingLogo.SIMKL
         RatingSource.MYANIMELIST -> RatingLogo.MYANIMELIST
         RatingSource.ANILIST -> RatingLogo.ANILIST
+        else -> unshown(rating.source)
     }
 
     fun name(source: RatingSource): String = with(T.detail.ratings.source) {
@@ -121,8 +124,12 @@ internal object DetailRatings {
             RatingSource.SIMKL -> simkl
             RatingSource.MYANIMELIST -> myAnimeList
             RatingSource.ANILIST -> aniList
+            else -> unshown(source)
         }
     }
+
+    /** A source off the ratings row ([com.edde746.tortuga.trackers.ratings.TitleRatings.SHOWN]): its merge never passes one here. */
+    private fun unshown(source: RatingSource): Nothing = throw IllegalArgumentException("$source is not shown")
 
     /** [value] with [decimals] decimals, rounded half up, with a full stop as the addons write it. */
     private fun fixed(value: Double, decimals: Int): String {

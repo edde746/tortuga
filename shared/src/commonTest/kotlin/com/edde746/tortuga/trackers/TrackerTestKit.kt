@@ -16,39 +16,38 @@ import com.edde746.tortuga.secrets.MemorySecretStore
 import com.edde746.tortuga.sync.FailingSecretStore
 import com.edde746.tortuga.trackers.ids.AnimeEntryTitles
 import com.edde746.tortuga.trackers.ids.FixtureMappings
-import com.edde746.trackers.AnimeIds
-import com.edde746.trackers.DeviceCodeGrant
-import com.edde746.trackers.DevicePoll
-import com.edde746.trackers.EpisodeHistory
-import com.edde746.trackers.ExternalIds
-import com.edde746.trackers.HistoryItem
-import com.edde746.trackers.OAuthRelay
-import com.edde746.trackers.Rating
-import com.edde746.trackers.RatingTarget
-import com.edde746.trackers.RealtimeScrobble
-import com.edde746.trackers.RelayResult
-import com.edde746.trackers.RelayStart
-import com.edde746.trackers.ScrobblePolicy
-import com.edde746.trackers.ScrobbleState
-import com.edde746.trackers.SeriesProgress
-import com.edde746.trackers.TokenRefresher
-import com.edde746.trackers.Tracker
-import com.edde746.trackers.TrackerContentType
-import com.edde746.trackers.TrackerContext
-import com.edde746.trackers.TrackerCredentials
-import com.edde746.trackers.TrackerException
-import com.edde746.trackers.TrackerMediaKind
-import com.edde746.trackers.TrackerProvider
-import com.edde746.trackers.TrackerService
-import com.edde746.trackers.TrackerSession
-import com.edde746.trackers.TrackerSignIn
-import com.edde746.trackers.catalog.CatalogItem
-import com.edde746.trackers.catalog.TrackerCatalog
-import com.edde746.trackers.catalog.TrackerCatalogPage
-import com.edde746.trackers.catalog.TrackerCatalogProvider
-import com.edde746.trackers.catalog.TrackerCatalogSource
-import com.edde746.trackers.catalog.TrackerWatchlist
-import com.edde746.trackers.catalog.WatchlistTarget
+import dev.edde746.trackers.AnimeIds
+import dev.edde746.trackers.DeviceCodeGrant
+import dev.edde746.trackers.DevicePoll
+import dev.edde746.trackers.EpisodeHistory
+import dev.edde746.trackers.ExternalIds
+import dev.edde746.trackers.HistoryItem
+import dev.edde746.trackers.OAuthRelay
+import dev.edde746.trackers.Rating
+import dev.edde746.trackers.RatingTarget
+import dev.edde746.trackers.RealtimeScrobble
+import dev.edde746.trackers.RelayResult
+import dev.edde746.trackers.RelayStart
+import dev.edde746.trackers.ScrobblePolicy
+import dev.edde746.trackers.ScrobbleState
+import dev.edde746.trackers.SeriesProgress
+import dev.edde746.trackers.TokenRefresher
+import dev.edde746.trackers.Tracker
+import dev.edde746.trackers.TrackerContext
+import dev.edde746.trackers.TrackerCredentials
+import dev.edde746.trackers.TrackerException
+import dev.edde746.trackers.TrackerMediaKind
+import dev.edde746.trackers.TrackerProvider
+import dev.edde746.trackers.TrackerService
+import dev.edde746.trackers.TrackerSession
+import dev.edde746.trackers.TrackerSignIn
+import dev.edde746.trackers.catalog.CatalogItem
+import dev.edde746.trackers.catalog.TrackerCatalog
+import dev.edde746.trackers.catalog.TrackerCatalogPage
+import dev.edde746.trackers.catalog.TrackerCatalogProvider
+import dev.edde746.trackers.catalog.TrackerCatalogSource
+import dev.edde746.trackers.catalog.TrackerWatchlist
+import dev.edde746.trackers.catalog.WatchlistTarget
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -108,7 +107,7 @@ internal open class FakeTracker(
 
     override suspend fun markUnwatched(context: TrackerContext) = call("unwatched", context.videoId, context)
 
-    /** The title as the service names it: its kind and external ids, as [ExternalIds.rowIdentity] picks one. */
+    /** The title as the service names it: its kind and external ids, as [rowIdentity] picks one. */
     protected open fun ratingId(target: RatingTarget): String =
         "${target.kind.name.lowercase()} ${target.ids.rowIdentity() ?: throw TrackerException.Unsupported(service, "rating without ids")}"
 
@@ -370,7 +369,7 @@ internal fun seriesMeta(id: String, episodes: Int, season: Int = 1, released: (I
 
 /** A queued watched write of the movie [imdb], or with [watched] `false` its removal. */
 internal fun movieMark(imdb: String = "tt1", watched: Boolean = true) =
-    QueuedTrackerContent.Mark(TrackerContext(imdb, imdb, TrackerMediaKind.MOVIE, TrackerContentType.MOVIE, ExternalIds(imdb)), watched)
+    QueuedTrackerContent.Mark(TrackerContext(imdb, imdb, TrackerMediaKind.MOVIE, ExternalIds(imdb)), watched)
 
 /** Seconds as the observer's millisecond positions. */
 internal fun at(positionSeconds: Int, durationSeconds: Int = 1000) = PlaybackPosition(positionSeconds * 1000L, durationSeconds * 1000L)
@@ -486,3 +485,11 @@ internal class TrackerFixture(
     fun close() = data.close()
 }
 
+
+/** One of the ids, IMDb's, else TMDB's, else TVDB's, as the services' own clients name a remote row; `null` without any. */
+private fun ExternalIds.rowIdentity(): String? = when {
+    !imdb.isNullOrBlank() -> "imdb=$imdb"
+    tmdb != null -> "tmdb=$tmdb"
+    tvdb != null -> "tvdb=$tvdb"
+    else -> null
+}

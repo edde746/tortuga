@@ -80,14 +80,15 @@ class InterfaceLocaleTest {
     }
 
     /**
-     * The strings' language set straight on `T` (as the tests that go through every language do, Arabic first, then
+     * The strings' language shown as it stands (as the tests that go through every language do, Arabic first, then
      * back to English) is the tag the UI lays out by, both ways: a UI drawn after them is in English, left to right.
      */
     @Test
-    fun theStringsLanguageSetOnTIsTheTag() {
-        T.locale = "ar"
+    fun theStringsLanguageShownAsItStandsIsTheTag() {
+        InterfaceLocale.showStrings("ar")
+        assertEquals("ar", T.locale)
         assertEquals("ar", InterfaceLocale.tag.value)
-        T.locale = "en"
+        InterfaceLocale.showStrings("en")
         assertEquals("en", InterfaceLocale.tag.value)
         assertFalse(InterfaceLocale.isRightToLeft(InterfaceLocale.tag.value))
     }

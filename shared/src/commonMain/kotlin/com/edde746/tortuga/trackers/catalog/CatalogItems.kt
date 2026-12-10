@@ -2,8 +2,8 @@ package com.edde746.tortuga.trackers.catalog
 
 import com.edde746.tortuga.model.ImdbId
 import com.edde746.tortuga.model.MetaItemPreview
-import com.edde746.trackers.catalog.CatalogItem
-import com.edde746.trackers.catalog.TrackerCatalogPage
+import dev.edde746.trackers.catalog.CatalogItem
+import dev.edde746.trackers.catalog.TrackerCatalogPage
 
 /** Tracker list items as Stremio meta previews, by the Stremio ids the installed addons resolve. */
 internal object CatalogItems {
@@ -42,7 +42,7 @@ internal object CatalogItems {
             ?: return null
         return MetaItemPreview(
             id = id,
-            type = item.type,
+            type = item.type.stremioType,
             name = item.name,
             poster = item.poster,
             background = item.background,

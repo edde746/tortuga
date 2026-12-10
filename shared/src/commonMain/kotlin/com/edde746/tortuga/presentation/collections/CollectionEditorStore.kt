@@ -22,11 +22,12 @@ import com.edde746.tortuga.presentation.settings.SettingToggleRow
 import com.edde746.tortuga.presentation.settings.serviceName
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
-import com.edde746.trackers.TrackerException
-import com.edde746.trackers.TrackerService
-import com.edde746.trackers.catalog.TrackerCatalog
-import com.edde746.trackers.catalog.TrackerCatalogSource
-import com.edde746.trackers.trakt.TraktLists
+import com.edde746.tortuga.trackers.catalog.stremioType
+import dev.edde746.trackers.TrackerException
+import dev.edde746.trackers.TrackerService
+import dev.edde746.trackers.catalog.TrackerCatalog
+import dev.edde746.trackers.catalog.TrackerCatalogSource
+import dev.edde746.trackers.trakt.TraktLists
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -249,7 +250,7 @@ class CollectionEditorStore internal constructor(
             urlResolving = false
             urlJob = null
             if (list != null) {
-                val added = CollectionSource.TrackerList(service.id, list.id, TrackerCatalog.Kind.PUBLIC_LIST, list.type, list.name)
+                val added = CollectionSource.TrackerList(service.id, list.id, TrackerCatalog.Kind.PUBLIC_LIST, list.type?.stremioType, list.name)
                 editFolder { folder -> if (added in folder.sources) folder else folder.copy(sources = folder.sources + added) }
                 urlService = null
                 pickerOpen = false
@@ -474,7 +475,7 @@ class CollectionEditorStore internal constructor(
             val service = tracker.source.service
             tracker.lists.orEmpty().map { list ->
                 val key = "tracker/${service.id}/${list.id}"
-                val source = CollectionSource.TrackerList(service.id, list.id, list.kind, list.type, list.name)
+                val source = CollectionSource.TrackerList(service.id, list.id, list.kind, list.type?.stremioType, list.name)
                 choices[key] = source
                 SourceChoice(key, trackerRowTitle(list), serviceName(service), source in have)
             }

@@ -25,7 +25,6 @@ import coil3.annotation.DelicateCoilApi
 import coil3.fetch.FetchResult
 import coil3.fetch.Fetcher
 import coil3.request.Options
-import com.edde746.focus.arrowKeyFocus
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.model.PosterShape
 import com.edde746.tortuga.presentation.detail.DetailBody
@@ -39,7 +38,8 @@ import com.edde746.tortuga.ui.adaptive.AdaptiveLayout
 import com.edde746.tortuga.ui.components.getDrawnBoundsInRoot
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.TortugaTheme
-import com.edde746.trackers.ratings.RatingSource
+import dev.edde746.focus.arrowKeyFocus
+import dev.edde746.trackers.ratings.RatingSource
 import kotlin.math.abs
 import kotlin.test.AfterTest
 import kotlin.test.Test

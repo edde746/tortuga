@@ -19,15 +19,14 @@ import com.edde746.tortuga.playback.session.PlayRequest
 import com.edde746.tortuga.playback.session.StreamAutoPicker
 import com.edde746.tortuga.presentation.navigation.DetailVideoAction
 import com.edde746.tortuga.presentation.profiles.ParentCheck
-import com.edde746.tortuga.trackers.MAX_APP_ANSWER_BYTES
-import com.edde746.trackers.trakt.TraktProvider
+import com.edde746.tortuga.trackers.trackerSetup
+import dev.edde746.trackers.trakt.TraktProvider
 import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.HttpResponseData
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
-import io.ktor.http.headersOf
 import io.ktor.http.decodeURLPart
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,7 +41,6 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
-import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -105,7 +103,7 @@ class DetailStoreRelatedTest {
         val host = Host()
         val http = FakeHttp(scope) { request -> answer(request) }
         val aggregator = AddonAggregator(AddonTransport(http.client, parseDispatcher = StandardTestDispatcher(scope.testScheduler)))
-        val trakt = TraktProvider(http.client, "client", MAX_APP_ANSWER_BYTES).related(scope.testScheduler.timeSource)
+        val trakt = TraktProvider(trackerSetup(http.client), "client").related
 
         private suspend fun MockRequestHandleScope.answer(request: HttpRequestData): HttpResponseData {
             val path = request.url.encodedPath.decodeURLPart()
@@ -285,41 +283,6 @@ class DetailStoreRelatedTest {
         settle()
         val cards = assertNotNull(store.state.value.related).cards
         assertEquals(listOf(false, true), cards.map { it.inLibrary })
-    }
-
-    @Test
-    fun traktsAnswerIsKeptForThreeHoursAndItsRateLimitRespected() = runTest {
-        val f = Fixture(this, listOf(metas))
-        f.traktAnswer[TITLE] = { trakt(related("tt0061512", "Cool Hand Luke", 1967)) }
-        val first = f.store()
-        settle()
-        first.release()
-        val second = f.store()
-        settle()
-        assertEquals(listOf("tt0061512"), second.ids())
-        assertEquals(1, f.traktCalls.size, "the second visit is answered from the cache")
-        second.release()
-
-        advanceTimeBy(3.hours)
-        f.traktAnswer[TITLE] = { respond("", HttpStatusCode.TooManyRequests, headersOf(HttpHeaders.RetryAfter, "120")) }
-        val limited = f.store()
-        settle()
-        assertNull(limited.state.value.related, "rate limited, and nothing else answers")
-        assertEquals(2, f.traktCalls.size)
-        limited.release()
-
-        f.traktAnswer[TITLE] = { trakt(related("tt0061512", "Cool Hand Luke", 1967)) }
-        val held = f.store()
-        settle()
-        assertNull(held.state.value.related)
-        assertEquals(2, f.traktCalls.size, "no call within Retry-After")
-        held.release()
-
-        advanceTimeBy(2.minutes)
-        val after = f.store()
-        settle()
-        assertEquals(listOf("tt0061512"), after.ids())
-        assertEquals(3, f.traktCalls.size)
     }
 
     /**

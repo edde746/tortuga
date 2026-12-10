@@ -1,6 +1,6 @@
 package com.edde746.tortuga.trackers
 
-import com.edde746.trackers.TrackerService
+import dev.edde746.trackers.TrackerService
 
 /**
  * One tracker's line in the user's own rating of a title ([TrackerCoordinator.userScores], [TrackerCoordinator.rate]).

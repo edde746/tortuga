@@ -21,9 +21,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
-import com.edde746.focus.LocalScreenFocus
-import com.edde746.focus.ScreenFocus
-import com.edde746.focus.focusGate
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.navigation.TopLevelDestination
 import com.edde746.tortuga.presentation.settings.SettingToggleRow
@@ -39,7 +36,10 @@ import com.edde746.tortuga.ui.navigation.NavigationScaffold
 import com.edde746.tortuga.ui.settings.TrackersSettingsIntents
 import com.edde746.tortuga.ui.settings.TrackersSettingsPane
 import com.edde746.tortuga.ui.theme.TortugaTheme
-import com.edde746.trackers.TrackerService
+import dev.edde746.focus.LocalScreenFocus
+import dev.edde746.focus.ScreenFocus
+import dev.edde746.focus.focusGate
+import dev.edde746.trackers.TrackerService
 import kotlin.test.Test
 
 /**
@@ -203,7 +203,7 @@ class OverlayFocusTest {
 
     private fun connecting(service: TrackerService) = TrackerConnectUiState(
         service = service,
-        title = "Connect ${service.name}",
+        title = "Connect ${service.id}",
         step = TrackerConnectStep.Starting("Asking for a code…"),
         openInBrowserLabel = "Open in browser",
         retryLabel = "Try again",
@@ -233,11 +233,11 @@ class OverlayFocusTest {
         disconnectNamedLabel = disconnect(name),
         account = if (connected) {
             TrackerAccountUiState(
-                scrobble = SettingToggleRow("TRAKT.scrobble", "Send what you watch", null, true),
+                scrobble = SettingToggleRow("trakt.scrobble", "Send what you watch", null, true),
                 filtersHeader = "What to send",
-                movies = SettingToggleRow("TRAKT.movies", "Movies", null, true),
-                series = SettingToggleRow("TRAKT.series", "Series", null, true),
-                anime = SettingToggleRow("TRAKT.anime", "Anime", null, true),
+                movies = SettingToggleRow("trakt.movies", "Movies", null, true),
+                series = SettingToggleRow("trakt.series", "Series", null, true),
+                anime = SettingToggleRow("trakt.anime", "Anime", null, true),
                 queuedCount = 0,
                 queued = null,
                 failedCount = 0,

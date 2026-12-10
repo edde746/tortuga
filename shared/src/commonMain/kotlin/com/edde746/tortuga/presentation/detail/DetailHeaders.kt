@@ -7,8 +7,8 @@ import com.edde746.tortuga.net.WebUrl
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
 import com.edde746.tortuga.trackers.ratings.TitleRatings
-import com.edde746.trackers.ratings.RatingSource
-import com.edde746.trackers.ratings.TitleRating
+import dev.edde746.trackers.ratings.RatingSource
+import dev.edde746.trackers.ratings.TitleRating
 import kotlinx.coroutines.flow.map
 
 internal fun DetailStore.buildHeader(preview: MetaItemPreview, linked: Boolean, sourceFacts: List<DetailFact>): DetailHeader {

@@ -40,8 +40,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.edde746.focus.FocusMemory
-import com.edde746.focus.rememberFocus
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.detail.DetailSeason
 import com.edde746.tortuga.presentation.detail.DetailUiState
@@ -57,6 +55,8 @@ import com.edde746.tortuga.ui.navigation.clipStart
 import com.edde746.tortuga.ui.navigation.navigationOverlap
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
+import dev.edde746.focus.FocusMemory
+import dev.edde746.focus.rememberFocus
 import kotlinx.coroutines.flow.first
 
 /**

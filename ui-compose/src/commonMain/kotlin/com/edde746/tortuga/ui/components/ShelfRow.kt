@@ -44,16 +44,17 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.edde746.focus.DirectionalMoves
-import com.edde746.focus.LocalFocusHost
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.board.SHELF_LOAD_AHEAD
 import com.edde746.tortuga.ui.adaptive.LocalWindowLayout
+import com.edde746.tortuga.ui.focus.DirectionalMoves
 import com.edde746.tortuga.ui.navigation.clipStart
 import com.edde746.tortuga.ui.navigation.navigationOverlap
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.TortugaDimens
+import com.edde746.tortuga.ui.theme.grows
+import dev.edde746.focus.LocalFocusHost
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
@@ -67,12 +68,12 @@ import kotlinx.coroutines.flow.distinctUntilChanged
  * under the focus, which the cards' widths, their count and the row's scroll would decide (the first Down from Search's
  * field). Elsewhere it lands on the card under the focus: the heading's See all sits at the row's right end, and Down
  * from it to the first card would leave Up no way back to it. Compose's memory of a group's focused element
- * ([focusEntry][com.edde746.focus.focusEntry]) gave the first card in a lazy row, so the row keeps the card
+ * ([focusEntry][dev.edde746.focus.focusEntry]) gave the first card in a lazy row, so the row keeps the card
  * itself ([ShelfFocus.enter]). The row spans the shelf's width whatever its cards: Compose's Up and Down pick between
  * rows by their middles, so a row of one card, as wide as the card, would win over a full-width row nearer the focus
  * (Home's shortcuts under a Continue Watching of one card). A focused card that leaves the row (Continue Watching's,
  * watched to its end) hands focus to the card that takes its place, or at the row's end to the card before it, the
- * screen around it waiting meanwhile ([com.edde746.focus.focusHome]): focus is never left on nothing, where
+ * screen around it waiting meanwhile ([dev.edde746.focus.focusHome]): focus is never left on nothing, where
  * the remote does nothing.
  * [state] is saveable, so the row keeps its scroll position across navigation; hoist it to keep it across the row
  * leaving the screen's list.
@@ -99,7 +100,7 @@ fun <T> ShelfRow(
     val dimens = LocalTortugaDimens.current
     val focus = remember { ShelfFocus<T>() }
     // The surfaces around the row wait while it hands focus on (FocusHome), rather than take the drop meanwhile.
-    val appFocus = LocalFocusHost.current?.appFocus
+    val host = LocalFocusHost.current
     val entry = if (LocalWindowLayout.current.formFactor == FormFactor.TV) items.firstOrNull()?.let(key) else null
     // Before the change is applied, while the row still holds focus: the card taking the place of the focused card the
     // items left. Kept once the change is applied, so a composition Compose drops leaves no hand-off behind.
@@ -115,7 +116,7 @@ fun <T> ShelfRow(
         focus.keep(items.mapTo(HashSet()) { key(it) })
         if (handOff != null) {
             focus.handOff = HandOff(handOff)
-            appFocus?.handOffs?.add(focus)
+            host?.startHandOff(focus)
         }
     }
     Column(modifier.fillMaxWidth()) {
@@ -157,10 +158,10 @@ fun <T> ShelfRow(
                 if (focus.requester(pending.target).requestFocus()) break
             }
             focus.handOff = null
-            appFocus?.handOffs?.remove(focus)
+            host?.endHandOff(focus)
         }
     }
-    DisposableEffect(appFocus) { onDispose { appFocus?.handOffs?.remove(focus) } }
+    DisposableEffect(host) { onDispose { host?.endHandOff(focus) } }
     if (onNearEnd != null) {
         val nearEnd by rememberUpdatedState(onNearEnd)
         LaunchedEffect(state, items.size) {

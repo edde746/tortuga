@@ -93,11 +93,6 @@ import coil3.request.ImageRequest
 import coil3.request.transformations
 import coil3.size.pxOrElse
 import coil3.transform.Transformation
-import com.edde746.focus.FocusMemory
-import com.edde746.focus.focusRing
-import com.edde746.focus.overlayOpener
-import com.edde746.focus.rememberFocus
-import com.edde746.focus.rememberFocusMemory
 import com.edde746.tortuga.presentation.detail.DetailAction
 import com.edde746.tortuga.presentation.detail.DetailEpisode
 import com.edde746.tortuga.presentation.detail.DetailHeader
@@ -132,6 +127,11 @@ import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.contentDirection
 import kotlin.math.max
 import kotlin.math.roundToInt
+import dev.edde746.focus.FocusMemory
+import dev.edde746.focus.focusRing
+import dev.edde746.focus.overlayOpener
+import dev.edde746.focus.rememberFocus
+import dev.edde746.focus.rememberFocusMemory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import coil3.size.Size as ImageSize

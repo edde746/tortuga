@@ -12,8 +12,9 @@ import com.edde746.tortuga.model.ImdbId
 import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.model.MetaItemPreview
 import com.edde746.tortuga.trackers.catalog.CatalogItems
+import com.edde746.tortuga.trackers.catalog.catalogType
 import com.edde746.tortuga.trackers.ids.MetaIds
-import com.edde746.trackers.trakt.TraktRelated
+import dev.edde746.trackers.trakt.TraktRelated
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -51,12 +52,13 @@ internal class RelatedTitles(private val aggregator: AddonAggregator, private va
     fun related(addons: List<Descriptor>, meta: MetaItem): Flow<Result> = flow {
         val similar = AggrRequest.AllCatalogs(listOf(ExtraValue(Extras.SIMILAR, meta.id)), meta.type).plan(addons)
         val imdb = imdbId(meta)
-        val trakt = trakt?.takeIf { imdb != null && TraktRelated.kind(meta.type) != null }
+        val type = catalogType(meta.type)
+        val trakt = trakt?.takeIf { imdb != null && type != null }
         if (similar.isEmpty() && trakt == null) return@flow emit(Result.None)
         emit(Result.Loading)
         val (fromAddons, fromTrakt) = coroutineScope {
             val fromTrakt = async {
-                trakt?.related(meta.type, imdb!!)?.mapNotNull { item -> CatalogItems.preview(item)?.copy(imdbId = item.ids.imdb) }
+                trakt?.related(type!!, imdb!!)?.mapNotNull { item -> CatalogItems.preview(item)?.copy(imdbId = item.ids.imdb) }
             }
             val fromAddons = if (similar.isEmpty()) null else firstAnswer(aggregator.load(similar, ContentKind.METAS).last().map { it.state })
             fromAddons to fromTrakt.await()

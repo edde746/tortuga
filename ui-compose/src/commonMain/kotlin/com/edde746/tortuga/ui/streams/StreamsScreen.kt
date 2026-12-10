@@ -57,10 +57,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
-import com.edde746.focus.FocusMemory
-import com.edde746.focus.RestoreFocus
-import com.edde746.focus.rememberFocus
-import com.edde746.focus.rememberFocusMemory
 import com.edde746.tortuga.app.AppSession
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.navigation.Route
@@ -109,6 +105,10 @@ import com.edde746.tortuga.ui.probe.perfMark
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.contentDirection
+import dev.edde746.focus.FocusMemory
+import dev.edde746.focus.RestoreFocus
+import dev.edde746.focus.rememberFocus
+import dev.edde746.focus.rememberFocusMemory
 
 /** [route]'s [StreamsStore], kept by the navigator while the route is on the back stack. */
 @Composable
@@ -541,7 +541,7 @@ private val StreamsUiState.noticeIcon: ImageVector
  * Focus to the stream picked last time, else the first, else the filters' Show when they hide every stream, once there
  * is one ([firstFocus]); since Refresh and the row over the list hold focus too, only until one of the list's elements
  * has had focus: streams that go and come back after that (Refresh, another addon's chip) leave focus where it is, and
- * focus whose element went (a Retry) goes back through the screen's memory ([com.edde746.focus.ScreenFocus]).
+ * focus whose element went (a Retry) goes back through the screen's memory ([dev.edde746.focus.ScreenFocus]).
  *
  * The addons answer in any order (one whose answer is cached first), so the first stream can change after focus came
  * to it: focus the list placed there itself follows to the new first stream ([RestoreFocus]); left where it was, it

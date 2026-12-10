@@ -16,26 +16,26 @@ import com.edde746.tortuga.playback.session.PlaybackPosition
 import com.edde746.tortuga.playback.session.PlaybackSession
 import com.edde746.tortuga.playback.session.countsAsWatched
 import com.edde746.tortuga.trackers.catalog.WatchlistMembership
-import com.edde746.trackers.AnimeIds
-import com.edde746.trackers.EpisodeHistory
-import com.edde746.trackers.ExternalIds
-import com.edde746.trackers.HistoryItem
-import com.edde746.trackers.Rating
-import com.edde746.trackers.RatingKind
-import com.edde746.trackers.RatingTarget
-import com.edde746.trackers.RealtimeScrobble
-import com.edde746.trackers.ScrobblePolicy
-import com.edde746.trackers.ScrobbleState
-import com.edde746.trackers.SeriesProgress
-import com.edde746.trackers.ServiceChannel
-import com.edde746.trackers.Tracker
-import com.edde746.trackers.TrackerContentType
-import com.edde746.trackers.TrackerContext
-import com.edde746.trackers.TrackerException
-import com.edde746.trackers.TrackerMediaKind
-import com.edde746.trackers.TrackerService
-import com.edde746.trackers.catalog.WatchlistTarget
-import com.edde746.trackers.isTransientTrackerFailure
+import dev.edde746.trackers.AnimeIds
+import dev.edde746.trackers.EpisodeHistory
+import dev.edde746.trackers.ExternalIds
+import dev.edde746.trackers.HistoryItem
+import dev.edde746.trackers.Rating
+import dev.edde746.trackers.RatingKind
+import dev.edde746.trackers.RatingTarget
+import dev.edde746.trackers.RealtimeScrobble
+import dev.edde746.trackers.ScrobblePolicy
+import dev.edde746.trackers.ScrobbleState
+import dev.edde746.trackers.SeriesProgress
+import dev.edde746.trackers.SendResult
+import dev.edde746.trackers.ServiceChannel
+import dev.edde746.trackers.Tracker
+import dev.edde746.trackers.TrackerContext
+import dev.edde746.trackers.TrackerException
+import dev.edde746.trackers.TrackerMediaKind
+import dev.edde746.trackers.TrackerService
+import dev.edde746.trackers.catalog.WatchlistTarget
+import dev.edde746.trackers.isTransientTrackerFailure
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -65,6 +65,7 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.abs
 import kotlin.time.Clock
 import kotlin.time.ComparableTimeMark
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlin.time.TimeSource
@@ -361,8 +362,8 @@ class TrackerCoordinator internal constructor(
         val percent = p.percent
         for (owner in owners) {
             // Behind the stop in the service's channel, so it knows whether the stop landed.
-            channel(owner.service).submit(null, owner.tracker.writeSpacing) {
-                val current = current(owner.tracker) ?: return@submit false
+            channel(owner.service).submitSend(null, owner.tracker.writeSpacing) {
+                val current = current(owner.tracker) ?: return@submitSend false
                 if (owner.stopConfirmed) {
                     reconcile(current, owner.tracker, p.context, percent)
                 } else {
@@ -388,11 +389,11 @@ class TrackerCoordinator internal constructor(
             if (!current.takes(p.context.contentType)) continue
             if (!target.accepts(state, now)) continue
             target.record(state, now)
-            channel(target.service).submit(state, target.tracker.writeSpacing) {
-                if (current(target.tracker) == null || held(target.service)) return@submit false
+            channel(target.service).submitSend(state, target.tracker.writeSpacing) {
+                if (current(target.tracker) == null || held(target.service)) return@submitSend false
                 // A pause or stop of a session the service never took would only invent one; its watch goes as a
                 // history write at stop.
-                if (!target.sessionOpen && (state == ScrobbleState.PAUSE || state == ScrobbleState.STOP)) return@submit false
+                if (!target.sessionOpen && (state == ScrobbleState.PAUSE || state == ScrobbleState.STOP)) return@submitSend false
                 try {
                     target.tracker.scrobble(p.context, state, percent)
                     when (state) {
@@ -481,7 +482,7 @@ class TrackerCoordinator internal constructor(
         for (b in bound) {
             if (b.tracker !is EpisodeHistory) continue
             for (batch in contexts.filter { b.takes(it.contentType) }.chunked(HISTORY_BATCH)) {
-                channel(b.service).submit(null, b.tracker.writeSpacing) { applyWrite(b.tracker, batch, watched) }
+                channel(b.service).submitSend(null, b.tracker.writeSpacing) { applyWrite(b.tracker, batch, watched) }
             }
         }
         val progress = bound.filter { it.tracker is SeriesProgress }
@@ -554,7 +555,7 @@ class TrackerCoordinator internal constructor(
                     val rating = ratingOf(meta) ?: return@withLock emptyList()
                     raters(rating).map { b ->
                         val send = RatingSend(b.service)
-                        send to channel(b.service).submit(null, b.tracker.writeSpacing) { applyRating(b.tracker as Rating, rating, score, send) }
+                        send to channel(b.service).submitSend(null, b.tracker.writeSpacing) { applyRating(b.tracker as Rating, rating, score, send) }
                     }
                 }
                 lines.value = sends.map { (send, _) -> UserScore(send.service, score, UserScoreState.SAVING) }
@@ -742,7 +743,7 @@ class TrackerCoordinator internal constructor(
                     list.membership.wrote(title.factKeys, listed, pending = true)
                     watchlistSends.update { it + (key to WatchlistState.SAVING) }
                     val send = WatchlistSend()
-                    channel(service).submit(null, b.tracker.writeSpacing) { applyWatchlist(b.tracker, list, title, key, listed, send) } to send
+                    channel(service).submitSend(null, b.tracker.writeSpacing) { applyWatchlist(b.tracker, list, title, key, listed, send) } to send
                 }
                 if (sent == null) return@launch
                 sent.first.await()
@@ -870,7 +871,7 @@ class TrackerCoordinator internal constructor(
      * it through, an anime list only for a title with anime ids.
      */
     private fun listers(all: List<BoundTracker>, title: WatchlistTitle): List<Pair<BoundTracker, BoundWatchlist>> =
-        all.sortedBy { it.service.ordinal }.mapNotNull { b ->
+        all.sortedBy { TrackerService.entries.indexOf(it.service) }.mapNotNull { b ->
             val list = b.watchlist ?: return@mapNotNull null
             if (!b.takes(title.contentType) || b.tracker.needsAnimeIds && title.target.anime == null) null else b to list
         }
@@ -884,7 +885,7 @@ class TrackerCoordinator internal constructor(
         loaded.await()
         emitAll(
             boundFlow.flatMapLatest { all ->
-                val listing = all.filter { it.watchlist != null }.sortedBy { it.service.ordinal }
+                val listing = all.filter { it.watchlist != null }.sortedBy { TrackerService.entries.indexOf(it.service) }
                 if (listing.isEmpty()) flowOf(listing) else combine(listing.map { checkNotNull(it.watchlist).membership.changes }) { listing.toList() }
             },
         )
@@ -904,7 +905,7 @@ class TrackerCoordinator internal constructor(
     private fun dispatch(trackers: List<BoundTracker>, context: TrackerContext, watched: Boolean) {
         for (b in trackers) {
             if (!b.takes(context.contentType)) continue
-            channel(b.service).submit(null, b.tracker.writeSpacing) { applyWrite(b.tracker, listOf(context), watched) }
+            channel(b.service).submitSend(null, b.tracker.writeSpacing) { applyWrite(b.tracker, listOf(context), watched) }
         }
     }
 
@@ -1049,7 +1050,7 @@ class TrackerCoordinator internal constructor(
                     if (!stillTakes(b, row, content.rating.contentType)) continue
                     val tracker = b.tracker
                     if (tracker is Rating) {
-                        sends += channel(b.service).submit(null, tracker.writeSpacing) { replayRating(tracker, row, content, deferred) }
+                        sends += channel(b.service).submitSend(null, tracker.writeSpacing) { replayRating(tracker, row, content, deferred) }
                     } else {
                         queue.complete(row.id)
                     }
@@ -1059,7 +1060,7 @@ class TrackerCoordinator internal constructor(
                     if (b.tracker is EpisodeHistory) {
                         batches.getOrPut(b.tracker to content.watched) { mutableListOf() } += Replay(row, content)
                     } else {
-                        sends += channel(b.service).submit(null, b.tracker.writeSpacing) { replayRows(b.tracker, listOf(Replay(row, content)), deferred) }
+                        sends += channel(b.service).submitSend(null, b.tracker.writeSpacing) { replayRows(b.tracker, listOf(Replay(row, content)), deferred) }
                     }
                 }
                 is QueuedTrackerContent.Watchlist -> {
@@ -1072,14 +1073,14 @@ class TrackerCoordinator internal constructor(
                         watchlistFailed(list, WatchlistMembership.titleKeys(content.watchlist.target), row.coalesceKey)
                         continue
                     }
-                    sends += channel(b.service).submit(null, b.tracker.writeSpacing) { replayWatchlist(b.tracker, list, row, content, deferred) }
+                    sends += channel(b.service).submitSend(null, b.tracker.writeSpacing) { replayWatchlist(b.tracker, list, row, content, deferred) }
                 }
             }
         }
         for ((key, replays) in batches) {
             val tracker = key.first
             for (batch in replays.chunked(HISTORY_BATCH)) {
-                sends += channel(tracker.service).submit(null, tracker.writeSpacing) { replayRows(tracker, batch, deferred) }
+                sends += channel(tracker.service).submitSend(null, tracker.writeSpacing) { replayRows(tracker, batch, deferred) }
             }
         }
         sends.awaitAll()
@@ -1200,7 +1201,7 @@ class TrackerCoordinator internal constructor(
             Log.d(TAG) { "no tracker ids for ${item.videoId}" }
             return null
         }
-        // An anime list's item is anime whatever the resolver found.
+        // An anime list's item, anime whatever the resolver found (TrackerContext.contentType).
         val animeNamespace = item.stremioId is StremioId.Anime
         // Cinemeta's numbering is IMDb's; an anime id's own numbering is not, so only the resolver's counts there.
         val series = item.meta?.video(item.videoId)?.seriesInfo?.takeIf { !animeNamespace }
@@ -1208,11 +1209,6 @@ class TrackerCoordinator internal constructor(
             metaId = item.metaId,
             videoId = item.videoId,
             kind = kind,
-            contentType = when {
-                anime != null || animeNamespace -> TrackerContentType.ANIME
-                kind == TrackerMediaKind.MOVIE -> TrackerContentType.MOVIE
-                else -> TrackerContentType.SERIES
-            },
             ids = resolved.ids,
             anime = anime,
             season = if (kind == TrackerMediaKind.EPISODE) resolved.season ?: series?.season else null,
@@ -1227,7 +1223,15 @@ class TrackerCoordinator internal constructor(
     /** [tracker]'s connection as it is now, or `null` when its sign-in ended (signed out or reconnected). */
     private fun current(tracker: Tracker): BoundTracker? = bound.firstOrNull { it.tracker === tracker }
 
-    private fun channel(service: TrackerService): ServiceChannel = channels.getOrPut(service) { ServiceChannel(scope, service) }
+    private fun channel(service: TrackerService): ServiceChannel =
+        channels.getOrPut(service) { ServiceChannel(scope, service, TORTUGA_TRACKER_LOGGER) }
+
+    /**
+     * Queues [send] in the channel behind its earlier sends; [send] answers whether a request went out, which spaces the
+     * next send by [spacing]. A rate limit holds the service itself ([failed], [held]).
+     */
+    private fun ServiceChannel.submitSend(report: ScrobbleState?, spacing: Duration, send: suspend () -> Boolean): Deferred<Boolean> =
+        submit(report, spacing) { if (send()) SendResult.SENT else SendResult.NOT_SENT }
 
     /** Logs a failed request; a rate limit holds [service]'s requests for the wait it asked for, else [RATE_LIMIT_HOLD]. */
     private fun failed(service: TrackerService, what: String, e: Exception) {
@@ -1372,7 +1376,7 @@ class TrackerCoordinator internal constructor(
 
         /**
          * The key a queued rating of [target] coalesces on: the service's score of the title (a season or episode of it)
-         * named by one id, as [ExternalIds.rowIdentity] picks it, else an anime id.
+         * named by one id, as [titleIdentity] picks it.
          */
         fun ratingKey(service: TrackerService, target: RatingTarget): String {
             val coordinate = when (target.kind) {
@@ -1388,8 +1392,14 @@ class TrackerCoordinator internal constructor(
         fun watchlistKey(service: TrackerService, target: WatchlistTarget): String =
             "${service.id}|watchlist|${if (target.isMovie) "movie" else "show"}|${titleIdentity(target.ids, target.anime)}"
 
-        /** A title named by one id, as [ExternalIds.rowIdentity] picks it, else an anime id. */
-        private fun titleIdentity(ids: ExternalIds, anime: AnimeIds?): String? = ids.rowIdentity() ?: listOfNotNull(
+        /**
+         * A title named by one id, in a fixed order (IMDb, TMDB, TVDB, then the anime ids), `null` without any. Stored in
+         * the queue's coalesce keys, so the order never changes.
+         */
+        private fun titleIdentity(ids: ExternalIds, anime: AnimeIds?): String? = listOfNotNull(
+            ids.imdb?.takeIf { it.isNotBlank() }?.let { "imdb=$it" },
+            ids.tmdb?.let { "tmdb=$it" },
+            ids.tvdb?.let { "tvdb=$it" },
             anime?.mal?.let { "mal=$it" },
             anime?.anilist?.let { "anilist=$it" },
             anime?.simkl?.let { "simkl=$it" },

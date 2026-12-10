@@ -1,10 +1,17 @@
 package com.edde746.tortuga.collections
 
 import com.edde746.tortuga.model.PosterShape
-import com.edde746.trackers.catalog.TrackerCatalog
+import dev.edde746.trackers.catalog.TrackerCatalog
 import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonClassDiscriminator
 
 /**
@@ -78,7 +85,7 @@ sealed interface CollectionSource {
      * A tracker's catalog ([TrackerCatalog]): kind, type and name as the tracker layer gives them. A
      * [TrackerCatalog.Kind.PUBLIC_LIST] is a list anyone can read by its URL.
      *
-     * @param service the [com.edde746.trackers.TrackerService.id].
+     * @param service the [dev.edde746.trackers.TrackerService.id].
      * @param listId the [TrackerCatalog.id].
      */
     @Serializable
@@ -86,8 +93,20 @@ sealed interface CollectionSource {
     data class TrackerList(
         val service: String,
         val listId: String,
-        val kind: TrackerCatalog.Kind,
+        @Serializable(with = TrackerListKindSerializer::class) val kind: TrackerCatalog.Kind,
         val type: String? = null,
         val name: String? = null,
     ) : CollectionSource
+}
+
+/** A [TrackerCatalog.Kind] stored by its name (`WATCHLIST`, `PUBLIC_LIST`); a name this build doesn't know fails the source. */
+internal object TrackerListKindSerializer : KSerializer<TrackerCatalog.Kind> {
+    override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("com.edde746.tortuga.collections.TrackerListKind", PrimitiveKind.STRING)
+
+    override fun serialize(encoder: Encoder, value: TrackerCatalog.Kind) = encoder.encodeString(value.name)
+
+    override fun deserialize(decoder: Decoder): TrackerCatalog.Kind {
+        val name = decoder.decodeString()
+        return TrackerCatalog.Kind.fromName(name) ?: throw SerializationException("unknown tracker list kind $name")
+    }
 }

@@ -44,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -72,11 +73,6 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.transformations
 import coil3.size.Scale
-import com.edde746.focus.FocusMemory
-import com.edde746.focus.focusEntry
-import com.edde746.focus.isFocusVisible
-import com.edde746.focus.overlayOpener
-import com.edde746.focus.rememberFocus
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.detail.DetailDownload
 import com.edde746.tortuga.presentation.detail.DetailDownloadState
@@ -107,6 +103,11 @@ import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.contentDirection
+import dev.edde746.focus.FocusMemory
+import dev.edde746.focus.focusEntry
+import dev.edde746.focus.isFocusVisible
+import dev.edde746.focus.overlayOpener
+import dev.edde746.focus.rememberFocus
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 
@@ -392,7 +393,8 @@ internal fun ratingMetrics(tv: Boolean): RatingMetrics {
  * stream is found), the watched part filled inside it, at least [minWidth] wide; its label shrinks a little, then is cut
  * short, where the row gives it less room ([TortugaButton]). It rests in the primary fill; focus draws a ring around it
  * and grows it on TV. Screen readers hear [spokenLabel] ("Play S1E5", "Resume S1E5 · 32:44"), as they can't see the
- * symbol or the fill. Harness name: `detail.play`.
+ * symbol or the fill. [requester], where given, is its own, for a neighbour that points at it (the ratings row's Down).
+ * Harness name: `detail.play`.
  */
 @Composable
 internal fun PlayButton(
@@ -402,13 +404,14 @@ internal fun PlayButton(
     minWidth: Dp,
     label: String = action.label,
     spokenLabel: String = action.spokenLabel,
+    requester: FocusRequester? = null,
 ) {
     TortugaButton(
         label,
         onPlay,
         Modifier
             .widthIn(min = minWidth)
-            .rememberFocus(focus, FOCUS_PLAY)
+            .rememberFocus(focus, FOCUS_PLAY, requester)
             .semantics { contentDescription = spokenLabel }
             .layoutProbe("detail.play"),
         style = ButtonStyle.PRIMARY,
@@ -521,7 +524,7 @@ internal fun Information(header: DetailHeader, focus: FocusMemory, onOpenLink: (
         }
         header.linkGroups.forEachIndexed { groupIndex, group ->
             InformationRow(group.title) {
-                FlowRow(Modifier.fillMaxWidth().focusEntry(group.links.firstOrNull()?.let { focus.requester(it.id) }), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                FlowRow(Modifier.fillMaxWidth().focusEntry(focus, group.links.firstOrNull()?.id), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     group.links.forEachIndexed { index, link ->
                         TextLink(
                             link.label,

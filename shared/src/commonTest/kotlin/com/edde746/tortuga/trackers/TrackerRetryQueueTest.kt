@@ -5,11 +5,10 @@ import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.model.MetaItemPreview
 import com.edde746.tortuga.model.SeriesInfo
 import com.edde746.tortuga.model.Video
-import com.edde746.trackers.TrackerContentType
-import com.edde746.trackers.TrackerException
-import com.edde746.trackers.TrackerService.ANILIST
-import com.edde746.trackers.TrackerService.SIMKL
-import com.edde746.trackers.TrackerService.TRAKT
+import dev.edde746.trackers.TrackerException
+import dev.edde746.trackers.TrackerService.Companion.ANILIST
+import dev.edde746.trackers.TrackerService.Companion.SIMKL
+import dev.edde746.trackers.TrackerService.Companion.TRAKT
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest

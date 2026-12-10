@@ -88,9 +88,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import com.edde746.focus.LocalOverlayOpeners
-import com.edde746.focus.focusEntry
-import com.edde746.focus.isFocusVisible
 import com.edde746.tortuga.presentation.navigation.TopLevelDestination
 import com.edde746.tortuga.presentation.probeName
 import com.edde746.tortuga.ui.adaptive.LocalWindowLayout
@@ -104,6 +101,9 @@ import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.TvSafeVertical
+import dev.edde746.focus.LocalOverlayOpeners
+import dev.edde746.focus.focusEntry
+import dev.edde746.focus.isFocusVisible
 
 /** The width of the rail on tablets and desktop. */
 private val RailWidth = 80.dp

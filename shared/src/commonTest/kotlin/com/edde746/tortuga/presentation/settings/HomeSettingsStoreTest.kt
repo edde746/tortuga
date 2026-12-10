@@ -13,14 +13,15 @@ import com.edde746.tortuga.presentation.board.FakeCatalogSource
 import com.edde746.tortuga.presentation.board.catalogAddon
 import com.edde746.tortuga.presentation.rows
 import com.edde746.tortuga.strings.T
-import com.edde746.trackers.TrackerException
-import com.edde746.trackers.TrackerService
-import com.edde746.trackers.catalog.TrackerCatalog
-import com.edde746.trackers.catalog.TrackerCatalogSource
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import dev.edde746.trackers.TrackerException
+import dev.edde746.trackers.TrackerService
+import dev.edde746.trackers.catalog.CatalogType
+import dev.edde746.trackers.catalog.TrackerCatalog
+import dev.edde746.trackers.catalog.TrackerCatalogSource
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
@@ -270,6 +271,6 @@ class HomeSettingsStoreTest {
 
     private companion object {
         val WATCHLIST = TrackerCatalog(TrackerService.TRAKT, "watchlist", TrackerCatalog.Kind.WATCHLIST, type = null)
-        val TRENDING = TrackerCatalog(TrackerService.TRAKT, "trending.movie", TrackerCatalog.Kind.TRENDING, "movie")
+        val TRENDING = TrackerCatalog(TrackerService.TRAKT, "trending.movie", TrackerCatalog.Kind.TRENDING, CatalogType.MOVIE)
     }
 }

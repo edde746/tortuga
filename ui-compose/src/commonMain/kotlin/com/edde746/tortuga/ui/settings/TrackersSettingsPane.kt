@@ -68,7 +68,7 @@ import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaColors
-import com.edde746.trackers.TrackerService
+import dev.edde746.trackers.TrackerService
 
 /** What the trackers section asks of [TrackersSettingsStore]; the route builds it from the store's methods. */
 internal class TrackersSettingsIntents(

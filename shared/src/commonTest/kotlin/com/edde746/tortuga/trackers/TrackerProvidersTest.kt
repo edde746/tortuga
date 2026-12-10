@@ -1,9 +1,9 @@
 package com.edde746.tortuga.trackers
 
-import com.edde746.trackers.TrackerCredentials
-import com.edde746.trackers.TrackerException
-import com.edde746.trackers.TrackerService
-import com.edde746.trackers.catalog.TrackerCatalogProvider
+import dev.edde746.trackers.TrackerCredentials
+import dev.edde746.trackers.TrackerException
+import dev.edde746.trackers.TrackerService
+import dev.edde746.trackers.catalog.TrackerCatalogProvider
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond

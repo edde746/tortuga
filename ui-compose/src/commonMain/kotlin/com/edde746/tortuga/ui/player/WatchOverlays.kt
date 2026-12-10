@@ -36,7 +36,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.edde746.focus.focusEntry
 import com.edde746.tortuga.input.PlayerCommand
 import com.edde746.tortuga.input.PlayerMenu
 import com.edde746.tortuga.input.WatchCommand
@@ -60,6 +59,7 @@ import com.edde746.tortuga.ui.watch.ControlModeChoices
 import com.edde746.tortuga.ui.watch.HostBadge
 import com.edde746.tortuga.ui.watch.RoomActions
 import com.edde746.tortuga.ui.watch.WatchRoomContent
+import dev.edde746.focus.focusEntry
 
 /**
  * The session indicator at the end of the top bar while this device is in a room: the people icon (sync

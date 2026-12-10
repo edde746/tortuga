@@ -3,13 +3,13 @@ package com.edde746.tortuga.ui.detail
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import com.edde746.focus.FocusMemory
-import com.edde746.focus.rememberFocus
 import com.edde746.tortuga.presentation.detail.DetailWatchlist
 import com.edde746.tortuga.ui.components.IconButtonStyle
 import com.edde746.tortuga.ui.components.TortugaIconButton
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.probe.layoutProbe
+import dev.edde746.focus.FocusMemory
+import dev.edde746.focus.rememberFocus
 
 /** The watchlist action's bookmark: filled while the title is on a tracker's list. */
 internal val DetailWatchlist.icon: ImageVector

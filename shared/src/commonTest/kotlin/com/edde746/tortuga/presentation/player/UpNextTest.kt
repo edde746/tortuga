@@ -9,6 +9,7 @@ import com.edde746.tortuga.playback.ErrorVideoSign
 import com.edde746.tortuga.playback.PlaybackFailure
 import com.edde746.tortuga.playback.session.NextEpisode
 import com.edde746.tortuga.strings.Locales
+import com.edde746.tortuga.strings.InterfaceLocale
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
 import kotlin.test.Test
@@ -328,14 +329,14 @@ class UpNextTest {
     fun inEveryLanguageTheCodeLeadsSoCuttingTheNameShortNeverCutsIt() {
         try {
             for (locale in Locales.available) {
-                T.locale = locale
+                InterfaceLocale.showStrings(locale)
                 val prompt = PlayerStates.upNext(next, progress = null, secondsLeft = null, withControls = false)
                 assertTrue(prompt.label.contains(T.session.episodeTitle("S1E2", isolate("Chapter Two"))), locale)
                 // Arabic's template starts with a right-to-left mark, which anchors the line's direction.
                 assertTrue(prompt.lead.orEmpty().removePrefix("\u200F").startsWith("S1E2"), locale)
             }
         } finally {
-            T.locale = "en"
+            InterfaceLocale.showStrings("en")
         }
     }
 }

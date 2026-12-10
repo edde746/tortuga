@@ -66,16 +66,17 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.edde746.focus.focusGrowth
-import com.edde746.focus.focusInset
-import com.edde746.focus.isFocusVisible
-import com.edde746.focus.overlayOpener
-import com.edde746.focus.rememberHitTarget
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.contentDirection
+import com.edde746.tortuga.ui.theme.grows
+import dev.edde746.focus.focusGrowth
+import dev.edde746.focus.focusInset
+import dev.edde746.focus.isFocusVisible
+import dev.edde746.focus.overlayOpener
+import dev.edde746.focus.rememberHitTarget
 
 /**
  * The colours a [TortugaSurface] draws with in its current state. [fill] is read while drawing ([surfaceFill]), so its

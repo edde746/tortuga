@@ -70,17 +70,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import com.edde746.focus.FocusMemory
-import com.edde746.focus.OnTextChange
-import com.edde746.focus.RestoreFocus
-import com.edde746.focus.focusGrowth
-import com.edde746.focus.inViewAboveKeyboard
-import com.edde746.focus.rememberFocus
-import com.edde746.focus.rememberFocusMemory
-import com.edde746.focus.rememberKeyboardOnSelect
-import com.edde746.focus.remoteLeavesField
-import com.edde746.focus.remoteScroll
-import com.edde746.focus.scrollPastControls
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.addons.AddonBrowseBody
 import com.edde746.tortuga.presentation.addons.AddonBrowseItem
@@ -137,6 +126,17 @@ import com.edde746.tortuga.ui.settings.reorderItem
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.contentDirection
+import dev.edde746.focus.FocusMemory
+import dev.edde746.focus.OnTextChange
+import dev.edde746.focus.RestoreFocus
+import dev.edde746.focus.focusGrowth
+import dev.edde746.focus.inViewAboveKeyboard
+import dev.edde746.focus.rememberFocus
+import dev.edde746.focus.rememberFocusMemory
+import dev.edde746.focus.rememberKeyboardOnSelect
+import dev.edde746.focus.remoteLeavesField
+import dev.edde746.focus.remoteScroll
+import dev.edde746.focus.scrollPastControls
 
 /**
  * Settings' Addons section over [store], the Settings session's (`SettingsSession.addons`): kept with Settings, a tab,

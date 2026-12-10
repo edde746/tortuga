@@ -23,7 +23,7 @@ import com.edde746.tortuga.trackers.WatchedMark
 import com.edde746.tortuga.trackers.WatchedMarkListener
 import com.edde746.tortuga.trackers.WatchlistState
 import com.edde746.tortuga.trackers.firstMeta
-import com.edde746.trackers.TrackerService
+import dev.edde746.trackers.TrackerService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine

@@ -19,12 +19,12 @@ import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import com.edde746.focus.LocalFocusLook
-import com.edde746.focus.LocalPrimaryInput
-import com.edde746.focus.PrimaryInput
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaDimens
+import dev.edde746.focus.LocalFocusLook
+import dev.edde746.focus.LocalPrimaryInput
+import dev.edde746.focus.PrimaryInput
 
 /** Material 3 window width classes: under 600 dp, under 840 dp, and wider. */
 enum class WidthClass {

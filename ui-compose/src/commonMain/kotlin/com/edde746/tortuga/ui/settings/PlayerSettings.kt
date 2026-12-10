@@ -46,9 +46,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.edde746.focus.inViewAboveKeyboard
-import com.edde746.focus.rememberKeyboardOnSelect
-import com.edde746.focus.remoteLeavesField
 import com.edde746.tortuga.playback.players.CustomPlayerKind
 import com.edde746.tortuga.presentation.settings.CustomPlayerForm
 import com.edde746.tortuga.presentation.settings.PlayerChoiceRow
@@ -73,6 +70,9 @@ import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.errorColor
+import dev.edde746.focus.inViewAboveKeyboard
+import dev.edde746.focus.rememberKeyboardOnSelect
+import dev.edde746.focus.remoteLeavesField
 
 /**
  * Settings → Playback → Player's row ([PlayerSettingsUiState.row]): "Player", the player every play on this device

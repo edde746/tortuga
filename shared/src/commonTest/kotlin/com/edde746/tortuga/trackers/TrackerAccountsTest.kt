@@ -2,15 +2,14 @@ package com.edde746.tortuga.trackers
 
 import com.edde746.tortuga.data.settings.TrackerSwitches
 import com.edde746.tortuga.sync.account.AccountError
-import com.edde746.trackers.DeviceCodeGrant
-import com.edde746.trackers.DevicePoll
-import com.edde746.trackers.TrackerContentType
-import com.edde746.trackers.TrackerException
-import com.edde746.trackers.TrackerService
-import com.edde746.trackers.TrackerService.ANILIST
-import com.edde746.trackers.TrackerService.SIMKL
-import com.edde746.trackers.TrackerService.TRAKT
-import com.edde746.trackers.TrackerSession
+import dev.edde746.trackers.DeviceCodeGrant
+import dev.edde746.trackers.DevicePoll
+import dev.edde746.trackers.TrackerException
+import dev.edde746.trackers.TrackerService
+import dev.edde746.trackers.TrackerService.Companion.ANILIST
+import dev.edde746.trackers.TrackerService.Companion.SIMKL
+import dev.edde746.trackers.TrackerService.Companion.TRAKT
+import dev.edde746.trackers.TrackerSession
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
@@ -150,7 +149,7 @@ class TrackerAccountsTest {
     fun aSignInHandsTheTokensToTheServerAndKeepsNoRefreshTokenHere() = runTest {
         val f = fixture()
         val grant = DeviceCodeGrant("dc", "ABCD-1234", "https://trakt.tv/activate", "https://trakt.tv/activate/ABCD-1234", expiresInSeconds = 600, intervalSeconds = 5)
-        val signIn = FakeDeviceCode(this, listOf(DevicePoll.Pending, DevicePoll.SlowDown, DevicePoll.Pending, DevicePoll.Success(kotlinx.serialization.json.JsonObject(emptyMap()))), grant)
+        val signIn = FakeDeviceCode(this, listOf(DevicePoll.Pending, DevicePoll.SlowDown(), DevicePoll.Pending, DevicePoll.Success(kotlinx.serialization.json.JsonObject(emptyMap()))), grant)
         f.providers.getValue(TRAKT).deviceCode = signIn
         val prompts = mutableListOf<SignInPrompt>()
         val account = async { f.hub.accounts.signIn(f.profileId, TRAKT) { prompts += it } }
@@ -328,7 +327,7 @@ class TrackerAccountsTest {
         val second = async { f.hub.accounts.signIn(f.profileId, SIMKL) {} }
         f.advance(60.seconds)
         assertNull(second.await())
-        assertEquals(4, unanswered.polls.size, "polled until the code's 20 s were up")
+        assertEquals(3, unanswered.polls.size, "polled every 5 s while the code's 20 s lasted")
         assertEquals(emptyList(), f.hub.accounts.accounts(f.profileId))
         assertEquals(emptyList(), f.server.calls)
         assertTrue(f.secrets.entries.isEmpty())

@@ -219,8 +219,8 @@ background `URLSession`, Windows and Linux in the app's process. Apple TV has no
 ## Strings
 
 `shared/i18n/<locale>.i18n.json` holds every string in 21 languages, English the base. kmp-kit's `dev.edde746.strings`
-Gradle plugin generates the Kotlin accessors (`T`) into `shared` and the Apple apps' `InfoPlist.strings`; `shared`'s
-handwritten runtime beside them (`LocaleTable`, `PluralRule`) picks the locale and the plural forms. Stores format their
+Gradle plugin generates the Kotlin accessors (`T`) and the runtime that picks the locale and the plural forms into
+`shared`, and the Apple apps' `InfoPlist.strings`. Stores format their
 text with `T`, so both UIs show the same words. [CONTRIBUTING.md](CONTRIBUTING.md) has the file format and the
 coverage check.
 

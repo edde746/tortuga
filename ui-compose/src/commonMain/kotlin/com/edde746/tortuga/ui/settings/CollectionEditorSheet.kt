@@ -39,10 +39,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.edde746.focus.OnTextChange
-import com.edde746.focus.inViewAboveKeyboard
-import com.edde746.focus.rememberKeyboardOnSelect
-import com.edde746.focus.remoteLeavesField
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.collections.CollectionEditorStore
 import com.edde746.tortuga.presentation.collections.CollectionEditorUiState
@@ -67,6 +63,10 @@ import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.errorColor
+import dev.edde746.focus.OnTextChange
+import dev.edde746.focus.inViewAboveKeyboard
+import dev.edde746.focus.rememberKeyboardOnSelect
+import dev.edde746.focus.remoteLeavesField
 
 /**
  * The collection editor over Settings → Home, in a [TortugaSheet], over [store]: one page at a time, the sheet's title

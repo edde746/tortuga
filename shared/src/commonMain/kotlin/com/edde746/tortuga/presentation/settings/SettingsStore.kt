@@ -12,7 +12,7 @@ import com.edde746.tortuga.secrets.SecretStore
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.sync.engine.SyncEngine
 import com.edde746.tortuga.trackers.TrackerAccounts
-import com.edde746.trackers.TrackerService
+import dev.edde746.trackers.TrackerService
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope

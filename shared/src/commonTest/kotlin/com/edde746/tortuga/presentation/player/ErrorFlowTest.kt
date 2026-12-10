@@ -10,6 +10,7 @@ import com.edde746.tortuga.playback.ErrorVideoSign
 import com.edde746.tortuga.playback.PlaybackFailure
 import com.edde746.tortuga.playback.resolve.ResolveFailure
 import com.edde746.tortuga.playback.session.NextEpisode
+import com.edde746.tortuga.strings.InterfaceLocale
 import com.edde746.tortuga.strings.T
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -69,12 +70,12 @@ class ErrorFlowTest {
     fun anEngineErrorIsWordedInTheInterfaceLanguage() = playerTest {
         playing()
         try {
-            T.locale = "ru"
+            InterfaceLocale.showStrings("ru")
             sessionInfo { it.copy(failure = PlaybackFailure.Engine(EngineError("loading failed"))) }
             val message = assertNotNull(state.error).message
             assertFalse(message.contains(Regex("[A-Za-z]")), message)
         } finally {
-            T.locale = "en"
+            InterfaceLocale.showStrings("en")
         }
     }
 

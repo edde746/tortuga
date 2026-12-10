@@ -5,7 +5,7 @@ import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.model.MetaItemPreview
 import com.edde746.tortuga.trackers.ids.FixtureMappings
 import com.edde746.tortuga.trackers.ids.StremioTrackerIdResolver
-import com.edde746.trackers.TrackerService.TRAKT
+import dev.edde746.trackers.TrackerService.Companion.TRAKT
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
