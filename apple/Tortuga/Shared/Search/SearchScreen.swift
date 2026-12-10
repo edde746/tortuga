@@ -337,7 +337,10 @@ private struct SearchField: View {
                 .padding(.horizontal, 12)
                 .frame(minHeight: Self.height)
             if #available(iOS 26, *) {
-                capsule.glassCapsule()
+                // Glass behind the field, not around it: content inside a glass effect takes no touch outside the
+                // glass's shape, and the clear button's square reaches past the capsule (iPadOS 27.0 dropped taps above,
+                // below and at the end of it, 10 Dec).
+                capsule.background { Color.clear.glassCapsule() }
             } else {
                 capsule.background(Palette.surfaceContainer, in: Capsule())
             }

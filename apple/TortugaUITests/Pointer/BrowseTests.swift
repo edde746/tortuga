@@ -13,8 +13,8 @@ import XCTest
 ///   toolbar's band, and keeps every letter); the keyboard's Search key (Return on the Mac) keeps the query, a result
 ///   opens Detail and back, and the cleared field lists "matrix" as a recent search, which a tap or click searches
 ///   again; the field's clear button, a recent search's remove and Clear take taps and clicks in the least hit target
-///   (on iOS the remove, and on iPhone the clear button, each by a tap at its trailing edge: the recent search goes,
-///   the field clears);
+///   (on iOS the clear button and the remove each by a tap at its trailing edge: the field clears, the recent search
+///   goes);
 /// - a Continue Watching card's value carries its progress; its menu (a long press on iOS, a right click on the Mac)
 ///   offers Remove from Continue Watching, which takes the card off Home, and a Discover poster's Mark as watched,
 ///   which marks the poster watched ("Watched" in its value, not "selected");
@@ -157,11 +157,7 @@ final class BrowseTests: TortugaUITestCase {
         }
         shot("recent search results")
         #if os(iOS)
-        // iPad (iPadOS 27.0): a tap 1 pt inside the clear button's trailing edge leaves the field as it is, though its
-        // frame reaches there: the button takes taps short of its frame (a failure for the clear button's hit target,
-        // not checked here yet).
-        let clear = require("search.clear", "the recent search's results have the clear button")
-        if isPad { activate(clear) } else { tapHitTargetEdge(clear, .maxXEdge) }
+        tapHitTargetEdge(require("search.clear", "the recent search's results have the clear button"), .maxXEdge)
         if !waitUntil(5, { (field.value as? String) != "matrix" }) { fail("a tap at the clear button's trailing edge leaves matrix in the field") }
         tapHitTargetEdge(require("search.recent.0.remove", "the cleared field lists the recent search again"), .maxXEdge)
         requireGone("search.recent.0", "a tap at the trailing edge of the recent search's remove button removes it")
