@@ -2,10 +2,11 @@ import SwiftUI
 import TortugaKit
 
 /// A catalog or library item: the artwork in its addon's `shape`, then `title` and `subtitle` (both preformatted by the
-/// store), one line each so every card of a row has the same height; with `caption` false the artwork alone, nothing
-/// under it and no room kept for it (Settings → Appearance → Hide titles under posters), except on tvOS, where the
-/// focused card shows its caption in room the row keeps. `progress` (0–1) shows on the
-/// artwork (`ArtworkProgress`: Continue Watching, the library); `watched` marks it watched with a check; `badge`
+/// store), one line each (two at the accessibility text sizes) so every card of a row has the same height, never broken
+/// inside a word (`CaptionText`); with `caption` false the artwork alone, nothing under it and no room kept for it
+/// (Settings → Appearance → Hide titles under posters), except on tvOS, where the focused card shows its caption in
+/// room the row keeps. `progress` (0–1) shows on the artwork (`ArtworkProgress`: Continue Watching, the library);
+/// `watched` marks it watched with a check; `badge`
 /// labels the corner (a series' count of new episodes). One button: the tvOS card style lifts the artwork on focus;
 /// elsewhere it dims while pressed and shows the focus ring on keyboard focus. `accessibilityId` and `focus` go on that
 /// button.
@@ -63,7 +64,7 @@ struct PosterCard: View {
             #else
             button(width: width, height: height, entries: entries)
             #endif
-            if keepsCaptionRoom { captionLabel }
+            if keepsCaptionRoom { captionLabel(width: width) }
         }
         .frame(width: width, alignment: .leading)
         #if os(iOS)
@@ -111,19 +112,15 @@ struct PosterCard: View {
         .cardFocus(focus)
     }
 
-    /// The title and subtitle under the artwork: two lines each at the accessibility text sizes, kept on every card so a
-    /// row's cards stay as tall.
-    private var captionLabel: some View {
+    /// The title and subtitle under the artwork, `width` wide: two lines each at the accessibility text sizes, kept on
+    /// every card so a row's cards stay as tall.
+    private func captionLabel(width: CGFloat) -> some View {
         let lines = dynamicTypeSize.isAccessibilitySize ? 2 : 1
         return VStack(alignment: .leading, spacing: 2) {
-            Text(title)
-                .font(.subheadline.weight(.semibold))
-                .lineLimit(lines, reservesSpace: lines > 1)
+            CaptionText(text: title, font: .subheadline.weight(.semibold), style: .subheadline, weight: .semibold, lines: lines, width: width)
             if let subtitle {
-                Text(subtitle)
-                    .font(.caption)
+                CaptionText(text: subtitle, font: .caption, style: .caption1, weight: .regular, lines: lines, width: width)
                     .foregroundStyle(Palette.onSurfaceVariant)
-                    .lineLimit(lines, reservesSpace: lines > 1)
             }
         }
         .opacity(showsCaption ? 1 : 0)
@@ -188,6 +185,61 @@ struct PosterCard: View {
                 ArtworkProgress(value: progress)
             }
         }
+    }
+}
+
+/// A line of a card's caption, `lines` at most in `width`, that never breaks inside a word: at the accessibility text
+/// sizes a card's two lines hold few letters, and a word wider than the card came out split across them (iOS
+/// hyphenates it: "Clay-face"). Where a word is wider than `width` at `font`, the text is set in the system font at the
+/// largest size whose every word fits on a line, and down to three quarters of that where the whole text then fits
+/// its lines rather than ending in an ellipsis; in the room `font` takes, so the card stays as tall, its first line on
+/// `font`'s first baseline. Elsewhere in `font`.
+private struct CaptionText: View {
+    let text: String
+    let font: Font
+    /// `font`'s text style and weight, for measuring its words.
+    let style: PlatformFont.TextStyle
+    let weight: PlatformFont.Weight
+    let lines: Int
+    let width: CGFloat
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        let fitted = fittedSize
+        Text(text)
+            .font(font)
+            .lineLimit(lines, reservesSpace: lines > 1)
+            .opacity(fitted == nil ? 1 : 0)
+            // The card's width, not the hidden text's: its lines, broken inside the word, are narrower.
+            .frame(width: width, alignment: .leading)
+            .overlay(alignment: Alignment(horizontal: .leading, vertical: .firstTextBaseline)) {
+                if let fitted {
+                    Text(text)
+                        .font(Font(PlatformFont.systemFont(ofSize: fitted, weight: weight) as CTFont))
+                        .lineLimit(lines)
+                        .minimumScaleFactor(0.75)
+                }
+            }
+    }
+
+    /// The largest size at which the widest word fits on a line, where it doesn't at `style`'s: each step scales the
+    /// size by how far the word overruns and measures it again, since the system font sets its letters wider apart as
+    /// it shrinks.
+    private var fittedSize: CGFloat? {
+        #if os(macOS)
+        var size = PlatformFont.preferredFont(forTextStyle: style).pointSize
+        #else
+        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(dynamicTypeSize))
+        var size = PlatformFont.preferredFont(forTextStyle: style, compatibleWith: traits).pointSize
+        #endif
+        var widest = widestWord(text, font: .systemFont(ofSize: size, weight: weight))
+        guard widest > width else { return nil }
+        while widest > width {
+            size *= width / widest
+            widest = widestWord(text, font: .systemFont(ofSize: size, weight: weight))
+        }
+        return size
     }
 }
 

@@ -155,6 +155,8 @@ Routes (the addon protocol; ids are URL-decoded):
                                            (the "still" artwork), the last two not out until 2099: the blur of
                                            unwatched episodes' stills, with --dev-watched and --dev-progress marking
                                            some watched or started
+  /meta/movie/tortuga-long-word.json       a movie named one word, TortugaLongWordTest, wider than a card's caption at
+                                           the largest text size: a caption that keeps it whole (the Apple BrowseTests)
   /catalog/<type>/tortuga-similar/similar=<id>.json
                                            with --similar: "Tortuga Similar" catalogs (one of each type, the `similar`
                                            extra required, as some addons declare it), Detail's "More like this"
@@ -662,6 +664,10 @@ HERO_LONG_NAME = "Tortuga Hero Long Test: A Name Long Enough to Wrap onto Four L
 HERO_LOGOS = {"wide": ((800, 310), (9, 66, 793, 244)), "tall": ((400, 520), (60, 40, 340, 480))}
 HERO_LOGO_COLOUR = (255, 176, 0)
 HERO_WIDE_DELAY = 3
+
+# A movie whose name is one word wider than a card's caption at the largest text size (the Apple BrowseTests).
+LONG_WORD_ID = "tortuga-long-word"
+LONG_WORD_NAME = "TortugaLongWordTest"
 
 # Detail's "More like this" (--similar): a movie whose meta names an IMDb id, which test_trackers.py's Trakt relates
 # titles to, and a movie whose similar catalog answers none.
@@ -2321,6 +2327,7 @@ def main():
         f"/meta/movie/{HERO_TALL_ID}.json": lambda base: hero_meta(base, "movie", HERO_TALL_ID, "Tortuga Hero Tall Test", "tall"),
         f"/meta/movie/{HERO_PLAIN_ID}.json": lambda base: hero_meta(base, "movie", HERO_PLAIN_ID, "Tortuga Hero Plain Test"),
         f"/meta/movie/{HERO_LONG_ID}.json": lambda base: hero_meta(base, "movie", HERO_LONG_ID, HERO_LONG_NAME),
+        f"/meta/movie/{LONG_WORD_ID}.json": lambda base: meta(base, LONG_WORD_ID, LONG_WORD_NAME),
         f"/meta/series/{SEASONS_ID}.json": seasons_meta,
         f"/meta/series/{SPOILERS_ID}.json": spoilers_meta,
         f"/meta/series/{META_STREAMS_ID}.json": lambda base: meta_streams_meta(base, media),

@@ -23,6 +23,8 @@ import UIKit
 /// - at the largest text size (accessibility-extra-extra-extra-large) Discover's filter capsules go on as many lines
 ///   as they take, each whole and on the screen: the system's audit (`textAuditIssues`, which takes the app from the
 ///   smallest text size to the largest) finds none of their text cut short;
+/// - at the largest text size a card whose title is one word wider than the card (the test addon's
+///   TortugaLongWordTest, in the Library) shows the word whole on its caption's one line, not split across its two;
 /// - the header row's 32 pt controls take a press 5 pt past their glass, inside Apple's 44 pt touch target: under
 ///   Library's view menu its options open, and on iPhone under the Calendar button (in the row there) the calendar.
 extension BrowseTests {
@@ -350,6 +352,27 @@ extension BrowseTests {
         let filters = Self.discoverFilters.map { element($0) }.filter(\.exists)
         let issues = textAuditIssues("Discover's filters at the largest text size", within: filters)
         if !issues.isEmpty { fail("the audit finds \(issues.count) issues: \(issues.joined(separator: "; "))") }
+    }
+
+    func testACardKeepsItsTitlesWordWholeAtTheLargestTextSize() throws {
+        let word = "TortugaLongWordTest"
+        try launchDev(addon: true, open: ["library"], textSize: Self.largestTextSize, arguments: ["--dev-library", "movie:tortuga-long-word"])
+        let card = require("library.item.0", timeout: 30, "Library shows the one-word title")
+        if card.label != word { return fail("Library's card is \(card.label), not \(word)") }
+        scrollTo(card, "Library's card")
+        screenSettles()
+        shot("card title, largest text")
+        // The caption under the artwork: the title's two lines at the subheadline's largest size, after a 6 pt gap.
+        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(rawValue: Self.largestTextSize))
+        let line = UIFont.preferredFont(forTextStyle: .subheadline, compatibleWith: traits).lineHeight
+        let frame = card.frame
+        let caption = CGRect(x: frame.minX, y: frame.maxY + 2, width: frame.width, height: 6 + 2 * line + 2)
+        if caption.maxY > windowFrame.maxY { return fail("the card's caption \(caption) runs past the window \(windowFrame)") }
+        let read = appScreen.screenshot().textLines(in: caption)
+        print("card title, largest text: \(read) in \(caption), a line \(line) pt")
+        if read.count != 1 || !Self.reads(read[0], word) {
+            fail("the card's title isn't \(word) whole on one line at the largest text size: its caption reads \(read)")
+        }
     }
 
     /// The shelf (`board.row.4`) whose first card is the test addon's "Tortuga Page 1", among the shelves `prefix` names,

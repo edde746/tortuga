@@ -450,20 +450,6 @@ struct SettingsRowLayout: Layout {
         return max(8 * titleFont.pointSize, widestWord(title, font: titleFont), subtitle.map { widestWord($0, font: footnote) } ?? 0)
     }
 
-    /// The width of `text`'s widest piece that a line can't break inside (a word with its punctuation; in Japanese,
-    /// a character or a few), in `font`.
-    private static func widestWord(_ text: String, font: PlatformFont) -> CGFloat {
-        let string = text as NSString
-        let tokenizer = CFStringTokenizerCreate(nil, text as CFString, CFRange(location: 0, length: string.length), kCFStringTokenizerUnitLineBreak, nil)
-        var widest: CGFloat = 0
-        while CFStringTokenizerAdvanceToNextToken(tokenizer) != [] {
-            let range = CFStringTokenizerGetCurrentTokenRange(tokenizer)
-            let word = string.substring(with: NSRange(location: range.location, length: range.length)).trimmingCharacters(in: .whitespacesAndNewlines)
-            widest = max(widest, (word as NSString).size(withAttributes: [.font: font]).width)
-        }
-        return widest.rounded(.up)
-    }
-
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         guard let text = subviews.first else { return .zero }
         guard subviews.count > 1 else { return text.sizeThatFits(proposal) }
@@ -506,13 +492,6 @@ struct SettingsRowLayout: Layout {
         return textWidth >= leastTextWidth ? textWidth : nil
     }
 }
-
-/// The platform's font, for measuring a row's words (`SettingsRowLayout`).
-#if os(iOS)
-typealias PlatformFont = UIFont
-#else
-typealias PlatformFont = NSFont
-#endif
 #endif
 
 #if os(tvOS)
