@@ -39,6 +39,7 @@ import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaColors
+import com.edde746.tortuga.ui.theme.errorColor
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -133,7 +134,7 @@ fun StartupFailureScreen(failure: StartupFailure, onRetry: suspend () -> Unit, o
                     copy?.let { TortugaButton(strings.copyDetails, { it(failure.details) }, Modifier.layoutProbe("startup.copy"), icon = TortugaIcons.ContentCopy) }
                 }
             }
-            if (resetFailed) Text(strings.resetFailed, color = TortugaColors.Error, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+            if (resetFailed) Text(strings.resetFailed, color = errorColor, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
         }
     }
     LaunchedEffect(confirming) { first.requestFocus() }

@@ -64,6 +64,7 @@ import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaColors
+import com.edde746.tortuga.ui.theme.errorColor
 import com.google.zxing.EncodeHintType
 import com.google.zxing.WriterException
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
@@ -134,8 +135,8 @@ fun AccountPage(
 @Composable
 fun ErrorLine(text: String, modifier: Modifier = Modifier) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-        Icon(TortugaIcons.ErrorOutline, contentDescription = null, Modifier.size(20.dp), tint = TortugaColors.Error)
-        Text(text, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium, color = TortugaColors.Error)
+        Icon(TortugaIcons.ErrorOutline, contentDescription = null, Modifier.size(20.dp), tint = errorColor)
+        Text(text, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium, color = errorColor)
     }
 }
 

@@ -72,6 +72,7 @@ import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaColors
+import com.edde746.tortuga.ui.theme.errorColor
 
 /**
  * Settings → Playback → Player's row ([PlayerSettingsUiState.row]): "Player", the player every play on this device
@@ -237,7 +238,7 @@ private fun PlayerChoiceItem(
                     trailing = {
                         if (row.missing || row.selected) {
                             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                if (row.missing) Icon(TortugaIcons.ErrorOutline, contentDescription = null, Modifier.size(20.dp), tint = TortugaColors.Error)
+                                if (row.missing) Icon(TortugaIcons.ErrorOutline, contentDescription = null, Modifier.size(20.dp), tint = errorColor)
                                 if (row.selected) Icon(TortugaIcons.Check, contentDescription = null, Modifier.size(20.dp))
                             }
                         }
@@ -356,7 +357,7 @@ private fun PlayerFormField(
                     else -> false
                 }
             }
-            .remoteLeavesField(state)
+            .remoteLeavesField(state, keyboard)
             .inViewAboveKeyboard()
             .layoutProbe(probe),
     )

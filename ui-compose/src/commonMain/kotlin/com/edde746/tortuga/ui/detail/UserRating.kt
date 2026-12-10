@@ -75,6 +75,7 @@ import com.edde746.tortuga.ui.focus.rememberFocus
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.TortugaColors
+import com.edde746.tortuga.ui.theme.errorColor
 import kotlin.math.roundToInt
 
 /**
@@ -294,7 +295,7 @@ private fun TrackerLine(line: DetailTrackerScore, shape: Shape) {
             Text(
                 line.status,
                 style = MaterialTheme.typography.bodyMedium,
-                color = if (line.attention) TortugaColors.Error else LocalContentColor.current.copy(alpha = 0.6f),
+                color = if (line.attention) errorColor else LocalContentColor.current.copy(alpha = 0.6f),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.widthIn(max = 200.dp),

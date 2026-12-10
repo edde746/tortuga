@@ -39,6 +39,7 @@ import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaColors
+import com.edde746.tortuga.ui.theme.errorColor
 
 /**
  * A hand-off to a player app ([PlayerAppBanner], `AppSessionState.playerApp`): one line at the top of the window over
@@ -106,7 +107,7 @@ internal fun PlayerAppBannerLine(banner: PlayerAppBanner, onPlayInTortuga: () ->
 private fun RowScope.BannerText(banner: PlayerAppBanner) {
     when {
         banner.busy -> LoadingIndicator(Modifier.size(24.dp))
-        banner.playInTortugaText != null -> Icon(TortugaIcons.ErrorOutline, contentDescription = null, Modifier.size(24.dp), tint = TortugaColors.Error)
+        banner.playInTortugaText != null -> Icon(TortugaIcons.ErrorOutline, contentDescription = null, Modifier.size(24.dp), tint = errorColor)
         else -> Icon(TortugaIcons.Info, contentDescription = null, Modifier.size(24.dp))
     }
     Text(banner.text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).padding(vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite })

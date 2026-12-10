@@ -52,6 +52,7 @@ import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaColors
+import com.edde746.tortuga.ui.theme.errorColor
 
 /** A profile's avatar: its [initial] on the avatar's colours (from the shared avatar set), in a circle [size] wide. */
 @Composable
@@ -141,7 +142,7 @@ fun PinPad(
             Text(
                 message.orEmpty(),
                 style = MaterialTheme.typography.bodyLarge,
-                color = TortugaColors.Error,
+                color = errorColor,
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .heightIn(min = 24.dp)

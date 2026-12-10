@@ -89,6 +89,7 @@ import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.contentDirection
+import com.edde746.tortuga.ui.theme.errorColor
 import kotlin.math.min
 
 /**
@@ -359,7 +360,7 @@ internal fun ErrorPanel(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     val texts = Modifier.widthIn(max = if (tv) 640.dp else 460.dp)
-                    Icon(TortugaIcons.ErrorOutline, contentDescription = null, Modifier.size(40.dp), tint = TortugaColors.Error)
+                    Icon(TortugaIcons.ErrorOutline, contentDescription = null, Modifier.size(40.dp), tint = errorColor)
                     Text(
                         error.title,
                         texts.semantics { liveRegion = LiveRegionMode.Polite },

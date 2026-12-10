@@ -110,6 +110,7 @@ import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.TortugaTheme
 import com.edde746.tortuga.ui.theme.contentDirection
+import com.edde746.tortuga.ui.theme.errorColor
 import com.edde746.tortuga.ui.watch.WatchRoute
 
 /**
@@ -436,7 +437,7 @@ private fun ProfileButton(app: AppSession, modifier: Modifier = Modifier, expand
                     status.syncKind.icon,
                     contentDescription = null,
                     modifier = Modifier.size(14.dp),
-                    tint = if (status.syncKind.needsAttention) TortugaColors.Error else TortugaColors.TextMuted,
+                    tint = if (status.syncKind.needsAttention) errorColor else TortugaColors.TextMuted,
                 )
             }
         }
@@ -464,7 +465,7 @@ internal fun SyncLine(text: String, kind: SyncStatus.Kind, modifier: Modifier = 
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Icon(kind.icon, contentDescription = null, modifier = Modifier.size(18.dp), tint = TortugaColors.Error)
+            Icon(kind.icon, contentDescription = null, modifier = Modifier.size(18.dp), tint = errorColor)
             Text(text, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.labelLarge, color = TortugaColors.Text)
         }
     }

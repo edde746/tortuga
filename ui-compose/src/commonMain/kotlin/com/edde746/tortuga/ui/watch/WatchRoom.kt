@@ -70,6 +70,7 @@ import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.contentDirection
+import com.edde746.tortuga.ui.theme.errorColor
 import com.edde746.tortuga.watch.WatchControlMode
 
 /**
@@ -405,7 +406,7 @@ internal fun HostBadge(text: String, modifier: Modifier = Modifier) {
 private val ParticipantTone.color: Color
     @Composable get() = when (this) {
         ParticipantTone.GOOD -> MaterialTheme.colorScheme.onSurface
-        ParticipantTone.WARNING -> TortugaColors.Error
+        ParticipantTone.WARNING -> errorColor
         ParticipantTone.BUSY, ParticipantTone.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 

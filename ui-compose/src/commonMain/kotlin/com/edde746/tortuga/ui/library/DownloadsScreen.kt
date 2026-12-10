@@ -92,6 +92,7 @@ import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.contentDirection
+import com.edde746.tortuga.ui.theme.errorColor
 
 /**
  * Library's Downloads section ([DownloadsUiState]): the Library's tabs ([FilterBar], the tabs alone), then the offline
@@ -444,7 +445,7 @@ private fun DownloadRowItem(
                 )
                 val progress = row.progress
                 if (progress != null && row.status != DownloadStatus.COMPLETED) DownloadProgressBar(progress.toFloat(), Modifier.padding(top = 4.dp))
-                row.failureText?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = TortugaColors.Error, maxLines = if (stacked) Int.MAX_VALUE else 3) }
+                row.failureText?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = errorColor, maxLines = if (stacked) Int.MAX_VALUE else 3) }
             }
         }
         Box {

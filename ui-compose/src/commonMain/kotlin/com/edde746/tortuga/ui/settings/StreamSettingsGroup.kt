@@ -48,6 +48,7 @@ import com.edde746.tortuga.ui.focus.remoteLeavesField
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.TortugaColors
+import com.edde746.tortuga.ui.theme.errorColor
 
 /** What the Streams group has open over the pane: the qualities', ranges' or codecs' switches, or one pattern's editor. */
 internal sealed interface StreamSettingsOverlay {
@@ -80,7 +81,7 @@ internal fun PatternRow(title: String, subtitle: String, valueLabel: String, err
         subtitle = error ?: subtitle,
         value = valueLabel,
         trailing = {
-            if (error != null) Icon(TortugaIcons.ErrorOutline, contentDescription = null, Modifier.size(20.dp), tint = TortugaColors.Error)
+            if (error != null) Icon(TortugaIcons.ErrorOutline, contentDescription = null, Modifier.size(20.dp), tint = errorColor)
             Chevron()
         },
     )
@@ -170,7 +171,7 @@ internal fun PatternOverlay(
                         else -> false
                     }
                 }
-                .remoteLeavesField(text)
+                .remoteLeavesField(text, keyboard)
                 .inViewAboveKeyboard()
                 .layoutProbe("$probe.field"),
         )

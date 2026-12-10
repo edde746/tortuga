@@ -67,7 +67,7 @@ import com.edde746.tortuga.ui.focus.remoteLeavesField
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
-import com.edde746.tortuga.ui.theme.TortugaColors
+import com.edde746.tortuga.ui.theme.errorColor
 
 /**
  * The collection editor over Settings → Home, in a [TortugaSheet], over [store]: one page at a time, the sheet's title
@@ -372,7 +372,7 @@ private fun EditorRow(
         }
         Column(Modifier.weight(1f).padding(start = if (draggable) 0.dp else 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             RowText(title, detail, contentTitle = true, contentSubtitle = true)
-            note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = TortugaColors.Error) }
+            note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = errorColor) }
         }
     }
 }
@@ -427,7 +427,7 @@ private fun EditorField(
                     else -> false
                 }
             }
-            .remoteLeavesField(state)
+            .remoteLeavesField(state, keyboard)
             .inViewAboveKeyboard()
             .layoutProbe(probe),
     )
@@ -456,7 +456,7 @@ internal fun LinkInput(link: TextFieldState, label: String, error: Boolean, onSu
                 if (enter && event.type == KeyEventType.KeyDown) onSubmit()
                 enter
             }
-            .remoteLeavesField(link)
+            .remoteLeavesField(link, keyboard)
             .inViewAboveKeyboard(),
     )
 }

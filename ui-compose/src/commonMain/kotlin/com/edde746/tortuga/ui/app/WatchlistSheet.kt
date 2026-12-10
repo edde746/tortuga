@@ -30,6 +30,7 @@ import com.edde746.tortuga.ui.detail.mark
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.TortugaColors
+import com.edde746.tortuga.ui.theme.errorColor
 
 /**
  * The trackers' watchlists for one title ([WatchlistSheet]), a [TortugaSheet] (on TV the side panel) as the rating
@@ -68,7 +69,7 @@ private fun WatchlistLine(row: WatchlistRow, shape: Shape, modifier: Modifier, o
                 Text(
                     status,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = if (row.attention) TortugaColors.Error else LocalContentColor.current.copy(alpha = 0.6f),
+                    color = if (row.attention) errorColor else LocalContentColor.current.copy(alpha = 0.6f),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.widthIn(max = 200.dp),

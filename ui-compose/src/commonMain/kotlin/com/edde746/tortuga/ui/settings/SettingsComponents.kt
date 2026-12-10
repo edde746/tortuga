@@ -94,6 +94,7 @@ import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.contentDirection
+import com.edde746.tortuga.ui.theme.errorColor
 import kotlin.math.abs
 
 /** A page's explanation under its title: what the settings apply to. */
@@ -317,8 +318,8 @@ private fun StepperValue(title: String, label: String, onStep: (up: Boolean) -> 
 @Composable
 internal fun InlineError(text: String, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Icon(TortugaIcons.ErrorOutline, contentDescription = null, Modifier.size(18.dp), tint = TortugaColors.Error)
-        Text(text, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium, color = TortugaColors.Error)
+        Icon(TortugaIcons.ErrorOutline, contentDescription = null, Modifier.size(18.dp), tint = errorColor)
+        Text(text, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium, color = errorColor)
     }
 }
 
@@ -376,7 +377,7 @@ internal fun NoticeBanner(text: String, closeLabel: String, onDismiss: () -> Uni
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (error) Icon(TortugaIcons.ErrorOutline, contentDescription = null, tint = TortugaColors.Error) else Icon(TortugaIcons.Info, contentDescription = null)
+        if (error) Icon(TortugaIcons.ErrorOutline, contentDescription = null, tint = errorColor) else Icon(TortugaIcons.Info, contentDescription = null)
         Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).padding(vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite })
         TortugaIconButton(TortugaIcons.Close, closeLabel, onDismiss, Modifier.layoutProbe("notice.close"), style = IconButtonStyle.PLAIN)
     }

@@ -17,6 +17,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -74,7 +75,15 @@ object TortugaColors {
     /** Dividers only: never an outline on a chip, button or badge. */
     val Hairline = Color.White.copy(alpha = 0.12f)
 
-    val Error = Color(0xFFFF453A)
+    /**
+     * Error text and icons on the dark surfaces ([errorColor] picks): at least 4.5:1 on every surface error text sits on,
+     * up to a menu's [SurfaceHighest] under Material's focus and press layer (#3E3E3E, 5.0:1), where the system's dark
+     * red (#FF453A) read 3.1:1. Apple's error red with Increase Contrast.
+     */
+    val Error = Color(0xFFFF948D)
+
+    /** Error text and icons on a light fill (a focused row, [Primary]): 4.8:1 on [Text], 5.6:1 on [OnVideo]. */
+    val ErrorOnLight = Color(0xFFD10014)
 
     /** The player's live dot, beside LIVE in [OnVideo]: the one red of a live playback. */
     val Live = Color(0xFFE5251B)
@@ -109,6 +118,16 @@ object TortugaColors {
     /** Secondary text over the video: [OnVideo] at [TextMuted]'s alpha. */
     val OnVideoMuted = OnVideo.copy(alpha = 0.6f)
 }
+
+/**
+ * The colour of error text and icons where they are drawn: [TortugaColors.Error], or [TortugaColors.ErrorOnLight] where
+ * the content colour is dark, on a light fill (a focused row turns its content black), where the light red would read
+ * 2.1:1.
+ */
+val errorColor: Color
+    @Composable
+    @ReadOnlyComposable
+    get() = if (LocalContentColor.current.luminance() < 0.5f) TortugaColors.ErrorOnLight else TortugaColors.Error
 
 /**
  * Material's roles mapped onto [TortugaColors], with [text] in every role of text, icons and primary fills, every role

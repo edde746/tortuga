@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.edde746.tortuga.downloads.DownloadStatus
 import com.edde746.tortuga.presentation.detail.DetailDownloadState
 import com.edde746.tortuga.ui.icons.TortugaIcons
-import com.edde746.tortuga.ui.theme.TortugaColors
+import com.edde746.tortuga.ui.theme.errorColor
 
 /** The icon of where a title's or an episode's download stands: Detail's download button and its episode rows. */
 val DetailDownloadState.icon: ImageVector
@@ -114,7 +114,7 @@ fun DownloadProgressBar(progress: Float, modifier: Modifier = Modifier) {
  */
 @Composable
 fun DownloadBadge(state: DetailDownloadState, label: String, progress: Float?, modifier: Modifier = Modifier) {
-    val color = if (state == DetailDownloadState.FAILED) TortugaColors.Error else LocalContentColor.current.copy(alpha = 0.6f)
+    val color = if (state == DetailDownloadState.FAILED) errorColor else LocalContentColor.current.copy(alpha = 0.6f)
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         CompositionLocalProvider(LocalContentColor provides color) {
             DownloadMark(state.icon, progress, size = 16.dp)
