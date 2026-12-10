@@ -22,6 +22,7 @@ import dev.edde746.mpv.engine.ShaderRenderer
 import dev.edde746.mpv.engine.jvm.MpvEngineOptions
 import dev.edde746.mpv.engine.jvm.MpvPlayerEngine
 import dev.edde746.mpv.engine.jvm.MpvVideoSurface
+import dev.edde746.mpv.engine.jvm.ReleaseOutcome
 import dev.edde746.mpv.engine.jvm.WaylandSession
 import dev.edde746.mpv.engine.jvm.WaylandWindow
 import com.edde746.tortuga.app.AppBootstrap
@@ -454,7 +455,7 @@ private class DesktopApp(private val start: CoreStart, private val boot: AppBoot
         override var assistiveTechnology by mutableStateOf(false)
 
         override fun createPlayback(): PlatformPlayback {
-            engines.removeIf { it.awaitReleased(Duration.ZERO) }
+            engines.removeIf { it.awaitReleased(Duration.ZERO) == ReleaseOutcome.RELEASED }
             playbacks++
             // Every playback gets its own engine; a later one logs next to the first (each starts its log file anew).
             val mpvLog = cli.mpvLog?.let { if (playbacks == 1) it else it.resolveSibling("${it.fileName.toString().substringBeforeLast('.')}-$playbacks.log") }
@@ -674,7 +675,8 @@ private class DesktopApp(private val start: CoreStart, private val boot: AppBoot
             test?.event("released", mapOf("terminated" to released, "engines" to playbacks, "ms" to (System.nanoTime() - began) / 1_000_000))
             test?.finish(if (released) "ok" else "terminate-timeout")
             runBlocking { teardown.join() }
-            SwingUtilities.invokeLater { window.dispose() }
+            // An engine that never let go leaves its video output on the window: the window must outlive it.
+            if (released) SwingUtilities.invokeLater { window.dispose() }
             network.close()
             boot.close()
             instance?.close()
@@ -702,10 +704,13 @@ private class DesktopApp(private val start: CoreStart, private val boot: AppBoot
         startCoreAgain(start)
     }
 
-    /** Waits for mpv and the display to be released and closes the desktop's integrations; whether mpv terminated. */
+    /**
+     * Waits for mpv and the display to be released and closes the desktop's integrations; whether every engine let go of
+     * the window ([ReleaseOutcome.RELEASED]).
+     */
     private fun releasePlayback(): Boolean {
-        val released = engines.all { it.awaitReleased(10.seconds) }
-        if (!released) System.err.println("tortuga: mpv did not terminate within 10 s")
+        val released = engines.all { it.awaitReleased(10.seconds) == ReleaseOutcome.RELEASED }
+        if (!released) System.err.println("tortuga: mpv did not release the window within 10 s")
         displayMatching?.close()
         mediaControls?.close()
         discord?.close()
