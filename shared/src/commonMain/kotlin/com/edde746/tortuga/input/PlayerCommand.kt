@@ -1,8 +1,8 @@
 package com.edde746.tortuga.input
 
-import com.edde746.tortuga.playback.AudioChannels
-import com.edde746.tortuga.playback.TrackKind
-import com.edde746.tortuga.playback.VideoFit
+import com.edde746.mpv.engine.AudioChannels
+import com.edde746.mpv.engine.TrackKind
+import com.edde746.mpv.engine.VideoFit
 
 /**
  * The player's menus. At most one is open; while it is, the controls stay up. [OPTIONS] lists the player's options

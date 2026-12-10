@@ -27,6 +27,14 @@ import com.edde746.desktop.linux.inFlatpak
 import com.edde746.desktop.windows.WindowsDisplayAwake
 import com.edde746.desktop.windows.WindowsDisplayChanges
 import com.edde746.desktop.windows.WindowsMediaControls
+import com.edde746.mpv.engine.PlayerEngine
+import com.edde746.mpv.engine.ShaderDirectories
+import com.edde746.mpv.engine.ShaderRenderer
+import com.edde746.mpv.engine.jvm.DesktopWindow
+import com.edde746.mpv.engine.jvm.MpvEngineOptions
+import com.edde746.mpv.engine.jvm.MpvPlayerEngine
+import com.edde746.mpv.engine.jvm.MpvVideoSurface
+import com.edde746.mpv.engine.jvm.mpvRenderHook
 import com.edde746.tortuga.app.AppBootstrap
 import com.edde746.tortuga.app.AppSession
 import com.edde746.tortuga.app.BundledText
@@ -45,14 +53,7 @@ import com.edde746.tortuga.desktop.windows.WindowsDisplayMatching
 import com.edde746.tortuga.input.InputProfile
 import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.model.FormFactor
-import com.edde746.tortuga.mpv.DesktopWindow
-import com.edde746.tortuga.mpv.MpvEngineOptions
-import com.edde746.tortuga.mpv.MpvPlayerEngine
-import com.edde746.tortuga.mpv.MpvVideoSurface
-import com.edde746.tortuga.mpv.mpvRenderHook
-import com.edde746.tortuga.playback.PlayerEngine
-import com.edde746.tortuga.playback.ShaderDirectories
-import com.edde746.tortuga.playback.ShaderRenderer
+import com.edde746.tortuga.net.trustedRootsFile
 import com.edde746.tortuga.playback.output.PlaybackOutputHost
 import com.edde746.tortuga.playback.players.PlayerAppLauncher
 import com.edde746.tortuga.presentation.player.BuildDiscordConfig
@@ -433,7 +434,9 @@ private class DesktopApp(private val start: CoreStart, private val boot: AppBoot
             playbacks++
             // Every playback gets its own engine; a later one logs next to the first (each starts its log file anew).
             val log = cli.mpvLog?.let { if (playbacks == 1) it else it.resolveSibling("${it.fileName.toString().substringBeforeLast('.')}-$playbacks.log") }
-            val options = MpvEngineOptions(logFile = log, shaderCache = shaderCache, extraOptions = cli.mpvOptions)
+            // The roots the app's HTTP client trusts, for mpv's tls-verify, in the app's cache folder.
+            val roots = { trustedRootsFile(DatabaseFactory.defaultDirectory().resolve("cache").toFile()).path }
+            val options = MpvEngineOptions(logFile = log, shaderCache = shaderCache, extraOptions = cli.mpvOptions, tlsCaFile = roots)
             val mpv = MpvPlayerEngine(if (isLinux) options.copy(passthroughCodecs = PipeWirePassthrough::codecs) else options)
             engines += mpv
             test?.onEngine(mpv, playbacks)

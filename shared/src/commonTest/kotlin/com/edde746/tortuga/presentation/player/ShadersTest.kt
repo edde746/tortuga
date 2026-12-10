@@ -1,13 +1,13 @@
 package com.edde746.tortuga.presentation.player
 
+import com.edde746.mpv.engine.CustomShader
+import com.edde746.mpv.engine.DynamicRange
+import com.edde746.mpv.engine.ShaderFile
+import com.edde746.mpv.engine.ShaderRenderer
+import com.edde746.mpv.engine.VideoInfo
 import com.edde746.tortuga.input.InputKey
 import com.edde746.tortuga.input.PlayerCommand
 import com.edde746.tortuga.input.PlayerMenu
-import com.edde746.tortuga.playback.CustomShader
-import com.edde746.tortuga.playback.DynamicRange
-import com.edde746.tortuga.playback.ShaderFile
-import com.edde746.tortuga.playback.ShaderRenderer
-import com.edde746.tortuga.playback.VideoInfo
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -130,7 +130,7 @@ class ShadersTest {
         assertEquals(emptyList(), engine.shaders.last())
         assertEquals("Shaders off", state.osd)
         assertEquals("anime4k_hq_modeA", preferences.choices.value.shaderPreset, "off isn't kept for the next video")
-        choices { it.copy(videoFit = com.edde746.tortuga.playback.VideoFit.COVER) }
+        choices { it.copy(videoFit = com.edde746.mpv.engine.VideoFit.COVER) }
         assertEquals("Off", shaders()?.value, "another setting changing leaves the shaders off")
         press(InputKey.G)
         assertEquals(

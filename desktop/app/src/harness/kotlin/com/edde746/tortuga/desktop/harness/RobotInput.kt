@@ -1,6 +1,6 @@
 package com.edde746.tortuga.desktop.harness
 
-import com.edde746.tortuga.mpv.DesktopWindow
+import com.edde746.mpv.engine.jvm.DesktopWindow
 import java.awt.MouseInfo
 import java.awt.Robot
 import java.awt.event.InputEvent

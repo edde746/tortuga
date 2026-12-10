@@ -1,6 +1,9 @@
 package com.edde746.tortuga.desktop.harness
 
 import androidx.compose.ui.awt.ComposeWindow
+import com.edde746.mpv.engine.PlayerEngine
+import com.edde746.mpv.engine.jvm.DesktopWindow
+import com.edde746.mpv.engine.jvm.MpvPlayerEngine
 import com.edde746.tortuga.app.AppBootstrap
 import com.edde746.tortuga.app.AppSession
 import com.edde746.tortuga.app.DevCrashException
@@ -22,9 +25,6 @@ import com.edde746.tortuga.desktop.DesktopSignInPlatform
 import com.edde746.tortuga.desktop.TestLaunch
 import com.edde746.tortuga.desktop.TestSession
 import com.edde746.tortuga.desktop.runApp
-import com.edde746.tortuga.mpv.DesktopWindow
-import com.edde746.tortuga.mpv.MpvPlayerEngine
-import com.edde746.tortuga.playback.PlayerEngine
 import com.edde746.tortuga.ui.app.TortugaPlatform
 import kotlinx.coroutines.runBlocking
 import java.awt.Frame

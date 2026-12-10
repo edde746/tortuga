@@ -1,11 +1,11 @@
 package com.edde746.tortuga.presentation.player
 
+import com.edde746.mpv.engine.EngineError
+import com.edde746.mpv.engine.EngineErrorKind
 import com.edde746.tortuga.input.InputKey
 import com.edde746.tortuga.input.InputProfile
 import com.edde746.tortuga.input.PlayerCommand
 import com.edde746.tortuga.input.PlayerMenu
-import com.edde746.tortuga.playback.EngineError
-import com.edde746.tortuga.playback.EngineErrorKind
 import com.edde746.tortuga.playback.ErrorVideoSign
 import com.edde746.tortuga.playback.PlaybackFailure
 import com.edde746.tortuga.playback.resolve.ResolveFailure

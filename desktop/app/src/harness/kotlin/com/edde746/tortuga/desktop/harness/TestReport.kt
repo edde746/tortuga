@@ -2,6 +2,9 @@ package com.edde746.tortuga.desktop.harness
 
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.geometry.Rect
+import com.edde746.mpv.engine.EngineState
+import com.edde746.mpv.engine.jvm.DesktopWindow
+import com.edde746.mpv.engine.jvm.MpvPlayerEngine
 import com.edde746.tortuga.app.AppOverlay
 import com.edde746.tortuga.app.AppSession
 import com.edde746.tortuga.app.RootScreen
@@ -9,9 +12,6 @@ import com.edde746.tortuga.app.RootSession
 import com.edde746.tortuga.desktop.players.PlayerAppsObserver
 import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.model.Manifest
-import com.edde746.tortuga.mpv.DesktopWindow
-import com.edde746.tortuga.mpv.MpvPlayerEngine
-import com.edde746.tortuga.playback.EngineState
 import com.edde746.tortuga.playback.players.PlayerAppBanner
 import com.edde746.tortuga.playback.players.PlayerAppEvent
 import com.edde746.tortuga.playback.players.PlayerAppLaunch
@@ -480,7 +480,7 @@ internal class TestReport(private val path: Path) : PlayerAppsObserver {
         "vendor" to System.getProperty("java.vm.vendor"),
         "interopBlending" to System.getProperty("compose.interop.blending"),
         "uiScale" to DesktopWindow.uiScale,
-        "mpvLibrary" to runCatching { com.edde746.tortuga.mpv.MpvNatives.library.toString() }.getOrNull(),
+        "mpvLibrary" to runCatching { com.edde746.mpv.engine.jvm.MpvNatives.library.toString() }.getOrNull(),
     )
 
     /** Writes [text] to [target] through a temporary file moved over it, so a reader never sees half a file. */

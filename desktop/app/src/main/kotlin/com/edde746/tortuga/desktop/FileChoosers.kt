@@ -2,8 +2,8 @@ package com.edde746.tortuga.desktop
 
 import com.edde746.desktop.FileDialogs
 import com.edde746.desktop.FileType
+import com.edde746.mpv.engine.jvm.DesktopWindow
 import com.edde746.tortuga.log.Log
-import com.edde746.tortuga.mpv.DesktopWindow
 import com.edde746.tortuga.ui.app.SaveResult
 import java.awt.EventQueue
 import java.awt.Window

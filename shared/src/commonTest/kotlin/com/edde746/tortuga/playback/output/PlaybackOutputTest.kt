@@ -2,11 +2,11 @@
 
 package com.edde746.tortuga.playback.output
 
+import com.edde746.mpv.engine.DynamicRange
+import com.edde746.mpv.engine.EngineState
+import com.edde746.mpv.engine.VideoInfo
 import com.edde746.tortuga.data.settings.DeviceSettings
 import com.edde746.tortuga.model.FormFactor
-import com.edde746.tortuga.playback.DynamicRange
-import com.edde746.tortuga.playback.EngineState
-import com.edde746.tortuga.playback.VideoInfo
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update

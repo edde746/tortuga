@@ -1,5 +1,7 @@
 package com.edde746.tortuga.playback.resolve
 
+import com.edde746.mpv.engine.MpvLoad
+
 /**
  * A live stream's HLS media playlist as its rewind window: its segments' durations in order
  * (`#EXTINF`), its target duration (`#EXT-X-TARGETDURATION`) and whether it ended (`#EXT-X-ENDLIST`: an event that ended).
@@ -28,7 +30,7 @@ data class LivePlaylist(val segmentSeconds: List<Double>, val targetSeconds: Dou
 
     companion object {
         /** lavf's `live_start_index` default (−3): a live HLS file opens this many segments before its playlist's end. */
-        const val JOIN_SEGMENTS = 3
+        const val JOIN_SEGMENTS = MpvLoad.LIVE_JOIN_SEGMENTS
 
         /**
          * [text] as a media playlist, or null when it is none: no `#EXTM3U` header, no segment, or a segment's or the

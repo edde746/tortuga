@@ -1,9 +1,9 @@
 package com.edde746.tortuga.playback.session
 
+import com.edde746.mpv.engine.Track
+import com.edde746.mpv.engine.TrackKind
 import com.edde746.tortuga.lang.LanguageTags
 import com.edde746.tortuga.lang.localizedLanguageName
-import com.edde746.tortuga.playback.Track
-import com.edde746.tortuga.playback.TrackKind
 
 /**
  * Picks audio and subtitle tracks by the profile's language preferences and the system's caption and

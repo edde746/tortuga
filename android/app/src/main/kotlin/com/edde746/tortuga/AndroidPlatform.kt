@@ -30,6 +30,13 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.edde746.mpv.engine.HardwareDecoder
+import com.edde746.mpv.engine.PlayerEngine
+import com.edde746.mpv.engine.ShaderDirectories
+import com.edde746.mpv.engine.ShaderFiles
+import com.edde746.mpv.engine.ShaderRenderer
+import com.edde746.mpv.engine.android.MpvPlayerEngine
+import com.edde746.mpv.engine.android.MpvVideoView
 import com.edde746.tortuga.app.BundledText
 import com.edde746.tortuga.app.PlatformPlayback
 import com.edde746.tortuga.app.SystemAppLanguage
@@ -37,16 +44,10 @@ import com.edde746.tortuga.input.InputProfile
 import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.media.AndroidMediaControls
 import com.edde746.tortuga.model.FormFactor
-import com.edde746.tortuga.mpv.MpvPlayerEngine
-import com.edde746.tortuga.mpv.MpvVideoView
 import com.edde746.tortuga.net.WebUrl
+import com.edde746.tortuga.net.trustedRootsFile
 import com.edde746.tortuga.output.AndroidPlaybackOutput
 import com.edde746.tortuga.output.DeviceOutput
-import com.edde746.tortuga.playback.HardwareDecoder
-import com.edde746.tortuga.playback.PlayerEngine
-import com.edde746.tortuga.playback.ShaderDirectories
-import com.edde746.tortuga.playback.ShaderFiles
-import com.edde746.tortuga.playback.ShaderRenderer
 import com.edde746.tortuga.playback.output.PlaybackOutputHost
 import com.edde746.tortuga.playback.output.VideoCapabilities
 import com.edde746.tortuga.players.AndroidPlayerApps
@@ -162,7 +163,9 @@ internal class AndroidPlatform(context: Context) : TortugaPlatform {
         private set
 
     override fun createPlayback(): PlatformPlayback {
-        val mpv = MpvPlayerEngine(context, mpvOptions, isTelevision, mpvEvents)
+        // The roots the app's HTTP client trusts, for mpv's tls-verify.
+        val roots = { trustedRootsFile(context.cacheDir).path }
+        val mpv = MpvPlayerEngine(context, mpvOptions, isTelevision, tlsCaFile = roots, events = mpvEvents)
         val playback = object : PlatformPlayback {
             override val engine: PlayerEngine = mpv
             override val hardwareDecoder = HardwareDecoder.ANDROID

@@ -1,14 +1,14 @@
 package com.edde746.tortuga.app
 
+import com.edde746.mpv.engine.AudioChannels
+import com.edde746.mpv.engine.ShaderPreset
+import com.edde746.mpv.engine.VideoFit
 import com.edde746.tortuga.data.settings.DeviceSetting
 import com.edde746.tortuga.data.settings.DeviceSettingsRepository
 import com.edde746.tortuga.data.settings.ProfileSetting
 import com.edde746.tortuga.data.settings.SettingRange
 import com.edde746.tortuga.data.settings.SubtitleColor
 import com.edde746.tortuga.data.settings.SubtitleOutline
-import com.edde746.tortuga.playback.AudioChannels
-import com.edde746.tortuga.playback.ShaderPreset
-import com.edde746.tortuga.playback.VideoFit
 import com.edde746.tortuga.playback.players.CustomPlayer
 import com.edde746.tortuga.watch.relay.WatchRelayEndpoint
 import kotlinx.coroutines.delay

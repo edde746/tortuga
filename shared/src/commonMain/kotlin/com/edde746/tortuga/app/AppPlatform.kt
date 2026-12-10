@@ -1,9 +1,9 @@
 package com.edde746.tortuga.app
 
+import com.edde746.mpv.engine.HardwareDecoder
+import com.edde746.mpv.engine.PlayerEngine
+import com.edde746.mpv.engine.ShaderFiles
 import com.edde746.tortuga.model.FormFactor
-import com.edde746.tortuga.playback.HardwareDecoder
-import com.edde746.tortuga.playback.PlayerEngine
-import com.edde746.tortuga.playback.ShaderFiles
 import com.edde746.tortuga.playback.output.PlaybackOutputHost
 import com.edde746.tortuga.playback.output.VideoCapabilities
 import com.edde746.tortuga.playback.players.PlayerAppLauncher
@@ -88,7 +88,7 @@ interface AppPlatform {
     val hasFileDialogs: Boolean get() = false
 
     /**
-     * Where the player's shaders are on this device ([com.edde746.tortuga.playback.ShaderPreset]): the app's own and the
+     * Where the player's shaders are on this device ([com.edde746.mpv.engine.ShaderPreset]): the app's own and the
      * imported ones. Every app's mpv runs them: Android moves a playback off its video plane to the GPU output while one
      * runs. Null hides the player's Shaders option (tests, tools).
      */

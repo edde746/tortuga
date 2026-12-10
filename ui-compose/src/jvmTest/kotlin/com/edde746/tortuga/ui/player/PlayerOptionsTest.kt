@@ -20,10 +20,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.NavigationEventDispatcher
+import com.edde746.mpv.engine.AudioChannels
 import com.edde746.tortuga.input.PlayerCommand
 import com.edde746.tortuga.input.PlayerMenu
 import com.edde746.tortuga.model.FormFactor
-import com.edde746.tortuga.playback.AudioChannels
 import com.edde746.tortuga.presentation.player.StillWatchingState
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.ui.probe.LayoutProbe

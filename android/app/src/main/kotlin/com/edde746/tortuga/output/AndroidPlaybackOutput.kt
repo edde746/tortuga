@@ -11,8 +11,8 @@ import android.os.Looper
 import android.util.Log
 import android.view.Display
 import android.view.Window
-import com.edde746.tortuga.mpv.MpvPlayerEngine
-import com.edde746.tortuga.mpv.SurfaceHints
+import com.edde746.mpv.engine.android.MpvPlayerEngine
+import com.edde746.mpv.engine.android.SurfaceHints
 import com.edde746.tortuga.playback.output.DisplayInfo
 import com.edde746.tortuga.playback.output.OutputPlan
 import com.edde746.tortuga.playback.output.OutputPolicy

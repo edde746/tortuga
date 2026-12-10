@@ -1,9 +1,9 @@
 package com.edde746.tortuga.playback.output
 
+import com.edde746.mpv.engine.DynamicRange
+import com.edde746.mpv.engine.VideoInfo
 import com.edde746.tortuga.data.settings.DeviceSettings
 import com.edde746.tortuga.model.FormFactor
-import com.edde746.tortuga.playback.DynamicRange
-import com.edde746.tortuga.playback.VideoInfo
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.roundToInt

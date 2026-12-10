@@ -1,10 +1,10 @@
 package com.edde746.tortuga.app
 
+import com.edde746.mpv.engine.AudioChannels
+import com.edde746.mpv.engine.VideoFit
 import com.edde746.tortuga.data.settings.DeviceSetting
 import com.edde746.tortuga.data.settings.SubtitleColor
 import com.edde746.tortuga.data.settings.SubtitleOutline
-import com.edde746.tortuga.playback.AudioChannels
-import com.edde746.tortuga.playback.VideoFit
 import com.edde746.tortuga.playback.players.CustomPlayer
 import kotlin.test.Test
 import kotlin.test.assertEquals

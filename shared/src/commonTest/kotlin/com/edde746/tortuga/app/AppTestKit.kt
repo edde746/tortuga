@@ -1,5 +1,7 @@
 package com.edde746.tortuga.app
 
+import com.edde746.mpv.engine.HardwareDecoder
+import com.edde746.mpv.engine.PlayerEngine
 import com.edde746.tortuga.data.LocalData
 import com.edde746.tortuga.data.TestClock
 import com.edde746.tortuga.data.inMemoryDatabase
@@ -9,8 +11,6 @@ import com.edde746.tortuga.data.sync.HybridClock
 import com.edde746.tortuga.data.sync.RecordKey
 import com.edde746.tortuga.input.InputProfile
 import com.edde746.tortuga.model.FormFactor
-import com.edde746.tortuga.playback.HardwareDecoder
-import com.edde746.tortuga.playback.PlayerEngine
 import com.edde746.tortuga.playback.output.DisplayInfo
 import com.edde746.tortuga.playback.output.OutputPlan
 import com.edde746.tortuga.playback.output.PlaybackOutputHost

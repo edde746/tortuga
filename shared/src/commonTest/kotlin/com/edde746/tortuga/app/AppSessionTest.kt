@@ -2,6 +2,8 @@
 
 package com.edde746.tortuga.app
 
+import com.edde746.mpv.engine.Track
+import com.edde746.mpv.engine.TrackKind
 import com.edde746.tortuga.addons.DefaultAddons
 import com.edde746.tortuga.addons.json
 import com.edde746.tortuga.addons.mockClient
@@ -16,8 +18,6 @@ import com.edde746.tortuga.model.MetaItemBehaviorHints
 import com.edde746.tortuga.model.MetaItemPreview
 import com.edde746.tortuga.model.PosterShape
 import com.edde746.tortuga.model.transportUrl
-import com.edde746.tortuga.playback.Track
-import com.edde746.tortuga.playback.TrackKind
 import com.edde746.tortuga.playback.resolve.FakeHttp
 import com.edde746.tortuga.playback.session.AutoPlayPick
 import com.edde746.tortuga.playback.session.EPISODE_1_TRACKS

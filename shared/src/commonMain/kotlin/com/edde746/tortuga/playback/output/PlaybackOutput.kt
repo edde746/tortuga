@@ -1,10 +1,10 @@
 package com.edde746.tortuga.playback.output
 
+import com.edde746.mpv.engine.EngineState
+import com.edde746.mpv.engine.VideoInfo
 import com.edde746.tortuga.data.settings.DeviceSettings
 import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.model.FormFactor
-import com.edde746.tortuga.playback.EngineState
-import com.edde746.tortuga.playback.VideoInfo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job

@@ -1,7 +1,7 @@
 package com.edde746.tortuga.presentation.player
 
+import com.edde746.mpv.engine.EngineError
 import com.edde746.tortuga.input.PlayerCommand
-import com.edde746.tortuga.playback.EngineError
 import com.edde746.tortuga.playback.PlaybackFailure
 import kotlin.test.Test
 import kotlin.test.assertFalse

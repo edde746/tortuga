@@ -1,12 +1,12 @@
 package com.edde746.tortuga.playback.session
 
+import com.edde746.mpv.engine.EngineErrorKind
 import com.edde746.tortuga.data.settings.ProfileSetting
 import com.edde746.tortuga.data.streams.PickOutcome
 import com.edde746.tortuga.data.streams.PickSource
 import com.edde746.tortuga.data.streams.PickedStream
 import com.edde746.tortuga.data.streams.StreamPick
 import com.edde746.tortuga.data.streams.StreamPickRepository
-import com.edde746.tortuga.playback.EngineErrorKind
 import com.edde746.tortuga.playback.resolve.lcgBytes
 import com.edde746.tortuga.playback.resolve.redirect
 import com.edde746.tortuga.playback.streams.ResolutionBadge

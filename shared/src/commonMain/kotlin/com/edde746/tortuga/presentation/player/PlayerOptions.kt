@@ -1,15 +1,15 @@
 package com.edde746.tortuga.presentation.player
 
+import com.edde746.mpv.engine.Anime4kQuality
+import com.edde746.mpv.engine.ArtCnnVariant
+import com.edde746.mpv.engine.AudioChannels
+import com.edde746.mpv.engine.AudioDevice
+import com.edde746.mpv.engine.ShaderPreset
+import com.edde746.mpv.engine.VideoFit
+import com.edde746.mpv.engine.VideoLayout
 import com.edde746.tortuga.format.formatTimecode
 import com.edde746.tortuga.input.PlayerCommand
 import com.edde746.tortuga.input.PlayerMenu
-import com.edde746.tortuga.playback.Anime4kQuality
-import com.edde746.tortuga.playback.ArtCnnVariant
-import com.edde746.tortuga.playback.AudioChannels
-import com.edde746.tortuga.playback.AudioDevice
-import com.edde746.tortuga.playback.ShaderPreset
-import com.edde746.tortuga.playback.VideoFit
-import com.edde746.tortuga.playback.VideoLayout
 import com.edde746.tortuga.presentation.watch.PlayerWatchUi
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
@@ -94,7 +94,7 @@ internal object PlayerOptions {
         adjusted = zoom != 1.0,
         PlayerMenu.ZOOM,
         listOf(OptionChoice(T.player.options.resetZoom, detail = null, selected = false, PlayerCommand.ResetZoom)) +
-            VideoLayout.ZOOM_PRESETS.map { OptionChoice(zoomLabel(it), detail = null, selected = abs(it - zoom) < ZOOM_EPSILON, PlayerCommand.SetZoom(it)) },
+            ZOOM_PRESETS.map { OptionChoice(zoomLabel(it), detail = null, selected = abs(it - zoom) < ZOOM_EPSILON, PlayerCommand.SetZoom(it)) },
     )
 
     /** The [available] presets, the imported ones deletable, and the import entry where [imports]. */
@@ -240,4 +240,7 @@ internal object PlayerOptions {
     private const val SEPARATOR = " · "
 
     private const val ZOOM_EPSILON = 0.005
+
+    /** The zoom menu's entries. */
+    private val ZOOM_PRESETS: List<Double> = listOf(0.5, 0.75, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.75, 2.0)
 }

@@ -7,6 +7,7 @@ import android.content.res.Resources
 import android.os.Build
 import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.CaptioningManager
+import com.edde746.mpv.engine.android.MpvPlayerEngine
 import com.edde746.tortuga.app.AppBootstrap
 import com.edde746.tortuga.app.AppSession
 import com.edde746.tortuga.app.BuildFlavor
@@ -15,7 +16,6 @@ import com.edde746.tortuga.app.SystemInputs
 import com.edde746.tortuga.downloads.android.AndroidDownloads
 import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.model.DeviceRegion
-import com.edde746.tortuga.mpv.MpvPlayerEngine
 import com.edde746.tortuga.playback.CaptionEdge
 import com.edde746.tortuga.playback.SystemCaptionStyle
 import com.edde746.tortuga.playback.SystemMediaAccessibility

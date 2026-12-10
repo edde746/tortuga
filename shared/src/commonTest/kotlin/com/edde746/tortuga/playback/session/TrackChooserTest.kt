@@ -1,7 +1,7 @@
 package com.edde746.tortuga.playback.session
 
-import com.edde746.tortuga.playback.TrackKind.AUDIO
-import com.edde746.tortuga.playback.TrackKind.SUBTITLE
+import com.edde746.mpv.engine.TrackKind.AUDIO
+import com.edde746.mpv.engine.TrackKind.SUBTITLE
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

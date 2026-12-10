@@ -1,7 +1,7 @@
 package com.edde746.tortuga.presentation.player
 
+import com.edde746.mpv.engine.EngineState
 import com.edde746.tortuga.input.PlayerCommand
-import com.edde746.tortuga.playback.EngineState
 import com.edde746.tortuga.playback.session.PlayerSession
 import com.edde746.tortuga.playback.session.SessionInfo
 import kotlinx.coroutines.CoroutineScope

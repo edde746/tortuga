@@ -26,7 +26,7 @@ val isWindows = System.getProperty("os.name").startsWith("Windows")
 val mainClassName = "com.edde746.tortuga.desktop.MainKt"
 val nativeAccess = "--enable-native-access=ALL-UNNAMED"
 // The app's JVM flags: FFM, and the AWT internals that reach each window's native window (its HWND, or its X window
-// and AWT's X connection) for its dark title bar and frame (mpv-jvm's DesktopWindow.useDarkChrome). On Windows also
+// and AWT's X connection) for its dark title bar and frame (mpv-engine-jvm's DesktopWindow.useDarkChrome). On Windows also
 // Windows's proxy settings, which the JDK's default proxy selector (and so the HTTP client) reads only with
 // java.net.useSystemProxies.
 // -XX:-UseBASE64Intrinsics turns off HotSpot's AVX-512 Base64 decoder, which writes past its output on malformed input
@@ -45,7 +45,8 @@ val appJvmFlags = listOf(
 // version.xcconfig, through settings.gradle.kts.
 val appVersion = project.extra["tortuga.version"] as String
 
-// mpv-jvm's extracted libmpv artifact, passed to the app as -Dtortuga.mpv.dir, and packaged with the app (below).
+// mpv-jvm's extracted libmpv artifact, passed to the app as -Dmpv.dir (mpv-engine-jvm's MpvNatives), and packaged with
+// the app (below).
 val mpvNatives = configurations.dependencyScope("mpvNatives")
 val mpvNativesPath = configurations.resolvable("mpvNativesPath") {
     extendsFrom(mpvNatives.get())
@@ -257,7 +258,7 @@ abstract class MpvDirArgument : CommandLineArgumentProvider {
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val natives: ConfigurableFileCollection
 
-    override fun asArguments() = listOf("-Dtortuga.mpv.dir=${natives.singleFile.absolutePath}")
+    override fun asArguments() = listOf("-Dmpv.dir=${natives.singleFile.absolutePath}")
 }
 
 tasks.withType<JavaExec>().configureEach {
@@ -311,7 +312,7 @@ tasks.register("writeHarnessArgs") {
         val harness = classpath.files.filter { it !in app && it.exists() }
         val cp = (listOf(jar.get().asFile) + harness).joinToString(File.pathSeparator, transform = ::path)
         val flags = appJvmFlags + listOf(
-            "-Dtortuga.mpv.dir=\"${path(natives.get().singleFile)}\"",
+            "-Dmpv.dir=\"${path(natives.get().singleFile)}\"",
             "-Dcompose.application.resources.dir=\"${path(appResources.get().destinationDir)}\"",
             "-cp \"$cp\"",
         )

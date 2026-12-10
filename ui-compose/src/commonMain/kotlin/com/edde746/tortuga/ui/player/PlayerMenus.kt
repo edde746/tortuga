@@ -43,10 +43,10 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.edde746.mpv.engine.TrackKind
 import com.edde746.tortuga.input.PlayerCommand
 import com.edde746.tortuga.input.PlayerMenu
 import com.edde746.tortuga.model.FormFactor
-import com.edde746.tortuga.playback.TrackKind
 import com.edde746.tortuga.presentation.player.DelayState
 import com.edde746.tortuga.presentation.player.OptionChoice
 import com.edde746.tortuga.presentation.player.PlayerOption

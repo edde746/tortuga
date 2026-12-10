@@ -1,6 +1,6 @@
 package com.edde746.tortuga.desktop.linux
 
-import com.edde746.tortuga.mpv.MpvPlayerEngine
+import com.edde746.mpv.engine.jvm.MpvPlayerEngine
 import com.edde746.tortuga.playback.output.DisplayInfo
 import com.edde746.tortuga.playback.output.OutputPlan
 import com.edde746.tortuga.playback.output.PlaybackOutputHost

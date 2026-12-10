@@ -84,6 +84,11 @@ sentry = "8.61.1"
 # Sentry's Gradle plugin: the UUID of each release build's R8 mapping file, which its reports name (app-android).
 sentry-android-gradle = "6.24.0"
 
+# -- mpv engine --
+# mpv-build's Kotlin engine: the engine API and mpv's state machine (mpv-engine), the desktop engine (mpv-engine-jvm) and
+# the Android engine (mpv-engine-android).
+mpv-engine = "0.1.0"
+
 
 [libraries]
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
@@ -181,6 +186,11 @@ androidx-test-ext-junit = { module = "androidx.test.ext:junit", version.ref = "a
 sentry-java = { module = "io.sentry:sentry", version.ref = "sentry" }
 sentry-android-core = { module = "io.sentry:sentry-android-core", version.ref = "sentry" }
 sentry-android-ndk = { module = "io.sentry:sentry-android-ndk", version.ref = "sentry" }
+
+# -- mpv engine --
+mpv-engine = { module = "dev.edde746:mpv-engine", version.ref = "mpv-engine" }
+mpv-engine-jvm = { module = "dev.edde746:mpv-engine-jvm", version.ref = "mpv-engine" }
+mpv-engine-android = { module = "dev.edde746:mpv-engine-android", version.ref = "mpv-engine" }
 
 
 [plugins]

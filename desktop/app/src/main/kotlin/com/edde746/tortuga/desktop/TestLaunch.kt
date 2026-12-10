@@ -1,13 +1,13 @@
 package com.edde746.tortuga.desktop
 
 import androidx.compose.ui.awt.ComposeWindow
+import com.edde746.mpv.engine.jvm.DesktopWindow
+import com.edde746.mpv.engine.jvm.MpvPlayerEngine
 import com.edde746.tortuga.app.AppBootstrap
 import com.edde746.tortuga.app.AppSession
 import com.edde746.tortuga.app.RootSession
 import com.edde746.tortuga.crash.CrashReports
 import com.edde746.tortuga.desktop.players.PlayerAppsObserver
-import com.edde746.tortuga.mpv.DesktopWindow
-import com.edde746.tortuga.mpv.MpvPlayerEngine
 import com.edde746.tortuga.ui.app.TortugaPlatform
 import com.edde746.tortuga.ui.probe.LayoutProbe
 import com.edde746.tortuga.ui.probe.StoreProbe

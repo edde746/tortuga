@@ -9,7 +9,7 @@ import android.content.res.Configuration
  * landscape (`SCREEN_ORIENTATION_USER_LANDSCAPE`): on either side as the device is held while auto-rotate is on, and
  * on the side the user's rotation lock holds while it is off, never turned by the sensor against the lock. A video
  * taller than wide, its rotation counted ([videoShown]: the shared
- * [com.edde746.tortuga.playback.VideoInfo.tall]), gives the lock up: the activity asks again for what it asked before
+ * [com.edde746.mpv.engine.VideoInfo.tall]), gives the lock up: the activity asks again for what it asked before
  * the player (the manifest's `UNSPECIFIED`), so the screen follows the device as the user's auto-rotate setting has it,
  * and stays where the user locked it. Leaving the player asks for that too.
  *

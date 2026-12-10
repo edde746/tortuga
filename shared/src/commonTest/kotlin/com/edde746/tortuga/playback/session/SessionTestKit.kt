@@ -1,5 +1,18 @@
 package com.edde746.tortuga.playback.session
 
+import com.edde746.mpv.engine.AudioChannels
+import com.edde746.mpv.engine.EngineError
+import com.edde746.mpv.engine.EngineErrorKind
+import com.edde746.mpv.engine.EngineState
+import com.edde746.mpv.engine.HardwareDecoder
+import com.edde746.mpv.engine.LoadRequest
+import com.edde746.mpv.engine.PlaybackOptions
+import com.edde746.mpv.engine.PlayerEngine
+import com.edde746.mpv.engine.PlayerEngineListener
+import com.edde746.mpv.engine.SubtitleStyle
+import com.edde746.mpv.engine.Track
+import com.edde746.mpv.engine.TrackKind
+import com.edde746.mpv.engine.VideoLayout
 import com.edde746.tortuga.addons.AddonAggregator
 import com.edde746.tortuga.addons.AddonTransport
 import com.edde746.tortuga.data.LocalData
@@ -19,20 +32,8 @@ import com.edde746.tortuga.model.StreamProxyHeaders
 import com.edde746.tortuga.model.StreamSource
 import com.edde746.tortuga.model.Video
 import com.edde746.tortuga.model.transportUrl
-import com.edde746.tortuga.playback.AudioChannels
-import com.edde746.tortuga.playback.EngineError
-import com.edde746.tortuga.playback.EngineErrorKind
-import com.edde746.tortuga.playback.EngineState
-import com.edde746.tortuga.playback.HardwareDecoder
-import com.edde746.tortuga.playback.LoadRequest
 import com.edde746.tortuga.playback.MediaAccessibilityPreferences
-import com.edde746.tortuga.playback.PlaybackOptions
-import com.edde746.tortuga.playback.PlayerEngine
-import com.edde746.tortuga.playback.PlayerEngineListener
-import com.edde746.tortuga.playback.SubtitleStyle
-import com.edde746.tortuga.playback.Track
-import com.edde746.tortuga.playback.TrackKind
-import com.edde746.tortuga.playback.VideoLayout
+import com.edde746.tortuga.playback.of
 import com.edde746.tortuga.playback.resolve.FakeHttp
 import com.edde746.tortuga.playback.resolve.StreamResolver
 import com.edde746.tortuga.playback.resolve.serveFile
@@ -355,7 +356,10 @@ internal class SessionHarness(val scope: TestScope, addons: List<Descriptor> = l
         library = data.library,
         streamHistory = data.streamHistory,
         settings = data.settings,
-        playbackOptions = { PlaybackOptions.of(data.deviceSettings.settings(), HardwareDecoder.APPLE) },
+        playbackOptions = {
+            val settings = data.deviceSettings.settings()
+            PlaybackOptions.of(settings.hardwareDecoding, settings.cacheSizeMegabytes, HardwareDecoder.APPLE)
+        },
         subtitleStyle = data.deviceSettings.observe().map { SubtitleStyle.of(it.subtitles) },
         mediaAccessibility = mediaAccessibility,
         installedAddons = { installed.toList() },

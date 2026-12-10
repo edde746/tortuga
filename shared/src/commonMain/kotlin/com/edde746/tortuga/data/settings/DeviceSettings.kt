@@ -1,12 +1,12 @@
 package com.edde746.tortuga.data.settings
 
+import com.edde746.mpv.engine.AudioChannels
+import com.edde746.mpv.engine.CustomShader
+import com.edde746.mpv.engine.VideoFit
 import com.edde746.tortuga.data.Db
 import com.edde746.tortuga.data.Tx
 import com.edde746.tortuga.data.db.Device_setting
 import com.edde746.tortuga.model.FormFactor
-import com.edde746.tortuga.playback.AudioChannels
-import com.edde746.tortuga.playback.CustomShader
-import com.edde746.tortuga.playback.VideoFit
 import com.edde746.tortuga.playback.players.CustomPlayer
 import com.edde746.tortuga.playback.players.PendingPlayerAppLaunch
 import com.edde746.tortuga.playback.players.PlayerApp
@@ -55,27 +55,27 @@ abstract class DeviceSetting<T>(val key: String, val default: T, internal val se
     }
 
     /** How the picture fills the player, as last chosen in the player's options. */
-    data object VideoFit : DeviceSetting<com.edde746.tortuga.playback.VideoFit>(
+    data object VideoFit : DeviceSetting<com.edde746.mpv.engine.VideoFit>(
         "video.fit",
-        com.edde746.tortuga.playback.VideoFit.CONTAIN,
-        com.edde746.tortuga.playback.VideoFit.serializer(),
+        com.edde746.mpv.engine.VideoFit.CONTAIN,
+        com.edde746.mpv.engine.VideoFit.serializer(),
     )
 
     /** Even out the audio's loudness, as last chosen in the player's options. */
     data object AudioNormalization : DeviceSetting<Boolean>("audio.normalization", false, Boolean.serializer())
 
     /** The most channels the audio plays with, as last chosen in the player's options. */
-    data object AudioChannels : DeviceSetting<com.edde746.tortuga.playback.AudioChannels>(
+    data object AudioChannels : DeviceSetting<com.edde746.mpv.engine.AudioChannels>(
         "audio.channels",
-        com.edde746.tortuga.playback.AudioChannels.ORIGINAL,
-        com.edde746.tortuga.playback.AudioChannels.serializer(),
+        com.edde746.mpv.engine.AudioChannels.ORIGINAL,
+        com.edde746.mpv.engine.AudioChannels.serializer(),
     )
 
     /**
-     * The video shader preset ([com.edde746.tortuga.playback.ShaderPreset.id]), as last chosen in the player's options.
+     * The video shader preset ([com.edde746.mpv.engine.ShaderPreset.id]), as last chosen in the player's options.
      * A device's, as its GPU decides what runs.
      */
-    data object ShaderPreset : DeviceSetting<String>("video.shaderPreset", com.edde746.tortuga.playback.ShaderPreset.Off.id, String.serializer())
+    data object ShaderPreset : DeviceSetting<String>("video.shaderPreset", com.edde746.mpv.engine.ShaderPreset.Off.id, String.serializer())
 
     /** The shaders imported in the player's options, in the order imported; their files are this device's (`ShaderFiles`). */
     data object CustomShaders : DeviceSetting<List<CustomShader>>("video.customShaders", emptyList(), ListSerializer(CustomShader.serializer()))

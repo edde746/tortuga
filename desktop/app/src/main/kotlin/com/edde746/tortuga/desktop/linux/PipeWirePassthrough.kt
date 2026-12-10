@@ -1,7 +1,7 @@
 package com.edde746.tortuga.desktop.linux
 
+import com.edde746.mpv.engine.jvm.PASSTHROUGH_CODECS
 import com.edde746.tortuga.log.Log
-import com.edde746.tortuga.mpv.PASSTHROUGH_CODECS
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray

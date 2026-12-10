@@ -1,9 +1,9 @@
 package com.edde746.tortuga.presentation.player
 
+import com.edde746.mpv.engine.Chapter
 import com.edde746.tortuga.input.InputKey
 import com.edde746.tortuga.input.InputProfile
 import com.edde746.tortuga.input.PlayerCommand
-import com.edde746.tortuga.playback.Chapter
 import com.edde746.tortuga.playback.session.NextEpisode
 import kotlin.test.Test
 import kotlin.test.assertEquals

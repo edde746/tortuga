@@ -1,9 +1,9 @@
 package com.edde746.tortuga.presentation.player
 
-import com.edde746.tortuga.playback.AudioChannels
-import com.edde746.tortuga.playback.CustomShader
-import com.edde746.tortuga.playback.ShaderPreset
-import com.edde746.tortuga.playback.VideoFit
+import com.edde746.mpv.engine.AudioChannels
+import com.edde746.mpv.engine.CustomShader
+import com.edde746.mpv.engine.ShaderPreset
+import com.edde746.mpv.engine.VideoFit
 import kotlinx.coroutines.flow.Flow
 
 /**

@@ -1,15 +1,15 @@
 package com.edde746.tortuga.presentation.player
 
+import com.edde746.mpv.engine.AudioChannels
+import com.edde746.mpv.engine.AudioDevice
+import com.edde746.mpv.engine.VideoFit
+import com.edde746.mpv.engine.VideoLayout
 import com.edde746.tortuga.input.InputEvent
 import com.edde746.tortuga.input.InputKey
 import com.edde746.tortuga.input.InputProfile
 import com.edde746.tortuga.input.KeyModifiers
 import com.edde746.tortuga.input.PlayerCommand
 import com.edde746.tortuga.input.PlayerMenu
-import com.edde746.tortuga.playback.AudioChannels
-import com.edde746.tortuga.playback.AudioDevice
-import com.edde746.tortuga.playback.VideoFit
-import com.edde746.tortuga.playback.VideoLayout
 import com.edde746.tortuga.playback.session.NextEpisode
 import kotlinx.coroutines.flow.update
 import kotlin.test.Test

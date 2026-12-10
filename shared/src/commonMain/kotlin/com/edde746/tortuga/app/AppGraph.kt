@@ -1,5 +1,15 @@
 package com.edde746.tortuga.app
 
+import com.edde746.mpv.engine.AudioChannels
+import com.edde746.mpv.engine.CustomShader
+import com.edde746.mpv.engine.EngineLog
+import com.edde746.mpv.engine.HardwareDecoder
+import com.edde746.mpv.engine.PlaybackOptions
+import com.edde746.mpv.engine.PlayerEngine
+import com.edde746.mpv.engine.ShaderFiles
+import com.edde746.mpv.engine.ShaderPreset
+import com.edde746.mpv.engine.SubtitleStyle
+import com.edde746.mpv.engine.VideoFit
 import com.edde746.tortuga.addons.AddonAggregator
 import com.edde746.tortuga.addons.AddonEvents
 import com.edde746.tortuga.addons.AddonRegistry
@@ -13,22 +23,15 @@ import com.edde746.tortuga.data.streams.PickContext
 import com.edde746.tortuga.downloads.DownloadManager
 import com.edde746.tortuga.kids.AgeRatings
 import com.edde746.tortuga.kids.KidsGate
+import com.edde746.tortuga.log.AppEngineLogger
 import com.edde746.tortuga.model.Descriptor
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.net.AddonResponseCache
 import com.edde746.tortuga.net.NetworkState
 import com.edde746.tortuga.net.TortugaHttpClient
-import com.edde746.tortuga.playback.AudioChannels
-import com.edde746.tortuga.playback.CustomShader
-import com.edde746.tortuga.playback.HardwareDecoder
-import com.edde746.tortuga.playback.PlaybackOptions
-import com.edde746.tortuga.playback.PlayerEngine
-import com.edde746.tortuga.playback.ShaderFiles
-import com.edde746.tortuga.playback.ShaderPreset
-import com.edde746.tortuga.playback.SubtitleStyle
 import com.edde746.tortuga.playback.SystemMediaAccessibility
-import com.edde746.tortuga.playback.VideoFit
+import com.edde746.tortuga.playback.follow
 import com.edde746.tortuga.playback.output.PlaybackOutput
 import com.edde746.tortuga.playback.output.PlaybackOutputHost
 import com.edde746.tortuga.playback.players.PlayerApp
@@ -152,6 +155,10 @@ class AppGraph internal constructor(
         scope: CoroutineScope,
         clock: Clock = Clock.System,
     ) : this(LocalData(database), secrets, sync, flavor, device, appVersion, http, scope, clock)
+
+    init {
+        EngineLog.logger = AppEngineLogger
+    }
 
     val responseCache: AddonResponseCache = AddonResponseCache()
     val transport: AddonTransport = AddonTransport(http, responseCache, scope, parseDispatcher)
@@ -329,7 +336,10 @@ class AppGraph internal constructor(
         library = data.library,
         streamHistory = data.streamHistory,
         settings = data.settings,
-        playbackOptions = { PlaybackOptions.of(data.deviceSettings.settings(), decoder) },
+        playbackOptions = {
+            val settings = data.deviceSettings.settings()
+            PlaybackOptions.of(settings.hardwareDecoding, settings.cacheSizeMegabytes, decoder)
+        },
         subtitleStyle = SubtitleStyle.follow(data.deviceSettings.observe()),
         mediaAccessibility = SystemMediaAccessibility.preferences,
         installedAddons = installedAddons(profileId),

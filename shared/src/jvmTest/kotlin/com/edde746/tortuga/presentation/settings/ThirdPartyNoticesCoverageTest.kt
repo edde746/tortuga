@@ -30,7 +30,8 @@ class ThirdPartyNoticesCoverageTest {
         "com.squareup.okhttp3" to "OkHttp",
         "com.squareup.okio" to "Okio",
         "dev.whyoleg.cryptography" to "cryptography-kotlin",
-        "edde746:mpv-android" to "mpv-build",
+        // mpv-build's: the mpv-android AAR and the Kotlin engine (mpv-engine, mpv-engine-jvm, mpv-engine-android).
+        "edde746" to "mpv-build",
         "io.coil-kt.coil3" to "Coil",
         "io.ktor" to "Ktor",
         "io.sentry:sentry" to "Sentry Java SDK",

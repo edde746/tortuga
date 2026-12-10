@@ -1,5 +1,23 @@
 package com.edde746.tortuga.presentation.player
 
+import com.edde746.mpv.engine.AudioChannels
+import com.edde746.mpv.engine.Chapter
+import com.edde746.mpv.engine.CustomShader
+import com.edde746.mpv.engine.DynamicRange
+import com.edde746.mpv.engine.EngineState
+import com.edde746.mpv.engine.PlayerEngine
+import com.edde746.mpv.engine.ShaderFile
+import com.edde746.mpv.engine.ShaderFiles
+import com.edde746.mpv.engine.ShaderPreset
+import com.edde746.mpv.engine.SkipSegment
+import com.edde746.mpv.engine.SkipSegments
+import com.edde746.mpv.engine.Track
+import com.edde746.mpv.engine.TrackKind
+import com.edde746.mpv.engine.VideoFit
+import com.edde746.mpv.engine.VideoLayout
+import com.edde746.mpv.engine.files
+import com.edde746.mpv.engine.runsCustomShaders
+import com.edde746.mpv.engine.runsOn
 import com.edde746.tortuga.data.settings.SkipMode
 import com.edde746.tortuga.input.InputContext
 import com.edde746.tortuga.input.InputEvent
@@ -14,24 +32,6 @@ import com.edde746.tortuga.input.roomControl
 import com.edde746.tortuga.input.seeks
 import com.edde746.tortuga.input.seeksLive
 import com.edde746.tortuga.log.Log
-import com.edde746.tortuga.playback.AudioChannels
-import com.edde746.tortuga.playback.Chapter
-import com.edde746.tortuga.playback.CustomShader
-import com.edde746.tortuga.playback.DynamicRange
-import com.edde746.tortuga.playback.EngineState
-import com.edde746.tortuga.playback.PlayerEngine
-import com.edde746.tortuga.playback.ShaderFile
-import com.edde746.tortuga.playback.ShaderFiles
-import com.edde746.tortuga.playback.ShaderPreset
-import com.edde746.tortuga.playback.files
-import com.edde746.tortuga.playback.runsCustomShaders
-import com.edde746.tortuga.playback.runsOn
-import com.edde746.tortuga.playback.SkipSegment
-import com.edde746.tortuga.playback.SkipSegments
-import com.edde746.tortuga.playback.Track
-import com.edde746.tortuga.playback.TrackKind
-import com.edde746.tortuga.playback.VideoFit
-import com.edde746.tortuga.playback.VideoLayout
 import com.edde746.tortuga.playback.session.LiveWindow
 import com.edde746.tortuga.playback.session.NextEpisode
 import com.edde746.tortuga.playback.session.PlayerSession
@@ -780,8 +780,8 @@ class PlayerStore(
                 closePage(PlayerMenu.VIDEO_FIT)
             }
             is PlayerCommand.SetZoom -> setZoom(command.zoom)
-            PlayerCommand.ZoomIn -> setZoom(zoom + VideoLayout.ZOOM_STEP)
-            PlayerCommand.ZoomOut -> setZoom(zoom - VideoLayout.ZOOM_STEP)
+            PlayerCommand.ZoomIn -> setZoom(zoom + ZOOM_STEP)
+            PlayerCommand.ZoomOut -> setZoom(zoom - ZOOM_STEP)
             PlayerCommand.ResetZoom -> setZoom(1.0)
             is PlayerCommand.SetShaderPreset -> if (shaderFiles != null) update {
                 shader = runnable(ShaderPreset.of(command.id, customShaders))
@@ -2015,6 +2015,9 @@ class PlayerStore(
 
         /** Subtitles never move up by more than half the player: taller controls would push them off the picture. */
         const val MAX_SUBTITLE_LIFT = 0.5
+
+        /** Zooming in or out by key moves the zoom by this. */
+        const val ZOOM_STEP = 0.01
 
         /** A finger held on the video plays at this speed ([PlayerCommand.HoldSpeed]). */
         const val HOLD_SPEED = 2.0
