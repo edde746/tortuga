@@ -340,8 +340,10 @@ private class DesktopApp(private val start: CoreStart, private val boot: AppBoot
     private var textScale by mutableStateOf(1f)
 
     private val mediaControls: DesktopMediaControls? = when {
-        isWindows -> WindowsMediaControls({ window.windowHandle }) { command -> test?.event("mediaCommand", mapOf("command" to command.toString())) }
-        isLinux -> LinuxMediaControls(raise = { window.toFront(); window.requestFocus() }) { command ->
+        isWindows -> WindowsMediaControls(boot.graph.http, { window.windowHandle }) { command ->
+            test?.event("mediaCommand", mapOf("command" to command.toString()))
+        }
+        isLinux -> LinuxMediaControls(boot.graph.http, raise = { window.toFront(); window.requestFocus() }) { command ->
             test?.event("mediaCommand", mapOf("command" to command.toString()))
         }
         else -> null

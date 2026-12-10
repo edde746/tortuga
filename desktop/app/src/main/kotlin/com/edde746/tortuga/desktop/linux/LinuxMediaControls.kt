@@ -1,11 +1,20 @@
 package com.edde746.tortuga.desktop.linux
 
 import com.edde746.tortuga.desktop.DesktopMediaControls
+import com.edde746.tortuga.desktop.fetchArtwork
 import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.presentation.player.MediaCommand
 import com.edde746.tortuga.presentation.player.MediaCommandHandler
 import com.edde746.tortuga.presentation.player.NowPlaying
 import com.edde746.tortuga.presentation.player.NowPlayingStatus
+import io.ktor.client.HttpClient
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import org.freedesktop.dbus.DBusPath
 import org.freedesktop.dbus.TypeRef
 import org.freedesktop.dbus.annotations.DBusInterfaceName
@@ -37,7 +46,7 @@ import kotlin.math.roundToLong
  * id>` and the names below it) without asking for more.
  *
  * The object `/org/mpris/MediaPlayer2` has the root interface (Identity, Raise; no Quit, no track list) and the Player
- * interface: PlaybackStatus, Metadata (track id, length, title, the episode line as artist, artwork URL), Position
+ * interface: PlaybackStatus, Metadata (track id, length, title, the episode line as artist, the artwork), Position
  * (extrapolated from the last [NowPlaying] at its rate while playing, as the spec asks), Rate, CanGoNext,
  * CanGoPrevious, CanSeek, all read-only (a write of Rate or Volume fails, as nothing here sets them); the methods
  * Play, Pause, PlayPause, Stop, Next, Previous, Seek and SetPosition. Changes go
@@ -49,18 +58,31 @@ import kotlin.math.roundToLong
  * playback's [MediaCommandHandler] on the AWT event thread (the main thread). [onCommand] sees each command as it
  * arrives (the test report); [raise] brings the window up. Without a session bus, or with one that refuses both
  * names, the controls stay off for the process, logged once.
+ *
+ * The artwork URL is never published (see [DesktopMediaControls]): its bytes are fetched through the app's own client
+ * [http] ([fetchArtwork]) and published as a private file ([MprisArtwork]), so the artwork appears once it has loaded.
  */
 internal class LinuxMediaControls(
+    private val http: HttpClient,
     private val raise: () -> Unit,
     private val onCommand: (MediaCommand) -> Unit = {},
 ) : DesktopMediaControls {
     private val thread: ExecutorService = Executors.newSingleThreadExecutor { Thread(it, "mpris").apply { isDaemon = true } }
+    private val fetches = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     // The mpris thread's state.
     private var connection: DBusConnection? = null
     private var busName: String? = null
     private var failed = false
     private var track = 0
+    private val artwork = MprisArtwork(MprisArtwork.directory(System.getenv(), DESKTOP_ENTRY))
+    private var artworkFetch: Job? = null
+
+    /** The artwork URL [artUri] is (or will be, once loaded) the file of; the mpris thread's. */
+    private var artworkSource: String? = null
+
+    /** The `file://` URI of the artwork's private file, once loaded; read by the bus's threads. */
+    @Volatile private var artUri: String? = null
 
     /** What the controls show, read by the bus's threads. */
     @Volatile private var shown: Shown? = null
@@ -88,6 +110,7 @@ internal class LinuxMediaControls(
             val trackId = if (sameTrack) previous.trackId else DBusPath("$TRACK_PATH/${++track}")
             val next = Shown(nowPlaying, trackId, at)
             shown = next
+            loadArtwork(nowPlaying.artworkUrl)
             val bus = connection ?: connect() ?: return@post
             if (busName == null) {
                 bus.exportObject(OBJECT_PATH, Exported())
@@ -107,6 +130,7 @@ internal class LinuxMediaControls(
         commands = null
         post {
             shown = null
+            loadArtwork(null)
             val bus = connection ?: return@post
             busName?.let { name -> runCatching { bus.releaseBusName(name) } }
             busName = null
@@ -116,7 +140,9 @@ internal class LinuxMediaControls(
 
     override fun close() {
         if (thread.isShutdown) return
+        fetches.cancel()
         thread.execute {
+            artwork.clear()
             runCatching { connection?.close() }.onFailure { Log.w(TAG, it) { "MPRIS connection close failed" } }
             connection = null
         }
@@ -133,6 +159,36 @@ internal class LinuxMediaControls(
                 block()
             } catch (e: Exception) {
                 Log.w(TAG, e) { "MPRIS update failed" }
+            }
+        }
+    }
+
+    /**
+     * Fetches [url]'s bytes off this thread into the private artwork file, then publishes the metadata with it; null
+     * takes the artwork away. A newer artwork, or the end of the playback, drops a fetch still under way. On the mpris
+     * thread.
+     */
+    private fun loadArtwork(url: String?) {
+        if (url == artworkSource) return
+        artworkSource = url
+        artworkFetch?.cancel()
+        artUri = null
+        artwork.clear()
+        if (url == null) return
+        artworkFetch = fetches.launch {
+            val bytes = try {
+                fetchArtwork(http, url)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG) { "artwork didn't load: ${e.javaClass.simpleName}" }
+                null
+            } ?: return@launch
+            post {
+                if (artworkSource != url) return@post
+                artUri = artwork.write(bytes)
+                val bus = connection ?: return@post
+                if (busName != null) bus.sendMessage(Properties.PropertiesChanged(OBJECT_PATH, PLAYER, mapOf("Metadata" to Variant(metadata(shown), "a{sv}")), emptyList()))
             }
         }
     }
@@ -209,6 +265,7 @@ internal class LinuxMediaControls(
         ).apply { if (withPosition) put("Position", Variant(s?.positionMicros() ?: 0L)) }
     }
 
+    /** The metadata of [s]: never its artwork URL, only [artUri], the artwork's private `file://` copy, once loaded. */
     private fun metadata(s: Shown?): Map<String, Variant<*>> {
         val np = s?.nowPlaying ?: return emptyMap()
         return buildMap {
@@ -216,7 +273,7 @@ internal class LinuxMediaControls(
             if (np.durationSeconds > 0) put("mpris:length", Variant((np.durationSeconds * 1e6).roundToLong()))
             put("xesam:title", Variant(np.title))
             np.subtitle?.let { put("xesam:artist", Variant(listOf(it), "as")) }
-            np.artworkUrl?.let { put("mpris:artUrl", Variant(it)) }
+            artUri?.let { put("mpris:artUrl", Variant(it)) }
         }
     }
 
