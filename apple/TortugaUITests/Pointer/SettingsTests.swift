@@ -144,6 +144,7 @@ final class SettingsTests: TortugaUITestCase {
         try launchDev()
         openSection("addons")
         require("addons.install", "Settings' Addons row opens Addons")
+        require("addons.row.0", timeout: 30, "Addons lists the dev profile's addons")
         let before = addonRowCount
         activate(element("addons.install"))
         #if os(macOS)
