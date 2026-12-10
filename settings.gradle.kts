@@ -1,14 +1,13 @@
 pluginManagement {
     repositories {
-        // Until kmp-kit's and mpv-build's 0.1.0 reach Maven Central: their plugins as published into a folder of their
-        // own under the user's home (`./gradlew publishToMavenLocal -Dmaven.repo.local=<folder>`) by their
-        // integrations. Delete at the release, with its twin below.
+        // Until mpv-build's 0.1.0 reaches Maven Central: its plugin as published into a folder of its own under the
+        // user's home (`./gradlew publishToMavenLocal -Dmaven.repo.local=<folder>`) by its integration. Delete at the
+        // release, with its twin below.
         maven {
             url = uri(System.getProperty("user.home") + "/Documents/tortuga-libs/m2-integration") // temporary-maven-local
             content { // temporary-maven-local
-                includeGroup("dev.edde746.strings") // temporary-maven-local
                 includeGroup("dev.edde746.mpv-artifacts") // temporary-maven-local
-                includeModuleByRegex("dev\\.edde746", "(strings|mpv-artifacts)-gradle-plugin") // temporary-maven-local
+                includeModule("dev.edde746", "mpv-artifacts-gradle-plugin") // temporary-maven-local
             } // temporary-maven-local
         } // temporary-maven-local
         google()
@@ -25,12 +24,12 @@ plugins {
 
 dependencyResolutionManagement {
     repositories {
-        // Until kmp-kit's and mpv-build's 0.1.0 reach Maven Central: their libraries from the folder above. Delete at
-        // the release, with its twin above.
+        // Until mpv-build's 0.1.0 reaches Maven Central: its libraries from the folder above. Delete at the release,
+        // with its twin above.
         maven {
             url = uri(System.getProperty("user.home") + "/Documents/tortuga-libs/m2-integration") // temporary-maven-local
             content { // temporary-maven-local
-                includeModuleByRegex("dev\\.edde746", "(compose-focus|desktop-platform|trackers|mpv-engine|mpv-android)(-.+)?") // temporary-maven-local
+                includeModuleByRegex("dev\\.edde746", "(mpv-engine-.+|mpv-android)") // temporary-maven-local
             } // temporary-maven-local
         } // temporary-maven-local
         google()
