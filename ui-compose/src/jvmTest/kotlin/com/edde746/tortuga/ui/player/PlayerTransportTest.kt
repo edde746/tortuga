@@ -35,8 +35,8 @@ import kotlin.test.assertTrue
 
 /**
  * The player's transport with the previous and next episode buttons around it: their order and TV focus, each off at
- * its end of the series, none for a movie, and the row on a narrow phone. Beside it, the timeline and the volume, which
- * screen readers find by their names.
+ * its end of the series, none for a movie, and the row on a narrow phone. Beside it, the timeline, the volume and the
+ * seek buttons, which screen readers find by their names.
  */
 @OptIn(ExperimentalTestApi::class)
 class PlayerTransportTest {
@@ -144,6 +144,16 @@ class PlayerTransportTest {
         player(FormFactor.DESKTOP) { testPlayerState() }
         onNodeWithContentDescription(T.player.timeline).assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "0:15 / 0:20"))
         onNodeWithContentDescription(T.player.volume.title).assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "100%"))
+    }
+
+    /** Screen readers hear how far the seek buttons jump: the seek step, as their icons show it. */
+    @Test
+    fun screenReadersHearTheSeekButtonsStep() = runComposeUiTest {
+        val commands = mutableListOf<PlayerCommand>()
+        player(FormFactor.HANDHELD, onCommand = { commands += it }) { testPlayerState() }
+        onNodeWithContentDescription("Seek backward 10 seconds").performClick()
+        onNodeWithContentDescription("Seek forward 10 seconds").performClick()
+        assertEquals(listOf<PlayerCommand>(PlayerCommand.SeekBy(-10.0), PlayerCommand.SeekBy(10.0)), commands)
     }
 
     /** The player on a phone of [size] with audio and subtitle tracks, so all five menus show. */

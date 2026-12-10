@@ -397,7 +397,7 @@ internal fun PlayerBottomBar(
                     if (state.showsSeekButtons) {
                         PlayerButton(
                             TortugaIcons.Replay10,
-                            T.nav.player.rewind,
+                            T.nav.player.seekBackward(config.steps.seekSeconds.roundToInt()),
                             onClick = { onCommand(PlayerCommand.SeekBy(-config.steps.seekSeconds)) },
                             probe = "player.rewind",
                             enabled = canControl,
@@ -415,7 +415,7 @@ internal fun PlayerBottomBar(
                     if (state.showsSeekButtons) {
                         PlayerButton(
                             TortugaIcons.Forward10,
-                            T.nav.player.fastForward,
+                            T.nav.player.seekForward(config.steps.seekSeconds.roundToInt()),
                             onClick = { onCommand(PlayerCommand.SeekBy(config.steps.seekSeconds)) },
                             probe = "player.fastForward",
                             enabled = canControl,

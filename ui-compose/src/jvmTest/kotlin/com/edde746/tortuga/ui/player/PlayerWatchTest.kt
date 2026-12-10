@@ -312,8 +312,8 @@ class PlayerWatchTest {
         }
         onNodeWithText(T.watch.player.hostControls("Sam")).assertExists()
         onNodeWithContentDescription("Pause").assertIsNotEnabled()
-        onNodeWithContentDescription(T.nav.player.rewind).assertIsNotEnabled()
-        onNodeWithContentDescription(T.nav.player.fastForward).assertIsNotEnabled()
+        onNodeWithContentDescription(T.nav.player.seekBackward(10)).assertIsNotEnabled()
+        onNodeWithContentDescription(T.nav.player.seekForward(10)).assertIsNotEnabled()
         onNodeWithContentDescription(T.player.menu.speed).assertIsNotEnabled()
         onNodeWithContentDescription(T.player.previousEpisode).assertIsNotEnabled()
         onNodeWithContentDescription(T.player.nextEpisode).assertIsNotEnabled()
@@ -338,7 +338,7 @@ class PlayerWatchTest {
         }
         onNodeWithText(T.watch.player.pausedHere).assertExists()
         onNodeWithText(T.watch.player.hostControls("Sam")).assertDoesNotExist()
-        onNodeWithContentDescription(T.nav.player.rewind).assertIsNotEnabled()
+        onNodeWithContentDescription(T.nav.player.seekBackward(10)).assertIsNotEnabled()
         onNodeWithContentDescription(T.player.menu.speed).assertIsNotEnabled()
         onNodeWithContentDescription("Play").assertIsEnabled().assertIsFocused().performClick()
         runOnIdle { assertEquals<List<PlayerCommand>>(listOf(PlayerCommand.TogglePause), commands) }
