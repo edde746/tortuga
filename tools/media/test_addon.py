@@ -339,7 +339,7 @@ reached it at, the way the pack's other URLs are:
                                            skip declared): 60 titles each in pages of 20, then an empty page
   /meta/<type>/tortuga-studio-<studio>-<type>-<n>.json  each of those titles (1-60)
 
-Four more stream addons on this server, always served, for a Streams list with several addons (the streams-bar
+Five more stream addons on this server, always served, for a Streams list with several addons (the streams-bar
 tests on the desktop and Android): each streams h264-sdr.mkv and h264-4x3.mkv for every movie and
 series id prefixed "tortuga-", the answers numbered and kept an hour (cacheMaxAge), so a list asked again past the app's
 cache shows the next number:
@@ -348,7 +348,11 @@ cache shows the next number:
   /sources/broken/manifest.json            "Tortuga Broken", whose streams answer 500
   /sources/extra/manifest.json             "Tortuga Extra Sources", answering at once (a longer name: with it the row
                                            outgrows the desktop's widest sheet, 640 dp)
+  /sources/opening/manifest.json           "Tortuga Slow Open", answering at once with links that open 3 s late
+                                           (/late-link/), each file in a binge group of its own, so the next episode
+                                           plays on from it: the picture between two episodes (the Apple PlayerTests)
   /sources/<key>/stream/<type>/<id>.json   their streams (the movie's and series' ids above)
+  /late-link/<s>/<file>                    a link whose host answers <s> seconds late: then a 302 to --media's <file>
 A catalog addon on this server too, always served, whose catalog a UI test holds while it moves focus, then lets come
 (the tvOS BrowseTests: Home's and Discover's first focus once the user has moved focus):
   /late/manifest.json                      "Tortuga Late Catalog": one movie catalog, "Tortuga Late", with one genre
@@ -551,12 +555,14 @@ CALENDAR_EPISODES_OUT = 3
 # The second addon on this server, configurable: its manifest and configuration page under this path.
 CONFIGURABLE_PATH = "/configurable"
 CONFIGURE_PAGE = b"<!doctype html><title>Tortuga Configurable Test</title><p>The configurable test addon's settings.</p>\n"
-# The stream addons under /sources/<key>/: key → (name, seconds its streams answer late, whether they fail).
+# The stream addons under /sources/<key>/: key → (name, seconds its streams answer late, whether they fail, seconds its
+# links take to open: 0 for the media server's own links).
 SOURCES = {
-    "second": ("Tortuga Second", 0, False),
-    "slow": ("Tortuga Slow", 6, False),
-    "broken": ("Tortuga Broken", 0, True),
-    "extra": ("Tortuga Extra Sources", 0, False),
+    "second": ("Tortuga Second", 0, False, 0),
+    "slow": ("Tortuga Slow", 6, False, 0),
+    "broken": ("Tortuga Broken", 0, True, 0),
+    "extra": ("Tortuga Extra Sources", 0, False, 0),
+    "opening": ("Tortuga Slow Open", 0, False, 3),
 }
 # The catalog addon under LATE_PATH: its catalog's id, its one genre, and how long a held answer waits at most for
 # /late/release.
@@ -1048,18 +1054,20 @@ def calendar_meta(base, out_at):
                              "they find there changes the plan for the rest of the season.")
     return found
 
-def source_streams(media, key, answer):
-    """A /sources/ addon's streams, its [answer]th: h264-sdr.mkv and h264-4x3.mkv, kept an hour by the app's cache."""
-    name = SOURCES[key][0]
-    return {
-        "streams": [
-            {"name": f"{name}\n1080p", "description": f"h264-sdr.mkv\nAnswer {answer}", "url": f"{media}/h264-sdr.mkv",
-             "behaviorHints": {"filename": "h264-sdr.mkv"}},
-            {"name": f"{name}\n4:3", "description": f"h264-4x3.mkv\nAnswer {answer}", "url": f"{media}/h264-4x3.mkv",
-             "behaviorHints": {"filename": "h264-4x3.mkv"}},
-        ],
-        "cacheMaxAge": 3600,
-    }
+def source_streams(media, base, key, answer):
+    """A /sources/ addon's streams, its [answer]th: h264-sdr.mkv and h264-4x3.mkv, kept an hour by the app's cache. A
+    source whose links open late gives them through /late-link/, each file in a binge group of its own."""
+    name, _, _, opens_late = SOURCES[key]
+
+    def stream(label, file):
+        hints = {"filename": file}
+        url = f"{media}/{file}"
+        if opens_late:
+            url = f"{base}/late-link/{opens_late}/{file}"
+            hints["bingeGroup"] = f"tortuga-{key}-{file}"
+        return {"name": f"{name}\n{label}", "description": f"{file}\nAnswer {answer}", "url": url, "behaviorHints": hints}
+
+    return {"streams": [stream("1080p", "h264-sdr.mkv"), stream("4:3", "h264-4x3.mkv")], "cacheMaxAge": 3600}
 
 
 def exit_title(spec):
@@ -2687,12 +2695,26 @@ def main():
             found = re.fullmatch(r"/sources/([a-z]+)/stream/(?:movie|series)/tortuga-[^/]+\.json", path)
             if found and found.group(1) in SOURCES:
                 key = found.group(1)
-                _, late_by, fails = SOURCES[key]
+                _, late_by, fails, _ = SOURCES[key]
                 time.sleep(late_by)
                 if fails:
                     self.reply(500, "application/json", json.dumps({"err": "this source fails on purpose"}).encode())
                 else:
-                    self.reply(200, "application/json", json.dumps(source_streams(media, key, next(source_answers[key]))).encode())
+                    answer = source_streams(media, base, key, next(source_answers[key]))
+                    self.reply(200, "application/json", json.dumps(answer).encode())
+                return
+            found = re.fullmatch(r"/late-link/(\d+)/([A-Za-z0-9._-]+)", path)
+            if found:
+                seconds, name = int(found.group(1)), found.group(2)
+                time.sleep(seconds)
+                self.log_message("late link: %s after %d s", name, seconds)
+                try:
+                    self.send_response(302)
+                    self.send_header("Location", f"{media}/{name}")
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                except (BrokenPipeError, ConnectionResetError):
+                    self.log_message("%s: the client went away", self.path)
                 return
             if re.fullmatch(rf"{MALFORMED_PATH}/stream/(?:movie|series)/tortuga-[^/]+\.json", path):
                 self.reply(200, "application/json", json.dumps(MALFORMED_STREAMS).encode())

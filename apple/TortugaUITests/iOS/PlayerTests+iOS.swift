@@ -955,24 +955,31 @@ extension PlayerTests {
     }
 
     /// The engine keeps the last episode's last frame until the next one's first: Next episode on tortuga-series's first
-    /// episode (its binge-group stream, the 6 s-late "Tortuga Slow" source added, so the next episode's streams take a
-    /// while to come) turns the picture black while the next episode resolves and opens, instead of leaving the first
-    /// episode's picture under the second's title; the second episode then plays.
+    /// episode, played from the "Tortuga Slow Open" source (its links open 3 s late; its streams in binge groups, so the
+    /// next episode plays on from the same source), turns the picture black while the next episode opens, instead of
+    /// leaving the first episode's picture under the second's title; the second episode then plays. The picture is read
+    /// inside the video wherever it lies on the screen: pillarboxed on an iPhone on its side, letterboxed on an upright
+    /// iPad.
     func testThePictureGoesBlackUntilTheNextEpisodesFirstFrame() throws {
-        let slow = try addonURL.replacingOccurrences(of: "/manifest.json", with: "/sources/slow/manifest.json")
+        let opening = try addonURL.replacingOccurrences(of: "/manifest.json", with: "/sources/opening/manifest.json")
         try launchDev(
             addon: true,
             open: ["board", "detail:series:tortuga-series", "streams:series:tortuga-series:tortuga-series:1:1"],
-            arguments: ["--dev-addon", slow]
+            arguments: ["--dev-addon", opening]
         )
-        ready(require("streams.row.1", timeout: 60, "the first episode's Streams sheet lists the stream in a binge group")).tap()
+        // The test addon's two streams first (rows 0 and 1), then the source's 1080p.
+        ready(require("streams.row.2", timeout: 60, "the first episode's Streams sheet lists the late-opening source's stream")).tap()
         let video = require("player.video", timeout: 20, "a tap on the stream opens the player")
         requirePlayback(2, timeout: 90)
         if !element("player.next").exists { ready(video).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
-        // Inside the picture (the screen is wider than the video), clear of the controls, the spinner and the scrim:
+        // Inside the picture (the 16:9 video fitted into the player), clear of the controls, the spinner and the scrim:
         // left of the middle, between the top bar's scrim and the transport.
         let frame = video.frame
-        let strip = CGRect(x: frame.minX + frame.width * 0.2, y: frame.minY + frame.height * 0.25, width: frame.width * 0.15, height: frame.height * 0.1)
+        let width = min(frame.width, frame.height * 16 / 9)
+        let picture = CGRect(x: frame.midX - width / 2, y: frame.midY - width * 9 / 32, width: width, height: width * 9 / 16)
+        let strip = CGRect(
+            x: picture.minX + picture.width * 0.2, y: picture.minY + picture.height * 0.25, width: picture.width * 0.15, height: picture.height * 0.1
+        )
         guard let playing = ScreenPixels() else { return fail("no screenshot of the first episode playing") }
         let lit = playing.medianLuminance(in: strip)
         if lit < 0.02 { return fail("the first episode's picture is too dark to tell from black there: \(lit)") }
