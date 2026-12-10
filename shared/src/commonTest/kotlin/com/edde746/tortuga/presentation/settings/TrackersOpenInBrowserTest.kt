@@ -10,10 +10,10 @@ import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.navigation.Route
 import com.edde746.tortuga.sync.account.signin.SignInPlatform
 import com.edde746.tortuga.sync.account.signin.TestSignInPlatform
-import com.edde746.tortuga.trackers.DeviceCodeGrant
 import com.edde746.tortuga.trackers.FakeDeviceCode
 import com.edde746.tortuga.trackers.TrackerFixture
-import com.edde746.tortuga.trackers.TrackerService.TRAKT
+import com.edde746.trackers.DeviceCodeGrant
+import com.edde746.trackers.TrackerService.TRAKT
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest

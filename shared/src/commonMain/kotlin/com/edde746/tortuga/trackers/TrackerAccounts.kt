@@ -15,15 +15,29 @@ import com.edde746.tortuga.sync.account.signin.OAuth
 import com.edde746.tortuga.sync.account.signin.RedirectReceiver
 import com.edde746.tortuga.sync.api.SyncPaths
 import com.edde746.tortuga.trackers.catalog.ListedCatalogSource
-import com.edde746.tortuga.trackers.catalog.TrackerCatalogProvider
-import com.edde746.tortuga.trackers.catalog.TrackerCatalogSource
-import com.edde746.tortuga.trackers.catalog.TrackerWatchlist
 import com.edde746.tortuga.trackers.catalog.WatchlistMembership
 import com.edde746.tortuga.trackers.connections.TrackerConnectRequest
 import com.edde746.tortuga.trackers.connections.TrackerTokenRequest
-import com.edde746.tortuga.trackers.ratings.TrackerRatingsProvider
-import com.edde746.tortuga.trackers.ratings.TrackerRatingsSource
 import com.edde746.tortuga.trackers.relay.OAuthRelayApi
+import com.edde746.trackers.DeviceCodeGrant
+import com.edde746.trackers.DeviceCodePoller
+import com.edde746.trackers.DevicePoll
+import com.edde746.trackers.OAuthRelay
+import com.edde746.trackers.RelayResult
+import com.edde746.trackers.RelayStart
+import com.edde746.trackers.Tracker
+import com.edde746.trackers.TrackerContentType
+import com.edde746.trackers.TrackerCredentials
+import com.edde746.trackers.TrackerException
+import com.edde746.trackers.TrackerProvider
+import com.edde746.trackers.TrackerService
+import com.edde746.trackers.TrackerSession
+import com.edde746.trackers.TrackerSignIn
+import com.edde746.trackers.catalog.TrackerCatalogProvider
+import com.edde746.trackers.catalog.TrackerCatalogSource
+import com.edde746.trackers.catalog.TrackerWatchlist
+import com.edde746.trackers.ratings.TrackerRatingsProvider
+import com.edde746.trackers.ratings.TrackerRatingsSource
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
@@ -118,7 +132,7 @@ class TrackerAccounts internal constructor(
      * the other device can.
      *
      * @throws TrackerException the service or the relay failed (a [TrackerException.SignIn] when it refused), or
-     *   the account server couldn't take the connection ([TrackerException.AccountServer], also without an account
+     *   the account server couldn't take the connection ([TrackerException.Credentials], also without an account
      *   session, before anything starts).
      */
     @Throws(TrackerException::class, CancellationException::class)
@@ -129,7 +143,7 @@ class TrackerAccounts internal constructor(
         prompt: (SignInPrompt) -> Unit,
     ): TrackerAccount? {
         val provider = providers[service] ?: throw TrackerException.SignIn(service, "not available in this build")
-        if (!server.signedIn) throw TrackerException.AccountServer(service, AccountException(AccountError.NotSignedIn))
+        if (!server.signedIn) throw TrackerException.Credentials(service, AccountException(AccountError.NotSignedIn))
         val session = when (val signIn = provider.signIn) {
             is TrackerSignIn.DeviceCode -> {
                 val grant = signIn.requestCode()
@@ -218,7 +232,7 @@ class TrackerAccounts internal constructor(
      * Hands a signed-in [session] to the account server as the profile's [service] connection, replacing any previous
      * one (whose queued writes are dropped), keeps its access token, then replays the profile's queued writes.
      *
-     * @throws TrackerException.AccountServer when the server couldn't take it; nothing is connected then. Also when
+     * @throws TrackerException.Credentials when the server couldn't take it; nothing is connected then. Also when
      *   this device's secret store couldn't keep the token: the server has the connection then, and the next listing
      *   brings it here.
      */
@@ -250,7 +264,7 @@ class TrackerAccounts internal constructor(
      * its token at the service (best effort), then this device drops the connection, its queued writes and its token,
      * and the profile's switches for the service go back to on, so a later connection starts with every one on.
      *
-     * @throws TrackerException.AccountServer when the server couldn't be reached; nothing changed then. Also when this
+     * @throws TrackerException.Credentials when the server couldn't be reached; nothing changed then. Also when this
      *   device's secret store couldn't delete the token: the connection is gone then, and the cleanup of unused tokens
      *   tries the token again.
      */
@@ -383,11 +397,11 @@ class TrackerAccounts internal constructor(
         return Binding(account.connectedAt, provider, credentials).also { bindings[key] = it }
     }
 
-    /** Runs [call] with the account session; its failures become [TrackerException.AccountServer]s. */
+    /** Runs [call] with the account session; its failures become [TrackerException.Credentials]. */
     private suspend fun <T> onServer(service: TrackerService, call: suspend (serverUrl: String, accessToken: String) -> T): T = try {
         server.authorized(call)
     } catch (e: AccountException) {
-        throw TrackerException.AccountServer(service, e)
+        throw TrackerException.Credentials(service, e)
     }
 
     private fun nowSeconds(): Long = clock.now().epochSeconds
@@ -423,10 +437,10 @@ class TrackerAccounts internal constructor(
             if (held != null && !held.needsRefresh(nowSeconds())) return@withLock held.accessToken
             try {
                 ask(rejected = null)
-            } catch (e: TrackerException.AccountServer) {
+            } catch (e: TrackerException.Credentials) {
                 // A token that hasn't expired still works; the request's own 401 decides.
                 if (held == null || held.expired(nowSeconds())) throw e
-                Log.d(TAG) { "${service.id} token not renewed (${e.error}), using the one held" }
+                Log.d(TAG) { "${service.id} token not renewed (${e.accountError}), using the one held" }
                 held.accessToken
             }
         }
@@ -493,6 +507,12 @@ class TrackerAccounts internal constructor(
         const val TAG = "trackers"
     }
 }
+
+/**
+ * Why the account server, or this device's secret store, couldn't give or keep a connection's tokens: every
+ * [TrackerException.Credentials] the app throws carries an [AccountException].
+ */
+val TrackerException.Credentials.accountError: AccountError? get() = (cause as? AccountException)?.error
 
 /**
  * A connection, the profile's switches for its service, and the tracker bound to its sign-in, with its watchlist where

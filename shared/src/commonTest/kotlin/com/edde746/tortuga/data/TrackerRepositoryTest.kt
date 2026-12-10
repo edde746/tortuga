@@ -4,8 +4,8 @@ import com.edde746.tortuga.data.tracker.QueuedTrackerContent
 import com.edde746.tortuga.data.tracker.TrackerQueueCounts
 import com.edde746.tortuga.data.tracker.TrackerWriteFailure
 import com.edde746.tortuga.data.tracker.TrackerWriteQueue
-import com.edde746.tortuga.trackers.TrackerService
 import com.edde746.tortuga.trackers.movieMark
+import com.edde746.trackers.TrackerService
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest

@@ -10,8 +10,8 @@ import com.edde746.tortuga.presentation.downloads.DownloadDeleteDialog
 import com.edde746.tortuga.presentation.menu.MediaMenuEntry
 import com.edde746.tortuga.presentation.menu.MediaMenuHost
 import com.edde746.tortuga.presentation.profiles.ParentCheck
-import com.edde746.tortuga.trackers.TrackerService
-import com.edde746.tortuga.trackers.ratings.RatingSource
+import com.edde746.trackers.TrackerService
+import com.edde746.trackers.ratings.RatingSource
 
 /**
  * The Detail screen (stremio-core `MetaDetails`): one title from the installed meta addons, with its library state,

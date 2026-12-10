@@ -36,9 +36,10 @@ import com.edde746.tortuga.presentation.menu.WatchlistMarks
 import com.edde746.tortuga.presentation.settings.serviceName
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
-import com.edde746.tortuga.trackers.TrackerService
-import com.edde746.tortuga.trackers.catalog.TrackerCatalog
-import com.edde746.tortuga.trackers.catalog.TrackerCatalogSource
+import com.edde746.tortuga.trackers.catalog.previews
+import com.edde746.trackers.TrackerService
+import com.edde746.trackers.catalog.TrackerCatalog
+import com.edde746.trackers.catalog.TrackerCatalogSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -533,7 +534,7 @@ class DiscoverStore internal constructor(
                 try {
                     val answer = entry.source.page(entry.catalog, page.cursor)
                     // A list of both types shows the selected type's items.
-                    page.cards = answer.items.filter { it.type == entry.type }.toCards(opensVideoInOtherApps)
+                    page.cards = answer.previews.filter { it.type == entry.type }.toCards(opensVideoInOtherApps)
                     page.next = answer.next
                 } catch (e: CancellationException) {
                     throw e

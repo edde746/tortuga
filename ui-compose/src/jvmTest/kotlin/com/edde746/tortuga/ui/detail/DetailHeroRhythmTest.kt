@@ -35,11 +35,11 @@ import com.edde746.tortuga.presentation.detail.DetailRating
 import com.edde746.tortuga.presentation.detail.DetailSeason
 import com.edde746.tortuga.presentation.detail.DetailUiState
 import com.edde746.tortuga.presentation.detail.RatingLogo
-import com.edde746.tortuga.trackers.ratings.RatingSource
 import com.edde746.tortuga.ui.adaptive.AdaptiveLayout
 import com.edde746.tortuga.ui.components.getDrawnBoundsInRoot
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.TortugaTheme
+import com.edde746.trackers.ratings.RatingSource
 import kotlin.math.abs
 import kotlin.test.AfterTest
 import kotlin.test.Test

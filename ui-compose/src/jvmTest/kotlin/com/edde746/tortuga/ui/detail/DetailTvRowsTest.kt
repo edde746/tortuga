@@ -39,14 +39,14 @@ import com.edde746.tortuga.presentation.detail.RatingLogo
 import com.edde746.tortuga.presentation.detail.tvActions
 import com.edde746.tortuga.presentation.navigation.TopLevelDestination
 import com.edde746.tortuga.strings.T
-import com.edde746.tortuga.trackers.TrackerService
-import com.edde746.tortuga.trackers.ratings.RatingSource
 import com.edde746.tortuga.ui.adaptive.AdaptiveLayout
 import com.edde746.tortuga.ui.components.OverlayHostBox
 import com.edde746.tortuga.ui.navigation.NavigationScaffold
 import com.edde746.tortuga.ui.probe.FocusedProbe
 import com.edde746.tortuga.ui.probe.LocalLayoutProbe
 import com.edde746.tortuga.ui.theme.TortugaTheme
+import com.edde746.trackers.TrackerService
+import com.edde746.trackers.ratings.RatingSource
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

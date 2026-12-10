@@ -32,8 +32,8 @@ import com.edde746.tortuga.presentation.menu.WatchlistMarks
 import com.edde746.tortuga.presentation.settings.serviceName
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
-import com.edde746.tortuga.trackers.catalog.TrackerCatalogSource
-import com.edde746.tortuga.trackers.trakt.TraktLists
+import com.edde746.trackers.catalog.TrackerCatalogSource
+import com.edde746.trackers.trakt.TraktLists
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job

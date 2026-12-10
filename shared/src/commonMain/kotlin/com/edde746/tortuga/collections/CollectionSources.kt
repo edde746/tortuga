@@ -10,10 +10,10 @@ import com.edde746.tortuga.model.Resources
 import com.edde746.tortuga.presentation.board.RowFeed
 import com.edde746.tortuga.presentation.settings.serviceName
 import com.edde746.tortuga.strings.T
-import com.edde746.tortuga.trackers.TrackerService
-import com.edde746.tortuga.trackers.catalog.TrackerCatalog
-import com.edde746.tortuga.trackers.catalog.TrackerCatalogSource
-import com.edde746.tortuga.trackers.trakt.TraktLists
+import com.edde746.trackers.TrackerService
+import com.edde746.trackers.catalog.TrackerCatalog
+import com.edde746.trackers.catalog.TrackerCatalogSource
+import com.edde746.trackers.trakt.TraktLists
 
 /** Whether a folder's source can show its titles now, and what it lacks when it can't ([note]). */
 sealed interface SourceState {

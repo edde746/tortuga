@@ -9,9 +9,12 @@ import com.edde746.tortuga.sync.account.ServerSession
 import com.edde746.tortuga.sync.account.SyncApi
 import com.edde746.tortuga.trackers.ids.AnimeEntryTitles
 import com.edde746.tortuga.trackers.ratings.TrackerRatings
-import com.edde746.tortuga.trackers.trakt.TraktLists
-import com.edde746.tortuga.trackers.trakt.TraktProvider
-import com.edde746.tortuga.trackers.trakt.TraktRelated
+import com.edde746.trackers.OAuthRelay
+import com.edde746.trackers.TrackerProvider
+import com.edde746.trackers.TrackerService
+import com.edde746.trackers.trakt.TraktLists
+import com.edde746.trackers.trakt.TraktProvider
+import com.edde746.trackers.trakt.TraktRelated
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch

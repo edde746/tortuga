@@ -7,20 +7,18 @@ import com.edde746.tortuga.model.ResourcePath
 import com.edde746.tortuga.model.transportUrl
 import com.edde746.tortuga.presentation.board.RowFeed
 import com.edde746.tortuga.strings.T
-import com.edde746.tortuga.trackers.TrackerService
-import com.edde746.tortuga.trackers.catalog.TrackerCatalog
-import com.edde746.tortuga.trackers.catalog.TrackerCatalogPage
-import com.edde746.tortuga.trackers.catalog.TrackerCatalogSource
-import com.edde746.tortuga.trackers.client.TrackerHttp
-import com.edde746.tortuga.trackers.mdblist.mdblistPublicListId
-import com.edde746.tortuga.trackers.trakt.TraktLists
+import com.edde746.trackers.TrackerService
+import com.edde746.trackers.catalog.TrackerCatalog
+import com.edde746.trackers.catalog.TrackerCatalogPage
+import com.edde746.trackers.catalog.TrackerCatalogSource
+import com.edde746.trackers.trakt.TraktLists
+import com.edde746.trackers.trakt.TraktProvider
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respondError
 import io.ktor.http.HttpStatusCode
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 import kotlin.time.TestTimeSource
 
 /** Which addon, catalog or tracker a collection's source reads, and what it lacks when it can't. */
@@ -47,11 +45,8 @@ class CollectionSourcesTest {
         override suspend fun page(catalog: TrackerCatalog, cursor: String?) = TrackerCatalogPage(emptyList(), null)
     }
 
-    private val traktLists = TraktLists(
-        TrackerHttp(HttpClient(MockEngine { respondError(HttpStatusCode.NotFound) }), TrackerService.TRAKT, maxBodyBytes = 1024),
-        emptyMap(),
-        TestTimeSource(),
-    )
+    private val traktLists = TraktProvider(HttpClient(MockEngine { respondError(HttpStatusCode.NotFound) }), "client-id", maxBodyBytes = 1024)
+        .lists(TestTimeSource())
 
     private fun resolve(
         source: CollectionSource,
@@ -126,18 +121,5 @@ class CollectionSourcesTest {
             resolve(list, trackers = emptyList()),
         )
         assertEquals(SourceState.Unavailable(T.collections.traktUnavailable), resolve(list, trakt = null))
-    }
-
-    @Test
-    fun publicListUrlsReadAsNuvioReadsThem() {
-        assertEquals("123", TraktLists.listPath(" 123 "))
-        assertEquals("best-picture", TraktLists.listPath("https://trakt.tv/users/someone/lists/best-picture?sort=rank"))
-        assertEquals("4325279", TraktLists.listPath("https://trakt.tv/lists/4325279"))
-        assertEquals("777", TraktLists.listPath("https://app.trakt.tv/lists?id=777"))
-        assertEquals("my-list", TraktLists.listPath("my-list"))
-        assertNull(TraktLists.listPath("https://example.com/a b"))
-        assertEquals("user/slug", mdblistPublicListId("https://mdblist.com/lists/user/slug/"))
-        assertEquals("4242", mdblistPublicListId("4242"))
-        assertNull(mdblistPublicListId("https://mdblist.com/lists/user/../x"))
     }
 }

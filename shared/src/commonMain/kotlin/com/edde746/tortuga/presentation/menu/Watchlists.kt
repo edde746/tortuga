@@ -3,11 +3,11 @@ package com.edde746.tortuga.presentation.menu
 import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.trackers.BoundTracker
-import com.edde746.tortuga.trackers.TrackerContentType
-import com.edde746.tortuga.trackers.TrackerService
 import com.edde746.tortuga.trackers.WatchlistLine
 import com.edde746.tortuga.trackers.WatchlistState
 import com.edde746.tortuga.trackers.catalog.WatchlistMembership
+import com.edde746.trackers.TrackerContentType
+import com.edde746.trackers.TrackerService
 
 // The Watchlist action: a title put on, or taken off, the lists the profile's trackers keep (Trakt's and MDBList's
 // watchlist, Simkl's plan to watch, MyAnimeList's plan to watch and AniList's planning, the anime lists for anime

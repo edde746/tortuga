@@ -15,8 +15,9 @@ import io.ktor.client.plugins.websocket.WebSockets
  * - `User-Agent: Tortuga/<version>`.
  * - Connect and socket (idle read) timeouts; no overall request timeout, so callers set their own per call, the body
  *   read included, and cap what they read: addon answers ([com.edde746.tortuga.addons.AddonTransport.REQUEST_TIMEOUT],
- *   [com.edde746.tortuga.addons.AddonTransport.MAX_BODY_BYTES]), tracker answers (`TrackerHttp`), files (their own
- *   request timeouts, streamed to disk). A body read inside `HttpStatement.execute` goes through [readBody].
+ *   [com.edde746.tortuga.addons.AddonTransport.MAX_BODY_BYTES]), tracker answers (the trackers library's clients, capped
+ *   at [com.edde746.tortuga.trackers.MAX_APP_ANSWER_BYTES]), files (their own request timeouts, streamed to disk). A
+ *   body read inside `HttpStatement.execute` goes through [readBody].
  * - Redirects are followed (Cinemeta's catalogs redirect).
  * - No HTTP cache: addon JSON is cached by [AddonResponseCache] from the response's own cache hints.
  * - WebSockets, which Open Watch Party's SDK needs for its relays (`watch/`).

@@ -2,9 +2,8 @@ package com.edde746.tortuga.collections
 
 import com.edde746.tortuga.model.PosterShape
 import com.edde746.tortuga.strings.T
-import com.edde746.tortuga.trackers.TrackerService
-import com.edde746.tortuga.trackers.catalog.CatalogItems
-import com.edde746.tortuga.trackers.catalog.TrackerCatalog
+import com.edde746.trackers.TrackerService
+import com.edde746.trackers.catalog.TrackerCatalog
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -183,7 +182,7 @@ object NuvioCollections {
                         service = TrackerService.TRAKT.id,
                         listId = id.toString(),
                         kind = TrackerCatalog.Kind.PUBLIC_LIST,
-                        type = if (tv) CatalogItems.SERIES else CatalogItems.MOVIE,
+                        type = if (tv) TrackerCatalog.SERIES else TrackerCatalog.MOVIE,
                         name = json.string("title")?.takeIf { it.isNotBlank() },
                     )
                 }
@@ -281,7 +280,7 @@ object NuvioCollections {
         is CollectionSource.AddonCatalog -> listOf(addonJson(source, provider = true))
         is CollectionSource.TrackerList ->
             if (source.service == TrackerService.TRAKT.id && source.kind == TrackerCatalog.Kind.PUBLIC_LIST && source.listId.toLongOrNull() != null) {
-                val types = source.type?.let(::listOf) ?: listOf(CatalogItems.MOVIE, CatalogItems.SERIES)
+                val types = source.type?.let(::listOf) ?: listOf(TrackerCatalog.MOVIE, TrackerCatalog.SERIES)
                 types.map { type -> traktJson(source, type) }
             } else {
                 listOf(
@@ -312,7 +311,7 @@ object NuvioCollections {
         put("provider", TRAKT)
         put("title", source.name.orEmpty())
         put("traktListId", source.listId.toLong())
-        put("mediaType", if (type == CatalogItems.SERIES) "TV" else "MOVIE")
+        put("mediaType", if (type == TrackerCatalog.SERIES) "TV" else "MOVIE")
         put("sortBy", "rank")
         put("sortHow", "asc")
     }

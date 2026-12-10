@@ -1,9 +1,9 @@
 package com.edde746.tortuga.trackers.relay
 
-import com.edde746.tortuga.trackers.RelayResult
-import com.edde746.tortuga.trackers.RelayStart
-import com.edde746.tortuga.trackers.TrackerException
-import com.edde746.tortuga.trackers.TrackerService
+import com.edde746.trackers.RelayResult
+import com.edde746.trackers.RelayStart
+import com.edde746.trackers.TrackerException
+import com.edde746.trackers.TrackerService
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope

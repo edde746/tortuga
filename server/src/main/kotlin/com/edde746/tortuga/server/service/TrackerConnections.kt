@@ -11,18 +11,20 @@ import com.edde746.tortuga.server.http.MAX_TOKEN_ANSWER_BYTES
 import com.edde746.tortuga.server.http.badRequest
 import com.edde746.tortuga.sync.api.ApiErrorCode
 import com.edde746.tortuga.sync.api.SyncProtocol
-import com.edde746.tortuga.trackers.TokenRefresher
-import com.edde746.tortuga.trackers.TrackerException
-import com.edde746.tortuga.trackers.TrackerProvider
-import com.edde746.tortuga.trackers.TrackerService
-import com.edde746.tortuga.trackers.TrackerSession
+import com.edde746.tortuga.trackers.TORTUGA_TRACKER_APP
+import com.edde746.tortuga.trackers.routeTrackerLogs
 import com.edde746.tortuga.trackers.connections.TrackerAccessToken
 import com.edde746.tortuga.trackers.connections.TrackerConnectRequest
 import com.edde746.tortuga.trackers.connections.TrackerConnection
 import com.edde746.tortuga.trackers.connections.TrackerConnectionList
 import com.edde746.tortuga.trackers.connections.TrackerConnectionsApi
 import com.edde746.tortuga.trackers.connections.TrackerTokenRequest
-import com.edde746.tortuga.trackers.trackerProvider
+import com.edde746.trackers.TokenRefresher
+import com.edde746.trackers.TrackerException
+import com.edde746.trackers.TrackerProvider
+import com.edde746.trackers.TrackerService
+import com.edde746.trackers.TrackerSession
+import com.edde746.trackers.trackerProvider
 import io.ktor.client.HttpClient
 import io.ktor.http.HttpStatusCode
 import java.sql.ResultSet
@@ -71,6 +73,11 @@ class TrackerConnections(
     private val http: HttpClient,
     private val clock: Clock,
 ) {
+    init {
+        // The providers' refresh and revoke lines, as the apps print them.
+        routeTrackerLogs()
+    }
+
     /** A stored connection, opened. [sealed] is its `sealed_session` as read: it names this state of the row. */
     class Stored(
         val profileId: String,
@@ -163,7 +170,7 @@ class TrackerConnections(
         var current = found
         while (true) {
             val stored = current?.takeIf { it.connectedAtMillis == request.connectedAtMillis } ?: throw disconnected()
-            val provider = trackerProvider(http, service, stored.clientId, MAX_TOKEN_ANSWER_BYTES)
+            val provider = trackerProvider(http, service, stored.clientId, TORTUGA_TRACKER_APP, MAX_TOKEN_ANSWER_BYTES)
             if (!refreshDue(stored, provider, request.rejected)) return answer(stored.session)
             val refresher = provider.refresher
             if (refresher == null) {
@@ -240,7 +247,8 @@ class TrackerConnections(
     suspend fun revoke(accountId: UUID, connections: List<Stored>) = coroutineScope {
         for (connection in connections) {
             launch {
-                trackerProvider(http, connection.service, connection.clientId, MAX_TOKEN_ANSWER_BYTES).revoke(connection.session)
+                trackerProvider(http, connection.service, connection.clientId, TORTUGA_TRACKER_APP, MAX_TOKEN_ANSWER_BYTES)
+                    .revoke(connection.session)
                 log.atInfo().addKeyValue("accountId", accountId).addKeyValue("service", connection.service.id)
                     .log("Tracker disconnected")
             }
@@ -314,7 +322,9 @@ class TrackerConnections(
         if (request.accessToken.length > TrackerConnectionsApi.MAX_TOKEN_LENGTH) throw badRequest("accessToken too long")
         if ((request.refreshToken?.length ?: 0) > TrackerConnectionsApi.MAX_TOKEN_LENGTH) throw badRequest("refreshToken too long")
         if ((request.username?.length ?: 0) > TrackerConnectionsApi.MAX_USERNAME_LENGTH) throw badRequest("username too long")
-        if (trackerProvider(http, service, request.clientId, MAX_TOKEN_ANSWER_BYTES).refresher != null && request.refreshToken.isNullOrBlank()) {
+        if (trackerProvider(http, service, request.clientId, TORTUGA_TRACKER_APP, MAX_TOKEN_ANSWER_BYTES).refresher != null &&
+            request.refreshToken.isNullOrBlank()
+        ) {
             throw badRequest("${service.id} needs a refresh token")
         }
         return service

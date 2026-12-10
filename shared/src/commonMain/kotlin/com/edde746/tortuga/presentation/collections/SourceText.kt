@@ -10,8 +10,8 @@ import com.edde746.tortuga.presentation.board.typeLabelInText
 import com.edde746.tortuga.presentation.settings.serviceName
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
-import com.edde746.tortuga.trackers.TrackerService
-import com.edde746.tortuga.trackers.catalog.TrackerCatalog
+import com.edde746.trackers.TrackerService
+import com.edde746.trackers.catalog.TrackerCatalog
 
 // How a folder's sources are named, on the folder's page and in the editor.
 

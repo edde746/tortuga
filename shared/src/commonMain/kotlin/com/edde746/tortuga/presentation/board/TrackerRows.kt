@@ -3,9 +3,9 @@ package com.edde746.tortuga.presentation.board
 import com.edde746.tortuga.model.DeepLink
 import com.edde746.tortuga.presentation.settings.serviceName
 import com.edde746.tortuga.strings.T
-import com.edde746.tortuga.trackers.TrackerException
-import com.edde746.tortuga.trackers.TrackerService
-import com.edde746.tortuga.trackers.catalog.TrackerCatalog
+import com.edde746.trackers.TrackerException
+import com.edde746.trackers.TrackerService
+import com.edde746.trackers.catalog.TrackerCatalog
 
 // Text and links for the connected trackers' lists, as the Board and Discover show them.
 

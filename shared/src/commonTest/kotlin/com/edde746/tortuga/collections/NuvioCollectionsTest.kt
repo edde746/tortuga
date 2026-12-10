@@ -3,7 +3,7 @@ package com.edde746.tortuga.collections
 import com.edde746.tortuga.fixtures.FixtureCorpus
 import com.edde746.tortuga.model.PosterShape
 import com.edde746.tortuga.strings.T
-import com.edde746.tortuga.trackers.catalog.TrackerCatalog
+import com.edde746.trackers.catalog.TrackerCatalog
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith

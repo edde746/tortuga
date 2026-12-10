@@ -1,6 +1,6 @@
 package com.edde746.tortuga.data.settings
 
-import com.edde746.tortuga.trackers.TrackerContentType
+import com.edde746.trackers.TrackerContentType
 
 /**
  * A switch of a profile's tracker connection: one synced setting per service and switch ([ProfileSetting.Tracker],

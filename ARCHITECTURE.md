@@ -62,7 +62,7 @@ The packages under `shared/src/commonMain/kotlin/com/edde746/tortuga/`:
 | `crypto` | the cryptography provider every hash goes through |
 | `strings` | the runtime for the generated string accessors (`T`) |
 | `sync` | the account, sign-in, device linking, the sync engine, and the protocol (`sync/api`) |
-| `trackers` | Trakt, Simkl, MDBList, MyAnimeList and AniList |
+| `trackers` | Trakt, Simkl, MDBList, MyAnimeList and AniList over kmp-kit's clients: the connections, the coordinator and write queue, ratings, and the anime id mappings |
 | `collections` | collections on Home: folders of addon catalogs and tracker lists, stored as one synced profile setting each, read from and written as Nuvio's collection files |
 | `watch` | watch together |
 | `kids` | kids profiles: titles' suggested ages from agerating's small database (downloaded from its GitHub releases, checked weekly, looked up on the device), the age cap and a parent's allowed and blocked titles, and the gate every list, page and play goes through |

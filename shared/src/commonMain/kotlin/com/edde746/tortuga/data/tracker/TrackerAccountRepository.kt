@@ -3,8 +3,8 @@ package com.edde746.tortuga.data.tracker
 import com.edde746.tortuga.data.Db
 import com.edde746.tortuga.data.db.SelectConnections
 import com.edde746.tortuga.data.db.Tracker_account
-import com.edde746.tortuga.trackers.TrackerService
 import com.edde746.tortuga.trackers.connections.TrackerConnection
+import com.edde746.trackers.TrackerService
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.builtins.ListSerializer

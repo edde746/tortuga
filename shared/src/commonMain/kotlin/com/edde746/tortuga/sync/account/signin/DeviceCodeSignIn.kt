@@ -7,7 +7,6 @@ import com.edde746.tortuga.sync.account.ProviderCredential
 import com.edde746.tortuga.sync.account.signin.OAuth.long
 import com.edde746.tortuga.sync.account.signin.OAuth.string
 import com.edde746.tortuga.sync.api.IdentityProvider
-import com.edde746.tortuga.trackers.client.TokenAnswers
 import io.ktor.client.HttpClient
 import io.ktor.http.parameters
 import kotlin.coroutines.cancellation.CancellationException
@@ -121,7 +120,7 @@ class DeviceCodeSignIn internal constructor(private val http: HttpClient, privat
                     http,
                     tokenEndpoint,
                     parameters {
-                        append("grant_type", TokenAnswers.DEVICE_CODE_GRANT)
+                        append("grant_type", DEVICE_CODE_GRANT)
                         append("device_code", deviceCode)
                         append("client_id", clientId)
                         clientSecret?.let { append("client_secret", it) }
@@ -153,6 +152,9 @@ class DeviceCodeSignIn internal constructor(private val http: HttpClient, privat
         const val DEFAULT_EXPIRY_SECONDS = 1800L
         const val ID_TOKEN = "id_token"
         const val ACCESS_TOKEN = "access_token"
+
+        /** The RFC 8628 §3.4 `grant_type` of a device access token request. */
+        const val DEVICE_CODE_GRANT = "urn:ietf:params:oauth:grant-type:device_code"
 
         /** RFC 8628 §3.5: `slow_down` adds five seconds to the interval. */
         const val SLOW_DOWN_MILLIS = 5_000L

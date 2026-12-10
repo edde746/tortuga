@@ -7,8 +7,8 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.edde746.tortuga.presentation.detail.RatingLogo
-import com.edde746.tortuga.trackers.TrackerService
 import com.edde746.tortuga.ui.icons.pathNodes
+import com.edde746.trackers.TrackerService
 
 /**
  * The marks of Detail's ratings row and of Settings → Trackers' services, drawn from Plezy's SVGs

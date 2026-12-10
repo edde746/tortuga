@@ -25,11 +25,11 @@ import com.edde746.tortuga.presentation.settings.SettingToggleRow
 import com.edde746.tortuga.presentation.settings.TrackerAccountUiState
 import com.edde746.tortuga.presentation.settings.TrackerServiceRow
 import com.edde746.tortuga.presentation.settings.TrackersSettingsUiState
-import com.edde746.tortuga.trackers.TrackerService
 import com.edde746.tortuga.ui.adaptive.AdaptiveLayout
 import com.edde746.tortuga.ui.probe.FocusedProbe
 import com.edde746.tortuga.ui.probe.LocalLayoutProbe
 import com.edde746.tortuga.ui.theme.TortugaTheme
+import com.edde746.trackers.TrackerService
 import kotlin.test.Test
 import kotlin.test.assertTrue
 

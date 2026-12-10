@@ -3,11 +3,11 @@ package com.edde746.tortuga.data.tracker
 import com.edde746.tortuga.data.Db
 import com.edde746.tortuga.data.db.Tracker_write_queue
 import com.edde746.tortuga.log.Log
-import com.edde746.tortuga.trackers.RatingTarget
-import com.edde746.tortuga.trackers.TrackerContentType
-import com.edde746.tortuga.trackers.TrackerContext
-import com.edde746.tortuga.trackers.TrackerService
-import com.edde746.tortuga.trackers.catalog.WatchlistTarget
+import com.edde746.trackers.RatingTarget
+import com.edde746.trackers.TrackerContentType
+import com.edde746.trackers.TrackerContext
+import com.edde746.trackers.TrackerService
+import com.edde746.trackers.catalog.WatchlistTarget
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable

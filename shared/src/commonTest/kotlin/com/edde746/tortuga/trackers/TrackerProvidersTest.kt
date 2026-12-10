@@ -1,7 +1,9 @@
 package com.edde746.tortuga.trackers
 
-import com.edde746.tortuga.trackers.catalog.TrackerCatalogProvider
-import com.edde746.tortuga.trackers.client.FakeCredentials
+import com.edde746.trackers.TrackerCredentials
+import com.edde746.trackers.TrackerException
+import com.edde746.trackers.TrackerService
+import com.edde746.trackers.catalog.TrackerCatalogProvider
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -59,6 +61,17 @@ class TrackerProvidersTest {
             }
         }
         val trakt = trackerProviders(http, TrackerConfig(traktClientId = "trakt-id")).single() as TrackerCatalogProvider
-        assertFailsWith<TrackerException.Network> { trakt.catalog(FakeCredentials(TrackerService.TRAKT)).catalogs() }
+        assertFailsWith<TrackerException.Network> { trakt.catalog(SignedIn).catalogs() }
+    }
+
+    /** A Trakt account whose token is never refused. */
+    private object SignedIn : TrackerCredentials {
+        override val service: TrackerService get() = TrackerService.TRAKT
+
+        override suspend fun accessToken(): String = "access"
+
+        override suspend fun refreshAfterUnauthorized(rejected: String): String = error("no refresh expected")
+
+        override suspend fun invalidate(rejected: String) = error("no invalidation expected")
     }
 }

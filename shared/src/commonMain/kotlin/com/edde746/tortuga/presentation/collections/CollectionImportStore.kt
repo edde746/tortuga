@@ -11,8 +11,8 @@ import com.edde746.tortuga.net.WebUrl
 import com.edde746.tortuga.net.readBody
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
-import com.edde746.tortuga.trackers.catalog.TrackerCatalogSource
-import com.edde746.tortuga.trackers.trakt.TraktLists
+import com.edde746.trackers.catalog.TrackerCatalogSource
+import com.edde746.trackers.trakt.TraktLists
 import io.ktor.client.HttpClient
 import io.ktor.client.request.prepareGet
 import io.ktor.http.isSuccess

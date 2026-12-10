@@ -20,9 +20,7 @@ import com.edde746.tortuga.playback.session.StreamAutoPicker
 import com.edde746.tortuga.presentation.navigation.DetailVideoAction
 import com.edde746.tortuga.presentation.profiles.ParentCheck
 import com.edde746.tortuga.trackers.MAX_APP_ANSWER_BYTES
-import com.edde746.tortuga.trackers.TrackerService
-import com.edde746.tortuga.trackers.client.TrackerHttp
-import com.edde746.tortuga.trackers.trakt.TraktRelated
+import com.edde746.trackers.trakt.TraktProvider
 import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.request.HttpRequestData
@@ -107,11 +105,7 @@ class DetailStoreRelatedTest {
         val host = Host()
         val http = FakeHttp(scope) { request -> answer(request) }
         val aggregator = AddonAggregator(AddonTransport(http.client, parseDispatcher = StandardTestDispatcher(scope.testScheduler)))
-        val trakt = TraktRelated(
-            TrackerHttp(http.client, TrackerService.TRAKT, maxBodyBytes = MAX_APP_ANSWER_BYTES),
-            mapOf("trakt-api-version" to "2", "trakt-api-key" to "client"),
-            scope.testScheduler.timeSource,
-        )
+        val trakt = TraktProvider(http.client, "client", MAX_APP_ANSWER_BYTES).related(scope.testScheduler.timeSource)
 
         private suspend fun MockRequestHandleScope.answer(request: HttpRequestData): HttpResponseData {
             val path = request.url.encodedPath.decodeURLPart()

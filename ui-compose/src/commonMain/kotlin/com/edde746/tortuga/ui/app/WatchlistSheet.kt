@@ -21,7 +21,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.edde746.tortuga.presentation.menu.WatchlistRow
 import com.edde746.tortuga.presentation.menu.WatchlistSheet
-import com.edde746.tortuga.trackers.TrackerService
 import com.edde746.tortuga.ui.components.GroupRow
 import com.edde746.tortuga.ui.components.RowGroup
 import com.edde746.tortuga.ui.components.TortugaSheet
@@ -31,6 +30,7 @@ import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.errorColor
+import com.edde746.trackers.TrackerService
 
 /**
  * The trackers' watchlists for one title ([WatchlistSheet]), a [TortugaSheet] (on TV the side panel) as the rating

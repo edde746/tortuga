@@ -13,10 +13,10 @@ import com.edde746.tortuga.presentation.board.FakeCatalogSource
 import com.edde746.tortuga.presentation.board.catalogAddon
 import com.edde746.tortuga.presentation.rows
 import com.edde746.tortuga.strings.T
-import com.edde746.tortuga.trackers.TrackerException
-import com.edde746.tortuga.trackers.TrackerService
-import com.edde746.tortuga.trackers.catalog.TrackerCatalog
-import com.edde746.tortuga.trackers.catalog.TrackerCatalogSource
+import com.edde746.trackers.TrackerException
+import com.edde746.trackers.TrackerService
+import com.edde746.trackers.catalog.TrackerCatalog
+import com.edde746.trackers.catalog.TrackerCatalogSource
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

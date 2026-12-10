@@ -6,7 +6,7 @@ import com.edde746.tortuga.model.Descriptor
 import com.edde746.tortuga.presentation.calendar.newEpisodeCounts
 import com.edde746.tortuga.presentation.library.continueWatching
 import com.edde746.tortuga.presentation.menu.mediaActions
-import com.edde746.tortuga.trackers.catalog.TrackerCatalogSource
+import com.edde746.trackers.catalog.TrackerCatalogSource
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll

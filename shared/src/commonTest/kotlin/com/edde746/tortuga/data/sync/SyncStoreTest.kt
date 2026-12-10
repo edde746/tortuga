@@ -26,7 +26,7 @@ import com.edde746.tortuga.playback.players.PlayerAppPrompt
 import com.edde746.tortuga.playback.streams.HdrBadge
 import com.edde746.tortuga.playback.streams.ResolutionBadge
 import com.edde746.tortuga.playback.streams.VideoCodecBadge
-import com.edde746.tortuga.trackers.TrackerService
+import com.edde746.trackers.TrackerService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch

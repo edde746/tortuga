@@ -4,8 +4,8 @@ import com.edde746.tortuga.presentation.settings.serviceName
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.trackers.UserScore
 import com.edde746.tortuga.trackers.UserScoreState
-import com.edde746.tortuga.trackers.ratings.RatingSource
-import com.edde746.tortuga.trackers.ratings.TitleRating
+import com.edde746.trackers.ratings.RatingSource
+import com.edde746.trackers.ratings.TitleRating
 import kotlin.math.roundToLong
 
 /**

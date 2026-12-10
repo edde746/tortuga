@@ -2,9 +2,15 @@ package com.edde746.tortuga.trackers
 
 import com.edde746.tortuga.data.settings.TrackerSwitches
 import com.edde746.tortuga.sync.account.AccountError
-import com.edde746.tortuga.trackers.TrackerService.ANILIST
-import com.edde746.tortuga.trackers.TrackerService.SIMKL
-import com.edde746.tortuga.trackers.TrackerService.TRAKT
+import com.edde746.trackers.DeviceCodeGrant
+import com.edde746.trackers.DevicePoll
+import com.edde746.trackers.TrackerContentType
+import com.edde746.trackers.TrackerException
+import com.edde746.trackers.TrackerService
+import com.edde746.trackers.TrackerService.ANILIST
+import com.edde746.trackers.TrackerService.SIMKL
+import com.edde746.trackers.TrackerService.TRAKT
+import com.edde746.trackers.TrackerSession
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
@@ -166,8 +172,8 @@ class TrackerAccountsTest {
         f.server.signedIn = false
         f.providers.getValue(TRAKT).deviceCode = FakeDeviceCode(this, emptyList(), DeviceCodeGrant("dc", "ABCD", "https://trakt.tv/activate", expiresInSeconds = 600, intervalSeconds = 5))
         assertFalse(f.hub.accounts.canConnect)
-        val error = assertFailsWith<TrackerException.AccountServer> { f.hub.accounts.signIn(f.profileId, TRAKT) {} }
-        assertEquals(AccountError.NotSignedIn, error.error)
+        val error = assertFailsWith<TrackerException.Credentials> { f.hub.accounts.signIn(f.profileId, TRAKT) {} }
+        assertEquals(AccountError.NotSignedIn, error.accountError)
         assertEquals(emptyList(), f.server.calls, "no code was asked for")
     }
 
@@ -181,7 +187,7 @@ class TrackerAccountsTest {
         val off = TrackerSwitches.DEFAULT.copy(sending = false, anime = false)
 
         f.server.down = true
-        assertFailsWith<TrackerException.AccountServer> { f.hub.accounts.disconnect(f.profileId, TRAKT) }
+        assertFailsWith<TrackerException.Credentials> { f.hub.accounts.disconnect(f.profileId, TRAKT) }
         assertEquals(listOf(TRAKT), f.hub.accounts.accounts(f.profileId).map { it.service }, "nothing changed while unreachable")
         assertEquals(off, f.hub.accounts.observeSwitches(f.profileId).first().getValue(TRAKT))
 

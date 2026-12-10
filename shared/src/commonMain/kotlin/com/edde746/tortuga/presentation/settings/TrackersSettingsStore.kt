@@ -14,13 +14,14 @@ import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
 import com.edde746.tortuga.sync.account.AccountError
 import com.edde746.tortuga.sync.account.signin.SignInPlatform
-import com.edde746.tortuga.trackers.DeviceCodeGrant
-import com.edde746.tortuga.trackers.RelayStart
 import com.edde746.tortuga.trackers.SignInPrompt
 import com.edde746.tortuga.trackers.TrackerAccounts
-import com.edde746.tortuga.trackers.TrackerContentType
-import com.edde746.tortuga.trackers.TrackerException
-import com.edde746.tortuga.trackers.TrackerService
+import com.edde746.tortuga.trackers.accountError
+import com.edde746.trackers.DeviceCodeGrant
+import com.edde746.trackers.RelayStart
+import com.edde746.trackers.TrackerContentType
+import com.edde746.trackers.TrackerException
+import com.edde746.trackers.TrackerService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -214,7 +215,7 @@ class TrackersSettingsStore internal constructor(
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, e) { "${service.id} disconnect failed" }
-                (e as? TrackerException.AccountServer)?.let { accountServerText(service, it) } ?: T.settings.trackers.actionFailed
+                (e as? TrackerException.Credentials)?.let { accountServerText(service, it) } ?: T.settings.trackers.actionFailed
             }
             publish()
         }
@@ -428,7 +429,7 @@ class TrackersSettingsStore internal constructor(
             val text = T.settings.trackers
             val name = serviceName(service)
             return when (error) {
-                is TrackerException.AccountServer -> accountServerText(service, error) ?: text.failed(name)
+                is TrackerException.Credentials -> accountServerText(service, error) ?: text.failed(name)
                 is TrackerException.Network -> text.unreachable(name)
                 is TrackerException.RateLimited -> text.busy(name)
                 is TrackerException.SignIn -> text.refused(name)
@@ -448,7 +449,7 @@ class TrackersSettingsStore internal constructor(
         }
 
         /** Why the account server didn't take a connect or disconnect, or `null` when the answer says nothing useful. */
-        fun accountServerText(service: TrackerService, error: TrackerException.AccountServer): String? = when (error.error) {
+        fun accountServerText(service: TrackerService, error: TrackerException.Credentials): String? = when (error.accountError) {
             AccountError.NotSignedIn, AccountError.SessionEnded -> T.settings.trackers.needsAccount(serviceName(service))
             AccountError.Network, is AccountError.Server, is AccountError.RateLimited -> T.settings.trackers.serverUnreachable
             else -> null

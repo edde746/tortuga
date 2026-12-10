@@ -78,12 +78,15 @@ kotlin {
             // Explicit, or Kotlin/Native warns on every link that it cannot infer one.
             binaryOption("bundleId", "com.edde746.tortuga.TortugaKit")
             export(project(":shared"))
+            // As :shared's TortugaKit: the tracker types the Swift code names keep their Swift names.
+            export(libs.edde746.trackers)
         }
     }
 
     sourceSets {
         commonMain.dependencies {
             api(project(":shared"))
+            api(libs.edde746.trackers)
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.ktor.client.core)
             implementation(libs.cryptography.core)

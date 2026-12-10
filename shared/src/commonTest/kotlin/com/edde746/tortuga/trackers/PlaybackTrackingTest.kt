@@ -7,8 +7,8 @@ import com.edde746.tortuga.playback.session.PlayRequest
 import com.edde746.tortuga.playback.session.SessionHarness
 import com.edde746.tortuga.playback.session.choice
 import com.edde746.tortuga.playback.session.urlStream
-import com.edde746.tortuga.trackers.TrackerService.SIMKL
-import com.edde746.tortuga.trackers.TrackerService.TRAKT
+import com.edde746.trackers.TrackerService.SIMKL
+import com.edde746.trackers.TrackerService.TRAKT
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test

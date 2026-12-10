@@ -14,10 +14,10 @@ import com.edde746.tortuga.presentation.board.trackerItem
 import com.edde746.tortuga.presentation.menu.MediaActions
 import com.edde746.tortuga.presentation.navigation.DetailVideoAction
 import com.edde746.tortuga.strings.T
-import com.edde746.tortuga.trackers.TrackerService
-import com.edde746.tortuga.trackers.catalog.TrackerCatalog
-import com.edde746.tortuga.trackers.catalog.TrackerCatalogPage
-import com.edde746.tortuga.trackers.catalog.TrackerCatalogSource
+import com.edde746.trackers.TrackerService
+import com.edde746.trackers.catalog.TrackerCatalog
+import com.edde746.trackers.catalog.TrackerCatalogPage
+import com.edde746.trackers.catalog.TrackerCatalogSource
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent

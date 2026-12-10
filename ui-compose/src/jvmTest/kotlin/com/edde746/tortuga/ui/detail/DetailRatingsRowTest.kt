@@ -44,10 +44,10 @@ import com.edde746.tortuga.presentation.detail.DetailPrimaryAction
 import com.edde746.tortuga.presentation.detail.DetailRating
 import com.edde746.tortuga.presentation.detail.DetailUiState
 import com.edde746.tortuga.presentation.detail.RatingLogo
-import com.edde746.tortuga.trackers.ratings.RatingSource
 import com.edde746.tortuga.ui.adaptive.AdaptiveLayout
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.TortugaTheme
+import com.edde746.trackers.ratings.RatingSource
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.test.Test

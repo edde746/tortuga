@@ -4,17 +4,25 @@ import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.model.MetaItemPreview
 import com.edde746.tortuga.model.SeriesInfo
 import com.edde746.tortuga.model.Video
-import com.edde746.tortuga.trackers.TrackerService.MYANIMELIST
-import com.edde746.tortuga.trackers.client.Answer
-import com.edde746.tortuga.trackers.client.ScriptedService
-import com.edde746.tortuga.trackers.client.json
 import com.edde746.tortuga.trackers.ids.AnimeListsIndex
 import com.edde746.tortuga.trackers.ids.AnimeMappingSource
 import com.edde746.tortuga.trackers.ids.FixtureMappings
 import com.edde746.tortuga.trackers.ids.FribbIndex
 import com.edde746.tortuga.trackers.ids.FribbRow
 import com.edde746.tortuga.trackers.ids.StremioTrackerIdResolver
-import com.edde746.tortuga.trackers.mal.MalProvider
+import com.edde746.trackers.TrackerService.MYANIMELIST
+import com.edde746.trackers.mal.MalProvider
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.MockEngineConfig
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.Headers
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.OutgoingContent
+import io.ktor.http.parseQueryString
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.IOException
@@ -46,7 +54,7 @@ class AnimeListUnmarkTest {
         val f = TrackerFixture(
             this,
             services = emptyList(),
-            realProviders = listOf(MalProvider(list.service.http(MYANIMELIST), "client-id") { 0 }),
+            realProviders = listOf(MalProvider(list.client, "client-id", MAX_APP_ANSWER_BYTES)),
             idResolver = StremioTrackerIdResolver(mappings),
         ).also { fixtures += it }
         f.connect(MYANIMELIST)
@@ -144,10 +152,10 @@ class AnimeListUnmarkTest {
         assertEquals(listOf("mal mal|series|$HUNTER_X_HUNTER watched=false attempts=0"), f.queued())
 
         // Within the 30 s MyAnimeList asked for, a replay sends nothing.
-        val asked = list.service.requests.size
+        val asked = list.requests
         f.coordinator.replayQueuedWrites()
         f.drain()
-        assertEquals(asked, list.service.requests.size)
+        assertEquals(asked, list.requests)
 
         f.advance(30.seconds)
         f.coordinator.replayQueuedWrites()
@@ -219,28 +227,53 @@ private class MalList(scope: TestScope, private val progress: MutableMap<Int, In
     var failNextRead: (() -> Answer)? = null
     var failNextWrite = false
 
-    val service = ScriptedService(scope) { request ->
-        val id = request.path.removePrefix("/v2/anime/").substringBefore('/').toInt()
-        val episodes = progress[id] ?: return@ScriptedService Answer(404)
-        when (request.method) {
-            "GET" -> failNextRead?.let { failure ->
+    /** How many requests the list was sent. */
+    var requests = 0
+        private set
+
+    val client = HttpClient(
+        MockEngine(
+            MockEngineConfig().apply {
+                dispatcher = StandardTestDispatcher(scope.testScheduler)
+                addHandler { request ->
+                    requests++
+                    val body = (request.body as? OutgoingContent.ByteArrayContent)?.bytes()?.decodeToString().orEmpty()
+                    val reply = answer(request.method, request.url.encodedPath, body)
+                    val headers = Headers.build {
+                        append(HttpHeaders.ContentType, "application/json")
+                        reply.headers.forEach { (k, v) -> append(k, v) }
+                    }
+                    respond(reply.body, HttpStatusCode.fromValue(reply.status), headers)
+                }
+            },
+        ),
+    )
+
+    private fun answer(method: HttpMethod, path: String, body: String): Answer {
+        val id = path.removePrefix("/v2/anime/").substringBefore('/').toInt()
+        val episodes = progress[id] ?: return Answer(404)
+        return when (method) {
+            HttpMethod.Get -> failNextRead?.let { failure ->
                 failNextRead = null
                 failure()
-            } ?: json("""{"id":$id,"my_list_status":{"status":"${if (id in completed) "completed" else "watching"}","num_episodes_watched":$episodes,"is_rewatching":false}}""")
-            "PUT" -> if (failNextWrite) {
+            } ?: Answer(200, """{"id":$id,"my_list_status":{"status":"${if (id in completed) "completed" else "watching"}","num_episodes_watched":$episodes,"is_rewatching":false}}""")
+            HttpMethod.Put -> if (failNextWrite) {
                 failNextWrite = false
                 Answer(503)
             } else {
-                val form = request.form()
-                val written = form.getValue("num_watched_episodes").toInt()
+                val form = parseQueryString(body)
+                val written = checkNotNull(form["num_watched_episodes"]).toInt()
                 progress[id] = written
                 writes += "$id=$written" + if (form["is_rewatching"] == "true") " rewatching" else ""
-                json("""{"status":"watching","num_episodes_watched":$written,"is_rewatching":false}""")
+                Answer(200, """{"status":"watching","num_episodes_watched":$written,"is_rewatching":false}""")
             }
-            else -> error("unexpected $request")
+            else -> error("unexpected $method $path")
         }
     }
 }
+
+/** What the list answers a request. */
+private class Answer(val status: Int, val body: String = "", val headers: Map<String, String> = emptyMap())
 
 /** Fribb rows given inline, which Anime-Lists has no entry for. */
 private class InlineMappings(vararg rows: FribbRow) : AnimeMappingSource {

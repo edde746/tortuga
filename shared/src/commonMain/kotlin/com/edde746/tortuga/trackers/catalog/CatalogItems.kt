@@ -1,12 +1,12 @@
 package com.edde746.tortuga.trackers.catalog
 
 import com.edde746.tortuga.model.ImdbId
+import com.edde746.tortuga.model.MetaItemPreview
+import com.edde746.trackers.catalog.CatalogItem
+import com.edde746.trackers.catalog.TrackerCatalogPage
 
-/** Stremio ids and types for tracker catalog items. */
+/** Tracker list items as Stremio meta previews, by the Stremio ids the installed addons resolve. */
 internal object CatalogItems {
-    const val MOVIE = "movie"
-    const val SERIES = "series"
-
     /**
      * The id Cinemeta-style addons resolve: the IMDb id, else `tmdb:<id>` (the TMDB addons' form). `null` when the
      * item has neither, and no addon could open it.
@@ -30,14 +30,27 @@ internal object CatalogItems {
         else -> null
     }
 
-    /** `2010`, or null for a missing or nonsensical year. */
-    fun year(value: Long?): String? = value?.takeIf { it in 1800..9999 }?.toString()
-
-    /** The protocol-less image URLs some services send (`walter-r2.trakt.tv/…`) made absolute. */
-    fun absoluteUrl(url: String?): String? = when {
-        url.isNullOrBlank() -> null
-        url.startsWith("https://") || url.startsWith("http://") -> url
-        url.startsWith("//") -> "https:$url"
-        else -> "https://$url"
+    /**
+     * [item] as a Stremio meta preview whose id the installed addons resolve ([stremioId], else [animeId]): the row
+     * shows the tracker's name and poster, the item's page loads through the addons. `null` for an item no addon could
+     * open.
+     */
+    fun preview(item: CatalogItem): MetaItemPreview? {
+        val anime = item.anime
+        val id = stremioId(item.ids.imdb, item.ids.tmdb?.toLong())
+            ?: animeId(anime?.kitsu?.toLong(), anime?.mal?.toLong(), anime?.anilist?.toLong(), anime?.anidb?.toLong())
+            ?: return null
+        return MetaItemPreview(
+            id = id,
+            type = item.type,
+            name = item.name,
+            poster = item.poster,
+            background = item.background,
+            description = item.description,
+            releaseInfo = item.year?.toString(),
+        )
     }
 }
+
+/** The page's items as Stremio meta previews ([CatalogItems.preview]); those no addon could open are left out. */
+internal val TrackerCatalogPage.previews: List<MetaItemPreview> get() = items.mapNotNull(CatalogItems::preview)

@@ -34,7 +34,7 @@ import com.edde746.tortuga.presentation.navigation.DetailVideoAction
 import com.edde746.tortuga.presentation.profiles.ParentCheck
 import com.edde746.tortuga.trackers.WatchedMark
 import com.edde746.tortuga.trackers.WatchedMarkListener
-import com.edde746.tortuga.trackers.ratings.RatingSource
+import com.edde746.trackers.ratings.RatingSource
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.delay

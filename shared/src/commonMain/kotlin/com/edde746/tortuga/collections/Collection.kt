@@ -1,7 +1,7 @@
 package com.edde746.tortuga.collections
 
 import com.edde746.tortuga.model.PosterShape
-import com.edde746.tortuga.trackers.catalog.TrackerCatalog
+import com.edde746.trackers.catalog.TrackerCatalog
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -78,7 +78,7 @@ sealed interface CollectionSource {
      * A tracker's catalog ([TrackerCatalog]): kind, type and name as the tracker layer gives them. A
      * [TrackerCatalog.Kind.PUBLIC_LIST] is a list anyone can read by its URL.
      *
-     * @param service the [com.edde746.tortuga.trackers.TrackerService.id].
+     * @param service the [com.edde746.trackers.TrackerService.id].
      * @param listId the [TrackerCatalog.id].
      */
     @Serializable

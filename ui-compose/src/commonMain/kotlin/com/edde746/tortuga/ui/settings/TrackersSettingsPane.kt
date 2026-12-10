@@ -52,7 +52,6 @@ import com.edde746.tortuga.presentation.settings.TrackerServiceRow
 import com.edde746.tortuga.presentation.settings.TrackersSettingsStore
 import com.edde746.tortuga.presentation.settings.TrackersSettingsUiState
 import com.edde746.tortuga.strings.T
-import com.edde746.tortuga.trackers.TrackerService
 import com.edde746.tortuga.ui.account.ErrorLine
 import com.edde746.tortuga.ui.account.ProgressLine
 import com.edde746.tortuga.ui.account.QrCodeImage
@@ -69,6 +68,7 @@ import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaColors
+import com.edde746.trackers.TrackerService
 
 /** What the trackers section asks of [TrackersSettingsStore]; the route builds it from the store's methods. */
 internal class TrackersSettingsIntents(

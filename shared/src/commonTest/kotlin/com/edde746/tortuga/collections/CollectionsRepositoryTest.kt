@@ -13,7 +13,7 @@ import com.edde746.tortuga.model.PosterShape
 import com.edde746.tortuga.presentation.board.collectionHomeKey
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.sync.api.SyncProtocol
-import com.edde746.tortuga.trackers.catalog.TrackerCatalog
+import com.edde746.trackers.catalog.TrackerCatalog
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json

@@ -21,7 +21,7 @@ import com.edde746.tortuga.sync.api.DevicePlatform
 import com.edde746.tortuga.sync.engine.SyncEngine
 import com.edde746.tortuga.trackers.TrackerAccounts
 import com.edde746.tortuga.trackers.TrackerFixture
-import com.edde746.tortuga.trackers.TrackerService
+import com.edde746.trackers.TrackerService
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.StandardTestDispatcher

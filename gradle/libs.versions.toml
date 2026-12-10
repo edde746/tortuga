@@ -55,6 +55,10 @@ zxing = "3.5.4"
 # Streaming reads of the anime mapping datasets (trackers/ids); the kotlinx-io Ktor 3.6 already brings.
 kotlinx-io = "0.9.1"
 
+# -- trackers --
+# The tracker service clients (Trakt, Simkl, MDBList, MyAnimeList, AniList): the kit's trackers library.
+edde746-trackers = "0.1.0"
+
 # -- watch together --
 # Open Watch Party's Kotlin SDK (rooms, sync, matching), on Kotlin 2.4.10, coroutines, serialization and Ktor as above.
 openwatchparty = "1.1.0"
@@ -156,6 +160,9 @@ zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 # -- tracker ids --
 kotlinx-io-core = { module = "org.jetbrains.kotlinx:kotlinx-io-core", version.ref = "kotlinx-io" }
 kotlinx-serialization-json-io = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json-io", version.ref = "serialization" }
+
+# -- trackers --
+edde746-trackers = { module = "dev.edde746:trackers", version.ref = "edde746-trackers" }
 
 # -- watch together --
 openwatchparty = { module = "party.openwatch:openwatchparty", version.ref = "openwatchparty" }

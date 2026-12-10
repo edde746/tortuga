@@ -3,10 +3,13 @@ package com.edde746.tortuga.trackers.ratings
 import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.trackers.ResolvedIds
-import com.edde746.tortuga.trackers.TrackerException
 import com.edde746.tortuga.trackers.TrackerIdResolver
 import com.edde746.tortuga.trackers.TrackerItem
-import com.edde746.tortuga.trackers.TrackerService
+import com.edde746.trackers.TrackerException
+import com.edde746.trackers.TrackerService
+import com.edde746.trackers.ratings.RatingTitle
+import com.edde746.trackers.ratings.TitleRating
+import com.edde746.trackers.ratings.TrackerRatingsSource
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow

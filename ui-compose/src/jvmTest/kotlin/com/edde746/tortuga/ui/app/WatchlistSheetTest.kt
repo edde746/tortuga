@@ -11,10 +11,10 @@ import androidx.compose.ui.unit.dp
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.menu.WatchlistRow
 import com.edde746.tortuga.presentation.menu.WatchlistSheet
-import com.edde746.tortuga.trackers.TrackerService
 import com.edde746.tortuga.ui.adaptive.AdaptiveLayout
 import com.edde746.tortuga.ui.components.OverlayHostBox
 import com.edde746.tortuga.ui.theme.TortugaTheme
+import com.edde746.trackers.TrackerService
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

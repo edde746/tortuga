@@ -1,5 +1,7 @@
 package com.edde746.tortuga.trackers
 
+import com.edde746.trackers.TrackerService
+
 /**
  * One tracker's line in a title's Watchlist action ([TrackerCoordinator.watchlist]).
  *

@@ -34,12 +34,12 @@ import com.edde746.tortuga.presentation.settings.TrackerConnectUiState
 import com.edde746.tortuga.presentation.settings.TrackerServiceRow
 import com.edde746.tortuga.presentation.settings.TrackersSettingsUiState
 import com.edde746.tortuga.strings.T
-import com.edde746.tortuga.trackers.TrackerService
 import com.edde746.tortuga.ui.adaptive.AdaptiveLayout
 import com.edde746.tortuga.ui.navigation.NavigationScaffold
 import com.edde746.tortuga.ui.settings.TrackersSettingsIntents
 import com.edde746.tortuga.ui.settings.TrackersSettingsPane
 import com.edde746.tortuga.ui.theme.TortugaTheme
+import com.edde746.trackers.TrackerService
 import kotlin.test.Test
 
 /**

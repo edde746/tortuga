@@ -1,5 +1,10 @@
 package com.edde746.tortuga.trackers.catalog
 
+import com.edde746.trackers.catalog.TrackerCatalog
+import com.edde746.trackers.catalog.TrackerCatalogPage
+import com.edde746.trackers.catalog.TrackerCatalogSource
+import com.edde746.trackers.catalog.TrackerWatchlist
+import com.edde746.trackers.catalog.WatchlistTarget
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -39,7 +44,7 @@ internal class WatchlistMembership {
     /** A page of [catalog] was read: its first ([first]) starts the row's titles over, a later one adds to them. */
     fun read(catalog: TrackerCatalog, first: Boolean, page: TrackerCatalogPage) {
         if (catalog.kind !in WATCHLIST_KINDS) return
-        val keys = page.items.mapTo(HashSet()) { titleKey(it.type, it.id) }
+        val keys = page.previews.mapTo(HashSet()) { titleKey(it.type, it.id) }
         known.update { k ->
             val before = k.reads[catalog.id]?.takeIf { !first }?.keys.orEmpty()
             val seq = k.seq + 1
@@ -88,12 +93,12 @@ internal class WatchlistMembership {
          * overlap), any other id as it is.
          */
         fun titleKey(type: String, id: String): String =
-            if (id.startsWith(TMDB)) "$TMDB${if (type == CatalogItems.MOVIE) CatalogItems.MOVIE else CatalogItems.SERIES}:${id.removePrefix(TMDB)}" else id
+            if (id.startsWith(TMDB)) "$TMDB${if (type == TrackerCatalog.MOVIE) TrackerCatalog.MOVIE else TrackerCatalog.SERIES}:${id.removePrefix(TMDB)}" else id
 
         /** Every key the resolved title [target] goes by on the lists. */
         fun titleKeys(target: WatchlistTarget): Set<String> = buildSet {
             target.ids.imdb?.let(::add)
-            target.ids.tmdb?.let { add(titleKey(if (target.isMovie) CatalogItems.MOVIE else CatalogItems.SERIES, "$TMDB$it")) }
+            target.ids.tmdb?.let { add(titleKey(if (target.isMovie) TrackerCatalog.MOVIE else TrackerCatalog.SERIES, "$TMDB$it")) }
             target.anime?.let { anime ->
                 listOfNotNull(
                     CatalogItems.animeId(kitsu = anime.kitsu?.toLong()),

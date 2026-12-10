@@ -99,6 +99,8 @@ kotlin {
             isStatic = true
             // Explicit, or Kotlin/Native warns on every link that it cannot infer one.
             binaryOption("bundleId", "com.edde746.tortuga.TortugaKit")
+            // The tracker types the Swift code names (TrackerService, RatingSource) keep their Swift names.
+            export(libs.edde746.trackers)
         }
     }
 
@@ -107,6 +109,8 @@ kotlin {
         // As a task-backed source directory it makes every compilation of commonMain depend on the generator.
         commonMain { kotlin.srcDir(tasks.named("generateStrings")) }
         commonMain.dependencies {
+            // The tracker service clients, whose types the app's tracker API takes and returns.
+            api(libs.edde746.trackers)
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.serialization.json)
             // JCA on JVM/Android, CryptoKit (CommonCrypto fallback) on Apple.

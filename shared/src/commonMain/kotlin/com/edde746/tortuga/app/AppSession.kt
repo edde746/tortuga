@@ -88,13 +88,13 @@ import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.sync.account.SyncAccount
 import com.edde746.tortuga.sync.account.signin.SignInPlatform
 import com.edde746.tortuga.sync.engine.SyncEngine
-import com.edde746.tortuga.trackers.TrackerService
 import com.edde746.tortuga.trackers.WatchlistLine
 import com.edde746.tortuga.trackers.firstMeta
 import com.edde746.tortuga.watch.RoomPlayback
 import com.edde746.tortuga.watch.WatchPlaybackHost
 import com.edde746.tortuga.watch.WatchTogether
 import com.edde746.tortuga.watch.watchTogether
+import com.edde746.trackers.TrackerService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job

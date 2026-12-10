@@ -25,8 +25,8 @@ import com.edde746.tortuga.presentation.collections.CollectionEditorStore
 import com.edde746.tortuga.presentation.collections.CollectionImportStore
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
-import com.edde746.tortuga.trackers.TrackerService
-import com.edde746.tortuga.trackers.catalog.TrackerCatalogSource
+import com.edde746.trackers.TrackerService
+import com.edde746.trackers.catalog.TrackerCatalogSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob

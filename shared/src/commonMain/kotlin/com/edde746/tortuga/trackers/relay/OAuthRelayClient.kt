@@ -4,17 +4,18 @@ import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.net.Backoff
 import com.edde746.tortuga.net.readText
 import com.edde746.tortuga.sync.api.ApiError
-import com.edde746.tortuga.trackers.OAuthRelay
-import com.edde746.tortuga.trackers.RelayResult
-import com.edde746.tortuga.trackers.RelayStart
-import com.edde746.tortuga.trackers.TrackerException
-import com.edde746.tortuga.trackers.TrackerService
-import com.edde746.tortuga.trackers.client.TrackerHttp
+import com.edde746.trackers.OAuthRelay
+import com.edde746.trackers.RelayResult
+import com.edde746.trackers.RelayStart
+import com.edde746.trackers.TrackerException
+import com.edde746.trackers.TrackerService
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.preparePost
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
+import io.ktor.http.Headers
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import kotlinx.coroutines.CancellationException
@@ -124,7 +125,10 @@ class OAuthRelayClient(
         }
     }
 
-    private suspend fun send(service: TrackerService, path: String, body: String, timeout: Duration): TrackerHttp.Response = try {
+    /** One answer of the relay to a `POST` of [path]. */
+    private class Answer(val status: Int, val headers: Headers, val text: String)
+
+    private suspend fun send(service: TrackerService, path: String, body: String, timeout: Duration): Answer = try {
         http.preparePost(base + path) {
             setBody(TextContent(body, ContentType.Application.Json))
             timeout {
@@ -133,7 +137,7 @@ class OAuthRelayClient(
             }
         }.execute { response ->
             val text = response.readText(MAX_ANSWER_BYTES) ?: throw TrackerException.Network(service, IllegalStateException("relay answered more than $MAX_ANSWER_BYTES bytes"))
-            TrackerHttp.Response(service, "POST $path", response.status.value, response.headers, text)
+            Answer(response.status.value, response.headers, text)
         }
     } catch (e: CancellationException) {
         throw e
@@ -157,10 +161,15 @@ class OAuthRelayClient(
         else -> throw TrackerException.SignIn(service, "not a relay service")
     }
 
-    private fun retryAfterSeconds(response: TrackerHttp.Response): Long? = TrackerHttp.retryAfterSeconds(response.headers)
+    /**
+     * `Retry-After` in seconds, up to [MAX_RETRY_AFTER_SECONDS]; the HTTP-date form and a longer wait (milliseconds or a
+     * timestamp sent by mistake) read as absent.
+     */
+    private fun retryAfterSeconds(response: Answer): Long? =
+        response.headers[HttpHeaders.RetryAfter]?.trim()?.toLongOrNull()?.takeIf { it in 0..MAX_RETRY_AFTER_SECONDS }
 
     /** A 429, or a 503 with `Retry-After`: the server asks to come back later. */
-    private fun comeBackLater(response: TrackerHttp.Response): Boolean =
+    private fun comeBackLater(response: Answer): Boolean =
         response.status == HttpStatusCode.TooManyRequests.value ||
             (response.status == HttpStatusCode.ServiceUnavailable.value && retryAfterSeconds(response) != null)
 
@@ -182,6 +191,9 @@ class OAuthRelayClient(
 
         /** The most of an answer read: the relay's are a few hundred bytes. */
         const val MAX_ANSWER_BYTES: Long = 64L * 1024
+
+        /** 25 hours: past any wait the relay asks for. */
+        const val MAX_RETRY_AFTER_SECONDS = 25L * 60 * 60
 
         private const val TAG = "OAuthRelay"
         private val json = Json { ignoreUnknownKeys = true }

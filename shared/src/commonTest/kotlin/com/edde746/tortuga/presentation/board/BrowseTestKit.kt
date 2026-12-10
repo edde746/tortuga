@@ -10,7 +10,6 @@ import com.edde746.tortuga.data.sync.HybridClock
 import com.edde746.tortuga.fixtures.FixtureCorpus
 import com.edde746.tortuga.model.Descriptor
 import com.edde746.tortuga.model.Manifest
-import com.edde746.tortuga.model.MetaItemPreview
 import com.edde746.tortuga.model.transportUrl
 import com.edde746.tortuga.playback.resolve.FakeHttp
 import com.edde746.tortuga.presentation.discover.DiscoverBody
@@ -18,10 +17,12 @@ import com.edde746.tortuga.presentation.discover.DiscoverUiState
 import com.edde746.tortuga.presentation.search.SearchBody
 import com.edde746.tortuga.presentation.search.SearchGroup
 import com.edde746.tortuga.presentation.search.SearchUiState
-import com.edde746.tortuga.trackers.TrackerService
-import com.edde746.tortuga.trackers.catalog.TrackerCatalog
-import com.edde746.tortuga.trackers.catalog.TrackerCatalogPage
-import com.edde746.tortuga.trackers.catalog.TrackerCatalogSource
+import com.edde746.trackers.ExternalIds
+import com.edde746.trackers.TrackerService
+import com.edde746.trackers.catalog.CatalogItem
+import com.edde746.trackers.catalog.TrackerCatalog
+import com.edde746.trackers.catalog.TrackerCatalogPage
+import com.edde746.trackers.catalog.TrackerCatalogSource
 import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.HttpResponseData
@@ -108,6 +109,6 @@ internal class FakeCatalogSource(
     }
 }
 
-/** A tracker list item as the services give them: an addon-resolvable id, a name and a poster. */
-internal fun trackerItem(id: String, type: String, name: String) =
-    MetaItemPreview(id = id, type = type, name = name, poster = "https://img.example/$id.jpg")
+/** A tracker list item as the services give them: an IMDb id, a name and a poster. */
+internal fun trackerItem(imdb: String, type: String, name: String) =
+    CatalogItem(type = type, name = name, ids = ExternalIds(imdb = imdb), poster = "https://img.example/$imdb.jpg")

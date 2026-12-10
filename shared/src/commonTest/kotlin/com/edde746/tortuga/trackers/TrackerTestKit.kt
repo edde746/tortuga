@@ -14,14 +14,41 @@ import com.edde746.tortuga.model.Video
 import com.edde746.tortuga.playback.session.PlaybackPosition
 import com.edde746.tortuga.secrets.MemorySecretStore
 import com.edde746.tortuga.sync.FailingSecretStore
-import com.edde746.tortuga.trackers.catalog.TrackerCatalog
-import com.edde746.tortuga.trackers.catalog.TrackerCatalogPage
-import com.edde746.tortuga.trackers.catalog.TrackerCatalogProvider
-import com.edde746.tortuga.trackers.catalog.TrackerCatalogSource
-import com.edde746.tortuga.trackers.catalog.TrackerWatchlist
-import com.edde746.tortuga.trackers.catalog.WatchlistTarget
 import com.edde746.tortuga.trackers.ids.AnimeEntryTitles
 import com.edde746.tortuga.trackers.ids.FixtureMappings
+import com.edde746.trackers.AnimeIds
+import com.edde746.trackers.DeviceCodeGrant
+import com.edde746.trackers.DevicePoll
+import com.edde746.trackers.EpisodeHistory
+import com.edde746.trackers.ExternalIds
+import com.edde746.trackers.HistoryItem
+import com.edde746.trackers.OAuthRelay
+import com.edde746.trackers.Rating
+import com.edde746.trackers.RatingTarget
+import com.edde746.trackers.RealtimeScrobble
+import com.edde746.trackers.RelayResult
+import com.edde746.trackers.RelayStart
+import com.edde746.trackers.ScrobblePolicy
+import com.edde746.trackers.ScrobbleState
+import com.edde746.trackers.SeriesProgress
+import com.edde746.trackers.TokenRefresher
+import com.edde746.trackers.Tracker
+import com.edde746.trackers.TrackerContentType
+import com.edde746.trackers.TrackerContext
+import com.edde746.trackers.TrackerCredentials
+import com.edde746.trackers.TrackerException
+import com.edde746.trackers.TrackerMediaKind
+import com.edde746.trackers.TrackerProvider
+import com.edde746.trackers.TrackerService
+import com.edde746.trackers.TrackerSession
+import com.edde746.trackers.TrackerSignIn
+import com.edde746.trackers.catalog.CatalogItem
+import com.edde746.trackers.catalog.TrackerCatalog
+import com.edde746.trackers.catalog.TrackerCatalogPage
+import com.edde746.trackers.catalog.TrackerCatalogProvider
+import com.edde746.trackers.catalog.TrackerCatalogSource
+import com.edde746.trackers.catalog.TrackerWatchlist
+import com.edde746.trackers.catalog.WatchlistTarget
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -202,7 +229,7 @@ internal class FakeWatchlist(
     private val credentials: TrackerCredentials,
 ) : TrackerCatalogSource, TrackerWatchlist {
     /** The titles on the list, as its page lists them. */
-    val titles = mutableListOf<MetaItemPreview>()
+    val titles = mutableListOf<CatalogItem>()
     private val failures = mutableMapOf<String, ArrayDeque<Throwable>>()
 
     /** What the next calls of [op] (`add`, `remove`) throw, in order. */

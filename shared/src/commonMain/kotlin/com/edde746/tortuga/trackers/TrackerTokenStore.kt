@@ -5,6 +5,9 @@ import com.edde746.tortuga.secrets.SecretStore
 import com.edde746.tortuga.sync.account.AccountError
 import com.edde746.tortuga.sync.account.AccountException
 import com.edde746.tortuga.sync.account.SessionVault
+import com.edde746.trackers.TrackerException
+import com.edde746.trackers.TrackerService
+import com.edde746.trackers.TrackerSession
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -34,7 +37,7 @@ internal data class TrackerToken(val connectedAt: Long, val accessToken: String,
  * its keys), so tokens whose connection is gone can be cleared.
  *
  * The store's own failures (Android's Keystore or a failed `commit()`, a Keychain status, libsecret, Credential
- * Manager) come out of [load], [save] and [clear] as [TrackerException.AccountServer]s with [AccountError.Unexpected]
+ * Manager) come out of [load], [save] and [clear] as [TrackerException.Credentials] with [AccountError.Unexpected]
  * (status 0, code [SessionVault.SECRET_STORE_FAILED]), as the session's do: like an account server that can't be
  * asked, they say nothing about a write, so it stays queued with its attempts, and a list shows its error. [stored]
  * throws the store's failure as it is: only the cleanup of unused tokens lists them, and it logs it.
@@ -90,7 +93,7 @@ internal class TrackerTokenStore(private val secrets: SecretStore) {
         throw e
     } catch (e: Exception) {
         Log.e(TAG, e) { "the secret store's $operation of the ${service.id} token failed" }
-        throw TrackerException.AccountServer(service, AccountException(AccountError.Unexpected(0, SessionVault.SECRET_STORE_FAILED), e))
+        throw TrackerException.Credentials(service, AccountException(AccountError.Unexpected(0, SessionVault.SECRET_STORE_FAILED), e))
     }
 
     @Serializable

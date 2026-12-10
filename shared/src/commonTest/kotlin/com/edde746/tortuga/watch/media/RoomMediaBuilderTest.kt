@@ -11,10 +11,10 @@ import com.edde746.tortuga.model.StreamSource
 import com.edde746.tortuga.model.Video
 import com.edde746.tortuga.playback.resolve.ResolvedStream
 import com.edde746.tortuga.playback.session.StreamChoice
-import com.edde746.tortuga.trackers.ExternalIds
 import com.edde746.tortuga.trackers.ResolvedIds
 import com.edde746.tortuga.trackers.TrackerIdResolver
 import com.edde746.tortuga.trackers.TrackerItem
+import com.edde746.trackers.ExternalIds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.currentTime

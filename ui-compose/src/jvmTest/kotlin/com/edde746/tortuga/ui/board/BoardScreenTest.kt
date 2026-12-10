@@ -73,7 +73,6 @@ import com.edde746.tortuga.presentation.board.RowStatus
 import com.edde746.tortuga.presentation.board.SeeAll
 import com.edde746.tortuga.presentation.navigation.TopLevelDestination
 import com.edde746.tortuga.strings.T
-import com.edde746.tortuga.trackers.TrackerService
 import com.edde746.tortuga.ui.adaptive.AdaptiveLayout
 import com.edde746.tortuga.ui.components.OverlayHostBox
 import com.edde746.tortuga.ui.navigation.NavigationScaffold
@@ -82,6 +81,7 @@ import com.edde746.tortuga.ui.probe.LayoutProbe
 import com.edde746.tortuga.ui.probe.LocalLayoutProbe
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.TortugaTheme
+import com.edde746.trackers.TrackerService
 import java.awt.event.KeyEvent
 import java.io.File
 import javax.imageio.ImageIO

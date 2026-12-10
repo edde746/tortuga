@@ -30,7 +30,7 @@ import com.edde746.tortuga.sync.api.ApiErrorCode
 import com.edde746.tortuga.sync.api.RecordChange
 import com.edde746.tortuga.sync.api.SyncPaths
 import com.edde746.tortuga.sync.api.SyncProtocol
-import com.edde746.tortuga.trackers.TrackerService
+import com.edde746.trackers.TrackerService
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.TestScope
