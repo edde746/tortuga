@@ -738,7 +738,8 @@
       "licenseLink": "GNU General Public License v3",
       "traktCredit": "Tortuga verwendet Trakt, wird aber von Trakt weder befürwortet noch zertifiziert.",
       "notices": "Software von Drittanbietern",
-      "noticeLink": "Projektseite"
+      "noticeLink": "Projektseite",
+      "secretsInFile": "Es wurde kein Schlüsselbund (Secret Service) gefunden, daher werden Ihre Anmeldungen unverschlüsselt in ${path} gespeichert, wo jedes Programm, das unter Ihrem Benutzer läuft, sie lesen kann. Starten Sie einen Schlüsselbund wie GNOME Keyring oder KWallet, um sie verschlüsselt zu speichern."
     },
     "appearance": {
       "interfaceLanguage": "App-Sprache",

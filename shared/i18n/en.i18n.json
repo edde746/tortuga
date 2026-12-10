@@ -738,7 +738,8 @@
       "licenseLink": "GNU General Public License v3",
       "traktCredit": "Tortuga uses Trakt but is not endorsed or certified by Trakt.",
       "notices": "Third-party software",
-      "noticeLink": "Project page"
+      "noticeLink": "Project page",
+      "secretsInFile": "No keyring (Secret Service) was found, so your sign-ins are kept unencrypted in ${path}, where any program running as you can read them. Start a keyring such as GNOME Keyring or KWallet to keep them encrypted."
     },
     "appearance": {
       "interfaceLanguage": "App language",

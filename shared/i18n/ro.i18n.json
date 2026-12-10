@@ -755,7 +755,8 @@
       "licenseLink": "GNU General Public License v3",
       "traktCredit": "Tortuga folosește Trakt, dar nu este aprobat sau certificat de Trakt.",
       "notices": "Software terț",
-      "noticeLink": "Pagina proiectului"
+      "noticeLink": "Pagina proiectului",
+      "secretsInFile": "Nu a fost găsit niciun portchei (Secret Service), așa că autentificările tale sunt păstrate necriptate în ${path}, unde orice program care rulează sub contul tău le poate citi. Pornește un portchei precum GNOME Keyring sau KWallet pentru a le păstra criptate."
     },
     "appearance": {
       "interfaceLanguage": "Limba aplicației",

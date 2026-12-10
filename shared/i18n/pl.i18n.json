@@ -772,7 +772,8 @@
       "licenseLink": "GNU General Public License v3",
       "traktCredit": "Tortuga korzysta z Trakt, ale nie ma poparcia ani certyfikacji Trakt.",
       "notices": "Oprogramowanie innych firm",
-      "noticeLink": "Strona projektu"
+      "noticeLink": "Strona projektu",
+      "secretsInFile": "Nie znaleziono pęku kluczy (Secret Service), więc Twoje dane logowania są przechowywane bez szyfrowania w ${path}, gdzie może je odczytać każdy program uruchomiony na Twoim koncie. Uruchom pęk kluczy, np. GNOME Keyring lub KWallet, aby przechowywać je zaszyfrowane."
     },
     "appearance": {
       "interfaceLanguage": "Język aplikacji",

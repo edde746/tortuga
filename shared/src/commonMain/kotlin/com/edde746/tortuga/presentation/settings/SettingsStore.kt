@@ -8,6 +8,7 @@ import com.edde746.tortuga.kids.isKidsProfile
 import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.presentation.profiles.ProfileAvatars
 import com.edde746.tortuga.presentation.profiles.profileInitial
+import com.edde746.tortuga.secrets.SecretStore
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.sync.engine.SyncEngine
 import com.edde746.tortuga.trackers.TrackerAccounts
@@ -57,6 +58,8 @@ class SettingsStore internal constructor(
     /** The profile as the running session has it; null while it isn't read yet. */
     startProfile: Profile?,
     private val io: CoroutineDispatcher,
+    /** The secret store, whose unprotected file About names ([AboutUiState.secretsNotice]). */
+    private val secrets: SecretStore,
 ) {
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
     private val notices = ThirdPartyNotices.forPlatform(platform)
@@ -254,6 +257,7 @@ class SettingsStore internal constructor(
                     val notice = notices[index]
                     NoticePage(index, notice.name, notice.license, text.about.noticeLink, noticeTexts)
                 },
+                secretsNotice = secrets.unprotectedFile?.let { text.about.secretsInFile(it) },
             ),
         )
     }

@@ -51,8 +51,8 @@ internal object Bootstrap {
      *   downloads go to `downloads` there; the device's to the Videos folder.
      */
     fun product(version: String, startup: Startup, dataDir: Path? = null): AppBootstrap {
-        val secrets = dataDir?.let { PrefixedSecretStore(desktopSecretStore(), dataDirPrefix(it)) } ?: desktopSecretStore()
         val directory = dataDir?.toAbsolutePath() ?: DatabaseFactory.defaultDirectory()
+        val secrets = desktopSecretStore(directory).let { store -> dataDir?.let { PrefixedSecretStore(store, dataDirPrefix(it)) } ?: store }
         return AppBootstrap.product(database(dataDir), secrets, flavor, version, thisDevice(), cacheDirectory(directory), startup)
             .withDownloads(if (dataDir != null) directory.resolve("downloads") else DesktopDownloads.videosFolder())
     }
@@ -100,4 +100,6 @@ private class PrefixedSecretStore(private val inner: SecretStore, private val pr
     override suspend fun put(key: String, value: ByteArray) = inner.put(prefix + key, value)
 
     override suspend fun delete(key: String) = inner.delete(prefix + key)
+
+    override val unprotectedFile: String? get() = inner.unprotectedFile
 }

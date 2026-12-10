@@ -755,7 +755,8 @@
       "licenseLink": "GNU General Public License v3",
       "traktCredit": "Tortuga používá Trakt, ale nemá od Trakt schválení ani certifikaci.",
       "notices": "Software třetích stran",
-      "noticeLink": "Stránka projektu"
+      "noticeLink": "Stránka projektu",
+      "secretsInFile": "Nebyla nalezena klíčenka (Secret Service), proto jsou vaše přihlášení uložena nešifrovaně v ${path}, kde je může přečíst jakýkoli program spuštěný pod vaším účtem. Spusťte klíčenku, například GNOME Keyring nebo KWallet, aby byla uložena šifrovaně."
     },
     "appearance": {
       "interfaceLanguage": "Jazyk aplikace",

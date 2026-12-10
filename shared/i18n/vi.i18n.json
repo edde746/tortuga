@@ -721,7 +721,8 @@
       "licenseLink": "GNU General Public License v3",
       "traktCredit": "Tortuga sử dụng Trakt nhưng không được Trakt bảo trợ hay chứng nhận.",
       "notices": "Phần mềm bên thứ ba",
-      "noticeLink": "Trang dự án"
+      "noticeLink": "Trang dự án",
+      "secretsInFile": "Không tìm thấy chùm khóa (Secret Service), nên thông tin đăng nhập của bạn được lưu không mã hóa trong ${path}, nơi mọi chương trình chạy dưới tài khoản của bạn đều đọc được. Hãy khởi động một chùm khóa như GNOME Keyring hoặc KWallet để lưu chúng ở dạng mã hóa."
     },
     "appearance": {
       "interfaceLanguage": "Ngôn ngữ ứng dụng",

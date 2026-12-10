@@ -43,7 +43,7 @@ class SettingsScreenTest {
         profile = null,
         sections = SettingsSection.entries.map { SettingsSectionRow(it, it.name, "What the section holds") },
         section = SettingsSection.PLAYBACK,
-        about = AboutUiState("Tortuga", "0.1.0", "", "", "", "", "", emptyList(), notice = null),
+        about = AboutUiState("Tortuga", "0.1.0", "", "", "", "", "", emptyList(), notice = null, secretsNotice = null),
     )
 
     /** The profile as the store reads it, a locked one (the longer detail). */

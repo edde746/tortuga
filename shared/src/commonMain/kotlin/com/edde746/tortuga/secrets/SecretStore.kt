@@ -20,4 +20,10 @@ interface SecretStore {
 
     /** Removes [key]; removing a missing key is not an error. */
     suspend fun delete(key: String)
+
+    /**
+     * The file this store has had to keep secrets in unencrypted, readable by every program of this OS user (Linux
+     * without a Secret Service), which Settings → About names; null while they are in the platform's protected storage.
+     */
+    val unprotectedFile: String? get() = null
 }

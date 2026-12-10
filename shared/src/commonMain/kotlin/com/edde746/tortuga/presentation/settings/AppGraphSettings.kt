@@ -51,6 +51,7 @@ fun AppGraph.settingsStore(
         offersData = offersData,
         startProfile = profile,
         io = Dispatchers.IO,
+        secrets = secrets,
     )
 
 /**

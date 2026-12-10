@@ -24,7 +24,8 @@ import java.lang.invoke.MethodHandle
  * the items encrypted and unlocks the collection with the user's login.
  *
  * libsecret is loaded on first use. Without it, or without a Secret Service on the D-Bus session bus, calls fail with
- * an [IllegalStateException] that says so.
+ * a [SecretServiceUnavailableException] that says so ([LinuxSecretStore] then keeps the secrets in a file); other
+ * failures with an [IllegalStateException].
  */
 internal class LibsecretStore : SecretStore {
     private val schema: MemorySegment by lazy { api.schema(SCHEMA) }
@@ -127,7 +128,7 @@ internal class LibsecretStore : SecretStore {
             errorFree.invokeWithArguments(error)
             // D-Bus and I/O errors: no session bus, no provider, or a provider without a usable default collection.
             if (domain == "g-dbus-error-quark" || domain == "g-io-error-quark") {
-                throw IllegalStateException(
+                throw SecretServiceUnavailableException(
                     "No usable Secret Service (org.freedesktop.secrets) on the D-Bus session bus: GNOME Keyring, KWallet or " +
                         "KeePassXC must be running with a default collection. libsecret $operation: $message",
                 )
@@ -140,7 +141,7 @@ internal class LibsecretStore : SecretStore {
         private fun load(library: String): SymbolLookup = try {
             SymbolLookup.libraryLookup(library, Arena.global())
         } catch (e: IllegalArgumentException) {
-            throw IllegalStateException("$library is missing: install libsecret (libsecret-1-0 on Debian and Ubuntu)", e)
+            throw SecretServiceUnavailableException("$library is missing: install libsecret (libsecret-1-0 on Debian and Ubuntu)", e)
         }
 
         private fun SymbolLookup.bind(

@@ -12,6 +12,8 @@ import com.edde746.tortuga.data.LocalData
 import com.edde746.tortuga.data.inMemoryDatabase
 import com.edde746.tortuga.data.profile.Profile
 import com.edde746.tortuga.data.sync.HybridClock
+import com.edde746.tortuga.secrets.MemorySecretStore
+import com.edde746.tortuga.secrets.SecretStore
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.sync.FakeSyncServer
 import com.edde746.tortuga.sync.TestDevice
@@ -72,6 +74,7 @@ class SettingsStoreTest {
         offersDownloads: Boolean = false,
         offersData: Boolean = false,
         startProfile: Profile? = null,
+        secrets: SecretStore = MemorySecretStore(),
         read: Boolean = true,
     ): SettingsStore {
         val profile = profileId ?: data.profiles.create("Alice", avatar = null).id
@@ -83,7 +86,7 @@ class SettingsStoreTest {
         return SettingsStore(
             profile, data.profiles, registry, engine, trackers, "1.0.0", DevicePlatform.LINUX, host, backgroundScope,
             offersDownloads = offersDownloads, offersData = offersData, startProfile = startProfile,
-            io = StandardTestDispatcher(testScheduler),
+            io = StandardTestDispatcher(testScheduler), secrets = secrets,
         ).also { if (read) runCurrent() }
     }
 
@@ -211,6 +214,25 @@ class SettingsStoreTest {
         assertEquals("Skiko", store.state.value.about.notice?.name, "the link leaves the page open")
         store.closeNotice()
         assertNull(store.state.value.about.notice)
+        store.release()
+        data.close()
+    }
+
+    /** Secrets kept in a plain file (Linux without a Secret Service) are named in About, with who can read them. */
+    @Test
+    fun aboutNamesTheFileTheSecretsLieUnencryptedIn() = runTest {
+        val data = localData()
+        val protected = store(data, engine = null)
+        assertNull(protected.state.value.about.secretsNotice, "none while the secrets are protected")
+        protected.release()
+        val inFile = object : SecretStore by MemorySecretStore() {
+            override val unprotectedFile = "/home/alice/.local/share/tortuga/secrets.properties"
+        }
+        val store = store(data, engine = null, secrets = inFile)
+        assertEquals(
+            T.settings.about.secretsInFile("/home/alice/.local/share/tortuga/secrets.properties"),
+            store.state.value.about.secretsNotice,
+        )
         store.release()
         data.close()
     }

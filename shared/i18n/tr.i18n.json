@@ -738,7 +738,8 @@
       "licenseLink": "GNU Genel Kamu Lisansı v3",
       "traktCredit": "Tortuga, Trakt'ı kullanır ancak Trakt tarafından onaylanmış veya sertifikalandırılmış değildir.",
       "notices": "Üçüncü taraf yazılımlar",
-      "noticeLink": "Proje sayfası"
+      "noticeLink": "Proje sayfası",
+      "secretsInFile": "Anahtarlık (Secret Service) bulunamadı, bu yüzden oturum açma bilgileriniz ${path} konumunda şifrelenmeden saklanıyor; sizin adınıza çalışan her program bunları okuyabilir. Şifreli saklamak için GNOME Keyring veya KWallet gibi bir anahtarlık başlatın."
     },
     "appearance": {
       "interfaceLanguage": "Uygulama dili",

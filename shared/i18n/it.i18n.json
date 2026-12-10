@@ -755,7 +755,8 @@
       "licenseLink": "GNU General Public License v3",
       "traktCredit": "Tortuga usa Trakt, ma non è approvato né certificato da Trakt.",
       "notices": "Software di terze parti",
-      "noticeLink": "Pagina del progetto"
+      "noticeLink": "Pagina del progetto",
+      "secretsInFile": "Non è stato trovato alcun portachiavi (Secret Service), quindi i tuoi accessi sono conservati senza crittografia in ${path}, dove qualsiasi programma eseguito con il tuo utente può leggerli. Avvia un portachiavi come GNOME Keyring o KWallet per conservarli crittografati."
     },
     "appearance": {
       "interfaceLanguage": "Lingua dell'app",

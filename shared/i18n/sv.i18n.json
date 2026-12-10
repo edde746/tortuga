@@ -738,7 +738,8 @@
       "licenseLink": "GNU General Public License v3",
       "traktCredit": "Tortuga använder Trakt men är inte godkänd eller certifierad av Trakt.",
       "notices": "Programvara från tredje part",
-      "noticeLink": "Projektsida"
+      "noticeLink": "Projektsida",
+      "secretsInFile": "Ingen nyckelring (Secret Service) hittades, så dina inloggningar sparas okrypterade i ${path}, där alla program som körs som du kan läsa dem. Starta en nyckelring som GNOME Keyring eller KWallet för att spara dem krypterade."
     },
     "appearance": {
       "interfaceLanguage": "Appens språk",

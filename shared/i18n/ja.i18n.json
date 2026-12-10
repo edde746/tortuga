@@ -721,7 +721,8 @@
       "licenseLink": "GNU General Public License v3",
       "traktCredit": "TortugaはTraktを使用していますが、Traktによる推奨や認定を受けたものではありません。",
       "notices": "サードパーティソフトウェア",
-      "noticeLink": "プロジェクトページ"
+      "noticeLink": "プロジェクトページ",
+      "secretsInFile": "キーリング（Secret Service）が見つからないため、サインイン情報は暗号化されずに ${path} に保存されています。あなたのユーザーで動くどのプログラムからも読み取れます。暗号化して保存するには、GNOME Keyring や KWallet などのキーリングを起動してください。"
     },
     "appearance": {
       "interfaceLanguage": "アプリの言語",

@@ -806,7 +806,8 @@
       "licenseLink": "رخصة جنو العمومية، الإصدار 3",
       "traktCredit": "يستخدم Tortuga خدمة Trakt، لكنه غير مؤيَّد أو معتمد من Trakt.",
       "notices": "برامج الجهات الخارجية",
-      "noticeLink": "صفحة المشروع"
+      "noticeLink": "صفحة المشروع",
+      "secretsInFile": "لم يُعثر على حلقة مفاتيح (Secret Service)، لذا تُحفظ بيانات تسجيل دخولك غير مشفّرة في ${path}، حيث يمكن لأي برنامج يعمل باسمك قراءتها. شغّل حلقة مفاتيح مثل GNOME Keyring أو KWallet لحفظها مشفّرة."
     },
     "appearance": {
       "interfaceLanguage": "لغة التطبيق",

@@ -738,7 +738,8 @@
       "licenseLink": "GNU General Public License v3",
       "traktCredit": "Tortuga gebruikt Trakt, maar wordt niet door Trakt onderschreven of gecertificeerd.",
       "notices": "Software van derden",
-      "noticeLink": "Projectpagina"
+      "noticeLink": "Projectpagina",
+      "secretsInFile": "Er is geen sleutelbos (Secret Service) gevonden, dus je aanmeldingen worden onversleuteld bewaard in ${path}, waar elk programma dat onder jouw account draait ze kan lezen. Start een sleutelbos zoals GNOME Keyring of KWallet om ze versleuteld te bewaren."
     },
     "appearance": {
       "interfaceLanguage": "App-taal",

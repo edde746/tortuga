@@ -755,7 +755,8 @@
       "licenseLink": "Licencia Pública General de GNU v3",
       "traktCredit": "Tortuga usa Trakt, pero no está respaldado ni certificado por Trakt.",
       "notices": "Software de terceros",
-      "noticeLink": "Página del proyecto"
+      "noticeLink": "Página del proyecto",
+      "secretsInFile": "No se encontró ningún llavero (Secret Service), así que tus inicios de sesión se guardan sin cifrar en ${path}, donde cualquier programa que se ejecute con tu usuario puede leerlos. Inicia un llavero como GNOME Keyring o KWallet para guardarlos cifrados."
     },
     "appearance": {
       "interfaceLanguage": "Idioma de la app",

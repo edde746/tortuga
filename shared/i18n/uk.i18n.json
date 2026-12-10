@@ -772,7 +772,8 @@
       "licenseLink": "GNU General Public License v3",
       "traktCredit": "Tortuga використовує Trakt, але не має схвалення чи сертифікації Trakt.",
       "notices": "Стороннє програмне забезпечення",
-      "noticeLink": "Сторінка проєкту"
+      "noticeLink": "Сторінка проєкту",
+      "secretsInFile": "Зв’язку ключів (Secret Service) не знайдено, тому ваші дані для входу зберігаються без шифрування в ${path}, де їх може прочитати будь-яка програма, запущена від вашого імені. Запустіть зв’язку ключів, наприклад GNOME Keyring або KWallet, щоб зберігати їх зашифрованими."
     },
     "appearance": {
       "interfaceLanguage": "Мова застосунку",

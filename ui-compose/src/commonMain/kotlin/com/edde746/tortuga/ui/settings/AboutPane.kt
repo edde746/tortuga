@@ -23,8 +23,9 @@ import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.TortugaColors
 
 /**
- * About: the app and its version, what the GPL-3.0 means with links to the source and the licence, the Trakt credit
- * under them, and every third-party component with its licence, each row showing its page ([onShowNotice]): the page
+ * About: the app and its version, what the GPL-3.0 means with links to the source and the licence, where the sign-ins
+ * lie unencrypted when they do ([AboutUiState.secretsNotice]), the Trakt credit under them, and every third-party
+ * component with its licence, each row showing its page ([onShowNotice]): the page
  * ([NoticePane]) takes the list's place while [AboutUiState.notice] is set, and the list comes back where it was left,
  * focus on the row that opened the page.
  *
@@ -63,6 +64,7 @@ internal fun AboutPane(
                 }
             }
         }
+        about.secretsNotice?.let { notice -> item(key = "secrets") { SettingsNote(notice) } }
         item(key = "trakt") { SettingsNote(about.traktCredit) }
         settingsGroup(
             "notices",

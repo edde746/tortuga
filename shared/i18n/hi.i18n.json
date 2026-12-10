@@ -738,7 +738,8 @@
       "licenseLink": "GNU General Public License v3",
       "traktCredit": "Tortuga, Trakt का उपयोग करता है, लेकिन Trakt द्वारा समर्थित या प्रमाणित नहीं है।",
       "notices": "थर्ड-पार्टी सॉफ़्टवेयर",
-      "noticeLink": "प्रोजेक्ट पेज"
+      "noticeLink": "प्रोजेक्ट पेज",
+      "secretsInFile": "कोई कीरिंग (Secret Service) नहीं मिली, इसलिए आपके साइन-इन ${path} में बिना एन्क्रिप्शन के रखे गए हैं, जहाँ आपके नाम से चलने वाला कोई भी प्रोग्राम उन्हें पढ़ सकता है। उन्हें एन्क्रिप्ट करके रखने के लिए GNOME Keyring या KWallet जैसी कीरिंग चालू करें।"
     },
     "appearance": {
       "interfaceLanguage": "ऐप की भाषा",

@@ -89,6 +89,8 @@ enum class SettingsSection {
  * @param notices every third-party component in this build and its licence; `showNotice(index)` shows its page
  *   ([notice]), `openNotice(index)` opens its project's page in the browser.
  * @param notice the component whose page shows in About's place; null while About's list shows.
+ * @param secretsNotice where the account's and the trackers' sign-ins lie unencrypted (`SecretStore.unprotectedFile`)
+ *   and who can read them; null while they are in the platform's protected storage.
  */
 data class AboutUiState(
     val appName: String,
@@ -100,6 +102,7 @@ data class AboutUiState(
     val noticesHeader: String,
     val notices: List<AboutNoticeRow>,
     val notice: NoticePage?,
+    val secretsNotice: String?,
 )
 
 /** A third-party component: "FFmpeg", "GPL-2.0-or-later". */

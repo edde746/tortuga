@@ -755,7 +755,8 @@
       "licenseLink": "GNU General Public License v3",
       "traktCredit": "Tortuga utilise Trakt, mais n’est ni approuvé ni certifié par Trakt.",
       "notices": "Logiciels tiers",
-      "noticeLink": "Page du projet"
+      "noticeLink": "Page du projet",
+      "secretsInFile": "Aucun trousseau (Secret Service) n’a été trouvé : vos connexions sont donc conservées sans chiffrement dans ${path}, où tout programme exécuté sous votre compte peut les lire. Lancez un trousseau comme GNOME Keyring ou KWallet pour les conserver chiffrées."
     },
     "appearance": {
       "interfaceLanguage": "Langue de l’application",

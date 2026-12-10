@@ -755,7 +755,8 @@
       "licenseLink": "Licença Pública Geral GNU v3",
       "traktCredit": "Tortuga usa o Trakt, mas não é endossado nem certificado pelo Trakt.",
       "notices": "Software de terceiros",
-      "noticeLink": "Página do projeto"
+      "noticeLink": "Página do projeto",
+      "secretsInFile": "Nenhum chaveiro (Secret Service) foi encontrado, então seus logins ficam guardados sem criptografia em ${path}, onde qualquer programa executado com o seu usuário pode lê-los. Inicie um chaveiro como o GNOME Keyring ou o KWallet para guardá-los criptografados."
     },
     "appearance": {
       "interfaceLanguage": "Idioma do app",

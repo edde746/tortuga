@@ -721,7 +721,8 @@
       "licenseLink": "GNU General Public License v3",
       "traktCredit": "Tortuga ใช้ Trakt แต่ไม่ได้รับการสนับสนุนหรือการรับรองจาก Trakt",
       "notices": "ซอฟต์แวร์ของบุคคลที่สาม",
-      "noticeLink": "หน้าโครงการ"
+      "noticeLink": "หน้าโครงการ",
+      "secretsInFile": "ไม่พบพวงกุญแจ (Secret Service) การลงชื่อเข้าใช้ของคุณจึงถูกเก็บไว้โดยไม่เข้ารหัสใน ${path} ซึ่งโปรแกรมใดก็ตามที่ทำงานภายใต้บัญชีของคุณสามารถอ่านได้ เปิดพวงกุญแจ เช่น GNOME Keyring หรือ KWallet เพื่อเก็บไว้แบบเข้ารหัส"
     },
     "appearance": {
       "interfaceLanguage": "ภาษาของแอป",

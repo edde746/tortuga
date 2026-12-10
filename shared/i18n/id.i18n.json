@@ -721,7 +721,8 @@
       "licenseLink": "GNU General Public License v3",
       "traktCredit": "Tortuga menggunakan Trakt, tetapi tidak didukung atau disertifikasi oleh Trakt.",
       "notices": "Perangkat lunak pihak ketiga",
-      "noticeLink": "Halaman proyek"
+      "noticeLink": "Halaman proyek",
+      "secretsInFile": "Tidak ada keyring (Secret Service) yang ditemukan, jadi info masuk Anda disimpan tanpa enkripsi di ${path}, tempat program apa pun yang berjalan sebagai Anda dapat membacanya. Jalankan keyring seperti GNOME Keyring atau KWallet untuk menyimpannya terenkripsi."
     },
     "appearance": {
       "interfaceLanguage": "Bahasa aplikasi",
