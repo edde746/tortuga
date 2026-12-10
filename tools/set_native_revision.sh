@@ -11,8 +11,11 @@
 #                                       must equal the lock's apple commit (the tortuga.mpv-artifacts plugin fails
 #                                       the build when they differ)
 #
-# Every platform is on one revision. From mpv-build's pull request #14 (069cc95f5, patch 0142) on, subtitles show a
-# refresh early on MediaTek Android TV boxes, as on Amlogic ones, unless the embedder sets
+# Every platform but Linux is on one revision. Linux stays on 863bd50: from e5dac97 on, its libmpv draws with
+# gpu-next, whose libplacebo calls libstdc++'s std::from_chars for floats on the user shader path without listing
+# libstdc++ as a needed library, so SteamOS 3.8 fails the first shader with an undefined symbol. Check that symbol
+# (readelf -d, nm -D) before moving Linux. From mpv-build's pull request #14 (069cc95f5, patch 0142) on, subtitles
+# show a refresh early on MediaTek Android TV boxes, as on Amlogic ones, unless the embedder sets
 # vo-mediacodec-osd-vsync-delay=1 there (mpv-build's README); the Android engine does.
 #
 # mpv-build.lock.json schema (JSON has no comments):

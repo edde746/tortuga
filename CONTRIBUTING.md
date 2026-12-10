@@ -36,7 +36,10 @@ commit it is pinned to:
   revision in `apple/project.yml`, which must equal the lock's apple commit (the `tortuga.mpv-artifacts` plugin fails
   the Gradle build when they differ).
 
-Every platform is on one revision. From mpv-build's pull request #14 (069cc95f5, patch 0142) on, subtitles show a
+Every platform but Linux is on one revision. Linux stays on 863bd50: from e5dac97 on, its libmpv draws with gpu-next,
+whose libplacebo calls libstdc++'s `std::from_chars` for floats on the user shader path without listing libstdc++ as
+a needed library, so a system whose libstdc++ lacks that symbol (SteamOS 3.8) fails the first shader with an undefined
+symbol. From mpv-build's pull request #14 (069cc95f5, patch 0142) on, subtitles show a
 refresh early on MediaTek Android TV boxes, as on Amlogic ones, unless the embedder sets
 `vo-mediacodec-osd-vsync-delay=1` there, as mpv-build's README says; the Android engine does.
 `tools/set_native_revision.sh <commit|latest>` moves every pin site together, and
