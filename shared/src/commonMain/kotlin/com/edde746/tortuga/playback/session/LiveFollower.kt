@@ -1,6 +1,7 @@
 package com.edde746.tortuga.playback.session
 
 import com.edde746.tortuga.playback.EngineState
+import com.edde746.tortuga.playback.TrackKind
 import com.edde746.tortuga.playback.resolve.LiveJoin
 import com.edde746.tortuga.playback.resolve.LivePlaylist
 import com.edde746.tortuga.playback.resolve.ResolvedStream
@@ -17,9 +18,10 @@ import kotlin.time.TimeSource
  * The live side of one file a [PlaybackSession] opened ([stream]): whether the engine's reports say it is a live
  * stream ([detect]), and its rewind window ([com.edde746.tortuga.playback.session.SessionInfo.liveWindow], shown
  * through [publish]): its HLS playlist read with the stream's headers once the file plays live, and again every target
- * duration until it ends ([followWindow]); where each open of it joined the playlist; and where a move within the
- * window lands ([seek]: a seek in what the engine holds, or the stream opened again, [reopen]). The session keeps the
- * engine's loads, the tracks and what is recorded; [close] stops it with the file.
+ * duration until it ends ([followWindow]); where each open of it joined the playlist; where a move within the window
+ * lands ([seek]: a seek in what the engine holds, or the stream opened again, [reopen]); and where the stream opens
+ * again once its video comes back ([followVideo]). The session keeps the engine's loads, the tracks and what is
+ * recorded; [close] stops it with the file.
  */
 internal class LiveFollower(
     private val resolver: StreamResolver,
@@ -60,6 +62,12 @@ internal class LiveFollower(
      */
     private var joinedPosition: Double? = null
     private var joinPending = false
+
+    /**
+     * The engine's position in the open at its latest report while it decoded none of the file's video
+     * ([followVideo]); null while it decodes it.
+     */
+    private var videoAwayPosition: Double? = null
 
     private var closed = false
 
@@ -110,6 +118,29 @@ internal class LiveFollower(
             joinPending = false
             publishWindow()
         }
+    }
+
+    /**
+     * Follows whether the engine decodes the file's video ([state], its latest report of the open): returns how far
+     * behind the edge the stream opens again ([reopen]) once the video comes back in an open the engine can't seek in,
+     * else null. The Apple engine decodes no video while nobody sees it (iOS in the background) and the sound plays on.
+     * mpv brings a video track back with a seek to where the sound plays, which a file it can't seek in refuses: the
+     * video goes on where the read stands, as far ahead of the sound as it read ahead (the hold-back and the time
+     * away), and its first frame stood still until the sound reached it (8 s back from 8 s away). Opened again as far
+     * behind the edge as the sound played, the stream reads the segments from there at once, and picture and sound
+     * play on together.
+     */
+    fun followVideo(state: EngineState): Double? {
+        val video = state.tracks.filter { it.kind == TrackKind.VIDEO }
+        if (video.isEmpty()) return null
+        if (video.none { it.selected }) {
+            videoAwayPosition = state.positionSeconds
+            return null
+        }
+        val away = videoAwayPosition ?: return null
+        videoAwayPosition = null
+        if (state.seekable) return null
+        return placement()?.behind(away) ?: 0.0
     }
 
     /**
@@ -184,14 +215,22 @@ internal class LiveFollower(
      */
     private fun publishWindow() {
         val playlist = playlist
-        val join = join
-        val joined = joinedPosition
         val window = when {
             playlist == null || playlist.ended || playlist.windowSeconds < LiveWindow.MIN_SECONDS -> null
-            join == null || joined == null -> return
-            else -> LiveWindow(playlist.windowSeconds, playlist.targetSeconds, join.behindSeconds, joined, openedAt)
+            else -> placement() ?: return
         }
         publish(window)
+    }
+
+    /**
+     * Where the open lies in the playlist, as a window of whatever length; null before the playlist's first read or the
+     * open's first frame.
+     */
+    private fun placement(): LiveWindow? {
+        val playlist = playlist ?: return null
+        val join = join ?: return null
+        val joined = joinedPosition ?: return null
+        return LiveWindow(playlist.windowSeconds, playlist.targetSeconds, join.behindSeconds, joined, openedAt)
     }
 
     private companion object {

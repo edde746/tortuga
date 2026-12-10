@@ -2,6 +2,8 @@ package com.edde746.tortuga.playback.session
 
 import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.model.MetaItemPreview
+import com.edde746.tortuga.playback.Track
+import com.edde746.tortuga.playback.TrackKind
 import com.edde746.tortuga.playback.mpv.MpvLoad
 import com.edde746.tortuga.playback.resolve.lcgBytes
 import com.edde746.tortuga.playback.resolve.redirect
@@ -108,6 +110,63 @@ class LiveWindowTest {
         assertEquals(listOf(null, -20, -3), h.engine.loads.map { it.liveStartIndex })
         val buffering = h.engine.loads.map { MpvLoad.fileProperties(it).let { p -> p["cache-pause-initial"] to p["cache-pause-wait"] } }
         assertEquals(listOf("yes" to "6", "no" to "6", "no" to "6"), buffering, "the first open, the rewind, go to live")
+    }
+
+    /** The engine decodes the file's video ([video]) or none of it, as the Apple engine does while nobody sees it. */
+    private fun SessionHarness.video(shown: Boolean) {
+        engine.report { state ->
+            state.copy(
+                tracks = listOf(
+                    Track(1, TrackKind.VIDEO, null, null, "h264", selected = shown, external = false),
+                    Track(1, TrackKind.AUDIO, null, "eng", "aac", selected = true, external = false),
+                ),
+            )
+        }
+        settle()
+    }
+
+    /**
+     * The video away and back in an open the engine can't seek in, where mpv brings it back as far ahead of the sound
+     * as it read ahead: the stream opens again as far behind the edge as the sound played, at its segment, the time
+     * paused meanwhile counted. In an open it can seek in, mpv brings the video back where the sound plays: nothing
+     * opens again.
+     */
+    @Test
+    fun theVideoBackInAnOpenTheEngineCantSeekInOpensTheStreamAgainWhereTheSoundPlays() = runTest {
+        val h = SessionHarness(this)
+        h.servePlaylist()
+        h.start(PlayRequest(channel, channel.id, choice(stream)))
+        h.firstFrame()
+        h.video(shown = true)
+        h.session.seekLive(40.0)
+        h.settle()
+        h.firstFrame()
+        h.video(shown = true)
+        h.playTo(10.0)
+        assertEquals(2, h.engine.loads.size)
+
+        h.video(shown = false)
+        h.playTo(18.0)
+        h.video(shown = true)
+        assertEquals(3, h.engine.loads.size, "the video back: the stream opens again")
+        assertEquals(-20, h.engine.loads.last().liveStartIndex, "at the segment that holds 40 s behind, where the sound plays")
+
+        h.firstFrame()
+        h.video(shown = true)
+        h.playTo(5.0)
+        h.video(shown = false)
+        h.engine.setPaused(true)
+        h.advance(20.seconds)
+        h.video(shown = true)
+        assertEquals(-30, h.engine.loads.last().liveStartIndex, "20 s paused: 20 s further behind")
+
+        h.firstFrame(position = 0.1)
+        h.engine.report { it.copy(seekable = true) }
+        h.video(shown = true)
+        h.video(shown = false)
+        h.playTo(8.0)
+        h.video(shown = true)
+        assertEquals(4, h.engine.loads.size, "an open the engine can seek in: nothing opens again")
     }
 
     /**

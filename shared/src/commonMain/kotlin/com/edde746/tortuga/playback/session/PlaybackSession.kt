@@ -158,8 +158,10 @@ import kotlin.time.TimeSource
  *   ([LivePlaylist.join]): a seek ahead within what the engine read ahead short of its last segment, or back within
  *   what it holds read behind the position ([EngineState.cacheStartSeconds]), else the stream opened again at the
  *   segment that holds the point ([reopenLive]), the same file to the session (nothing recorded again; its tracks
- *   chosen again with the user's picks carried, its subtitles added again). The window, and whether a file is a live
- *   stream, are each file's [LiveFollower]'s.
+ *   chosen again with the user's picks carried, its subtitles added again). Its video coming back in an open the
+ *   engine can't seek in (the Apple engine decodes none while nobody sees it) opens the stream again so too, where the
+ *   sound plays ([LiveFollower.followVideo]). The window, and whether a file is a live stream, are each file's
+ *   [LiveFollower]'s.
  *
  * What it records goes through a [PlaybackRecorder], as a player app's hand-off does: library writes run one at a time
  * in call order, so progress, seeks and the pointer's moves land as they happened; [close] finishes them even after the
@@ -918,9 +920,13 @@ class PlaybackSession internal constructor(
         if (!file.judged) judge(file, state)
         // Judged an error video: the session let it go.
         if (this.file !== file) return
-        // Live once the engine's reports say so; a live file's window is read once it is accepted.
+        // Live once the engine's reports say so; a live file's window is read once it is accepted, and the stream opens
+        // again where it plays when its video comes back in an open the engine can't seek in.
         if (file.accepted && file.live.detect(state)) updateInfo { it.copy(live = true) }
-        if (file.accepted && live(file) && file.local == null) file.live.followWindow(state)
+        if (file.accepted && live(file) && file.local == null) {
+            file.live.followWindow(state)
+            file.live.followVideo(state)?.let { return reopenLive(file, it) }
+        }
         followPlayback(file, state)
         saveOnceWatched(file)
         observePosition()

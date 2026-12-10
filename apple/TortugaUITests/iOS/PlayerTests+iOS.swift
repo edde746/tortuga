@@ -46,6 +46,9 @@ import XCTest
 /// picture moves on at once: within a second of the return its frame counter reads twice, half a second apart, and
 /// advances, where the video waiting out the audio queued meanwhile froze it for about 3 s
 /// (`testPictureMovesOnAtOnceBackFromHomeAndNotificationCenter`).
+/// Back from Home while the live 24/7 channel plays, its picture moves on within 1.5 s of the return, its sound with
+/// it, where the video coming back ahead of the sound in a stream mpv can't seek in held its first frame about 8 s
+/// (`testLiveChannelPicturePlaysOnWithTheSoundBackFromHome`).
 /// On iPhone the player opens in landscape, held upright or turned either way, and closed gives the upright screen back;
 /// a video taller than wide (the test addon's portrait movie) follows the device instead (skipped on iPad); the iPad's
 /// player opens as the iPad is held. Where a test speaks of portrait and landscape, the iPhone's player shows a wide
@@ -1198,7 +1201,7 @@ extension PlayerTests {
             let picture = video.frame
             let band = CGRect(x: picture.minX, y: picture.minY + picture.height * 0.6, width: picture.width, height: picture.height * 0.3)
             let reads = shots.compactMap { taken, shot in
-                Self.frameCounter(shot.textLines(in: band)).map { (at: taken.timeIntervalSince(stepBack), frame: $0) }
+                Self.frameCounter(shot.textLines(in: band)).map { (at: taken.timeIntervalSince(stepBack), frame: $0.frame) }
             }
             let seen = reads.map { String(format: "%.2f s: %d", $0.at, $0.frame) }.joined(separator: ", ")
             guard let shown = reads.first, shown.at <= 1.5 else {
@@ -1217,12 +1220,14 @@ extension PlayerTests {
         }
     }
 
-    /// The remux's frame counter in `lines` (Vision's reading of the picture: "00:00:05.214 · frame 0126 / 0720"), an O
-    /// read for a zero taken as one.
-    private static func frameCounter(_ lines: [String]) -> Int? {
+    /// The test pattern's frame counter in `lines` (Vision's reading of the picture: "00:00:05.214 · frame 0126 / 0720"):
+    /// the frame and the clip's frames, an O read for a zero taken as one.
+    private static func frameCounter(_ lines: [String]) -> (frame: Int, of: Int)? {
+        let number = { (read: Substring) in Int(read.replacingOccurrences(of: "O", with: "0").replacingOccurrences(of: "o", with: "0")) }
         for line in lines {
-            guard let match = line.firstMatch(of: /frame\s*([0-9Oo]{4})\s*\/\s*[0-9Oo]{4}/) else { continue }
-            return Int(match.1.replacingOccurrences(of: "O", with: "0").replacingOccurrences(of: "o", with: "0"))
+            guard let match = line.firstMatch(of: /frame\s*([0-9Oo]{4})\s*\/\s*([0-9Oo]{4})/),
+                  let frame = number(match.1), let of = number(match.2), of > 0 else { continue }
+            return (frame, of)
         }
         return nil
     }
@@ -1465,6 +1470,66 @@ extension PlayerTests {
         ready(phoneTab("nav.board")).tap()
         requireNoContinueWatching("Home after the live channel")
         shot("home after live")
+    }
+
+    /// The live test addon's 24/7 channel playing, the app goes to the background by Home for 8 s and comes back
+    /// (`app.activate()`). mpv decodes no video while the app is away (`decodeVideoWhileSeen`) and the sound plays on,
+    /// its demuxer reading on to the live edge for the sound alone. The screen is sampled from the step back: the first
+    /// screenshot whose frame counter (the looping clip's "frame 0123 / 0480") reads is the return, and within 1.5 s of
+    /// it the counter reads advanced over a read at least 0.4 s before. 3 s on mpv's audio and video clocks agree
+    /// (`avsync` within 0.1 s). mpv can't seek in the stream, so the video came back where its read stood, the
+    /// hold-back and the time away ahead of the sound: its first frame stood still for about 8 s while the sound caught
+    /// up. The readings go into the run's record.
+    func testLiveChannelPicturePlaysOnWithTheSoundBackFromHome() throws {
+        try XCTSkipIf(
+            AVPictureInPictureController.isPictureInPictureSupported(),
+            "Home starts picture in picture here, which keeps the video decoded: the iPhone simulators alone leave it off"
+        )
+        try launchDev(addon: true, open: Self.liveChannelOpen)
+        ready(livePlainStream("the channel's Streams sheet")).tap()
+        let video = require("player.video", timeout: 20, "a tap on the plain stream opens the player")
+        requirePlayback(2, timeout: 90)
+        XCUIDevice.shared.press(.home)
+        if !app.wait(for: .runningBackground, timeout: 5) { fail("Home leaves the app in state \(app.state.rawValue), not in the background") }
+        var state = app.state
+        if !holds(for: 8, { state = app.state; return state == .runningBackground }) {
+            fail("at Home the app is in state \(state.rawValue): the playback didn't keep it running")
+        }
+        // Sampled on another thread: `app.activate()` returns only once the app idles, a while after its picture shows.
+        let sampler = ScreenSampler(of: appScreen)
+        let stepBack = Date()
+        sampler.start(limit: 3)
+        app.activate()
+        let shots = sampler.framesAtLimit()
+        if !app.wait(for: .runningForeground, timeout: 5) { fail("back from Home the app is in state \(app.state.rawValue)") }
+        // The counter lies at 70–78 % of the picture's height: the band from 60 % to 90 %, the picture's width.
+        let picture = video.frame
+        let band = CGRect(x: picture.minX, y: picture.minY + picture.height * 0.6, width: picture.width, height: picture.height * 0.3)
+        let reads = shots.compactMap { taken, shot in
+            Self.frameCounter(shot.textLines(in: band)).map { (at: taken.timeIntervalSince(stepBack), frame: $0.frame, of: $0.of) }
+        }
+        let seen = reads.map { String(format: "%.2f s: %d", $0.at, $0.frame) }.joined(separator: ", ")
+        keep(seen, "frame counter back from Home")
+        guard let shown = reads.first, shown.at <= 1.5 else {
+            return fail("back from Home, the frame counter reads in none of \(shots.count) screenshots within 1.5 s of the step back (read: \(seen))")
+        }
+        // On by less than half the loop: the counter starts again every 20 s.
+        let moving = reads.first { late in
+            reads.contains { early in
+                let on = (late.frame - early.frame + late.of) % late.of
+                return early.at >= shown.at && late.at - early.at >= 0.4 && on > 0 && on < late.of / 2
+            }
+        }
+        guard let moving, moving.at <= shown.at + 1.5 else {
+            return fail("back from Home, the picture stands still from \(String(format: "%.2f", shown.at)) s for more than 1.5 s (read: \(seen))")
+        }
+        screenShot("back from Home")
+        let engine = (try? element("player.engine").snapshot())?.label ?? "nothing"
+        keep(engine, "engine back from Home")
+        let avsync = engine.split(separator: " ").first { $0.hasPrefix("avsync=") }.flatMap { Double($0.dropFirst("avsync=".count)) }
+        if avsync.map({ abs($0) > 0.1 }) ?? true {
+            fail("3 s back from Home the sound and the picture are apart: the engine reads '\(engine)'")
+        }
     }
 
     /// The live test addon's match (`LiveTestSupport`), whose playlist keeps a 90-s window: with the controls up the
