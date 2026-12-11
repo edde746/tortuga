@@ -679,8 +679,10 @@ private class DesktopApp(private val start: CoreStart, private val boot: AppBoot
             runBlocking { teardown.join() }
             // An engine that never let go (ABANDONED, or still PENDING) leaves its video output on the window, so the
             // window stays as it is, displayable and showing, until the process ends: on Wayland disposing or hiding it
-            // destroys the surface the video plane is attached to. Only a window every engine let go of is disposed.
-            if (released) SwingUtilities.invokeLater { window.dispose() }
+            // destroys the surface the video plane is attached to. Only a window every engine let go of is disposed,
+            // and before the exit: JetBrains Runtime's Wayland toolkit disposes a window still displayable at exit from
+            // its shutdown hook, off the event thread, which Compose refuses (IllegalStateException).
+            if (released) SwingUtilities.invokeAndWait { window.dispose() }
             network.close()
             boot.close()
             instance?.close()
