@@ -1,15 +1,5 @@
 pluginManagement {
     repositories {
-        // Until mpv-build's 0.1.0 reaches Maven Central: its plugin as published into a folder of its own under the
-        // user's home (`./gradlew publishToMavenLocal -Dmaven.repo.local=<folder>`) by its integration. Delete at the
-        // release, with its twin below.
-        maven {
-            url = uri(System.getProperty("user.home") + "/Documents/tortuga-libs/m2-integration") // temporary-maven-local
-            content { // temporary-maven-local
-                includeGroup("dev.edde746.mpv-artifacts") // temporary-maven-local
-                includeModule("dev.edde746", "mpv-artifacts-gradle-plugin") // temporary-maven-local
-            } // temporary-maven-local
-        } // temporary-maven-local
         google()
         mavenCentral()
         gradlePluginPortal()
@@ -24,14 +14,6 @@ plugins {
 
 dependencyResolutionManagement {
     repositories {
-        // Until mpv-build's 0.1.0 reaches Maven Central: its libraries from the folder above. Delete at the release,
-        // with its twin above.
-        maven {
-            url = uri(System.getProperty("user.home") + "/Documents/tortuga-libs/m2-integration") // temporary-maven-local
-            content { // temporary-maven-local
-                includeModuleByRegex("dev\\.edde746", "(mpv-engine-.+|mpv-android)") // temporary-maven-local
-            } // temporary-maven-local
-        } // temporary-maven-local
         google()
         mavenCentral()
     }

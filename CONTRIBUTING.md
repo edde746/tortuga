@@ -37,7 +37,7 @@ platforms `mpv-build.lock.json` records the mpv-build commit each is pinned to:
   engine over them) from mpv-build at the revision in `apple/project.yml`, which must equal the lock's apple commit
   (the `dev.edde746.mpv-artifacts` plugin fails the Gradle build when they differ).
 
-Windows and Linux are on 0d2ea97, Apple on 6c1828d (both mpv-build's 0.1.0 engine over 92e408b's binaries: FFmpeg's
+Windows and Linux are on 0d2ea97, Apple on bff757e (mpv-build's 0.1.0 release; both over 92e408b's binaries: FFmpeg's
 patch 0044, a numeric host's certificate identity verified). Linux's libmpv links libstdc++, which libplacebo's
 `std::from_chars` calls on the user shader path need (mpv-build #34; before it, SteamOS 3.8 failed the first shader
 with an undefined symbol). From mpv-build's pull
