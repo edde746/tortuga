@@ -38,6 +38,9 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -125,9 +128,9 @@ fun TortugaApp(app: AppSession, platform: TortugaPlatform, modifier: Modifier = 
 /**
  * The theme, image loading and adaptive layout every screen of the app sits in, with [platform] provided to the
  * screens and the dialogs and sheets drawn over all of them ([OverlayHostBox]). The arrow keys move focus as
- * a D-pad does ([arrowKeyFocus]); focus shows after a key press, not after a click or a tap ([FocusVisibility]; on
- * phones, tablets and desktop it starts hidden until the first key, TV shows it from the start). The harness name `app`
- * is the place [modifier] leaves the app: on Android the window's safe area.
+ * a D-pad does ([arrowKeyFocus]); focus shows after any key press, not after a click or a tap ([FocusVisibility]; on
+ * phones, tablets and desktop it starts hidden until the first key, TV shows it from the start). The harness name
+ * `app` is the place [modifier] leaves the app: on Android the window's safe area.
  */
 @Composable
 internal fun TortugaFrame(graph: AppGraph, platform: TortugaPlatform, modifier: Modifier, content: @Composable () -> Unit) {
@@ -144,7 +147,15 @@ internal fun TortugaFrame(graph: AppGraph, platform: TortugaPlatform, modifier: 
         key(language) {
             TortugaTheme {
                 ProvideImageLoader(graph.http, platform.artworkCacheDirectory)
-                AdaptiveLayout(platform.formFactor, modifier.trackFocusVisibility(focusVisibility, tv = platform.formFactor == FormFactor.TV).arrowKeyFocus()) {
+                // Any key-down shows focus and, on the desktop, puts Compose back in keyboard mode: Enter on a day the
+                // screen placed focus on after a click goes on to its episode, an arrow after Escape moves on from the
+                // element focus came back to, and Shift shows where a click left focus. The kit's trackFocusVisibility
+                // leaves a keyboard's Enter, Escape and modifier keys out, so they report through it here first.
+                val anyKey = modifier.onPreviewKeyEvent { event ->
+                    if (event.type == KeyEventType.KeyDown) focusVisibility.reportNonPointerInput()
+                    false
+                }
+                AdaptiveLayout(platform.formFactor, anyKey.trackFocusVisibility(focusVisibility, tv = platform.formFactor == FormFactor.TV).arrowKeyFocus()) {
                     OverlayHostBox(Modifier.fillMaxSize().layoutProbe("app", reportsFocus = false)) { content() }
                 }
             }
