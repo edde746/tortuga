@@ -284,8 +284,8 @@ private class FakeInput(private val scale: Double) : Input {
 
     /**
      * An axis event a notch ([NOTCH]), each followed by a zero one, which KWin passes on as `axis_stop`: JetBrains
-     * Runtime then drops the remainder it carries over (0.0008 a notch), which would turn the next notch the other way
-     * into a rotation of 0.
+     * Runtime then drops the remainder it carries over (0.002 a notch), which would turn the next notch the other way
+     * into a smaller one.
      */
     override fun wheel(notches: Int) = repeat(abs(notches)) {
         send(AXIS, AXIS_VERTICAL, if (notches < 0) -NOTCH else NOTCH)
@@ -367,11 +367,13 @@ private class FakeInput(private val scale: Double) : Input {
         const val AXIS_VERTICAL = 0
 
         /**
-         * A notch, in wl_fixed (1/256): KWin passes a fake axis on without a wheel step (axis_value120), and
-         * JetBrains Runtime 25 then counts 0.28 rotations a unit; 915/256 units are 1.0008, which AWT and Compose take
-         * as a whole notch, as a wheel's (precise and whole rotations within 0.001).
+         * A notch, in wl_fixed (1/256). A real wheel's notch reaches the window with a wheel step (axis_value120), which
+         * JetBrains Runtime 25 turns into a rotation of 1 at a scroll amount of 3; KWin passes a fake axis on without
+         * one, which it reads as smooth scrolling, a scroll amount of 1 at 0.28 rotations a unit. So a notch is three
+         * rotations: 3 × 915/256 units, 3.002 rotations (one rotation is 915/256 units, 1.0008, which AWT and Compose
+         * take as whole within 0.001), as far as a real notch scrolls.
          */
-        const val NOTCH = 915
+        const val NOTCH = 3 * 915
 
         fun fixed(value: Double) = (value * 256).roundToInt()
     }
