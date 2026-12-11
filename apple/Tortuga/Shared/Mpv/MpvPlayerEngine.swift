@@ -698,10 +698,23 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
     }
 
     /// mpv refused a value or the file of `load`: when that is the current load, nothing opens, and the player shows
-    /// why.
+    /// why; then the file mpv plays on is current again (`MpvLifecycle.keepOutgoing`), as the engines of the other
+    /// platforms keep it. What mpv reported of that file while the load was out applies with it: its file events, which
+    /// answered nothing then, each count now as the true answer they would have been, once and in mpv's order.
     private func loadValueFailed(_ error: MpvError, load: Int64) {
-        if load == lifecycle.state.loadId { return fail(error.description, kind: MpvState.shared.errorKind(code: error.code)) }
-        log.error("\(error.description, privacy: .public)")
+        guard load == lifecycle.state.loadId else { return log.error("\(error.description, privacy: .public)") }
+        fail(error.description, kind: MpvState.shared.errorKind(code: error.code))
+        for event in lifecycle.keepOutgoing().events {
+            switch event {
+            case .firstFrame:
+                // As a true `playbackRestartOf`: the current file's restart, which a seek target waits for.
+                seekTarget = nil
+            default:
+                // `.started`, `.opened`: a true `startFileOf` or `fileLoadedOf` asks nothing more of the engine.
+                break
+            }
+        }
+        publish()
     }
 
     // MARK: Events
