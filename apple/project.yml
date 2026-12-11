@@ -53,7 +53,7 @@ packages:
   # is the Swift engine over libmpv (the handle, requests, events, display layer and format) the player builds on.
   MPVKit:
     url: https://github.com/edde746/mpv-build
-    revision: 599fd3c9b3e5ec34d027a9fcbebe670fcfdf9769 # mpv-build pin
+    revision: 0d2ea973d41f26144e223336e67773b17057078a # mpv-build pin
   # Image loading and caching for posters and backgrounds: image loading is native, not in the shared core.
   Nuke:
     url: https://github.com/kean/Nuke
