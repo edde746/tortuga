@@ -18,14 +18,14 @@ jetbrains-lifecycle = "2.11.0"
 androidx-test-runner = "1.7.0"
 # Gradle plugins: the strings' code generator (the kit's dev.edde746.strings) and mpv-build's libmpv tarballs
 # (dev.edde746.mpv-artifacts).
-edde746-strings = "0.1.0"
+edde746-strings = "0.1.1"
 mpv-artifacts = "0.1.0"
 
 # Slices add their own versions under their marker (keeps parallel merges apart).
 # -- addons --
 slf4j = "2.0.19"
 # app-desktop: the kit's Windows and Linux system services.
-desktop-platform = "0.1.0"
+desktop-platform = "0.1.1"
 
 # -- data --
 # Publishes tvOS artifacts (native-driver, coroutines-extensions).
@@ -54,7 +54,7 @@ kotlinx-io = "0.9.1"
 
 # -- trackers --
 # The tracker service clients (Trakt, Simkl, MDBList, MyAnimeList, AniList): the kit's trackers library.
-edde746-trackers = "0.1.0"
+edde746-trackers = "0.1.1"
 
 # -- watch together --
 # Open Watch Party's Kotlin SDK (rooms, sync, matching), on Kotlin 2.4.10, coroutines, serialization and Ktor as above.
@@ -99,7 +99,7 @@ compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", v
 compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "compose-multiplatform" }
 compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "compose-material3" }
 # ui-compose: D-pad, remote and keyboard focus (the kit's compose-focus).
-compose-focus = { module = "dev.edde746:compose-focus", version = "0.1.0" }
+compose-focus = { module = "dev.edde746:compose-focus", version = "0.1.1" }
 # ui-compose tests only: screens driven through Compose's UI test API (BoardScreenTest).
 compose-ui-test = { module = "org.jetbrains.compose.ui:ui-test", version.ref = "compose-multiplatform" }
 jetbrains-lifecycle-runtime-compose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose", version.ref = "jetbrains-lifecycle" }
