@@ -203,10 +203,15 @@ extension View {
     /// to touch. Where `PlayerMetrics.clearGlass` (iOS and iPadOS 26) it is the clear glass Apple puts over media,
     /// dimmed by 45 % black inside it: the video shows through unblurred, and a white symbol keeps 3:1 over a white
     /// frame. (The clear glass adds a light veil of its own, which the dimming covers: 40 % under the glass left 2.1:1.)
-    /// Over an HDR picture (`hdrPicture`) every glass has that black inside, through `ControlsScrim`: the video behind
-    /// it can be several times as bright as the white on it. The shape is also the accessibility frame of what the glass
-    /// holds: without it, an accessibility container in Liquid Glass with an AppKit slider in it (the Mac's volume)
-    /// takes the slider's frame for its own (with two sliders, their union), set inside the glass or around it.
+    /// Over an HDR picture (`hdrPicture`), where the video behind the glass can be up to 16 times as bright as the white
+    /// on it, iOS and iPadOS 26 frost it instead (regular glass) with 70 % black inside: the blur spreads a small
+    /// highlight (a lamp, a glint) over its surroundings, and where it averages out to the SDR white or less, the 30 %
+    /// the black lets through keeps a white symbol at 3:1 or more. A large bright area (a sky, snow) stays bright
+    /// through the blur and can still wash the symbol out. On macOS and tvOS 26, and before 26, every glass over an HDR
+    /// picture has `ControlsScrim`'s HDR black for 45 % inside, about 97 %. The shape is also the accessibility frame of
+    /// what the glass holds: without it, an accessibility container in Liquid Glass with an AppKit slider in it (the
+    /// Mac's volume) takes the slider's frame for its own (with two sliders, their union), set inside the glass or
+    /// around it.
     func playerGlass<S: Shape>(in shape: S, interactive: Bool = false) -> some View {
         modifier(PlayerGlass(shape: shape, interactive: interactive))
     }
@@ -291,11 +296,16 @@ private struct PlayerGlass<S: Shape>: ViewModifier {
     let interactive: Bool
     @Environment(\.hdrPicture) private var hdr
 
+    /// The black inside the glass (`playerGlass`).
+    private var dim: Double {
+        if PlayerMetrics.clearGlass { return hdr ? 0.7 : 0.45 }
+        return hdr ? Double(ControlsScrim.shared.alpha(alpha: 0.45, hdr: true)) : 0
+    }
+
     func body(content: Content) -> some View {
-        let dim = PlayerMetrics.clearGlass || hdr ? Double(ControlsScrim.shared.alpha(alpha: 0.45, hdr: hdr)) : 0
         Group {
             if #available(iOS 26, macOS 26, tvOS 26, *) {
-                if PlayerMetrics.clearGlass {
+                if PlayerMetrics.clearGlass && !hdr {
                     content.background(.black.opacity(dim), in: shape)
                         .glassEffect(interactive ? .clear.interactive() : .clear, in: shape)
                 } else {
