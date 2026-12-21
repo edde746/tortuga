@@ -552,12 +552,16 @@ private val StreamsUiState.noticeIcon: ImageVector
  * The addons answer in any order (one whose answer is cached first), so the first stream can change after focus came
  * to it: focus the list placed there itself follows to the new first stream ([RestoreFocus]); left where it was, it
  * would sit under the rows of the addons above, and Up would walk through them before reaching the row. So does focus
- * placed on Show, once a stream comes or Show lists the hidden ones.
+ * placed on Show, once a stream comes or Show lists the hidden ones. Focus already on the element that takes focus
+ * first counts as placed there however it came (RestoreFocus's `remembered`): the TV panel's own focus into its
+ * controls reaches the first stream before the list puts focus there itself when the stream was there in the panel's
+ * first frame (an addon that answered at once, on a slow box), and left as the remembered element it would stay
+ * behind as the other addons answer above it.
  */
 @Composable
 private fun StreamsFocus(state: StreamsUiState, focus: FocusMemory) {
     val first = state.firstFocus
-    RestoreFocus(focus, ready = first != null || focus.lastFocused != null, fallback = first)
+    RestoreFocus(focus, ready = first != null || focus.lastFocused != null, fallback = first, remembered = { it != first })
 }
 
 /**

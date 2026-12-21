@@ -31,6 +31,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.unit.Density
@@ -284,6 +285,28 @@ class StreamsBarTest {
         assertFocused("1080p")
         press(Key.DirectionUp)
         assertFocused(T.streams.all)
+    }
+
+    /**
+     * On TV the panel's own focus can reach the list's first stream before the list puts focus there itself (a slow box:
+     * the panel's first frame after the stream came). Focus there still follows the new first stream when an addon above
+     * answers.
+     */
+    @Test
+    fun onTvFocusThatReachedTheFirstStreamFirstFollowsTheNewFirstStream() = runComposeUiTest {
+        state = listed(null).copy(body = StreamsBody.Loading)
+        sheet(FormFactor.TV)
+        mainClock.autoAdvance = false
+        state = listed(null).copy(body = StreamsBody.Groups(listOf(test.copy(status = GroupStatus.Loading, streams = emptyList()), second, broken)))
+        // The frame that lays out Tortuga Second's rows; the list's own focus comes a frame later.
+        mainClock.advanceTimeByFrame()
+        onNodeWithText("2160p").requestFocus()
+        mainClock.autoAdvance = true
+        waitForIdle()
+        assertFocused("2160p")
+        state = listed(null)
+        waitForIdle()
+        assertFocused("1080p")
     }
 
     /**
