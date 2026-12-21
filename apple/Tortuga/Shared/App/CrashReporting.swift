@@ -1,3 +1,6 @@
+#if os(macOS)
+import AppKit
+#endif
 import Foundation
 import Sentry
 import TortugaKit
@@ -24,6 +27,9 @@ enum CrashReporting {
     @MainActor
     static func follow(_ crashReports: CrashReports) async {
         let gate = UncheckedBox(crashReports)
+        #if os(macOS)
+        pauseHangReportsInModalLoops()
+        #endif
         Task { for await failure in gate.value.failures { report(failure) } }
         for await dsn in crashReports.active {
             if SentrySDK.isEnabled { SentrySDK.close() }
@@ -36,6 +42,39 @@ enum CrashReporting {
         SentrySDK.start { options in configure(options, dsn: dsn, crashReports: crashReports) }
         recordKotlinCrashes()
     }
+
+    #if os(macOS)
+    /// A tracker's block that waited behind a modal loop is still to run: hang reports resume after it.
+    @MainActor private static var resumePending = false
+
+    /// No hang is reported while the main thread waits for the user in a modal run loop (an alert's or a file panel's
+    /// `runModal`; Sparkle's alerts, "You're up to date!" among them). The hang tracker times a block it posts to the
+    /// main queue, and a modal loop started from a block of that queue, as Sparkle starts its alerts, leaves the queue
+    /// undrained however idle it is: every such modal left open past 2 s was reported as a hang. Every modal loop runs
+    /// the main run loop in the modal panel mode, so reports pause each time it enters that mode, and resume once the
+    /// main queue drains after the loop, the tracker's waiting blocks first. A hang inside a modal loop goes unreported;
+    /// every other still is.
+    @MainActor
+    private static func pauseHangReportsInModalLoops() {
+        let activities = CFRunLoopActivity.entry.rawValue | CFRunLoopActivity.exit.rawValue
+        let observer = CFRunLoopObserverCreateWithHandler(nil, activities, true, 0) { _, activity in
+            MainActor.assumeIsolated {
+                if activity == .entry {
+                    SentrySDK.pauseAppHangTracking()
+                } else if !resumePending {
+                    resumePending = true
+                    DispatchQueue.main.async {
+                        MainActor.assumeIsolated {
+                            resumePending = false
+                            SentrySDK.resumeAppHangTracking()
+                        }
+                    }
+                }
+            }
+        }
+        CFRunLoopAddObserver(CFRunLoopGetMain(), observer, CFRunLoopMode(RunLoop.Mode.modalPanel.rawValue as CFString))
+    }
+    #endif
 
     /// Off the main actor: Sentry calls `beforeSend` on its own queues.
     nonisolated private static func configure(_ options: Options, dsn: String, crashReports: UncheckedBox<CrashReports>) {
