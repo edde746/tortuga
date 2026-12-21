@@ -8,10 +8,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
@@ -69,6 +73,7 @@ class StreamsBarTest {
 
     private var state by mutableStateOf(listed(null))
     private var refreshes = 0
+    private var sheetOpen by mutableStateOf(true)
 
     /**
      * The arrows walk the row and its ends hold; Enter on a chip lists its addon alone with focus kept on the chip; Down
@@ -183,6 +188,40 @@ class StreamsBarTest {
         assertRefreshFocused()
         press(Key.Enter)
         runOnIdle { assertEquals(1, refreshes) }
+        press(Key.DirectionDown)
+        assertFocused("2160p")
+    }
+
+    /**
+     * On the desktop the sheet opens from a click, which leaves Compose in touch mode; the list gives its first stream
+     * focus, and the key that ends the touch moves on from there: Up reaches All, as it does without the click, and stays
+     * there, the list not taking focus back.
+     */
+    @Test
+    fun onTheDesktopTheKeyAfterAClickMovesFocusOnFromTheList() = runComposeUiTest {
+        sheetOpen = false
+        desktopSheet()
+        onRoot().performMouseInput { click(Offset(1f, 1f)) }
+        sheetOpen = true
+        assertFocused("1080p")
+        press(Key.DirectionUp)
+        assertFocused(T.streams.all)
+        press(Key.DirectionRight)
+        assertFocused("Tortuga Test")
+    }
+
+    /**
+     * On the desktop a click on a chip picks its addon and leaves focus on it, hidden; Shift shows focus where the click
+     * left it, on the chip, and Down goes on to the addon's first stream.
+     */
+    @Test
+    fun onTheDesktopAKeyAfterAChipIsClickedKeepsFocusOnTheChip() = runComposeUiTest {
+        desktopSheet()
+        assertFocused("1080p")
+        onNode(hasClickAction() and hasText("Tortuga Second")).performMouseInput { click() }
+        assertFocused("Tortuga Second")
+        press(Key.ShiftLeft)
+        assertFocused("Tortuga Second")
         press(Key.DirectionDown)
         assertFocused("2160p")
     }
@@ -359,6 +398,30 @@ class StreamsBarTest {
             Box(if (formFactor == FormFactor.TV) Modifier.size(960.dp, 540.dp) else Modifier.size(411.dp, 800.dp)) {
                 AdaptiveLayout(formFactor, Modifier.arrowKeyFocus()) {
                     OverlayHostBox { TortugaSheet(onDismiss = {}) { StreamsSheetContent(state, intents) } }
+                }
+            }
+        }
+    }
+
+    /**
+     * The Streams sheet, while [sheetOpen], over a desktop window as the app frames it: any key down puts Compose back in
+     * keyboard mode, a mouse press in touch mode, and each overlay is in a focus layer of its own.
+     */
+    private fun ComposeUiTest.desktopSheet() = setContent {
+        val intents = remember { StreamsIntents({}, {}, { _, _ -> }, {}, {}, {}, { state = listed(it) }, { refreshes++ }, {}) }
+        val visibility = remember { FocusVisibility(initial = false) }
+        TortugaTheme {
+            CompositionLocalProvider(LocalFocusVisibility provides visibility) {
+                val anyKey = Modifier.onPreviewKeyEvent { event ->
+                    if (event.type == KeyEventType.KeyDown) visibility.reportNonPointerInput()
+                    false
+                }
+                Box(Modifier.size(960.dp, 720.dp)) {
+                    AdaptiveLayout(FormFactor.DESKTOP, anyKey.trackFocusVisibility(visibility, tv = false).arrowKeyFocus()) {
+                        OverlayHostBox {
+                            if (sheetOpen) TortugaSheet(onDismiss = {}) { StreamsSheetContent(state, intents) }
+                        }
+                    }
                 }
             }
         }
