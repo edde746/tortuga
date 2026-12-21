@@ -202,9 +202,9 @@
       "AndroidX Activity",
       "AndroidX Browser"
     ],
-    "version": "Core 1.18.0 release commit (Activity 1.13.0, Browser 1.9.0, Compose 1.12.1: the same file)",
+    "version": "Core 1.19.1 release commit (Core 1.20.0, Activity 1.13.1, Browser 1.10.0, Compose 1.13.0: the same file)",
     "files": {
-      "LICENSE.txt": "https://android.googlesource.com/platform/frameworks/support/+/d0311626e34d3399038ccd85c9ea91f7297de350/LICENSE.txt?format=TEXT"
+      "LICENSE.txt": "https://android.googlesource.com/platform/frameworks/support/+/ee9b3bd4e15861a649335dca51923b358357b151/LICENSE.txt?format=TEXT"
     }
   },
   "compose/coil": {
@@ -356,7 +356,7 @@
     "notices": [
       "Google Play services"
     ],
-    "version": "play-services-auth-api-phone 18.0.2, play-services-auth-base 18.0.10, play-services-auth-blockstore 16.4.0, play-services-auth 21.1.1, play-services-base 18.11.0, play-services-basement 18.11.0, play-services-fido 21.0.0, play-services-identity-credentials 16.0.0-alpha08, play-services-tasks 18.4.1",
+    "version": "play-services-auth-api-phone 18.0.2, play-services-auth-base 18.0.10, play-services-auth-blockstore 16.4.0, play-services-auth 21.1.1, play-services-base 18.11.1, play-services-basement 18.12.0, play-services-fido 21.0.0, play-services-identity-credentials 16.0.0-alpha08, play-services-tasks 18.4.1",
     "files": {
       "play-services-auth-api-phone/third_party_licenses.txt": {
         "url": "https://dl.google.com/android/maven2/com/google/android/gms/play-services-auth-api-phone/18.0.2/play-services-auth-api-phone-18.0.2.aar",
@@ -375,11 +375,11 @@
         "member": "third_party_licenses.txt"
       },
       "play-services-base/third_party_licenses.txt": {
-        "url": "https://dl.google.com/android/maven2/com/google/android/gms/play-services-base/18.11.0/play-services-base-18.11.0.aar",
+        "url": "https://dl.google.com/android/maven2/com/google/android/gms/play-services-base/18.11.1/play-services-base-18.11.1.aar",
         "member": "third_party_licenses.txt"
       },
       "play-services-basement/third_party_licenses.txt": {
-        "url": "https://dl.google.com/android/maven2/com/google/android/gms/play-services-basement/18.11.0/play-services-basement-18.11.0.aar",
+        "url": "https://dl.google.com/android/maven2/com/google/android/gms/play-services-basement/18.12.0/play-services-basement-18.12.0.aar",
         "member": "third_party_licenses.txt"
       },
       "play-services-fido/third_party_licenses.txt": {
