@@ -33,12 +33,12 @@ slf4j = "2.0.20"
 sqldelight = "2.4.1"
 
 # -- server --
-flyway = "13.8.0"
-postgresql = "42.7.13"
+flyway = "13.15.0"
+postgresql = "42.7.15"
 hikaricp = "7.1.0"
-nimbus-jose-jwt = "10.10"
-logback = "1.6.4"
-jackson = "2.22.3"
+nimbus-jose-jwt = "10.11.1"
+logback = "1.6.10"
+jackson = "2.23.1"
 testcontainers = "2.0.5"
 
 # -- engines --
