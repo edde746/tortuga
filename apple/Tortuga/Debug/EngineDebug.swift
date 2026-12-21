@@ -2,10 +2,10 @@ import AVFoundation
 import Foundation
 import Observation
 import OSLog
+import SwiftUI
 import TortugaKit
 #if os(macOS)
 import CoreMedia
-import SwiftUI
 #endif
 
 private let log = Logger(subsystem: "com.edde746.tortuga", category: "mpv")
@@ -223,6 +223,41 @@ struct VideoTeardownProbe: View {
     }
 }
 #endif
+
+/// Debug builds: the playbacks' engines (`MpvPlayerEngine`) and video surfaces (`VideoSurface`) alive, for the UI tests'
+/// probe `app.playbackObjects` (`PlaybackObjectsProbe`): a closed playback lets go of both. Each one made and gone counts
+/// on the main actor, whichever thread its last reference went on.
+@MainActor
+@Observable
+final class PlaybackObjects {
+    static let shared = PlaybackObjects()
+
+    private(set) var engines = 0
+    private(set) var surfaces = 0
+
+    nonisolated static func engine(_ change: Int) {
+        DispatchQueue.main.async { MainActor.assumeIsolated { shared.engines += change } }
+    }
+
+    nonisolated static func surface(_ change: Int) {
+        DispatchQueue.main.async { MainActor.assumeIsolated { shared.surfaces += change } }
+    }
+}
+
+/// Debug builds: `PlaybackObjects` as `engines=<n> surfaces=<n>`, the label of an element the UI tests read
+/// (`app.playbackObjects`) with the player closed.
+struct PlaybackObjectsProbe: View {
+    var body: some View {
+        let objects = PlaybackObjects.shared
+        Color.clear
+            .frame(width: 1, height: 1)
+            .accessibilityElement()
+            .accessibilityLabel(Text(verbatim: "engines=\(objects.engines) surfaces=\(objects.surfaces)"))
+            .accessibilityIdentifier("app.playbackObjects")
+            .allowsHitTesting(false)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+    }
+}
 
 /// Debug builds: the engine's loads, position, speed and audio output, for the UI tests' probe `player.engine`
 /// (`PlayerProbes`):

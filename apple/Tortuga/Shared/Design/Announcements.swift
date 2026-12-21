@@ -21,16 +21,20 @@ extension View {
 
     /// Debug builds: the UI tests' probe of what was announced (`AnnouncementProbe`) over this view. The window's root
     /// has it, and so does each presentation that covers it (a cover takes the screens under it out of XCUITest's
-    /// reach); on the Mac also the probe of the players' video teardown (`VideoTeardownProbe`). Release builds: the view
-    /// as it is.
+    /// reach), and the probe of the playbacks' engines and surfaces alive (`PlaybackObjectsProbe`); on the Mac also the
+    /// probe of the players' video teardown (`VideoTeardownProbe`). Release builds: the view as it is.
     func announcementProbe() -> some View {
         #if DEBUG && os(macOS)
         overlay {
             AnnouncementProbe()
+            PlaybackObjectsProbe()
             VideoTeardownProbe()
         }
         #elseif DEBUG
-        overlay { AnnouncementProbe() }
+        overlay {
+            AnnouncementProbe()
+            PlaybackObjectsProbe()
+        }
         #else
         self
         #endif

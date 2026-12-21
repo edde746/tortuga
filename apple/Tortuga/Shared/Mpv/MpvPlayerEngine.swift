@@ -107,7 +107,10 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
         normalizationFilter: AudioOptionsKt.LOUDNESS_NORMALIZATION_FILTER,
         codecs: { MpvAppleOutput.passthroughCodecs.joined(separator: ",") },
         warn: { message, _ in log.error("mpv \(message, privacy: .public)") },
-        writer: AudioPropertyWriter { [unowned self] name, value in
+        // Weak, not unowned: the shared reconciler, which keeps this closure, goes only once the shared code's garbage
+        // collector collects it, and an unowned reference would keep the engine's memory until then.
+        writer: AudioPropertyWriter { [weak self] name, value in
+            guard let self else { return }
             setProperty(name, value)
             if name == "audio-spdif" { log.notice("audio-spdif = \(value.isEmpty ? "(none)" : value, privacy: .public)") }
         }
@@ -127,6 +130,9 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
         debug = EngineDebug(displayLayer: surface.sampleBufferLayer)
         #elseif DEBUG
         debug = EngineDebug()
+        #endif
+        #if DEBUG
+        PlaybackObjects.engine(1)
         #endif
         let layer = UncheckedBox(surface.renderLayer)
         #if !os(macOS)
@@ -150,6 +156,9 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
     /// require: the block takes it before the engine lets go of it.
     deinit {
         DispatchQueue.main.async { [surface] in withExtendedLifetime(surface) {} }
+        #if DEBUG
+        PlaybackObjects.engine(-1)
+        #endif
     }
 
     // MARK: PlayerEngine

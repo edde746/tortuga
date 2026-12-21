@@ -467,6 +467,27 @@ final class PlayerTests: TortugaUITestCase {
         requireLiveNotResumed(details, "after the player")
     }
 
+    /// The H.264 file played and closed by Menu 8 times from the Streams screen: once the player has closed, every
+    /// playback has let go of its engine and its video surface (the debug probe `app.playbackObjects`), with its mpv core
+    /// and display layer, rather than keeping one per playback while the app runs.
+    func testClosedPlaybacksLetGoOfTheirEnginesAndSurfaces() throws {
+        executionTimeAllowance = 600
+        try launchDev(addon: true, open: ["streams:movie:tt0111161:tt0111161"])
+        for cycle in 1...8 {
+            require("streams.row.1", timeout: 60, "cycle \(cycle): the Streams screen lists the H.264 stream")
+            moveFocus(to: "streams.row.1", with: .down, limit: 2, "cycle \(cycle): Down moves focus to the H.264 stream")
+            press(.select)
+            require("player.video", "cycle \(cycle): Select on the H.264 stream opens the player")
+            requirePlayback(1, timeout: 90)
+            for _ in 0..<3 where element("player.video").exists {
+                press(.menu)
+                _ = waitUntil(3) { !element("player.video").exists }
+            }
+            requireGone("player.video", "cycle \(cycle): Menu closes the player")
+        }
+        requirePlaybackObjectsGone(after: 8)
+    }
+
     /// The screen stays on while the video plays and may dim once it is paused: the app's idle timer (read back by the
     /// debug probe) is off while the H.264 file plays, on once Select has paused it, off again once Select on the
     /// timeline plays it on. The probe goes with the player; the run's app.log has the timer on again after Menu

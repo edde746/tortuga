@@ -168,7 +168,7 @@ import kotlin.time.TimeSource
  * player screen is gone. Call everything on the main thread; the engine may call its listener from any thread.
  */
 class PlaybackSession internal constructor(
-    private val engine: PlayerEngine,
+    engine: PlayerEngine,
     private val profileId: String,
     private val resolver: StreamResolver,
     private val subtitles: SubtitleResolver,
@@ -194,6 +194,9 @@ class PlaybackSession internal constructor(
     /** The profile's hand picks: what came of a picked stream ([PlayRequest.pickId], [PickWatch]) and the next stream's pick. */
     private val picks: StreamPicks? = null,
 ) : PlayerSession {
+    /** The platform's engine until [close] releases it: nothing that outlives the playback holds it through this. */
+    private val engine: PlayerEngine = SessionEngine(engine)
+
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
 
     private val mutableEngineState = MutableStateFlow(EngineState())

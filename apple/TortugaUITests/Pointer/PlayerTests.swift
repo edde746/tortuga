@@ -671,6 +671,27 @@ final class PlayerTests: TortugaUITestCase {
         shotOfThePicture(video, "French SRT line with the second subtitle's Spanish ASS line")
     }
 
+    /// The H.264 file played and closed 8 times from the Streams screen: once the player has closed, every playback has
+    /// let go of its engine and its video surface (the debug probe `app.playbackObjects`), with its mpv core, picture in
+    /// picture and display layer, rather than keeping one per playback while the app runs.
+    func testClosedPlaybacksLetGoOfTheirEnginesAndSurfaces() throws {
+        executionTimeAllowance = 600
+        try launchDev(addon: true, open: ["streams:movie:tt0111161:tt0111161"])
+        for cycle in 1...8 {
+            activate(require("streams.row.1", timeout: 60, "cycle \(cycle): the Streams screen lists the H.264 stream"))
+            let video = require("player.video", timeout: 20, "cycle \(cycle): \(Self.tapping) on the H.264 stream opens the player")
+            requirePlayback(1, timeout: 60)
+            #if os(macOS)
+            showControls(video)
+            ready("player.back").click()
+            requireGone("player.video", "cycle \(cycle): the back button closes the player")
+            #else
+            closePlayer(video, "cycle \(cycle): the controls' back button closes the player")
+            #endif
+        }
+        requirePlaybackObjectsGone(after: 8)
+    }
+
     /// The test addon's English subtitles' title in the player: the addon's name (its subtitles carry no label).
     static let addonSubtitles = "Tortuga Test"
 

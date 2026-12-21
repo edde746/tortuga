@@ -1090,6 +1090,16 @@ class TortugaUITestCase: XCTestCase {
         return position ?? 0
     }
 
+    /// With the player closed after `playbacks` playbacks: waits up to 30 s (the shared code's garbage collector lets go
+    /// of what it held of them on its own schedule) for the debug probe `app.playbackObjects` to count no engine and no
+    /// video surface alive, and prints what it read; fails with the counts left otherwise.
+    func requirePlaybackObjectsGone(after playbacks: Int) {
+        let probe = require("app.playbackObjects", timeout: 5, "the app has the playback objects probe")
+        let gone = waitUntil(30) { probe.label == "engines=0 surfaces=0" }
+        print("app.playbackObjects after \(playbacks) playbacks: \(probe.label)")
+        if !gone { fail("after \(playbacks) playbacks closed, \(probe.label) are still alive; expected none") }
+    }
+
     /// Waits until the player has loaded: no loading text (`player.loading`, while the stream resolves, opens or
     /// buffers). Until the stream opens the controls stay up; their 5 s start once it has opened and run on while it
     /// buffers, and up next's countdown starts only once it plays: a deadline on one of those starts after this. Fails

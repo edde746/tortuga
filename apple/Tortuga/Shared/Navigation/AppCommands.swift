@@ -66,7 +66,7 @@ struct AppCommands: Commands {
             #endif
             Toggle(T.shared.nav.player.pictureInPicture, isOn: Binding(
                 get: { player?.pictureInPictureActive == true },
-                set: { _ in player?.pictureInPicture.toggle() }
+                set: { _ in player?.pictureInPicture?.toggle() }
             ))
             .disabled(player?.pictureInPictureAvailable != true)
             Divider()
@@ -99,9 +99,11 @@ struct DestinationPicker: Equatable {
 /// The player as the Playback menu shows it, published while its keys reach the store: on the Mac by the video while
 /// it holds keyboard focus (`PlayerInputLayer`; a control holding it takes Space and the arrows itself), on iPad and
 /// iPhone by the scene's root while the player is up and no menu, popover or sheet of its is (`playbackCommands(_:)`).
+/// Its picture in picture is the video surface's, held weakly: a menu or a view the system keeps a moment after the
+/// player has closed keeps nothing of the playback's video.
 struct PlaybackCommands: Equatable {
     let store: PlayerStore
-    let pictureInPicture: PictureInPicture
+    private(set) weak var pictureInPicture: PictureInPicture?
     let playPauseLabel: String
     /// Play/pause is enabled, as the controls have it (`canPlayPause`).
     let controls: Bool

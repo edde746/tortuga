@@ -70,10 +70,19 @@ final class VideoSurface: UIView {
         displayLayer.isOpaque = true
         displayLayer.backgroundColor = UIColor.black.cgColor
         layer.addSublayer(displayLayer)
+        #if DEBUG
+        PlaybackObjects.surface(1)
+        #endif
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    #if DEBUG
+    deinit {
+        PlaybackObjects.surface(-1)
+    }
+    #endif
 
     /// The display layer at the view's size in its screen's native scale: the panel's own pixels, which differ from the
     /// interface's scale under Display Zoom and on some iPhones. vo_avfoundation sizes the video's output and its subtitle

@@ -46,10 +46,19 @@ final class VideoSurface: NSView {
         sampleBufferLayer.isOpaque = true
         sampleBufferLayer.backgroundColor = NSColor.black.cgColor
         layer?.addSublayer(sampleBufferLayer)
+        #if DEBUG
+        PlaybackObjects.surface(1)
+        #endif
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    #if DEBUG
+    deinit {
+        PlaybackObjects.surface(-1)
+    }
+    #endif
 
     // Clicks and keys belong to the SwiftUI overlay above.
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
