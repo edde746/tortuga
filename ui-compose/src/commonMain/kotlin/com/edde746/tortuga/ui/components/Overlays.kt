@@ -273,7 +273,8 @@ private fun ForPass(pass: OverlayPass, content: @Composable () -> Unit) {
 /**
  * Draws [content] over every dialog and sheet of the [LocalOverlayHost] while this is composed (in place when there is
  * none: tests): a line that shows whatever covers the screens (a player app's hand-off). Unlike them it neither takes
- * focus on its own nor keeps it: each time [focus] turns non-null focus moves there (a sheet under it lets it go), and
+ * focus on its own nor keeps it: each time [focus] turns non-null focus moves there (a sheet under it lets it go, as it
+ * does whenever focus is in the line, however it came: a dialog opened over the line gives it back as it closes), and
  * while focus is in it Back (Esc, the remote's Back) runs [onBack]. Gone while it has focus, it gives focus back to the
  * control that had it before, else to the dialog or sheet under it, else to the control nearest the opener's place
  * ([FocusHost.closed]).
@@ -293,7 +294,8 @@ internal fun TopOverlay(focus: FocusRequester?, onBack: () -> Unit, content: @Co
                 .onFocusChanged { state ->
                     val had = top.held
                     top.held = state.hasFocus
-                    if (had && !state.hasFocus) host?.topHasFocus = false
+                    // However focus came or went: by [focus], or given back to it (a dialog opened over it closing).
+                    if (had != state.hasFocus) host?.topHasFocus = state.hasFocus
                 }
                 .onKeyEvent { event -> top.held && press.handle(event, back) }
                 .focusGroup(),

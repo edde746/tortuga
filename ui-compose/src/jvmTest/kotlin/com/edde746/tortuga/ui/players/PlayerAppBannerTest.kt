@@ -32,6 +32,7 @@ import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.playback.players.PlayerAppBanner
 import com.edde746.tortuga.ui.adaptive.AdaptiveLayout
+import com.edde746.tortuga.ui.components.ModalOverlay
 import com.edde746.tortuga.ui.components.OverlayHostBox
 import com.edde746.tortuga.ui.components.TortugaButton
 import com.edde746.tortuga.ui.components.TortugaSheet
@@ -52,6 +53,7 @@ class PlayerAppBannerTest {
     private val dispatcher = NavigationEventDispatcher()
     private val back = DirectNavigationEventInput().also { dispatcher.addInput(it) }
     private var banner by mutableStateOf<PlayerAppBanner?>(opening)
+    private var dialog by mutableStateOf(false)
     private var sheetDismissed = 0
     private var playedInTortuga = 0
     private var dismissed = 0
@@ -105,6 +107,23 @@ class PlayerAppBannerTest {
     }
 
     /**
+     * On TV focus that comes back to the banner otherwise than by its own request (a dialog opened over it closing, which
+     * gives focus back to the control it opened over) stays there: the sheet under the banner doesn't take it back.
+     */
+    @Test
+    fun onTvFocusThatComesBackToTheBannerStaysOnIt() = runComposeUiTest {
+        bannerOverSheet(FormFactor.TV)
+        banner = failed
+        onNodeWithText("Play in Tortuga").assertIsFocused()
+
+        dialog = true
+        onNodeWithText("OK").assertIsFocused()
+
+        dialog = false
+        onNodeWithText("Play in Tortuga").assertIsFocused()
+    }
+
+    /**
      * The failed hand-off's banner over the Streams sheet on a phone (411 × 800 dp at twice the pixels). The picture is
      * kept as build/screenshots/player-app-banner-phone.png.
      */
@@ -138,6 +157,7 @@ class PlayerAppBannerTest {
                                 TortugaButton("Second", {})
                             }
                             banner?.let { PlayerAppBannerLine(it, onPlayInTortuga = { playedInTortuga++ }, onDismiss = { dismissed++ }) }
+                            if (dialog) ModalOverlay(title = "Notice", onDismiss = { dialog = false }) { TortugaButton("OK", { dialog = false }) }
                         }
                     }
                 }
