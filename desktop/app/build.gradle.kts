@@ -228,7 +228,9 @@ val licenseGroups = listOf("linux", "windows").associateWith { os -> (licenseApp
 // app ships (licenses/README.md). About shows both: the groups both desktops take in common/, the others in their OS's.
 // compose-dcomp's native library for this OS and architecture is in dcomp/ (AppWindow loads it from there), so the
 // packaged app never unpacks it from its jar.
-// Two groups never hold the same folder: the copy fails on a duplicate. An artifact without licence texts fails it too.
+// Two groups never hold the same folder: the copy fails on a duplicate. An artifact without licence texts fails it too,
+// and on Windows one without vulkan-1.dll beside libmpv-2.dll: Windows refuses libmpv wherever no GPU driver installed
+// the Vulkan loader (the basic display driver, older GPUs), and then no video plays.
 // mpv-build's Linux libmpv carries its DWARF (about 22 MB); the copy here loses it on Linux, where the packages are built
 // (strip --strip-debug keeps the symbol table and the build ID).
 /** Gradle's archive reading, for a task's configuration that the configuration cache keeps. */
@@ -258,10 +260,18 @@ val packagedResources = tasks.register<Sync>("packagedResources") {
     val destination = layout.buildDirectory.dir("app-resources")
     into(destination)
     val natives = files(mpvNativesPath)
+    val needsVulkanLoader = isWindows
     doFirst {
         val licenses = natives.singleFile.resolve("licenses")
         if (licenses.walk().none { it.isFile && it.length() > 0 }) {
             throw GradleException("libmpv's artifact has no licence texts in $licenses (mpv-build.lock.json's pin)")
+        }
+        if (needsVulkanLoader) {
+            val libmpv = natives.singleFile.walk().firstOrNull { it.name == "libmpv-2.dll" }
+                ?: throw GradleException("libmpv's artifact has no libmpv-2.dll in ${natives.singleFile}")
+            if (!libmpv.resolveSibling("vulkan-1.dll").isFile) {
+                throw GradleException("libmpv's artifact has no vulkan-1.dll beside $libmpv (mpv-build.lock.json's pin)")
+            }
         }
     }
     if (isLinux) {

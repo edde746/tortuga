@@ -10,7 +10,8 @@ carries with the other licence texts of the Linux app (licenses/apps.json) in li
 reads them; this script refuses a package whose copyright file differs from it, and the Flatpak copies that folder to
 /app/share/licenses/com.edde746.tortuga, and libmpv's licence texts (the libmpv artifact's licenses/, which the app
 image carries in lib/app/resources/mpv/licenses) to its mpv-build/. The sandbox gets the Wayland socket, the app being
-a native Wayland client whose video is a plane under its window, and X11 only where there is no Wayland. It also gets
+a native Wayland client (compose-dcomp's window) whose video is a plane under its window, and no X11: the app needs a
+Wayland session. It also gets
 the network, PulseAudio, the GPU (dri), the
 Secret Service, where LibsecretStore keeps the account's secrets, and Tortuga in the user's Videos folder
 (xdg-videos/Tortuga, created on the host), the default downloads folder: the sandbox's home is in memory. Its file
