@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { resolve } from "$app/paths";
-	import Meta from "$lib/Meta.svelte";
-	import Turtle from "$lib/Turtle.svelte";
+	import Meta from "#lib/Meta.svelte";
+	import Turtle from "#lib/Turtle.svelte";
 
 	const address = "support@usetortuga.app";
 	const demo = "https://usetortuga.app/demo/manifest.json";
@@ -52,7 +52,7 @@
 				Either way, Tortuga’s server deletes the account and everything it keeps for it: sign-in identities,
 				devices, profiles, addons, library, progress, settings, tracker sign-ins and device links. Server log lines
 				that name the account’s ID go as the log rotates (it keeps at most its newest 30 MB). The server has no
-				backups. The <a href={resolve("/privacy/")}>privacy policy</a> has the details.
+				backups. The <a href={resolve("privacy/")}>privacy policy</a> has the details.
 			</p>
 			<p>An account on a server someone else runs is deleted by that server’s operator.</p>
 		</section>

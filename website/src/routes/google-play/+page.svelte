@@ -1,6 +1,6 @@
 <script lang="ts">
-	import Meta from "$lib/Meta.svelte";
-	import Turtle from "$lib/Turtle.svelte";
+	import Meta from "#lib/Meta.svelte";
+	import Turtle from "#lib/Turtle.svelte";
 
 	const group = "https://groups.google.com/g/edde-testers";
 	const optIn = "https://play.google.com/apps/testing/com.edde746.tortuga";

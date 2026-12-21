@@ -1,7 +1,7 @@
 <!-- Written to build/404.html and served at any unknown path, so its links are root-absolute (see hooks.server.ts). -->
 <script lang="ts">
-	import Meta from "$lib/Meta.svelte";
-	import Turtle from "$lib/Turtle.svelte";
+	import Meta from "#lib/Meta.svelte";
+	import Turtle from "#lib/Turtle.svelte";
 </script>
 
 <Meta title="Page not found · Tortuga" description="There is no page at this address." />

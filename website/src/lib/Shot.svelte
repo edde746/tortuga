@@ -1,7 +1,7 @@
 <!-- A capture from the app, as AVIF with a WebP fallback, from static/shots/<name>-<width>.{avif,webp}. -->
 <script lang="ts">
 	import { asset } from "$app/paths";
-	import type { Asset } from "$app/types";
+	import type { AssetPath } from "$app/types";
 
 	const shots = {
 		"tv-home": { widths: [640, 1024, 1600], ratio: 1080 / 1920 },
@@ -24,8 +24,8 @@
 	const files = $derived(
 		widths.map((width) => ({
 			width,
-			avif: asset(`/shots/${name}-${width}.avif` as Asset),
-			webp: asset(`/shots/${name}-${width}.webp` as Asset),
+			avif: asset(`shots/${name}-${width}.avif` as AssetPath),
+			webp: asset(`shots/${name}-${width}.webp` as AssetPath),
 		})),
 	);
 	const largest = $derived(files[files.length - 1]);

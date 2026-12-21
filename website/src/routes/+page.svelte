@@ -1,16 +1,16 @@
 <script lang="ts">
 	import { resolve } from "$app/paths";
-	import Glyph from "$lib/Glyph.svelte";
-	import Mark from "$lib/Mark.svelte";
-	import Meta from "$lib/Meta.svelte";
-	import Shot from "$lib/Shot.svelte";
-	import Turtle from "$lib/Turtle.svelte";
+	import Glyph from "#lib/Glyph.svelte";
+	import Mark from "#lib/Mark.svelte";
+	import Meta from "#lib/Meta.svelte";
+	import Shot from "#lib/Shot.svelte";
+	import Turtle from "#lib/Turtle.svelte";
 
 	const github = "https://github.com/edde746/tortuga";
 	const release = `${github}/releases/latest`;
 	const download = (file: string) => `${release}/download/${file}`;
 	const appStore = { label: "App Store", href: "https://apps.apple.com/app/id6830231836" };
-	const googlePlay = { label: "Google Play", href: resolve("/google-play/") };
+	const googlePlay = { label: "Google Play", href: resolve("google-play/") };
 	const apks = { label: "APKs", href: release };
 
 	const platforms = [
@@ -353,7 +353,7 @@
 				Your data is not sold. Crash reports carry no account and no addon links, and one switch turns them off. This website sets no cookies and tracks nothing.
 			</p>
 			<div class="actions">
-				<a class="button primary" href={resolve("/privacy/")}>Read the privacy policy</a>
+				<a class="button primary" href={resolve("privacy/")}>Read the privacy policy</a>
 			</div>
 		</div>
 	</div>

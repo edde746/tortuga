@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { resolve } from "$app/paths";
-	import Meta from "$lib/Meta.svelte";
-	import Turtle from "$lib/Turtle.svelte";
+	import Meta from "#lib/Meta.svelte";
+	import Turtle from "#lib/Turtle.svelte";
 </script>
 
 <Meta
@@ -170,7 +170,7 @@
 			<section id="keeping" aria-labelledby="keeping-title">
 				<h2 id="keeping-title">Keeping and deleting data</h2>
 				<ul>
-					<li><strong>Delete your account</strong> at any time in Settings, under Account, with “Delete account”, or without the app by email (see <a href="{resolve('/support/')}#delete">Support</a>). It immediately deletes the account and everything under it from the server (sign-in identities, devices, synced data, tracker sign-ins and device links) and signs out every device. It also asks Apple and GitHub to remove Tortuga’s access, where the server holds their token, and Trakt, Simkl and MDBList to revoke the tracker sign-ins. Where Apple’s or GitHub’s access couldn’t be removed, the app tells you where to remove it yourself. Log lines that name the account go as the log rotates.</li>
+					<li><strong>Delete your account</strong> at any time in Settings, under Account, with “Delete account”, or without the app by email (see <a href="{resolve('support/')}#delete">Support</a>). It immediately deletes the account and everything under it from the server (sign-in identities, devices, synced data, tracker sign-ins and device links) and signs out every device. It also asks Apple and GitHub to remove Tortuga’s access, where the server holds their token, and Trakt, Simkl and MDBList to revoke the tracker sign-ins. Where Apple’s or GitHub’s access couldn’t be removed, the app tells you where to remove it yourself. Log lines that name the account go as the log rotates.</li>
 					<li><strong>Remove a sign-in method</strong> in Settings, under Account and Sign-ins. The server deletes it and, where it holds an Apple or GitHub token for it, asks Apple or GitHub to remove Tortuga’s access.</li>
 					<li><strong>Sign out a single device</strong> in Settings, under Account and Devices. A device that hasn’t been used for 180 days is signed out automatically, and its session deleted.</li>
 					<li><strong>Removing something that syncs</strong>, such as an addon or a library item, removes it from your devices. The server keeps a small deletion marker with the item’s ID, encrypted like the rest, until the account is deleted, so devices that were offline remove it too.</li>

@@ -1,15 +1,15 @@
 <script lang="ts">
 	import "../app.css";
 	import { asset, resolve } from "$app/paths";
-	import Mark from "$lib/Mark.svelte";
-	import Turtle from "$lib/Turtle.svelte";
+	import Mark from "#lib/Mark.svelte";
+	import Turtle from "#lib/Turtle.svelte";
 
 	let { children } = $props();
 </script>
 
 <svelte:head>
-	<link rel="icon" href={asset("/favicon.svg")} type="image/svg+xml" />
-	<link rel="apple-touch-icon" href={asset("/apple-touch-icon.png")} />
+	<link rel="icon" href={asset("favicon.svg")} type="image/svg+xml" />
+	<link rel="apple-touch-icon" href={asset("apple-touch-icon.png")} />
 </svelte:head>
 
 <a class="skip" href="#main">Skip to content</a>
@@ -21,8 +21,8 @@
 			<ul>
 				<li class="wide"><a href="{resolve('/')}#how">How it works</a></li>
 				<li><a href="{resolve('/')}#platforms">Platforms</a></li>
-				<li><a href={resolve("/privacy/")}>Privacy</a></li>
-				<li><a href={resolve("/support/")}>Support</a></li>
+				<li><a href={resolve("privacy/")}>Privacy</a></li>
+				<li><a href={resolve("support/")}>Support</a></li>
 				<li class="wide"><a href="https://github.com/edde746/tortuga">GitHub</a></li>
 			</ul>
 		</nav>
@@ -44,8 +44,8 @@
 			</p>
 		</div>
 		<ul class="footer-links">
-			<li><a href={resolve("/privacy/")}>Privacy policy</a></li>
-			<li><a href={resolve("/support/")}>Support</a></li>
+			<li><a href={resolve("privacy/")}>Privacy policy</a></li>
+			<li><a href={resolve("support/")}>Support</a></li>
 			<li><a href="https://github.com/edde746/tortuga">Source code</a></li>
 			<li><a href="https://www.gnu.org/licenses/gpl-3.0.html">Licence: GPL-3.0</a></li>
 			<li><a href="https://github.com/edde746">Made by edde746</a></li>

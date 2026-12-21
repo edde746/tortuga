@@ -6,8 +6,8 @@ root-absolute. Its one script reads the page's own address to show the name and 
 (tortuga://detail?type=<type>&id=<id>); it sends nothing anywhere. The page fetches nothing about the title.
 -->
 <script lang="ts">
-	import Meta from "$lib/Meta.svelte";
-	import Turtle from "$lib/Turtle.svelte";
+	import Meta from "#lib/Meta.svelte";
+	import Turtle from "#lib/Turtle.svelte";
 
 	// Plain JavaScript, run as the page loads (the site ships no Svelte runtime). A malformed escape in the address
 	// reads as a link without its title.
