@@ -221,7 +221,13 @@ private class CoreStart(
     val window: AppWindow,
     /** What closing the window does until [DesktopApp] takes it, and again once [DesktopApp.restart] lets it go. */
     val startingClose: (DirectCompositionCloseReason) -> Unit,
-)
+) {
+    /**
+     * The link the next app follows as it shows: the one the app started with ([Cli.link]); after [DesktopApp.restart],
+     * the one the ended app's root still held (a link handed over while its startup failure screen showed). UI thread.
+     */
+    var link: String? = cli.link
+}
 
 /**
  * Starts the shared core on this thread (`bootstrap`), then fills the window ([DesktopApp]) on the UI thread once the
@@ -605,7 +611,7 @@ private class DesktopApp(private val start: CoreStart, private val boot: AppBoot
             }
         }
         test?.mark("contentSet")
-        cli.link?.let(::openLink)
+        start.link?.let(::openLink)
         instance?.receive { link ->
             uiThread.execute {
                 window.raise()
@@ -672,12 +678,14 @@ private class DesktopApp(private val start: CoreStart, private val boot: AppBoot
     /**
      * The startup failure screen's Retry, and its Reset data ([resetData]: the database set aside once the core is
      * closed; a failure throws, and the screen says so): releases what this app holds as [close] does, keeping the
-     * window and the data directory, then starts the core again ([startCoreAgain]). UI thread.
+     * window and the data directory, then starts the core again ([startCoreAgain]), whose app follows the link this
+     * one's root still held ([CoreStart.link]). UI thread.
      */
     private suspend fun restart(resetData: Boolean) {
         if (closing.compareAndSet(false, true)) {
             window.onClose = start.startingClose
             watching?.cancel()
+            start.link = root?.waitingLink
             app?.close()
             root?.close()
             withContext(Dispatchers.IO) {
