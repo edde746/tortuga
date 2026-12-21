@@ -1,12 +1,12 @@
 # Scheduled, client-side encrypted Postgres backups to S3-compatible storage. The base image's
 # pg_dump/pg_restore match the server's Postgres major version; age encrypts, rclone talks S3, supercronic schedules.
 # Pinned by digest, as the server's base images are; bump it deliberately.
-FROM postgres:18-alpine@sha256:10a5c69a83035ab5239f5620d708520e8b28f5aa1f2b20143e6024532edadfb5
+FROM postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
 
 ARG TARGETARCH
-ARG SUPERCRONIC_VERSION=v0.2.49
-ARG SUPERCRONIC_SHA256_AMD64=a53ae236602c7338aba3fbaff40bda6300eae3b9fedb8261eb06cfe3724430c1
-ARG SUPERCRONIC_SHA256_ARM64=02aa0cb229ba09050cba6638059dadb9eedc2276632ea43d6a57a2f8c1629dd5
+ARG SUPERCRONIC_VERSION=v0.2.52
+ARG SUPERCRONIC_SHA256_AMD64=e618162b8c48b42027460defcfebf68349011c99c65e263a9965623a035be48f
+ARG SUPERCRONIC_SHA256_ARM64=24b5a952bd025cb4d49f900b9c68e3d7c525e155296b08457cb9bc6514be2a1d
 
 RUN apk add --no-cache age rclone ca-certificates \
     && case "$TARGETARCH" in \

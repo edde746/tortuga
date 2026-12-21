@@ -9,7 +9,7 @@
 # build stage is then skipped: `docker build --build-context dist=<installDist dir> ...`.
 
 # Base images pinned by digest, so two builds of one commit run on the same bytes; bump the digests deliberately.
-FROM eclipse-temurin:27-jdk-resolute@sha256:11fb95031e5720b9f6efc684658fde4f3d5a2318cced98602c882df0b328d22c AS build
+FROM eclipse-temurin:27-jdk-resolute@sha256:3240edc68020ae7017f807988f1cae752b5d083879a351c1f28dc6b270a084a2 AS build
 WORKDIR /src
 COPY . .
 # Hosts without an Android SDK build with tortuga.android=false (settings.gradle.kts); Kotlin compiles in-process so
@@ -26,7 +26,7 @@ RUN --mount=type=cache,target=/root/.gradle,id=tortuga-gradle,sharing=locked \
 FROM scratch AS dist
 COPY --from=build /src/server/build/install/tortuga-server /
 
-FROM eclipse-temurin:27-jre-resolute@sha256:7520762e9fac9c34ae0ef3a898ff0e9fc652b019860ab859728b17df41f2b497
+FROM eclipse-temurin:27-jre-resolute@sha256:76868e7c0f4a3fe21d1a86c2736fc2d0cf0e486b5164a0ca05e2c7044f9bbcab
 # curl for the health check below: Temurin's images carry none since JDK 27.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends curl \
@@ -36,11 +36,8 @@ RUN apt-get update \
 COPY --from=dist / /opt/tortuga-server
 USER 10001:10001
 # The JVM's whole footprint fits a container of 384 MB or more with headroom (server/README.md, Memory).
-# -XX:-UseBASE64Intrinsics turns off HotSpot's AVX-512 Base64 decoder, which writes past its output on malformed input
-# (CVE-2026-114938, "Java4Shell") on this runtime image's JDK 27+35. Remove it, here and in compose.hosted.yaml, once the
-# runtime image's digest moves to a Temurin 27 with the fix (27.0.1.1 or later).
 ENV TORTUGA_PORT=8080 \
-    JAVA_OPTS="-XX:MaxRAMPercentage=45 -XX:MaxDirectMemorySize=32m -XX:ReservedCodeCacheSize=64m -XX:+ExitOnOutOfMemoryError -XX:-UseBASE64Intrinsics"
+    JAVA_OPTS="-XX:MaxRAMPercentage=45 -XX:MaxDirectMemorySize=32m -XX:ReservedCodeCacheSize=64m -XX:+ExitOnOutOfMemoryError"
 EXPOSE 8080
 # curl, not a second JVM: a JVM per check costs about half a CPU-second and 45 MB in the server's cgroup.
 HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --start-interval=2s --retries=3 \
