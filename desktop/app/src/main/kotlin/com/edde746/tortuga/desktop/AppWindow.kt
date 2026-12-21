@@ -10,6 +10,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import com.edde746.tortuga.desktop.linux.KdeDecorationPalette
+import com.edde746.tortuga.desktop.linux.WaylandOutputs
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.ui.theme.TortugaColors
 import dev.composedcomp.DirectCompositionCloseReason
@@ -94,18 +95,21 @@ internal class AppWindow(private val test: TestLaunch?) {
     val isMinimized: Boolean get() = state.placementMode == WindowPlacementMode.Minimized
 
     /**
-     * Opens the window with a content area of [widthDp]×[heightDp] (on Windows at [pixelsPerDp] pixels a dp instead of
-     * the display's scale, a test launch's `--ui-scale`), scaled down to fit the work area on Windows (the screen without its taskbar:
-     * Windows clamps a larger window to the whole screen, which puts the player's controls under the taskbar) and centred
-     * there; under Wayland the compositor places it. Resizing stops at [MinimumWindowSize], or at the fitted size where
-     * that is smaller. Returns once the window has closed; throws when it couldn't open.
+     * Opens the window with a content area of [widthDp]×[heightDp] (at [pixelsPerDp] pixels a dp instead of the
+     * display's scale, a test launch's `--ui-scale`), scaled down to fit: on Windows the work area (the screen without
+     * its taskbar: Windows clamps a larger window to the whole screen, which puts the player's controls under the
+     * taskbar), centred there; under Wayland the smallest output with room for the title bar and a panel
+     * ([WaylandOutputs]: KWin maps a larger window as it is, beyond the screen), where the compositor places it.
+     * Resizing stops at [MinimumWindowSize], or at the fitted size where that is smaller. Returns once the window has
+     * closed; throws when it couldn't open.
      */
     fun run(widthDp: Int, heightDp: Int, pixelsPerDp: Float?) {
         val fit = if (isWindows) Win32WorkArea.fit(widthDp, heightDp, pixelsPerDp) else null
+        val waylandFit = if (isLinux) WaylandOutputs.fit(widthDp, heightDp, pixelsPerDp) else null
         val config = DirectCompositionConfig(
             title = T.app.name,
-            widthDp = fit?.widthDp ?: widthDp,
-            heightDp = fit?.heightDp ?: heightDp,
+            widthDp = fit?.widthDp ?: waylandFit?.first ?: widthDp,
+            heightDp = fit?.heightDp ?: waylandFit?.second ?: heightDp,
             x = fit?.x ?: Int.MIN_VALUE,
             y = fit?.y ?: Int.MIN_VALUE,
             darkTitleBar = true,
