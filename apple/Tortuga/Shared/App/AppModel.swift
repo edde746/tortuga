@@ -33,6 +33,18 @@ final class AppModel {
     /// The shown destination's back stack, bottom to top.
     var backStack: [any Route] { stacks.state.current }
 
+    #if os(macOS)
+    /// The shell shows the player (`AppShell`): its route on top of the shown back stack, with a playback for it.
+    var playerShown: Bool { Self.player(on: backStack, playing: state.state.playback != nil) }
+
+    /// `playerShown` as the navigator and the session have it now, ahead of the views while it changes.
+    var playerShownNow: Bool { Self.player(on: stacks.now.current, playing: state.now.playback != nil) }
+
+    private static func player(on stack: [any Route], playing: Bool) -> Bool {
+        playing && BackStackLayout.companion.of(backStack: stack).screens.last is RoutePlayer
+    }
+    #endif
+
     /// `route` is the top of the stack it is on (`NavigationStacks.stackOf`): nothing over it, whether or not its
     /// destination shows, so a destination shown again isn't a screen come back to.
     func isTop(_ route: any Route) -> Bool {

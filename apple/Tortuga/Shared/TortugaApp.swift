@@ -199,9 +199,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// The system's chrome in the app's one theme, dark, whatever the Mac's appearance: the window's title bar and
     /// toolbar, its sheets, alerts and file panels, the menus and popovers, Sparkle's windows. Set before the window
-    /// opens, so its first frame is dark too.
+    /// opens, so its first frame is dark too. The full-screen title bar's transparency follows the window into full
+    /// screen from before AppKit restores it there (`FullScreenTitleBar`).
     func applicationWillFinishLaunching(_ notification: Notification) {
         NSApp.appearance = NSAppearance(named: .darkAqua)
+        FullScreenTitleBar.install()
     }
 
     /// SwiftUI opens the window on the open-application event LaunchServices sends. Started without one (the binary

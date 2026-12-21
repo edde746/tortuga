@@ -24,6 +24,13 @@ final class StoreObserver<State> {
         return observers == 0 ? flow.value : mirrored
     }
 
+    /// The flow's value itself, which may be ahead of `state`'s mirror while `observe()` hasn't reached a change yet. It
+    /// still updates as `observe()` mirrors the flow.
+    var now: State {
+        _ = mirrored
+        return flow.value
+    }
+
     /// The flow's value as `observe()` last mirrored it.
     private var mirrored: State
     @ObservationIgnored private var observers = 0

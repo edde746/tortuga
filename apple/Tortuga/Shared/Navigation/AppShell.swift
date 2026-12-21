@@ -106,6 +106,7 @@ struct AppShell: View {
             .overlay {
                 if playerShown, let playback {
                     PlayerScreen(playback: playback).id(ObjectIdentifier(playback))
+                        .environment(\.playerPresence, PlayerPresence(observed: { [app] in app.playerShown }, now: { [app] in app.playerShownNow }))
                 }
             }
             // A window sheet, over the screens or the player alike.

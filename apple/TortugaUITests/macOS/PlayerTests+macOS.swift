@@ -257,6 +257,73 @@ extension PlayerTests {
         requireEpisode("S1E3", video, "a click on up next")
     }
 
+    /// The test addon's own series (three 20 s episodes; the stream in a binge group, so each episode plays without
+    /// asking), each episode's player replacing the one before in place: Next episode twice and Previous episode in a
+    /// window, then Previous episode in full screen, the window showing no toolbar under any of them, nor once it is out
+    /// of full screen again. Back in full screen, Next episode there: the back button on the title row takes a click as
+    /// a mouse makes it (`clickPointer`), which closes the player and leaves full screen, and the series' details have
+    /// their toolbar and its Back button again.
+    func testEpisodesReplacingEachOtherKeepTheToolbarHiddenAndHandItBack() throws {
+        executionTimeAllowance = 600
+        try launchDev(addon: true, open: ["board", "detail:series:tortuga-series", "streams:series:tortuga-series:tortuga-series:1:1"])
+        addTeardownBlock { [weak self] in
+            guard let self, self.app.state == .runningForeground, self.isFullScreen else { return }
+            try? self.leaveFullScreen()
+        }
+        if isFullScreen {
+            try leaveFullScreen()
+            requireFullScreen(false, "the window launched full screen")
+        }
+        let toolbarBack = app.toolbars.buttons.matching(NSPredicate(format: "label == 'Back' OR identifier == 'Back'")).firstMatch
+        if !toolbarBack.exists(within: 10) { fail("the series' details under their Streams sheet have no Back in the toolbar") }
+        ready(require("streams.row.1", timeout: 60, "the first episode's Streams sheet lists the stream in a binge group")).click()
+        let video = require("player.video", timeout: 20, "a click on the stream opens the player")
+        requireEpisode("S1E1", video, "the stream picked")
+        requireNoToolbar("the first episode")
+        // Each episode replaces the player in place; the toolbar is read for a while after each, as the replaced
+        // player's view goes.
+        for (code, button) in [("S1E2", "player.next"), ("S1E3", "player.next"), ("S1E2", "player.previous")] {
+            replaceEpisode(button, code, video)
+            requireNoToolbar("\(code) from \(button)")
+        }
+        // Paused, the controls stay up.
+        pause(video)
+        ready("player.fullscreen").click()
+        requireFullScreen(true, "the player's full-screen button")
+        replaceEpisode("player.previous", "S1E1", video)
+        pause(video)
+        ready("player.fullscreen").click()
+        requireFullScreen(false, "the player's exit full screen button")
+        requireNoToolbar("S1E1 from Previous episode in full screen, back in a window")
+        shot("replaced in full screen, back in a window", of: XCUIScreen.main)
+        app.typeKey("f", modifierFlags: [])
+        requireFullScreen(true, "F")
+        replaceEpisode("player.next", "S1E2", video)
+        pause(video)
+        var failures: [String] = []
+        try backByClick(video, "S1E2 from Next episode in full screen", &failures)
+        require("detail.play", timeout: 10, "the back button returns to the series' details")
+        if !toolbarBack.exists(within: 5) { failures.append("the series' details, back from the player, have no Back in the toolbar") }
+        shot("details after the player", of: XCUIScreen.main)
+        if !failures.isEmpty { fail(failures.joined(separator: "\n")) }
+    }
+
+    /// Plays the episode `code` by the controls' `button` (Next or Previous episode), the episode playing paused first
+    /// so the controls stay up for the click.
+    private func replaceEpisode(_ button: String, _ code: String, _ video: XCUIElement) {
+        pause(video)
+        showControls(video)
+        ready(require(button, timeout: 5, "the controls offer \(button)")).click()
+        requireEpisode(code, video, "\(button) to \(code)")
+    }
+
+    /// The window shows no toolbar for 3 s while the player is up.
+    private func requireNoToolbar(_ what: String) {
+        if !holds(for: 3, { app.toolbars.buttons.count == 0 }) {
+            fail("\(what): the window shows its toolbar over the player: \(app.toolbars.buttons.count) buttons")
+        }
+    }
+
     /// The test addon's own series from its last episode (three 20 s episodes; the stream in a binge group, so the
     /// episode before plays from the same group without asking): Previous episode, then a disabled Next episode, around
     /// back, play/pause and forward (shot as "last episode"); Previous plays the second episode, both enabled (shot as
