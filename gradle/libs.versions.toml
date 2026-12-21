@@ -30,7 +30,7 @@ slf4j = "2.0.19"
 
 # -- data --
 # Publishes tvOS artifacts (native-driver, coroutines-extensions).
-sqldelight = "2.3.2"
+sqldelight = "2.4.1"
 
 # -- server --
 flyway = "13.8.0"
