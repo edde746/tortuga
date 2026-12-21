@@ -152,8 +152,8 @@ jobs:
         with:
           distribution: temurin
           java-version: |
-            25.0.4+101.0.LTS
-            27.0.0+35
+            25.0.5+100000002.0.LTS
+            27.0.1+100000004
       - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
 
       - name: Require signing for a release
@@ -319,7 +319,7 @@ jobs:
       - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
         with:
           distribution: temurin
-          java-version: 27.0.0+35
+          java-version: 27.0.1+100000004
       - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
       # The runner has 7 GB of memory, less than the heaps gradle.properties gives Gradle (6 GB) and the Kotlin daemon
       # (4 GB) for local builds; the user home's gradle.properties overrides the project's, for Xcode's Gradle phase too.
@@ -390,7 +390,7 @@ jobs:
       - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
         with:
           distribution: temurin
-          java-version: 27.0.0+35
+          java-version: 27.0.1+100000004
       - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
       # The runner has 7 GB of memory, less than the project's local heaps: as in build-ios.
       - name: Fit the Gradle heaps to the runner
@@ -614,8 +614,8 @@ jobs:
         with:
           distribution: temurin
           java-version: |
-            25.0.4+101.0.LTS
-            27.0.0+35
+            25.0.5+100000002.0.LTS
+            27.0.1+100000004
       - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
 
       # The portable zip first: a Store package refused (MARKETING_VERSION below 1.0.0, build-msix.ps1) still leaves
@@ -690,8 +690,8 @@ jobs:
         with:
           distribution: temurin
           java-version: |
-            25.0.4+101.0.LTS
-            27.0.0+35
+            25.0.5+100000002.0.LTS
+            27.0.1+100000004
       - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
 
       # The app's runtime is JetBrains Runtime 25 (desktop/app/build.gradle.kts): this build, checked by its sha512.
@@ -700,10 +700,10 @@ jobs:
       - name: Install JetBrains Runtime
         run: |
           case "$ARCH" in
-            x64) jbr=jbrsdk-25.0.4.1-linux-x64-b635.75
-              sha512=eb9806ffc8226a53ece596730de2a1d5923bee85cd0eeb0e30fa3f21a2c561b0dfe8c29d1c17d6675ba91649e9aa010d85f4fb428bfc96a035d104a23e4e2f50 ;;
-            arm64) jbr=jbrsdk-25.0.4.1-linux-aarch64-b635.75
-              sha512=f34ec0721110c2ee539854dd4f7ecb4c5f6700daa0f97bc996f18e0b44e359c75fd946799fbdda7c454978a1780f6f5f7348de51c18d44f5d2c482c60a3220a4 ;;
+            x64) jbr=jbrsdk-25.0.5.1-linux-x64-b635.117
+              sha512=fa55f740a8d15d25bcb6953cc4bab75803f9ddc22436981232b074ef54277f1e9619635328a62595e467cbf1ee00b95d23f93cf49f6ffb1b00c68f99a16ac14a ;;
+            arm64) jbr=jbrsdk-25.0.5.1-linux-aarch64-b635.117
+              sha512=161f7572d89e8a010d155b08360ef6765779ffb858fabe40fffe6ddc0099776185ce0718fede9974abc68cbc593c4a936a914c58367d1a305deec1523ec7e9f9 ;;
           esac
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/$jbr.tar.gz" "https://cache-redirector.jetbrains.com/intellij-jbr/$jbr.tar.gz"
           echo "$sha512  $RUNNER_TEMP/$jbr.tar.gz" | sha512sum -c -
