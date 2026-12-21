@@ -82,6 +82,67 @@ final class DuoLayoutTests: TortugaUITestCase {
         shot("cover, playback info")
     }
 
+    /// The player on the cover turned to either side, paused with its controls up. The cover's camera sits in a corner,
+    /// which iOS 27.1 gives the player as an 82 pt safe area across the edge that corner is on (the top turned left, the
+    /// bottom turned right), read from the probe `player.screenCorners`: the bar along that edge stays along it, at the
+    /// window's edge as on a phone without the camera there, and none of its parts lies under the camera, which it
+    /// keeps clear of at its side (shots "cover <side>, player").
+    func testCoverPlayerBarsKeepClearOfTheCameraTurnedEitherWay() throws {
+        pose("closed")
+        pose("landscape-left")
+        try launchDev(addon: true, open: ["board", "detail:movie:\(movie)"])
+        activate(require("detail.play", timeout: 60, "the movie's details show Play"))
+        activate(require("streams.row.0", timeout: 60, "Play opens the Streams sheet"))
+        let video = require("player.video", timeout: 20, "the stream opens the player")
+        requirePlayback(1, timeout: 90)
+        for side in ["landscape-left", "landscape-right"] {
+            pose(side)
+            showPlayerControls(video, "\(side): a tap brings the player's controls up")
+            // Paused, the controls stay up.
+            let paused = app.descendants(matching: .any)
+                .matching(NSPredicate(format: "identifier == 'player.playPause' AND label == 'Play'")).firstMatch
+            if !paused.exists { tapPlayerControl("player.playPause", video: video, until: { paused.exists }, "\(side): play/pause pauses") }
+            let reading = require("player.screenCorners", "\(side): the player's screen corners probe").value as? String ?? ""
+            guard let housings = cameraHousings(reading) else { return fail("\(side): no safe area and corners in the probe: '\(reading)'") }
+            if housings.isEmpty { fail("\(side): the probe finds no camera in a corner of the cover: '\(reading)'") }
+            shot("cover \(side), player")
+            let window = windowFrame
+            for housing in housings {
+                let bar = element(housing.onTop ? "player.bar.top" : "player.bar.bottom")
+                let parts = bar.descendants(matching: .any).allElementsBoundByIndex.filter { !$0.frame.isEmpty && !$0.identifier.isEmpty }
+                if parts.isEmpty { fail("\(side): \(bar.identifier) holds nothing") }
+                for part in parts where part.frame.intersects(housing.frame) {
+                    fail("\(side): \(part.identifier) at \(part.frame) lies under the camera at \(housing.frame)")
+                }
+                let drawn = parts.map(\.frame).reduce(CGRect.null) { $0.union($1) }
+                // Nearer the window's edge than the camera's safe area reaches: not pushed a whole band in.
+                let gap = housing.onTop ? drawn.minY - window.minY : window.maxY - drawn.maxY
+                if gap >= housing.inset {
+                    fail("\(side): \(bar.identifier) at \(drawn) sits \(gap) pt from the window's edge, the camera's whole \(housing.inset) pt band")
+                }
+            }
+        }
+    }
+
+    /// The screen's corners that reach as far in as their edge's safe area, from the probe's reading (the safe area's
+    /// top, leading, bottom and trailing insets, then each corner's width and height: top leading, top trailing, bottom
+    /// leading, bottom trailing), as frames in the window with their edge's safe area; nil for a reading without the
+    /// corners.
+    private func cameraHousings(_ reading: String) -> [(frame: CGRect, onTop: Bool, inset: CGFloat)]? {
+        let values = reading.split(separator: " ").compactMap { Double($0) }
+        guard values.count == 12 else { return nil }
+        let window = windowFrame
+        return (0..<4).compactMap { corner in
+            let onTop = corner < 2
+            let edge = onTop ? values[0] : values[2]
+            let (width, height) = (values[4 + corner * 2], values[5 + corner * 2])
+            guard edge > 0, height >= edge else { return nil }
+            let x = corner % 2 == 0 ? window.minX : window.maxX - width
+            let y = onTop ? window.minY : window.maxY - height
+            return (CGRect(x: x, y: y, width: width, height: height), onTop, CGFloat(edge))
+        }
+    }
+
     /// A sheet over the shell, whose vertical bar shows beside the page under it, in portrait at the right.
     func testCoverStreamsSheetHasNoStrip() throws {
         pose("closed")
