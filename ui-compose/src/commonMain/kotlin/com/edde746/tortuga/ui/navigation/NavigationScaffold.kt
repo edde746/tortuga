@@ -62,6 +62,7 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
@@ -76,6 +77,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -101,6 +103,9 @@ import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.TvSafeVertical
+import dev.edde746.focus.FocusHost
+import dev.edde746.focus.FocusOpener
+import dev.edde746.focus.LocalFocusHost
 import dev.edde746.focus.LocalOverlayOpeners
 import dev.edde746.focus.focusEntry
 import dev.edde746.focus.isFocusVisible
@@ -205,7 +210,8 @@ fun NavigationScaffold(
     val ime = WindowInsets.ime
     val keyboardUp by remember(ime, density) { derivedStateOf { ime.getBottom(density) > 0 } }
     val tvColumnEntry = remember { FocusRequester() }
-    val towardColumn = if (side != null && kind == NavigationKind.TV_SIDE) Modifier.towardTvColumn(tvColumnEntry) else Modifier
+    val screenReturn = remember { ScreenReturn() }
+    val towardColumn = if (side != null && kind == NavigationKind.TV_SIDE) Modifier.towardTvColumn(tvColumnEntry).returnedTo(screenReturn) else Modifier
     Box(modifier.fillMaxSize()) {
         // Beside the screen's place, under the navigation: the background, where no backdrop runs.
         if (start > 0.dp) Box(Modifier.width(start).fillMaxHeight().background(TortugaColors.Background))
@@ -224,7 +230,7 @@ fun NavigationScaffold(
             CompositionLocalProvider(LocalOverlayOpeners provides false) {
                 when (kind) {
                     NavigationKind.RAIL -> Rail(destinations, selected, onSelect, footer)
-                    NavigationKind.TV_SIDE -> TvSideNavigation(destinations, selected, onSelect, footer, tvColumnEntry)
+                    NavigationKind.TV_SIDE -> TvSideNavigation(destinations, selected, onSelect, footer, tvColumnEntry, screenReturn)
                     NavigationKind.BAR -> Unit
                 }
             }
@@ -492,7 +498,9 @@ private fun RailItem(destination: TopLevelDestination, selected: Boolean, spacin
  * Collapsed it has no background: a screen's backdrop runs under it, dimmed ([NavigationBackdrop]), and sideways rows
  * end at its edge ([navigationOverlap]). Open, it has the background and dims the screen beside it. [entry] is on the
  * [selected] destination, else the first: Left asked of it comes in as a move from the screen does
- * ([towardTvColumn]).
+ * ([towardTvColumn]). Right (Left in a right-to-left layout) from it goes back to the screen's element focus left
+ * from ([screen]), not to the one level with the focused destination; after a destination was picked there, it moves
+ * into the screen shown as any move does.
  */
 @Composable
 private fun TvSideNavigation(
@@ -501,7 +509,10 @@ private fun TvSideNavigation(
     onSelect: (TopLevelDestination) -> Unit,
     footer: (@Composable (expanded: Boolean) -> Unit)?,
     entry: FocusRequester,
+    screen: ScreenReturn,
 ) {
+    val host = LocalFocusHost.current
+    val toScreen = if (LocalLayoutDirection.current == LayoutDirection.Rtl) Key.DirectionLeft else Key.DirectionRight
     var open by remember { mutableStateOf(false) }
     // Read while measuring: the widening re-lays the column out on each frame without composing it again.
     val width = animateDpAsState(if (open) TvExpandedWidth else TvCollapsedWidth, tween(180), label = "tvNav")
@@ -518,6 +529,7 @@ private fun TvSideNavigation(
                 .fillMaxHeight()
                 .drawBehind { drawRect(TortugaColors.Background, alpha = opacity.value) }
                 .padding(horizontal = 12.dp, vertical = TvSafeVertical)
+                .onPreviewKeyEvent { event -> event.type == KeyEventType.KeyDown && event.key == toScreen && screen.back(host) }
                 .onFocusChanged { open = it.hasFocus }
                 .focusEntry(entry.takeIf { selected != null }),
         ) {
@@ -528,7 +540,11 @@ private fun TvSideNavigation(
             ) {
                 val entered = selected ?: destinations.first()
                 for (destination in destinations) {
-                    TvItem(destination, destination == selected, open, if (destination == entered) Modifier.focusRequester(entry) else Modifier) { onSelect(destination) }
+                    TvItem(destination, destination == selected, open, if (destination == entered) Modifier.focusRequester(entry) else Modifier) {
+                        // Another screen shows: the element left is gone with the one before.
+                        screen.left = null
+                        onSelect(destination)
+                    }
                 }
             }
             footer?.invoke(open)
@@ -555,6 +571,36 @@ private fun Modifier.towardTvColumn(entry: FocusRequester): Modifier {
         val direction = if (rtl) FocusDirection.Right else FocusDirection.Left
         focusManager.moveFocus(direction) || entry.requestFocus(direction)
     }
+}
+
+/**
+ * The screen's element focus left from for the TV column ([FocusHost.opener]), kept as it leaves the screen's place
+ * ([returnedTo]). Compose's own memory of the place reaches only its child that had focus (the screen shown), and Right
+ * from the column is a move from the focused destination, which lands on whatever is level with it: a card in a lower
+ * shelf lost its place.
+ */
+private class ScreenReturn {
+    var left: FocusOpener? = null
+
+    /**
+     * Focus back to the element it left, as an overlay closing gives it back ([FocusHost.closed]): to the element
+     * itself, else, once it is gone (it left its screen meanwhile), to its screen's place for it. False, leaving the move
+     * to Compose, when no element is known.
+     */
+    fun back(host: FocusHost?): Boolean {
+        val opener = left ?: return false
+        left = null
+        if (host == null) return false
+        host.closed(opener, held = true)
+        return true
+    }
+}
+
+/** The screen's place as a focus group that keeps the element focus leaves it from in [screen]. */
+@Composable
+private fun Modifier.returnedTo(screen: ScreenReturn): Modifier {
+    val host = LocalFocusHost.current
+    return focusProperties { onExit = { screen.left = host?.opener() } }.focusGroup()
 }
 
 /** A TV destination: a pill that rests surfaceHigh while [selected] and turns the primary fill with focus (no growth). */
