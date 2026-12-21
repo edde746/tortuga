@@ -237,8 +237,8 @@ curl http://127.0.0.1:8080/v2/info
 
 ## Contributing
 
-[CONTRIBUTING.md](CONTRIBUTING.md) covers the prerequisites, building and testing, strings and translations, and pull
-requests.
+[CONTRIBUTING.md](CONTRIBUTING.md) covers the prerequisites, building and testing, strings and translations, pull
+requests, and the Contributor License Agreement every pull request accepts.
 
 ## Licence
 

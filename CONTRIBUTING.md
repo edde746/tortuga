@@ -205,6 +205,8 @@ row`.
 
 ## Pull requests
 
+- New features and large changes start as an issue, so their design and scope are agreed before any code; a pull
+  request without that discussion may be closed.
 - One change per pull request, branched from `main`, titled like a commit.
 - Run the checks for what you changed: the Gradle command under Build and test for Kotlin (and `:server:test` for
   `server/`), the three Apple builds when `shared` or `apple/` changed, `bun run check` and `bun run build` for the
@@ -213,7 +215,38 @@ row`.
   the three Apple builds for macOS, and the website's check and build; it runs on every push to `main` and every pull
   request, and a failing job keeps its test reports as an artifact.
 - A behaviour change comes with a test that fails without it.
-- A UI change comes with screenshots of every platform it touches.
+- A change to what the app shows comes with screenshots in the pull request's description, before and after, on every
+  platform it touches (phone, tablet, Android TV, iPhone, iPad, Mac, Apple TV, Windows, Linux). A change to motion,
+  focus or navigation comes with a short screen recording instead.
 - New strings come in all 21 languages.
-- Contributions are licensed under the GNU General Public License, version 3 only, the licence of the repository
-  ([LICENSE](LICENSE)).
+- A pull request made with an AI assistant names the models used in its description (e.g. Claude Sonnet 4.5, GPT-5,
+  Gemini 3 Pro).
+- The description contains the sentence of the Contributor License Agreement below.
+
+## Contributor License Agreement
+
+Every pull request's description contains this sentence, written by the person who submits it:
+
+> I have read and agree to the terms in CONTRIBUTING.md.
+
+A pull request without it is not merged. With it, you agree to these terms for everything you submit in that pull
+request, its later commits included (the "Contribution"):
+
+1. **Copyright assignment.** You assign to edde746 (the "Owner"), who owns the Tortuga project, all copyright in the
+   Contribution, worldwide and for its full term, effective when the Contribution is merged.
+2. **Licence where assignment is not possible.** Where the law does not allow that assignment, or it is not
+   effective, you instead grant the Owner a perpetual, worldwide, irrevocable, royalty-free, transferable and
+   exclusive licence, with the right to sublicense, to use, copy, modify, publish, distribute and relicense the
+   Contribution.
+3. **Any licence.** The Owner may distribute the Contribution under the GNU General Public License, version 3 only, the
+   repository's licence ([LICENSE](LICENSE)), and under any other terms, proprietary and commercial ones included, and
+   in app stores.
+4. **Licence back.** The Owner grants you a perpetual, worldwide, non-exclusive, royalty-free licence to use, copy,
+   modify, distribute and sublicense your own Contribution for any purpose.
+5. **Patents.** You grant the Owner and everyone who receives the Contribution from the Owner a perpetual, worldwide,
+   royalty-free, irrevocable licence to any patent claims you can license that the Contribution infringes.
+6. **Your right to submit.** You confirm that the Contribution is your own work, or that you have the right to submit
+   it under these terms, including your employer's permission where it is needed. Name any third-party code and its
+   licence in the pull request's description; these terms do not transfer rights in that code.
+
+The Contribution is provided as is, without warranty, and you are not required to support it.
