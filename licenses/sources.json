@@ -257,9 +257,9 @@
     "notices": [
       "SLF4J"
     ],
-    "version": "2.0.19",
+    "version": "2.0.20",
     "files": {
-      "LICENSE.txt": "https://raw.githubusercontent.com/qos-ch/slf4j/v_2.0.19/LICENSE.txt"
+      "LICENSE.txt": "https://raw.githubusercontent.com/qos-ch/slf4j/v_2.0.20/LICENSE.txt"
     }
   },
   "compose/jspecify": {

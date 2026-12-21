@@ -26,7 +26,7 @@ edde746-mpv-desktop = "0.1.5"
 
 # Slices add their own versions under their marker (keeps parallel merges apart).
 # -- addons --
-slf4j = "2.0.19"
+slf4j = "2.0.20"
 
 # -- data --
 # Publishes tvOS artifacts (native-driver, coroutines-extensions).
