@@ -111,7 +111,8 @@ enum PlayerOrientation {
             Task { @MainActor in settle(in: scene) }
         }
         inFlight = (number, turn.mask, false, watch)
-        scene.requestGeometryUpdate(.iOS(interfaceOrientations: turn.mask)) { error in
+        // UIKit declares no queue for the error handler: a closure isolated to the main actor would trap off it.
+        scene.requestGeometryUpdate(.iOS(interfaceOrientations: turn.mask)) { @Sendable error in
             log.error("player orientation: the turn failed: \(String(describing: error), privacy: .public)")
             Task { @MainActor in
                 guard inFlight?.number == number else { return }
