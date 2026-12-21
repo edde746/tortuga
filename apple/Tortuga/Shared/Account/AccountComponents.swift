@@ -238,16 +238,20 @@ struct PageDismissButton: View {
 }
 
 extension View {
-    /// The remote's Back (tvOS Menu) and the Mac's Escape run `action` while this view is on screen; nil leaves them
-    /// alone. iOS has neither: there Escape presses the page's or sheet's visible Back, Cancel or Close
-    /// (`keyboardShortcut(.cancelAction)`), which works without focus, where a key press (`onKeyPress`) needs it.
+    /// The remote's Back (tvOS Menu), a keyboard's Escape on tvOS and the Mac's Escape run `action` while this view is on
+    /// screen; nil leaves them alone. iOS has neither: there Escape presses the page's or sheet's visible Back, Cancel or
+    /// Close (`keyboardShortcut(.cancelAction)`), which works without focus, where a key press (`onKeyPress`) needs it.
     @ViewBuilder
     func backAction(_ action: (() -> Void)?) -> some View {
         #if os(iOS)
         self
         #else
         if let action {
+            #if os(tvOS)
+            modifier(TVBackAction(action: action))
+            #else
             onExitCommand(perform: action)
+            #endif
         } else {
             self
         }
@@ -259,6 +263,23 @@ extension View {
         shelfFocusSection()
     }
 }
+
+#if os(tvOS)
+/// The remote's Back and a keyboard's Escape run `action` (`backAction`). Escape is no exit command on tvOS: left
+/// alone, the presentation took it and closed without `action`.
+private struct TVBackAction: ViewModifier {
+    let action: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .onExitCommand(perform: action)
+            .onKeyPress(.escape) {
+                action()
+                return .handled
+            }
+    }
+}
+#endif
 
 /// A notice at the top of a screen (why this device was signed out), with a dismiss button: a `SettingsNotice`, its
 /// icon at full strength, on a card.

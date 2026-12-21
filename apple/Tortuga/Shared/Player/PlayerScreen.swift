@@ -164,8 +164,12 @@ struct PlayerScreen: View {
         // Wherever focus is (the video, a control), the remote's Play/Pause goes to Now Playing's toggle, which the same
         // press reaching the command center doesn't toggle twice, and Back to the store.
         .onPlayPauseCommand { playback.apple.nowPlaying.remotePlayPause() }
-        .onExitCommand {
-            if !RemotePress.send(.back, to: store) { store.dispatch(command: PlayerCommandBack.shared) }
+        .onExitCommand(perform: back)
+        // A keyboard's Escape (the Simulator's too) is no exit command: left alone, the player's cover took it and
+        // closed the player from inside any menu.
+        .onKeyPress(.escape) {
+            back()
+            return .handled
         }
         .background {
             RemoteSwipe(store: store, scrubs: swipeScrubs(state), opensInfo: swipeOpensInfo(state))
@@ -320,6 +324,12 @@ struct PlayerScreen: View {
     #endif
 
     #if os(tvOS)
+    /// Back, from the remote or a keyboard: the store's keymap's, else the store's own.
+    private func back() {
+        let store = playback.store
+        if !RemotePress.send(.back, to: store) { store.dispatch(command: PlayerCommandBack.shared) }
+    }
+
     /// A swipe scrubs while the video has the remote (the controls down) or the timeline has focus, and nothing else
     /// holds it (`PlayerUiState.remoteHeld`); never while this device can't seek (`canSeek`: live, a guest of a
     /// host-only room).

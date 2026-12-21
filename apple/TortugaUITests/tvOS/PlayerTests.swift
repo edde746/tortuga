@@ -8,7 +8,8 @@ import XCTest
 /// subtitle delay in its menu, and
 /// a click-pad scrub on the focused timeline, then Menu closing the open menu before it leaves the player; Menu closes
 /// each menu with focus back on its button, as AVKit's do (a pick too), and the playback info with focus back on what
-/// opened it; the H.264 file's Now Playing info and a click-pad seek with the controls down. The live test
+/// opened it; a keyboard's Escape steps back as Menu does, a menu first, then the player; the H.264 file's Now Playing
+/// info and a click-pad seek with the controls down. The live test
 /// addon's 24/7 channel plays live (`LiveTestSupport`): Now Playing a live stream, play/pause focused in the timeline's
 /// place with the live label right after it, the click-pad seeking nothing, and nothing kept once it closed. The 4:3 clip
 /// through the panel's Options tab: each fit (the first from this device's setting) and a zoom, shot with its
@@ -174,6 +175,34 @@ final class PlayerTests: TortugaUITestCase {
         press(.menu)
         requireGone("player.info.panel", timeout: 5, "Menu closes the playback info")
         requireFocus("player.scrub", "Menu closes the playback info opened from the timeline with focus on the timeline")
+    }
+
+    /// A keyboard's Escape (one paired with the Apple TV, the Mac's in the Simulator) steps back as the remote's Menu
+    /// does: over the paused remux it closes the open Audio menu, focus back on its button, the player still up; with
+    /// no menu open it leaves the player for the Streams screen.
+    func testEscapeOnAKeyboardClosesTheMenuBeforeThePlayer() throws {
+        try launchDev(addon: true, open: ["streams:movie:tt0111161:tt0111161"])
+        requireFocus("streams.row.0", timeout: 60, "the remux stream has focus once the Streams screen lists them")
+        press(.select)
+        require("player.video", "Select on the remux stream opens the player")
+        requirePlayback(2, timeout: 90)
+        putAwaySkipButton()
+        pauseWithSelect()
+        walkControls(to: "player.audio", "the remote reaches the audio button")
+        press(.select)
+        require("player.menu", timeout: 5, "Select on the audio button opens its menu")
+        typeEscape()
+        requireGone("player.menu", timeout: 5, "Escape closes the audio menu")
+        if !element("player.video").exists { return fail("Escape on the audio menu closed the player, not the menu") }
+        requireFocus("player.audio", "Escape closes the audio menu with focus on its button")
+        shot("escape closed the menu")
+        // Paused, the controls stay up: the next Escape leaves the player, as Menu does.
+        for _ in 0..<2 where element("player.video").exists {
+            typeEscape()
+            _ = waitUntil(3) { !element("player.video").exists }
+        }
+        requireGone("player.video", "Escape with no menu open closes the player")
+        require("streams.row.0", "Escape returns to the Streams screen")
     }
 
     /// Up from the timeline lands on the first button of the row above it, whichever buttons a title has: Speed on a

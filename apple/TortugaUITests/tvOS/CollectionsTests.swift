@@ -5,8 +5,8 @@ import XCTest
 /// from its link, its summary walked by Down to Import and Up back onto its last line; launched again, Home opens with
 /// focus on the first collection's first tile; a tile opens its folder (a rows folder shows the missing addon's note
 /// with its action in the remote's reach; in a tabs folder Up from the grid reaches the tabs; Menu comes back to the
-/// tile); the editor asks before Menu drops a change (Keep editing focused first); a collection's row moved up in
-/// Settings → Home leads Home.
+/// tile); the editor asks before Menu, or a keyboard's Escape, drops a change (Keep editing focused first); a
+/// collection's row moved up in Settings → Home leads Home.
 final class CollectionsTests: TortugaUITestCase {
     func testImportFromALinkWalksItsSummaryAndHomeOpensOnItsFirstTile() throws {
         let data = freshDataName()
@@ -87,6 +87,12 @@ final class CollectionsTests: TortugaUITestCase {
         press(.select)
         requireGone("collections.editor.discard.keep", "Keep editing answers the question")
         if !element("collections.editor.title").exists(within: 5) { fail("Keep editing closes the editor") }
+        // A keyboard's Escape asks as Menu does.
+        typeEscape()
+        requireDialogFocus("collections.editor.discard.keep", "Escape after a change asks first, as Menu does")
+        press(.select)
+        requireGone("collections.editor.discard.keep", "Keep editing answers the question Escape asked")
+        if !element("collections.editor.title").exists(within: 5) { fail("Keep editing after Escape closes the editor") }
         press(.menu)
         focusDialogButton("collections.editor.discard.confirm", "Menu asks again; the remote reaches Discard")
         press(.select)

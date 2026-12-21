@@ -1343,14 +1343,17 @@ class TortugaUITestCase: XCTestCase {
             : CGRect(x: bar.maxX, y: window.minY, width: window.maxX - bar.maxX, height: window.height)
     }
 
-    /// How many poses, screenshots and contrast settings (`pose-<n>`, `screen-<n>`, `contrast-<n>`) the tests have asked
-    /// the hook for in this run: the run's watcher takes each event's name once.
+    #endif
+
+    #if !os(macOS)
+    /// How many poses, screenshots, contrast settings and keys (`pose-<n>`, `screen-<n>`, `contrast-<n>`, `key-<n>`) the
+    /// tests have asked the hook for in this run: the run's watcher takes each event's name once.
     private static var simulatorAsks = 0
 
-    /// Asks the run's hook (`TORTUGA_EXCHANGE`) for `what` of the simulator (its pose or `screen`, or an
-    /// Increase Contrast setting) as the event `<kind>-<n>` (`<what> <exchange>`) and waits up to 60 s for its answer in
-    /// `<exchange>/replies/<kind>-<n>`: that file once it reads `ok …`, else why not. Written with `.atomic`, not
-    /// `publish`, whose own failure would come back here through the failure's screenshot.
+    /// Asks the run's hook (`TORTUGA_EXCHANGE`) for `what` of the simulator (its pose or `screen`, an Increase Contrast
+    /// setting, or a hardware keyboard's key) as the event `<kind>-<n>` (`<what> <exchange>`) and waits up to 60 s for
+    /// its answer in `<exchange>/replies/<kind>-<n>`: that file once it reads `ok …`, else why not. Written with
+    /// `.atomic`, not `publish`, whose own failure would come back here through the failure's screenshot.
     private func askSimulatorHook(_ kind: String, _ what: String) -> Result<URL, HarnessError> {
         guard let path = ProcessInfo.processInfo.environment["TORTUGA_EXCHANGE"], !path.isEmpty else {
             return .failure(HarnessError("TORTUGA_EXCHANGE is not set: the simulator's \(kind) needs the hook's exchange folder as TEST_RUNNER_TORTUGA_EXCHANGE"))
@@ -1374,7 +1377,9 @@ class TortugaUITestCase: XCTestCase {
         if !answer.hasPrefix("ok ") { return .failure(HarnessError("the simulator didn't take \(what): \(answer)")) }
         return .success(reply)
     }
+    #endif
 
+    #if os(iOS)
     /// Puts the foldable simulator (the iPhone Duo) in `pose`, as Device Hub's pose controls do: `open` (the app on the
     /// inner screen), `closed` (on the cover screen), or the device turned, `portrait`, `landscape-left` or
     /// `landscape-right` (XCUIDevice's orientation turns nothing on the Duo), once the simulator shows it
@@ -2071,6 +2076,14 @@ class TortugaUITestCase: XCTestCase {
                 return last == .some(frame)
             }
         }
+    }
+
+    /// Types Escape on a hardware keyboard, as one paired with an Apple TV, or the Mac's in Simulator's window, sends
+    /// it: a key of its own, not the remote's Menu. XCUIRemote has only the remote's buttons, and XCTest's typed keys go
+    /// to text input on tvOS, so the run's hook types it into the simulator (`askSimulatorHook`'s `key`). Fails when the
+    /// hook doesn't.
+    func typeEscape() {
+        if case .failure(let error) = askSimulatorHook("key", "escape") { fail(error.description) }
     }
 
     /// Puts the system keyboard away with Menu, which keeps the text typed, and presses again while the keyboard stays
