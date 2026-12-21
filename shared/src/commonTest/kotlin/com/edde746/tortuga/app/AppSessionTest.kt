@@ -38,6 +38,7 @@ import com.edde746.tortuga.strings.T
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -272,6 +273,31 @@ class AppSessionTest {
         app.playback.play(MOVIE_REQUEST)
         assertEquals(1, platform.playbacks.size, "a closed app starts no playback")
         assertEquals(1, platform.log.count { it.endsWith("engine released") })
+    }
+
+    /**
+     * A playback closed leaves nothing of its own running in the app's scope, which outlives it (watch together's view
+     * of the player among them): what runs there after one playback is all that runs there after four, so nothing in it
+     * holds a closed playback's engine.
+     */
+    @Test
+    fun closedPlaybacksLeaveNothingRunningInTheAppsScope() = runTest {
+        val (app, _) = app()
+        fun Job.tree(): Sequence<Job> = children.flatMap { sequenceOf(it) + it.tree() }
+        val appJob = assertNotNull(app.graph.scope.coroutineContext[Job])
+        suspend fun playAndClose() {
+            app.playback.play(MOVIE_REQUEST)
+            runCurrent()
+            val playback = assertNotNull(app.state.value.playback)
+            playback.store.dispatch(PlayerCommand.Close)
+            playback.session.awaitClosed()
+            runCurrent()
+        }
+
+        playAndClose()
+        val afterOne = appJob.tree().count()
+        repeat(3) { playAndClose() }
+        assertEquals(afterOne, appJob.tree().count(), "jobs in the app's scope after four playbacks, against after one")
     }
 
     @Test

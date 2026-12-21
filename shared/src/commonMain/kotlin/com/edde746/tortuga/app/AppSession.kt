@@ -805,6 +805,9 @@ class AppSession internal constructor(
     private fun wireWatchTogether() {
         val room = watchTogether
         playback.room = object : PlaybackRoom {
+            /** The player's watch together while its playback runs, closed as it ends. */
+            private var playerWatch: RoomPlayerWatch? = null
+
             override val inRoom: Boolean get() = room.state.value.inRoom
 
             override fun beforePlay(request: PlayRequest): PlayRequest? = room.playback.beforePlay(request)
@@ -812,13 +815,17 @@ class AppSession internal constructor(
             override fun onStarted(active: ActivePlayback) {
                 // A kids profile has no Watch together: its player offers no room to start and follows none.
                 if (kidsActive) return
-                active.store.attachWatch(RoomPlayerWatch(room, room.playback, active.watch, scope))
+                val watch = RoomPlayerWatch(room, room.playback, active.watch, scope)
+                playerWatch = watch
+                active.store.attachWatch(watch)
                 room.playback.onStarted(active.watch)
             }
 
             override fun onStopped(active: ActivePlayback, replaced: Boolean) {
                 room.playback.onStopped(active.watch, replaced)
                 active.store.attachWatch(null)
+                playerWatch?.close()
+                playerWatch = null
             }
         }
     }

@@ -9,6 +9,9 @@ import com.edde746.tortuga.watch.WatchPlayback
 import com.edde746.tortuga.watch.WatchState
 import com.edde746.tortuga.watch.WatchTogether
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -26,6 +29,8 @@ import kotlin.math.roundToLong
 /**
  * Watch together in [active]'s player ([PlayerWatch]): the room from [watch], this playback's part in it from
  * [playback] (attached to the room or not, a guest's search for its file, paused here alone), formatted for the views.
+ * [state] follows them until [close]: the playback has ended, and nothing of it stays reachable from [scope], the app
+ * session's, which outlives it.
  */
 internal class RoomPlayerWatch(
     private val watch: WatchTogether,
@@ -33,6 +38,9 @@ internal class RoomPlayerWatch(
     private val active: RoomPlayback,
     private val scope: CoroutineScope,
 ) : PlayerWatch {
+    /** [state]'s sharing, in [scope] until [close]. */
+    private val sharing = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
+
     override val state: StateFlow<PlayerWatchUi?> = combine(
         watch.state,
         playback.attached,
@@ -42,7 +50,7 @@ internal class RoomPlayerWatch(
     ) { state, _, _, (pickFailed, _, searchFailed), live ->
         build(state, playback.routes(active), playback.follows(active), pickFailed, searchFailed, playback.stoppedHere(active), live)
     }.stateIn(
-        scope,
+        sharing,
         SharingStarted.WhileSubscribed(),
         build(
             watch.state.value, playback.routes(active), playback.follows(active), playback.pickFailed.value, playback.searchFailed.value,
@@ -53,6 +61,9 @@ internal class RoomPlayerWatch(
     override val notices: Flow<String> = watch.events.mapNotNull { event ->
         WatchText.event(event, watch.state.value.media?.let { it.episodeLine?.let { line -> T.detail.infoJoin(isolate(it.title), line) } ?: it.title }, watch.state.value.party.peerId)
     }
+
+    /** The playback ended: [state] stops following the room and the playback, which it then no longer holds. */
+    fun close() = sharing.cancel()
 
     override val routesControls: Boolean get() = playback.routes(active)
 
