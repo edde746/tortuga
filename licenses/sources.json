@@ -58,20 +58,20 @@
     "notices": [
       "kotlinx.serialization"
     ],
-    "version": "1.11.0",
+    "version": "1.13.0",
     "files": {
-      "LICENSE.txt": "https://raw.githubusercontent.com/Kotlin/kotlinx.serialization/v1.11.0/LICENSE.txt",
-      "license/NOTICE.txt": "https://raw.githubusercontent.com/Kotlin/kotlinx.serialization/v1.11.0/license/NOTICE.txt"
+      "LICENSE.txt": "https://raw.githubusercontent.com/Kotlin/kotlinx.serialization/v1.13.0/LICENSE.txt",
+      "license/NOTICE.txt": "https://raw.githubusercontent.com/Kotlin/kotlinx.serialization/v1.13.0/license/NOTICE.txt"
     }
   },
   "common/kotlinx-io": {
     "notices": [
       "kotlinx-io"
     ],
-    "version": "0.9.1",
+    "version": "0.9.3",
     "files": {
-      "LICENSE": "https://raw.githubusercontent.com/Kotlin/kotlinx-io/0.9.1/LICENSE",
-      "NOTICE": "https://raw.githubusercontent.com/Kotlin/kotlinx-io/0.9.1/NOTICE"
+      "LICENSE": "https://raw.githubusercontent.com/Kotlin/kotlinx-io/0.9.3/LICENSE",
+      "NOTICE": "https://raw.githubusercontent.com/Kotlin/kotlinx-io/0.9.3/NOTICE"
     }
   },
   "common/kotlinx-atomicfu": {
@@ -89,9 +89,9 @@
     "notices": [
       "Ktor"
     ],
-    "version": "3.6.0",
+    "version": "3.6.3",
     "files": {
-      "LICENSE": "https://raw.githubusercontent.com/ktorio/ktor/3.6.0/LICENSE"
+      "LICENSE": "https://raw.githubusercontent.com/ktorio/ktor/3.6.3/LICENSE"
     }
   },
   "common/sqldelight": {
@@ -230,9 +230,9 @@
     "notices": [
       "OkHttp"
     ],
-    "version": "5.5.0",
+    "version": "5.5.1",
     "files": {
-      "LICENSE.txt": "https://raw.githubusercontent.com/lysine-dev/okhttp/parent-5.5.0/LICENSE.txt"
+      "LICENSE.txt": "https://raw.githubusercontent.com/lysine-dev/okhttp/parent-5.5.1/LICENSE.txt"
     }
   },
   "compose/okio": {
@@ -248,7 +248,7 @@
     "notices": [
       "Public Suffix List"
     ],
-    "version": "OkHttp 5.5.0's copy (publicsuffix/list main before OkHttp 5.5.0's tag)",
+    "version": "OkHttp 5.5.0's copy, which 5.5.1 ships unchanged (publicsuffix/list main before OkHttp 5.5.0's tag)",
     "files": {
       "LICENSE": "https://raw.githubusercontent.com/publicsuffix/list/a77cfe0674a4b05c6e2448c01f3cb2c965a1b6d8/LICENSE"
     }
