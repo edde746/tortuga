@@ -111,6 +111,7 @@ import com.edde746.tortuga.ui.theme.TvSafeVertical
 import com.edde746.tortuga.ui.theme.contentDirection
 import dev.edde746.focus.FocusHost
 import dev.edde746.focus.FocusHostBox
+import dev.edde746.focus.FocusLayer
 import dev.edde746.focus.FocusOpener
 import dev.edde746.focus.focusEntry
 import dev.edde746.focus.focusHomeGroup
@@ -149,7 +150,9 @@ internal val LocalOverlayHost = staticCompositionLocalOf<OverlayHost?> { null }
  * control that opened it ([FocusHostBox]). The content and the overlays share the window's Back key press
  * ([LocalBackPress]) and know the press key held down ([LocalHeldSelect]); on the desktop the mouse's back button is
  * Back as well ([mouseBack]). A screen reader reaches only the newest dialog or sheet: what lies under it (the app, an
- * earlier one) has no semantics while it is open, as the scrim keeps touch and focus from it.
+ * earlier one) has no semantics while it is open, as the scrim keeps touch and focus from it. Each dialog and sheet is a
+ * modal [FocusLayer] and each [TopOverlay] one that owns focus only while it has it, so a sheet's own list takes focus
+ * as its rows come, also under a line that takes none, and none under a dialog or a line that has focus.
  */
 @Composable
 internal fun OverlayHostBox(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
@@ -163,10 +166,12 @@ internal fun OverlayHostBox(modifier: Modifier = Modifier, content: @Composable 
             overlays = {
                 for ((index, entry) in host.entries.withIndex()) {
                     key(entry) {
-                        Box(if (index == host.entries.lastIndex) Modifier else Modifier.clearAndSetSemantics { }) { entry() }
+                        Box(if (index == host.entries.lastIndex) Modifier else Modifier.clearAndSetSemantics { }) {
+                            FocusLayer(modal = true) { entry() }
+                        }
                     }
                 }
-                for (top in host.tops) key(top) { top() }
+                for (top in host.tops) key(top) { FocusLayer(modal = false) { top() } }
             },
             content = content,
         )

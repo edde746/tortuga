@@ -8,11 +8,11 @@
 #   apple/project.yml                   the MPVKit Swift package revision (the line tagged "# mpv-build pin"), which
 #                                       must equal the lock's apple commit (the dev.edde746.mpv-artifacts plugin fails
 #                                       the build when they differ)
-# Android has no pin here: mpv-build's mpv-engine-android library brings its runtime as dev.edde746:mpv-android from
-# Maven Central, at the engine's version in gradle/libs.versions.toml.
+# Android has no pin here: mpv-build's mpv-engine-android library, at the engine's version in gradle/libs.versions.toml,
+# brings its runtime as dev.edde746:mpv-android from mpv-build's Maven repository.
 #
-# Windows and Linux are on 0d2ea97, Apple on bff757e (mpv-build's 0.1.0 release; both over 92e408b's binaries: FFmpeg's
-# patch 0044, a numeric host's certificate identity verified). Linux's libmpv links libstdc++, which libplacebo's
+# Every platform is on 2f8512f, mpv-build's 0.2.1 release (Windows' libmpv-2.dll beside the Vulkan loader it imports).
+# Linux's libmpv links libstdc++, which libplacebo's
 # std::from_chars calls on the user shader path need (mpv-build #34; before it, SteamOS 3.8 failed the first shader with
 # an undefined symbol).
 #

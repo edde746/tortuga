@@ -30,6 +30,7 @@ class ThirdPartyNoticesCoverageTest {
         "com.squareup.okhttp3" to "OkHttp",
         "com.squareup.okio" to "Okio",
         "dev.edde746:mpv-android" to "mpv-build",
+        "dev.edde746:mpv-subtitle-fonts" to "Go Noto Current",
         "dev.whyoleg.cryptography" to "cryptography-kotlin",
         "io.coil-kt.coil3" to "Coil",
         "io.ktor" to "Ktor",
@@ -70,7 +71,8 @@ class ThirdPartyNoticesCoverageTest {
      * `dev.edde746` group but for mpv-android: kmp-kit's (desktop-platform, trackers, compose-focus) and mpv-build's
      * Kotlin engine (mpv-engine-core, mpv-engine-desktop, mpv-engine-android), the app's code that moved out to be
      * shared, which bundles none of mpv-build's third-party components: those come with `dev.edde746:mpv-android`
-     * (libmpv, FFmpeg and the JNI glue for Android) and the libmpv artifacts, under the mpv-build notice.
+     * (libmpv, FFmpeg and the JNI glue for Android) and the libmpv artifacts, under the mpv-build notice; its subtitle
+     * fonts, `dev.edde746:mpv-subtitle-fonts`, are under Go Noto Current's (in [notices]).
      */
     private val firstParty = "dev.edde746:"
 

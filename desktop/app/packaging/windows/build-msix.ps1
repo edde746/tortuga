@@ -209,8 +209,14 @@ foreach ($Architecture in $AppDirs.Keys) {
             throw "Incomplete $Architecture app image: $($AppDirs[$Architecture]) has no $Required"
         }
     }
-    if (-not (Get-ChildItem -LiteralPath (Join-Path $AppDirs[$Architecture] "app\resources\mpv") -Recurse -Filter "libmpv-2.dll")) {
-        throw "Incomplete $Architecture app image: no libmpv-2.dll in app\resources\mpv"
+    $Libmpv = @(Get-ChildItem -LiteralPath (Join-Path $AppDirs[$Architecture] "app\resources\mpv") -Recurse -Filter "libmpv-2.dll")
+    if ($Libmpv.Count -ne 1) {
+        throw "Incomplete $Architecture app image: expected one libmpv-2.dll in app\resources\mpv, found $($Libmpv.Count)"
+    }
+    # The Vulkan loader libmpv-2.dll imports, beside it: Windows has one only where a GPU driver installed it, and
+    # without one it refuses libmpv-2.dll. The app loads it from there before libmpv.
+    if (-not (Test-Path -LiteralPath (Join-Path $Libmpv[0].DirectoryName "vulkan-1.dll") -PathType Leaf)) {
+        throw "Incomplete $Architecture app image: no vulkan-1.dll beside $($Libmpv[0].FullName)"
     }
     foreach ($Text in $LicenseTexts) {
         if (-not (Test-Path -LiteralPath (Join-Path $AppDirs[$Architecture] "app\resources\licenses\$Text") -PathType Leaf)) {

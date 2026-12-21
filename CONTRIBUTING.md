@@ -28,17 +28,18 @@ and Linux, SwiftUI apps for iOS, iPadOS, macOS and tvOS, libmpv from
 libmpv arrives with the build; there is no manual step. On Android the engine's version pins it; for the other
 platforms `mpv-build.lock.json` records the mpv-build commit each is pinned to:
 
-- Android: Gradle fetches mpv-build's `mpv-android` AAR (libmpv, FFmpeg and the JNI glue) from Maven Central as
-  `dev.edde746:mpv-android`, at the engine's version in `gradle/libs.versions.toml` (`mpv-engine`), with
-  `mpv-engine-android`; the lock has no Android entry.
+- Android: Gradle fetches mpv-build's `mpv-android` AAR (libmpv, FFmpeg and the JNI glue) from mpv-build's Maven
+  repository as `dev.edde746:mpv-android`, at the version (its content key) that `mpv-engine-android`, at
+  `edde746-mpv` in `gradle/libs.versions.toml`, depends on; the lock has no Android entry.
 - Windows and Linux: mpv-build's `dev.edde746.mpv-artifacts` Gradle plugin downloads the pinned libmpv tarballs from
   `mpv-build.lock.json` and checks their sha256.
 - Apple: Swift Package Manager fetches MPVKit (libmpv, FFmpeg and libass as XCFrameworks, and the `MpvEngine` Swift
   engine over them) from mpv-build at the revision in `apple/project.yml`, which must equal the lock's apple commit
   (the `dev.edde746.mpv-artifacts` plugin fails the Gradle build when they differ).
 
-Windows and Linux are on 0d2ea97, Apple on bff757e (mpv-build's 0.1.0 release; both over 92e408b's binaries: FFmpeg's
-patch 0044, a numeric host's certificate identity verified). Linux's libmpv links libstdc++, which libplacebo's
+Every platform is on 2f8512f, mpv-build's 0.2.1 release (the engine's version): FFmpeg ends a `Content-Range` without a
+last byte at its `Content-Length`, and Windows' libmpv-2.dll ships beside the Vulkan loader it imports
+(`vulkan-1.dll`), which the desktop app packages with it. Linux's libmpv links libstdc++, which libplacebo's
 `std::from_chars` calls on the user shader path need (mpv-build #34; before it, SteamOS 3.8 failed the first shader
 with an undefined symbol). From mpv-build's pull
 request #14 (069cc95f5, patch 0142) on, subtitles show a refresh early on MediaTek Android TV boxes, as on Amlogic

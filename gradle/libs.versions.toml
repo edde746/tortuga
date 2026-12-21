@@ -13,16 +13,20 @@ androidx-activity = "1.13.0"
 androidx-core = "1.17.0"
 jetbrains-lifecycle = "2.11.0"
 androidx-test-runner = "1.7.0"
-# Gradle plugins: the strings' code generator (the kit's dev.edde746.strings) and mpv-build's libmpv tarballs
-# (dev.edde746.mpv-artifacts).
-edde746-strings = "0.1.1"
-mpv-artifacts = "0.1.0"
+# The shared libraries (https://github.com/edde746/kmp-kit: trackers, compose-focus and the strings generator;
+# https://github.com/edde746/mpv-build: mpv's engines, and the libmpv artifacts plugin, released apart from them).
+edde746-kit = "0.4.0"
+edde746-mpv = "0.2.1"
+edde746-mpvArtifacts = "0.1.0"
+# The desktop's last releases on an AWT window: kit 0.3 and later take their file dialogs and engine 0.2 its video
+# from a compose-dcomp window, which app-desktop doesn't have yet. mpv-engine-desktop 0.1.5 runs on mpv-engine-core
+# 0.2.1, whose API is 0.1's.
+edde746-desktop-platform = "0.2.4"
+edde746-mpv-desktop = "0.1.5"
 
 # Slices add their own versions under their marker (keeps parallel merges apart).
 # -- addons --
 slf4j = "2.0.19"
-# app-desktop: the kit's Windows and Linux system services.
-desktop-platform = "0.1.1"
 
 # -- data --
 # Publishes tvOS artifacts (native-driver, coroutines-extensions).
@@ -49,10 +53,6 @@ zxing = "3.5.4"
 # Streaming reads of the anime mapping datasets (trackers/ids); the kotlinx-io Ktor 3.6 already brings.
 kotlinx-io = "0.9.1"
 
-# -- trackers --
-# The tracker service clients (Trakt, Simkl, MDBList, MyAnimeList, AniList): the kit's trackers library.
-edde746-trackers = "0.1.1"
-
 # -- watch together --
 # Open Watch Party's Kotlin SDK (rooms, sync, matching), on Kotlin 2.4.10, coroutines, serialization and Ktor as above.
 openwatchparty = "1.1.0"
@@ -78,12 +78,6 @@ sentry = "8.61.1"
 # Sentry's Gradle plugin: the UUID of each release build's R8 mapping file, which its reports name (app-android).
 sentry-android-gradle = "6.24.0"
 
-# -- mpv engine --
-# mpv-build's Kotlin engine: the engine API and mpv's state machine (mpv-engine-core), the desktop engine
-# (mpv-engine-desktop) and the Android engine (mpv-engine-android), which brings mpv-build's native runtime for Android
-# (mpv-android: libmpv, FFmpeg and the JNI glue, one AAR).
-mpv-engine = "0.1.0"
-
 
 [libraries]
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
@@ -96,7 +90,7 @@ compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", v
 compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "compose-multiplatform" }
 compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "compose-multiplatform" }
 # ui-compose: D-pad, remote and keyboard focus (the kit's compose-focus).
-compose-focus = { module = "dev.edde746:compose-focus", version = "0.1.1" }
+compose-focus = { module = "dev.edde746:compose-focus", version.ref = "edde746-kit" }
 # ui-compose tests only: screens driven through Compose's UI test API (BoardScreenTest).
 compose-ui-test = { module = "org.jetbrains.compose.ui:ui-test", version.ref = "compose-multiplatform" }
 jetbrains-lifecycle-runtime-compose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose", version.ref = "jetbrains-lifecycle" }
@@ -117,7 +111,8 @@ cryptography-provider-jdk = { module = "dev.whyoleg.cryptography:cryptography-pr
 # -- addons --
 # Silences SLF4J's "no providers" warning in dev's fixture recorder (Ktor logs through SLF4J on the JVM).
 slf4j-nop = { module = "org.slf4j:slf4j-nop", version.ref = "slf4j" }
-desktop-platform = { module = "dev.edde746:desktop-platform", version.ref = "desktop-platform" }
+# app-desktop: the kit's Windows and Linux system services.
+desktop-platform = { module = "dev.edde746:desktop-platform", version.ref = "edde746-desktop-platform" }
 
 # -- data --
 sqldelight-coroutines-extensions = { module = "app.cash.sqldelight:coroutines-extensions", version.ref = "sqldelight" }
@@ -160,7 +155,8 @@ kotlinx-io-core = { module = "org.jetbrains.kotlinx:kotlinx-io-core", version.re
 kotlinx-serialization-json-io = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json-io", version.ref = "serialization" }
 
 # -- trackers --
-edde746-trackers = { module = "dev.edde746:trackers", version.ref = "edde746-trackers" }
+# The tracker service clients (Trakt, Simkl, MDBList, MyAnimeList, AniList): the kit's trackers library.
+edde746-trackers = { module = "dev.edde746:trackers", version.ref = "edde746-kit" }
 
 # -- watch together --
 openwatchparty = { module = "party.openwatch:openwatchparty", version.ref = "openwatchparty" }
@@ -181,10 +177,12 @@ sentry-android-core = { module = "io.sentry:sentry-android-core", version.ref = 
 sentry-android-ndk = { module = "io.sentry:sentry-android-ndk", version.ref = "sentry" }
 
 # -- mpv engine --
-mpv-engine-core = { module = "dev.edde746:mpv-engine-core", version.ref = "mpv-engine" }
-mpv-engine-desktop = { module = "dev.edde746:mpv-engine-desktop", version.ref = "mpv-engine" }
-mpv-engine-android = { module = "dev.edde746:mpv-engine-android", version.ref = "mpv-engine" }
-mpv-android = { module = "dev.edde746:mpv-android", version.ref = "mpv-engine" }
+# mpv-build's Kotlin engine: the engine API and mpv's state machine (mpv-engine-core), the desktop engine
+# (mpv-engine-desktop) and the Android engine (mpv-engine-android), which brings mpv-build's native runtime for Android
+# (mpv-android: libmpv, FFmpeg and the JNI glue, one AAR versioned by its content key) and its subtitle fonts.
+mpv-engine-core = { module = "dev.edde746:mpv-engine-core", version.ref = "edde746-mpv" }
+mpv-engine-desktop = { module = "dev.edde746:mpv-engine-desktop", version.ref = "edde746-mpv-desktop" }
+mpv-engine-android = { module = "dev.edde746:mpv-engine-android", version.ref = "edde746-mpv" }
 
 
 [plugins]
@@ -201,8 +199,8 @@ android-test = { id = "com.android.test", version.ref = "agp" }
 androidx-baselineprofile = { id = "androidx.baselineprofile", version.ref = "benchmark" }
 skie = { id = "co.touchlab.skie", version.ref = "skie" }
 sentry-android = { id = "io.sentry.android.gradle", version.ref = "sentry-android-gradle" }
-edde746-strings = { id = "dev.edde746.strings", version.ref = "edde746-strings" }
-mpv-artifacts = { id = "dev.edde746.mpv-artifacts", version.ref = "mpv-artifacts" }
+edde746-strings = { id = "dev.edde746.strings", version.ref = "edde746-kit" }
+mpv-artifacts = { id = "dev.edde746.mpv-artifacts", version.ref = "edde746-mpvArtifacts" }
 
 # -- addons --
 

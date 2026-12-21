@@ -171,8 +171,9 @@ val licenseApps = groovy.json.JsonSlurper()
 val licenseGroups = listOf("linux", "windows").associateWith { os -> (licenseApps[os] as List<*>).map { it as String } }
 
 // The app image's resources (app/resources; Compose takes common/ on every OS and linux/ or windows/ on that one): the
-// packaged app's libmpv, from mpv-jvm's artifact: the library alone (libmpv-2.dll, or libmpv.so.2 as one file rather
-// than its symlink chain), in mpv/, where MpvNatives looks when no directory is configured, and beside it in
+// packaged app's libmpv, from mpv-jvm's artifact: the library alone (libmpv-2.dll with the Vulkan loader it imports,
+// vulkan-1.dll, which MpvNatives loads first from beside it; or libmpv.so.2 as one file rather than its symlink chain),
+// in mpv/, where MpvNatives looks when no directory is configured, and beside it in
 // mpv/licenses/ the artifact's licenses/ as it is: the licence texts of every component linked into libmpv, one folder
 // per component, which mpv-build collects from the sources it built; and in licenses/ the licence texts of what else the
 // app ships (licenses/README.md). About shows both: the groups both desktops take in common/, the others in their OS's.
@@ -181,7 +182,7 @@ val licenseGroups = listOf("linux", "windows").associateWith { os -> (licenseApp
 // (strip --strip-debug keeps the symbol table and the build ID).
 val packagedResources = tasks.register<Sync>("packagedResources") {
     from(mpvNativesPath) {
-        include("**/libmpv-2.dll", "**/libmpv.so.2", "licenses/**")
+        include("**/libmpv-2.dll", "**/vulkan-1.dll", "**/libmpv.so.2", "licenses/**")
         into("common/mpv")
     }
     for (group in licenseGroups.values.flatten().distinct()) {
