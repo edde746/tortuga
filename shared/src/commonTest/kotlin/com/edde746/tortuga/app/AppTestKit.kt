@@ -37,11 +37,13 @@ import com.edde746.tortuga.sync.api.DevicePlatform
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
+import com.edde746.tortuga.crash.FailureBoundary
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.time.Clock
 import com.edde746.tortuga.data.db.Profile as ProfileRow
 
@@ -182,6 +184,8 @@ internal fun TestScope.testGraph(
     data: LocalData = testData(),
     http: HttpClient = FakeHttp(this) { respond("", HttpStatusCode.NotFound) }.client,
     clock: Clock = Clock.System,
+    /** The product's failure boundary over the graph's scope, which a test reads the failures of; none by default. */
+    failures: FailureBoundary? = null,
 ): AppGraph = AppGraph(
     data = data,
     secrets = MemorySecretStore(),
@@ -190,7 +194,7 @@ internal fun TestScope.testGraph(
     device = DeviceDescriptor("Test device", DevicePlatform.LINUX),
     appVersion = "test",
     http = http,
-    scope = CoroutineScope(backgroundScope.coroutineContext + Job(backgroundScope.coroutineContext[Job])),
+    scope = CoroutineScope(backgroundScope.coroutineContext + Job(backgroundScope.coroutineContext[Job]) + (failures ?: EmptyCoroutineContext)),
     clock = clock,
     parseDispatcher = StandardTestDispatcher(testScheduler),
     timeSource = testScheduler.timeSource,

@@ -244,6 +244,7 @@
       "engineFailed": "The player stopped with an error.",
       "unavailable": "Tortuga's player couldn't start because some of its files are missing. Reinstall Tortuga.",
       "notStarted": "Tortuga's player couldn't start.",
+      "notReady": "Couldn't get this video ready to play.",
       "cutShort": "The stream stopped before the end of the video.",
       "retry": "Retry",
       "nextStream": "Try next stream",

@@ -244,6 +244,7 @@
       "engineFailed": "Die Wiedergabe wurde wegen eines Fehlers abgebrochen.",
       "unavailable": "Der Player von Tortuga konnte nicht starten, weil einige seiner Dateien fehlen. Installieren Sie Tortuga neu.",
       "notStarted": "Der Player von Tortuga konnte nicht starten.",
+      "notReady": "Das Video konnte nicht für die Wiedergabe vorbereitet werden.",
       "cutShort": "Der Stream ist vor dem Ende des Videos abgebrochen.",
       "retry": "Wiederholen",
       "nextStream": "Nächster Stream",

@@ -244,6 +244,7 @@
       "engineFailed": "Oynatıcı bir hata nedeniyle durdu.",
       "unavailable": "Bazı dosyaları eksik olduğu için Tortuga oynatıcısı başlatılamadı. Tortuga'yı yeniden yükleyin.",
       "notStarted": "Tortuga oynatıcısı başlatılamadı.",
+      "notReady": "Bu video oynatmaya hazırlanamadı.",
       "cutShort": "Akış, video bitmeden durdu.",
       "retry": "Tekrar dene",
       "nextStream": "Sonraki akışı dene",

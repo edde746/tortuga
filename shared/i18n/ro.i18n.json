@@ -248,6 +248,7 @@
       "engineFailed": "Playerul s-a oprit din cauza unei erori.",
       "unavailable": "Playerul Tortuga nu a putut porni deoarece lipsesc unele dintre fișierele sale. Reinstalează Tortuga.",
       "notStarted": "Playerul Tortuga nu a putut porni.",
+      "notReady": "Acest videoclip nu a putut fi pregătit pentru redare.",
       "cutShort": "Stream-ul s-a oprit înainte de sfârșitul videoclipului.",
       "retry": "Reîncearcă",
       "nextStream": "Încearcă stream-ul următor",

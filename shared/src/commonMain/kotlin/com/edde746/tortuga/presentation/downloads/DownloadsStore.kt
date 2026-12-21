@@ -204,12 +204,23 @@ class DownloadsStore internal constructor(
         }
     }
 
-    /** Plays [download] from the device: in the player Settings → Player names, or once in [playerId]'s. */
+    /**
+     * Plays [download] from the device: in the player Settings → Player names, or once in [playerId]'s. A lookup that
+     * fails says so ([DownloadsUiState.notice]) and goes on to the failure boundary, which reports it.
+     */
     private fun play(download: Download, playerId: String? = null) {
         scope.launch {
-            val local = downloads.localVideo(profileId, download.metaId, download.videoId, failIfGone = true) ?: return@launch
-            val meta = downloads.savedMeta(download.type, download.metaId) ?: DownloadRows.minimalMeta(download)
-            val request = localPlayRequest(meta, download.videoId, local)
+            val request = try {
+                val local = downloads.localVideo(profileId, download.metaId, download.videoId, failIfGone = true) ?: return@launch
+                val meta = downloads.savedMeta(download.type, download.metaId) ?: DownloadRows.minimalMeta(download)
+                localPlayRequest(meta, download.videoId, local)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                notice = T.player.error.notReady
+                publish()
+                throw e
+            }
             if (playerId != null) host.playWith(request, playerId) else host.play(request)
         }
     }

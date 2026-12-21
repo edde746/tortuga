@@ -7,6 +7,7 @@ import dev.edde746.mpv.engine.TrackKind
 import com.edde746.tortuga.addons.DefaultAddons
 import com.edde746.tortuga.addons.json
 import com.edde746.tortuga.addons.mockClient
+import com.edde746.tortuga.crash.FailureBoundary
 import com.edde746.tortuga.data.library.MetaSnapshot
 import com.edde746.tortuga.data.settings.AutoPlayMode
 import com.edde746.tortuga.data.settings.ProfileSetting
@@ -36,6 +37,8 @@ import com.edde746.tortuga.presentation.settings.SettingsSection
 import com.edde746.tortuga.strings.T
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -452,6 +455,51 @@ class AppSessionTest {
         assertNull(app.state.value.playback)
         assertTrue(platform.playbacks.single().scripted.released)
         assertEquals(T.player.error.unavailable, app.state.value.menuNotice)
+        store.release()
+        board.release()
+        app.close()
+    }
+
+    /**
+     * A play that fails while it finds its stream, before any player (here the stream history can't be read), opens the
+     * video's stream list saying the video couldn't be got ready, and the failure still reaches the failure boundary,
+     * which reports it.
+     */
+    @Test
+    fun aPickThatFailsSaysSoAndIsStillReported() = runTest {
+        val movie = "tt0111161"
+        val http = FakeHttp(this) { request ->
+            when (request.url.encodedPath) {
+                "/meta/movie/$movie.json" -> json(FixtureCorpus.text("live/cinemeta/meta-movie-tt0111161.json"))
+                "/stream/movie/$movie.json" -> json("""{"streams":[{"name":"Streams\n720p","url":"https://streams.example.com/play/720"}]}""")
+                else -> respond("", HttpStatusCode.NotFound)
+            }
+        }
+        val failures = FailureBoundary(crash = false)
+        val reported = mutableListOf<Throwable>()
+        backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) { failures.failures.collect { reported += it } }
+        val graph = testGraph(http = http.client, failures = failures)
+        val profile = "profile-1"
+        val streams = "https://streams.example.com/manifest.json"
+        graph.data.addons.install(profile, DefaultAddons.CINEMETA_URL, FixtureCorpus.text("live/cinemeta/manifest.json"))
+        graph.data.addons.install(profile, streams, """{"id":"org.example.streams","version":"1.0.0","name":"Streams","types":["movie"],"resources":["stream"],"idPrefixes":["tt"]}""")
+        graph.data.library.upsertFromMeta(profile, MetaSnapshot(movie, "movie", "The Shawshank Redemption", null, "poster"))
+        graph.data.library.recordProgress(profile, movie, movie, 3_723_000, 8_520_000)
+        graph.data.streamHistory.record(profile, movie, movie, """{"name":"Streams\n720p","url":"https://streams.example.com/play/720"}""", streams)
+        val (app, _) = app(graph = graph)
+        val board = app.boardStore()
+        runCurrent()
+
+        graph.data.driver.execute(null, "ALTER TABLE stream_history RENAME TO stream_history_unreadable", 0)
+        board.openContinueWatching(board.state.value.continueWatching.single())
+        val detail = assertIs<Route.Detail>(app.navigator.current)
+        val store = app.detailStore(detail)
+        runCurrent()
+        val list = Route.Streams("movie", movie, movie)
+        assertEquals(BackStackLayout(listOf(Route.Board, detail), sheet = list), app.navigator.layout)
+        assertEquals(T.player.error.notReady, app.navigator.streamsNotice(list))
+        assertTrue(reported.isNotEmpty(), "the failure is reported")
+        graph.data.driver.execute(null, "ALTER TABLE stream_history_unreadable RENAME TO stream_history", 0)
         store.release()
         board.release()
         app.close()

@@ -248,6 +248,7 @@
       "engineFailed": "O player parou por causa de um erro.",
       "unavailable": "O player do Tortuga não conseguiu iniciar porque faltam alguns arquivos dele. Reinstale o Tortuga.",
       "notStarted": "O player do Tortuga não conseguiu iniciar.",
+      "notReady": "Não foi possível preparar este vídeo para reprodução.",
       "cutShort": "O stream parou antes do fim do vídeo.",
       "retry": "Tentar novamente",
       "nextStream": "Tentar próximo stream",

@@ -240,6 +240,7 @@
       "engineFailed": "Pemutar berhenti karena terjadi kesalahan.",
       "unavailable": "Pemutar Tortuga tidak dapat dimulai karena beberapa filenya hilang. Instal ulang Tortuga.",
       "notStarted": "Pemutar Tortuga tidak dapat dimulai.",
+      "notReady": "Video ini tidak dapat disiapkan untuk diputar.",
       "cutShort": "Stream berhenti sebelum video selesai.",
       "retry": "Coba lagi",
       "nextStream": "Coba stream berikutnya",

@@ -248,6 +248,7 @@
       "engineFailed": "Přehrávač se zastavil kvůli chybě.",
       "unavailable": "Přehrávač aplikace Tortuga se nespustil, protože chybí některé jeho soubory. Přeinstalujte aplikaci Tortuga.",
       "notStarted": "Přehrávač aplikace Tortuga se nespustil.",
+      "notReady": "Video se nepodařilo připravit k přehrání.",
       "cutShort": "Stream skončil dřív, než video dohrálo.",
       "retry": "Zkusit znovu",
       "nextStream": "Zkusit další stream",

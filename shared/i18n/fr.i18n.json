@@ -248,6 +248,7 @@
       "engineFailed": "Le lecteur s’est arrêté à cause d’une erreur.",
       "unavailable": "Le lecteur de Tortuga n’a pas pu démarrer car certains de ses fichiers sont manquants. Réinstallez Tortuga.",
       "notStarted": "Le lecteur de Tortuga n’a pas pu démarrer.",
+      "notReady": "Impossible de préparer cette vidéo pour la lecture.",
       "cutShort": "La source s’est arrêtée avant la fin de la vidéo.",
       "retry": "Réessayer",
       "nextStream": "Essayer la source suivante",

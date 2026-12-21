@@ -240,6 +240,7 @@
       "engineFailed": "오류로 인해 플레이어가 멈췄습니다.",
       "unavailable": "일부 파일이 없어 Tortuga 플레이어를 시작하지 못했습니다. Tortuga를 다시 설치하세요.",
       "notStarted": "Tortuga 플레이어를 시작하지 못했습니다.",
+      "notReady": "이 동영상을 재생할 준비를 하지 못했습니다.",
       "cutShort": "동영상이 끝나기 전에 스트림이 멈췄습니다.",
       "retry": "다시 시도",
       "nextStream": "다음 스트림 시도",

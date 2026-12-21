@@ -244,6 +244,7 @@
       "engineFailed": "De speler is gestopt door een fout.",
       "unavailable": "De speler van Tortuga kon niet starten omdat er bestanden ontbreken. Installeer Tortuga opnieuw.",
       "notStarted": "De speler van Tortuga kon niet starten.",
+      "notReady": "Deze video kon niet klaargezet worden om af te spelen.",
       "cutShort": "De stream stopte voor het einde van de video.",
       "retry": "Opnieuw",
       "nextStream": "Volgende stream proberen",

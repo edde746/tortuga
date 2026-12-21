@@ -20,6 +20,7 @@ import com.edde746.tortuga.presentation.player.PlayerHost
 import com.edde746.tortuga.presentation.player.PlayerStore
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.watch.RoomPlayback
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -152,7 +153,16 @@ class PlaybackController internal constructor(
             KidsVerdict.Allowed -> start(request, playerId)
             is KidsVerdict.Blocked -> Log.i(TAG) { "Not playing a title this kids profile doesn't allow" }
             null -> scope.launch {
-                if (kids.verdict(meta.type, meta.id, meta) == KidsVerdict.Allowed) {
+                val verdict = try {
+                    kids.verdict(meta.type, meta.id, meta)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // On to the failure boundary, which reports it; the user is told nothing played.
+                    graph.notice(profileId, T.player.error.notReady)
+                    throw e
+                }
+                if (verdict == KidsVerdict.Allowed) {
                     start(request, playerId)
                 } else {
                     Log.i(TAG) { "Not playing a title this kids profile doesn't allow" }

@@ -252,6 +252,7 @@
       "engineFailed": "Odtwarzacz zatrzymał się z powodu błędu.",
       "unavailable": "Odtwarzacz aplikacji Tortuga nie uruchomił się, bo brakuje części jego plików. Zainstaluj ponownie aplikację Tortuga.",
       "notStarted": "Odtwarzacz aplikacji Tortuga nie uruchomił się.",
+      "notReady": "Nie udało się przygotować tego filmu do odtworzenia.",
       "cutShort": "Źródło urwało się przed końcem wideo.",
       "retry": "Ponów",
       "nextStream": "Następne źródło",

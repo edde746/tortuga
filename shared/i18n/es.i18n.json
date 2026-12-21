@@ -248,6 +248,7 @@
       "engineFailed": "El reproductor se detuvo por un error.",
       "unavailable": "El reproductor de Tortuga no pudo iniciarse porque faltan algunos de sus archivos. Vuelve a instalar Tortuga.",
       "notStarted": "El reproductor de Tortuga no pudo iniciarse.",
+      "notReady": "No se pudo preparar este video para reproducirlo.",
       "cutShort": "La transmisión se detuvo antes del final del video.",
       "retry": "Reintentar",
       "nextStream": "Probar la siguiente",

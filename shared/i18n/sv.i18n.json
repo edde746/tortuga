@@ -244,6 +244,7 @@
       "engineFailed": "Spelaren stoppades av ett fel.",
       "unavailable": "Tortugas spelare kunde inte starta eftersom några av dess filer saknas. Installera om Tortuga.",
       "notStarted": "Tortugas spelare kunde inte starta.",
+      "notReady": "Det gick inte att göra videon redo att spelas.",
       "cutShort": "Strömmen slutade innan videon var slut.",
       "retry": "Försök igen",
       "nextStream": "Prova nästa ström",

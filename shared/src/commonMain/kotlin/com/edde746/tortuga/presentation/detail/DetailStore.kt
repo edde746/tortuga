@@ -709,14 +709,20 @@ class DetailStore internal constructor(
         }
 
     /**
-     * Plays what [pick] finds for [videoId], the action busy meanwhile; with nothing, opens its list with [notice].
-     * [fromStart]: from 0.
+     * Plays what [pick] finds for [videoId], the action busy meanwhile; with nothing, opens its list with [notice]. A
+     * [pick] that fails opens the list too, saying the video couldn't be got ready, and the failure goes on to the
+     * failure boundary, which reports it. [fromStart]: from 0.
      */
     private fun pickAndPlay(meta: MetaItem, videoId: String, fromStart: Boolean, notice: String?, pick: suspend () -> PlayRequest?) {
         pickVideoId = videoId
         pickJob = scope.launch {
             val request = try {
                 pick()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                openList(meta, videoId, T.player.error.notReady, fromStart)
+                throw e
             } finally {
                 if (pickJob === coroutineContext[Job]) pickJob = null
                 publish()
@@ -751,12 +757,22 @@ class DetailStore internal constructor(
         playLocalOr(meta, videoId) { playStreamed(meta, videoId) }
     }
 
-    /** Plays [videoId] of [meta] from its download when the device has one (from 0 with [fromStart]); else runs [otherwise]. */
+    /**
+     * Plays [videoId] of [meta] from its download when the device has one (from 0 with [fromStart]); else runs
+     * [otherwise]. A lookup that fails opens the video's list, as a failed pick does ([pickAndPlay]).
+     */
     private fun playLocalOr(meta: MetaItem, videoId: String, fromStart: Boolean = false, otherwise: () -> Unit) {
         videoActionDone = true
         val downloads = downloads ?: return otherwise()
         lookupJob = scope.launch {
-            val local = downloads.localVideo(profileId, meta.id, videoId)
+            val local = try {
+                downloads.localVideo(profileId, meta.id, videoId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                openList(meta, videoId, T.player.error.notReady, fromStart)
+                throw e
+            }
             lookupJob = null
             if (local == null) return@launch otherwise()
             val request = localPlayRequest(meta, videoId, local)
