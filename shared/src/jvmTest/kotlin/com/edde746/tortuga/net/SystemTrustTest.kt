@@ -3,6 +3,7 @@ package com.edde746.tortuga.net
 import java.security.cert.CertificateException
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
+import java.util.Base64
 import kotlin.io.path.createTempDirectory
 import kotlin.io.path.writeText
 import kotlin.test.AfterTest
@@ -39,6 +40,52 @@ class SystemTrustTest {
     }
 
     @Test
+    fun aBundleMixingBothKindsCountsEachRootTrustedForServers() {
+        val bundle = dir.resolve("ca-certificates.crt").apply {
+            writeText(SERVER_PEM + trusted(REJECT_SERVER_AUTH) + trusted(TRUST_SERVER_AUTH))
+        }
+
+        val roots = caBundleCertificates(listOf(bundle))
+
+        assertEquals(listOf("CN=server.test", "CN=Tortuga Test Root"), roots.map { it.subjectX500Principal.name })
+        trustManagerWith(roots).checkServerTrusted(arrayOf(server), "RSA")
+    }
+
+    @Test
+    fun openSslsTrustedCertificateTrustedForServersIsARoot() {
+        for (settings in listOf(TRUST_SERVER_AUTH, TRUST_ANY_EKU)) {
+            val bundle = dir.resolve("ca-certificates.crt").apply { writeText(trusted(settings)) }
+
+            val roots = caBundleCertificates(listOf(bundle))
+
+            assertEquals(listOf("CN=Tortuga Test Root"), roots.map { it.subjectX500Principal.name }, settings)
+            trustManagerWith(roots).checkServerTrusted(arrayOf(server), "RSA")
+        }
+    }
+
+    @Test
+    fun openSslsTrustedCertificateNotTrustedForServersIsLeftOut() {
+        for (settings in listOf(REJECT_SERVER_AUTH, TRUST_EMAIL_PROTECTION, TRUST_ANY_EKU_REJECT_SERVER_AUTH, "")) {
+            val bundle = dir.resolve("ca-certificates.crt").apply { writeText(trusted(settings)) }
+
+            val roots = caBundleCertificates(listOf(bundle))
+
+            assertEquals(emptyList(), roots, settings)
+            assertFailsWith<CertificateException> { trustManagerWith(roots).checkServerTrusted(arrayOf(server), "RSA") }
+        }
+    }
+
+    @Test
+    fun anUnreadableBlockLeavesTheOthers() {
+        val broken = "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n"
+        val bundle = dir.resolve("ca-certificates.crt").apply { writeText(broken + CA_PEM) }
+
+        val roots = caBundleCertificates(listOf(bundle))
+
+        assertEquals(listOf("CN=Tortuga Test Root"), roots.map { it.subjectX500Principal.name })
+    }
+
+    @Test
     fun withoutTheBundleOnlyTheJdkRootsCount() {
         val roots = caBundleCertificates(listOf(dir.resolve("none.crt")))
         val trust = trustManagerWith(roots)
@@ -49,6 +96,24 @@ class SystemTrustTest {
     }
 
     private companion object {
+        /**
+         * [CA_PEM] as OpenSSL's trusted certificate (`openssl x509 -trustout`): its DER followed by the `X509_CERT_AUX`
+         * trust settings [settings] holds in hex ([TRUST_SERVER_AUTH] and the others: `-addtrust`/`-addreject` as
+         * their names say; empty for none).
+         */
+        fun trusted(settings: String): String {
+            val certificate = CA_PEM.trim().lines().drop(1).dropLast(1).joinToString("")
+            val der = Base64.getDecoder().decode(certificate) + settings.chunked(2).map { it.toInt(16).toByte() }
+            val body = Base64.getMimeEncoder(64, "\n".toByteArray()).encodeToString(der)
+            return "-----BEGIN TRUSTED CERTIFICATE-----\n$body\n-----END TRUSTED CERTIFICATE-----\n"
+        }
+
+        const val TRUST_SERVER_AUTH = "300C300A06082B06010505070301"
+        const val TRUST_ANY_EKU = "300830060604551D2500"
+        const val REJECT_SERVER_AUTH = "300CA00A06082B06010505070301"
+        const val TRUST_EMAIL_PROTECTION = "300C300A06082B06010505070304"
+        const val TRUST_ANY_EKU_REJECT_SERVER_AUTH = "301430060604551D2500A00A06082B06010505070301"
+
         const val CA_PEM = """-----BEGIN CERTIFICATE-----
 MIIDCjCCAfKgAwIBAgIUH1BnD8qOK6fR/sI45qfVUnT5ZXAwDQYJKoZIhvcNAQEL
 BQAwHDEaMBgGA1UEAwwRVG9ydHVnYSBUZXN0IFJvb3QwIBcNMjYxMjA5MjE1NDE5
