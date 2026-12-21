@@ -68,8 +68,3 @@ kotlin {
         }
     }
 }
-
-// The desktop UI tests need AWT's toolkit (the player's hidden pointer is a custom cursor). On Windows, JDK 25 and 27 take
-// a session without an interactive desktop (OpenSSH's, where remote builds run) as headless, which JDK 21 didn't; the
-// toolkit works there all the same.
-tasks.named<Test>("jvmTest") { systemProperty("java.awt.headless", "false") }

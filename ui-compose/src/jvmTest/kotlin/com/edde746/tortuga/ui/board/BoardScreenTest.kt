@@ -83,7 +83,6 @@ import dev.edde746.focus.ScreenFocus
 import dev.edde746.focus.arrowKeyFocus
 import dev.edde746.focus.trackFocusVisibility
 import dev.edde746.trackers.TrackerService
-import java.awt.event.KeyEvent
 import java.io.File
 import javax.imageio.ImageIO
 import kotlin.math.abs
@@ -621,7 +620,7 @@ class BoardScreenTest {
         onNodeWithText(labels.first()).assertDoesNotExist()
         assertCardFocused(card.title)
 
-        press(Key(KeyEvent.VK_CONTEXT_MENU))
+        press(Key.Menu)
         onNode(isFocused()).assert(hasText(labels.first()))
         press(Key.DirectionDown)
         press(Key.DirectionCenter)

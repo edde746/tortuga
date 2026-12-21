@@ -106,7 +106,7 @@ class DetailSeasonChipsTest {
 
     /**
      * On desktop a held Enter on a season's chip opens its menu, focus on its entry, and the key, still down, picks
-     * nothing there: AWT repeats a held key as presses, then lets it go once, into the menu. A press that starts in
+     * nothing there: the desktop repeats a held key as presses, then lets it go once, into the menu. A press that starts in
      * the menu picks the entry.
      */
     @OptIn(InternalComposeUiApi::class)

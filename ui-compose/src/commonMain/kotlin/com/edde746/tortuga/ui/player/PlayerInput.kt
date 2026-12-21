@@ -1,5 +1,6 @@
 package com.edde746.tortuga.ui.player
 
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.isAltPressed
@@ -12,8 +13,11 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import com.edde746.tortuga.input.InputKey
 import com.edde746.tortuga.input.KeyModifiers
 
-/** A pointer icon that hides the mouse cursor over the video while the controls are hidden (desktop). */
-internal expect val HiddenPointerIcon: PointerIcon
+/**
+ * The pointer icon that draws nothing, as the desktop app's window provides it: the player hides the mouse cursor over
+ * the video with it while the controls are hidden. Null where nothing provides one: the system pointer stays.
+ */
+val LocalHiddenPointerIcon = staticCompositionLocalOf<PointerIcon?> { null }
 
 /**
  * The modifiers held with this key, as the keymap reads them. AltGr typing one of the player's punctuation keys is the

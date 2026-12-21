@@ -303,7 +303,7 @@ fun PlayerScreen(
                     }
                 }
             }
-            .pointerHoverIcon(if (state.controlsVisible || formFactor != FormFactor.DESKTOP) PointerIcon.Default else HiddenPointerIcon)
+            .pointerHoverIcon(LocalHiddenPointerIcon.current?.takeUnless { state.controlsVisible || formFactor != FormFactor.DESKTOP } ?: PointerIcon.Default)
             .onPreviewKeyEvent(::onKey)
             .onFocusChanged {
                 focus.inPlayer = it.hasFocus
