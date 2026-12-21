@@ -61,9 +61,21 @@ DESKTOP_CORNER_RATIO = 185.4 / 824.0
 ICO_SIZES = (16, 24, 32, 48, 64, 128, 256)
 HICOLOR_SIZES = (16, 24, 32, 48, 64, 128, 256, 512)
 APP_ID = "com.edde746.tortuga"
+# The mark alone on Windows, wherever the shell draws an icon without a plate: the window's icons and the MSIX's
+# unplated targetsize icons. Windows' app icons are drawn on a 48 px grid whose keylines keep the artwork inside the
+# central 44 px (Microsoft's app icon design guidance), so the mark reaches that far from the art's centre.
+WINDOWS_MARK_GRID = 48.0
+WINDOWS_MARK_LIVE = 44.0
+# The window's icons (desktop/app/icons/windows/), one per size Windows asks for at each display scale Settings offers:
+# the small icon (the title bar's) is 16 px at 100 %, the big icon (the taskbar's and Alt+Tab's) 32 px.
+WINDOWS_SCALES = (1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 3, 3.5)
+WINDOW_SMALL_ICON = 16
+WINDOW_BIG_ICON = 32
 # MSIX visual assets (desktop/app/packaging/windows/build-msix.ps1), in pixels. The desktop icon sits at the canvas's
-# full height, centred, on transparency. The targetsize variants are the taskbar and Start icons; the altform ones stop
-# the shell from plating them with the accent colour.
+# full height, centred, on transparency. The targetsize variants are the taskbar and Start icons: the plain ones the
+# desktop icon, the altform ones (which stop the shell from plating them with the accent colour) the mark alone, cream
+# on a dark taskbar (unplated) and navy on a light one (lightunplated).
+MSIX_TARGET_SIZES = (16, 24, 32, 48, 256)
 MSIX_SIZES = {
     "StoreLogo": (50, 50),
     "Square44x44Logo": (44, 44),
@@ -73,11 +85,7 @@ MSIX_SIZES = {
     "Square310x310Logo": (310, 310),
     "Wide310x150Logo": (310, 150),
     "SplashScreen": (620, 300),
-    **{
-        f"Square44x44Logo.targetsize-{size}{altform}": (size, size)
-        for size in (16, 24, 32, 48, 256)
-        for altform in ("", "_altform-unplated", "_altform-lightunplated")
-    },
+    **{f"Square44x44Logo.targetsize-{size}": (size, size) for size in MSIX_TARGET_SIZES},
 }
 
 
@@ -160,11 +168,13 @@ def place(
     foreground: bool = True,
     cover: tuple[float, float] | None = None,
     gray: bool = False,
+    fill: str | None = None,
 ) -> ET.Element:
     """`art` with its origin at (x, y) and `scale` design units per art unit.
 
     `cover=(w, h)` grows the background rect (never the art) to fill a w×h design canvas; the
     bounding-box gradient follows the rect, which is how the sources themselves fill 16:9.
+    `fill` (six hex digits) draws the foreground in that colour instead of its own.
     """
     group = ET.Element(q("g"), transform=f"translate({fmt(x)} {fmt(y)}) scale({fmt(scale)})")
     for d in art.defs:
@@ -179,7 +189,10 @@ def place(
         group.append(rect)
     if foreground:
         for el in art.foreground:
-            group.append(copy.deepcopy(el))
+            el = copy.deepcopy(el)
+            if fill is not None:
+                _recolor(el, fill)
+            group.append(el)
     if gray:
         _grayscale(group)
     return group
@@ -208,6 +221,15 @@ def _grayscale(tree: ET.Element) -> None:
             r, g, b = (int(digits[i : i + 2], 16) for i in (0, 2, 4))
             luma = round(0.2126 * r + 0.7152 * g + 0.0722 * b)
             el.set(attr, f"#{luma:02X}{luma:02X}{luma:02X}")
+
+
+def _recolor(tree: ET.Element, digits: str) -> None:
+    """Replace every solid colour with `#digits`."""
+    for el in tree.iter():
+        for attr in _COLOR_ATTRS:
+            value = el.get(attr)
+            if value is not None and value != "none" and not value.startswith("url("):
+                el.set(attr, f"#{digits}")
 
 
 def rounded_rect(x: float, y: float, size: float, radius: float) -> ET.Element:
@@ -336,15 +358,20 @@ def android(r: Renderer, dark: Art, mono: Art, banner: Art) -> None:
 
 
 def notification_icon(r: Renderer, art: Art) -> None:
-    """The status-bar icon: the glyph around the art's own centre (which keeps its optical balance), scaled so the
-    part of it farthest from that centre touches the edge of the live area."""
-    scale = NOTIFICATION_LIVE_DP / 2 / glyph_reach(r, art)
-    centre = NOTIFICATION_DP / 2
-    glyph = place(art, centre - art.width / 2 * scale, centre - art.height / 2 * scale, scale, background=False)
+    """The status-bar icon: the glyph inside the live area (centred_glyph)."""
+    glyph = centred_glyph(r, art, NOTIFICATION_DP, NOTIFICATION_LIVE_DP)
     for qualifier, density in DENSITIES.items():
         px = round(NOTIFICATION_DP * density)
         doc = document(NOTIFICATION_DP, NOTIFICATION_DP, [copy.deepcopy(glyph)])
         r.render(doc, ANDROID_RES / f"drawable-{qualifier}" / "ic_notification.png", px, px, "white")
+
+
+def centred_glyph(r: Renderer, art: Art, canvas: float, live: float, fill: str | None = None) -> ET.Element:
+    """`art`'s foreground on a `canvas`-unit square, around the art's own centre (which keeps its optical balance),
+    scaled so the part of it farthest from that centre touches the edge of the central `live` units; `fill` as place's."""
+    scale = live / 2 / glyph_reach(r, art)
+    centre = canvas / 2
+    return place(art, centre - art.width / 2 * scale, centre - art.height / 2 * scale, scale, background=False, fill=fill)
 
 
 def foreground_box(r: Renderer, art: Art) -> tuple[int, int, int, int]:
@@ -569,6 +596,24 @@ def desktop(r: Renderer, art: Art) -> None:
         canvas = art.height * width / height
         doc = document(canvas, art.height, desktop_icon(art, (canvas - art.width) / 2))
         r.render(doc, MSIX_ASSETS / f"{name}.png", width, height)
+
+    # The mark alone in the icon's own two colours, as the website's favicon and the READMEs' marks have it: navy (the
+    # background gradient's first stop) on a light surface, cream (the foreground) on a dark one.
+    _, stops = art.background_gradient()
+    marks = {
+        tone: document(WINDOWS_MARK_GRID, WINDOWS_MARK_GRID, [centred_glyph(r, art, WINDOWS_MARK_GRID, WINDOWS_MARK_LIVE, fill)])
+        for tone, fill in (("light", stops[0][1]), ("dark", foreground_color(art)))
+    }
+    # The app draws its title bar dark in either theme, so its small icon is cream; the big icon (the taskbar's and
+    # Alt+Tab's) follows the system's theme.
+    small = {round(WINDOW_SMALL_ICON * scale) for scale in WINDOWS_SCALES}
+    big = {round(WINDOW_BIG_ICON * scale) for scale in WINDOWS_SCALES}
+    for tone, sizes in (("light", big), ("dark", small | big)):
+        for size in sorted(sizes):
+            r.render(marks[tone], DESKTOP_ICONS / "windows" / f"mark-{tone}-{size}.png", size, size)
+    for size in MSIX_TARGET_SIZES:
+        for tone, altform in (("dark", "unplated"), ("light", "lightunplated")):
+            r.render(marks[tone], MSIX_ASSETS / f"Square44x44Logo.targetsize-{size}_altform-{altform}.png", size, size)
 
 
 def write_ico(path: Path, entries: list[tuple[int, bytes]]) -> None:

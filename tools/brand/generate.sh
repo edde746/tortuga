@@ -4,7 +4,7 @@
 #                                                          the media notification's status-bar icon)
 #   apple/AppIcon.icon/                                    (iOS, iPadOS and macOS: the Icon Composer icon)
 #   apple/Brand.xcassets/                                  (tvOS: the layered icon and Top Shelf)
-#   desktop/app/icons/                                     (Windows .ico, Linux hicolor PNGs)
+#   desktop/app/icons/                                     (Windows .ico and window icons, Linux hicolor PNGs)
 #   desktop/app/packaging/windows/assets/                  (the MSIX package's logos, tiles and splash screen)
 #   store/{google-play/metadata/en-US,amazon,microsoft}/images/
 #                                                          (the stores' listing graphics: Play's icon, feature graphic
