@@ -34,6 +34,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -642,8 +643,10 @@ private fun VolumeSlider(value: Float, onValueChange: (Float) -> Unit, modifier:
     val focusedRaw by interaction.collectIsFocusedAsState()
     val focused = focusedRaw && isFocusVisible()
     val active = hovered || pressed || dragged || focused
+    val state = remember { SliderState(value) }
+    state.value = value
     Slider(
-        value = value,
+        state = state,
         onValueChange = onValueChange,
         modifier = modifier.hoverable(interaction),
         interactionSource = interaction,
@@ -659,7 +662,7 @@ private fun VolumeSlider(value: Float, onValueChange: (Float) -> Unit, modifier:
             )
         },
         track = { slider ->
-            val range = slider.valueRange
+            val range = slider.trackRange
             val fraction = ((slider.value - range.start) / (range.endInclusive - range.start)).coerceIn(0f, 1f)
             Canvas(Modifier.fillMaxWidth().height(if (active) 6.dp else 4.dp)) {
                 val radius = CornerRadius(size.height / 2)

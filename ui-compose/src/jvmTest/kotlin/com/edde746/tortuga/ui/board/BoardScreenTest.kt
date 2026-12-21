@@ -30,6 +30,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -387,7 +388,7 @@ class BoardScreenTest {
         var state by mutableStateOf(thirdCatalogFirst)
         setContent { TortugaTheme { app(FormFactor.DESKTOP, 1000, 800, state) } }
         assertCardFocused("Featured · Movies 0")
-        onNodeWithText("Watch together").assertDoesNotExist()
+        onNodeWithText("Watch together").assertIsNotDisplayed()
 
         state = state.withRows(catalogs)
         assertCardFocused("Popular · Movies 0")

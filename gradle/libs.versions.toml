@@ -2,10 +2,8 @@
 # Kotlin moves with SKIE: 0.10.17 supports Kotlin up to 2.5.0.
 kotlin = "2.5.0"
 agp = "9.5.3"
-compose-multiplatform = "1.12.1"
-# Versioned separately from CMP. Expressive APIs (MaterialExpressiveTheme, MotionScheme) are internal in stable
-# 1.9.0 and public only in the alphas; revisit when 1.12 is stable.
-compose-material3 = "1.12.0-alpha03"
+# compose-dcomp's shims, which the desktop window will take, are built against this exact version.
+compose-multiplatform = "1.13.0"
 skie = "0.10.17"
 coroutines = "1.11.0"
 serialization = "1.11.0"
@@ -40,9 +38,9 @@ jackson = "2.22.3"
 testcontainers = "2.0.5"
 
 # -- engines --
-# ui-compose: Navigation 3 (JetBrains' multiplatform build; stable line for CMP 1.12) and Coil 3 over the app's Ktor
+# ui-compose: Navigation 3 (JetBrains' multiplatform build; stable line for CMP 1.13) and Coil 3 over the app's Ktor
 # client (3.6.3 is built against CMP 1.12.0 and Kotlin 2.4.10).
-navigation3 = "1.1.2"
+navigation3 = "1.2.0"
 coil = "3.6.3"
 # ui-compose: QR codes on Android and desktop (Apple draws its own with Core Image).
 zxing = "3.5.4"
@@ -96,7 +94,7 @@ kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serializa
 compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "compose-multiplatform" }
 compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "compose-multiplatform" }
 compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "compose-multiplatform" }
-compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "compose-material3" }
+compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "compose-multiplatform" }
 # ui-compose: D-pad, remote and keyboard focus (the kit's compose-focus).
 compose-focus = { module = "dev.edde746:compose-focus", version = "0.1.1" }
 # ui-compose tests only: screens driven through Compose's UI test API (BoardScreenTest).

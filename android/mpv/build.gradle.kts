@@ -7,7 +7,7 @@ plugins {
 
 android {
     namespace = "com.edde746.tortuga.mpv"
-    compileSdk = 37
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
 
     defaultConfig {
         minSdk = 26

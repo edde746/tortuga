@@ -48,7 +48,8 @@ val opensVideoInOtherApps = project.extra["tortuga.flavor"] != "AMAZON"
 
 android {
     namespace = "com.edde746.tortuga"
-    compileSdk = 37
+    // Compose 1.13's AARs need API 37's minor level 1 or later.
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
     defaultConfig {
         applicationId = "com.edde746.tortuga"
         minSdk = 26

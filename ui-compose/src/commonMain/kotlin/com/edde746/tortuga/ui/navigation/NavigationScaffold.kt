@@ -383,7 +383,8 @@ private fun BottomBar(destinations: List<TopLevelDestination>, selected: TopLeve
         ShortNavigationBar(containerColor = TortugaColors.Background, contentColor = TortugaColors.Text) {
             val colors = ShortNavigationBarItemDefaults.colors(
                 selectedIconColor = TortugaColors.Text,
-                selectedTextColor = TortugaColors.Text,
+                selectedTextColorTopIconPosition = TortugaColors.Text,
+                selectedTextColorStartIconPosition = TortugaColors.Text,
                 selectedIndicatorColor = TortugaColors.SurfaceHighest,
                 unselectedIconColor = TortugaColors.TextMuted,
                 unselectedTextColor = TortugaColors.TextMuted,
