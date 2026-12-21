@@ -15,13 +15,12 @@ run-name: ${{ inputs.release_tag != '' && format('Release {0}', inputs.release_t
 #   Windows    a portable zip (x64) of the sideloaded build, for the release, and the MSIX bundle (x64) for Partner
 #              Center as an artifact only, unsigned because the Store signs it (a store build; it needs
 #              MARKETING_VERSION 1.0.0 or later, build-msix.ps1).
-#   Linux      Flatpak bundles (x64, arm64) with JetBrains Runtime, for the release. Sideloaded builds.
+#   Linux      Flatpak bundles (x64, arm64), for the release. Sideloaded builds.
 # The release also carries SHA256SUMS, every attached file's sha256, for people who download them by hand.
 #
-# Two runs of one commit build from the same inputs: the JDKs are exact builds (Temurin, and JetBrains Runtime with
-# its sha512), XcodeGen is the release tools/install_xcodegen.sh checks, and the Linux job's Ubuntu libraries and
-# Flatpak runtime are pinned by sha256 and commit (their steps below). Moving one is a change here; the JDKs move to
-# each new JDK release within a month of it (the desktop app's waits for a JetBrains Runtime of that release).
+# Two runs of one commit build from the same inputs: the JDKs are exact Temurin builds, XcodeGen is the release
+# tools/install_xcodegen.sh checks, and the Linux job's Ubuntu libraries and Flatpak runtime are pinned by sha256 and
+# commit (their steps below). Moving one is a change here; the JDKs move to each new JDK release within a month of it.
 #
 # Secrets:
 #   ANDROID_KEYSTORE_BASE64, ANDROID_STORE_PASSWORD, ANDROID_KEY_PASSWORD, ANDROID_KEY_ALIAS
@@ -694,26 +693,16 @@ jobs:
             27.0.1+100000004
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
-      # The app's runtime is JetBrains Runtime 25 (desktop/app/build.gradle.kts): this build, checked by its sha512.
-      # Gradle finds it through installations.paths and may provision no other (auto-download off), so the foojay
-      # resolver's newest JBR never replaces it.
-      - name: Install JetBrains Runtime
-        run: |
-          case "$ARCH" in
-            x64) jbr=jbrsdk-25.0.5.1-linux-x64-b635.117
-              sha512=fa55f740a8d15d25bcb6953cc4bab75803f9ddc22436981232b074ef54277f1e9619635328a62595e467cbf1ee00b95d23f93cf49f6ffb1b00c68f99a16ac14a ;;
-            arm64) jbr=jbrsdk-25.0.5.1-linux-aarch64-b635.117
-              sha512=161f7572d89e8a010d155b08360ef6765779ffb858fabe40fffe6ddc0099776185ce0718fede9974abc68cbc593c4a936a914c58367d1a305deec1523ec7e9f9 ;;
-          esac
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$jbr.tar.gz" "https://cache-redirector.jetbrains.com/intellij-jbr/$jbr.tar.gz"
-          echo "$sha512  $RUNNER_TEMP/$jbr.tar.gz" | sha512sum -c -
-          tar -xzf "$RUNNER_TEMP/$jbr.tar.gz" -C "$RUNNER_TEMP"
-          echo "JBR_HOME=$RUNNER_TEMP/$jbr" >> "$GITHUB_ENV"
-
+      # The JDKs are the ones installed above and no others, the app's runtime (Temurin 25) among them: Gradle finds
+      # them through installations.fromEnv (setup-java's JAVA_HOME_<major>_<ARCH>) and detects and provisions none.
       - name: Build the app image
+        env:
+          # setup-java's spelling of the architecture in the variables' names.
+          ARCH_NAME: ${{ matrix.arch == 'arm64' && 'AARCH64' || 'X64' }}
         run: >
-          ./gradlew --console=plain -Porg.gradle.java.installations.paths="$JBR_HOME"
-          -Porg.gradle.java.installations.auto-download=false :app-desktop:createDistributable
+          ./gradlew --console=plain -Porg.gradle.java.installations.fromEnv="JAVA_HOME_25_${ARCH_NAME},JAVA_HOME_27_${ARCH_NAME}"
+          -Porg.gradle.java.installations.auto-detect=false -Porg.gradle.java.installations.auto-download=false
+          :app-desktop:createDistributable
 
       # mpv-build's libmpv is built on Ubuntu 24.04 (this runner) and links these under sonames the Flatpak runtime
       # lacks; build-flatpak.py puts them in /app/lib and refuses a package whose copyright file (its licence) differs

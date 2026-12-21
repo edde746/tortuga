@@ -13,7 +13,7 @@ pluginManagement {
 
 plugins {
     // Provisions the JDK toolchains a host lacks: 27 (shared, dev, ui-compose, the server) and 25 (the
-    // desktop modules; JetBrains Runtime on Linux).
+    // desktop modules; Temurin's).
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }
 

@@ -5,7 +5,7 @@ Run after `flatpak install --user tortuga-linux-<arch>.flatpak`, under a session
 Inside the sandbox, with nothing on LD_LIBRARY_PATH: every ELF object of the app image and /app/lib resolves all its
 dependencies (among them compose-dcomp's libdcomp_host.so, the app's window, against the freedesktop runtime's
 libwayland-client, libwayland-egl, libwayland-cursor, libEGL, libGLESv2, libxkbcommon and libdbus-1), the bundled
-runtime is JetBrains Runtime, libmpv is in
+runtime is Temurin's OpenJDK, libmpv is in
 the app's resources and every licence text the
 Linux app ships is in the app image's resources, where About reads it, and in /app/share/licenses/com.edde746.tortuga:
 licenses/apps.json's linux groups of the repository's licenses/ in the resources' licenses/ and at that folder's top,
@@ -42,8 +42,8 @@ set -euo pipefail
 for executable in /app/bin/tortuga /app/tortuga/bin/Tortuga; do
     test -x "$executable" || { echo "Not executable: $executable" >&2; exit 1; }
 done
-grep -aq 'JetBrains s.r.o.' /app/tortuga/lib/runtime/lib/modules ||
-    { echo "The bundled runtime is not JetBrains Runtime" >&2; exit 1; }
+grep -aq 'Eclipse Adoptium' /app/tortuga/lib/runtime/lib/modules ||
+    { echo "The bundled runtime is not Temurin" >&2; exit 1; }
 test -n "$(find /app/tortuga/lib/app/resources/mpv -name libmpv.so.2)" ||
     { echo "No libmpv.so.2 in the app resources" >&2; exit 1; }
 count=0

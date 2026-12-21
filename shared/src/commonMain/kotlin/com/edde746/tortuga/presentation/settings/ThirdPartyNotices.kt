@@ -34,9 +34,9 @@ internal object ThirdPartyNotices {
      *   (Coil's), Sentry's Android SDK with its native SDK (libsentry.so), and native Google sign-in: Google Play
      *   services and Google's googleid library, closed source under the Android SDK's terms;
      * - desktop: Skiko's native library ([skikoNatives]) with the AOSP code Skiko's NOTICE names, the SQLite JDBC driver
-     *   with its SQLite, and the Java runtime a distribution bundles (JetBrains Runtime on Linux; the build's OpenJDK on
-     *   Windows), and on Linux dbus-java (MPRIS) and what the Flatpak adds (build-flatpak.py): Noto Sans, the UI font,
-     *   and the Ubuntu libraries libmpv links there (Lua, MuJS, libdisplay-info, bzip2);
+     *   with its SQLite, and the OpenJDK runtime a distribution bundles (Temurin's build), and on Linux dbus-java (MPRIS)
+     *   and what the Flatpak adds (build-flatpak.py): Noto Sans, the UI font, and the Ubuntu libraries libmpv links there
+     *   (Lua, MuJS, libdisplay-info, bzip2);
      * - Apple: SKIE's runtime in the framework, Nuke, SQLDelight's native driver SQLiter, Sentry's Cocoa SDK and
      *   Mozilla's root certificates (the player's trusted roots, curl's `cacert.pem`); on iPhone, iPad and the Mac,
      *   Google Sign-In with the Google libraries it builds on ([googleSignIn]); on the Mac, Sparkle (updates);
@@ -50,11 +50,8 @@ internal object ThirdPartyNotices {
         )
         DevicePlatform.TVOS -> apple + subtitleFont
         DevicePlatform.ANDROID, DevicePlatform.ANDROID_TV -> compose + android + subtitleFont
-        DevicePlatform.WINDOWS -> skikoNatives(platform) + compose + desktop + listOf(
-            ThirdPartyNotice("OpenJDK", JAVA_RUNTIME, "https://openjdk.org/legal/gplv2+ce.html"),
-        )
+        DevicePlatform.WINDOWS -> skikoNatives(platform) + compose + desktop
         DevicePlatform.LINUX -> skikoNatives(platform) + compose + desktop + listOf(
-            ThirdPartyNotice("JetBrains Runtime", JAVA_RUNTIME, "https://github.com/JetBrains/JetBrainsRuntime"),
             ThirdPartyNotice("dbus-java", "MIT", "https://github.com/hypfvieh/dbus-java"),
             // The Flatpak's own: its Noto Sans font and the Ubuntu libraries it adds (build-flatpak.py).
             ThirdPartyNotice("Noto Sans", "OFL-1.1", "https://github.com/notofonts/latin-greek-cyrillic"),
@@ -257,6 +254,7 @@ internal object ThirdPartyNotices {
         ThirdPartyNotice("SQLite", "Public domain", "https://sqlite.org/copyright.html"),
         ThirdPartyNotice("kotlinx-datetime", "Apache-2.0", "https://github.com/Kotlin/kotlinx-datetime"),
         ThirdPartyNotice("JetBrains Runtime API", "Apache-2.0", "https://github.com/JetBrains/JetBrainsRuntimeApi"),
+        ThirdPartyNotice("OpenJDK", JAVA_RUNTIME, "https://openjdk.org/legal/gplv2+ce.html"),
     )
 
     private val apple = listOf(

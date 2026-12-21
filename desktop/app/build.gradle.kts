@@ -5,8 +5,8 @@
 //   ./gradlew :app-desktop:writeHarnessArgs && "$(cat desktop/app/build/run/java.txt)" @desktop/app/build/run/harness.args \
 //     com.edde746.tortuga.desktop.harness.TestMainKt --dev --url http://<host>:8765/sample.mkv
 //
-// `run` starts the product (the release jar's main class) on a JDK 25 toolchain; on Linux that is JetBrains Runtime 25
-// (vendor JETBRAINS, provisioned by the foojay resolver).
+// `run` starts the product (the release jar's main class) on a JDK 25 toolchain, Temurin's (vendor ADOPTIUM, provisioned
+// by the foojay resolver where the host lacks it).
 // The test-only options (a dev session, the test report) are the harness launcher's, in the harness source set below,
 // started without Gradle through `writeHarnessArgs`' argfile (the desktop test harness does that).
 import java.util.zip.ZipEntry
@@ -208,9 +208,11 @@ tasks.register("shippedModules") {
     doLast { output.get().asFile.writeText(modules.get().joinToString("\n")) }
 }
 
+// The app's runtime and the desktop modules' toolchain. CI turns Gradle's detection and provisioning off where it builds a
+// release image and names the JDKs setup-java installed (.github/workflows/build.yml).
 val runtimeJdk = javaToolchains.launcherFor {
     languageVersion.set(JavaLanguageVersion.of(25))
-    if (isLinux) vendor.set(JvmVendorSpec.JETBRAINS)
+    vendor.set(JvmVendorSpec.ADOPTIUM)
 }
 
 // The licence texts each desktop app ships: its groups of the repository's licenses/ (licenses/apps.json), each with
@@ -285,8 +287,7 @@ val packagedResources = tasks.register<Sync>("packagedResources") {
 }
 
 // `createDistributable` builds the app image the release packages wrap (desktop/app/packaging: the Flatpak and the
-// MSIX): the launcher, the app's jars, the resources above and a runtime linked from the JDK above (JetBrains Runtime
-// on Linux).
+// MSIX): the launcher, the app's jars, the resources above and a runtime linked from the JDK above.
 compose.desktop.application {
     mainClass = mainClassName
     javaHome = runtimeJdk.get().metadata.installationPath.asFile.absolutePath
@@ -364,7 +365,7 @@ dependencies { "harnessImplementation"(project(":dev")) }
  * - harness.args, a java @argfile (`java [jvm flags] @harness.args <main class> [arguments]`): the app's JVM flags, its
  *   libmpv directory, its resources folder (prepareAppResources', as the run task's: the licence texts About shows)
  *   and a classpath of the app's jar (its manifest names the version and flavor), the harness and their dependencies;
- * - java.txt: the path of the runtime JDK's java executable (JetBrains Runtime on Linux);
+ * - java.txt: the path of the runtime JDK's java executable;
  * - harness.classpath: the harness's entries the app image lacks (its classes, :dev), one per line, which
  *   a test run adds to a copy of the image's Tortuga.cfg to start the harness
  *   launcher with the image's launcher, runtime and jars.

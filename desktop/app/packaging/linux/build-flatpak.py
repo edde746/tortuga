@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Package the Linux app image (`:app-desktop:createDistributable`) as a Flatpak bundle.
 
-The Flatpak (com.edde746.tortuga.json next to this script) holds the app image as built, with its JetBrains Runtime
-and libmpv, and in /app/lib the Ubuntu 24.04 libraries mpv-build's libmpv links under sonames the freedesktop runtime
+The Flatpak (com.edde746.tortuga.json next to this script) holds the app image as built, with its Temurin runtime and
+libmpv, and in /app/lib the Ubuntu 24.04 libraries mpv-build's libmpv links under sonames the freedesktop runtime
 lacks: liblua5.2.so.0, libmujs.so.3 and libdisplay-info.so.1, and libbz2.so.1.0 (Debian's
 soname; the runtime has libbz2.so.1). Each Ubuntu package's copyright file, which carries its licence (MIT, ISC, the
 bzip2 licence) and copyright notices, is in the repository's licenses/linux/<library>/copyright, which the app image
@@ -98,11 +98,11 @@ def main() -> None:
     launcher = app / "bin" / "Tortuga"
     if not launcher.is_file() or elf_machine(launcher) != machine:
         parser.error(f"{launcher} is not a 64-bit {architecture} executable")
-    # The app needs JetBrains Runtime on Linux: on another runtime AWT misses resizes by the window manager.
+    # The runtime is Temurin's OpenJDK build, whose licence texts the app ships (licenses/desktop/openjdk).
     # jlink's release file names no vendor; the java.base image carries it (java.vendor).
     modules = app / "lib" / "runtime" / "lib" / "modules"
-    if not modules.is_file() or b"JetBrains s.r.o." not in modules.read_bytes():
-        parser.error(f"{modules}: the app image's runtime is not JetBrains Runtime")
+    if not modules.is_file() or b"Eclipse Adoptium" not in modules.read_bytes():
+        parser.error(f"{modules}: the app image's runtime is not Temurin")
     if not any((app / "lib" / "app" / "resources" / "mpv").rglob("libmpv.so.2")):
         parser.error(f"{app}: no libmpv.so.2 in the app resources")
     libraries = {}
