@@ -13,9 +13,11 @@ import android.view.Display
 import android.view.Window
 import dev.edde746.mpv.engine.android.MpvPlayerEngine
 import com.edde746.tortuga.playback.output.DisplayInfo
+import com.edde746.tortuga.playback.output.ExitRestoringOutputHost
+import com.edde746.tortuga.playback.output.ModeSwitch
 import com.edde746.tortuga.playback.output.OutputPlan
 import com.edde746.tortuga.playback.output.OutputPolicy
-import com.edde746.tortuga.playback.output.PlaybackOutputHost
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * One playback's output on Android (frame rate, HDR, passthrough), following the shared [OutputPlan]:
@@ -41,7 +43,10 @@ import com.edde746.tortuga.playback.output.PlaybackOutputHost
  *   whenever the route changes (a receiver or headphones come and go).
  *
  * [restore] (the playback ended) withdraws the window's mode and lets go of a hold; the Surface's frame-rate vote and
- * HDR headroom go with the engine. Main thread.
+ * HDR headroom go with the engine. On a TV whose display the playback left in another mode (forced, or the system's
+ * following the vote), the player waits for the display's own mode before it leaves ([restoreBeforeExit]): playback held
+ * (its vote with it), the window's mode withdrawn, until the display leaves the content's mode
+ * ([ModeSwitch.awaitLeft]). Main thread.
  */
 internal class AndroidPlaybackOutput(
     context: Context,
@@ -49,7 +54,7 @@ internal class AndroidPlaybackOutput(
     private val television: Boolean,
     private val window: () -> Window?,
     private val switching: (Boolean) -> Unit,
-) : PlaybackOutputHost {
+) : ExitRestoringOutputHost {
     private val context = context.applicationContext
     private val audio = this.context.getSystemService(AudioManager::class.java)
     private val displays = this.context.getSystemService(DisplayManager::class.java)
@@ -63,7 +68,10 @@ internal class AndroidPlaybackOutput(
     private var settling = false
 
     /** The default display's mode as last seen, while [modes] listens. */
-    private var shownModeId: Int? = null
+    private val shown = MutableStateFlow<Int?>(null)
+
+    /** The default display's mode as the playback's first plan found it. */
+    private var startModeId: Int? = null
 
     private val route = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) = applyPassthrough()
@@ -84,8 +92,8 @@ internal class AndroidPlaybackOutput(
         override fun onDisplayChanged(displayId: Int) {
             if (displayId != Display.DEFAULT_DISPLAY) return
             val mode = defaultDisplay()?.mode ?: return
-            if (mode.modeId == shownModeId) return
-            shownModeId = mode.modeId
+            if (shown.value == null || mode.modeId == shown.value) return
+            shown.value = mode.modeId
             Log.i(TAG, "Display mode now ${mode.modeId} (${mode.physicalWidth}x${mode.physicalHeight} at ${mode.refreshRate} Hz)")
             if (!held && !television) return
             hold("the display's mode changed")
@@ -101,12 +109,13 @@ internal class AndroidPlaybackOutput(
 
     override fun apply(plan: OutputPlan) {
         Log.i(TAG, "Output plan: $plan")
-        if (shownModeId == null) {
-            shownModeId = defaultDisplay()?.mode?.modeId
+        if (shown.value == null) {
+            shown.value = defaultDisplay()?.mode?.modeId
+            startModeId = shown.value
             displays?.registerDisplayListener(modes, handler)
         }
         val modeId = plan.mode?.id ?: 0
-        val forced = modeId != 0 && modeId != shownModeId && window() != null
+        val forced = modeId != 0 && modeId != shown.value && window() != null
         if (forced || voteSwitches(plan)) {
             hold(if (forced) "forced mode $modeId" else "the frame-rate vote")
             if (!settling) {
@@ -127,10 +136,26 @@ internal class AndroidPlaybackOutput(
         }
     }
 
+    override val modeSwitched: Boolean
+        get() = television && shown.value != null && shown.value != startModeId
+
+    override suspend fun restoreBeforeExit() {
+        val content = checkNotNull(shown.value)
+        try {
+            hold("the player leaves")
+            requestMode(0)
+            val left = ModeSwitch.awaitLeft(shown, content)
+            Log.i(TAG, if (left) "Display left mode $content before the player left: mode ${shown.value}" else "Display still on mode $content as the player leaves")
+        } finally {
+            restore()
+        }
+    }
+
     override fun restore() {
-        if (shownModeId != null) {
+        if (shown.value != null) {
             displays?.unregisterDisplayListener(modes)
-            shownModeId = null
+            shown.value = null
+            startModeId = null
         }
         handler.removeCallbacks(release)
         handler.removeCallbacks(noSwitch)

@@ -7,16 +7,21 @@ import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.model.FormFactor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The platform's side of a playback's output (display-mode and HDR switching, passthrough): the display
@@ -42,6 +47,48 @@ interface PlaybackOutputHost {
      * during a playback also restores on its way out.
      */
     fun restore()
+}
+
+/**
+ * A host that gives the display back its own mode before the player leaves (an Android TV's): where the playback
+ * switched the mode, the screen under the player would otherwise show in the content's mode, then blank as the TV
+ * renegotiates HDMI. Called on the main thread.
+ */
+interface ExitRestoringOutputHost : PlaybackOutputHost {
+    /** The display shows another mode now than as the playback started: a forced switch, the frame-rate vote's. */
+    val modeSwitched: Boolean
+
+    /**
+     * [restore], holding playback (nothing plays meanwhile, whatever is asked), then returns once the display has
+     * left the mode it showed and held another one for a moment ([ModeSwitch.awaitLeft]), or has given up waiting.
+     */
+    suspend fun restoreBeforeExit()
+}
+
+/** The display's way back from a mode the playback switched it to, as the player leaves. */
+object ModeSwitch {
+    /** How long the display holds its new mode before the player may leave: a TV's mode change can come in steps. */
+    const val EXIT_SETTLE_MS = 250L
+
+    /**
+     * How long the player waits at most for the display to leave the content's mode: a TV box's mode change can land
+     * more than 3 s after the window withdraws its mode (3.6 s on an Amlogic box from 60 Hz back to 50 Hz).
+     */
+    const val EXIT_WATCHDOG_MS = 5_000L
+
+    /**
+     * Whether the [display]'s mode left [contentId] and held its next one [EXIT_SETTLE_MS] within [EXIT_WATCHDOG_MS]: a
+     * later change starts the settle again, a return to [contentId] waits on.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    suspend fun awaitLeft(display: StateFlow<Int?>, contentId: Int): Boolean = withTimeoutOrNull(EXIT_WATCHDOG_MS) {
+        display.transformLatest { mode ->
+            if (mode != null && mode != contentId) {
+                delay(EXIT_SETTLE_MS)
+                emit(Unit)
+            }
+        }.first()
+    } != null
 }
 
 /**
@@ -99,6 +146,25 @@ class PlaybackOutput internal constructor(
         released = true
         scope.cancel()
         if (applied != null) host.restore()
+    }
+
+    /**
+     * The player leaves a display whose mode the playback switched, on a host that restores it before then
+     * ([ExitRestoringOutputHost]): [releaseBeforeExit] waits for it.
+     */
+    val restoresBeforeExit: Boolean
+        get() = !released && applied != null && (host as? ExitRestoringOutputHost)?.modeSwitched == true
+
+    /**
+     * [release] on the player's way out, where [restoresBeforeExit]: returns once the display is back in its own mode
+     * ([ExitRestoringOutputHost.restoreBeforeExit]); otherwise at once.
+     */
+    suspend fun releaseBeforeExit() {
+        val exitHost = host as? ExitRestoringOutputHost
+        if (exitHost == null || !restoresBeforeExit) return release()
+        released = true
+        scope.cancel()
+        exitHost.restoreBeforeExit()
     }
 
     private fun apply(plan: OutputPlan) {

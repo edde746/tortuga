@@ -24,9 +24,14 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * One playback: the OS side ([platform], with its [engine]), the shared [session] over the engine, the player screen's
@@ -46,6 +51,18 @@ class ActivePlayback internal constructor(
     val engine: PlayerEngine get() = platform.engine
 
     internal val watch = RoomPlayback(session, store.watchPlayer, store.inPictureInPicture)
+
+    private val mutableExiting = MutableStateFlow(false)
+
+    /**
+     * The player waits for the display to go back to its own mode before it closes ([PlaybackOutput.releaseBeforeExit]):
+     * it shows black whole, controls included, and nothing plays.
+     */
+    val exiting: StateFlow<Boolean> = mutableExiting.asStateFlow()
+
+    internal fun exit() {
+        mutableExiting.value = true
+    }
 }
 
 /**
@@ -95,6 +112,9 @@ class PlaybackController internal constructor(
     /** The Streams sheet the session asked for over the player ([SessionEvent.ChooseStream]), while it is open. */
     private var choosing: Route.Streams? = null
 
+    /** The player's way out while it waits for the display to go back to its own mode ([PlayerHost.close]). */
+    private var exiting: Job? = null
+
     init {
         navigator.addRemovalListener { route ->
             if (route != choosing) return@addRemovalListener
@@ -104,9 +124,31 @@ class PlaybackController internal constructor(
         }
     }
 
-    /** What the player store asks of the app: closing the player, fullscreen, the brightness and the system's volume. */
+    /**
+     * What the player store asks of the app: closing the player, fullscreen, the brightness and the system's volume.
+     *
+     * Closing the player over a display whose mode the playback switched, where the output gives the mode back first
+     * ([PlaybackOutput.restoresBeforeExit]: an Android TV), pauses, blacks the player out ([ActivePlayback.exiting]) and
+     * waits for the display to be back in its own mode, [EXIT_RESTORE_TIMEOUT] at most, before the player leaves: the
+     * screen under it then shows in the display's own mode, not in the content's and then blank as the TV renegotiates
+     * HDMI. A close asked again meanwhile waits with the first.
+     */
     private val host = object : PlayerHost {
         override fun close() {
+            if (exiting != null) return
+            val playback = active
+            val output = playback?.output
+            if (output == null || !output.restoresBeforeExit) return leave()
+            exiting = scope.launch {
+                playback.engine.setPaused(true)
+                playback.exit()
+                withTimeoutOrNull(EXIT_RESTORE_TIMEOUT) { output.releaseBeforeExit() }
+                exiting = null
+                if (active === playback) leave()
+            }
+        }
+
+        private fun leave() {
             when {
                 navigator.pop(Route.Player) -> Unit
                 // The player is the only screen (a dev session's direct play): leaving it leaves the app.
@@ -268,6 +310,8 @@ class PlaybackController internal constructor(
 
     /** [stop]; [replaced] when another playback takes the player's place at once. */
     private fun stopPlayback(replaced: Boolean) {
+        exiting?.cancel()
+        exiting = null
         val playback = active ?: return
         active = null
         publish(null)
@@ -325,3 +369,6 @@ internal interface PlaybackRoom {
 }
 
 private const val TAG = "playback"
+
+/** The longest the player waits on its way out for the display to go back to its own mode. */
+private val EXIT_RESTORE_TIMEOUT = 6.seconds

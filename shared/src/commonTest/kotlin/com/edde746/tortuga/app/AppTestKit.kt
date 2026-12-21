@@ -12,6 +12,7 @@ import com.edde746.tortuga.data.sync.RecordKey
 import com.edde746.tortuga.input.InputProfile
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.playback.output.DisplayInfo
+import com.edde746.tortuga.playback.output.ExitRestoringOutputHost
 import com.edde746.tortuga.playback.output.OutputPlan
 import com.edde746.tortuga.playback.output.PlaybackOutputHost
 import com.edde746.tortuga.playback.players.PlayerAppLauncher
@@ -38,6 +39,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 import com.edde746.tortuga.crash.FailureBoundary
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,7 +55,8 @@ import com.edde746.tortuga.data.db.Profile as ProfileRow
  * [opensUrls] false is a device where nothing opens a link (an Apple TV): [opened] still records what was asked. With
  * [homeScreen], the device is a TV with a home screen; with [appLanguage], the system has a setting of the app's
  * language. [formFactor]: a desktop unless a test says otherwise. While [playerUnavailable], no playback can be made: the
- * player engine's library is missing, as from an incomplete install.
+ * player engine's library is missing, as from an incomplete install. With [exitRestore], each playback's display is in
+ * a mode the playback switched it to, and its way back before the player leaves ends once [exitRestore] completes.
  */
 internal class FakeAppPlatform(
     override val installLinksOverScreen: Boolean = false,
@@ -62,6 +65,7 @@ internal class FakeAppPlatform(
     override val homeScreen: FakeHomeScreen? = null,
     override val formFactor: FormFactor = FormFactor.DESKTOP,
     override val appLanguage: FakeAppLanguage? = null,
+    private val exitRestore: CompletableDeferred<Unit>? = null,
 ) : AppPlatform {
     val log = mutableListOf<String>()
     val playbacks = mutableListOf<FakePlatformPlayback>()
@@ -74,7 +78,7 @@ internal class FakeAppPlatform(
 
     override fun createPlayback(): PlatformPlayback {
         if (playerUnavailable) throw PlayerUnavailableException(IllegalArgumentException("libmpv-2.dll not found under the packaged app's mpv/"))
-        return FakePlatformPlayback(playbacks.size + 1, log).also { playbacks += it }
+        return FakePlatformPlayback(playbacks.size + 1, log, exitRestore).also { playbacks += it }
     }
 
     override fun setFullscreen(fullscreen: Boolean) {
@@ -128,7 +132,11 @@ internal class FakeAppLanguage(initial: String? = null) : SystemAppLanguage {
  * One playback's engine (a [ScriptedEngine]), media controls and display output, logging what happens to them; [awake]
  * is every [keepDisplayAwake] it got, in order.
  */
-internal class FakePlatformPlayback(private val number: Int, private val log: MutableList<String>) : PlatformPlayback {
+internal class FakePlatformPlayback(
+    private val number: Int,
+    private val log: MutableList<String>,
+    private val exitRestore: CompletableDeferred<Unit>? = null,
+) : PlatformPlayback {
     val scripted = ScriptedEngine()
     var attached: PlayerStore? = null
         private set
@@ -151,13 +159,32 @@ internal class FakePlatformPlayback(private val number: Int, private val log: Mu
         }
     }
 
-    override val output = object : PlaybackOutputHost {
-        override suspend fun display() = DisplayInfo(modes = emptyList(), current = null, hdrSupported = false, hdrEnabled = false)
+    override val output: PlaybackOutputHost = if (exitRestore == null) {
+        object : PlaybackOutputHost {
+            override suspend fun display() = DisplayInfo(modes = emptyList(), current = null, hdrSupported = false, hdrEnabled = false)
 
-        override fun apply(plan: OutputPlan) = Unit
+            override fun apply(plan: OutputPlan) = Unit
 
-        override fun restore() {
-            log += "$number: display restored"
+            override fun restore() {
+                log += "$number: display restored"
+            }
+        }
+    } else {
+        object : ExitRestoringOutputHost {
+            override val modeSwitched = true
+
+            override suspend fun display() = DisplayInfo(modes = emptyList(), current = null, hdrSupported = false, hdrEnabled = false)
+
+            override fun apply(plan: OutputPlan) = Unit
+
+            override fun restore() {
+                log += "$number: display restored"
+            }
+
+            override suspend fun restoreBeforeExit() {
+                log += "$number: display restored before the exit"
+                exitRestore.await()
+            }
         }
     }
 
