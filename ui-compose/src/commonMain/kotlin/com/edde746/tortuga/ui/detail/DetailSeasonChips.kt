@@ -49,6 +49,7 @@ import com.edde746.tortuga.ui.components.TortugaSurface
 import com.edde746.tortuga.ui.components.itemEntry
 import com.edde746.tortuga.ui.components.menuGestures
 import com.edde746.tortuga.ui.components.widestLook
+import com.edde746.tortuga.ui.focus.ClearOfPadding
 import com.edde746.tortuga.ui.focus.tvRow
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.navigation.clipStart
@@ -95,35 +96,38 @@ internal fun SeasonChips(
         modifier.fillMaxWidth().clipStart(navigationOverlap).layoutProbe("detail.seasons"),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        if (seasons.isNotEmpty()) {
-            val selected = state.selectedSeasonIndex
-            val list = rememberLazyListState()
-            LaunchedEffect(Unit) { list.showWhole(selected) }
-            LazyRow(
-                state = list,
-                modifier = Modifier.fillMaxWidth().then(if (tv) Modifier.tvRow(up = up) { focus.focus("season:${seasons[selected].season}") } else Modifier),
-                contentPadding = padding,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                itemsIndexed(seasons, key = { _, season -> season.season }) { index, season ->
-                    SeasonChip(season, index, tv, focus, intents)
+        // A chip focus comes to stops clear of the padding, never under the TV column.
+        ClearOfPadding(padding) {
+            if (seasons.isNotEmpty()) {
+                val selected = state.selectedSeasonIndex
+                val list = rememberLazyListState()
+                LaunchedEffect(Unit) { list.showWhole(selected) }
+                LazyRow(
+                    state = list,
+                    modifier = Modifier.fillMaxWidth().then(if (tv) Modifier.tvRow(up = up) { focus.focus("season:${seasons[selected].season}") } else Modifier),
+                    contentPadding = padding,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    itemsIndexed(seasons, key = { _, season -> season.season }) { index, season ->
+                        SeasonChip(season, index, tv, focus, intents)
+                    }
                 }
             }
-        }
-        if (ranges.isNotEmpty()) {
-            LazyRow(
-                modifier = Modifier.fillMaxWidth().then(if (tv) Modifier.tvRow { focus.focus("range:$selectedRange") } else Modifier),
-                contentPadding = padding,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                itemsIndexed(ranges) { index, range ->
-                    DetailChip(
-                        range.label,
-                        selected = index == selectedRange,
-                        onSelect = { onRange(index) },
-                        selectsOnFocus = tv,
-                        modifier = Modifier.rememberFocus(focus, "range:$index").layoutProbe("detail.range.$index"),
-                    )
+            if (ranges.isNotEmpty()) {
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth().then(if (tv) Modifier.tvRow { focus.focus("range:$selectedRange") } else Modifier),
+                    contentPadding = padding,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    itemsIndexed(ranges) { index, range ->
+                        DetailChip(
+                            range.label,
+                            selected = index == selectedRange,
+                            onSelect = { onRange(index) },
+                            selectsOnFocus = tv,
+                            modifier = Modifier.rememberFocus(focus, "range:$index").layoutProbe("detail.range.$index"),
+                        )
+                    }
                 }
             }
         }

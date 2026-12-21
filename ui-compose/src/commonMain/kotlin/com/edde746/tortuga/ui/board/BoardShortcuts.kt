@@ -21,6 +21,7 @@ import com.edde746.tortuga.presentation.board.BoardShortcutKind
 import com.edde746.tortuga.presentation.board.BoardUiState
 import com.edde746.tortuga.ui.components.TortugaChip
 import com.edde746.tortuga.ui.detail.mark
+import com.edde746.tortuga.ui.focus.ClearOfPadding
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.navigation.clipStart
 import com.edde746.tortuga.ui.navigation.navigationOverlap
@@ -55,38 +56,42 @@ internal fun BoardShortcuts(
     below: String?,
     modifier: Modifier = Modifier,
 ) {
-    LazyRow(
-        // Chips scrolled away end at the TV column's edge, as the shelves' cards.
-        modifier = modifier
-            .fillMaxWidth()
-            .layoutProbe("board.shortcuts", reportsFocus = false)
-            .clipStart(navigationOverlap)
-            .onPreviewKeyEvent { event -> event.isDown() && below != null && focus.focus(below) }
-            .focusProperties {
-                onEnter = {
-                    if (requestedFocusDirection == FocusDirection.Up || requestedFocusDirection == FocusDirection.Down) {
-                        focus.focus(shortcutKey(shortcuts.first()))
+    val padding = PaddingValues(horizontal = LocalTortugaDimens.current.screenPadding)
+    // A chip focus comes to stops clear of the padding, never under the TV column.
+    ClearOfPadding(padding) {
+        LazyRow(
+            // Chips scrolled away end at the TV column's edge, as the shelves' cards.
+            modifier = modifier
+                .fillMaxWidth()
+                .layoutProbe("board.shortcuts", reportsFocus = false)
+                .clipStart(navigationOverlap)
+                .onPreviewKeyEvent { event -> event.isDown() && below != null && focus.focus(below) }
+                .focusProperties {
+                    onEnter = {
+                        if (requestedFocusDirection == FocusDirection.Up || requestedFocusDirection == FocusDirection.Down) {
+                            focus.focus(shortcutKey(shortcuts.first()))
+                        }
                     }
                 }
+                .focusGroup(),
+            contentPadding = padding,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            items(shortcuts, key = { it.key }) { shortcut ->
+                TortugaChip(
+                    shortcut.label,
+                    selected = false,
+                    onClick = { onOpen(shortcut.key) },
+                    modifier = Modifier
+                        .semantics { contentDescription = shortcut.accessibilityLabel }
+                        .rememberFocus(focus, shortcutKey(shortcut))
+                        .layoutProbe("board.shortcut.${shortcut.key}"),
+                    leadingIcon = shortcut.tracker?.mark ?: shortcut.kind.icon,
+                    iconProbe = "board.shortcut.${shortcut.key}.icon",
+                    command = true,
+                )
             }
-            .focusGroup(),
-        contentPadding = PaddingValues(horizontal = LocalTortugaDimens.current.screenPadding),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        items(shortcuts, key = { it.key }) { shortcut ->
-            TortugaChip(
-                shortcut.label,
-                selected = false,
-                onClick = { onOpen(shortcut.key) },
-                modifier = Modifier
-                    .semantics { contentDescription = shortcut.accessibilityLabel }
-                    .rememberFocus(focus, shortcutKey(shortcut))
-                    .layoutProbe("board.shortcut.${shortcut.key}"),
-                leadingIcon = shortcut.tracker?.mark ?: shortcut.kind.icon,
-                iconProbe = "board.shortcut.${shortcut.key}.icon",
-                command = true,
-            )
         }
     }
 }

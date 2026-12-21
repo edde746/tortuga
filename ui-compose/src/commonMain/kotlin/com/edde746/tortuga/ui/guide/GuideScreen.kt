@@ -79,6 +79,7 @@ import com.edde746.tortuga.ui.components.LoadingState
 import com.edde746.tortuga.ui.components.ScreenHeader
 import com.edde746.tortuga.ui.components.TortugaButton
 import com.edde746.tortuga.ui.components.TortugaChip
+import com.edde746.tortuga.ui.focus.ClearOfPadding
 import com.edde746.tortuga.ui.components.TortugaSheet
 import com.edde746.tortuga.ui.components.TortugaSurface
 import com.edde746.tortuga.ui.icons.TortugaIcons
@@ -241,30 +242,34 @@ private fun shown(state: GuideUiState, picked: Pair<String, String?>?, opening: 
 /** [onNow]'s chip (touch and pointer), then the day chips, then the catalog chips when there is more than one. */
 @Composable
 private fun Choices(state: GuideUiState, focus: FocusMemory, intents: GuideIntents, onNow: (() -> Unit)?) {
-    LazyRow(
-        Modifier.fillMaxWidth().padding(bottom = 8.dp),
-        contentPadding = PaddingValues(horizontal = LocalTortugaDimens.current.screenPadding),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (onNow != null) {
-            item(key = "now") { TortugaChip(T.guide.now, selected = false, onClick = onNow, modifier = Modifier.layoutProbe("guide.now"), command = true) }
-            item(key = "nowGap") { Spacer(Modifier.width(16.dp)) }
-        }
-        itemsIndexed(state.days, key = { _, day -> "day:${day.epochDay}" }) { index, day ->
-            TortugaChip(
-                day.label, day.selected, { intents.selectDay(day.epochDay) },
-                Modifier.rememberFocus(focus, "day:${day.epochDay}").layoutProbe("guide.day.$index"),
-            )
-        }
-        if (state.catalogs.size > 1) {
-            item(key = "gap") { Spacer(Modifier.width(16.dp)) }
-            itemsIndexed(state.catalogs, key = { _, catalog -> "catalog:${catalog.key}" }) { index, catalog ->
+    val padding = PaddingValues(horizontal = LocalTortugaDimens.current.screenPadding)
+    // A chip focus comes to stops clear of the padding, never under the TV column.
+    ClearOfPadding(padding) {
+        LazyRow(
+            Modifier.fillMaxWidth().padding(bottom = 8.dp),
+            contentPadding = padding,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (onNow != null) {
+                item(key = "now") { TortugaChip(T.guide.now, selected = false, onClick = onNow, modifier = Modifier.layoutProbe("guide.now"), command = true) }
+                item(key = "nowGap") { Spacer(Modifier.width(16.dp)) }
+            }
+            itemsIndexed(state.days, key = { _, day -> "day:${day.epochDay}" }) { index, day ->
                 TortugaChip(
-                    catalog.label, catalog.selected, { intents.selectCatalog(catalog.key) },
-                    Modifier.rememberFocus(focus, "catalog:${catalog.key}").layoutProbe("guide.catalog.$index"),
-                    contentLabel = true,
+                    day.label, day.selected, { intents.selectDay(day.epochDay) },
+                    Modifier.rememberFocus(focus, "day:${day.epochDay}").layoutProbe("guide.day.$index"),
                 )
+            }
+            if (state.catalogs.size > 1) {
+                item(key = "gap") { Spacer(Modifier.width(16.dp)) }
+                itemsIndexed(state.catalogs, key = { _, catalog -> "catalog:${catalog.key}" }) { index, catalog ->
+                    TortugaChip(
+                        catalog.label, catalog.selected, { intents.selectCatalog(catalog.key) },
+                        Modifier.rememberFocus(focus, "catalog:${catalog.key}").layoutProbe("guide.catalog.$index"),
+                        contentLabel = true,
+                    )
+                }
             }
         }
     }

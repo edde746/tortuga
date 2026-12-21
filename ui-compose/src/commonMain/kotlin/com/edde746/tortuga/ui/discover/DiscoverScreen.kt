@@ -53,6 +53,7 @@ import com.edde746.tortuga.ui.components.MenuChoice
 import com.edde746.tortuga.ui.components.OfflineMessage
 import com.edde746.tortuga.ui.components.TortugaButton
 import com.edde746.tortuga.ui.components.TortugaChip
+import com.edde746.tortuga.ui.focus.ClearOfPadding
 import com.edde746.tortuga.ui.components.gridTop
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.navigation.clipStart
@@ -168,33 +169,37 @@ private fun FilterRow(
     onSelectFilter: (Int, Int) -> Unit,
 ) {
     val dimens = LocalTortugaDimens.current
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = dimens.screenPadding, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        // Scrolled-away chips end at the TV column's edge.
-        modifier = Modifier.clipStart(navigationOverlap).focusRestorer().focusGroup(),
-    ) {
-        state.types?.let { types ->
-            if (types.options.size <= TYPE_CHIPS) {
-                itemsIndexed(types.options, key = { index, _ -> "type:$index" }) { index, option ->
-                    val name = "discover.type.$index"
-                    TortugaChip(
-                        option.label,
-                        selected = option.selected,
-                        onClick = { onSelectType(index) },
-                        modifier = Modifier.rememberFocus(focus, name).layoutProbe(name),
-                    )
+    val padding = PaddingValues(horizontal = dimens.screenPadding, vertical = 8.dp)
+    // A chip focus comes to stops clear of the padding, never under the TV column.
+    ClearOfPadding(padding) {
+        LazyRow(
+            contentPadding = padding,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            // Scrolled-away chips end at the TV column's edge.
+            modifier = Modifier.clipStart(navigationOverlap).focusRestorer().focusGroup(),
+        ) {
+            state.types?.let { types ->
+                if (types.options.size <= TYPE_CHIPS) {
+                    itemsIndexed(types.options, key = { index, _ -> "type:$index" }) { index, option ->
+                        val name = "discover.type.$index"
+                        TortugaChip(
+                            option.label,
+                            selected = option.selected,
+                            onClick = { onSelectType(index) },
+                            modifier = Modifier.rememberFocus(focus, name).layoutProbe(name),
+                        )
+                    }
+                } else {
+                    item(key = "type") { PickerChip(types, "discover.type", focus, content = false, onSelect = onSelectType) }
                 }
-            } else {
-                item(key = "type") { PickerChip(types, "discover.type", focus, content = false, onSelect = onSelectType) }
             }
-        }
-        state.catalogs?.let { catalogs ->
-            item(key = "catalog") { PickerChip(catalogs, "discover.catalog", focus, content = true, onSelect = onSelectCatalog) }
-        }
-        itemsIndexed(state.filters, key = { index, _ -> "filter:$index" }) { index, filter ->
-            PickerChip(filter, "discover.filter.$index", focus, content = true) { onSelectFilter(index, it) }
+            state.catalogs?.let { catalogs ->
+                item(key = "catalog") { PickerChip(catalogs, "discover.catalog", focus, content = true, onSelect = onSelectCatalog) }
+            }
+            itemsIndexed(state.filters, key = { index, _ -> "filter:$index" }) { index, filter ->
+                PickerChip(filter, "discover.filter.$index", focus, content = true) { onSelectFilter(index, it) }
+            }
         }
     }
 }

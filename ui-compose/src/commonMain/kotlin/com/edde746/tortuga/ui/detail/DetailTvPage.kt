@@ -112,6 +112,7 @@ import com.edde746.tortuga.ui.components.itemEntry
 import com.edde746.tortuga.ui.components.menuGestures
 import com.edde746.tortuga.ui.components.playKey
 import com.edde746.tortuga.ui.components.shelfBottom
+import com.edde746.tortuga.ui.focus.ClearOfPadding
 import com.edde746.tortuga.ui.focus.StayInViewSpec
 import com.edde746.tortuga.ui.focus.tvRow
 import com.edde746.tortuga.ui.icons.TortugaIcons
@@ -946,37 +947,41 @@ private fun TvCastRow(header: DetailHeader, focus: FocusMemory, intents: DetailI
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = dimens.screenPadding).widthIn(max = TvTextWidth),
         )
-        LazyRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clipStart(navigationOverlap)
-                .tvRow(up = up) {
-                    val key = names.getOrNull(last)?.let { "cast:${it.id}" }
-                    if (key == null || !focus.focus(key)) focus.focus("cast:${names.first().id}")
-                },
-            contentPadding = PaddingValues(horizontal = dimens.screenPadding, vertical = CardGrowthRoom),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            itemsIndexed(names, key = { _, link -> link.id }) { index, link ->
-                TortugaSurface(
-                    onClick = { intents.openLink(link.id) },
-                    modifier = Modifier
-                        .heightIn(min = dimens.chipHeight)
-                        .rememberFocus(focus, "cast:${link.id}")
-                        .onFocusChanged { if (it.isFocused) last = index }
-                        .layoutProbe("detail.cast.$index"),
-                    shape = CircleShape,
-                    color = TortugaColors.PictureButton,
-                    contentAlignment = Alignment.Center,
-                    grows = false,
-                ) {
-                    Text(
-                        link.label,
-                        style = MaterialTheme.typography.labelLarge.contentDirection(),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.widthIn(max = ChipMaxWidth).padding(horizontal = 18.dp, vertical = 8.dp),
-                    )
+        val padding = PaddingValues(horizontal = dimens.screenPadding, vertical = CardGrowthRoom)
+        // A name focus comes to stops clear of the padding, never under the TV column.
+        ClearOfPadding(padding) {
+            LazyRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clipStart(navigationOverlap)
+                    .tvRow(up = up) {
+                        val key = names.getOrNull(last)?.let { "cast:${it.id}" }
+                        if (key == null || !focus.focus(key)) focus.focus("cast:${names.first().id}")
+                    },
+                contentPadding = padding,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                itemsIndexed(names, key = { _, link -> link.id }) { index, link ->
+                    TortugaSurface(
+                        onClick = { intents.openLink(link.id) },
+                        modifier = Modifier
+                            .heightIn(min = dimens.chipHeight)
+                            .rememberFocus(focus, "cast:${link.id}")
+                            .onFocusChanged { if (it.isFocused) last = index }
+                            .layoutProbe("detail.cast.$index"),
+                        shape = CircleShape,
+                        color = TortugaColors.PictureButton,
+                        contentAlignment = Alignment.Center,
+                        grows = false,
+                    ) {
+                        Text(
+                            link.label,
+                            style = MaterialTheme.typography.labelLarge.contentDirection(),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(max = ChipMaxWidth).padding(horizontal = 18.dp, vertical = 8.dp),
+                        )
+                    }
                 }
             }
         }

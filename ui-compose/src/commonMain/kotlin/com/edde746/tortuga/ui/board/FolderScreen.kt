@@ -59,6 +59,7 @@ import com.edde746.tortuga.ui.components.ScreenHeader
 import com.edde746.tortuga.ui.components.ShelfRow
 import com.edde746.tortuga.ui.components.TortugaButton
 import com.edde746.tortuga.ui.components.TortugaChip
+import com.edde746.tortuga.ui.focus.ClearOfPadding
 import com.edde746.tortuga.ui.components.gridTop
 import com.edde746.tortuga.ui.components.shelfSpacing
 import com.edde746.tortuga.ui.icons.TortugaIcons
@@ -162,21 +163,25 @@ fun FolderScreen(state: FolderUiState, intents: FolderIntents, onBack: (() -> Un
 @Composable
 private fun Tabs(state: FolderUiState, focus: FocusMemory, onSelect: (Int) -> Unit) {
     val dimens = LocalTortugaDimens.current
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = dimens.screenPadding, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        // Scrolled-away chips end at the TV column's edge.
-        modifier = Modifier.clipStart(navigationOverlap).focusRestorer().focusGroup(),
-    ) {
-        itemsIndexed(state.tabs, key = { _, tab -> tab.key }) { index, tab ->
-            val name = "folder.tab.$index"
-            TortugaChip(
-                tab.title,
-                selected = index == state.selectedTab,
-                onClick = { onSelect(index) },
-                modifier = Modifier.rememberFocus(focus, tabKey(index)).layoutProbe(name),
-            )
+    val padding = PaddingValues(horizontal = dimens.screenPadding, vertical = 8.dp)
+    // A chip focus comes to stops clear of the padding, never under the TV column.
+    ClearOfPadding(padding) {
+        LazyRow(
+            contentPadding = padding,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            // Scrolled-away chips end at the TV column's edge.
+            modifier = Modifier.clipStart(navigationOverlap).focusRestorer().focusGroup(),
+        ) {
+            itemsIndexed(state.tabs, key = { _, tab -> tab.key }) { index, tab ->
+                val name = "folder.tab.$index"
+                TortugaChip(
+                    tab.title,
+                    selected = index == state.selectedTab,
+                    onClick = { onSelect(index) },
+                    modifier = Modifier.rememberFocus(focus, tabKey(index)).layoutProbe(name),
+                )
+            }
         }
     }
 }

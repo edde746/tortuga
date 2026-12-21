@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.board.SHELF_LOAD_AHEAD
 import com.edde746.tortuga.ui.adaptive.LocalWindowLayout
+import com.edde746.tortuga.ui.focus.ClearOfPadding
 import com.edde746.tortuga.ui.focus.DirectionalMoves
 import com.edde746.tortuga.ui.navigation.clipStart
 import com.edde746.tortuga.ui.navigation.navigationOverlap
@@ -63,7 +64,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
  * content padding holds the focused card's growth (TV) at its ends and bottom, so nothing clips it; lists of shelves
  * space them with `sectionSpacing` less that bottom room ([shelfSpacing]).
  *
- * Keyboard, D-pad and remote: left/right move between cards and the row scrolls to keep the focused card in view;
+ * Keyboard, D-pad and remote: left/right move between cards and the row scrolls to keep the focused card in view, clear
+ * of the row's padding ([ClearOfPadding]: walked back, the first card comes back to its place at rest, not under the TV
+ * column);
  * moving into the row from above or below lands on the card that had focus last, else, on TV, the first, not the card
  * under the focus, which the cards' widths, their count and the row's scroll would decide (the first Down from Search's
  * field). Elsewhere it lands on the card under the focus: the heading's See all sits at the row's right end, and Down
@@ -127,27 +130,30 @@ fun <T> ShelfRow(
             SectionTitle(title, Modifier.weight(1f))
             action?.invoke()
         }
-        LazyRow(
-            state = state,
-            // The heading's gap above; the focused card's growth at the ends and below (TV). Scrolled-away cards end at
-            // the TV column's edge.
-            contentPadding = PaddingValues(start = dimens.screenPadding, end = dimens.screenPadding, top = dimens.shelfHeaderGap, bottom = dimens.shelfBottom),
-            horizontalArrangement = Arrangement.spacedBy(dimens.gutter),
-            modifier = Modifier
-                .fillMaxWidth()
-                .clipStart(navigationOverlap)
-                .onFocusChanged { focus.inRow = it.hasFocus }
-                .focusProperties { onEnter = { if (requestedFocusDirection in DirectionalMoves) focus.enter(entry) } }
-                .focusGroup(),
-        ) {
-            itemsIndexed(items, key = { _, item -> key(item) }) { index, item ->
-                val scope = this
-                val itemKey = key(item)
-                Box(Modifier.focusRequester(focus.requester(itemKey)).onFocusChanged { if (it.hasFocus) focus.key = itemKey }) {
-                    scope.itemContent(index, item)
+        // The heading's gap above; the focused card's growth at the ends and below (TV). Scrolled-away cards end at the
+        // TV column's edge; a card focus comes to stops clear of the padding, never under the column.
+        val padding = PaddingValues(start = dimens.screenPadding, end = dimens.screenPadding, top = dimens.shelfHeaderGap, bottom = dimens.shelfBottom)
+        ClearOfPadding(padding) {
+            LazyRow(
+                state = state,
+                contentPadding = padding,
+                horizontalArrangement = Arrangement.spacedBy(dimens.gutter),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clipStart(navigationOverlap)
+                    .onFocusChanged { focus.inRow = it.hasFocus }
+                    .focusProperties { onEnter = { if (requestedFocusDirection in DirectionalMoves) focus.enter(entry) } }
+                    .focusGroup(),
+            ) {
+                itemsIndexed(items, key = { _, item -> key(item) }) { index, item ->
+                    val scope = this
+                    val itemKey = key(item)
+                    Box(Modifier.focusRequester(focus.requester(itemKey)).onFocusChanged { if (it.hasFocus) focus.key = itemKey }) {
+                        scope.itemContent(index, item)
+                    }
                 }
+                if (end != null) item(key = END_KEY) { end() }
             }
-            if (end != null) item(key = END_KEY) { end() }
         }
     }
     focus.handOff?.let { pending ->
