@@ -22,10 +22,11 @@ struct FolderTileCard: View {
 
     var body: some View {
         let width = dimens.cardWidth(shape)
-        VStack(alignment: .leading, spacing: Self.captionGap) {
+        let height = width / shape.aspectRatio
+        VStack(alignment: .leading, spacing: PosterCard.captionGap(artworkHeight: height)) {
             Button(action: action) {
                 artwork
-                    .frame(width: width, height: width / shape.aspectRatio)
+                    .frame(width: width, height: height)
                     .clipShape(RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
                     .contentShape(RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
                     .focusRing(radius: Radius.medium)
@@ -71,15 +72,6 @@ struct FolderTileCard: View {
                     .accessibilityHidden(true)
             }
         }
-    }
-
-    /// Between the tile and its caption: on tvOS the focused tile lifts and grows, and the caption stays clear.
-    private static var captionGap: CGFloat {
-        #if os(tvOS)
-        16
-        #else
-        6
-        #endif
     }
 }
 

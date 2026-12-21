@@ -57,7 +57,7 @@ struct PosterCard: View {
         let width = width ?? dimens.cardWidth(shape)
         let height = width / shape.aspectRatio
         let entries = menu.map { ItemMenuEntry.media($0, probe: "\(accessibilityId).menu", perform: onMenu) }
-        VStack(alignment: .leading, spacing: Self.captionGap) {
+        VStack(alignment: .leading, spacing: Self.captionGap(artworkHeight: height)) {
             #if os(iOS)
             // The artwork's room: the menu's layer over the card draws it.
             Color.clear.frame(width: width, height: height)
@@ -144,10 +144,12 @@ struct PosterCard: View {
         #endif
     }
 
-    /// Between the artwork and its caption: on tvOS the focused card lifts and grows, and the caption stays clear.
-    private static var captionGap: CGFloat {
+    /// Between artwork `artworkHeight` tall and its caption. The tvOS card style grows the focused artwork by about a
+    /// tenth, half of that below it, so a fixed gap that clears a wide card's growth is all but swallowed by a poster's,
+    /// which is half as tall again: on tvOS the gap is 8 pt past that half, never under 16. Elsewhere nothing grows.
+    static func captionGap(artworkHeight: CGFloat) -> CGFloat {
         #if os(tvOS)
-        16
+        max(16, (8 + artworkHeight * 0.1 / 2).rounded())
         #else
         6
         #endif

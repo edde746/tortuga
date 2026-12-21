@@ -22,6 +22,8 @@ import XCTest
 ///   brings it back when switched off; with Hide titles under posters the focused card alone shows its title, the
 ///   others their artwork, in room the shelf keeps (the shelves don't move as focus does), and the card reads to
 ///   VoiceOver as before;
+/// - the focused poster grows (the tvOS card style) and its title keeps clear of it: in the Library's grid of the test
+///   addon's posters, at least 10 pt of the page's background between the grown artwork and the title;
 /// - focus the user moved to the tab bar while a screen's first item is still to come stays there once it comes
 ///   (test_addon.py's late catalog addon, its answers held until the test lets them come): Discover's first poster,
 ///   opened on the catalog's genre link, and Home's first card, the catalog's row moved to the top in Settings → Home;
@@ -276,6 +278,38 @@ final class BrowseTests: TortugaUITestCase {
         screenSettles()
         if abs(shelf.frame.minY - top) > 2 { fail("the second shelf moved from y \(Int(top)) to \(Int(shelf.frame.minY)) as focus moved without captions") }
         shot("home-hide-captions next card")
+    }
+
+    func testTheFocusedPostersTitleKeepsClearOfItsGrownArtwork() throws {
+        try launchDev(addon: true, open: ["library"], arguments: Self.pagesInLibrary)
+        require("library.item.0", timeout: 90, "the Library lists the test addon's pages")
+        // Down from the tab bar, past the row of menus, into the grid under the menu it left; Left along the first row.
+        for _ in 0..<3 where focusedId?.hasPrefix("library.item.") != true { press(.down) }
+        moveFocus(to: "library.item.0", with: .left, limit: 6, "Left along the Library's first row reaches its first poster")
+        screenSettles()
+        let card = element("library.item.0").frame
+        let unfocused = element("library.item.1").frame
+        guard let pixels = ScreenPixels() else { return fail("no screenshot of the Library") }
+        // The artwork's rows: most of the middle of the card in its colours (test_addon.py's art: mid lightness and
+        // saturation), where the page, the card's shadow and the title are black, grey or white. The title's: any
+        // white pixel across the card.
+        let isArt = { (r: UInt8, g: UInt8, b: UInt8) in Int(max(r, g, b)) - Int(min(r, g, b)) > 35 && max(r, g, b) > 60 }
+        let isText = { (r: UInt8, g: UInt8, b: UInt8) in min(r, g, b) > 200 }
+        let step = 1 / pixels.scale
+        let row = { (y: CGFloat, inset: CGFloat) in CGRect(x: card.minX + inset, y: y, width: card.width - 2 * inset, height: step) }
+        var y = card.midY
+        while y < card.maxY + 60, pixels.share(in: row(y, card.width * 0.15), matching: isArt) > 0.5 { y += step }
+        let artworkEnd = y
+        while y < artworkEnd + 80, pixels.share(in: row(y, 0), matching: isText) == 0 { y += step }
+        let gap = y - artworkEnd
+        shot("focused poster, \(Int(gap)) pt above its title")
+        if gap >= 80 { return fail("no white title within 80 pt under the focused poster's artwork, which ends at y \(Int(artworkEnd))") }
+        if artworkEnd <= unfocused.maxY {
+            fail("the focused poster's artwork ends at y \(Int(artworkEnd)), not below an unfocused poster's \(Int(unfocused.maxY)): it didn't grow")
+        }
+        if gap < 10 {
+            fail("the focused poster's title starts \(Int(gap)) pt under its grown artwork (ending at y \(Int(artworkEnd)), an unfocused one's at \(Int(unfocused.maxY))), not at least 10 pt")
+        }
     }
 
     func testDiscoversLateFirstPosterLeavesFocusOnTheTabBar() throws {
