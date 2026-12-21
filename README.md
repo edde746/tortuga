@@ -40,6 +40,8 @@ has the Mac app, the Linux Flatpaks and every other build.
 | Windows | 64-bit (x64) | [Microsoft Store](https://apps.microsoft.com/detail/9NWC65CPBCFM), and a portable zip in GitHub releases |
 | Linux | A Wayland session | Flatpak bundles (x64, arm64) in GitHub releases |
 
+On Windows, screen readers (Narrator, NVDA, JAWS) can't read the app yet.
+
 Or [build it from source](#building-from-source).
 
 ## Features

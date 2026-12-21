@@ -8,8 +8,7 @@ and Linux, SwiftUI apps for iOS, iPadOS, macOS and tvOS, libmpv from
 ## Prerequisites
 
 - **A JDK to run Gradle**, 17 or newer. Gradle downloads the toolchains the modules build with when the machine lacks
-  them: JDK 27 for `shared`, `dev`, `ui-compose` and the server, JDK 25 for the desktop modules (JetBrains Runtime 25
-  on Linux).
+  them: JDK 27 for `shared`, `dev`, `ui-compose` and the server, Temurin 25 for the desktop modules.
 - **The Android SDK** with platform 37, found through `ANDROID_HOME` or `local.properties`. Without one, pass
   `-Ptortuga.android=false` (or set `TORTUGA_ANDROID=false`): Gradle then leaves out the Android modules and the
   Android targets of `shared` and `ui-compose`.

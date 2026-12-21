@@ -693,6 +693,15 @@
       }
     }
   },
+  "linux/wayland-protocols": {
+    "notices": [
+      "wayland-protocols"
+    ],
+    "version": "1.45 (Ubuntu 24.04's noble-updates, which compose-dcomp 0.4.1's Wayland code is generated from)",
+    "files": {
+      "COPYING": "https://gitlab.freedesktop.org/wayland/wayland-protocols/-/raw/1.45/COPYING"
+    }
+  },
   "linux/bzip2": {
     "notices": [
       "bzip2"

@@ -34,9 +34,9 @@ internal object ThirdPartyNotices {
      *   (Coil's), Sentry's Android SDK with its native SDK (libsentry.so), and native Google sign-in: Google Play
      *   services and Google's googleid library, closed source under the Android SDK's terms;
      * - desktop: Skiko's native library ([skikoNatives]) with the AOSP code Skiko's NOTICE names, the SQLite JDBC driver
-     *   with its SQLite, and the OpenJDK runtime a distribution bundles (Temurin's build), and on Linux dbus-java (MPRIS)
-     *   and what the Flatpak adds (build-flatpak.py): Noto Sans, the UI font, and the Ubuntu libraries libmpv links there
-     *   (Lua, MuJS, libdisplay-info, bzip2);
+     *   with its SQLite, and the OpenJDK runtime a distribution bundles (Temurin's build), and on Linux dbus-java (MPRIS),
+     *   wayland-protocols (the window's) and what the Flatpak adds (build-flatpak.py): Noto Sans, the UI font, and the
+     *   Ubuntu libraries libmpv links there (Lua, MuJS, libdisplay-info, bzip2);
      * - Apple: SKIE's runtime in the framework, Nuke, SQLDelight's native driver SQLiter, Sentry's Cocoa SDK and
      *   Mozilla's root certificates (the player's trusted roots, curl's `cacert.pem`); on iPhone, iPad and the Mac,
      *   Google Sign-In with the Google libraries it builds on ([googleSignIn]); on the Mac, Sparkle (updates);
@@ -53,6 +53,8 @@ internal object ThirdPartyNotices {
         DevicePlatform.WINDOWS -> skikoNatives(platform) + compose + desktop
         DevicePlatform.LINUX -> skikoNatives(platform) + compose + desktop + listOf(
             ThirdPartyNotice("dbus-java", "MIT", "https://github.com/hypfvieh/dbus-java"),
+            // The Wayland protocols compose-dcomp's window speaks, compiled into its native library.
+            ThirdPartyNotice("wayland-protocols", "MIT", "https://gitlab.freedesktop.org/wayland/wayland-protocols"),
             // The Flatpak's own: its Noto Sans font and the Ubuntu libraries it adds (build-flatpak.py).
             ThirdPartyNotice("Noto Sans", "OFL-1.1", "https://github.com/notofonts/latin-greek-cyrillic"),
             ThirdPartyNotice("Lua", "MIT", "https://www.lua.org/license.html"),

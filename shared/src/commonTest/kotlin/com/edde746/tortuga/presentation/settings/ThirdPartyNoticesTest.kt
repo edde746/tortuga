@@ -24,7 +24,8 @@ class ThirdPartyNoticesTest {
     )
     private val windows = setOf("SPIRV-Cross", "D3D12 Memory Allocator", "PartitionAlloc")
     private val linux = setOf(
-        "dbus-java", "Noto Sans", "Lua", "MuJS", "libdisplay-info", "bzip2", "piex", "DNG SDK", "Vulkan Memory Allocator",
+        "dbus-java", "wayland-protocols", "Noto Sans", "Lua", "MuJS", "libdisplay-info", "bzip2", "piex", "DNG SDK",
+        "Vulkan Memory Allocator",
     )
 
     /** Android's and the desktop's, never Apple's: Compose and the JVM libraries. */

@@ -67,12 +67,14 @@ class ThirdPartyNoticesCoverageTest {
     )
 
     /**
-     * The app's own libraries, under the app's licence (GPL-3.0, the same owner): no third-party notice. They are the
-     * `dev.edde746` group but for mpv-android: kmp-kit's (desktop-platform, trackers, compose-focus) and mpv-build's
-     * Kotlin engine (mpv-engine-core, mpv-engine-desktop, mpv-engine-android), the app's code that moved out to be
-     * shared, which bundles none of mpv-build's third-party components: those come with `dev.edde746:mpv-android`
-     * (libmpv, FFmpeg and the JNI glue for Android) and the libmpv artifacts, under the mpv-build notice; its subtitle
-     * fonts, `dev.edde746:mpv-subtitle-fonts`, are under Go Noto Current's (in [notices]).
+     * The app's own libraries, the `dev.edde746` group but for mpv-android: the app's owner holds their copyright, so no
+     * third-party notice. kmp-kit's (desktop-platform, trackers, compose-focus) and mpv-build's Kotlin engine
+     * (mpv-engine-core, mpv-engine-desktop, mpv-engine-android) are the app's code that moved out to be shared, under the
+     * app's licence (GPL-3.0), and bundle none of mpv-build's third-party components: those come with
+     * `dev.edde746:mpv-android` (libmpv, FFmpeg and the JNI glue for Android) and the libmpv artifacts, under the
+     * mpv-build notice; its subtitle fonts, `dev.edde746:mpv-subtitle-fonts`, are under Go Noto Current's (in
+     * [notices]). compose-dcomp's host and shims (the desktop app's window) are first-party too, under Apache-2.0; the
+     * Wayland protocols its native library is generated from have their own notice (wayland-protocols).
      */
     private val firstParty = "dev.edde746:"
 

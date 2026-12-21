@@ -22,7 +22,7 @@ Each app takes the groups `apps.json` gives it:
 | `android` | Android | the Android app's own libraries |
 | `desktop` | Windows, Linux | Skiko's native library with the libraries Skia builds in, the desktop app's JVM libraries and the bundled OpenJDK |
 | `windows` | Windows | Skia's Direct3D libraries and PartitionAlloc |
-| `linux` | Linux | Skia's FreeType, piex, DNG SDK and Vulkan Memory Allocator, dbus-java, and the Flatpak's Noto Sans and Ubuntu libraries |
+| `linux` | Linux | Skia's FreeType, piex, DNG SDK and Vulkan Memory Allocator, dbus-java, wayland-protocols (compose-dcomp's window), and the Flatpak's Noto Sans and Ubuntu libraries |
 | `apple` | iPhone and iPad, Mac, Apple TV | SKIE, Nuke, SQLiter, Stately, Sentry's Cocoa SDK, Mozilla's root certificates (curl's `cacert.pem`, the player's trusted roots) |
 | `google-sign-in` | iPhone and iPad, Mac | Google Sign-In and the libraries it links |
 | `macos` | Mac | Sparkle |
