@@ -246,6 +246,8 @@
       "cantDecode": "Přehrávač nedokázal přehrát obraz nebo zvuk tohoto streamu.",
       "audioOutput": "Zvukový výstup se nepodařilo otevřít. Zkontrolujte, že jsou reproduktory, receiver nebo sluchátka připojené a zapnuté.",
       "engineFailed": "Přehrávač se zastavil kvůli chybě.",
+      "unavailable": "Přehrávač aplikace Tortuga se nespustil, protože chybí některé jeho soubory. Přeinstalujte aplikaci Tortuga.",
+      "notStarted": "Přehrávač aplikace Tortuga se nespustil.",
       "cutShort": "Stream skončil dřív, než video dohrálo.",
       "retry": "Zkusit znovu",
       "nextStream": "Zkusit další stream",

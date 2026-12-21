@@ -50,7 +50,8 @@ import com.edde746.tortuga.data.db.Profile as ProfileRow
  * a playback's entries prefixed with its number (`1: engine released`). With [playerApps], the device has player apps.
  * [opensUrls] false is a device where nothing opens a link (an Apple TV): [opened] still records what was asked. With
  * [homeScreen], the device is a TV with a home screen; with [appLanguage], the system has a setting of the app's
- * language. [formFactor]: a desktop unless a test says otherwise.
+ * language. [formFactor]: a desktop unless a test says otherwise. While [playerUnavailable], no playback can be made: the
+ * player engine's library is missing, as from an incomplete install.
  */
 internal class FakeAppPlatform(
     override val installLinksOverScreen: Boolean = false,
@@ -65,10 +66,14 @@ internal class FakeAppPlatform(
     val opened = mutableListOf<String>()
     val clipboard = mutableListOf<String>()
     var exits = 0
+    var playerUnavailable = false
 
     override val playerConfig = PlayerConfig.defaults(InputProfile.DESKTOP, doubleClickIntervalMillis = 500)
 
-    override fun createPlayback(): PlatformPlayback = FakePlatformPlayback(playbacks.size + 1, log).also { playbacks += it }
+    override fun createPlayback(): PlatformPlayback {
+        if (playerUnavailable) throw PlayerUnavailableException(IllegalArgumentException("libmpv-2.dll not found under the packaged app's mpv/"))
+        return FakePlatformPlayback(playbacks.size + 1, log).also { playbacks += it }
+    }
 
     override fun setFullscreen(fullscreen: Boolean) {
         log += "fullscreen $fullscreen"

@@ -172,8 +172,8 @@ class AppGraph internal constructor(
 
     /**
      * Each profile's last notice, by profile id, until its session has shown it ([AppSessionState.menuNotice]): what
-     * came of a card-menu entry that couldn't be carried out ("Couldn't mark Breaking Bad: …"), or a settings change
-     * that couldn't be stored ([notice]).
+     * came of a card-menu entry that couldn't be carried out ("Couldn't mark Breaking Bad: …"), a settings change
+     * that couldn't be stored, or a play no player could be made for ([notice]).
      */
     internal val menuNotices = MutableStateFlow<Map<String, String>>(emptyMap())
 

@@ -238,6 +238,8 @@
       "cantDecode": "Pemutar tidak dapat memutar video atau audio stream ini.",
       "audioOutput": "Output audio tidak dapat dibuka. Pastikan speaker, receiver, atau headphone terhubung dan menyala.",
       "engineFailed": "Pemutar berhenti karena terjadi kesalahan.",
+      "unavailable": "Pemutar Tortuga tidak dapat dimulai karena beberapa filenya hilang. Instal ulang Tortuga.",
+      "notStarted": "Pemutar Tortuga tidak dapat dimulai.",
       "cutShort": "Stream berhenti sebelum video selesai.",
       "retry": "Coba lagi",
       "nextStream": "Coba stream berikutnya",

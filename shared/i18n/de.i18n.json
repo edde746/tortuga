@@ -242,6 +242,8 @@
       "cantDecode": "Der Player konnte Bild oder Ton dieses Streams nicht abspielen.",
       "audioOutput": "Die Audioausgabe konnte nicht geöffnet werden. Prüfe, ob Lautsprecher, Receiver oder Kopfhörer angeschlossen und eingeschaltet sind.",
       "engineFailed": "Die Wiedergabe wurde wegen eines Fehlers abgebrochen.",
+      "unavailable": "Der Player von Tortuga konnte nicht starten, weil einige seiner Dateien fehlen. Installieren Sie Tortuga neu.",
+      "notStarted": "Der Player von Tortuga konnte nicht starten.",
       "cutShort": "Der Stream ist vor dem Ende des Videos abgebrochen.",
       "retry": "Wiederholen",
       "nextStream": "Nächster Stream",

@@ -246,6 +246,8 @@
       "cantDecode": "O player não conseguiu reproduzir o vídeo ou o áudio deste stream.",
       "audioOutput": "Não foi possível abrir a saída de áudio. Verifique se os alto-falantes, o receiver ou os fones de ouvido estão conectados e ligados.",
       "engineFailed": "O player parou por causa de um erro.",
+      "unavailable": "O player do Tortuga não conseguiu iniciar porque faltam alguns arquivos dele. Reinstale o Tortuga.",
+      "notStarted": "O player do Tortuga não conseguiu iniciar.",
       "cutShort": "O stream parou antes do fim do vídeo.",
       "retry": "Tentar novamente",
       "nextStream": "Tentar próximo stream",

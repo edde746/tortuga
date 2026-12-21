@@ -20,6 +20,7 @@ import dev.edde746.mpv.engine.PlayerEngine
 import dev.edde746.mpv.engine.ShaderDirectories
 import dev.edde746.mpv.engine.ShaderRenderer
 import dev.edde746.mpv.engine.jvm.MpvEngineOptions
+import dev.edde746.mpv.engine.jvm.MpvNatives
 import dev.edde746.mpv.engine.jvm.MpvPlayerEngine
 import dev.edde746.mpv.engine.jvm.MpvVideoSurface
 import dev.edde746.mpv.engine.jvm.ReleaseOutcome
@@ -29,6 +30,7 @@ import com.edde746.tortuga.app.AppBootstrap
 import com.edde746.tortuga.app.AppSession
 import com.edde746.tortuga.app.BundledText
 import com.edde746.tortuga.app.PlatformPlayback
+import com.edde746.tortuga.app.PlayerUnavailableException
 import com.edde746.tortuga.app.RootSession
 import com.edde746.tortuga.app.Startup
 import com.edde746.tortuga.app.StartupFailedException
@@ -456,21 +458,38 @@ private class DesktopApp(private val start: CoreStart, private val boot: AppBoot
         /** Windows: a screen reader runs (Narrator, NVDA, JAWS), read as the window comes to the front ([readAccessibility]). */
         override var assistiveTechnology by mutableStateOf(false)
 
+        /**
+         * A playback on an engine of its own. Libmpv missing from the app's mpv/ (an install missing files), or there
+         * but not loading, fails with [PlayerUnavailableException]. The library is looked up before the engine loads
+         * it, so a missing one fails only this play: once the engine's classes have tried to load a library and failed,
+         * they stay failed until the app restarts.
+         */
         override fun createPlayback(): PlatformPlayback {
             engines.removeIf { it.awaitReleased(Duration.ZERO) == ReleaseOutcome.RELEASED }
+            try {
+                MpvNatives.library
+            } catch (e: IllegalArgumentException) {
+                throw PlayerUnavailableException(e)
+            }
             playbacks++
             // Every playback gets its own engine; a later one logs next to the first (each starts its log file anew).
             val mpvLog = cli.mpvLog?.let { if (playbacks == 1) it else it.resolveSibling("${it.fileName.toString().substringBeforeLast('.')}-$playbacks.log") }
             // The engine's TLS roots are its default: the JDK's and the system's, as the app's HTTP client trusts.
-            val mpv = MpvPlayerEngine(
-                MpvEngineOptions {
-                    log = appEngineLog
-                    logFile = mpvLog
-                    shaderCache = this@DesktopApp.shaderCache
-                    extraOptions = cli.mpvOptions
-                    if (isLinux) passthroughCodecs = PipeWirePassthrough::codecs
-                },
-            )
+            val mpv = try {
+                MpvPlayerEngine(
+                    MpvEngineOptions {
+                        log = appEngineLog
+                        logFile = mpvLog
+                        shaderCache = this@DesktopApp.shaderCache
+                        extraOptions = cli.mpvOptions
+                        if (isLinux) passthroughCodecs = PipeWirePassthrough::codecs
+                    },
+                )
+            } catch (e: LinkageError) {
+                // Its class initialisation failed loading the library (a broken file, a dependency missing), or failed
+                // at an earlier play.
+                throw PlayerUnavailableException(e)
+            }
             engines += mpv
             test?.onEngine(mpv, playbacks)
             return object : PlatformPlayback {

@@ -246,6 +246,8 @@
       "cantDecode": "Le lecteur n’a pas pu lire la vidéo ou le son de cette source.",
       "audioOutput": "Impossible d'ouvrir la sortie audio. Vérifiez que les haut-parleurs, l'ampli ou le casque sont branchés et allumés.",
       "engineFailed": "Le lecteur s’est arrêté à cause d’une erreur.",
+      "unavailable": "Le lecteur de Tortuga n’a pas pu démarrer car certains de ses fichiers sont manquants. Réinstallez Tortuga.",
+      "notStarted": "Le lecteur de Tortuga n’a pas pu démarrer.",
       "cutShort": "La source s’est arrêtée avant la fin de la vidéo.",
       "retry": "Réessayer",
       "nextStream": "Essayer la source suivante",

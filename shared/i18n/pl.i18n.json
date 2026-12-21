@@ -250,6 +250,8 @@
       "cantDecode": "Odtwarzacz nie zdołał odtworzyć obrazu lub dźwięku tego źródła.",
       "audioOutput": "Nie udało się otworzyć wyjścia audio. Sprawdź, czy głośniki, amplituner lub słuchawki są podłączone i włączone.",
       "engineFailed": "Odtwarzacz zatrzymał się z powodu błędu.",
+      "unavailable": "Odtwarzacz aplikacji Tortuga nie uruchomił się, bo brakuje części jego plików. Zainstaluj ponownie aplikację Tortuga.",
+      "notStarted": "Odtwarzacz aplikacji Tortuga nie uruchomił się.",
       "cutShort": "Źródło urwało się przed końcem wideo.",
       "retry": "Ponów",
       "nextStream": "Następne źródło",

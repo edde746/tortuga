@@ -386,6 +386,77 @@ class AppSessionTest {
         app.close()
     }
 
+    /**
+     * A play no player can be made for (the engine's library missing from an incomplete install) says so over the
+     * screen it started from and leaves no player: Continue Watching's resume from the stream it last played from, a
+     * stream picked in the Streams sheet, a play over the player, and each later play again.
+     */
+    @Test
+    fun aPlayWithoutAPlayerSaysTheInstallIsIncomplete() = runTest {
+        val movie = "tt0111161"
+        val http = FakeHttp(this) { request ->
+            when (request.url.encodedPath) {
+                "/meta/movie/$movie.json" -> json(FixtureCorpus.text("live/cinemeta/meta-movie-tt0111161.json"))
+                "/stream/movie/$movie.json" -> json("""{"streams":[{"name":"Streams\n720p","url":"https://streams.example.com/play/720"}]}""")
+                else -> respond("", HttpStatusCode.NotFound)
+            }
+        }
+        val graph = testGraph(http = http.client)
+        val profile = "profile-1"
+        val streams = "https://streams.example.com/manifest.json"
+        graph.data.addons.install(profile, DefaultAddons.CINEMETA_URL, FixtureCorpus.text("live/cinemeta/manifest.json"))
+        graph.data.addons.install(profile, streams, """{"id":"org.example.streams","version":"1.0.0","name":"Streams","types":["movie"],"resources":["stream"],"idPrefixes":["tt"]}""")
+        graph.data.library.upsertFromMeta(profile, MetaSnapshot(movie, "movie", "The Shawshank Redemption", null, "poster"))
+        graph.data.library.recordProgress(profile, movie, movie, 3_723_000, 8_520_000)
+        graph.data.streamHistory.record(profile, movie, movie, """{"name":"Streams\n720p","url":"https://streams.example.com/play/720"}""", streams)
+        val (app, platform) = app(platform = FakeAppPlatform().apply { playerUnavailable = true }, graph = graph)
+        val board = app.boardStore()
+        runCurrent()
+
+        board.openContinueWatching(board.state.value.continueWatching.single())
+        val detail = assertIs<Route.Detail>(app.navigator.current)
+        val store = app.detailStore(detail)
+        runCurrent()
+        assertEquals(BackStackLayout(listOf(Route.Board, detail), sheet = null), app.navigator.layout)
+        assertNull(app.state.value.playback)
+        assertEquals(T.player.error.unavailable, app.state.value.menuNotice)
+        assertEquals(false, store.state.value.primaryAction?.busy, "Play is offered again")
+
+        // Pressed again, the same: the engine's failure isn't the app's for good.
+        app.dismissMenuNotice()
+        store.play()
+        runCurrent()
+        assertEquals(BackStackLayout(listOf(Route.Board, detail), sheet = null), app.navigator.layout)
+        assertEquals(T.player.error.unavailable, app.state.value.menuNotice)
+
+        // A stream picked in the Streams sheet: the sheet stays, saying so.
+        app.dismissMenuNotice()
+        val list = Route.Streams("movie", "tt2", "tt2")
+        app.navigator.openStreams(MOVIE_REQUEST.meta, "tt2")
+        app.playback.play(MOVIE_REQUEST)
+        runCurrent()
+        assertEquals(BackStackLayout(listOf(Route.Board, detail), sheet = list), app.navigator.layout)
+        assertEquals(T.player.error.unavailable, app.state.value.menuNotice)
+        app.navigator.back()
+
+        // Over a player: it closes, the playback it showed ended, and the screen under it says so.
+        app.dismissMenuNotice()
+        platform.playerUnavailable = false
+        app.playback.play(MOVIE_REQUEST)
+        runCurrent()
+        assertEquals(listOf(Route.Board, detail, Route.Player), app.navigator.backStack.value)
+        platform.playerUnavailable = true
+        app.playback.play(EPISODE_1)
+        runCurrent()
+        assertEquals(listOf(Route.Board, detail), app.navigator.backStack.value)
+        assertNull(app.state.value.playback)
+        assertTrue(platform.playbacks.single().scripted.released)
+        assertEquals(T.player.error.unavailable, app.state.value.menuNotice)
+        store.release()
+        board.release()
+        app.close()
+    }
+
     @Test
     fun linksOpenTheirScreens() = runTest {
         val (app, platform) = app()

@@ -242,6 +242,8 @@
       "cantDecode": "De speler kon het beeld of geluid van deze stream niet afspelen.",
       "audioOutput": "De audio-uitvoer kon niet worden geopend. Controleer of de speakers, receiver of koptelefoon aangesloten en aan staan.",
       "engineFailed": "De speler is gestopt door een fout.",
+      "unavailable": "De speler van Tortuga kon niet starten omdat er bestanden ontbreken. Installeer Tortuga opnieuw.",
+      "notStarted": "De speler van Tortuga kon niet starten.",
       "cutShort": "De stream stopte voor het einde van de video.",
       "retry": "Opnieuw",
       "nextStream": "Volgende stream proberen",

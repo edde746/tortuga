@@ -246,6 +246,8 @@
       "cantDecode": "Playerul nu a putut reda imaginea sau sunetul acestui stream.",
       "audioOutput": "Ieșirea audio nu a putut fi deschisă. Verifică dacă difuzoarele, receiverul sau căștile sunt conectate și pornite.",
       "engineFailed": "Playerul s-a oprit din cauza unei erori.",
+      "unavailable": "Playerul Tortuga nu a putut porni deoarece lipsesc unele dintre fișierele sale. Reinstalează Tortuga.",
+      "notStarted": "Playerul Tortuga nu a putut porni.",
       "cutShort": "Stream-ul s-a oprit înainte de sfârșitul videoclipului.",
       "retry": "Reîncearcă",
       "nextStream": "Încearcă stream-ul următor",

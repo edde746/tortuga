@@ -16,6 +16,12 @@ import com.edde746.tortuga.presentation.player.PlayerStore
 import com.edde746.tortuga.presentation.settings.DeviceFeatures
 
 /**
+ * The player engine can't load on this device: its native library is missing or won't load ([cause]), as in an install
+ * missing some of its files. Reinstalling the app is the fix.
+ */
+class PlayerUnavailableException(cause: Throwable) : Exception("the player engine can't load: ${cause.message}", cause)
+
+/**
  * What the running app ([AppSession], [RootSession]) needs from the OS it runs on (the glue stays native):
  * one per process, implemented by each app (Android, desktop, the Apple apps). Called on the main thread, but for
  * [bundledTexts].
@@ -35,7 +41,11 @@ interface AppPlatform {
      */
     val installLinksOverScreen: Boolean get() = false
 
-    /** The OS side of a new playback: its own engine (on its own surface where the platform draws one per engine). */
+    /**
+     * The OS side of a new playback: its own engine (on its own surface where the platform draws one per engine).
+     * @throws PlayerUnavailableException when this device's player engine can't load (its native library missing or
+     *   broken: an incomplete install).
+     */
     fun createPlayback(): PlatformPlayback
 
     /** Enters or leaves fullscreen: desktop windows. Where the player always fills the screen, nothing happens. */

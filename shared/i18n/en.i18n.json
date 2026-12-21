@@ -242,6 +242,8 @@
       "cantDecode": "The player couldn't play this stream's video or audio.",
       "audioOutput": "The audio output couldn't be opened. Check that the speakers, receiver or headphones are connected and on.",
       "engineFailed": "The player stopped with an error.",
+      "unavailable": "Tortuga's player couldn't start because some of its files are missing. Reinstall Tortuga.",
+      "notStarted": "Tortuga's player couldn't start.",
       "cutShort": "The stream stopped before the end of the video.",
       "retry": "Retry",
       "nextStream": "Try next stream",

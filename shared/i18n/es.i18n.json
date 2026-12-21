@@ -246,6 +246,8 @@
       "cantDecode": "El reproductor no pudo reproducir el video o el audio de esta transmisión.",
       "audioOutput": "No se pudo abrir la salida de audio. Comprueba que los altavoces, el receptor o los auriculares estén conectados y encendidos.",
       "engineFailed": "El reproductor se detuvo por un error.",
+      "unavailable": "El reproductor de Tortuga no pudo iniciarse porque faltan algunos de sus archivos. Vuelve a instalar Tortuga.",
+      "notStarted": "El reproductor de Tortuga no pudo iniciarse.",
       "cutShort": "La transmisión se detuvo antes del final del video.",
       "retry": "Reintentar",
       "nextStream": "Probar la siguiente",

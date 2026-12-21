@@ -18,6 +18,7 @@ import com.edde746.tortuga.presentation.player.MediaControls
 import com.edde746.tortuga.presentation.player.PlayerConfig
 import com.edde746.tortuga.presentation.player.PlayerHost
 import com.edde746.tortuga.presentation.player.PlayerStore
+import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.watch.RoomPlayback
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -139,6 +140,7 @@ class PlaybackController internal constructor(
      * In Tortuga's player, the current playback ends first; the player replaces a Streams sheet on top, or is the
      * screen under it already. In a watch-together room the room adjusts the request first, or plays it in the
      * current playback itself (a guest's stream picked for the room's media). Nothing happens once the app is closed.
+     * When no player can be made for it ([open]), the app says so over its screens instead.
      *
      * On a kids profile ([AppGraph.kidsGate]) the title plays only once its gate allows it: at once when its verdict is
      * known, after the lookup otherwise; a title it blocks doesn't play.
@@ -185,7 +187,7 @@ class PlaybackController internal constructor(
     /**
      * Opens the player over a new playback whose session has nothing to play yet: a watch-together guest's, while it
      * looks for a file matching the host's. Tortuga's player takes over from the hand-offs as for any play
-     * ([PlayerAppHandoff.playingInTortuga]). Null once the app is closed.
+     * ([PlayerAppHandoff.playingInTortuga]). Null once the app is closed, or when no player can be made ([open]).
      */
     internal fun openForRoom(): ActivePlayback? {
         if (closed) return null
@@ -193,10 +195,19 @@ class PlaybackController internal constructor(
         return open {}
     }
 
-    private fun open(start: (PlaybackSession) -> Unit): ActivePlayback {
+    /**
+     * A new playback in the player, the current one ended first; null when the platform can't make one
+     * ([notOpened]).
+     */
+    private fun open(start: (PlaybackSession) -> Unit): ActivePlayback? {
         stopPlayback(replaced = true)
         choosing = null
-        val playback = platform.createPlayback()
+        val playback = try {
+            platform.createPlayback()
+        } catch (e: Exception) {
+            notOpened(e)
+            return null
+        }
         val session = graph.playbackSession(profileId, playback.engine, playback.hardwareDecoder, picks, playback.subtitleMargins)
         session.trackCarries = trackCarries
         val config = graph.playerConfig(platform.playerConfig)
@@ -217,6 +228,24 @@ class PlaybackController internal constructor(
         navigator.navigate(Route.Player)
         room?.onStarted(active)
         return active
+    }
+
+    /**
+     * The platform made no playback for a play ([open]): the player it would have replaced, left with nothing, closes,
+     * and the app says why over the screen under it ([AppGraph.notice]), wherever the play started (Detail, Continue
+     * Watching, a Streams sheet, the next episode, a player app's hand-off back to Tortuga). An engine that can't load
+     * ([PlayerUnavailableException]: an incomplete install) asks for a reinstall; it is logged here, the device's fault
+     * and not the app's. Any other failure says the player didn't start and goes on to the failure boundary, which
+     * reports it.
+     */
+    private fun notOpened(e: Exception) {
+        if (Route.Player in navigator.backStack.value) navigator.pop(Route.Player)
+        if (e !is PlayerUnavailableException) {
+            graph.notice(profileId, T.player.error.notStarted)
+            throw e
+        }
+        Log.e(TAG, e) { "No player: its engine can't load" }
+        graph.notice(profileId, T.player.error.unavailable)
     }
 
     /**

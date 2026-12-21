@@ -42,6 +42,7 @@ import dev.edde746.mpv.engine.android.MpvPlayerEngine
 import dev.edde746.mpv.engine.android.MpvVideoView
 import com.edde746.tortuga.app.BundledText
 import com.edde746.tortuga.app.PlatformPlayback
+import com.edde746.tortuga.app.PlayerUnavailableException
 import com.edde746.tortuga.app.SystemAppLanguage
 import com.edde746.tortuga.input.InputProfile
 import com.edde746.tortuga.log.Log
@@ -165,17 +166,26 @@ internal class AndroidPlatform(context: Context) : TortugaPlatform {
     var playback: PlatformPlayback? = null
         private set
 
+    /**
+     * A playback on an engine of its own. Libmpv missing from the install (an APK for another ABI, a split missing) or
+     * not loading fails with [PlayerUnavailableException].
+     */
     override fun createPlayback(): PlatformPlayback {
         // mpv's TLS trusts the engine's default roots: those of the app's network security config, as its HTTP client.
-        val mpv = MpvPlayerEngine(
-            context,
-            AndroidEngineOptions {
-                extraOptions = mpvOptions
-                tv = isTelevision
-                events = mpvEvents
-                log = appEngineLog
-            },
-        )
+        val mpv = try {
+            MpvPlayerEngine(
+                context,
+                AndroidEngineOptions {
+                    extraOptions = mpvOptions
+                    tv = isTelevision
+                    events = mpvEvents
+                    log = appEngineLog
+                },
+            )
+        } catch (e: LinkageError) {
+            // The engine's classes load libmpv as they initialise: the library missing or broken, they stay failed.
+            throw PlayerUnavailableException(e)
+        }
         val playback = object : PlatformPlayback {
             override val engine: PlayerEngine = mpv
             override val hardwareDecoder = HardwareDecoder.ANDROID

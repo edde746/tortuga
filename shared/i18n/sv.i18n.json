@@ -242,6 +242,8 @@
       "cantDecode": "Spelaren kunde inte spela upp strömmens bild eller ljud.",
       "audioOutput": "Ljudutgången kunde inte öppnas. Kontrollera att högtalarna, receivern eller hörlurarna är anslutna och påslagna.",
       "engineFailed": "Spelaren stoppades av ett fel.",
+      "unavailable": "Tortugas spelare kunde inte starta eftersom några av dess filer saknas. Installera om Tortuga.",
+      "notStarted": "Tortugas spelare kunde inte starta.",
       "cutShort": "Strömmen slutade innan videon var slut.",
       "retry": "Försök igen",
       "nextStream": "Prova nästa ström",

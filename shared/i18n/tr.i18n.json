@@ -242,6 +242,8 @@
       "cantDecode": "Oynatıcı bu akışın görüntüsünü veya sesini oynatamadı.",
       "audioOutput": "Ses çıkışı açılamadı. Hoparlörlerin, alıcının veya kulaklığın bağlı ve açık olduğundan emin olun.",
       "engineFailed": "Oynatıcı bir hata nedeniyle durdu.",
+      "unavailable": "Bazı dosyaları eksik olduğu için Tortuga oynatıcısı başlatılamadı. Tortuga'yı yeniden yükleyin.",
+      "notStarted": "Tortuga oynatıcısı başlatılamadı.",
       "cutShort": "Akış, video bitmeden durdu.",
       "retry": "Tekrar dene",
       "nextStream": "Sonraki akışı dene",
