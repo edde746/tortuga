@@ -13,6 +13,8 @@ internal actual fun Bitmap.toComposeBitmap(): ImageBitmap = asComposeImageBitmap
 
 internal actual fun ImageBitmap.toCoilBitmap(): Bitmap = asSkiaBitmap()
 
+internal actual fun Bitmap.closeNative() = close()
+
 // Skia's BGRA bytes in memory order are the ARGB ints' little-endian bytes.
 internal actual fun argbBitmap(pixels: IntArray, width: Int, height: Int): Bitmap {
     val bytes = ByteArray(pixels.size * 4)

@@ -173,6 +173,13 @@ internal expect fun Bitmap.toComposeBitmap(): ImageBitmap
 internal expect fun ImageBitmap.toCoilBitmap(): Bitmap
 
 /**
+ * Frees a [coil3.transform.Transformation]'s input once it is drawn into the output, which Coil hands it alone (it
+ * caches only the output): on desktop Skia's pixels go at once instead of when the garbage collector finds the bitmap;
+ * nothing on Android.
+ */
+internal expect fun Bitmap.closeNative()
+
+/**
  * Coil's bitmap of [width] × [height] [pixels], row by row as unpremultiplied ARGB, written in one go (a
  * [coil3.transform.Transformation]'s output); on Android a hardware bitmap.
  */
