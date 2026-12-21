@@ -29,6 +29,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -148,8 +149,9 @@ fun PlayerRoute(app: AppSession) {
         }
         // A picture-in-picture window shows the whole picture; the fit and zoom come back with the player.
         LaunchedEffect(platform.inPictureInPicture) { store.onPictureInPictureChanged(platform.inPictureInPicture) }
-        // Out of sight (a minimized window) the display may sleep.
-        LaunchedEffect(platform.windowVisible) { store.onVisibleChanged(platform.windowVisible) }
+        // Out of sight (a minimized window) the display may sleep. Followed outside composition: a minimized desktop
+        // window draws no frames, so it doesn't recompose until it shows again.
+        LaunchedEffect(platform, store) { snapshotFlow { platform.windowVisible }.collect(store::onVisibleChanged) }
         // TalkBack, Switch Access or Voice Access walking the controls one at a time: they stay up.
         LaunchedEffect(platform.assistiveTechnology) { store.onAssistiveTechnologyChanged(platform.assistiveTechnology) }
         // The user's time to act on controls that hide by themselves: they stay at least that long.
