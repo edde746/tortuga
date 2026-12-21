@@ -45,7 +45,8 @@ The Apple apps link `shared` as one static framework, TortugaKit, which the Xcod
 development session; Release builds link `shared`'s. SKIE exports Kotlin flows to Swift. MPVKit, mpv-build's Swift
 package, brings libmpv, FFmpeg and libass as XCFrameworks, and its `MpvEngine` product the Swift engine over them.
 
-Code that Tortuga shares with other apps lives in libraries of its own, on Maven Central under `dev.edde746`:
+Code that Tortuga shares with other apps lives in libraries of its own, under `dev.edde746` in their Maven repository
+(`https://maven.edde746.dev/`, the only one Gradle takes that group from):
 [kmp-kit](https://github.com/edde746/kmp-kit)'s `desktop-platform` (`app-desktop`'s Windows and Linux system services),
 `trackers` (the tracker services' clients, in `shared`), `compose-focus` (D-pad, remote and keyboard focus, in
 `ui-compose`) and its `dev.edde746.strings` Gradle plugin; mpv-build's `mpv-engine-core`, `mpv-engine-desktop`,
