@@ -84,6 +84,12 @@ class RootSession(
     /** A link waiting for a profile ([openUrl]). */
     private var pendingLink: PendingLink? = null
 
+    /**
+     * The link waiting for a profile ([openUrl]), as it was handed in; null when none waits. A platform that ends this
+     * root and builds another (the startup failure screen's Retry) hands it to the next one.
+     */
+    val waitingLink: String? get() = pendingLink?.url
+
     init {
         scope.launch(start = CoroutineStart.UNDISPATCHED) { gate.state.collect { onGate(it) } }
     }
@@ -100,7 +106,7 @@ class RootSession(
     fun openUrl(url: String) {
         val link = IncomingLink.parse(url) ?: return Log.w(TAG) { "No link this app opens: $url" }
         // The picker on screen already counts as shown: the profile entered there decides the link.
-        val pending = PendingLink(link, pickerShown = mutableScreen.value == RootScreen.Profiles)
+        val pending = PendingLink(url, link, pickerShown = mutableScreen.value == RootScreen.Profiles)
         val running = app?.takeIf { mutableScreen.value is RootScreen.Main }
         when {
             running == null -> pendingLink = pending
@@ -193,10 +199,11 @@ class RootSession(
  * A link that waits for a profile ([RootSession.openUrl]): one that arrived before a profile ran, or an item of the TV's
  * home screen of another profile than the running one.
  *
+ * @param url the link as it was handed in.
  * @param link the link, parsed.
  * @param pickerShown the picker showed since the link arrived: the profile entered next decides it.
  */
-private class PendingLink(val link: IncomingLink, var pickerShown: Boolean) {
+private class PendingLink(val url: String, val link: IncomingLink, var pickerShown: Boolean) {
     /** Whether it opens in [running]'s app: an item of the TV's home screen only in its own profile's. */
     fun opensIn(running: String): Boolean = link !is IncomingLink.HomeScreen || link.item.profileId == running
 }

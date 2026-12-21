@@ -38,7 +38,8 @@ import com.edde746.tortuga.ui.probe.LocalStoreProbe
  * ([openLink]). A player app a play hands off to reports back as an activity result
  * ([com.edde746.tortuga.players.AndroidPlayerApps]). The network and the system's settings reach the shared cores from
  * the process ([ProcessNetwork], [TortugaApplication]), not from here. A start that couldn't open the database shows
- * the startup failure screen, whose Retry and Reset data end the product and build it again ([restartProduct]).
+ * the startup failure screen, whose Retry and Reset data end the product and build it again ([restartProduct]); a link
+ * the failed product still held goes to the new one.
  */
 class MainActivity : ComponentActivity() {
     private val tortuga: TortugaApplication get() = application as TortugaApplication
@@ -46,6 +47,9 @@ class MainActivity : ComponentActivity() {
     private var product: ProductApp? = null
     private var pictureInPicture: PictureInPicture? = null
     private var playerOrientation: PlayerOrientation? = null
+
+    /** The link the product that [restartProduct] ended still held, kept across the recreation for the next product. */
+    private var carriedLink: String? = null
 
     /** The shared core on screen: the product's, or a debug launch's dev session once it is built. */
     private val boot: AppBootstrap? get() = product?.boot ?: launch?.boot
@@ -76,7 +80,12 @@ class MainActivity : ComponentActivity() {
         this.product = product
         // A link that launched the app; the root follows it once a profile runs. Relaunched from Recents, the activity
         // gets the intent it was first started with again: that link was followed then.
-        if (savedInstanceState == null && (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) openLink(intent)
+        if (savedInstanceState == null) {
+            if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) openLink(intent)
+        } else {
+            // Recreated by the startup failure screen's Retry: the link the failed product held.
+            savedInstanceState.getString(CARRIED_LINK)?.let(::openUrl)
+        }
 
         setContent {
             InterceptPlatformTextInput(UnaskedFocusActions) {
@@ -118,7 +127,11 @@ class MainActivity : ComponentActivity() {
      */
     private fun openLink(intent: Intent?) {
         if (intent?.action != Intent.ACTION_VIEW) return
-        val url = intent.dataString ?: return
+        intent.dataString?.let(::openUrl)
+    }
+
+    /** [url] to the product's root, or a debug launch's dev app. */
+    private fun openUrl(url: String) {
         launch?.event("link")
         val product = product
         if (product != null) product.root.openUrl(url) else launch?.devApp?.openIncomingLink(url)
@@ -126,12 +139,19 @@ class MainActivity : ComponentActivity() {
 
     /**
      * Ends the product, whose start failed, with [resetData] sets the database aside ([AppBootstrap.resetData]), and
-     * shows the activity again on a new product. A reset that fails throws, and the failure screen says so.
+     * shows the activity again on a new product, which gets the link the ended one still held ([carriedLink]). A reset
+     * that fails throws, and the failure screen says so.
      */
     private fun restartProduct(resetData: Boolean) {
+        carriedLink = product?.root?.waitingLink
         tortuga.closeProduct()
         if (resetData) AppBootstrap.resetData(DatabaseFactory(this))
         recreate()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        carriedLink?.let { outState.putString(CARRIED_LINK, it) }
     }
 
     override fun onStart() {
@@ -189,5 +209,9 @@ class MainActivity : ComponentActivity() {
             if (tortuga.testLaunch === launch) tortuga.testLaunch = null
         }
         super.onDestroy()
+    }
+
+    private companion object {
+        const val CARRIED_LINK = "tortuga.carriedLink"
     }
 }
