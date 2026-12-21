@@ -1,23 +1,16 @@
 package com.edde746.tortuga.desktop.harness
 
-import dev.edde746.desktop.DesktopWindow
-import java.awt.MouseInfo
-import java.awt.Robot
-import java.awt.event.InputEvent
-import java.awt.event.KeyEvent
 import java.lang.foreign.Arena
 import java.lang.foreign.FunctionDescriptor
 import java.lang.foreign.Linker
 import java.lang.foreign.MemorySegment
 import java.lang.foreign.SymbolLookup
 import java.lang.foreign.ValueLayout.ADDRESS
-import java.lang.foreign.ValueLayout.JAVA_BYTE
 import java.lang.foreign.ValueLayout.JAVA_INT
 import java.lang.foreign.ValueLayout.JAVA_LONG
 import java.lang.invoke.MethodHandles
 import java.lang.invoke.MethodType
 import kotlin.math.abs
-import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlin.system.exitProcess
 
@@ -25,46 +18,28 @@ import kotlin.system.exitProcess
  * Harness only (Linux test runs): real mouse and keyboard input into the KDE Plasma Wayland session, one command per
  * line on stdin, each answered `ok` or `error <reason>` on stdout once done.
  *
- *     java -Dsun.java2d.uiScale=1 @harness.args com.edde746.tortuga.desktop.harness.RobotInputKt
+ *     tortuga-input -Dtortuga.input.scale=<the output's scale> @harness.args com.edde746.tortuga.desktop.harness.RobotInputKt
  *
- * Two paths, one per kind of app window. Screen coordinates are physical pixels either way, the pixels the app's
- * report uses.
+ * Through KWin's fake input protocol (`org_kde_kwin_fake_input`), which KWin feeds through its own input handling as it
+ * does a device's, so the events reach the window under the pointer or with the keyboard focus as a user's do. KWin
+ * offers fake input only to an executable that an application entry (`.desktop` file) names in `Exec` with
+ * `X-KDE-Wayland-Interfaces=org_kde_kwin_fake_input`: the harness starts this program from such an executable
+ * (`tortuga-input`, a copy of `java`). Screen coordinates are physical pixels, the pixels the app's report uses; KWin's
+ * are logical pixels, the physical ones over the output's scale. KWin 6.4 takes fake key presses as its shortcuts too
+ * (Alt+F4 closes the window); KWin 6.3 doesn't (Alt+F4 reaches the window as keys and closes nothing).
  *
- * For an Xwayland window (the default): java.awt.Robot, which sends XTEST to Xwayland. KWin passes emulated X11 input
- * (XTEST through Xwayland's EI) only from the executables named in `kwinrc` `[Xwayland] XwaylandEisNoPromptApps`,
- * which is `java` for test runs; anything else gets a permission prompt. Screen coordinates are X11 root pixels,
- * which are physical pixels there (Xwayland apps scale themselves). The pointer moves through XTEST as the buttons
- * do, so KWin's pointer moves and Xwayland's follows it. Robot's own mouseMove is an XWarpPointer, which moves only
- * Xwayland's pointer (KWin follows a warp only while the app hides the cursor): KWin's stays behind, and when KWin
- * sends its position between a click's press and release, the release lands there and the click is lost (about one
- * run in two).
- *
- * For a native Wayland window (JetBrains Runtime's WLToolkit), with `-Dtortuga.input=wayland
- * -Dtortuga.input.scale=<the output's scale>`: KWin's fake input protocol (`org_kde_kwin_fake_input`), which KWin
- * feeds through its own input handling as it does a device's, so the events reach the window under the pointer or
- * with the keyboard focus as a user's do. Under WLToolkit java.awt.Robot sends nothing (JetBrains Runtime 25), unless
- * it goes through the RemoteDesktop portal, which asks the user first. KWin offers fake input only to an executable
- * that an application entry (`.desktop` file) names in `Exec` with `X-KDE-Wayland-Interfaces=org_kde_kwin_fake_input`:
- * the harness starts this program from such an executable, a copy of `java`. KWin's coordinates are logical pixels,
- * the physical ones over the scale. KWin 6.4 takes fake key presses as its shortcuts too (Alt+F4 closes the window);
- * KWin 6.3 doesn't (Alt+F4 reaches the window as keys and closes nothing).
- *
- * Commands (keys are AWT `KeyEvent.VK_*` names without the prefix; a chord joins them with `+`):
+ * Commands (keys by name, [KEYS]: a letter, a digit, F1 to F12, or ENTER, ESCAPE, CONTROL, CONTEXT_MENU and the other
+ * names of the keys a US layout has; a chord joins them with `+`):
  * - `move X Y`
  * - `click X Y [left|right|middle]`, `double X Y`
  * - `press X Y` / `release X Y` (the left button, for a drag)
- * - `wheel X Y NOTCHES [KEY]` (positive scrolls down, as AWT counts), with KEY held, e.g. `SHIFT` (sideways)
- * - `key NAME[+NAME...]`, e.g. `key ENTER`, `key CONTROL+A`
- * - `xkey KEYSYM`: one key by X keysym name, for keys Robot can't send (`xkey Menu`)
+ * - `wheel X Y NOTCHES [KEY]` (positive scrolls down), with KEY held, e.g. `SHIFT` (sideways)
+ * - `key NAME[+NAME...]`, e.g. `key ENTER`, `key CONTROL+A`, `key CONTEXT_MENU`
  * - `type TEXT`: US-layout key presses for printable ASCII (the test host's layout)
  */
 fun main() {
     val input = runCatching {
-        when (val path = System.getProperty("tortuga.input")) {
-            null -> X11Input()
-            "wayland" -> FakeInput(requireNotNull(System.getProperty("tortuga.input.scale")?.toDoubleOrNull()) { "-Dtortuga.input.scale=<scale> missing" })
-            else -> throw IllegalArgumentException("unknown -Dtortuga.input=$path")
-        }
+        FakeInput(requireNotNull(System.getProperty("tortuga.input.scale")?.toDoubleOrNull()) { "-Dtortuga.input.scale=<scale> missing" })
     }
     for (line in generateSequence(::readLine)) {
         if (line.isBlank()) continue
@@ -80,27 +55,14 @@ fun main() {
     exitProcess(0)
 }
 
-/** One way into the session: the pointer, its buttons and wheel, and keys by AWT key code. */
-private interface Input {
-    fun move(x: Int, y: Int)
-    fun button(button: Button, down: Boolean)
-
-    /** [notches] wheel steps, positive down. */
-    fun wheel(notches: Int)
-    fun key(code: Int, down: Boolean)
-
-    /** A press and release of the key X names [keysym]. */
-    fun keysym(keysym: String)
+/** A mouse button: its Linux input event code (`BTN_*`). */
+private enum class Button(val code: Int) {
+    LEFT(0x110),
+    MIDDLE(0x112),
+    RIGHT(0x111),
 }
 
-/** A mouse button: its AWT mask and its Linux input event code (`BTN_*`). */
-private enum class Button(val mask: Int, val code: Int) {
-    LEFT(InputEvent.BUTTON1_DOWN_MASK, 0x110),
-    MIDDLE(InputEvent.BUTTON2_DOWN_MASK, 0x112),
-    RIGHT(InputEvent.BUTTON3_DOWN_MASK, 0x111),
-}
-
-private fun run(input: Input, line: String) {
+private fun run(input: FakeInput, line: String) {
     val command = line.substringBefore(' ')
     val rest = line.substringAfter(' ', "")
     val args = rest.split(' ').filter { it.isNotEmpty() }
@@ -142,7 +104,6 @@ private fun run(input: Input, line: String) {
             }
         }
         "key" -> chord(input, rest.trim().split('+').map(::keyCode))
-        "xkey" -> input.keysym(rest.trim())
         "type" -> rest.forEach { typeChar(input, it) }
         else -> throw IllegalArgumentException("unknown command '$command'")
     }
@@ -151,79 +112,10 @@ private fun run(input: Input, line: String) {
 private fun button(name: String) =
     Button.entries.find { it.name.equals(name, ignoreCase = true) } ?: throw IllegalArgumentException("unknown button '$name'")
 
-private fun click(input: Input, button: Button) {
+private fun click(input: FakeInput, button: Button) {
     input.button(button, true)
     Thread.sleep(40)
     input.button(button, false)
-}
-
-/** java.awt.Robot through XTEST into Xwayland, and XTest itself for what Robot doesn't send ([XTest]). */
-private class X11Input : Input {
-    private val robot = Robot().apply { autoDelay = 0 }
-
-    override fun move(x: Int, y: Int) = moveTo(x, y)
-    override fun button(button: Button, down: Boolean) = if (down) robot.mousePress(button.mask) else robot.mouseRelease(button.mask)
-    override fun wheel(notches: Int) = robot.mouseWheel(notches)
-    override fun key(code: Int, down: Boolean) = if (down) robot.keyPress(code) else robot.keyRelease(code)
-    override fun keysym(keysym: String) = XTest.key(keysym)
-}
-
-/**
- * What java.awt.Robot doesn't send through XTEST: keys its keysym table lacks (no VK_CONTEXT_MENU: the key arrives as
- * keycode 0), by X keysym name (`Menu`), and pointer motion (moveTo). From this same `java` process, so KWin takes it.
- */
-private object XTest {
-    private val linker = Linker.nativeLinker()
-    private val arena = Arena.global()
-    private val x11 = SymbolLookup.libraryLookup("libX11.so.6", arena)
-    private val xtst = SymbolLookup.libraryLookup("libXtst.so.6", arena)
-    private fun fn(lookup: SymbolLookup, name: String, descriptor: FunctionDescriptor) =
-        linker.downcallHandle(lookup.find(name).orElseThrow(), descriptor)
-    private val openDisplay = fn(x11, "XOpenDisplay", FunctionDescriptor.of(ADDRESS, ADDRESS))
-    private val stringToKeysym = fn(x11, "XStringToKeysym", FunctionDescriptor.of(JAVA_LONG, ADDRESS))
-    private val keysymToKeycode = fn(x11, "XKeysymToKeycode", FunctionDescriptor.of(JAVA_BYTE, ADDRESS, JAVA_LONG))
-    private val flush = fn(x11, "XFlush", FunctionDescriptor.of(JAVA_INT, ADDRESS))
-    private val fakeKey = fn(xtst, "XTestFakeKeyEvent", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, JAVA_INT, JAVA_LONG))
-    private val fakeMotion = fn(xtst, "XTestFakeMotionEvent", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_LONG))
-    private val display: MemorySegment by lazy {
-        (openDisplay.invokeExact(MemorySegment.NULL) as MemorySegment).also { check(it.address() != 0L) { "XOpenDisplay failed" } }
-    }
-
-    fun key(keysymName: String) {
-        val keysym = stringToKeysym.invokeExact(arena.allocateFrom(keysymName)) as Long
-        require(keysym != 0L) { "unknown X keysym '$keysymName'" }
-        val keycode = (keysymToKeycode.invokeExact(display, keysym) as Byte).toInt() and 0xff
-        require(keycode != 0) { "no keycode for X keysym '$keysymName'" }
-        for (down in intArrayOf(1, 0)) {
-            fakeKey.invokeExact(display, keycode, down, 0L) as Int
-            flush.invokeExact(display) as Int
-            Thread.sleep(40)
-        }
-    }
-
-    /** An absolute motion to [x], [y] on the current screen. */
-    fun motion(x: Int, y: Int) {
-        fakeMotion.invokeExact(display, -1, x, y, 0L) as Int
-        flush.invokeExact(display) as Int
-    }
-}
-
-/**
- * Moves KWin's pointer (XTEST through EI, in KWin's logical pixels: root pixels over Xwayland's scale, which KWin
- * gives X clients as `Xft.dpi`) and waits up to a second for Xwayland's pointer, which KWin's motion moves, to get
- * there. Over the app's windows it does within milliseconds (the first motion also waits for Xwayland's EI
- * connection); over what KWin draws itself (a title bar) it doesn't follow, and the wait runs out.
- */
-private fun moveTo(x: Int, y: Int) {
-    val scale = DesktopWindow.uiScale
-    XTest.motion((x / scale).roundToInt(), (y / scale).roundToInt())
-    val slack = ceil(scale).toInt()
-    val until = System.nanoTime() + 1_000_000_000
-    while (System.nanoTime() < until) {
-        val at = MouseInfo.getPointerInfo()?.location
-        if (at != null && abs(at.x - x) <= slack && abs(at.y - y) <= slack) return
-        Thread.sleep(10)
-    }
 }
 
 /**
@@ -231,7 +123,7 @@ private fun moveTo(x: Int, y: Int) {
  * Each request is followed by a roundtrip, so KWin has handled it (and sent the window its events) when the command
  * answers. Positions are [scale]d from physical to KWin's logical pixels.
  */
-private class FakeInput(private val scale: Double) : Input {
+private class FakeInput(private val scale: Double) {
     private val linker = Linker.nativeLinker()
     private val arena = Arena.global()
     private val wayland = SymbolLookup.libraryLookup("libwayland-client.so.0", arena)
@@ -279,28 +171,20 @@ private class FakeInput(private val scale: Double) : Input {
         }
     }
 
-    override fun move(x: Int, y: Int) = send(POINTER_MOTION_ABSOLUTE, fixed(x / scale), fixed(y / scale))
-    override fun button(button: Button, down: Boolean) = send(BUTTON, button.code, if (down) 1 else 0)
+    fun move(x: Int, y: Int) = send(POINTER_MOTION_ABSOLUTE, fixed(x / scale), fixed(y / scale))
+    fun button(button: Button, down: Boolean) = send(BUTTON, button.code, if (down) 1 else 0)
 
     /**
-     * An axis event a notch ([NOTCH]), each followed by a zero one, which KWin passes on as `axis_stop`: JetBrains
-     * Runtime then drops the remainder it carries over (0.002 a notch), which would turn the next notch the other way
-     * into a smaller one.
+     * [notches] wheel steps, positive down: an axis event of a notch ([NOTCH]) each, followed by a zero one, which KWin
+     * passes on as `axis_stop`, as a wheel's notch ends.
      */
-    override fun wheel(notches: Int) = repeat(abs(notches)) {
+    fun wheel(notches: Int) = repeat(abs(notches)) {
         send(AXIS, AXIS_VERTICAL, if (notches < 0) -NOTCH else NOTCH)
         send(AXIS, AXIS_VERTICAL, 0)
     }
-    override fun key(code: Int, down: Boolean) =
-        send(KEYBOARD_KEY, EVDEV[code] ?: throw IllegalArgumentException("no Linux key code for ${KeyEvent.getKeyText(code)}"), if (down) 1 else 0)
 
-    override fun keysym(keysym: String) {
-        val code = KEYSYMS[keysym] ?: throw IllegalArgumentException("no Linux key code for X keysym '$keysym'")
-        for (down in intArrayOf(1, 0)) {
-            send(KEYBOARD_KEY, code, down)
-            Thread.sleep(40)
-        }
-    }
+    /** The key of Linux input event code [code] (`KEY_*`) down or up. */
+    fun key(code: Int, down: Boolean) = send(KEYBOARD_KEY, code, if (down) 1 else 0)
 
     /** A request on the fake input object, handled by KWin when this returns. */
     private fun send(opcode: Int, vararg args: Any) {
@@ -367,102 +251,96 @@ private class FakeInput(private val scale: Double) : Input {
         const val AXIS_VERTICAL = 0
 
         /**
-         * A notch, in wl_fixed (1/256). A real wheel's notch reaches the window with a wheel step (axis_value120), which
-         * JetBrains Runtime 25 turns into a rotation of 1 at a scroll amount of 3; KWin passes a fake axis on without
-         * one, which it reads as smooth scrolling, a scroll amount of 1 at 0.28 rotations a unit. So a notch is three
-         * rotations: 3 × 915/256 units, 3.002 rotations (one rotation is 915/256 units, 1.0008, which AWT and Compose
-         * take as whole within 0.001), as far as a real notch scrolls.
+         * A notch, in wl_fixed (1/256): 15 units. KWin passes a fake axis on without a wheel step (axis_value120), and
+         * compose-dcomp takes a bare axis as notches of 15 units each, as libinput reports a wheel's.
          */
-        const val NOTCH = 3 * 915
+        const val NOTCH = 15 * 256
 
         fun fixed(value: Double) = (value * 256).roundToInt()
     }
 }
 
-/** AWT key codes to Linux input event codes (`KEY_*`), the keys a US layout has. */
-private val EVDEV: Map<Int, Int> = buildMap {
-    fun row(letters: String, first: Int) = letters.forEachIndexed { i, c -> put(KeyEvent.VK_A + (c - 'A'), first + i) }
+/**
+ * Key names to Linux input event codes (`KEY_*`): the keys a US layout has, by the names `java.awt.event.KeyEvent`'s
+ * `VK_*` constants have them without the prefix (the harness's scripts send those), and MENU for CONTEXT_MENU.
+ */
+private val KEYS: Map<String, Int> = buildMap {
+    fun row(letters: String, first: Int) = letters.forEachIndexed { i, c -> put(c.toString(), first + i) }
     row("QWERTYUIOP", 16)
     row("ASDFGHJKL", 30)
     row("ZXCVBNM", 44)
-    "1234567890".forEachIndexed { i, c -> put(KeyEvent.VK_0 + (c - '0'), 2 + i) }
-    (0 until 10).forEach { put(KeyEvent.VK_F1 + it, 59 + it) }
-    put(KeyEvent.VK_F11, 87)
-    put(KeyEvent.VK_F12, 88)
-    put(KeyEvent.VK_ESCAPE, 1)
-    put(KeyEvent.VK_MINUS, 12)
-    put(KeyEvent.VK_EQUALS, 13)
-    put(KeyEvent.VK_BACK_SPACE, 14)
-    put(KeyEvent.VK_TAB, 15)
-    put(KeyEvent.VK_OPEN_BRACKET, 26)
-    put(KeyEvent.VK_CLOSE_BRACKET, 27)
-    put(KeyEvent.VK_ENTER, 28)
-    put(KeyEvent.VK_CONTROL, 29)
-    put(KeyEvent.VK_SEMICOLON, 39)
-    put(KeyEvent.VK_QUOTE, 40)
-    put(KeyEvent.VK_BACK_QUOTE, 41)
-    put(KeyEvent.VK_SHIFT, 42)
-    put(KeyEvent.VK_BACK_SLASH, 43)
-    put(KeyEvent.VK_COMMA, 51)
-    put(KeyEvent.VK_PERIOD, 52)
-    put(KeyEvent.VK_SLASH, 53)
-    put(KeyEvent.VK_ALT, 56)
-    put(KeyEvent.VK_SPACE, 57)
-    put(KeyEvent.VK_CAPS_LOCK, 58)
-    put(KeyEvent.VK_HOME, 102)
-    put(KeyEvent.VK_UP, 103)
-    put(KeyEvent.VK_PAGE_UP, 104)
-    put(KeyEvent.VK_LEFT, 105)
-    put(KeyEvent.VK_RIGHT, 106)
-    put(KeyEvent.VK_END, 107)
-    put(KeyEvent.VK_DOWN, 108)
-    put(KeyEvent.VK_PAGE_DOWN, 109)
-    put(KeyEvent.VK_INSERT, 110)
-    put(KeyEvent.VK_DELETE, 111)
-    put(KeyEvent.VK_META, 125)
-    put(KeyEvent.VK_WINDOWS, 125)
-    put(KeyEvent.VK_CONTEXT_MENU, 127)
+    "1234567890".forEachIndexed { i, c -> put(c.toString(), 2 + i) }
+    (0 until 10).forEach { put("F${it + 1}", 59 + it) }
+    put("F11", 87)
+    put("F12", 88)
+    put("ESCAPE", 1)
+    put("MINUS", 12)
+    put("EQUALS", 13)
+    put("BACK_SPACE", 14)
+    put("TAB", 15)
+    put("OPEN_BRACKET", 26)
+    put("CLOSE_BRACKET", 27)
+    put("ENTER", 28)
+    put("CONTROL", 29)
+    put("SEMICOLON", 39)
+    put("QUOTE", 40)
+    put("BACK_QUOTE", 41)
+    put("SHIFT", 42)
+    put("BACK_SLASH", 43)
+    put("COMMA", 51)
+    put("PERIOD", 52)
+    put("SLASH", 53)
+    put("ALT", 56)
+    put("SPACE", 57)
+    put("CAPS_LOCK", 58)
+    put("HOME", 102)
+    put("UP", 103)
+    put("PAGE_UP", 104)
+    put("LEFT", 105)
+    put("RIGHT", 106)
+    put("END", 107)
+    put("DOWN", 108)
+    put("PAGE_DOWN", 109)
+    put("INSERT", 110)
+    put("DELETE", 111)
+    put("META", 125)
+    put("WINDOWS", 125)
+    // KEY_COMPOSE, the key XKB names Menu.
+    put("CONTEXT_MENU", 127)
+    put("MENU", 127)
 }
 
-/** X keysym names to Linux input event codes, for `xkey`: KEY_COMPOSE is the key XKB names Menu. */
-private val KEYSYMS = mapOf("Menu" to 127)
-
-private fun keyCode(name: String): Int =
-    runCatching { KeyEvent::class.java.getField("VK_${name.uppercase()}").getInt(null) }
-        .getOrElse { throw IllegalArgumentException("unknown key '$name'") }
+private fun keyCode(name: String): Int = KEYS[name.uppercase()] ?: throw IllegalArgumentException("unknown key '$name'")
 
 /** Presses [codes] in order and releases them in reverse. */
-private fun chord(input: Input, codes: List<Int>) {
+private fun chord(input: FakeInput, codes: List<Int>) {
     codes.forEach { input.key(it, true); Thread.sleep(30) }
     codes.asReversed().forEach { input.key(it, false); Thread.sleep(30) }
 }
 
-private fun typeChar(input: Input, c: Char) {
-    val (code, shift) = US_KEYS[c] ?: when (c) {
-        in 'a'..'z' -> (KeyEvent.VK_A + (c - 'a')) to false
-        in 'A'..'Z' -> (KeyEvent.VK_A + (c - 'A')) to true
-        in '0'..'9' -> (KeyEvent.VK_0 + (c - '0')) to false
+private fun typeChar(input: FakeInput, c: Char) {
+    val (name, shift) = US_KEYS[c] ?: when (c) {
+        in 'a'..'z' -> c.uppercase() to false
+        in 'A'..'Z' -> c.toString() to true
+        in '0'..'9' -> c.toString() to false
         else -> throw IllegalArgumentException("can't type '$c'")
     }
-    chord(input, if (shift) listOf(KeyEvent.VK_SHIFT, code) else listOf(code))
+    chord(input, if (shift) listOf(keyCode("SHIFT"), keyCode(name)) else listOf(keyCode(name)))
     Thread.sleep(12)
 }
 
-/** Printable ASCII other than letters and digits on a US layout: the key and whether it needs Shift. */
-private val US_KEYS: Map<Char, Pair<Int, Boolean>> = buildMap {
-    fun plain(chars: String, vararg codes: Int) = chars.forEachIndexed { i, c -> put(c, codes[i] to false) }
-    fun shifted(chars: String, vararg codes: Int) = chars.forEachIndexed { i, c -> put(c, codes[i] to true) }
+/** Printable ASCII other than letters and digits on a US layout: the key's name and whether it needs Shift. */
+private val US_KEYS: Map<Char, Pair<String, Boolean>> = buildMap {
+    fun plain(chars: String, vararg names: String) = chars.forEachIndexed { i, c -> put(c, names[i] to false) }
+    fun shifted(chars: String, vararg names: String) = chars.forEachIndexed { i, c -> put(c, names[i] to true) }
     plain(
         " -=[]\\;',./`",
-        KeyEvent.VK_SPACE, KeyEvent.VK_MINUS, KeyEvent.VK_EQUALS, KeyEvent.VK_OPEN_BRACKET, KeyEvent.VK_CLOSE_BRACKET,
-        KeyEvent.VK_BACK_SLASH, KeyEvent.VK_SEMICOLON, KeyEvent.VK_QUOTE, KeyEvent.VK_COMMA, KeyEvent.VK_PERIOD,
-        KeyEvent.VK_SLASH, KeyEvent.VK_BACK_QUOTE,
+        "SPACE", "MINUS", "EQUALS", "OPEN_BRACKET", "CLOSE_BRACKET", "BACK_SLASH", "SEMICOLON", "QUOTE", "COMMA", "PERIOD",
+        "SLASH", "BACK_QUOTE",
     )
     shifted(
         "_+{}|:\"<>?~!@#$%^&*()",
-        KeyEvent.VK_MINUS, KeyEvent.VK_EQUALS, KeyEvent.VK_OPEN_BRACKET, KeyEvent.VK_CLOSE_BRACKET, KeyEvent.VK_BACK_SLASH,
-        KeyEvent.VK_SEMICOLON, KeyEvent.VK_QUOTE, KeyEvent.VK_COMMA, KeyEvent.VK_PERIOD, KeyEvent.VK_SLASH,
-        KeyEvent.VK_BACK_QUOTE, KeyEvent.VK_1, KeyEvent.VK_2, KeyEvent.VK_3, KeyEvent.VK_4, KeyEvent.VK_5, KeyEvent.VK_6,
-        KeyEvent.VK_7, KeyEvent.VK_8, KeyEvent.VK_9, KeyEvent.VK_0,
+        "MINUS", "EQUALS", "OPEN_BRACKET", "CLOSE_BRACKET", "BACK_SLASH", "SEMICOLON", "QUOTE", "COMMA", "PERIOD", "SLASH",
+        "BACK_QUOTE", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0",
     )
 }

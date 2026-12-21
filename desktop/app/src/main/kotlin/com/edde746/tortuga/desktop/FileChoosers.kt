@@ -2,12 +2,8 @@ package com.edde746.tortuga.desktop
 
 import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.ui.app.SaveResult
-import dev.edde746.desktop.DesktopWindow
 import dev.edde746.desktop.FileDialogs
 import dev.edde746.desktop.FileType
-import dev.edde746.mpv.engine.jvm.WaylandSession
-import java.awt.EventQueue
-import java.awt.Window
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
@@ -21,55 +17,96 @@ private const val TAG = "Files"
  */
 internal const val MAX_OPENED_BYTES = 32 * 1024 * 1024
 
-/*
- * The app's file dialogs, the platform library's [FileDialogs] (a JFileChooser in the system's look, the desktop
- * portal's inside the Flatpak), and the reading and writing of the files they choose. A portal dialog is attached to
- * the window: a native Wayland window as `wayland:<handle>` (exported through xdg-foreign,
- * [WaylandSession.portalParent]), an X11 one as its X window ([DesktopWindow.portalParent]); one the compositor
- * doesn't export within a second shows on its own. [FileDialogs] asks for the parent on its portal thread, off the AWT
- * event thread, which the export needs free. Call each on the AWT event thread (Compose's main thread). None logs a
- * path or a file's text.
- */
-private val dialogs = FileDialogs(
-    portalParent = { window -> WaylandSession.portalParent(window) ?: DesktopWindow.portalParent(window) },
-    log = PlatformLog,
-)
-
 /**
- * The folder picker of Settings → Downloads' folder over [parent], titled [title], opened at [initial] where that
- * folder exists: [chosen] gets the picked folder's absolute path, nothing when the user cancels or the portal fails
- * (logged).
+ * The app's file dialogs over [window] (the platform library's [FileDialogs], made once the window exists): Windows's
+ * common item dialogs owned by the window, or the desktop portal's file chooser parented to it under Wayland (exported
+ * through xdg-foreign as `wayland:<handle>`); one at a time. Call each from the UI thread; the answers come back there.
+ * Reading and writing the chosen file happen on a thread of their own. None logs a path or a file's text. [close]
+ * before the window goes.
  */
-internal fun chooseDirectory(parent: Window, title: String, initial: String?, chosen: (String) -> Unit) =
-    dialogs.chooseDirectory(
-        parent, title, initial,
-        answered = { folder -> folder?.let { chosen(it.absolutePath) } },
-        failed = { e -> Log.w(TAG) { "The folder picker failed: ${e.javaClass.simpleName}" } },
-    )
+internal class FileChoosers(private val window: AppWindow) : AutoCloseable {
+    private val dialogs = lazy { FileDialogs(window.dialogParent, uiThread, PlatformLog) }
 
-/**
- * The save dialog of Settings → Export and import and of Settings → Home's Export collections
- * (`TortugaPlatform.saveFile`) over [parent], [fileName] proposed, listing JSON files (a name typed without an
- * extension gets `.json`). [text] is written as UTF-8 on a thread of its own, then [done] runs on the AWT event thread;
- * FAILED also when the portal fails.
- */
-internal fun saveTextFile(parent: Window, fileName: String, text: String, done: (SaveResult) -> Unit) =
-    dialogs.chooseSaveFile(
-        parent, fileName, FileType("JSON", "json"),
-        answered = { file -> if (file == null) done(SaveResult.CANCELLED) else write(file, text, done) },
-        failed = { done(SaveResult.FAILED) },
-    )
+    /**
+     * A dialog the app asked for: [type] `OPEN`, `SAVE` or `FOLDER`, titled [title] (empty: the system's own), listing
+     * [filter]'s extensions (null: every file).
+     */
+    data class Request(val type: String, val title: String, val filter: List<String>?)
 
-/**
- * The open dialog (`TortugaPlatform.openFile`: Settings → Export and import, Settings → Home's Import collections, the
- * player's shader import) over [parent]. The chosen file is read on a thread of its own and decoded strictly as UTF-8,
- * then its name and text go to [opened], or [failed] runs when it can't be read, is over [MAX_OPENED_BYTES], isn't
- * UTF-8 or the portal failed, on the AWT event thread; nothing when the user cancels.
- */
-internal fun openTextFile(parent: Window, opened: (name: String, text: String) -> Unit, failed: () -> Unit) =
-    dialogs.chooseOpenFile(parent, answered = { file -> file?.let { read(it, opened, failed) } }, failed = { failed() })
+    /** The dialog open over the window, as the app asked for it; null while none is. For the test report. */
+    @Volatile var open: Request? = null
+        private set
 
-/** Writes [text] into [file] as UTF-8 on a thread of its own, then [done] on the AWT event thread. */
+    /**
+     * The folder picker of Settings → Downloads' folder, titled [title], opened at [initial] where that folder exists:
+     * [chosen] gets the picked folder's absolute path, nothing when the user cancels or the dialog fails (logged).
+     */
+    fun chooseDirectory(title: String, initial: String?, chosen: (String) -> Unit) {
+        open = Request("FOLDER", title, null)
+        dialogs.value.chooseDirectory(
+            title, initial,
+            answered = { folder ->
+                open = null
+                folder?.let { chosen(it.absolutePath) }
+            },
+            failed = { e ->
+                open = null
+                Log.w(TAG) { "The folder picker failed: ${e.javaClass.simpleName}" }
+            },
+        )
+    }
+
+    /**
+     * The save dialog of Settings → Export and import and of Settings → Home's Export collections
+     * (`TortugaPlatform.saveFile`), in the system's own title, [fileName] proposed, listing JSON files (a name typed
+     * without an extension gets `.json`). [text] is written as UTF-8 on a thread of its own, then [done] runs on the UI
+     * thread; FAILED also when the dialog fails.
+     */
+    fun saveTextFile(fileName: String, text: String, done: (SaveResult) -> Unit) {
+        val json = FileType("JSON", "json")
+        open = Request("SAVE", "", json.extensions)
+        dialogs.value.chooseSaveFile(
+            "", fileName, json,
+            answered = { file ->
+                open = null
+                if (file == null) done(SaveResult.CANCELLED) else write(file, text, done)
+            },
+            failed = {
+                open = null
+                done(SaveResult.FAILED)
+            },
+        )
+    }
+
+    /**
+     * The open dialog (`TortugaPlatform.openFile`: Settings → Export and import, Settings → Home's Import collections,
+     * the player's shader import), in the system's own title, every file listed. The chosen file is read on a thread of
+     * its own and decoded strictly as UTF-8, then its name and text go to [opened], or [failed] runs when it can't be
+     * read, is over [MAX_OPENED_BYTES], isn't UTF-8 or the dialog failed, on the UI thread; nothing when the user
+     * cancels.
+     */
+    fun openTextFile(opened: (name: String, text: String) -> Unit, failed: () -> Unit) {
+        open = Request("OPEN", "", null)
+        dialogs.value.chooseOpenFile(
+            "", null,
+            answered = { file ->
+                open = null
+                file?.let { read(it, opened, failed) }
+            },
+            failed = {
+                open = null
+                failed()
+            },
+        )
+    }
+
+    /** Ends a dialog still open over the window. Before the window goes. */
+    override fun close() {
+        if (dialogs.isInitialized()) dialogs.value.close()
+    }
+}
+
+/** Writes [text] into [file] as UTF-8 on a thread of its own, then [done] on the UI thread. */
 private fun write(file: File, text: String, done: (SaveResult) -> Unit) {
     thread(name = "Files.save", isDaemon = true) {
         val saved = try {
@@ -80,15 +117,15 @@ private fun write(file: File, text: String, done: (SaveResult) -> Unit) {
             Log.w(TAG) { "The file couldn't be written: ${e.javaClass.simpleName}" }
             false
         }
-        EventQueue.invokeLater { done(if (saved) SaveResult.SAVED else SaveResult.FAILED) }
+        uiThread.execute { done(if (saved) SaveResult.SAVED else SaveResult.FAILED) }
     }
 }
 
-/** Reads [file] on a thread of its own ([readText]): its name and text to [opened], else [failed], on the AWT event thread. */
+/** Reads [file] on a thread of its own ([readText]): its name and text to [opened], else [failed], on the UI thread. */
 private fun read(file: File, opened: (name: String, text: String) -> Unit, failed: () -> Unit) {
     thread(name = "Files.open", isDaemon = true) {
         val text = readText(file)
-        EventQueue.invokeLater { if (text != null) opened(file.name, text) else failed() }
+        uiThread.execute { if (text != null) opened(file.name, text) else failed() }
     }
 }
 

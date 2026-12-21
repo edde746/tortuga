@@ -1,16 +1,18 @@
-// The desktop app: Windows, and Linux natively on Wayland (JetBrains Runtime's Wayland toolkit).
+// The desktop app: Windows, and Linux as a native Wayland client (a Wayland session is required), in a compose-dcomp
+// window (Compose without AWT).
 //
 //   ./gradlew :app-desktop:run --args="--mpv-log mpv.log"
 //   ./gradlew :app-desktop:writeHarnessArgs && "$(cat desktop/app/build/run/java.txt)" @desktop/app/build/run/harness.args \
 //     com.edde746.tortuga.desktop.harness.TestMainKt --dev --url http://<host>:8765/sample.mkv
 //
 // `run` starts the product (the release jar's main class) on a JDK 25 toolchain; on Linux that is JetBrains Runtime 25
-// (vendor JETBRAINS, provisioned by the foojay resolver): on another runtime AWT may miss the window manager's resizes.
+// (vendor JETBRAINS, provisioned by the foojay resolver).
 // The test-only options (a dev session, the test report) are the harness launcher's, in the harness source set below,
 // started without Gradle through `writeHarnessArgs`' argfile (the desktop test harness does that).
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
+import javax.inject.Inject
 import org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask
 
 plugins {
@@ -25,30 +27,9 @@ val isLinux = System.getProperty("os.name").startsWith("Linux")
 val isWindows = System.getProperty("os.name").startsWith("Windows")
 val mainClassName = "com.edde746.tortuga.desktop.MainKt"
 val nativeAccess = "--enable-native-access=ALL-UNNAMED"
-// The app's JVM flags: FFM, and the AWT internals that reach each window's native window: its HWND on Windows, for
-// its dark title bar and frame and its borderless fullscreen (desktop-platform's DesktopWindow); on Linux the Wayland
-// toolkit's windows, where mpv-engine-desktop's WaylandWindow puts the video plane under the window's surface, and
-// AWT's X connection, for the chrome of a window in an X11 session (DesktopWindow). No -Dawt.toolkit.name (the engine's
-// WaylandSession picks the toolkit) and no -Dsun.java2d.uiScale (a window would shrink at a fractional scale). On
-// Windows also Windows's proxy settings, which the JDK's default proxy selector (and so the HTTP client) reads only
-// with java.net.useSystemProxies.
-// -XX:-UseBASE64Intrinsics turns off HotSpot's AVX-512 Base64 decoder, which writes past its output on malformed input
-// (CVE-2026-114938, "Java4Shell") on the shipped 25.0.4 runtimes. Remove it once both runtimes (Temurin on Windows,
-// JetBrains Runtime on Linux, both pinned in .github/workflows/build.yml) are a build with the fix: 25.0.5.1 or later.
-// On Windows also the Java Access Bridge, through which NVDA and JAWS read the app: the JDK loads it only when asked
-// to, as Windows' `jabswitch /enable` asks every Java app of the user to; this asks for Tortuga's runtime alone. Its
-// module, jdk.accessibility, is in the image (below).
-val appJvmFlags = listOf(
-    nativeAccess,
-    "-XX:-UseBASE64Intrinsics",
-    "--add-exports=java.desktop/sun.awt=ALL-UNNAMED",
-) + (
-    if (isLinux) {
-        listOf("--add-exports=java.desktop/sun.awt.wl=ALL-UNNAMED", "--add-opens=java.desktop/sun.awt.X11=ALL-UNNAMED")
-    } else {
-        listOf("--add-exports=java.desktop/sun.awt.windows=ALL-UNNAMED", "-Djava.net.useSystemProxies=true")
-    }
-) + if (isWindows) listOf("-Djavax.accessibility.assistive_technologies=com.sun.java.accessibility.AccessBridge") else emptyList()
+// The app's JVM flags: FFM (compose-dcomp's window, libmpv, the system's APIs), and on Windows Windows's proxy settings,
+// which the JDK's default proxy selector (and so the HTTP client) reads only with java.net.useSystemProxies.
+val appJvmFlags = listOf(nativeAccess) + if (isWindows) listOf("-Djava.net.useSystemProxies=true") else emptyList()
 // version.xcconfig, through settings.gradle.kts.
 val appVersion = project.extra["tortuga.version"] as String
 
@@ -63,8 +44,9 @@ val mpvNativesPath = configurations.resolvable("mpvNativesPath") {
 dependencies {
     implementation(project(":ui-compose"))
     implementation(project(":mpv-jvm"))
+    // The window: compose-dcomp, with its shims of Compose's AWT parts (DropShimmedClasses, below).
+    implementation(libs.compose.dcomp.host)
     implementation(compose.desktop.currentOs)
-    implementation(libs.kotlinx.coroutines.swing)
     implementation(libs.kotlinx.serialization.json)
     // AppGraph's HttpClient (the bootstrap builds the graph and the account over it).
     implementation(libs.ktor.client.core)
@@ -147,6 +129,73 @@ dependencies {
 configurations.matching { it.name in setOf("runtimeClasspath", "harnessRuntimeClasspath", "testRuntimeClasspath") }
     .configureEach { attributes.attribute(sqliteNatives, sqliteNativeFolder) }
 
+// compose-dcomp's shims replace classes of Compose's ui-desktop and foundation-desktop and of skiko-awt (their AWT
+// parts) under the same names, and must win. The runtime classpaths take every other jar without the classes the shims
+// jar holds, so each such class has one definition whatever the order of a classpath (the app image's, the harness
+// launcher's argfile); compose-dcomp's start still checks that its shims are the ones loaded.
+abstract class DropShimmedClasses : TransformAction<DropShimmedClasses.Parameters> {
+    interface Parameters : TransformParameters {
+        @get:InputFiles
+        @get:PathSensitive(PathSensitivity.NAME_ONLY)
+        val shims: ConfigurableFileCollection
+    }
+
+    @get:InputArtifact
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val jar: Provider<FileSystemLocation>
+
+    override fun transform(outputs: TransformOutputs) {
+        val input = jar.get().asFile
+        val shimJars = parameters.shims.files
+        if (shimJars.any { it.name == input.name }) {
+            outputs.file(input)
+            return
+        }
+        val shimmed = shimJars.flatMapTo(HashSet()) { shims ->
+            ZipFile(shims).use { zip -> zip.entries().asSequence().map { it.name }.filter { it.endsWith(".class") }.toList() }
+        }
+        val drops = ZipFile(input).use { zip -> zip.entries().asSequence().any { it.name in shimmed } }
+        if (!drops) {
+            outputs.file(input)
+            return
+        }
+        ZipFile(input).use { zip ->
+            ZipOutputStream(outputs.file(input.name).outputStream()).use { out ->
+                for (entry in zip.entries()) {
+                    if (entry.name in shimmed) continue
+                    out.putNextEntry(ZipEntry(entry.name).apply { time = entry.time })
+                    zip.getInputStream(entry).use { it.copyTo(out) }
+                    out.closeEntry()
+                }
+            }
+        }
+    }
+}
+
+val dcompShims = configurations.create("dcompShims") {
+    isCanBeConsumed = false
+    isTransitive = false
+}
+dependencies { dcompShims(libs.compose.dcomp.shims) }
+// compose-dcomp's host jar, for its native library (the app image's resources, below).
+val dcompHost = configurations.create("dcompHost") {
+    isCanBeConsumed = false
+    isTransitive = false
+}
+dependencies { dcompHost(libs.compose.dcomp.host) }
+val shimmedClasses = Attribute.of("com.edde746.tortuga.shimmed-classes", String::class.java)
+dependencies {
+    attributesSchema { attribute(shimmedClasses) }
+    artifactTypes.getByName("jar").attributes.attribute(shimmedClasses, "kept")
+    registerTransform(DropShimmedClasses::class) {
+        from.attribute(shimmedClasses, "kept")
+        to.attribute(shimmedClasses, "dropped")
+        parameters.shims.from(dcompShims)
+    }
+}
+configurations.matching { it.name in setOf("runtimeClasspath", "harnessRuntimeClasspath", "testRuntimeClasspath") }
+    .configureEach { attributes.attribute(shimmedClasses, "dropped") }
+
 // The modules the app ships, a group:name per line, for which :shared's ThirdPartyNoticesCoverageTest finds a notice.
 tasks.register("shippedModules") {
     val modules = configurations.runtimeClasspath.map { classpath ->
@@ -177,13 +226,27 @@ val licenseGroups = listOf("linux", "windows").associateWith { os -> (licenseApp
 // mpv/licenses/ the artifact's licenses/ as it is: the licence texts of every component linked into libmpv, one folder
 // per component, which mpv-build collects from the sources it built; and in licenses/ the licence texts of what else the
 // app ships (licenses/README.md). About shows both: the groups both desktops take in common/, the others in their OS's.
+// compose-dcomp's native library for this OS and architecture is in dcomp/ (AppWindow loads it from there), so the
+// packaged app never unpacks it from its jar.
 // Two groups never hold the same folder: the copy fails on a duplicate. An artifact without licence texts fails it too.
 // mpv-build's Linux libmpv carries its DWARF (about 22 MB); the copy here loses it on Linux, where the packages are built
 // (strip --strip-debug keeps the symbol table and the build ID).
+/** Gradle's archive reading, for a task's configuration that the configuration cache keeps. */
+interface Archives {
+    @get:Inject val operations: ArchiveOperations
+}
+
 val packagedResources = tasks.register<Sync>("packagedResources") {
     from(mpvNativesPath) {
         include("**/libmpv-2.dll", "**/vulkan-1.dll", "**/libmpv.so.2", "licenses/**")
         into("common/mpv")
+    }
+    val dcompArch = (if (isWindows) "windows-" else "linux-") +
+        if (System.getProperty("os.arch") in setOf("aarch64", "arm64")) "arm64" else "x64"
+    val archives = objects.newInstance<Archives>().operations
+    from(dcompHost.elements.map { jars -> jars.map { archives.zipTree(it.asFile) } }) {
+        include("natives/$dcompArch/*")
+        eachFile { path = "common/dcomp/$name" }
     }
     for (group in licenseGroups.values.flatten().distinct()) {
         val os = licenseGroups.filterValues { group in it }.keys.singleOrNull() ?: "common"
@@ -224,19 +287,19 @@ compose.desktop.application {
         vendor = "edde746"
         description = "A video player that works with Stremio addons"
         // Beyond Compose's defaults: what `./gradlew :app-desktop:suggestRuntimeModules` lists (java.sql for the
-        // SQLite driver, jdk.unsupported, java.management, java.instrument), plus jdk.accessibility for screen readers
-        // on Windows, and on Windows jdk.crypto.mscapi for its certificate store (the HTTP client's trusted roots).
-        // Run it again when dependencies change: a missing module fails only at run time.
-        modules("java.instrument", "java.management", "java.sql", "jdk.unsupported", "jdk.accessibility")
-        if (System.getProperty("os.name").startsWith("Windows")) modules("jdk.crypto.mscapi")
+        // SQLite driver, jdk.unsupported, java.management, java.instrument), and on Windows jdk.crypto.mscapi for its
+        // certificate store (the HTTP client's trusted roots). Run it again when dependencies change: a missing module
+        // fails only at run time.
+        modules("java.instrument", "java.management", "java.sql", "jdk.unsupported")
+        // Not Compose's java.desktop: nothing reaches AWT under compose-dcomp's window (Skiko's AWT layers and the JBR
+        // API, which only reference it, are never loaded).
+        modules.remove("java.desktop")
+        if (isWindows) modules("jdk.crypto.mscapi")
         // Linux: dbus-java's authentication (MPRIS, the screen saver inhibit, the Flatpak's file dialogs) reads the
         // user's uid from jdk.security.auth's UnixSystem; without it every D-Bus connection fails with
         // NoClassDefFoundError in the packaged app alone.
         if (isLinux) modules("jdk.security.auth")
         appResourcesRootDir.set(layout.buildDirectory.dir("app-resources"))
-        // The runtime's own fonts (JetBrains Runtime's lib/fonts), which Compose 1.13 strips by default, stay in the
-        // image: AWT's text (JetBrains Runtime's Wayland window decorations, Swing's dialogs) may be drawn with them.
-        stripJreFonts = false
         // Icons are generated by tools/brand/generate.sh.
         windows { iconFile.set(project.file("icons/tortuga.ico")) }
         linux { iconFile.set(project.file("icons/tortuga.png")) }

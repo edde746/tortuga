@@ -35,6 +35,8 @@ internal data class TestOptions(
     val dataDir: Path? = null,
     /** The content area's size in dp at startup (1280×720 dp otherwise), scaled down to fit the work area. */
     val windowSize: Pair<Int, Int>? = null,
+    /** Pixels a dp instead of the display's scale (`--ui-scale`): the app laid out smaller or larger than the screen's. */
+    val uiScale: Float? = null,
 ) {
     /** One PlayerEngine setting call: [name] = [value], made [atSeconds] after startup. */
     data class EngineSet(val name: String, val value: String, val atSeconds: Double)
@@ -132,6 +134,8 @@ internal data class TestOptions(
                             the browser (a .ps1 runs through PowerShell), so a harness completes the provider's login
               --window-size open the window with a content area of <width>x<height> dp (default 1280x720, at least
                             640x480; smaller if the screen's work area is)
+              --ui-scale    lay the app out at this many pixels a dp (0.25 to 4, e.g. 0.5 or 1.5) instead of the
+                            display's scale; on Windows the window's first size is --window-size at it
               --dev-slow-start
                             (not with --dev) hold the start's account step this many seconds longer, so the splash
                             shows its status line (it names the step once the start has taken half a second)
@@ -148,6 +152,7 @@ internal data class TestOptions(
             val engineSets = mutableListOf<EngineSet>()
             var dataDir: Path? = null
             var windowSize: Pair<Int, Int>? = null
+            var uiScale: Float? = null
             val cli = Cli.parse(args) testOption@{ a, value ->
                 when (a) {
                     "--report" -> report = Path.of(value())
@@ -157,6 +162,8 @@ internal data class TestOptions(
                     "--engine-set" -> engineSets += engineSet(value())
                     "--data-dir" -> dataDir = Path.of(value())
                     "--window-size" -> windowSize = windowSize(value())
+                    "--ui-scale" -> uiScale = value().toFloatOrNull()?.takeIf { it in 0.25f..4f }
+                        ?: throw Cli.Error("--ui-scale needs a number of pixels a dp from 0.25 to 4")
                     else -> {
                         // The development options go to DevLaunch as every platform's do, with their values.
                         if (!DevLaunch.isOption(a)) return@testOption false
@@ -174,7 +181,7 @@ internal data class TestOptions(
             if (dev.signInServer != null) throw Cli.Error("--dev-sign-in-server: the desktop's sign-in screen starts on the hosted server, or one the person picks")
             if (dataDir != null && dev.data != null) throw Cli.Error("--data-dir and --dev-data both keep the dev session's database: pass one")
             val devData = dev.data?.let { DatabaseFactory.defaultDirectory().resolve("dev-data").resolve(it) }
-            return cli to TestOptions(dev, report, exitAfter, crashAfter, killAfter, engineSets, dataDir ?: devData, windowSize)
+            return cli to TestOptions(dev, report, exitAfter, crashAfter, killAfter, engineSets, dataDir ?: devData, windowSize, uiScale)
         }
 
         /** `<width>x<height>` in dp, at least [MinimumWindowSize]. */

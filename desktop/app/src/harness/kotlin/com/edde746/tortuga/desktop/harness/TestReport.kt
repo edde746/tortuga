@@ -1,15 +1,30 @@
 package com.edde746.tortuga.desktop.harness
 
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.nativeKeyCode
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isPrimaryPressed
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.isTertiaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
+import dev.composedcomp.FrameTelemetry
+import dev.composedcomp.WindowPlacementMode
 import dev.edde746.mpv.engine.EngineState
-import dev.edde746.desktop.DesktopWindow
-import dev.edde746.mpv.engine.jvm.WaylandSession
 import dev.edde746.mpv.engine.jvm.MpvPlayerEngine
 import com.edde746.tortuga.app.AppOverlay
 import com.edde746.tortuga.app.AppSession
 import com.edde746.tortuga.app.RootScreen
 import com.edde746.tortuga.app.RootSession
+import com.edde746.tortuga.desktop.AppWindow
+import com.edde746.tortuga.desktop.FileChoosers
+import com.edde746.tortuga.desktop.uiThread
 import com.edde746.tortuga.desktop.players.PlayerAppsObserver
 import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.model.Manifest
@@ -33,14 +48,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import java.awt.AWTEvent
-import java.awt.Component
-import java.awt.Container
-import java.awt.Dialog
-import java.awt.Toolkit
-import java.awt.Window
-import java.awt.event.KeyEvent
-import java.awt.event.MouseEvent
 import java.lang.management.ManagementFactory
 import java.nio.file.Files
 import java.nio.file.Path
@@ -50,10 +57,6 @@ import java.util.concurrent.Executors
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
-import javax.swing.JFileChooser
-import javax.swing.JFrame
-import javax.swing.JTextField
-import javax.swing.SwingUtilities
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -65,11 +68,12 @@ import kotlin.math.roundToInt
  * Addons and TV guide screens' states, the device's network and download queue, the player's state (as the Compose
  * player shows it), what the OS media controls show (NowPlaying) and the player engine's [EngineState] (tracks,
  * settings, video/audio info, hwdec, chapters), a set of mpv stats (video output, decoder asked for and in use, cache
- * limits, colour spaces, drops, display rate, current subtitle), the window geometry, the app's own dialogs on screen
- * (Swing's file choosers: their kind, the text in their name field, their filters and look) and where the named
- * controls are ([probe], window pixels), so the harness can click them. App actions are logged as [event]s (on Windows
- * also the display switches and the media controls' commands; the player apps' launches and what they report, a
- * position every five seconds or on a pause change), and so are the app's warnings and errors (redacted by [Log]).
+ * limits, colour spaces, drops, display rate, current subtitle), the window geometry and its presented frames, the
+ * app's file dialogs ([dialogs]: the one the app asked for, and on Windows the dialog over the window as Win32 has it)
+ * and where the named controls are ([probe], window pixels), so the harness can click them. Each press and key the
+ * window's content gets is an event too ([inputTrace]). App actions are logged as [event]s (on Windows also the display
+ * switches and the media controls' commands; the player apps' launches and what they report, a position every five
+ * seconds or on a pause change), and so are the app's warnings and errors (redacted by [Log]).
  * Each sample, event, startup milestone and the final status is a record of the journal ([ReportJournal]), appended
  * and flushed as it happens, so a crash still leaves every record behind; the latest sample alone also goes to
  * `report.last.json` beside it (replaced atomically), for a harness that polls the screen during a long run. A sample
@@ -94,21 +98,65 @@ internal class TestReport(private val path: Path) : PlayerAppsObserver {
         }
     }
 
-    /** The app's window and its fullscreen ([DesktopWindow]), once it shows. */
-    @Volatile var window: Pair<JFrame, DesktopWindow>? = null
-    @Volatile var isFocused: () -> Boolean = { false }
+    /** The app's window, once it shows the app; its presented frames are counted from then on ([paint]). */
+    @Volatile var window: AppWindow? = null
+        set(value) {
+            field = value
+            value?.scope?.addOnFramePresentedListener(::presented)
+        }
 
-    /** The window is the active one (its own popups can hold the keyboard focus meanwhile). */
-    @Volatile var isActive: () -> Boolean = { false }
-
-    /** The window is minimized: it presents nothing, and mpv's output reads as SDR meanwhile. */
-    @Volatile var isMinimized: () -> Boolean = { false }
+    /** The app's file dialogs, once the window shows the app: the dialog it asked for ([FileChoosers.open]). */
+    @Volatile var files: FileChoosers? = null
 
     /**
-     * The window's bounds as AWT holds them, `[x, y, width, height]` scaled to physical pixels: what Compose lays the
-     * content out to, which matches the frame ([WindowProbe.frameRect]) unless AWT missed a change of it.
+     * The window's presents since the last sample: drawn Compose frames, the longest gap between two of them, the last
+     * one's time and the window's count of them. The UI thread's, under its own lock.
      */
-    @Volatile var awtBounds: () -> List<Int>? = { null }
+    private val presents = LongArray(4)
+
+    private fun presented(telemetry: FrameTelemetry) = synchronized(presents) {
+        if (telemetry.composePresentCount != presents[3]) {
+            presents[3] = telemetry.composePresentCount
+            presents[0]++
+            if (presents[2] != 0L) presents[1] = maxOf(presents[1], telemetry.lastFrameNanos - presents[2])
+            presents[2] = telemetry.lastFrameNanos
+        }
+    }
+
+    /** The window's drawn frames since the last sample ([presents]) and the longest gap between two; null when it drew none. */
+    private fun paint(): Map<String, Any?>? = synchronized(presents) {
+        if (presents[0] == 0L) return null
+        val taken = mapOf("frames" to presents[0], "longestGapMs" to presents[1] / 1e6)
+        presents[0] = 0
+        presents[1] = 0
+        taken
+    }
+
+    /**
+     * Where each press and key arrives, as the window's content gets it (a pointer's button, its kind and its point in
+     * window pixels; a key's name and native code): a harness's input can be checked against what it aimed at.
+     */
+    val inputTrace: Modifier = Modifier
+        .onPreviewKeyEvent { e ->
+            if (e.type == KeyEventType.KeyDown) event("keyPressed", mapOf("key" to e.key.toString().removePrefix("Key: "), "code" to e.key.nativeKeyCode))
+            false
+        }
+        .pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) {
+                    val e = awaitPointerEvent(PointerEventPass.Initial)
+                    if (e.type != PointerEventType.Press) continue
+                    val change = e.changes.firstOrNull() ?: continue
+                    val button = when {
+                        e.buttons.isPrimaryPressed -> "primary"
+                        e.buttons.isSecondaryPressed -> "secondary"
+                        e.buttons.isTertiaryPressed -> "tertiary"
+                        else -> null
+                    }
+                    event("mousePressed", mapOf("button" to button, "type" to change.type.toString(), "at" to listOf(change.position.x.roundToInt(), change.position.y.roundToInt())))
+                }
+            }
+        }
 
     /** The engine of the latest playback. */
     @Volatile private var engine: MpvPlayerEngine? = null
@@ -147,10 +195,11 @@ internal class TestReport(private val path: Path) : PlayerAppsObserver {
 
     /**
      * Starts the journal at [path] (replacing an earlier run's), with the JVM's start and the milestones marked so far,
-     * and the sampling. Called once this process is the app ([dev.edde746.desktop.SingleInstance]): a later
-     * start that hands its link over must not touch the running app's journal.
+     * and the sampling; the run's environment once [window] is open ([env]). Called once this process is the app
+     * ([dev.edde746.desktop.SingleInstance]): a later start that hands its link over must not touch the running app's
+     * journal.
      */
-    @Synchronized fun start() {
+    @Synchronized fun start(window: AppWindow) {
         journal = ReportJournal(path)
         append("mark", markRecord("jvm", ManagementFactory.getRuntimeMXBean().startTime - processStart))
         marks.forEach { (name, nanos) -> append("mark", markRecord(name, sinceProcessStart(nanos))) }
@@ -159,24 +208,10 @@ internal class TestReport(private val path: Path) : PlayerAppsObserver {
             sink.write(level, tag, message, error)
             if (level >= Log.Level.WARN) event("log", mapOf("level" to level.name, "tag" to tag, "message" to message))
         }
-        // On the report's thread, as each sample: reading the mpv library's path loads it.
-        executor.execute { append("env", env()) }
+        // On the report's thread, as each sample: reading the mpv library's path loads it. The window's renderer is
+        // known once the window is open (the samples before it have nothing to read).
+        executor.execute { append("env", env(window.takeIf { it.awaitReady() })) }
         executor.scheduleAtFixedRate({ runCatching { sample() }.onFailure { it.printStackTrace() } }, 0, SAMPLE_MS, TimeUnit.MILLISECONDS)
-        // Where each press arrives as AWT sees it (the component, its point, the screen point; a key's code and its
-        // focus owner): a harness's input can be checked against what it aimed at.
-        Toolkit.getDefaultToolkit().addAWTEventListener({ e ->
-            if (e is MouseEvent && e.id == MouseEvent.MOUSE_PRESSED) {
-                val detail = mapOf(
-                    "button" to e.button,
-                    "component" to e.component?.javaClass?.simpleName,
-                    "at" to listOf(e.x, e.y),
-                    "screen" to listOf(e.xOnScreen, e.yOnScreen),
-                )
-                event("mousePressed", detail)
-            } else if (e is KeyEvent && e.id == KeyEvent.KEY_PRESSED) {
-                event("keyPressed", mapOf("key" to KeyEvent.getKeyText(e.keyCode), "code" to e.keyCode, "component" to e.component?.javaClass?.simpleName))
-            }
-        }, AWTEvent.MOUSE_EVENT_MASK or AWTEvent.KEY_EVENT_MASK)
     }
 
     /** Milliseconds since the report started. */
@@ -319,8 +354,6 @@ internal class TestReport(private val path: Path) : PlayerAppsObserver {
         val keepSyncedNotice: String?,
         /** What came of a card menu's entry that couldn't be carried out, shown over the screens but the player. */
         val menuNotice: String?,
-        /** The app's own dialogs on screen ([dialogFields]), read on the event thread like the stores. */
-        val dialogs: List<Map<String, Any?>>,
     )
 
     private fun ui(): UiState? {
@@ -354,10 +387,9 @@ internal class TestReport(private val path: Path) : PlayerAppsObserver {
                 fields = fields,
                 keepSyncedNotice = running?.state?.value?.keepSyncedNotice,
                 menuNotice = running?.state?.value?.menuNotice,
-                dialogs = Window.getWindows().filterIsInstance<Dialog>().filter { it.isShowing }.map(::dialogFields),
             )
         }
-        SwingUtilities.invokeLater(task)
+        uiThread.execute(task)
         return try {
             task.get(UI_WAIT_MS, TimeUnit.MILLISECONDS)
         } catch (e: TimeoutException) {
@@ -439,17 +471,22 @@ internal class TestReport(private val path: Path) : PlayerAppsObserver {
                 name to listOf(r.left.roundToInt(), r.top.roundToInt(), r.width.roundToInt(), r.height.roundToInt())
             },
             "focus" to focused,
-            "window" to w?.let { (frame, desktop) ->
+            "window" to w?.let { window ->
+                val state = window.state
                 linkedMapOf(
-                    "frame" to WindowProbe.frameRect(frame, desktop.isFullscreen), "awt" to awtBounds(),
-                    "content" to runCatching { WindowProbe.contentRect(frame) }.getOrNull(),
-                    "monitor" to WindowProbe.monitorRect(frame),
-                    "fullscreen" to desktop.isFullscreen, "focused" to isFocused(), "active" to isActive(), "minimized" to isMinimized(),
-                    "darkChrome" to WindowProbe.darkChrome(frame),
+                    "frame" to WindowProbe.frameRect(window),
+                    "client" to runCatching { WindowProbe.clientRect(window) }.getOrNull(),
+                    "content" to WindowProbe.contentRect(window),
+                    "monitor" to WindowProbe.monitorRect(window),
+                    "fullscreen" to window.isFullscreen, "focused" to state.isFocused, "active" to state.isFocused,
+                    "minimized" to (state.placementMode == WindowPlacementMode.Minimized),
+                    "maximized" to (state.placementMode == WindowPlacementMode.Maximized),
+                    "darkChrome" to WindowProbe.darkChrome(window),
                 )
             },
-            "dialogs" to ui?.dialogs,
+            "dialogs" to w?.let { dialogs(it, files?.open) },
             "handles" to WindowProbe.handleCounts().ifEmpty { null },
+            "paint" to paint(),
         )
         val element = toJson(sample)
         append("sample", element)
@@ -477,15 +514,17 @@ internal class TestReport(private val path: Path) : PlayerAppsObserver {
         }.getOrNull()
     }
 
-    /** What the run ran on: the OS, the JVM, the interop and scale settings and the mpv library. */
-    private fun env(): Map<String, Any?> = linkedMapOf(
+    /**
+     * What the run ran on: the OS, the JVM, the mpv library, the Wayland display, and what draws the [window] (its
+     * graphics adapter, WARP's software renderer marked; null without a window).
+     */
+    private fun env(window: AppWindow?): Map<String, Any?> = linkedMapOf(
         "os" to System.getProperty("os.name"),
         "java" to System.getProperty("java.runtime.version"),
         "vendor" to System.getProperty("java.vm.vendor"),
-        "interopBlending" to System.getProperty("compose.interop.blending"),
-        "uiScale" to DesktopWindow.uiScale,
-        "waylandSession" to WaylandSession.active,
         "mpvLibrary" to runCatching { dev.edde746.mpv.engine.jvm.MpvNatives.library.toString() }.getOrNull(),
+        "waylandDisplay" to System.getenv("WAYLAND_DISPLAY"),
+        "renderer" to window?.state?.let { it.adapterName + if (it.isWarpAdapter) " (WARP)" else "" },
     )
 
     /** Writes [text] to [target] through a temporary file moved over it, so a reader never sees half a file. */
@@ -536,37 +575,29 @@ internal class TestReport(private val path: Path) : PlayerAppsObserver {
         val report = Report()
 
         /**
-         * A dialog of the app's own on screen: its title, its frame (AWT's pixels: physical on Linux, scaled on
-         * Windows), whether it is the active window and its system chrome dark, and, for a Swing file chooser, its kind
-         * (OPEN or SAVE), its look's UI class, the text in its name field (a save's proposed name), its filters (the one
-         * in effect first) and the name field's rect, where the harness types a path. Call on the event thread.
+         * The app's file dialogs over [window]: on Windows the dialog the window owns ([WindowProbe.dialog]) with, when
+         * it is the file dialog the app asked for ([open]), its `chooser`; under Wayland, where the portal's dialog is
+         * another program's window the app can't read, the one the app asked for alone (`portal`: the harness reads its
+         * window from KWin).
          */
-        fun dialogFields(d: Dialog): Map<String, Any?> {
-            val chooser = descendants(d).filterIsInstance<JFileChooser>().firstOrNull()
-            val field = chooser?.let { c -> descendants(c).filterIsInstance<JTextField>().firstOrNull { it.isShowing && it.isEditable } }
-            return linkedMapOf(
-                "title" to d.title,
-                "frame" to listOf(d.x, d.y, d.width, d.height),
-                "active" to d.isActive,
-                "darkChrome" to WindowProbe.darkChrome(d),
-                "chooser" to chooser?.let { c ->
-                    linkedMapOf(
-                        "type" to when (c.dialogType) {
-                            JFileChooser.OPEN_DIALOG -> "OPEN"
-                            JFileChooser.SAVE_DIALOG -> "SAVE"
-                            else -> "CUSTOM"
-                        },
-                        "ui" to c.ui.javaClass.simpleName,
-                        "fileName" to field?.text,
-                        "filter" to c.fileFilter?.description,
-                        "filters" to c.choosableFileFilters.map { it.description },
-                        "nameField" to field?.let { f -> f.locationOnScreen.let { listOf(it.x, it.y, f.width, f.height) } },
-                    )
-                },
-            )
+        fun dialogs(window: AppWindow, open: FileChoosers.Request?): List<Map<String, Any?>> {
+            val chooser = open?.let {
+                linkedMapOf("type" to it.type, "filter" to it.filter, "portal" to !isWindows)
+            }
+            if (!isWindows) {
+                return listOfNotNull(
+                    chooser?.let {
+                        linkedMapOf(
+                            "title" to open.title, "class" to null, "frame" to null, "active" to null, "darkChrome" to null,
+                            "fileName" to null, "chooser" to it,
+                        )
+                    },
+                )
+            }
+            val dialog = runCatching { WindowProbe.dialog(window) }.getOrNull() ?: return emptyList()
+            return listOf(dialog + ("chooser" to chooser?.takeIf { dialog["class"] == "#32770" }))
         }
 
-        private fun descendants(c: Container): Sequence<Component> =
-            c.components.asSequence().flatMap { sequenceOf(it) + if (it is Container) descendants(it) else emptySequence() }
+        private val isWindows = System.getProperty("os.name").startsWith("Windows")
     }
 }

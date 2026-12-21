@@ -22,8 +22,8 @@ import kotlin.time.Duration.Companion.seconds
 
 /**
  * The OS media controls on a desktop ([MediaControlsHost]): the platform library's [session] (SMTC on Windows, MPRIS on
- * Linux) fed from the player's [NowPlaying]. The OS's commands reach the playback's [MediaCommandHandler] on the AWT
- * event thread (the main thread, the session's dispatcher), while the controls are up; [observe] sees each as it
+ * Linux) fed from the player's [NowPlaying]. The OS's commands reach the playback's [MediaCommandHandler] on the UI
+ * thread (the window's, the session's dispatcher), while the controls are up; [observe] sees each as it
  * arrives (the test report). Released when the app closes.
  */
 internal class DesktopMediaControls(

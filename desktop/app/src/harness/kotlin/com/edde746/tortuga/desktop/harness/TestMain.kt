@@ -1,9 +1,9 @@
 package com.edde746.tortuga.desktop.harness
 
-import dev.edde746.desktop.DesktopWindow
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.Composable
 import dev.edde746.mpv.engine.PlayerEngine
 import dev.edde746.mpv.engine.jvm.MpvPlayerEngine
-import dev.edde746.mpv.engine.jvm.WaylandSession
 import com.edde746.tortuga.app.AppBootstrap
 import com.edde746.tortuga.app.AppSession
 import com.edde746.tortuga.app.DevCrashException
@@ -19,19 +19,18 @@ import com.edde746.tortuga.app.startDevSession
 import com.edde746.tortuga.crash.CrashReports
 import com.edde746.tortuga.crash.crashReports
 import com.edde746.tortuga.data.DatabaseFactory
+import com.edde746.tortuga.desktop.AppWindow
 import com.edde746.tortuga.desktop.Bootstrap
 import com.edde746.tortuga.desktop.Cli
 import com.edde746.tortuga.desktop.DesktopSignInPlatform
+import com.edde746.tortuga.desktop.FileChoosers
 import com.edde746.tortuga.desktop.TestLaunch
 import com.edde746.tortuga.desktop.TestSession
 import com.edde746.tortuga.desktop.runApp
+import com.edde746.tortuga.desktop.uiThread
 import com.edde746.tortuga.ui.app.TortugaPlatform
 import kotlinx.coroutines.runBlocking
-import java.awt.Frame
 import java.nio.file.Path
-import javax.swing.JFrame
-import javax.swing.SwingUtilities
-import kotlin.math.roundToInt
 import kotlin.system.exitProcess
 
 /** When the launcher started (TestMainKt loads with main()): the report's `main` milestone, and `--engine-set` times count from here. */
@@ -45,8 +44,6 @@ private val startedAt = System.nanoTime()
  *     java @harness.args com.edde746.tortuga.desktop.harness.TestMainKt [test options] [app options] [<stremio: link>]
  */
 fun main(args: Array<String>) {
-    // Before anything touches AWT, as the app's own main.
-    WaylandSession.useNativeToolkit()
     val (cli, options) = try {
         TestOptions.parse(args)
     } catch (e: Cli.Error) {
@@ -54,7 +51,7 @@ fun main(args: Array<String>) {
         exitProcess(2)
     }
     val launch = HarnessLaunch(options)
-    runApp(cli, launch)
+    // Before the app: its window runs on this thread until it closes.
     options.exitAfterSeconds?.let(launch::exitAfter)
     options.crashAfterSeconds?.let(::crashAfter)
     options.killAfterSeconds?.let { seconds ->
@@ -64,6 +61,7 @@ fun main(args: Array<String>) {
             Runtime.getRuntime().halt(9)
         }, "kill-after").apply { isDaemon = true; start() }
     }
+    runApp(cli, launch)
 }
 
 /** `--crash-after`: throws a [DevCrashException] on a thread of its own [seconds] from now, which nothing catches. */
@@ -84,17 +82,22 @@ private class HarnessLaunch(private val options: TestOptions) : TestLaunch {
     /** Closes the app as its window's close button does; null until the window shows the app. */
     @Volatile private var close: (() -> Unit)? = null
 
+    /** The app's window, from the launch's start. */
+    @Volatile private var window: AppWindow? = null
+
     override val dataDir: Path? = options.dataDir
     override val session: TestSession? = if (options.dev.dev) DevSession(options.dev, options.dataDir, report) else null
     override val windowSize: Pair<Int, Int>? = options.windowSize
+    override val uiScale: Float? = options.uiScale
     override val signInBrowser: ((String) -> Unit)? = options.dev.browser?.let { program -> { url -> openWith(Path.of(program), url) } }
     override val slowStartMillis: Long = options.dev.slowStartMillis
     override val layoutProbe = report?.probe
     override val storeProbe = report?.stores
     override val playerApps = report
 
-    override fun start() {
-        report?.start()
+    override fun start(window: AppWindow) {
+        this.window = window
+        report?.start(window)
         report?.mark("main", startedAt)
     }
 
@@ -113,21 +116,21 @@ private class HarnessLaunch(private val options: TestOptions) : TestLaunch {
         if (number == 1) options.engineSets.filter { it.atSeconds == 0.0 }.forEach { call(engine, it) }
     }
 
-    override fun frameRect(window: JFrame, desktop: DesktopWindow): List<Int> = WindowProbe.frameRect(window, desktop.isFullscreen)
+    override fun frameRect(window: AppWindow): List<Int> = WindowProbe.frameRect(window)
 
-    override fun monitorRect(window: JFrame): List<Int> = WindowProbe.monitorRect(window)
+    override fun monitorRect(window: AppWindow): List<Int>? = WindowProbe.monitorRect(window)
 
-    override fun onShow(window: JFrame, desktop: DesktopWindow, root: RootSession?, app: AppSession?, close: () -> Unit) {
+    /** [app] with each press and key it gets traced into the report ([TestReport.inputTrace]). */
+    override fun content(app: @Composable () -> Unit): @Composable () -> Unit {
+        val report = report ?: return app
+        return { Box(report.inputTrace) { app() } }
+    }
+
+    override fun onShow(window: AppWindow, files: FileChoosers, root: RootSession?, app: AppSession?, close: () -> Unit) {
         report?.root = root
         report?.app = app
-        report?.window = window to desktop
-        report?.isFocused = { window.isFocused }
-        report?.isActive = { window.isActive }
-        report?.isMinimized = { window.extendedState and Frame.ICONIFIED != 0 }
-        report?.awtBounds = {
-            val scale = window.graphicsConfiguration.defaultTransform.scaleX
-            window.bounds.let { b -> listOf(b.x, b.y, b.width, b.height).map { (it * scale).roundToInt() } }
-        }
+        report?.files = files
+        report?.window = window
         this.close = close
         scheduleEngineSets()
     }
@@ -140,11 +143,23 @@ private class HarnessLaunch(private val options: TestOptions) : TestLaunch {
         report?.finish(status)
     }
 
-    /** `--exit-after`: closes the app [seconds] from now, and halts it 30 s later should its shutdown hang. */
+    /**
+     * `--exit-after`: closes the app [seconds] from now, as its window's close button does; while it is still starting
+     * (the splash, the startup failure screen), where that button does nothing, the window closes and the process ends.
+     * Halts it 30 s later should its shutdown hang.
+     */
     fun exitAfter(seconds: Double) {
         Thread({
             Thread.sleep((seconds * 1000).toLong())
-            SwingUtilities.invokeLater { close?.invoke() }
+            val close = close
+            if (close != null) {
+                uiThread.execute(close)
+            } else {
+                report?.event("close", mapOf("starting" to true))
+                report?.finish("ok")
+                window?.let { it.close(); it.awaitClosed() }
+                exitProcess(0)
+            }
         }, "exit-after").apply { isDaemon = true; start() }
         // Last resort if shutdown hangs (e.g. a stuck mpv teardown): the harness must always get a process exit.
         Thread({

@@ -1,6 +1,5 @@
 package com.edde746.tortuga.desktop
 
-import dev.edde746.desktop.DesktopWindow
 import dev.edde746.mpv.engine.jvm.MpvPlayerEngine
 import com.edde746.tortuga.app.AppBootstrap
 import com.edde746.tortuga.app.AppSession
@@ -10,8 +9,8 @@ import com.edde746.tortuga.desktop.players.PlayerAppsObserver
 import com.edde746.tortuga.ui.app.TortugaPlatform
 import com.edde746.tortuga.ui.probe.LayoutProbe
 import com.edde746.tortuga.ui.probe.StoreProbe
+import androidx.compose.runtime.Composable
 import java.nio.file.Path
-import javax.swing.JFrame
 
 /**
  * What a test launch asks of the app beyond the product: the harness launcher's (desktop/app/src/harness,
@@ -32,6 +31,12 @@ internal interface TestLaunch {
     /** The content area's size in dp at startup instead of 1280×720, fitted to the work area as that is. */
     val windowSize: Pair<Int, Int>?
 
+    /**
+     * Pixels a dp instead of the display's scale (`--ui-scale`): the app is laid out at this scale, and on Windows its
+     * first size is [windowSize] at it; null: the display's.
+     */
+    val uiScale: Float?
+
     /** The product's sign-in calls this with each page's URL instead of opening the system browser; null: the browser. */
     val signInBrowser: ((url: String) -> Unit)?
 
@@ -47,8 +52,11 @@ internal interface TestLaunch {
     /** Hears the player apps' launches and what they report; null without a report. */
     val playerApps: PlayerAppsObserver?
 
-    /** This process is the app of its data directory ([dev.edde746.desktop.SingleInstance]): the launch starts its own work. */
-    fun start()
+    /**
+     * This process is the app of its data directory ([dev.edde746.desktop.SingleInstance]): the launch starts its own
+     * work, with the app's [window] (before it opens).
+     */
+    fun start(window: AppWindow)
 
     /** The start reached milestone [name] (its first time counts). */
     fun mark(name: String)
@@ -59,17 +67,20 @@ internal interface TestLaunch {
     /** The run's [number]th playback starts on [engine]. */
     fun onEngine(engine: MpvPlayerEngine, number: Int)
 
-    /** [window]'s outer rect `[x, y, width, height]` as the OS has it, fullscreen or not ([desktop]). */
-    fun frameRect(window: JFrame, desktop: DesktopWindow): List<Int>
+    /** [window]'s outer rect `[x, y, width, height]` as the OS has it. */
+    fun frameRect(window: AppWindow): List<Int>
 
-    /** The monitor under [window], `[x, y, width, height]`. */
-    fun monitorRect(window: JFrame): List<Int>
+    /** The monitor under [window], `[x, y, width, height]`; null where the app can't know it (Wayland). */
+    fun monitorRect(window: AppWindow): List<Int>?
+
+    /** [app], the window's content, with what the launch watches of it (the report's input trace). */
+    fun content(app: @Composable () -> Unit): @Composable () -> Unit
 
     /**
-     * [window] ([desktop]) shows [root]'s account shell or the session's [app]; [close] closes the app as the window's
-     * close button does (on the UI thread).
+     * [window] shows [root]'s account shell or the session's [app], its file dialogs through [files]; [close] closes the
+     * app as the window's close button does (on the UI thread).
      */
-    fun onShow(window: JFrame, desktop: DesktopWindow, root: RootSession?, app: AppSession?, close: () -> Unit)
+    fun onShow(window: AppWindow, files: FileChoosers, root: RootSession?, app: AppSession?, close: () -> Unit)
 
     /** Runs in the window's composition from its content's first frame, on the UI thread. */
     suspend fun watchStartup()
