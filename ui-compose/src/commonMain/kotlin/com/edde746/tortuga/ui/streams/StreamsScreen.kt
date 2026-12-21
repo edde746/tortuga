@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -31,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -215,12 +217,14 @@ fun StreamsScreen(
                     is StreamsBody.Empty -> EmptyState(body.text)
                     // Another addon's chip, or another sort, lists the streams from the top.
                     is StreamsBody.Groups -> key(state.selectedAddon, state.sort?.label) {
+                        val list = rememberLazyListState()
                         LazyColumn(
-                            state = rememberLazyListState(),
+                            state = list,
                             modifier = Modifier.contentColumn().fillMaxSize(),
                             // At the top only the room for a retry button's focus: the header's own margin is the gap.
                             contentPadding = PaddingValues(start = dimens.screenPadding, end = dimens.screenPadding, top = dimens.focus.reach, bottom = dimens.gutter),
                         ) { streamGroups(state, focus, intents) }
+                        TopInViewForFirstFocus(list, focus, state.firstFocus)
                     }
                 }
             }
@@ -306,12 +310,14 @@ internal fun ColumnScope.StreamsSheetContent(state: StreamsUiState, intents: Str
             )
             // Another addon's chip, or another sort, lists the streams from the top.
             is StreamsBody.Groups -> key(state.selectedAddon, state.sort?.label) {
+                val list = rememberLazyListState()
                 LazyColumn(
                     modifier = Modifier.weight(1f, fill = false),
-                    state = rememberLazyListState(),
+                    state = list,
                     // Room at the list's ends for the focus of the retry buttons beside the addons' names.
                     contentPadding = PaddingValues(vertical = LocalTortugaDimens.current.focus.reach),
                 ) { streamGroups(state, focus, intents) }
+                TopInViewForFirstFocus(list, focus, state.firstFocus)
             }
         }
         state.downloadMessage?.let { TimedToast(it, "streams.downloadMessage", intents.dismissDownloadMessage, Modifier.align(Alignment.CenterHorizontally)) }
@@ -552,6 +558,23 @@ private val StreamsUiState.noticeIcon: ImageVector
 private fun StreamsFocus(state: StreamsUiState, focus: FocusMemory) {
     val first = state.firstFocus
     RestoreFocus(focus, ready = first != null || focus.lastFocused != null, fallback = first)
+}
+
+/**
+ * The list back at its top for focus the list placed ([FocusMemory.focusPlaced]) on another element than the one that
+ * takes focus first now ([first]: a stream of an addon that answered above it), so [StreamsFocus] can move it there:
+ * the list keeps the rows on screen where they are as rows come in above them, and keeps the focused row in view as
+ * they and the chips push it down (on Android TV pivoted to 30 % of the height), which leaves the new first stream above
+ * the list's top, not composed, where focus can't go. Asked after the composition that brought the new first stream,
+ * before the list measures it. Focus the user moved, or a press, a touch or the wheel, ends the placement: the list
+ * stays where it is.
+ */
+@Composable
+private fun TopInViewForFirstFocus(list: LazyListState, focus: FocusMemory, first: String?) {
+    SideEffect {
+        val placed = focus.focusedKey?.takeIf { focus.focusPlaced }
+        if (first != null && placed != null && placed != first) list.requestScrollToItem(0)
+    }
 }
 
 /** What takes focus first: the list's first stream, else the filters' Show when they hide every stream. */
