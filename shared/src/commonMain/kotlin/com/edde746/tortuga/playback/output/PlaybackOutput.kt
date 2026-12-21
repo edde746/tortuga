@@ -50,17 +50,21 @@ interface PlaybackOutputHost {
 }
 
 /**
- * A host that gives the display back its own mode before the player leaves (an Android TV's): where the playback
- * switched the mode, the screen under the player would otherwise show in the content's mode, then blank as the TV
- * renegotiates HDMI. Called on the main thread.
+ * A host that gives the display back its own mode before the player leaves (an Android TV's, Windows'): where the
+ * playback switched the mode, the screen under the player would otherwise show in the content's mode, then blank as the
+ * display resyncs. Called on the main thread.
  */
 interface ExitRestoringOutputHost : PlaybackOutputHost {
-    /** The display shows another mode now than as the playback started: a forced switch, the frame-rate vote's. */
+    /**
+     * The display shows another mode now than as the playback started: a forced switch, the frame-rate vote's (on
+     * Windows also HDR the playback turned on).
+     */
     val modeSwitched: Boolean
 
     /**
      * [restore], holding playback (nothing plays meanwhile, whatever is asked), then returns once the display has
-     * left the mode it showed and held another one for a moment ([ModeSwitch.awaitLeft]), or has given up waiting.
+     * left the mode it showed and held another one for a moment ([ModeSwitch.awaitLeft]; on Windows once the switch
+     * back has returned), or has given up waiting.
      */
     suspend fun restoreBeforeExit()
 }

@@ -28,14 +28,14 @@ import java.nio.charset.StandardCharsets.UTF_16LE
  * DisplayConfig needs the interactive session (SSH's session 0 is denied). Calls block (a mode switch takes a moment);
  * make them off the UI thread.
  */
-internal class WindowsDisplay(val device: String) : RecoverableDisplay {
+internal class WindowsDisplay(override val device: String) : MatchedDisplay {
     /** A mode at the display's current resolution: [frequency] as GDI lists it, [refreshHz] what it means. */
     data class Mode(val width: Int, val height: Int, val frequency: Int, val refreshHz: Double)
 
     data class Hdr(val supported: Boolean, val enabled: Boolean)
 
     /** The current mode, with the exact rate when DisplayConfig knows the display. */
-    fun currentMode(): Mode? = Arena.ofConfined().use { a ->
+    override fun currentMode(): Mode? = Arena.ofConfined().use { a ->
         val mode = a.devMode()
         if (Api.enumDisplaySettingsExW.int(a.wide(device), ENUM_CURRENT_SETTINGS, mode, 0) == 0) return null
         val frequency = mode.get(JAVA_INT, DM_FREQUENCY)
@@ -51,7 +51,7 @@ internal class WindowsDisplay(val device: String) : RecoverableDisplay {
     }
 
     /** The progressive modes at the current resolution, one per rate, slowest first. */
-    fun modes(): List<Mode> = Arena.ofConfined().use { a ->
+    override fun modes(): List<Mode> = Arena.ofConfined().use { a ->
         val current = currentMode() ?: return emptyList()
         val name = a.wide(device)
         val mode = a.devMode()
@@ -73,7 +73,7 @@ internal class WindowsDisplay(val device: String) : RecoverableDisplay {
      * go through the registry (written without a reset, applied as a temporary mode, then the user's mode written back),
      * where a direct switch on Windows 8 and later can land on the NTSC rate next to them (23.976, 47.952, 59.94 Hz).
      */
-    fun setMode(mode: Mode): Boolean = Arena.ofConfined().use { a ->
+    override fun setMode(mode: Mode): Boolean = Arena.ofConfined().use { a ->
         val name = a.wide(device)
         val devMode = a.devMode(mode)
         if (mode.frequency in REGISTRY_RATES) {
@@ -96,7 +96,7 @@ internal class WindowsDisplay(val device: String) : RecoverableDisplay {
      * Back to the user's saved display configuration, dropping a [setMode] mode: the display database first (it keeps a
      * Dynamic Refresh Rate selection a mode can't express), else the mode in the registry.
      */
-    fun restoreMode(): Boolean =
+    override fun restoreMode(): Boolean =
         Api.setDisplayConfig.int(0, MemorySegment.NULL, 0, MemorySegment.NULL, SDC_APPLY or SDC_USE_DATABASE_CURRENT) == 0 ||
             Arena.ofConfined().use { a ->
                 Api.changeDisplaySettingsExW.int(a.wide(device), MemorySegment.NULL, MemorySegment.NULL, 0, MemorySegment.NULL) == DISP_CHANGE_SUCCESSFUL
@@ -153,7 +153,7 @@ internal class WindowsDisplay(val device: String) : RecoverableDisplay {
     }
 
     /** Where SDR white shows while HDR is on, in cd/m² (80 to 480); null when DisplayConfig doesn't know it. */
-    fun sdrWhiteNits(): Double? {
+    override fun sdrWhiteNits(): Double? {
         val target = target() ?: return null
         return Arena.ofConfined().use { a ->
             // DISPLAYCONFIG_SDR_WHITE_LEVEL: thousandths of 80 cd/m².
@@ -164,7 +164,7 @@ internal class WindowsDisplay(val device: String) : RecoverableDisplay {
     }
 
     /** The device path of the monitor on this display (`\\?\DISPLAY#…`), which names that monitor alone; null when unknown. */
-    fun monitorPath(): String? = target()?.monitorPath
+    override fun monitorPath(): String? = target()?.monitorPath
 
     /** The DisplayConfig target (monitor) of a GDI device, with the exact rate of its current mode. */
     private data class Target(val adapterLow: Int, val adapterHigh: Int, val id: Int, val refreshHz: Double?, val monitorPath: String? = null)

@@ -128,10 +128,10 @@ class PlaybackController internal constructor(
      * What the player store asks of the app: closing the player, fullscreen, the brightness and the system's volume.
      *
      * Closing the player over a display whose mode the playback switched, where the output gives the mode back first
-     * ([PlaybackOutput.restoresBeforeExit]: an Android TV), pauses, blacks the player out ([ActivePlayback.exiting]) and
-     * waits for the display to be back in its own mode, [EXIT_RESTORE_TIMEOUT] at most, before the player leaves: the
-     * screen under it then shows in the display's own mode, not in the content's and then blank as the TV renegotiates
-     * HDMI. A close asked again meanwhile waits with the first.
+     * ([PlaybackOutput.restoresBeforeExit]: an Android TV, Windows), pauses, blacks the player out
+     * ([ActivePlayback.exiting]) and waits for the display to be back in its own mode, [EXIT_RESTORE_TIMEOUT] at most,
+     * before the player leaves: the screen under it then shows in the display's own mode, not in the content's and then
+     * blank as the display resyncs. A close asked again meanwhile waits with the first.
      */
     private val host = object : PlayerHost {
         override fun close() {

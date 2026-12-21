@@ -5,6 +5,7 @@ import com.edde746.tortuga.desktop.windows.WindowsRegistry.Root.CURRENT_USER
 import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.playback.output.DisplayInfo
 import com.edde746.tortuga.playback.output.DisplayMode
+import com.edde746.tortuga.playback.output.ExitRestoringOutputHost
 import com.edde746.tortuga.playback.output.OutputPlan
 import com.edde746.tortuga.playback.output.PlaybackOutputHost
 import com.edde746.tortuga.presentation.settings.DeviceFeatures
@@ -15,13 +16,35 @@ import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 
+/** A display as [WindowsDisplayMatching] reads and switches it ([WindowsDisplay]). */
+internal interface MatchedDisplay : RecoverableDisplay {
+    val device: String
+    fun currentMode(): WindowsDisplay.Mode?
+    fun modes(): List<WindowsDisplay.Mode>
+    fun setMode(mode: WindowsDisplay.Mode): Boolean
+    fun restoreMode(): Boolean
+    fun sdrWhiteNits(): Double?
+    fun monitorPath(): String?
+}
+
+/** What [WindowsDisplayMatching] sets on a playback's mpv: [MpvPlayerEngine]'s calls of the same names. */
+internal interface DisplayPlayer {
+    fun setAudioPassthrough(enabled: Boolean)
+    fun setHdrOutput(enabled: Boolean)
+    fun holdForDisplay(held: Boolean)
+    fun setDisplayFps(fps: Double?)
+    fun setSdrWhite(nits: Double?)
+}
+
 /**
  * Display matching on Windows: each playback's [PlaybackOutputHost] ([host]) switches the display the window is on to
  * the mode and HDR state the shared policy picks (a mode only while the player is fullscreen; leaving fullscreen brings
  * a plan without one, which puts the mode back), and back when the playback ends; [close] (the app's exit) and a JVM
- * shutdown hook put back whatever is still switched. A mode set with `CDS_FULLSCREEN` also goes back when the process
- * dies; HDR doesn't, so each switch is recorded before Windows is asked ([DisplayRecovery], in the registry), and what a
- * run that died left switched is put back at the next start and at each display change ([recover]).
+ * shutdown hook put back whatever is still switched. A player leaving a display it switched waits, paused and black,
+ * until the display is back in its own mode and HDR state ([ExitRestoringOutputHost.restoreBeforeExit]), so the screen
+ * under it shows in the display's own mode, not the video's. A mode set with `CDS_FULLSCREEN` also goes back when the
+ * process dies; HDR doesn't, so each switch is recorded before Windows is asked ([DisplayRecovery], in the registry),
+ * and what a run that died left switched is put back at the next start and at each display change ([recover]).
  *
  * One `display` thread does the switching and the recovery, in order (a switch blocks for a moment), so a playback reads
  * the display only after the one before it has restored it; the playback's read waits for that without blocking the main
@@ -40,28 +63,31 @@ import java.util.concurrent.TimeUnit
  * mpv decodes what it refuses and plays that in shared mode, through the system's mixer and its spatial sound.
  *
  * @param window the window's HWND, read on the main thread when a playback reads the display.
+ * @param displayOf the display a window (its HWND) is on.
+ * @param recovery the record of what is switched, in the registry.
  * @param onEvent what was switched, for the test report.
  */
 internal class WindowsDisplayMatching(
     private val window: () -> Long,
-    private val onEvent: (name: String, detail: Map<String, Any?>) -> Unit = { _, _ -> },
-) : AutoCloseable {
-    private val thread: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { Thread(it, "display").apply { isDaemon = true } }
-    private val dispatcher = thread.asCoroutineDispatcher()
-    private val shutdownHook = Thread(::close, "display-restore")
-    private val recovery = DisplayRecovery(
+    private val displayOf: (hwnd: Long) -> MatchedDisplay = WindowsDisplay::forWindow,
+    private val recovery: DisplayRecovery = DisplayRecovery(
         read = { WindowsRegistry.string(CURRENT_USER, RECORD_KEY, RECORD_VALUE) },
         write = { if (it == null) WindowsRegistry.delete(CURRENT_USER, RECORD_KEY, RECORD_VALUE) else WindowsRegistry.setString(CURRENT_USER, RECORD_KEY, RECORD_VALUE, it) },
         owner = OWNER,
         isAlive = ::isAlive,
         find = WindowsDisplay::withMonitor,
-    )
+    ),
+    private val onEvent: (name: String, detail: Map<String, Any?>) -> Unit = { _, _ -> },
+) : AutoCloseable {
+    private val thread: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { Thread(it, "display").apply { isDaemon = true } }
+    private val dispatcher = thread.asCoroutineDispatcher()
+    private val shutdownHook = Thread(::close, "display-restore")
 
     // The display thread's state: the display of the playback, what it changed there (and its record), and the end of
-    // its hold.
-    private var display: WindowsDisplay? = null
-    private var switchedTo: WindowsDisplay.Mode? = null
-    private var hdrTurnedOn = false
+    // its hold. What it switched is also read on the main thread, as a player leaves.
+    private var display: MatchedDisplay? = null
+    @Volatile private var switchedTo: WindowsDisplay.Mode? = null
+    @Volatile private var hdrTurnedOn = false
     private var switch: DisplaySwitch? = null
     private var holdRelease: ScheduledFuture<*>? = null
 
@@ -78,7 +104,7 @@ internal class WindowsDisplayMatching(
      */
     fun features(): DeviceFeatures {
         val display = try {
-            window().takeIf { it != 0L }?.let(WindowsDisplay::forWindow)
+            window().takeIf { it != 0L }?.let(displayOf)
         } catch (e: Exception) {
             Log.w(TAG, e) { "reading the display failed; no display switching" }
             null
@@ -92,18 +118,42 @@ internal class WindowsDisplayMatching(
     }
 
     /** The output host of the playback on [engine]. */
-    fun host(engine: MpvPlayerEngine): PlaybackOutputHost = object : PlaybackOutputHost {
+    fun host(engine: MpvPlayerEngine): ExitRestoringOutputHost = host(
+        object : DisplayPlayer {
+            override fun setAudioPassthrough(enabled: Boolean) = engine.setAudioPassthrough(enabled)
+
+            override fun setHdrOutput(enabled: Boolean) = engine.setHdrOutput(enabled)
+
+            override fun holdForDisplay(held: Boolean) = engine.holdForDisplay(held)
+
+            override fun setDisplayFps(fps: Double?) = engine.setDisplayFps(fps)
+
+            override fun setSdrWhite(nits: Double?) = engine.setSdrWhite(nits)
+        },
+    )
+
+    /** The output host of the playback on [player]. */
+    fun host(player: DisplayPlayer): ExitRestoringOutputHost = object : ExitRestoringOutputHost {
         override suspend fun display(): DisplayInfo {
             val hwnd = window()
             return withContext(dispatcher) { read(hwnd) }
         }
 
         override fun apply(plan: OutputPlan) {
-            engine.setAudioPassthrough(plan.audioPassthrough)
-            post("apply") { applyPlan(plan, engine) }
+            player.setAudioPassthrough(plan.audioPassthrough)
+            post("apply") { applyPlan(plan, player) }
         }
 
-        override fun restore() = post("restore") { restoreDisplay(engine) }
+        override fun restore() = post("restore") { restoreDisplay(player) }
+
+        override val modeSwitched: Boolean get() = switchedTo != null || hdrTurnedOn
+
+        override suspend fun restoreBeforeExit() = withContext(dispatcher) {
+            attempt("restore") {
+                player.holdForDisplay(true)
+                restoreDisplay(player)
+            }
+        }
     }
 
     /** Puts back what a run that died left switched ([DisplayRecovery]); from any thread, at a display change. */
@@ -129,18 +179,21 @@ internal class WindowsDisplayMatching(
 
     private fun post(what: String, block: () -> Unit) {
         if (thread.isShutdown) return
-        thread.execute {
-            try {
-                block()
-            } catch (e: Exception) {
-                Log.w(TAG, e) { "display $what failed" }
-            }
+        thread.execute { attempt(what, block) }
+    }
+
+    /** [block] on the display thread; a failure is logged, and the thread goes on. */
+    private fun attempt(what: String, block: () -> Unit) {
+        try {
+            block()
+        } catch (e: Exception) {
+            Log.w(TAG, e) { "display $what failed" }
         }
     }
 
     private fun read(hwnd: Long): DisplayInfo {
         restoreDisplay(null) // Nothing is switched when a playback starts; a missed restore is undone before reading.
-        val display = WindowsDisplay.forWindow(hwnd).also { display = it }
+        val display = displayOf(hwnd).also { display = it }
         val hdr = display.hdr()
         val info = DisplayInfo(
             modes = display.modes().map { it.toDisplayMode() },
@@ -152,7 +205,7 @@ internal class WindowsDisplayMatching(
         return info
     }
 
-    private fun applyPlan(plan: OutputPlan, engine: MpvPlayerEngine) {
+    private fun applyPlan(plan: OutputPlan, engine: DisplayPlayer) {
         // Without HDR output (the Hdr setting off) mpv tone-maps to SDR, even on a display whose HDR is on.
         engine.setHdrOutput(plan.hdrOutput)
         // A plan before the playback read the display has nothing to switch here.
@@ -186,7 +239,7 @@ internal class WindowsDisplayMatching(
     }
 
     /** Switches [display]'s HDR state, then its mode, to [plan]'s: whether each switch was taken, null where none was due. */
-    private fun switch(display: WindowsDisplay, plan: OutputPlan, engine: MpvPlayerEngine): Pair<Boolean?, Boolean?> {
+    private fun switch(display: MatchedDisplay, plan: OutputPlan, engine: DisplayPlayer): Pair<Boolean?, Boolean?> {
         var hdrSet: Boolean? = null
         var modeSet: Boolean? = null
         if (plan.enableHdr != hdrTurnedOn) {
@@ -210,7 +263,7 @@ internal class WindowsDisplayMatching(
      * Undoes what the playback switched: HDR first (after its mpv, if still playing, stopped presenting HDR), then the
      * saved mode; its mpv reads the rate itself again. What doesn't go back stays recorded for a later run's recovery.
      */
-    private fun restoreDisplay(engine: MpvPlayerEngine?) {
+    private fun restoreDisplay(engine: DisplayPlayer?) {
         holdRelease?.cancel(false)
         holdRelease = null
         val display = display ?: return
@@ -225,7 +278,7 @@ internal class WindowsDisplayMatching(
     }
 
     /** HDR on, recorded before Windows is asked; true when it took. */
-    private fun turnHdrOn(display: WindowsDisplay): Boolean {
+    private fun turnHdrOn(display: MatchedDisplay): Boolean {
         record(display) { it.copy(hdr = true) }
         val set = display.setHdr(true)
         // What the display shows, not what the call answered: a refused switch can still turn HDR on (a Remote
@@ -237,7 +290,7 @@ internal class WindowsDisplayMatching(
     }
 
     /** HDR off, after [engine]'s mpv stopped presenting HDR; true when it took. */
-    private fun turnHdrOff(display: WindowsDisplay, engine: MpvPlayerEngine?): Boolean {
+    private fun turnHdrOff(display: MatchedDisplay, engine: DisplayPlayer?): Boolean {
         if (engine != null) {
             engine.setHdrOutput(false)
             Thread.sleep(HINT_SETTLE_MS)
@@ -252,7 +305,7 @@ internal class WindowsDisplayMatching(
      * Switches to [target], recorded while the switch runs: a 24, 48 or 60 Hz switch has the registry hold [target] for
      * a moment ([WindowsDisplay.setMode]).
      */
-    private fun setMode(display: WindowsDisplay, target: WindowsDisplay.Mode): Boolean {
+    private fun setMode(display: MatchedDisplay, target: WindowsDisplay.Mode): Boolean {
         val saved = display.registryMode()
         if (saved != null) record(display) { it.copy(savedMode = saved, writtenMode = target) }
         val set = display.setMode(target)
@@ -261,14 +314,14 @@ internal class WindowsDisplayMatching(
         return set
     }
 
-    private fun restoreMode(display: WindowsDisplay): Boolean = display.restoreMode().also { if (it) switchedTo = null }
+    private fun restoreMode(display: MatchedDisplay): Boolean = display.restoreMode().also { if (it) switchedTo = null }
 
     /**
      * Records the switch on [display]'s monitor as [change] makes it from the one recorded ([DisplayRecovery.record]),
      * before Windows is asked for it. Nothing is recorded for a monitor DisplayConfig doesn't name, whose HDR it can't
      * switch either.
      */
-    private fun record(display: WindowsDisplay, change: (DisplaySwitch) -> DisplaySwitch) {
+    private fun record(display: MatchedDisplay, change: (DisplaySwitch) -> DisplaySwitch) {
         val monitor = switch?.monitor ?: display.monitorPath() ?: return
         val next = change(switch ?: DisplaySwitch(monitor, OWNER))
         recovery.record(next)
@@ -281,7 +334,7 @@ internal class WindowsDisplayMatching(
         val fields: Map<String, Any?> get() = mapOf("current" to current?.toDisplayMode()?.describe(), "hdrEnabled" to hdrEnabled)
     }
 
-    private fun state(display: WindowsDisplay) = State(display.currentMode(), display.hdr()?.enabled)
+    private fun state(display: MatchedDisplay) = State(display.currentMode(), display.hdr()?.enabled)
 
     private companion object {
         const val TAG = "display"
