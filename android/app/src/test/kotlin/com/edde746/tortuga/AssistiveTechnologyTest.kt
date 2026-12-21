@@ -21,6 +21,14 @@ class AssistiveTechnologyTest {
         assertTrue(assistsThroughControls(touchExploration = false, services = listOf(AssistiveService(tool = true, speaks = true, followsContent = false))))
     }
 
+    /** Before Android 12 no service is marked a tool: a remapper or a password manager following the screen doesn't count. */
+    @Test
+    fun beforeAndroid12OnlyAServiceThatSpeaksKeepsThemUp() {
+        val remapper = AssistiveService(tool = null, speaks = false, followsContent = true)
+        assertFalse(assistsThroughControls(touchExploration = false, services = listOf(remapper)))
+        assertTrue(assistsThroughControls(touchExploration = false, services = listOf(AssistiveService(tool = null, speaks = true, followsContent = false))))
+    }
+
     @Test
     fun aServiceThatIsNoAccessibilityToolOrOnlyFollowsFocusDoesNot() {
         assertFalse(assistsThroughControls(touchExploration = false, services = listOf(passwordManager, focusHaptics)))
