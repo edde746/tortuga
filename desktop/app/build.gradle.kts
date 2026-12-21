@@ -333,8 +333,11 @@ tasks.jar {
     manifest { attributes("Implementation-Version" to appVersion, "Tortuga-Flavor" to project.extra["tortuga.flavor"] as String) }
 }
 
-// The window icon for unpackaged runs (Main.kt), read from the classpath.
-tasks.processResources { from("icons/tortuga.png") { into("icons") } }
+// The window's icons (AppWindow.kt), read from the classpath: the app icon on Linux, the mark alone on Windows.
+tasks.processResources {
+    from("icons/tortuga.png") { into("icons") }
+    from("icons/windows") { into("icons/windows") }
+}
 
 abstract class MpvDirArgument : CommandLineArgumentProvider {
     @get:InputFiles

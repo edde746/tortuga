@@ -18,10 +18,14 @@ import dev.composedcomp.DirectCompositionConfig
 import dev.composedcomp.DirectCompositionWindowScope
 import dev.composedcomp.DirectCompositionWindowState
 import dev.composedcomp.UnsafeNativeHandleApi
+import dev.composedcomp.WindowIconSize
 import dev.composedcomp.WindowPlacementMode
+import dev.composedcomp.WindowSystemTheme
 import dev.composedcomp.runDirectCompositionWindow
 import dev.edde746.desktop.DialogParent
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.withContext
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
@@ -73,6 +77,10 @@ internal class AppWindow(private val test: TestLaunch?) {
 
     /** [close] has been asked: the window is going. */
     @Volatile var closing = false
+        private set
+
+    /** The icons the window has ([Icons]); null until they are set. */
+    @Volatile var icons: WindowIcons? = null
         private set
 
     /** The window as compose-dcomp has it; waits until it exists. Off the UI thread, or on it once the window exists. */
@@ -140,7 +148,6 @@ internal class AppWindow(private val test: TestLaunch?) {
                         minOf(minHeight * pixels, config.heightDp * scale).roundToInt(),
                     )
                     if (isLinux) KdeDecorationPalette.applyDark(scope.nativeDisplayHandle, scope.nativeSurfaceHandle)
-                    setIcon(scope)
                     // Shown with its first presented frame, which may be presented already.
                     if (test != null) {
                         if (state.composePresentCount > 0) {
@@ -157,6 +164,7 @@ internal class AppWindow(private val test: TestLaunch?) {
                 },
             ) {
                 slot.value()
+                Icons()
                 LaunchedEffect(Unit) {
                     snapshotFlow { state.placementMode }.filter { it != WindowPlacementMode.Minimized }.collect { restoresTo = it }
                 }
@@ -230,19 +238,63 @@ internal class AppWindow(private val test: TestLaunch?) {
     fun awaitClosed() = ended.await()
 
     /**
-     * The title bar's and the taskbar's icon for unpackaged runs (packaged builds get theirs from the image), decoded off
-     * the UI thread.
+     * Sets the window's icons, decoded off the UI thread, and sets them again when what chooses them changes ([icons]).
+     *
+     * - Windows: the mark alone (`desktop/app/icons/windows`, made by `tools/brand/brand.py`), each icon at its slot's
+     *   size for the window's display scale ([WindowsIconScales]). The small icon, the title bar's (16 px at 100 %), is
+     *   the cream mark: the title bar is dark in either mode. The big icon, the taskbar's and Alt+Tab's (32 px at
+     *   100 %), is the mark for the taskbar's scheme ([DirectCompositionWindowState.shellTheme], Windows'
+     *   `SystemUsesLightTheme`): navy on a light taskbar, cream on a dark one. A pinned zip build's taskbar button shows
+     *   the exe's icon (the tile) whatever the window's, and the MSIX's the package's assets.
+     * - Linux: the app icon, the desktop entry's (the tile), as the toplevel's one icon.
      */
-    private fun setIcon(scope: DirectCompositionWindowScope) {
-        val png = AppWindow::class.java.getResource("/icons/tortuga.png") ?: return
-        Thread({
+    @Composable
+    private fun Icons() {
+        if (isWindows) {
+            val scale = WindowsIconScales.firstOrNull { it >= state.dpiScale - 0.01f } ?: WindowsIconScales.last()
+            val taskbar = if (state.shellTheme == WindowSystemTheme.Light) "light" else "dark"
+            LaunchedEffect(scale, taskbar) {
+                val (small, big) = withContext(Dispatchers.Default) {
+                    WindowIcon.read("windows/mark-dark-${(16 * scale).roundToInt()}") to
+                        WindowIcon.read("windows/mark-$taskbar-${(32 * scale).roundToInt()}")
+                }
+                small.setOn(state, WindowIconSize.Small)
+                big.setOn(state, WindowIconSize.Big)
+                icons = WindowIcons(small, big)
+            }
+        } else {
+            LaunchedEffect(Unit) {
+                val tile = withContext(Dispatchers.Default) { WindowIcon.read("tortuga") }
+                tile.setOn(state, WindowIconSize.Both)
+                icons = WindowIcons(tile, tile)
+            }
+        }
+    }
+}
+
+/**
+ * The display scales Windows' Settings offers, which the window's Windows icons are made for (`tools/brand/brand.py`'s
+ * WINDOWS_SCALES); a window at a custom scale between two takes the larger's, which the shell scales down.
+ */
+private val WindowsIconScales = listOf(1f, 1.25f, 1.5f, 1.75f, 2f, 2.25f, 2.5f, 3f, 3.5f)
+
+/** The window's icons ([AppWindow.icons]): the title bar's ([small]) and the taskbar's ([big]); one image on Linux. */
+internal class WindowIcons(val small: WindowIcon, val big: WindowIcon)
+
+/** One of the window's icons: the classpath's `icons/<name>.png`, as straight-alpha BGRA. */
+internal class WindowIcon private constructor(val name: String, val width: Int, val height: Int, private val bgra: ByteArray) {
+    /** Sets this image as the window's [size] icon. On the UI thread. */
+    fun setOn(state: DirectCompositionWindowState, size: WindowIconSize) = state.setIconBgra(bgra, width, height, size)
+
+    companion object {
+        fun read(name: String): WindowIcon {
+            val png = checkNotNull(WindowIcon::class.java.getResource("/icons/$name.png")) { "no icon icons/$name.png" }
             val image = Image.makeFromEncoded(png.readBytes())
             val info = ImageInfo(image.width, image.height, ColorType.BGRA_8888, ColorAlphaType.UNPREMUL)
             val bitmap = Bitmap().apply { allocPixels(info) }
-            if (!image.readPixels(bitmap, 0, 0)) return@Thread
-            val pixels = bitmap.readPixels(info) ?: return@Thread
-            scope.runOnUiThread { if (!closing) state.setIconBgra(pixels, info.width, info.height) }
-        }, "window-icon").apply { isDaemon = true }.start()
+            check(image.readPixels(bitmap, 0, 0)) { "icons/$name.png didn't decode" }
+            return WindowIcon(name, info.width, info.height, checkNotNull(bitmap.readPixels(info)))
+        }
     }
 }
 

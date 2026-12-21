@@ -482,6 +482,9 @@ internal class TestReport(private val path: Path) : PlayerAppsObserver {
                     "minimized" to (state.placementMode == WindowPlacementMode.Minimized),
                     "maximized" to (state.placementMode == WindowPlacementMode.Maximized),
                     "darkChrome" to WindowProbe.darkChrome(window),
+                    "scale" to state.dpiScale,
+                    "shellTheme" to state.shellTheme.name,
+                    "icons" to window.icons?.let { linkedMapOf("small" to it.small.name, "big" to it.big.name) },
                 )
             },
             "dialogs" to w?.let { dialogs(it, files?.open) },
