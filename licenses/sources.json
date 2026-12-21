@@ -729,9 +729,9 @@
     "notices": [
       "Nuke"
     ],
-    "version": "13.2.0",
+    "version": "14.0.2",
     "files": {
-      "LICENSE": "https://raw.githubusercontent.com/kean/Nuke/13.2.0/LICENSE"
+      "LICENSE": "https://raw.githubusercontent.com/kean/Nuke/14.0.2/LICENSE"
     }
   },
   "apple/sqliter": {
@@ -756,19 +756,19 @@
     "notices": [
       "Sentry Cocoa SDK"
     ],
-    "version": "9.31.0",
+    "version": "9.37.1",
     "files": {
-      "LICENSE.md": "https://raw.githubusercontent.com/getsentry/sentry-cocoa/9.31.0/LICENSE.md",
-      "THIRD_PARTY_NOTICES.md": "https://raw.githubusercontent.com/getsentry/sentry-cocoa/9.31.0/THIRD_PARTY_NOTICES.md",
+      "LICENSE.md": "https://raw.githubusercontent.com/getsentry/sentry-cocoa/9.37.1/LICENSE.md",
+      "THIRD_PARTY_NOTICES.md": "https://raw.githubusercontent.com/getsentry/sentry-cocoa/9.37.1/THIRD_PARTY_NOTICES.md",
       "SentryCPU.txt": {
-        "url": "https://raw.githubusercontent.com/getsentry/sentry-cocoa/9.31.0/Sources/Sentry/include/SentryCPU.h",
+        "url": "https://raw.githubusercontent.com/getsentry/sentry-cocoa/9.37.1/Sources/Sentry/include/SentryCPU.h",
         "lines": [
           2,
           29
         ]
       },
       "SentryCompiler.txt": {
-        "url": "https://raw.githubusercontent.com/getsentry/sentry-cocoa/9.31.0/Sources/Sentry/include/SentryCompiler.h",
+        "url": "https://raw.githubusercontent.com/getsentry/sentry-cocoa/9.37.1/Sources/Sentry/include/SentryCompiler.h",
         "lines": [
           2,
           27
@@ -789,27 +789,27 @@
     "notices": [
       "Google Sign-In"
     ],
-    "version": "10.0.0",
+    "version": "10.1.0",
     "files": {
-      "LICENSE": "https://raw.githubusercontent.com/google/GoogleSignIn-iOS/10.0.0/LICENSE"
+      "LICENSE": "https://raw.githubusercontent.com/google/GoogleSignIn-iOS/10.1.0/LICENSE"
     }
   },
   "google-sign-in/appauth": {
     "notices": [
       "AppAuth"
     ],
-    "version": "3.0.0",
+    "version": "3.1.0",
     "files": {
-      "LICENSE": "https://raw.githubusercontent.com/openid/AppAuth-iOS/3.0.0/LICENSE"
+      "LICENSE": "https://raw.githubusercontent.com/openid/AppAuth-iOS/3.1.0/LICENSE"
     }
   },
   "google-sign-in/gtmappauth": {
     "notices": [
       "GTMAppAuth"
     ],
-    "version": "6.0.0",
+    "version": "6.1.0",
     "files": {
-      "LICENSE": "https://raw.githubusercontent.com/google/GTMAppAuth/6.0.0/LICENSE"
+      "LICENSE": "https://raw.githubusercontent.com/google/GTMAppAuth/6.1.0/LICENSE"
     }
   },
   "google-sign-in/gtm-session-fetcher": {
@@ -825,28 +825,19 @@
     "notices": [
       "App Check"
     ],
-    "version": "11.3.2",
+    "version": "12.1.0",
     "files": {
-      "LICENSE": "https://raw.githubusercontent.com/google/app-check/11.3.2/LICENSE"
+      "LICENSE": "https://raw.githubusercontent.com/google/app-check/12.1.0/LICENSE"
     }
   },
   "google-sign-in/googleutilities": {
     "notices": [
       "GoogleUtilities"
     ],
-    "version": "8.1.5",
+    "version": "8.1.6",
     "files": {
-      "LICENSE": "https://raw.githubusercontent.com/google/GoogleUtilities/8.1.5/LICENSE",
-      "third_party/IsAppEncrypted/LICENSE": "https://raw.githubusercontent.com/google/GoogleUtilities/8.1.5/third_party/IsAppEncrypted/LICENSE"
-    }
-  },
-  "google-sign-in/promises": {
-    "notices": [
-      "Promises"
-    ],
-    "version": "2.4.1",
-    "files": {
-      "LICENSE": "https://raw.githubusercontent.com/google/promises/2.4.1/LICENSE"
+      "LICENSE": "https://raw.githubusercontent.com/google/GoogleUtilities/8.1.6/LICENSE",
+      "third_party/IsAppEncrypted/LICENSE": "https://raw.githubusercontent.com/google/GoogleUtilities/8.1.6/third_party/IsAppEncrypted/LICENSE"
     }
   },
   "macos/sparkle": {

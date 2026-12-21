@@ -57,44 +57,41 @@ packages:
   # Image loading and caching for posters and backgrounds: image loading is native, not in the shared core.
   Nuke:
     url: https://github.com/kean/Nuke
-    exactVersion: 13.2.0
+    exactVersion: 14.0.2
   # Updates for the macOS DMG (Tortuga-macOS only; AppKit/Updates.swift). The release workflow signs each
   # DMG with the package's sign_update tool.
   Sparkle:
     url: https://github.com/sparkle-project/Sparkle
-    exactVersion: 2.10.0
+    exactVersion: 2.11.0
   # Crash reports, on every platform (App/CrashReporting.swift): its crash handler also records the Kotlin exceptions
   # nothing caught. Its framework carries its own privacy manifest (crash, performance and other diagnostic data, not
   # linked to the user, no tracking).
   Sentry:
     url: https://github.com/getsentry/sentry-cocoa
-    exactVersion: 9.31.0
+    exactVersion: 9.37.1
   # Google sign-in on iPhone, iPad and the Mac (AppleSignInPlatform). Apple TV signs in to Google by its device flow
   # and doesn't link it.
   GoogleSignIn:
     url: https://github.com/google/GoogleSignIn-iOS
-    exactVersion: 10.0.0
-  # GoogleSignIn's own dependencies (and theirs), pinned here at the versions its 10.0.0 resolves to, so they don't
+    exactVersion: 10.1.0
+  # GoogleSignIn's own dependencies (and theirs), pinned here at the versions its 10.1.0 resolves to, so they don't
   # float within its ranges: no Package.resolved is committed (it would sit in the generated project, a second copy of
   # the MPVKit pin). Nothing links them directly. Move them with GoogleSignIn.
   AppAuth:
     url: https://github.com/openid/AppAuth-iOS.git
-    exactVersion: 3.0.0
+    exactVersion: 3.1.0
   AppCheck:
     url: https://github.com/google/app-check.git
-    exactVersion: 11.3.2
+    exactVersion: 12.1.0
   GTMAppAuth:
     url: https://github.com/google/GTMAppAuth.git
-    exactVersion: 6.0.0
+    exactVersion: 6.1.0
   GTMSessionFetcher:
     url: https://github.com/google/gtm-session-fetcher.git
     exactVersion: 5.3.1
   GoogleUtilities:
     url: https://github.com/google/GoogleUtilities.git
-    exactVersion: 8.1.5
-  Promises:
-    url: https://github.com/google/promises.git
-    exactVersion: 2.4.1
+    exactVersion: 8.1.6
   InteropForGoogle:
     url: https://github.com/google/interop-ios-for-google-sdks.git
     exactVersion: 101.0.0

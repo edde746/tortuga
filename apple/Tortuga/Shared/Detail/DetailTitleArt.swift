@@ -96,7 +96,7 @@ struct DetailTitleArt: View {
     /// name showing meanwhile.
     private func logoRequest(_ logo: URL) -> ImageRequest {
         var request = ImageRequest(url: logo, processors: [trimmedToArt])
-        request.thumbnail = ImageRequest.ThumbnailOptions(maxPixelSize: Float(2 * max(maxWidth, DetailMetrics.infoMaxWidth) * displayScale))
+        request.thumbnail = ImageRequest.ThumbnailOptions(maxPixelSize: 2 * max(maxWidth, DetailMetrics.infoMaxWidth) * displayScale)
         return request
     }
 

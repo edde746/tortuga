@@ -148,7 +148,7 @@ private struct CoverFill: View {
 
     private var request: ImageRequest {
         var request = ImageRequest(url: URL(string: url), processors: [CoverFillImage()])
-        request.thumbnail = ImageRequest.ThumbnailOptions(maxPixelSize: Float(CoverFillImage.probe))
+        request.thumbnail = ImageRequest.ThumbnailOptions(maxPixelSize: CGFloat(CoverFillImage.probe))
         return request
     }
 }

@@ -280,6 +280,5 @@ internal object ThirdPartyNotices {
         ThirdPartyNotice("App Check", "Apache-2.0", "https://github.com/google/app-check"),
         // With third_party/IsAppEncrypted (MIT).
         ThirdPartyNotice("GoogleUtilities", "Apache-2.0 AND MIT", "https://github.com/google/GoogleUtilities"),
-        ThirdPartyNotice("Promises", "Apache-2.0", "https://github.com/google/promises"),
     )
 }

@@ -11,7 +11,7 @@ class ThirdPartyNoticesTest {
 
     /** iPhone's, iPad's and the Mac's, never Apple TV's, which signs in to Google by its device flow. */
     private val googleSignIn = setOf(
-        "Google Sign-In", "AppAuth", "GTMAppAuth", "GTM Session Fetcher", "App Check", "GoogleUtilities", "Promises",
+        "Google Sign-In", "AppAuth", "GTMAppAuth", "GTM Session Fetcher", "App Check", "GoogleUtilities",
     )
     private val mac = setOf("Sparkle")
     private val android = setOf(

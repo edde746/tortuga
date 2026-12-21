@@ -61,8 +61,8 @@ struct RemoteImage<Placeholder: View>: View {
     }
 
     /// The load failed, rather than having no request yet (no frame laid out).
-    private static func failed(_ error: Error) -> Bool {
-        if case .imageRequestMissing? = error as? ImagePipeline.Error { return false }
+    private static func failed(_ error: ImagePipeline.Error) -> Bool {
+        if case .imageRequestMissing = error { return false }
         return true
     }
 

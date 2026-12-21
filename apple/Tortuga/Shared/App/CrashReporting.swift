@@ -163,11 +163,12 @@ enum CrashReporting {
         }
         for breadcrumb in event.breadcrumbs ?? [] {
             breadcrumb.message = breadcrumb.message.map(scrub)
-            var data = breadcrumb.data?.mapValues { ($0 as? String).map(scrub) ?? $0 }
-            if breadcrumb.type?.hasPrefix("http") == true || breadcrumb.category.hasPrefix("http") {
-                for key in ["url", "http.query", "http.fragment"] { data?[key] = nil }
+            for (key, value) in breadcrumb.data ?? [:] {
+                if let text = value as? String { breadcrumb.setData(value: scrub(text), key: key) }
             }
-            breadcrumb.data = data
+            if breadcrumb.type?.hasPrefix("http") == true || breadcrumb.category.hasPrefix("http") {
+                for key in ["url", "http.query", "http.fragment"] { breadcrumb.setData(value: nil, key: key) }
+            }
         }
         event.tags = event.tags?.mapValues(scrub)
         event.extra = event.extra?.mapValues { ($0 as? String).map(scrub) ?? $0 }
