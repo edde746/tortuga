@@ -164,11 +164,13 @@ struct PlayerScreen: View {
         // Wherever focus is (the video, a control), the remote's Play/Pause goes to Now Playing's toggle, which the same
         // press reaching the command center doesn't toggle twice, and Back to the store.
         .onPlayPauseCommand { playback.apple.nowPlaying.remotePlayPause() }
-        .onExitCommand(perform: back)
+        .onExitCommand { Self.back(playback) }
         // A keyboard's Escape (the Simulator's too) is no exit command: left alone, the player's cover took it and
-        // closed the player from inside any menu.
-        .onKeyPress(.escape) {
-            back()
+        // closed the player from inside any menu. The handler goes into the environment of every view under it, the
+        // video surface's trait collection among them, which the playback holds: held strongly, it would keep the
+        // closed playback, its engine and its surface alive.
+        .onKeyPress(.escape) { [weak playback] in
+            if let playback { Self.back(playback) }
             return .handled
         }
         .background {
@@ -325,7 +327,7 @@ struct PlayerScreen: View {
 
     #if os(tvOS)
     /// Back, from the remote or a keyboard: the store's keymap's, else the store's own.
-    private func back() {
+    private static func back(_ playback: PlayerModel) {
         let store = playback.store
         if !RemotePress.send(.back, to: store) { store.dispatch(command: PlayerCommandBack.shared) }
     }
