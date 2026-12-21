@@ -7,8 +7,9 @@ import XCTest
 ///   up on iOS) moves the page to the shelves below, on iPad in landscape (its portrait holds the shelves whole);
 /// - a shelf's "See all", one line of text, takes taps and clicks in the least hit target (`requireHitTarget`; on iOS
 ///   a tap at its trailing edge, `tapHitTargetEdge`) and opens Discover on its catalog (on iOS its tab selected), where
-///   a genre picked from the Genre menu changes the selection and the grid; on iOS the row of filters fits the screen
-///   before and after (on iPhone a capsule is cut short where the row is too narrow);
+///   a genre picked from the Genre menu changes the selection and the grid (on the Mac its first titles, as a set: the
+///   live catalog's first title can lead the genre too); on iOS the row of filters fits the screen before and after (on
+///   iPhone a capsule is cut short where the row is too narrow);
 /// - Search lists results for "matrix" as it is typed (on the Mac its field is the screen's header row, on the
 ///   toolbar's band, and keeps every letter); the keyboard's Search key (Return on the Mac) keeps the query, a result
 ///   opens Detail and back, and the cleared field lists "matrix" as a recent search, which a tap or click searches
@@ -89,7 +90,7 @@ final class BrowseTests: TortugaUITestCase {
         #if os(iOS)
         requireFiltersOnScreen(Self.discoverFilters, "Discover's filters")
         #else
-        let shown = element("discover.item.0").label
+        let shown = discoverTitles()
         #endif
         shot("discover")
         activate(genre)
@@ -101,8 +102,8 @@ final class BrowseTests: TortugaUITestCase {
         if !changed { fail("picking a genre leaves the Genre menu on \(menuText("discover.filter.0"))") }
         requireFiltersOnScreen(Self.discoverFilters, "Discover's filters with a genre picked")
         #else
-        if !waitUntil(30, { element("discover.item.0").exists && element("discover.item.0").label != shown }) {
-            fail("picking a genre leaves the grid on \(shown)")
+        if !waitUntil(30, { let titles = discoverTitles(); return !titles.isEmpty && titles != shown }) {
+            fail("picking a genre leaves the grid's first titles on \(shown.sorted())")
         }
         if !before.isEmpty, menuText("discover.filter.0") == before { fail("picking a genre leaves the Genre menu on \(before)") }
         #endif
@@ -286,6 +287,15 @@ final class BrowseTests: TortugaUITestCase {
     #if os(iOS)
     /// Discover's filter capsules: the type, the catalog and the catalog's filters.
     static let discoverFilters = ["discover.type", "discover.catalog"] + (0..<6).map { "discover.filter.\($0)" }
+    #endif
+
+    #if os(macOS)
+    /// The labels of Discover's first `count` grid items that exist. A genre narrows the catalog, but its most popular
+    /// title can lead the genre too (Ray Gunn, an animation, first in Popular and in Popular's Animation), so the grid's
+    /// change is read from its first titles as a set, which the genre's other titles change whatever the live order.
+    private func discoverTitles(_ count: Int = 8) -> Set<String> {
+        Set((0..<count).map { element("discover.item.\($0)") }.filter(\.exists).map(\.label))
+    }
     #endif
 
     /// A top-level destination (`nav.search`): its tab on iOS (`phoneTab`), its row in the Mac's sidebar.
