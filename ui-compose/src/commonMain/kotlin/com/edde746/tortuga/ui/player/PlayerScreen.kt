@@ -112,7 +112,9 @@ import kotlinx.coroutines.flow.StateFlow
 /**
  * The player route of [app]: its current playback's store, rendered over the platform's video surface. Each playback
  * gets a player of its own (a stream picked over the player starts a new one): nothing of the last one's (its state, its
- * callbacks, focus, the open menu) carries over, not even for a frame.
+ * callbacks, focus, the open menu) carries over, not even for a frame. While the player waits for the display to go
+ * back to its own mode on its way out ([com.edde746.tortuga.app.ActivePlayback.exiting]) it is black whole: no video,
+ * no controls.
  */
 @Composable
 fun PlayerRoute(app: AppSession) {
@@ -124,20 +126,24 @@ fun PlayerRoute(app: AppSession) {
     key(playback) {
         val store = playback.store
         val state by store.state.collectAsState()
-        PlayerScreen(
-            state = state,
-            timeline = store.timeline,
-            config = playback.config,
-            onCommand = store::dispatch,
-            onInput = store::onInput,
-            onTimelineFocusChanged = store::onTimelineFocusChanged,
-            onControlsHeightChanged = store::onControlsHeightChanged,
-            backEnabled = stack.lastOrNull() == Route.Player,
-            pictureInPicture = platform.inPictureInPicture,
-            onCopyText = platform::setClipboardText,
-            onShareText = if (platform.canShare) platform::share else null,
-        ) {
-            platform.VideoSurface(playback.engine, Modifier.fillMaxSize())
+        val exiting by playback.exiting.collectAsState()
+        Box(Modifier.fillMaxSize()) {
+            PlayerScreen(
+                state = state,
+                timeline = store.timeline,
+                config = playback.config,
+                onCommand = store::dispatch,
+                onInput = store::onInput,
+                onTimelineFocusChanged = store::onTimelineFocusChanged,
+                onControlsHeightChanged = store::onControlsHeightChanged,
+                backEnabled = stack.lastOrNull() == Route.Player,
+                pictureInPicture = platform.inPictureInPicture,
+                onCopyText = platform::setClipboardText,
+                onShareText = if (platform.canShare) platform::share else null,
+            ) {
+                if (!exiting) platform.VideoSurface(playback.engine, Modifier.fillMaxSize())
+            }
+            if (exiting) Box(Modifier.fillMaxSize().background(Color.Black))
         }
         // A picture-in-picture window shows the whole picture; the fit and zoom come back with the player.
         LaunchedEffect(platform.inPictureInPicture) { store.onPictureInPictureChanged(platform.inPictureInPicture) }
@@ -408,14 +414,30 @@ internal fun Modifier.beyond(insets: WindowInsets): Modifier = layout { measurab
 /**
  * The scrim behind the controls, over the whole video, by whether the picture is HDR ([ControlsScrim]): eased from black
  * at the top and bottom edges, the top reaching far enough under the title lines (whose far side is [titleBottom]
- * pixels down, 0 before the top bar lays out) that they read over a white frame.
+ * pixels down, 0 before the top bar lays out) that they read over a white frame. On a [tv], the SDR scrim whatever the
+ * picture, the top at its least reach, the bottom reaching [TV_SCRIM_BOTTOM_REACH] up under the time row, both edges
+ * [TV_SCRIM_EDGE_BLACK] black: the title sits low on a TV, so its reach took the top to about 40 % of the screen, and
+ * over an HDR picture the top and bottom fifths came out opaque.
  */
-private fun Modifier.scrim(hdr: Boolean, titleBottom: Float): Modifier = drawWithCache {
-    val top = ControlsScrim.reach(titleBottom, size.height)
-    val bottom = ControlsScrim.reach(0f, size.height)
-    val brush = Brush.verticalGradient(*ControlsScrim.stops(hdr, top, bottom).map { it.position to Color.Black.copy(alpha = it.alpha) }.toTypedArray())
+private fun Modifier.scrim(hdr: Boolean, titleBottom: Float, tv: Boolean): Modifier = drawWithCache {
+    val stops = if (tv) {
+        // Across a room a dark band reads worse than a dimmer title: the TV trades the title's contrast over a white
+        // frame and the HDR darkening for a lighter picture edge.
+        val sdr = ControlsScrim.stops(hdr = false, top = ControlsScrim.reach(0f, size.height), bottom = TV_SCRIM_BOTTOM_REACH)
+        val darker = TV_SCRIM_EDGE_BLACK / sdr.first().alpha
+        sdr.map { it.copy(alpha = it.alpha * darker) }
+    } else {
+        ControlsScrim.stops(hdr, top = ControlsScrim.reach(titleBottom, size.height), bottom = ControlsScrim.reach(0f, size.height))
+    }
+    val brush = Brush.verticalGradient(*stops.map { it.position to Color.Black.copy(alpha = it.alpha) }.toTypedArray())
     onDrawBehind { drawRect(brush) }
 }
+
+/** The TV scrim's black at the player's top and bottom edges. */
+private const val TV_SCRIM_EDGE_BLACK = 0.8f
+
+/** How far up the TV scrim's bottom edge reaches, as a fraction of the player's height. */
+private const val TV_SCRIM_BOTTOM_REACH = 0.3f
 
 /**
  * The player's layers above the video: the click and wheel surface, the controls, and every panel. [bounds] is the
@@ -489,13 +511,17 @@ private fun BoxScope.PlayerOverlays(
 
     // While a desktop menu's panel is open a screen reader reaches it alone, as it does a sheet (the overlay host hides
     // what lies under one).
-    val desktop = LocalWindowLayout.current.formFactor == FormFactor.DESKTOP
+    val formFactor = LocalWindowLayout.current.formFactor
+    val desktop = formFactor == FormFactor.DESKTOP
     val underMenu = if (desktop && state.menu != null) Modifier.clearAndSetSemantics { } else Modifier
     // Over the error, above its black: Back and the title stay over it, with no scrim to dim its column.
     val overError = state.error != null
     AnimatedVisibility(state.controlsVisible, Modifier.zIndex(if (overError) 1f else 0f), enter = fadeIn(tween(150)), exit = fadeOut(tween(250))) {
         Box(Modifier.fillMaxSize().then(underMenu)) {
-            if (!overError) Box(Modifier.fillMaxSize().beyond(videoInsets).scrim(state.hdrPicture, topReach?.let { it.bottom + videoTop.toFloat() } ?: 0f))
+            if (!overError) {
+                val titleBottom = topReach?.let { it.bottom + videoTop.toFloat() } ?: 0f
+                Box(Modifier.fillMaxSize().beyond(videoInsets).scrim(state.hdrPicture, titleBottom, tv = formFactor == FormFactor.TV))
+            }
             PlayerTopBar(
                 state = state,
                 buttons = focus.menuButtons,

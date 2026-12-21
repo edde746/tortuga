@@ -13,10 +13,12 @@ import kotlin.math.pow
  * ([reach]): far enough that their far side is [TEXT_DEPTH] of the way in, where the scrim is still 57 % black or
  * more, so the title and the episode line, in the title's white, read at 4.5:1 or more over a white frame. Every UI
  * draws it from [stops] except Apple TV, which draws AVKit's bottom ramp (clear down to 35 % of the height, 56 % black
- * from 95 %; `PlayerScrim` in SwiftUI) through [alpha]. Other blacks (a glass's, a message's pill) are each UI's own
- * alphas for an SDR picture; while [PlayerUiState.hdrPicture] each goes through [alpha], but the glass of the iPhone's
- * and the iPad's player, which turns frosted over an HDR picture with 70 % black of its own (the blur spreads a
- * highlight).
+ * from 95 %; `PlayerScrim` in SwiftUI) through [alpha], and Compose's TV layout, which draws the SDR stops whatever the
+ * picture, at the least top reach and a bottom reach of 30 %, 80 % black at both edges (its low title would take the
+ * top far down, and over an HDR picture the edges would turn opaque). Other blacks (a glass's, a message's pill) are
+ * each UI's own alphas for an SDR picture; while [PlayerUiState.hdrPicture] each goes through [alpha], but the glass of
+ * the iPhone's and the iPad's player, which turns frosted over an HDR picture with 70 % black of its own (the blur
+ * spreads a highlight).
  *
  * The controls are SDR: their white is the display's SDR white (Windows' SDR content brightness, the EDR reference
  * white on Apple, Android's SDR level), while an HDR picture behind them reaches the display's peak: 5.8 times that
