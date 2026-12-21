@@ -8,16 +8,9 @@ import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.utf16CodePoint
-import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerIcon
 import com.edde746.tortuga.input.InputKey
 import com.edde746.tortuga.input.KeyModifiers
-
-/**
- * The platform's click count for this pointer event (AWT's `clickCount` on desktop, so the OS double-click interval
- * decides), or 1 where the platform doesn't count (the store then pairs clicks itself).
- */
-internal expect fun PointerEvent.platformClickCount(): Int
 
 /** A pointer icon that hides the mouse cursor over the video while the controls are hidden (desktop). */
 internal expect val HiddenPointerIcon: PointerIcon

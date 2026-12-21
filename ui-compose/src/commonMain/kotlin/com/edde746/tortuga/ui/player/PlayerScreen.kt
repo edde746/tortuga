@@ -99,6 +99,7 @@ import com.edde746.tortuga.ui.adaptive.LocalWindowLayout
 import com.edde746.tortuga.ui.app.LocalTortugaPlatform
 import com.edde746.tortuga.ui.components.LocalBackPress
 import com.edde746.tortuga.ui.components.SystemBackHandler
+import com.edde746.tortuga.ui.components.desktopApp
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.probe.perfMark
 import com.edde746.tortuga.ui.theme.OnVideoTheme
@@ -846,17 +847,34 @@ private fun systemEdges(bounds: Rect): SystemEdges {
 private enum class VideoTouch { TAP, DRAG, NONE }
 
 /**
- * One finger, a mouse or a pen on the video: [onInput] gets a tap or click as [InputEvent.Click] (with the platform's
- * click count) as it lifts where it went down. A finger held still past the long-press time is [InputEvent.Hold] (true,
- * then false as it lifts or the touch is cancelled) and no tap, where the store takes it; where it doesn't (live, a
- * mouse's keymap) it is the tap it was. A finger dragging clearly up or down is [InputEvent.Swipe] on every move, from
- * where it went down, with the system's [edges] then; one the store leaves alone (swipes off, a system edge), a
- * sideways drag or a second finger (a pinch, [detectPinch], whose consumed changes end it) is nothing.
+ * One finger, a mouse or a pen on the video: [onInput] gets a tap or click as [InputEvent.Click] as it lifts where it
+ * went down, on the desktop with its mouse button's click count: the presses in a row, each pressed within the OS's
+ * double-click interval (the window's `ViewConfiguration.doubleTapTimeoutMillis`) of the one before and near it, as the
+ * OS counts them (elsewhere 1: the store pairs taps itself). A finger held still past the long-press time is
+ * [InputEvent.Hold] (true, then false as it lifts or the touch is cancelled) and no tap, where the store takes it;
+ * where it doesn't (live, a mouse's keymap) it is the tap it was. A finger dragging clearly up or down is
+ * [InputEvent.Swipe] on every move, from where it went down, with the system's [edges] then; one the store leaves alone
+ * (swipes off, a system edge), a sideways drag or a second finger (a pinch, [detectPinch], whose consumed changes end
+ * it) is nothing.
  */
 private suspend fun PointerInputScope.detectVideoTouch(edges: () -> SystemEdges, onInput: (InputEvent) -> Boolean) {
+    // The last primary mouse press (its time and place) and its click count.
+    var pressMillis: Long? = null
+    var pressAt = Offset.Zero
+    var clickCount = 0
     awaitEachGesture {
         val down = awaitFirstDown()
         if (down.type == PointerType.Mouse && !currentEvent.buttons.isPrimaryPressed) return@awaitEachGesture
+        val count = if (down.type == PointerType.Mouse && desktopApp) {
+            val again = pressMillis?.let { down.uptimeMillis - it <= viewConfiguration.doubleTapTimeoutMillis } == true &&
+                (down.position - pressAt).getDistance() <= viewConfiguration.touchSlop
+            clickCount = if (again) clickCount + 1 else 1
+            pressMillis = down.uptimeMillis
+            pressAt = down.position
+            clickCount
+        } else {
+            1
+        }
         val touch = down.type == PointerType.Touch
         var last = down
         suspend fun AwaitPointerEventScope.firstMove(): VideoTouch {
@@ -887,7 +905,7 @@ private suspend fun PointerInputScope.detectVideoTouch(edges: () -> SystemEdges,
         when (outcome) {
             VideoTouch.TAP -> {
                 val x = if (size.width > 0) (last.position.x / size.width).coerceIn(0f, 1f) else 0.5f
-                if (onInput(InputEvent.Click(x, currentEvent.platformClickCount()))) last.consume()
+                if (onInput(InputEvent.Click(x, count))) last.consume()
             }
             VideoTouch.DRAG -> swipe(down, last, edges(), onInput)
             VideoTouch.NONE -> Unit
