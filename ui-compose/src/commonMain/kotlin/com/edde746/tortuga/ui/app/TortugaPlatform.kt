@@ -85,14 +85,15 @@ interface TortugaPlatform : AppPlatform {
 }
 
 /** How a save dialog ([TortugaPlatform.saveFile]) ended. */
-enum class SaveResult {
-    SAVED,
+sealed interface SaveResult {
+    /** The file was written, under [fileName]: the name the user gave it, as the system shows it. */
+    data class Saved(val fileName: String) : SaveResult
 
     /** A file was chosen but couldn't be written. */
-    FAILED,
+    data object Failed : SaveResult
 
     /** The user closed the dialog without saving. */
-    CANCELLED,
+    data object Cancelled : SaveResult
 }
 
 /** The platform of the app on screen, provided by the app's frame. */

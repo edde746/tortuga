@@ -92,7 +92,7 @@ internal fun HomeActions(store: HomeSettingsStore) {
         val export = {
             store.export()?.let { file ->
                 if (platform.hasFileDialogs) {
-                    platform.saveFile(file.fileName, file.text) { if (it == SaveResult.FAILED) store.exportFailed() }
+                    platform.saveFile(file.fileName, file.text) { if (it == SaveResult.Failed) store.exportFailed() }
                 } else {
                     platform.share(file.text)
                 }

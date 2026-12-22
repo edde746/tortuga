@@ -105,11 +105,14 @@ class DataSettingsStore internal constructor(
         }
     }
 
-    /** The platform saved [DataSettingsUiState.saveRequest]. */
-    fun exportSaved() {
-        val file = saveRequest ?: return
+    /**
+     * The platform saved [DataSettingsUiState.saveRequest] as [fileName]: the name the user gave the file in the save
+     * dialog, which the notice names.
+     */
+    fun exportSaved(fileName: String) {
+        saveRequest ?: return
         saveRequest = null
-        notice = DataNotice(T.settings.data.saved(isolate(file.fileName)), error = false)
+        notice = DataNotice(T.settings.data.saved(isolate(fileName)), error = false)
         publish()
     }
 

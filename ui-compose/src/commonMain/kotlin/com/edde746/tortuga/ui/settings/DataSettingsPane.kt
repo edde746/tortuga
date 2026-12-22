@@ -91,9 +91,9 @@ internal fun DataSettingsRoute(store: DataSettingsStore) {
         if (request == null) return@LaunchedEffect
         platform.saveFile(request.fileName, request.text) { result ->
             when (result) {
-                SaveResult.SAVED -> store.exportSaved()
-                SaveResult.FAILED -> store.exportFailed()
-                SaveResult.CANCELLED -> store.exportCancelled()
+                is SaveResult.Saved -> store.exportSaved(result.fileName)
+                SaveResult.Failed -> store.exportFailed()
+                SaveResult.Cancelled -> store.exportCancelled()
             }
         }
     }

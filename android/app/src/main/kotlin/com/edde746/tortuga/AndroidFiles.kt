@@ -60,12 +60,14 @@ internal class AndroidFiles(context: Context) {
     fun save(fileName: String, text: String, done: (SaveResult) -> Unit) {
         val shown = show(createIntent(fileName)) { uri ->
             if (uri == null) {
-                done(SaveResult.CANCELLED)
+                done(SaveResult.Cancelled)
                 return@show
             }
-            work("Files.save", { write(uri, text) }) { saved -> done(if (saved) SaveResult.SAVED else SaveResult.FAILED) }
+            work("Files.save", { if (write(uri, text)) displayName(uri) else null }) { name ->
+                done(if (name != null) SaveResult.Saved(name) else SaveResult.Failed)
+            }
         }
-        if (!shown) done(SaveResult.FAILED)
+        if (!shown) done(SaveResult.Failed)
     }
 
     /**

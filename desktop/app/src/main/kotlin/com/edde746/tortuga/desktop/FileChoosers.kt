@@ -69,11 +69,11 @@ internal class FileChoosers(private val window: AppWindow) : AutoCloseable {
             "", fileName, json,
             answered = { file ->
                 open = null
-                if (file == null) done(SaveResult.CANCELLED) else write(file, text, done)
+                if (file == null) done(SaveResult.Cancelled) else write(file, text, done)
             },
             failed = {
                 open = null
-                done(SaveResult.FAILED)
+                done(SaveResult.Failed)
             },
         )
     }
@@ -117,7 +117,7 @@ private fun write(file: File, text: String, done: (SaveResult) -> Unit) {
             Log.w(TAG) { "The file couldn't be written: ${e.javaClass.simpleName}" }
             false
         }
-        uiThread.execute { done(if (saved) SaveResult.SAVED else SaveResult.FAILED) }
+        uiThread.execute { done(if (saved) SaveResult.Saved(file.name) else SaveResult.Failed) }
     }
 }
 

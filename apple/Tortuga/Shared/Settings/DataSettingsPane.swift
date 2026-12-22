@@ -28,7 +28,7 @@ struct DataSettingsRoute: View {
                 defaultFilename: state.saveRequest?.fileName,
                 onCompletion: { result in
                     switch result {
-                    case .success: store.exportSaved()
+                    case .success(let url): store.exportSaved(fileName: url.lastPathComponent)
                     case .failure: store.exportFailed()
                     }
                 },

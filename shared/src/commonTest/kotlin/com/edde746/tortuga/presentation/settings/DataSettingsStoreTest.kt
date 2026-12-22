@@ -302,15 +302,18 @@ class DataSettingsStoreTest {
         f.data.close()
     }
 
-    /** The store's export of everything ticked, saved as the platform would, proposed as [fileName]. */
+    /**
+     * The store's export of everything ticked, proposed as [fileName] and saved as the platform would, under another
+     * name the user gave it, which the notice names.
+     */
     private fun TestScope.exportText(f: Fixture, fileName: String = "tortuga-2026-09-21.json"): String {
         assertTrue(f.state.canExport, f.state.toString())
         f.store.export()
         runCurrent()
         val file = assertNotNull(f.state.saveRequest, f.state.toString())
         assertEquals(fileName, file.fileName)
-        f.store.exportSaved()
-        assertEquals(DataNotice(T.settings.data.saved(isolate(file.fileName)), error = false), f.state.notice)
+        f.store.exportSaved("backup.json")
+        assertEquals(DataNotice(T.settings.data.saved(isolate("backup.json")), error = false), f.state.notice)
         return file.text
     }
 
