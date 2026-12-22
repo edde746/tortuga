@@ -102,6 +102,11 @@ internal class ScriptedEngine : PlayerEngine {
         listener?.onState(state)
     }
 
+    /** A change mpv made whose report hasn't reached the session yet: the next [report] carries it. */
+    fun changeUnreported(change: (EngineState) -> EngineState) {
+        state = change(state)
+    }
+
     /** The last loaded file opens: [duration] long, at the load's start position. */
     fun open(duration: Double) {
         val start = loads.last().startSeconds

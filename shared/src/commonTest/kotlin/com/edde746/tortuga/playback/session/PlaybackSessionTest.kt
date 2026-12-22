@@ -610,6 +610,24 @@ class PlaybackSessionTest {
     }
 
     @Test
+    fun theNextEpisodeOpensPlayingWhenThePauseAtTheEndIsStillUnreported() = runTest {
+        val h = SessionHarness(this)
+        h.redirectLinks()
+        h.routes["streams.example.com"] = { json("""{"streams":[{"url":"https://addon.example/e2","behaviorHints":{"bingeGroup":"hq-1080"}}]}""") }
+        h.start(firstEpisode(urlStream("https://addon.example/e1", bingeGroup = "hq-1080")))
+        h.engine.open(duration = 3000.0)
+        h.engine.report { it.copy(positionSeconds = 3000.0, eof = true) }
+        h.settle()
+        // Up next runs out as the file ends: mpv has paused at the end (keep-open), but the session hasn't heard yet.
+        h.engine.changeUnreported { it.copy(paused = true) }
+
+        h.session.playNextEpisode()
+        h.settle()
+        assertEquals("https://cdn.example/e2.mkv", h.engine.loads.last().url)
+        assertEquals(false, h.engine.state.paused, "the next episode plays")
+    }
+
+    @Test
     fun withoutABingeMatchTheNextEpisodePlaysItsRememberedFileWithTheLinkItsAddonGivesNow() = runTest {
         val h = SessionHarness(this)
         h.redirectLinks()

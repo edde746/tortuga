@@ -783,7 +783,6 @@ class PlaybackSession internal constructor(
         val options = playbackOptions()
         val request = request ?: return
         if (errorVideo == null) stream.errorVideo?.let { return showErrorVideo(SentErrorVideo(choice, stream, it, startAt)) }
-        val last = mutableEngineState.value
         closeFile()
         val live = LiveFollower(resolver, stream, config.userAgent, scope, timeSource, ::showLiveWindow)
         val file = EngineFile(choice, stream, local, options, startAt = startAt, errorVideo = errorVideo, live = live)
@@ -797,8 +796,10 @@ class PlaybackSession internal constructor(
         file.loadId = engine.load(loadRequest(request, file, startAt))
         // mpv keeps `pause` across files: a new file starts playing, unless the request's first file opens paused.
         // Written after the load: at the end of a file mpv (keep-open) pauses again on its own until a load replaces
-        // it, so a play written before the load could be undone and carried into the next file paused.
-        if (hold) engine.setPaused(true) else if (last.paused) engine.setPaused(false)
+        // it, so a play written before the load could be undone and carried into the next file paused. Written every
+        // time: that pause may not have been reported yet when the next file loads (an up next that runs out at the
+        // end), so the reported state can't say whether one is needed.
+        engine.setPaused(hold)
         // A download's subtitles were saved with it: the addons aren't asked; nor for an error video's message.
         when {
             errorVideo != null -> {}
