@@ -99,7 +99,7 @@ services:
       - "127.0.0.1:${DEX_HTTP_PORT:-5556}:5556"
 
   github:
-    image: python:3.14-alpine
+    image: python:3.15-alpine
     command: ["python3", "/srv/fake_github.py", "5557", "0.0.0.0"]
     restart: unless-stopped
     volumes:
@@ -108,7 +108,7 @@ services:
       - "127.0.0.1:${GITHUB_HTTP_PORT:-5557}:5557"
 
   trackers:
-    image: python:3.14-alpine
+    image: python:3.15-alpine
     command: ["python3", "/srv/test_trackers.py", "--port", "8772"]
     restart: unless-stopped
     volumes:
@@ -120,7 +120,7 @@ services:
 
   minio:
     # MinIO's own images are no longer published; Chainguard builds it from source.
-    image: cgr.dev/chainguard/minio@sha256:c20251e189233dc49ed79646784d8ffa01ce5571f9a77754d2a53af0447ab904
+    image: cgr.dev/chainguard/minio@sha256:bfa661bc333439608b9b8c84e97db9c9129345c03f200de971f75ab80f97f01b
     command: ["server", "/data"]
     environment:
       MINIO_ROOT_USER: tortuga-dev
