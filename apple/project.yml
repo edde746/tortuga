@@ -16,7 +16,7 @@ options:
     macOS: "14.0"
   # The version tools/install_xcodegen.sh installs (CI, the release workflow, the UI tests): an older XcodeGen
   # refuses to generate.
-  minimumXcodeGenVersion: 2.46.0
+  minimumXcodeGenVersion: 2.49.1
   # An Icon Composer document (AppIcon.icon) is a folder Xcode treats as one resource file; listed file by file, its
   # icon.json and images would be copied as loose resources and the icon wouldn't build (XcodeGen issue #1556).
   fileTypes:

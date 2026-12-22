@@ -13,7 +13,7 @@ and Linux, SwiftUI apps for iOS, iPadOS, macOS and tvOS, libmpv from
   `-Ptortuga.android=false` (or set `TORTUGA_ANDROID=false`): Gradle then leaves out the Android modules and the
   Android targets of `shared` and `ui-compose`.
 - **For the Apple apps:** an Apple silicon Mac (Kotlin/Native and the apps build for arm64 only), Xcode, and XcodeGen
-  2.46.0, which `tools/install_xcodegen.sh <dir>` downloads into `<dir>`, checks by its sha256 and prints the path
+  2.49.1, which `tools/install_xcodegen.sh <dir>` downloads into `<dir>`, checks by its sha256 and prints the path
   of. An older XcodeGen refuses to generate the project (`minimumXcodeGenVersion` in `apple/project.yml`).
 - **Docker** for `:server:test` (Postgres in Testcontainers) and for running the server.
 - **Bun 1.4.2** for the website.
