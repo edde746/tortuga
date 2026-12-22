@@ -10,10 +10,10 @@
 # Env: SENTRY_AUTH_TOKEN (the server's admin token), SENTRY_URL, SENTRY_ORG, SENTRY_PROJECT (the project's slug)
 # A new version: change the version and both checksums together.
 set -euo pipefail
-version=3.8.2
+version=3.8.4
 case "$(uname -s)-$(uname -m)" in
-  Linux-x86_64) asset=sentry-cli-Linux-x86_64 sha256=c958865f9d4000183509ea21b1f04925d5390de6d8d87386b9e69f2b305070c3 ;;
-  Darwin-*) asset=sentry-cli-Darwin-universal sha256=2d1b118fa46960ba5e8e0cca9a6e197366905776a0ddc5a89c7d05a3908b77db ;;
+  Linux-x86_64) asset=sentry-cli-Linux-x86_64 sha256=a5adb21837465fad4ac0b12648d2f8b82456cd55f2a80c293f6a342ee8b51374 ;;
+  Darwin-*) asset=sentry-cli-Darwin-universal sha256=b13d1efc827ba06b202e539c44e3ba3633b9b3f028e415de3392f320225ed91b ;;
   *) echo "upload_symbols.sh: no sentry-cli for $(uname -s)-$(uname -m)" >&2; exit 1 ;;
 esac
 
