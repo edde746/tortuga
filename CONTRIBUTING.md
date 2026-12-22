@@ -36,14 +36,15 @@ platforms `mpv-build.lock.json` records the mpv-build commit each is pinned to:
   engine over them) from mpv-build at the revision in `apple/project.yml`, which must equal the lock's apple commit
   (the `dev.edde746.mpv-artifacts` plugin fails the Gradle build when they differ).
 
-Every platform is on 2f8512f, mpv-build's 0.2.1 release (the engine's version): FFmpeg ends a `Content-Range` without a
-last byte at its `Content-Length`, and Windows' libmpv-2.dll ships beside the Vulkan loader it imports
-(`vulkan-1.dll`), which the desktop app packages with it. Linux's libmpv links libstdc++, which libplacebo's
-`std::from_chars` calls on the user shader path need (mpv-build #34; before it, SteamOS 3.8 failed the first shader
-with an undefined symbol). From mpv-build's pull
-request #14 (069cc95f5, patch 0142) on, subtitles show a refresh early on MediaTek Android TV boxes, as on Amlogic
-ones, unless the embedder sets `vo-mediacodec-osd-vsync-delay=1` there, as mpv-build's README says; the Android engine
-does. `tools/set_native_revision.sh <commit|latest>` moves every pin site together, and
+Windows and Linux are on 2f8512f, mpv-build's 0.2.1 release (the engine's version), Apple on a788e58, the same engine
+with two fixes to mpv's Apple audio outputs (PCM through AVFoundation starts its clock over audio the renderer holds;
+AudioUnit opens stereo without a channel layout). FFmpeg ends a `Content-Range` without a last byte at its
+`Content-Length`, and Windows' libmpv-2.dll ships beside the Vulkan loader it imports (`vulkan-1.dll`), which the
+desktop app packages with it. Linux's libmpv links libstdc++, which libplacebo's `std::from_chars` calls on the user
+shader path need (mpv-build #34; before it, SteamOS 3.8 failed the first shader with an undefined symbol). From
+mpv-build's pull request #14 (069cc95f5, patch 0142) on, subtitles show a refresh early on MediaTek Android TV boxes,
+as on Amlogic ones, unless the embedder sets `vo-mediacodec-osd-vsync-delay=1` there, as mpv-build's README says; the
+Android engine does. `tools/set_native_revision.sh <commit|latest>` moves every pin site together, and
 `tools/set_native_revision.sh --only <linux|windows|apple> <commit>` moves one platform. Each artefact carries
 the licence texts of the components linked into it, which every app ships and About shows; a pin whose artefacts lack
 them fails the builds ([licenses/README.md](licenses/README.md#mpv-builds-texts)).

@@ -1,8 +1,8 @@
 {
   "artifacts": {
     "apple": {
-      "commit": "2f8512f5035cfccbca05a3b33d739080781e1e38",
-      "key": "2762f088ed3e"
+      "commit": "a788e5899c3ca14189d3dadbc3377becc0d0b590",
+      "key": "673541d4ad49"
     },
     "linux": {
       "assetBase": "https://github.com/edde746/mpv-build/releases/download/binaries-linux",

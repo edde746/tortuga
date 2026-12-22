@@ -11,10 +11,11 @@
 # Android has no pin here: mpv-build's mpv-engine-android library, at the engine's version in gradle/libs.versions.toml,
 # brings its runtime as dev.edde746:mpv-android from mpv-build's Maven repository.
 #
-# Every platform is on 2f8512f, mpv-build's 0.2.1 release (Windows' libmpv-2.dll beside the Vulkan loader it imports).
-# Linux's libmpv links libstdc++, which libplacebo's
-# std::from_chars calls on the user shader path need (mpv-build #34; before it, SteamOS 3.8 failed the first shader with
-# an undefined symbol).
+# Windows and Linux are on 2f8512f, mpv-build's 0.2.1 release (Windows' libmpv-2.dll beside the Vulkan loader it
+# imports), Apple on a788e58 (the same engine with two fixes to mpv's Apple audio outputs, AVFoundation's PCM clock and
+# AudioUnit's stereo without a channel layout; the Linux and Windows keys are 2f8512f's). Linux's libmpv links
+# libstdc++, which libplacebo's std::from_chars calls on the user shader path need (mpv-build #34; before it, SteamOS
+# 3.8 failed the first shader with an undefined symbol).
 #
 # mpv-build.lock.json schema (JSON has no comments):
 #   {
