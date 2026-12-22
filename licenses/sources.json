@@ -285,10 +285,10 @@
       "Sentry Java SDK",
       "Sentry Android SDK"
     ],
-    "version": "8.69.0",
+    "version": "8.69.1",
     "files": {
-      "LICENSE": "https://raw.githubusercontent.com/getsentry/sentry-java/8.69.0/LICENSE",
-      "THIRD_PARTY_NOTICES.md": "https://raw.githubusercontent.com/getsentry/sentry-java/8.69.0/THIRD_PARTY_NOTICES.md"
+      "LICENSE": "https://raw.githubusercontent.com/getsentry/sentry-java/8.69.1/LICENSE",
+      "THIRD_PARTY_NOTICES.md": "https://raw.githubusercontent.com/getsentry/sentry-java/8.69.1/THIRD_PARTY_NOTICES.md"
     }
   },
   "android/guava": {
