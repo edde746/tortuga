@@ -16,7 +16,7 @@ and Linux, SwiftUI apps for iOS, iPadOS, macOS and tvOS, libmpv from
   2.49.1, which `tools/install_xcodegen.sh <dir>` downloads into `<dir>`, checks by its sha256 and prints the path
   of. An older XcodeGen refuses to generate the project (`minimumXcodeGenVersion` in `apple/project.yml`).
 - **Docker** for `:server:test` (Postgres in Testcontainers) and for running the server.
-- **Bun 1.4.2** for the website.
+- **Bun 1.5.0** for the website.
 - **Python 3** for `store/check.py` and the media server and test servers in `tools/media/`.
 - **For `tools/brand/verify.sh`:** Xcode, the Android SDK's build-tools 37.0.0 and platform android-37.0, and
   ImageMagick 7.

@@ -81,7 +81,7 @@ Bun, so the Bun version is a build variable:
 |Build watch paths|include `website/*`, so app-only pushes don't rebuild the site|
 |Build command|`bun run build`|
 |Deploy command|`npx wrangler deploy`|
-|Build variable|`BUN_VERSION` = `1.4.2`, the version CI uses|
+|Build variable|`BUN_VERSION` = `1.5.0`, the version CI uses|
 
 The `usetortuga.app` zone must be in the same Cloudflare account: `wrangler.jsonc` attaches the apex as a Custom
 Domain. `bun run build && bunx wrangler dev` serves the build the way Cloudflare does, `_redirects` and `_headers`
