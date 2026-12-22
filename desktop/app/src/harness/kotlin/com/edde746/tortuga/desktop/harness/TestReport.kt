@@ -399,7 +399,17 @@ internal class TestReport(private val path: Path) : PlayerAppsObserver {
         }
     }
 
+    /**
+     * One sample, stamped at both ends: `t` and `wall` before its first read, `wallEnd` after its last. Its reads take
+     * from a few ms to hundreds (the UI thread's, the window's while it switches to full screen under WARP), so what it
+     * shows happened between the two: it shows a step's result only from `wall` on, and the state before the next step
+     * only up to `wallEnd`. The engine's state is read first, so the position is the one at `wall`.
+     */
     private fun sample() {
+        val t = ms()
+        val wall = System.currentTimeMillis()
+        val firstEngine = engine
+        val early = firstEngine?.currentState
         val ui = try {
             ui()
         } catch (e: TimeoutException) {
@@ -407,7 +417,7 @@ internal class TestReport(private val path: Path) : PlayerAppsObserver {
             return
         }
         val engine = ui?.engine
-        val s = engine?.currentState
+        val s = if (engine != null && engine === firstEngine) early else engine?.currentState
         val player = ui?.player
         val timeline = ui?.timeline
         if (ui?.streamsReady == true) mark("streamsReady")
@@ -419,8 +429,8 @@ internal class TestReport(private val path: Path) : PlayerAppsObserver {
         val graph = (root?.app ?: app)?.graph
         val state = s ?: EngineState()
         val sample = linkedMapOf<String, Any?>(
-            "t" to ms(),
-            "wall" to System.currentTimeMillis(),
+            "t" to t,
+            "wall" to wall,
             "screen" to ui?.screen,
             // The splash's status line while the product starts (null before half a second and once it is done).
             "startup" to root?.startup?.state?.value?.status,
@@ -491,6 +501,7 @@ internal class TestReport(private val path: Path) : PlayerAppsObserver {
             "handles" to WindowProbe.handleCounts().ifEmpty { null },
             "paint" to paint(),
         )
+        sample["wallEnd"] = System.currentTimeMillis()
         val element = toJson(sample)
         append("sample", element)
         // The latest sample alone beside the journal: a harness polling it needn't parse every sample so far.
