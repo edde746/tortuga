@@ -60,6 +60,10 @@ final class ApplePlayback: @preconcurrency PlatformPlayback {
         #if os(iOS) || os(macOS)
         surface.pictureInPicture.follow(nowPlaying)
         #endif
+        #if os(iOS)
+        // Weak: the engine holds the surface, whose picture in picture keeps this closure.
+        surface.pictureInPicture.readPosition { [weak mpv] in mpv?.positionSeconds ?? 0 }
+        #endif
     }
 
     var engine: any PlayerEngine { mpv }

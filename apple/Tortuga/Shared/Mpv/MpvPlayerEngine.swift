@@ -1,5 +1,6 @@
 import Foundation
 import MpvEngine
+import os
 import OSLog
 import QuartzCore
 import TortugaKit
@@ -88,6 +89,8 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
     #if os(iOS)
     /// The picture's place on the surface as mpv last reported it (`osd-dimensions`).
     private var pictureFrame = SubtitleFrame.companion.SCREEN
+    /// mpv's `time-pos` as last reported, read on any thread (`positionSeconds`).
+    private let reportedPosition = OSAllocatedUnfairLock(initialState: 0.0)
     /// While nobody sees the video (`setVideoSuspended`): the video track it showed, and the file it showed it in.
     private var videoSuspension: (track: Int64?, fileStarts: UInt64)?
     #endif
@@ -363,6 +366,12 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
     func reloadAudioOutput() {
         queue.async { [self] in mpv.command(["ao-reload"]) }
     }
+    #endif
+
+    #if os(iOS)
+    /// mpv's position as it last reported it, on any thread: picture in picture's timeline reads it
+    /// (`PictureInPicture.readPosition`).
+    var positionSeconds: Double { reportedPosition.withLock { $0 } }
     #endif
 
     func setStatsWanted(wanted: Bool) {
@@ -758,6 +767,9 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
     }
 
     private func propertyChanged(_ name: String, _ value: MpvValue) {
+        #if os(iOS)
+        if name == "time-pos" { reportedPosition.withLock { $0 = value.double ?? 0 } }
+        #endif
         switch name {
         case "current-vo": log.notice("current-vo = \(value.string ?? "none", privacy: .public)")
         case "current-ao":

@@ -527,10 +527,11 @@ extension PlayerTests {
     /// Picture in picture from the controls' button over the H.264 file (20 s): the button reads as selected and
     /// SpringBoard shows the PiP window, over the player and then over the home screen, while the playback goes on (as
     /// the player's position and Now Playing tell: XCUITest doesn't see the video in the window, the screenshots do);
-    /// the window's Pause, Skip back and Play act on the player; Restore fullscreen brings the player back with the
-    /// button no longer selected, the playback going on and the controls working. The button reads as selected (VoiceOver:
-    /// "selected") while PiP runs, and not once it has ended. Where AVKit reports no PiP support (the iPhone simulators)
-    /// the button stays disabled, which is checked, and the rest is skipped.
+    /// the window's Pause, Skip back and Play act on the player, its progress at the player's position after Skip back;
+    /// Restore fullscreen brings the player back with the button no longer selected, the playback going on and the
+    /// controls working. The button reads as selected (VoiceOver: "selected") while PiP runs, and not once it has ended.
+    /// Where AVKit reports no PiP support (the iPhone simulators) the button stays disabled, which is checked, and the
+    /// rest is skipped.
     func testPictureInPictureFromTheButtonAndRestored() throws {
         try launchDev(addon: true, open: ["streams:movie:tt0111161:tt0111161"])
         ready(require("streams.row.1", timeout: 60, "the Streams screen lists the H.264 stream")).tap()
@@ -565,6 +566,7 @@ extension PlayerTests {
         if !waitUntil(5, { (playerPosition() ?? .infinity) <= 1 }) {
             fail("the PiP window's Skip back again left the video at \(playerPosition() ?? 0) s, not at its start")
         }
+        requirePictureInPictureProgress(of: 20, whileShowing: "Play", "after the PiP window's Skip back")
         ready(pictureInPictureButton("Play")).tap()
         requireNowPlaying("rate=1.0", "the PiP window's Play plays the player again")
 
@@ -1851,6 +1853,24 @@ extension PlayerTests {
             fail("the picture in picture window shows no \(label) button")
         }
         return button
+    }
+
+    /// The PiP window's progress ("Playback progress 32 %", up with its controls, brought up by their button `label`)
+    /// comes to the player's position in a video of `duration` seconds, give or take a second; fails with `what`.
+    private func requirePictureInPictureProgress(of duration: Double, whileShowing label: String, _ what: String) {
+        let progress = pictureInPictureWindow().descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH 'Playback progress'")).firstMatch
+        var read = "", from = 0.0, to = 0.0
+        let matches = waitUntil(5) {
+            _ = pictureInPictureButton(label)
+            from = playerPosition() ?? 0
+            read = (try? progress.snapshot())?.label ?? "no progress"
+            to = playerPosition() ?? 0
+            guard let percent = Double(read.filter(\.isNumber)) else { return false }
+            // The player's position reads in whole seconds, rounded down.
+            return (from - 1...to + 2).contains(percent / 100 * duration)
+        }
+        if !matches { fail("\(what) the PiP window reads '\(read)' with the player at \(from) to \(to) s of \(duration) s") }
     }
 
     /// Whether the controls' picture in picture button reads as selected (picture in picture runs), the controls

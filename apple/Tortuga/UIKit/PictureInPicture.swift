@@ -33,8 +33,17 @@ private let log = Logger(subsystem: "com.edde746.tortuga", category: "player")
 /// player stays up under AVKit's placeholder with close and the PiP button alone (`TouchControls`): the window's own
 /// controls play, pause and skip.
 ///
+/// The window's progress is the display layer's clock less the start of the range handed to AVKit
+/// (`timeRangeForPlayback`). That clock runs on the VO's stamps, which never go back: after a seek back or in the next
+/// file it is ahead of the position, so a range starts at the clock's time less the engine's position
+/// (`readPosition`). A seek, another speed or a stall moves the two apart while it plays, and a seek from elsewhere
+/// (Now Playing, watch together) while it is paused: from its start until it ends, every 0.5 s, a range whose progress
+/// is more than 0.25 s off the position, or whose length is no longer the duration, is handed again (`checkTimeline`),
+/// as is one 100 ms after the window's skip.
+///
 /// AVKit doesn't promise the thread it calls the delegates on, and KVO reports a change on the thread that made it,
-/// so they read a copy of the state under a lock (`playback`) and hop to the main actor to act.
+/// so they read a copy of the state under a lock (`playback`, `clock`, `timeline`, `position`) and hop to the main
+/// actor to act.
 @MainActor
 @Observable
 final class PictureInPicture: NSObject {
@@ -52,6 +61,9 @@ final class PictureInPicture: NSObject {
     @ObservationIgnored private var buttonStart = false
 
     @ObservationIgnored private let layer: AVSampleBufferDisplayLayer
+    /// The display layer's clock (its `controlTimebase`, which vo_avfoundation sets) as last read on the main actor
+    /// (`update`, `checkTimeline`), for AVKit's threads (`timeRangeForPlayback`).
+    @ObservationIgnored private let clock = OSAllocatedUnfairLock<CMTimebase?>(uncheckedState: nil)
     @ObservationIgnored private var controller: AVPictureInPictureController?
     /// AVKit's `isPictureInPicturePossible`.
     @ObservationIgnored private var observation: NSKeyValueObservation?
@@ -67,6 +79,12 @@ final class PictureInPicture: NSObject {
     @ObservationIgnored private var restoring = false
     /// What the delegates report, copied from Now Playing on the main actor and read on AVKit's threads.
     @ObservationIgnored private let playback = OSAllocatedUnfairLock(initialState: PlaybackReport())
+    /// The range last handed to AVKit (`timeRangeForPlayback`), on AVKit's threads and the main actor.
+    @ObservationIgnored private let timeline = OSAllocatedUnfairLock(initialState: Timeline())
+    /// Where the playback is: the engine's position (`readPosition`), read on AVKit's threads and the main actor.
+    @ObservationIgnored private let position = OSAllocatedUnfairLock<PositionSource?>(initialState: nil)
+    /// The check of the window's progress against the position, every `timelineInterval` while PiP is up.
+    @ObservationIgnored private var timelineCheck: Task<Void, Never>?
 
     /// The PiP window's playback state: paused, and the duration (0 while unknown) or a live playback.
     private struct PlaybackReport {
@@ -74,6 +92,27 @@ final class PictureInPicture: NSObject {
         var duration = 0.0
         var live = false
     }
+
+    /// The engine's position, in a struct: the lock holds its state generically, and a function held there bare is
+    /// converted on each `withLock` and stored back converted, one wrapper deeper per read, until a read overflows the
+    /// stack.
+    private struct PositionSource {
+        let read: @Sendable () -> Double
+    }
+
+    /// The range last handed to AVKit: where it starts on the display layer's clock (nil while there is none, or a
+    /// live one), its length and the position it was handed at.
+    private struct Timeline {
+        var start: CMTime?
+        var duration = 0.0
+        var position = 0.0
+    }
+
+    /// How often the window's progress is checked while PiP is up, how far it may be off the position before the
+    /// range is handed again, and how long after the window's skip it is handed again.
+    private static let timelineInterval = Duration.milliseconds(500)
+    private static let timelineTolerance = 0.25
+    private static let skipSettle = Duration.milliseconds(100)
 
     /// Reads of the layer after a trigger while it lags behind the video, 100 ms apart.
     private static let rechecks = 20
@@ -116,6 +155,51 @@ final class PictureInPicture: NSObject {
         }
     }
 
+    /// Reads the playback's position from `source` (the engine's), on any thread.
+    nonisolated func readPosition(from source: @escaping @Sendable () -> Double) {
+        position.withLock { $0 = PositionSource(read: source) }
+    }
+
+    /// The playback's position within `duration`.
+    private nonisolated func currentPosition(within duration: Double) -> Double {
+        let source = position.withLock { $0 }
+        return min(max(source?.read() ?? 0, 0), duration)
+    }
+
+    /// Checks the window's progress every `timelineInterval` while `tracking` (from AVKit's will-start until PiP ends).
+    private func trackTimeline(_ tracking: Bool) {
+        timelineCheck?.cancel()
+        timelineCheck = nil
+        guard tracking else { return }
+        timelineCheck = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: Self.timelineInterval)
+                guard !Task.isCancelled, let self else { return }
+                self.checkTimeline()
+            }
+        }
+    }
+
+    /// Hands AVKit the range again when the window's progress is off: a duration known since a live range was handed,
+    /// another duration, or a progress more than `timelineTolerance` from the position. Playing, the window shows the
+    /// clock less the range's start; paused, the position the range was handed at.
+    private func checkTimeline() {
+        let timebase = layer.controlTimebase
+        clock.withLockUnchecked { $0 = timebase }
+        guard let controller, let timebase else { return }
+        let report = playback.withLock { $0 }
+        let handed = timeline.withLock { $0 }
+        guard let start = handed.start else {
+            if report.duration > 0, !report.live { controller.invalidatePlaybackState() }
+            return
+        }
+        guard report.duration == handed.duration else { return controller.invalidatePlaybackState() }
+        let shown = report.paused ? handed.position : CMTimeGetSeconds(CMTimeSubtract(CMTimebaseGetTime(timebase), start))
+        if abs(shown - currentPosition(within: report.duration)) > Self.timelineTolerance {
+            controller.invalidatePlaybackState()
+        }
+    }
+
     /// Starts PiP, or stops it when it is up.
     func toggle() {
         guard let controller else { return }
@@ -148,6 +232,7 @@ final class PictureInPicture: NSObject {
         self.controller = nil
         recheck?.cancel()
         recheck = nil
+        trackTimeline(false)
         possible = false
     }
 
@@ -162,7 +247,9 @@ final class PictureInPicture: NSObject {
     private func update() {
         guard let controller else { return }
         let system = controller.isPictureInPicturePossible
-        let timebase = layer.controlTimebase != nil
+        let clockNow = layer.controlTimebase
+        clock.withLockUnchecked { $0 = clockNow }
+        let timebase = clockNow != nil
         let frame: Bool
         if #available(iOS 17.4, *) {
             frame = layer.isReadyForDisplay
@@ -208,6 +295,7 @@ extension PictureInPicture: AVPictureInPictureControllerDelegate {
         Task { @MainActor in
             self.starting = true
             self.drawSubtitlesInPicture(true)
+            self.trackTimeline(true)
         }
     }
 
@@ -234,6 +322,7 @@ extension PictureInPicture: AVPictureInPictureControllerDelegate {
         Task { @MainActor in
             log.info("picture in picture stopped: \(self.restoring ? "back to the player" : "closed, pausing", privacy: .public)")
             self.active = false
+            self.trackTimeline(false)
             self.drawSubtitlesInPicture(false)
             if !self.restoring { self.perform(MediaCommandPause.shared) }
             self.restoring = false
@@ -247,6 +336,7 @@ extension PictureInPicture: AVPictureInPictureControllerDelegate {
         log.error("picture in picture failed to start: \(String(describing: error), privacy: .public)")
         Task { @MainActor in
             self.starting = false
+            self.trackTimeline(false)
             self.drawSubtitlesInPicture(false)
             if self.buttonStart { self.onStartFailed?() }
             self.buttonStart = false
@@ -259,11 +349,18 @@ extension PictureInPicture: AVPictureInPictureSampleBufferPlaybackDelegate {
         send { playing ? MediaCommandPlay.shared as any MediaCommand : MediaCommandPause.shared }
     }
 
+    /// The range from the display layer's clock less the position, as long as the duration; for a live playback, one of
+    /// unknown duration or before the layer has a clock, a live range: no progress, no skipping.
     nonisolated func pictureInPictureControllerTimeRangeForPlayback(_ pictureInPictureController: AVPictureInPictureController) -> CMTimeRange {
         let report = playback.withLock { $0 }
-        // A live playback, or one of unknown duration, shows as live: no progress, no skipping.
-        guard report.duration > 0, !report.live else { return CMTimeRange(start: .negativeInfinity, duration: .positiveInfinity) }
-        return CMTimeRange(start: .zero, duration: CMTime(seconds: report.duration, preferredTimescale: 1000))
+        guard report.duration > 0, !report.live, let timebase = clock.withLockUnchecked({ $0 }) else {
+            timeline.withLock { $0 = Timeline() }
+            return CMTimeRange(start: .negativeInfinity, duration: .positiveInfinity)
+        }
+        let position = currentPosition(within: report.duration)
+        let start = CMTimeSubtract(CMTimebaseGetTime(timebase), CMTime(seconds: position, preferredTimescale: 1_000_000_000))
+        timeline.withLock { $0 = Timeline(start: start, duration: report.duration, position: position) }
+        return CMTimeRange(start: start, duration: CMTime(seconds: report.duration, preferredTimescale: 1_000_000_000))
     }
 
     nonisolated func pictureInPictureControllerIsPlaybackPaused(_ pictureInPictureController: AVPictureInPictureController) -> Bool {
@@ -281,8 +378,14 @@ extension PictureInPicture: AVPictureInPictureSampleBufferPlaybackDelegate {
         completion completionHandler: @escaping () -> Void
     ) {
         let seconds = skipInterval.seconds
-        send { MediaCommandSeekBy(seconds: seconds) }
-        completionHandler()
+        let completion = UncheckedBox(completionHandler)
+        Task { @MainActor in
+            self.perform(MediaCommandSeekBy(seconds: seconds))
+            // The seek lands on the engine's queue: the window reads the range once it has.
+            try? await Task.sleep(for: Self.skipSettle)
+            self.controller?.invalidatePlaybackState()
+            completion.value()
+        }
     }
 }
 #endif
