@@ -45,10 +45,12 @@ staticPasswords:
 
 staticClients:
   # What the apps use against a self-hosted OIDC provider: a public client, with authorization code + PKCE and a
-  # loopback redirect (phones, desktop), or the device flow (TVs, Apple devices; Dex needs its callback listed here).
+  # loopback redirect (phones, desktop), or the device flow (TVs, Apple devices). A client that lists redirect URIs
+  # must list Dex's device callback too: the issuer's path followed by /device/callback (compose.dev.yaml's issuer
+  # ends in /dex).
   - id: tortuga-dev
     name: Tortuga (development)
     public: true
     redirectURIs:
       - http://127.0.0.1:53682/callback
-      - /device/callback
+      - /dex/device/callback

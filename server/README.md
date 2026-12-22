@@ -160,9 +160,11 @@ Tortuga's clients issued is therefore never sent to a server but the hosted one,
 sign-in there. A self-hosted server brings its own OAuth apps:
 
 - **Your own OpenID Connect provider** (Authentik, Keycloak, Dex, …): register a *public* client (authorization code
-  with PKCE, loopback redirect URIs such as `http://127.0.0.1:53682/callback`) and set `TORTUGA_OIDC_ISSUER` (exactly
-  the provider's `issuer`, a trailing slash included, as its tokens carry it), `TORTUGA_OIDC_CLIENT_IDS` and a button
-  label in `TORTUGA_OIDC_NAME`. The apps read these from `/v2/info`.
+  with PKCE, loopback redirect URIs such as `http://127.0.0.1:53682/callback`, and the device flow, which TVs and Apple
+  devices use) and set `TORTUGA_OIDC_ISSUER` (exactly the provider's `issuer`, a trailing slash included, as its tokens
+  carry it), `TORTUGA_OIDC_CLIENT_IDS` and a button label in `TORTUGA_OIDC_NAME`. The apps read these from
+  `/v2/info`. Dex also needs its device callback among the client's redirect URIs: the issuer's path followed by
+  `/device/callback` (`/dex/device/callback` for an issuer `https://idp.example.com/dex`).
 - **GitHub, through your own GitHub OAuth App.** At GitHub, Settings → Developer settings → OAuth Apps → New OAuth
   App (an OAuth App, not a GitHub App): any name and homepage, the authorization callback URL
   `<your server's URL>/v2/auth/github/return` (the address the apps use for the server), then *Enable Device Flow*
