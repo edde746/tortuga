@@ -529,8 +529,8 @@ internal class TestReport(private val path: Path) : PlayerAppsObserver {
     }
 
     /**
-     * What the run ran on: the OS, the JVM, the mpv library, the Wayland display, and what draws the [window] (its
-     * graphics adapter, WARP's software renderer marked; null without a window).
+     * What the run ran on: the OS, the JVM, the mpv library, the Wayland display, what draws the [window] (its
+     * graphics adapter, WARP's software renderer marked; null without a window) and the window's double-click interval.
      */
     private fun env(window: AppWindow?): Map<String, Any?> = linkedMapOf(
         "os" to System.getProperty("os.name"),
@@ -539,6 +539,7 @@ internal class TestReport(private val path: Path) : PlayerAppsObserver {
         "mpvLibrary" to runCatching { dev.edde746.mpv.engine.jvm.MpvNatives.library.toString() }.getOrNull(),
         "waylandDisplay" to System.getenv("WAYLAND_DISPLAY"),
         "renderer" to window?.state?.let { it.adapterName + if (it.isWarpAdapter) " (WARP)" else "" },
+        "doubleClickMs" to window?.state?.doubleClickTimeoutMillis,
     )
 
     /** Writes [text] to [target] through a temporary file moved over it, so a reader never sees half a file. */
