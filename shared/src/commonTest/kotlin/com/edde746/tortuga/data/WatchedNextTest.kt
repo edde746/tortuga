@@ -131,6 +131,18 @@ class WatchedNextTest {
     }
 
     @Test
+    fun aRewatchOfASeriesOutOfContinueWatchingPutsTheNextUnwatchedEpisodeThere() = runTest {
+        // Marked, never played: the item rests on no episode.
+        watchedThrough(3)
+        data.library.recordProgress(p, show.id, e(2), 100_000, duration, show)
+        assertEquals(e(4), state().videoId)
+        assertEquals(1, state().timeOffset)
+        data.library.recordProgress(p, show.id, e(2), 1_400_000, duration, show, watched = true)
+        assertEquals(e(4), card()!!.videoId, "the rest of the rewatch leaves it there")
+        assertEquals(0, state().overallTimeWatched, "a rewatch counts no time")
+    }
+
+    @Test
     fun unmarkingAnEpisodeStillWorks() = runTest {
         watchedThrough(4)
         data.library.recordProgress(p, show.id, e(5), 1_000_000, duration, show, watched = true)

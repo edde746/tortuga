@@ -8,6 +8,7 @@ import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.model.Video
 import com.edde746.tortuga.playback.session.isEpisode
+import com.edde746.tortuga.playback.session.nextUnwatched
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -104,7 +105,8 @@ class LibraryRepository internal constructor(private val db: Db) {
      *   [ProgressUpdate.crossedWatchedThreshold] reports it. An episode then moves the pointer on in the same write
      *   ([LibraryItemState.settled]).
      * - Unlike Stremio, a rewatch (an episode of [meta] already watched that the pointer isn't on) leaves the pointer
-     *   where it is: Continue Watching keeps the episode it had, and the rewatch's position is the player's alone.
+     *   where it is: Continue Watching keeps the episode it had, and the rewatch's position is the player's alone. With
+     *   no position to keep, the item moves to the next episode not watched after it ([movedOnFrom]).
      *
      * Returns `null` when the item doesn't exist ([upsertFromMeta] creates it). [at] as for [addToLibrary].
      */
@@ -121,7 +123,7 @@ class LibraryRepository internal constructor(private val db: Db) {
         db.write(at) {
             val row = liveRow(profileId, itemId) ?: return@write null
             if (meta != null && row.video_id != videoId && meta.isEpisode(videoId) && WatchedBitField.of(row.watched, meta).isWatched(videoId)) {
-                return@write ProgressUpdate(save(row.copy(last_watched = now()), meta).toModel(), crossedWatchedThreshold = false)
+                return@write ProgressUpdate(save(movedOnFrom(row, meta, videoId).copy(last_watched = now()), meta).toModel(), crossedWatchedThreshold = false)
             }
             var next = row.copy(last_watched = now())
             next = if (row.video_id != videoId) {
@@ -321,6 +323,17 @@ class LibraryRepository internal constructor(private val db: Db) {
     private fun Tx.rowForMarks(profileId: String, meta: MetaItem, watched: Boolean): Library_item? {
         val snapshot = meta.librarySnapshot()
         return liveRow(profileId, meta.id)?.let { withMeta(it, snapshot) } ?: if (watched) newRow(profileId, snapshot) else null
+    }
+
+    /**
+     * [row] after a playback of [videoId], an episode of [meta] watched already: on the next episode out that isn't, at
+     * its start (Up next), so the series played is in Continue Watching; as it was when it has a position to keep, or
+     * nothing is left to watch after [videoId].
+     */
+    private fun Tx.movedOnFrom(row: Library_item, meta: MetaItem, videoId: String): Library_item {
+        if (row.time_offset > 0) return row
+        val next = meta.nextUnwatched(videoId, WatchedBitField.of(row.watched, meta), Instant.fromEpochMilliseconds(now())) ?: return row
+        return row.advancedTo(next.id).let { if (it.removed) it.copy(temp = true) else it }
     }
 
     /** [row] with [meta]'s fields, its poster as [keptPoster] keeps it. */
