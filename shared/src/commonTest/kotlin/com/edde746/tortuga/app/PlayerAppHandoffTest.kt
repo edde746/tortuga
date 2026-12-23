@@ -181,7 +181,7 @@ class PlayerAppHandoffTest {
         app.playback.play(w.movie(), VLC.id)
         w.settle()
         assertEquals(0.0, w.launcher.media.startSeconds)
-        assertEquals(PlayerAppTitle.Playing(MOVIE.id, MOVIE.id, "VLC", 0, 0, paused = false), handoff.title(setOf(MOVIE.id)).first())
+        assertEquals(PlayerAppTitle.Playing(MOVIE.id, MOVIE.id, "VLC", 0, 0, paused = false), handoff.title(MOVIE::holds).first())
 
         w.launcher.report(PlayerAppEvent.Started)
         var position = 0L
@@ -199,7 +199,7 @@ class PlayerAppHandoffTest {
         report(paused = true)
         w.settle()
         assertEquals(20_000, w.item(MOVIE.id)?.state?.timeOffset, "saved on pause")
-        assertEquals(PlayerAppTitle.Playing(MOVIE.id, MOVIE.id, "VLC", 20_000, 100_000, paused = true), handoff.title(setOf(MOVIE.id)).first())
+        assertEquals(PlayerAppTitle.Playing(MOVIE.id, MOVIE.id, "VLC", 20_000, 100_000, paused = true), handoff.title(MOVIE::holds).first())
         assertEquals(0, w.item(MOVIE.id)?.state?.timesWatched)
 
         playTo(85_000)
@@ -230,7 +230,7 @@ class PlayerAppHandoffTest {
         val item = assertNotNull(w.item(MOVIE.id))
         assertEquals(0, item.state.timeOffset, "left in the credits: the movie starts over next time")
         assertEquals(1, item.state.timesWatched)
-        assertNull(handoff.title(setOf(MOVIE.id)).first(), "nothing to ask: VLC said where it stopped")
+        assertNull(handoff.title(MOVIE::holds).first(), "nothing to ask: VLC said where it stopped")
         assertNotNull(w.data.streamHistory.lastStream(w.profileId, MOVIE.id, MOVIE.id))
         app.close()
     }

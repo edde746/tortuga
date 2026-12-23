@@ -2,6 +2,7 @@ package com.edde746.tortuga.playback.session
 
 import com.edde746.tortuga.data.library.LibraryItem
 import com.edde746.tortuga.data.library.LibraryRepository
+import com.edde746.tortuga.data.library.ProgressUpdate
 import com.edde746.tortuga.data.settings.ProfileSettings
 import com.edde746.tortuga.data.settings.SubtitleMode
 import com.edde746.tortuga.lang.LanguageTags
@@ -87,12 +88,13 @@ internal fun pastCredits(positionSeconds: Double, durationSeconds: Double, credi
         (positionSeconds > durationSeconds * PlaybackSession.CREDITS_THRESHOLD || (creditsStart != null && positionSeconds >= creditsStart))
 
 /**
- * Records [videoId] of [meta] at [timeMs] of [durationMs] ([LibraryRepository.recordProgress]), [watched] when the
- * playback counts it as watched ([countsAsWatched]); an episode that comes to count moves the library's pointer on in
- * that write. Crossing into watched pushes to sync at once, as [flush] does.
+ * Records [videoId] of [meta] at [timeMs] of [durationMs] on the item [itemId] ([LibraryRepository.recordProgress],
+ * whose result it returns), [watched] when the playback counts it as watched ([countsAsWatched]); an episode that comes
+ * to count moves the library's pointer on in that write. Crossing into watched pushes to sync at once, as [flush] does.
  */
 internal suspend fun LibraryRepository.saveProgress(
     profileId: String,
+    itemId: String,
     meta: MetaItem,
     videoId: String,
     timeMs: Long,
@@ -100,9 +102,10 @@ internal suspend fun LibraryRepository.saveProgress(
     watched: Boolean,
     sync: SyncTrigger,
     flush: Boolean,
-) {
-    val update = recordProgress(profileId, meta.id, videoId, timeMs, durationMs, meta, watched)
+): ProgressUpdate? {
+    val update = recordProgress(profileId, itemId, videoId, timeMs, durationMs, meta, watched)
     if (flush || update?.crossedWatchedThreshold == true) sync.flushNow()
+    return update
 }
 
 /**

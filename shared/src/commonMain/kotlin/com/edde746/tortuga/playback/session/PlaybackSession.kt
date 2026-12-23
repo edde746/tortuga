@@ -409,11 +409,10 @@ class PlaybackSession internal constructor(
     override fun playNextEpisode(byItself: Boolean) {
         val request = request ?: return
         val next = nextVideo ?: return
+        val recording = recording ?: return
         if (closed) return
         // Like stremio-core's NextVideo: the pointer moves to the next episode now, whatever the position.
-        playEpisode(request, next, nextPick ?: pickEpisode(request, next)) {
-            if (byItself) library.moveOn(profileId, request.meta, request.videoId, next) else library.advanceToVideo(profileId, request.meta, next.id)
-        }
+        playEpisode(request, next, nextPick ?: pickEpisode(request, next)) { recording.goOnTo(next, byItself) }
     }
 
     override fun playPreviousEpisode() {

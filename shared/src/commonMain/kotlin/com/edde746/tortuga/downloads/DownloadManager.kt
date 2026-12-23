@@ -1092,12 +1092,13 @@ class DownloadManager internal constructor(
     /**
      * [runRule]'s run of [rule], started at [now]: in episode order from the library's pointer on, never deleting. The
      * meta is fetched again first (new episodes; the rule keeps its name and poster), else [known] or the saved one, as
-     * the rule's own title whatever id of it an addon answers with ([MetaItem.ids]): its downloads are kept, counted and
-     * stopped by that. An answer that doesn't carry the rule's id queues under its own and leaves what is saved of the
-     * rule's title as it is. How it went is saved on the rule ([KeepSyncedRule.failure]): failed when the addons gave no
-     * meta (the run goes on with the meta it has; the episodes they added since wait for its next run), or when it wants
-     * episodes while a full disk stopped the queue; else not failed. Returns what it queued; null when it had no meta at
-     * all, or the rule was paused or stopped meanwhile.
+     * the rule's own title whatever id of it an addon answers with ([MetaItem.ids]; one that doesn't show the rule's id
+     * has to have its name, [MetaItem.unprovenId]): its downloads are kept, counted and stopped by that. An answer of
+     * another title queues under its own id and leaves what is saved of the rule's title as it is. How it went is saved
+     * on the rule ([KeepSyncedRule.failure]): failed when the addons gave no meta (the run goes on with the meta it has;
+     * the episodes they added since wait for its next run), or when it wants episodes while a full disk stopped the
+     * queue; else not failed. Returns what it queued; null when it had no meta at all, or the rule was paused or stopped
+     * meanwhile.
      */
     private suspend fun topUp(rule: SyncRule, known: MetaItem?, now: Long): RuleRun? {
         val profileId = rule.profileId
@@ -1116,7 +1117,7 @@ class DownloadManager internal constructor(
         }
 
         val answered = fetched ?: known ?: repo.savedMeta(metaId)?.meta ?: return ran(null, failed)
-        val rulesOwn = fetched == null || metaId in fetched.ids
+        val rulesOwn = fetched == null || metaId in fetched.ids && (metaId != fetched.unprovenId || rule.title?.let(fetched::isNamed) == true)
         val meta = if (!rulesOwn || answered.id == metaId) answered else answered.copy(preview = answered.preview.copy(id = metaId), askedId = null)
         // Paused or stopped while the meta was fetched.
         if (repo.rule(profileId, metaId)?.paused != false) return null

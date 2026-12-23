@@ -112,9 +112,10 @@ data class MetaItem(
      */
     val addon: Descriptor? = null,
     /**
-     * The id the addon was asked for, where it answered with another ([id]) and the answer shows it is the same title
-     * ([askedBy]): an addon that keeps TMDB's ids answers `tt0903747` with `tmdb:1396`. What the device keeps of the
-     * title can be under either ([com.edde746.tortuga.data.library.LibraryRepository]). It isn't written with the item.
+     * The id the addon was asked for, where it answered with another ([id]) of the same title ([askedBy]): an addon that
+     * keeps TMDB's ids answers `tt0903747` with `tmdb:1396`, one that keeps IMDb's the other way round. What the device
+     * keeps of the title can be under either ([com.edde746.tortuga.data.library.LibraryRepository]), where nothing in
+     * the answer shows the id ([unprovenId]) only what is itself of this title. It isn't written with the item.
      */
     val askedId: String? = null,
 ) {
@@ -164,22 +165,60 @@ data class MetaItem(
     /** The video this title plays as a whole: its default one, which can go by another id (`tt…` of a `tmdb:…` movie), else its own id. */
     internal val titleVideoId: String get() = preview.behaviorHints.defaultVideoId ?: id
 
-    /** Every id the title is known by: its own first, then [askedId]. */
-    internal val ids: Set<String> get() = setOfNotNull(id, askedId)
+    /** The IMDb titles this item names as its own: its id, its `imdb_id` and its IMDb page. */
+    private val imdbTitles: Set<ImdbId> by lazy {
+        (listOf(id, preview.imdbId) + preview.links.filter { it.category == Link.IMDB }.map { it.imdbTitle }).mapNotNullTo(HashSet()) { it?.let(ImdbId::parse) }
+    }
 
     /**
-     * This item as the answer to a request for [asked]: its [askedId] where the item itself carries that id, as its
-     * IMDb title, its default video or its videos' prefix. An answer that doesn't can be any title, a wrong one too, and
-     * so can one that names another IMDb title than the one asked for, whatever its videos go by.
+     * The IMDb title this item is; null when it names none, or more than one, and for an anime list's entry, which can
+     * be one season of the IMDb title it names.
+     */
+    internal val imdbTitle: ImdbId? by lazy { imdbTitles.singleOrNull()?.takeIf { StremioId.parse(id) !is StremioId.Anime } }
+
+    /** Every id the title is known by: its own first, then [askedId] and its IMDb title's. */
+    internal val ids: Set<String> get() = setOfNotNull(id, askedId, imdbTitle?.value)
+
+    /**
+     * This item as the answer to a request for [asked]: its [askedId] where it can be that title.
+     *
+     * - An IMDb id has to be one the item itself carries, as its IMDb title, its default video or its videos' prefix: an
+     *   answer that doesn't can be any title, a wrong one too, and so can one that names another IMDb title. So does an
+     *   anime list's: its entry can be one season of the title that answers.
+     * - Of any other id the answer needn't say anything (an addon that keeps IMDb's ids answers `tmdb:1396` with
+     *   `tt0903747` alone): it can be the title asked for unless its own id is another of the same kind (`tmdb:1397`).
+     *   Without a sign the id is [unprovenId].
      */
     internal fun askedBy(asked: String): MetaItem {
         if (asked == id) return this
-        val title = ImdbId.parse(asked)
-        val named = (listOf(id, preview.imdbId) + preview.links.filter { it.category == Link.IMDB }.map { it.imdbTitle }).mapNotNull { it?.let(ImdbId::parse) }
-        if (title != null && named.any { it != title }) return this
-        val carried = title != null && named.isNotEmpty() || preview.behaviorHints.defaultVideoId == asked || videos.any { it.id.startsWith("$asked:") }
-        return if (carried) copy(askedId = asked) else this
+        val same = when (StremioId.parse(asked)) {
+            is StremioId.Imdb, is StremioId.Anime -> carries(asked)
+            else -> ImdbId.parse(id) != null || asked.substringBefore(':', "") != id.substringBefore(':', "")
+        }
+        return if (same) copy(askedId = asked) else this
     }
+
+    /** This item shows it is the title [asked]: it is its IMDb title and no other is, its default video or its videos' prefix. */
+    private fun carries(asked: String): Boolean {
+        val title = ImdbId.parse(asked)
+        if (title != null && imdbTitles.isNotEmpty()) return imdbTitles.all { it == title }
+        return preview.behaviorHints.defaultVideoId == asked || videos.any { it.id.startsWith("$asked:") }
+    }
+
+    /**
+     * [askedId] where nothing in this item shows it is that title: an addon can map the id to another one, so what is
+     * kept under it is this title's only where it says so itself, by its videos ([plays]) or its name ([isNamed]).
+     */
+    internal val unprovenId: String? by lazy { askedId?.takeUnless(::carries) }
+
+    /** [videoId] is one of this title's: one of [videos], or the title itself ([titleVideoId]). */
+    internal fun plays(videoId: String): Boolean = videoId == titleVideoId || video(videoId) != null
+
+    /** [name] is this title's, in any case. */
+    internal fun isNamed(name: String): Boolean = name.isNotBlank() && name.trim().equals(this.name.trim(), ignoreCase = true)
+
+    /** What is kept of the video [videoId] under [metaId] (a download, a player app's playback) is this title's. */
+    internal fun holds(metaId: String, videoId: String): Boolean = metaId in ids && (metaId != unprovenId || plays(videoId))
 
     /** The video [videoId] of [videos] (the first of an id listed twice); null when it isn't one of them. */
     internal fun video(videoId: String): Video? = positions[videoId]?.let(videos::get)

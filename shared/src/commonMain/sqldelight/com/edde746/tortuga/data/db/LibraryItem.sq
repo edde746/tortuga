@@ -42,6 +42,20 @@ CREATE INDEX library_item_dirty ON library_item(dirty, hlc);
 selectLive:
 SELECT * FROM library_item WHERE profile_id = ? AND item_id = ? AND deleted = 0;
 
+-- A title's items, by the ids its meta knows it by (data/library/LibraryRepository.kt).
+selectLiveOf:
+SELECT * FROM library_item WHERE profile_id = ? AND item_id IN ? AND deleted = 0;
+
+-- The same, and the items that rest on the IMDb title or one of its episodes, or whose marks are anchored on one: those
+-- video ids are in [:episodesFrom, :episodesTo), `tt0903747:` to `tt0903747;`. Reads all of the profile's items.
+selectLiveOfImdbTitle:
+SELECT * FROM library_item
+WHERE profile_id = :profileId AND deleted = 0 AND (
+    item_id IN :itemIds OR video_id = :title
+    OR (video_id >= :episodesFrom AND video_id < :episodesTo)
+    OR (watched >= :episodesFrom AND watched < :episodesTo)
+);
+
 select:
 SELECT * FROM library_item WHERE profile_id = ? AND item_id = ?;
 

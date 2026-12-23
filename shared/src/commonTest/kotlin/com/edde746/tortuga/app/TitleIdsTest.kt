@@ -327,12 +327,17 @@ class TitleIdsTest {
         assertEquals(emptyList(), page.watched(), "${t.ids}: deleted there")
     }
 
+    /** Two items an older build left, each addon's own. */
     @Test
-    fun ofTwoItemsTheAnswersIsTheOneShownAndChanged() = forACarriedId { t ->
-        t.library.addToLibrary(t.profile, t.asked.librarySnapshot())
+    fun ofTwoItemsTheOneLastWatchedIsTheOneShownAndChanged() = forACarriedId { t ->
+        t.library.markVideoWatched(t.profile, t.asked, episode(1, 3), watched = true)
+        val third = t.item(t.ids.asked)!!.state.watchedVideos
+        t.library.markVideoWatched(t.profile, t.asked, episode(1, 3), watched = false)
         t.library.markVideoWatched(t.profile, t.asked, episode(1, 1), watched = true)
+        t.library.addToLibrary(t.profile, t.asked.librarySnapshot())
+        t.w.clock.now += 1_000
         t.library.addToLibrary(t.profile, t.meta(t.ids.answered).librarySnapshot())
-        t.library.markVideoWatched(t.profile, t.meta(t.ids.answered), episode(1, 3), watched = true)
+        t.library.setWatchedVideos(t.profile, t.ids.answered, third)
         val other = t.item(t.ids.asked)
         val page = t.page()
         assertEquals(listOf(episode(1, 3)), page.watched(), "${t.ids}")
@@ -520,9 +525,9 @@ class TitleIdsTest {
         assertEquals(listOf("${t.ids.asked} ${episode(1, 2)}: S1E2 · Up next"), t.continueWatching(), "${t.ids}")
     }
 
-    /** The addon asked after the first answers sooner: its title shows, then the first one's with that one's own marks. */
+    /** The addon asked after the first answers sooner: its title shows, then the first one's, with the title's one item. */
     @Test
-    fun aLaterAnswerWithAnotherIdShowsWithWhatIsKeptUnderIt() = runTest {
+    fun aLaterAnswerWithAnotherIdShowsWithTheSameItem() = runTest {
         val t = World(this, bothWays.first()).start()
         t.library.markVideoWatched(t.profile, t.meta(TMDB), episode(1, 1), watched = true)
         t.library.markVideoWatched(t.profile, t.meta(IMDB), episode(1, 3), watched = true)
@@ -539,7 +544,8 @@ class TitleIdsTest {
         runCurrent()
         advanceTimeBy(6.seconds)
         runCurrent()
-        assertEquals(listOf("Meta" to listOf(episode(1, 3)), "TMDB" to listOf(episode(1, 1))), seen.distinct())
+        val both = listOf(episode(1, 1), episode(1, 3))
+        assertEquals(listOf("Meta" to both, "TMDB" to both), seen.distinct())
     }
 
     /** Both addons list the episode, and only the later answer brings a stream for it. */

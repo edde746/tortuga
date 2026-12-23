@@ -283,7 +283,7 @@ class DetailStore internal constructor(
     /** The title's playback in a player app: a live one, or the prompt; null for none. */
     private var playerAppTitle: PlayerAppTitle? = null
 
-    /** The meta of another id than [id] that [item] and [playerAppTitle] are followed for ([followItem]); null for [id]'s own. */
+    /** The meta that [item] and [playerAppTitle] are followed for ([followItem]); null for [id]'s own, whatever its title. */
     private var itemTitle: MetaItem? = null
 
     /** [itemTitle]'s item was read. */
@@ -296,7 +296,13 @@ class DetailStore internal constructor(
      */
     private var titleIds: Set<String> = setOf(id)
 
-    /** The ids whose downloads are followed: [id], the first answer's, the shown meta's and [deleting]'s, one title or not. */
+    /**
+     * The one of [titleIds] that nothing in the answer shows to be the title's ([MetaItem.unprovenId]): a download under
+     * it is the title's by its video, the rule by its name.
+     */
+    private var unprovenId: String? = null
+
+    /** The ids whose downloads are followed: [id], the first answer's, every one of the shown meta's and [deleting]'s, one title or not. */
     private val followedIds = MutableStateFlow(setOf(id))
 
     /** The titles saved with downloads of [followedIds], by the id they are saved under, as read. */
@@ -947,8 +953,8 @@ class DetailStore internal constructor(
     }
 
     /**
-     * Follows the library item and the player app's playback of [title], a meta of another id than [id], or of [id] for
-     * null, in place of the ones followed; they stay as they were read last until the new ones are.
+     * Follows the library item and the player app's playback of [title], or of [id] for null, in place of the ones
+     * followed; they stay as they were read last until the new ones are.
      */
     private fun followItem(title: MetaItem?) {
         itemTitle = title
@@ -956,7 +962,8 @@ class DetailStore internal constructor(
         itemJob?.cancel()
         val items = if (title == null) library.observeItem(profileId, id) else library.observeItem(profileId, title)
         itemJob = scope.launch {
-            combine(items, playerApps?.title(title?.ids ?: setOf(id)) ?: flowOf(null), ::Pair).distinctUntilChanged().collect { (kept, playing) ->
+            val inPlayerApp = playerApps?.title { metaId, videoId -> title?.holds(metaId, videoId) ?: (metaId == id) }
+            combine(items, inPlayerApp ?: flowOf(null), ::Pair).distinctUntilChanged().collect { (kept, playing) ->
                 item = kept
                 playerAppTitle = playing
                 itemKnown = true
@@ -998,7 +1005,9 @@ class DetailStore internal constructor(
     }
 
     /** The title's Keep synced rule: its own id's, else one kept under another of [titleIds]. */
-    private fun syncRule(): KeepSyncedRule? = titleIds.firstNotNullOfOrNull { titleId -> syncRules.firstOrNull { it.metaId == titleId } }
+    private fun syncRule(): KeepSyncedRule? = titleIds.firstNotNullOfOrNull { titleId ->
+        syncRules.firstOrNull { it.metaId == titleId && (titleId != unprovenId || meta?.isNamed(it.title) == true) }
+    }
 
     /** Follows a [DetailLink]: `stremio:` links inside the app, web pages (the title's website among them) outside. */
     fun openLink(id: String) {
@@ -1337,15 +1346,18 @@ class DetailStore internal constructor(
         // Offline the title saved with its downloads stands in, whatever an addon still answers; online once every
         // addon failed.
         val next = saved?.takeIf { !online } ?: ready ?: meta?.takeIf { asking } ?: saved?.takeIf { (addonsKnown || addonsUnreadable) && !asking }
-        followedIds.value = setOfNotNull(id, ready?.id, next?.id) + deleting?.downloads.orEmpty().map { it.metaId }
-        val answered = next?.takeIf { it.id != id }
+        followedIds.value = setOfNotNull(id, ready?.id) + next?.ids.orEmpty() + deleting?.downloads.orEmpty().map { it.metaId }
+        // What is kept under [id] is all there is of a title of that id alone.
+        val answered = next?.takeIf { it.ids.singleOrNull() != id || it.imdbTitle != null }
         if (answered !== itemTitle) followItem(answered)
-        // The page stays as it is until the item of a title of another id is read, which publishes again.
+        // The page stays as it is until the title's item is read, which publishes again.
         if (itemKnown && !itemRead) return
         meta = next
         // The saved title of [id] is known by the answer's id too, where the answer carries [id].
         titleIds = (next?.ids ?: setOf(id)) + setOfNotNull(ready?.id?.takeIf { next != null && ready.askedId == next.id })
-        titleDownloads = if (followedDownloads.all { it.metaId in titleIds }) followedDownloads else followedDownloads.filter { it.metaId in titleIds }
+        unprovenId = next?.unprovenId ?: ready?.takeIf { next != null && it.unprovenId == next.id }?.id
+        fun isTitles(download: Download) = download.metaId in titleIds && (download.metaId != unprovenId || next?.plays(download.videoId) == true)
+        titleDownloads = if (followedDownloads.all(::isTitles)) followedDownloads else followedDownloads.filter(::isTitles)
         showingSaved = next != null && next === saved
         followReleases(meta)
         if (meta != null) judge()

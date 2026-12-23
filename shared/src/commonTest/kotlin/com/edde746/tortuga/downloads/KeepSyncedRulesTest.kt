@@ -146,6 +146,20 @@ class KeepSyncedRulesTest {
         assertEquals(emptyList(), episodes(manager, h))
     }
 
+    /** A rule made with an addon that keeps TMDB's ids, whose series another now answers for with IMDb's alone. */
+    @Test
+    fun aRuleGoesOnUnderItsIdOnceAnotherAddonAnswers() = downloadsTest(fake = true) { h ->
+        h.serveCdn(bytes)
+        h.serveStreams(::stream)
+        h.data.addons.install(h.profileId, META_ADDON.transportUrl, """{"id":"org.example.meta","version":"1.0.0","name":"Meta","types":["series"],"resources":["meta"]}""")
+        h.routes["meta.example.com"] = { json("""{"meta":${AddonJson.encodeToString(MetaItem.serializer(), SHOW)},"cacheMaxAge":0}""") }
+        val manager = h.install()
+        manager.keepSynced(h.profileId, SHOW.copy(preview = SHOW.preview.copy(id = "tmdb:1396")), KeepSynced(2))
+        h.settle()
+        assertEquals(setOf("tmdb:1396"), manager.downloads(h.profileId).first().map { it.metaId }.toSet())
+        assertEquals(listOf("tt0903747:1:1", "tt0903747:1:2"), episodes(manager, h))
+    }
+
     @Test
     fun aWrongAnswerIsNeitherNamedNorKeptAsTheRulesSeries() = downloadsTest(fake = true) { h ->
         h.serveCdn(bytes)

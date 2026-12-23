@@ -99,7 +99,11 @@ internal class PlaybackRecorder(
         writes.close()
     }
 
-    /** One playback of [videoId] of [meta]: what it records. */
+    /**
+     * One playback of [videoId] of [meta]: what it records. All of it goes to one library item, the title's as the
+     * playback begins: a change to another of the title's items meanwhile (a sync) doesn't move it. Only once that item
+     * is gone is it the title's then.
+     */
     fun video(meta: MetaItem, videoId: String) = VideoRecording(meta, videoId)
 
     inner class VideoRecording(private val meta: MetaItem, private val videoId: String) {
@@ -113,8 +117,22 @@ internal class PlaybackRecorder(
         var movedOn = false
             private set
 
+        /** The item it records to, once known ([recordedItem]); read and set by the writes, one at a time. */
+        private var itemId: String? = null
+
+        private suspend fun recordedItem(): String =
+            itemId ?: library.item(profileId, meta)?.id?.also { itemId = it } ?: meta.id
+
         /** The library item, created or refreshed from the meta. */
-        fun saveItem() = write { library.upsertFromMeta(profileId, meta.librarySnapshot(), item = meta) }
+        fun saveItem() = write { itemId = library.upsertFromMeta(profileId, meta.librarySnapshot(), item = meta).id }
+
+        /**
+         * Moves the library's pointer to [next] as the player goes on to it: [byItself] only from this video
+         * ([LibraryRepository.moveOn]), else as the user asks ([LibraryRepository.advanceToVideo]). Runs in a [write].
+         */
+        suspend fun goOnTo(next: Video, byItself: Boolean) {
+            if (byItself) library.moveOn(profileId, meta, videoId, next, recordedItem()) else library.advanceToVideo(profileId, meta, next.id, recordedItem())
+        }
 
         /**
          * [choice] becomes the video's last stream ([StreamHistoryRepository]), unless it can't be played (a download
@@ -127,7 +145,7 @@ internal class PlaybackRecorder(
         /** A seek to [positionMillis] of [durationMillis]; none once it moved on. */
         fun recordSeek(positionMillis: Long, durationMillis: Long) {
             if (movedOn) return
-            write { library.recordSeek(profileId, meta.id, videoId, positionMillis, durationMillis, meta) }
+            write { library.recordSeek(profileId, recordedItem(), videoId, positionMillis, durationMillis, meta) }
         }
 
         /**
@@ -145,7 +163,9 @@ internal class PlaybackRecorder(
         fun saveProgress(positionMillis: Long, durationMillis: Long, thresholdPercent: Int, creditsStartMillis: Long?, flush: Boolean) {
             if (movedOn) return
             val watched = countsAsWatched(positionMillis, durationMillis, thresholdPercent, creditsStartMillis)
-            write { library.saveProgress(profileId, meta, videoId, positionMillis, durationMillis, watched, sync, flush) }
+            write {
+                library.saveProgress(profileId, recordedItem(), meta, videoId, positionMillis, durationMillis, watched, sync, flush)?.let { itemId = it.item.id }
+            }
             if (!watched || watchedSaved) return
             watchedSaved = true
             movedOn = meta.isEpisode(videoId)
@@ -157,7 +177,7 @@ internal class PlaybackRecorder(
          * moved on as it came to count; then sync pushes.
          */
         fun leave(pastCredits: Boolean, next: Video?) {
-            if (pastCredits && !movedOn) write { library.moveOn(profileId, meta, videoId, next) }
+            if (pastCredits && !movedOn) write { library.moveOn(profileId, meta, videoId, next, recordedItem()) }
             write { sync.flushNow() }
         }
     }

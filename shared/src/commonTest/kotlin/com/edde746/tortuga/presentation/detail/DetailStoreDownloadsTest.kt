@@ -16,6 +16,7 @@ import com.edde746.tortuga.playback.session.PlayRequest
 import com.edde746.tortuga.playback.session.STREAM_ADDON
 import com.edde746.tortuga.playback.session.json
 import com.edde746.tortuga.presentation.downloads.DownloadDeleteDialog
+import com.edde746.tortuga.presentation.downloads.META_ADDON
 import com.edde746.tortuga.presentation.downloads.downloaded
 import com.edde746.tortuga.presentation.downloads.installMetaAddon
 import com.edde746.tortuga.presentation.downloads.serveMeta
@@ -152,6 +153,79 @@ class DetailStoreDownloadsTest {
 
     @Test
     fun aDownloadKeptUnderTheAnswersIdIsOnThePageAndPlays() = aDownloadKeptUnder(answered)
+
+    /** The download and the rule one addon left under its id are the page's once the title is opened by TMDB's id and another answers. */
+    @Test
+    fun whatIsKeptOfATitleIsOnThePageOnceAnotherAddonAnswers() = downloadsTest { h ->
+        h.serveCdn(bytes)
+        val tmdb = answered.copy(preview = answered.preview.copy(imdbId = SHOW.id))
+        h.data.addons.install(h.profileId, META_ADDON.transportUrl, """{"id":"org.example.meta","version":"1.0.0","name":"Meta","types":["series"],"resources":["meta"]}""")
+        val manager = h.install()
+        for ((kept, answer) in listOf(tmdb to SHOW, SHOW to tmdb)) {
+            h.answer(answer)
+            val download = h.downloaded(kept, "tt0903747:1:1", cdnChoice("1-1.mkv"))
+            manager.keepSynced(h.profileId, kept, KeepSynced(1))
+            val host = Host()
+            val store = h.graph.detailStore(h.profileId, "series", tmdb.id, videoId = null, host)
+            h.settle()
+            assertEquals(DetailDownloadState.DOWNLOADED, store.state.value.episodes.first().download?.state, "kept under ${kept.id}")
+            val chosen = store.state.value.download!!.menu.flatMap { it.entries }.filter { it.selected }.map { it.id }
+            assertEquals(listOf("${DetailDownloads.SYNC_PREFIX}1"), chosen, "kept under ${kept.id}")
+            store.play()
+            h.settle()
+            assertEquals(download.id, host.played.single().local?.downloadId, "kept under ${kept.id}")
+            store.downloadAction(DetailDownloads.DELETE_ALL)
+            store.confirmDownloadDelete()
+            manager.stopKeepSynced(h.profileId, kept.id, deleteDownloads = true)
+            h.settle()
+            assertNull(h.download(download.id), "kept under ${kept.id}")
+        }
+    }
+
+    /**
+     * An addon that maps a TMDB id to another series' IMDb id answers with that series: the one asked for keeps its item,
+     * download and rule to itself, until the answer is of its name.
+     */
+    @Test
+    fun aSeriesAnsweredForAnotherLeavesWhatIsKeptOfThatOneAlone() = downloadsTest { h ->
+        h.serveCdn(bytes)
+        h.data.addons.install(h.profileId, META_ADDON.transportUrl, """{"id":"org.example.meta","version":"1.0.0","name":"Meta","types":["series"],"resources":["meta"]}""")
+        val asked = SHOW.copy(preview = SHOW.preview.copy(id = "tmdb:9", name = "Another Series"), videos = SHOW.videos.map { it.copy(id = it.id.replace(SHOW.id, "tmdb:9")) })
+        h.answer(asked)
+        val manager = h.install()
+        val library = h.data.library
+        library.addToLibrary(h.profileId, asked.librarySnapshot())
+        val download = h.downloaded(asked, "tmdb:9:1:1", cdnChoice("1-1.mkv"))
+        manager.keepSynced(h.profileId, asked, KeepSynced(1))
+        h.settle()
+        h.answer(SHOW)
+        val item = library.item(h.profileId, asked.id)
+        val store = h.graph.detailStore(h.profileId, "series", asked.id, videoId = null, Host())
+        h.settle()
+        assertEquals(SHOW.name, (store.state.value.body as? DetailBody.Page)?.header?.title)
+        assertEquals(false, store.state.value.inLibrary)
+        assertEquals(DetailDownloadState.AVAILABLE, store.state.value.download?.state)
+        assertEquals(emptyList(), store.state.value.download!!.menu.flatMap { it.entries }.filter { it.selected })
+        store.downloadAction(DetailDownloads.DELETE_ALL)
+        store.confirmDownloadDelete()
+        store.addToLibrary()
+        store.markWatched(true)
+        h.settle()
+        manager.pauseKeepSynced(h.profileId, asked.id, paused = false)
+        h.settle()
+        assertEquals(item, library.item(h.profileId, asked.id))
+        assertNotNull(manager.localVideo(h.profileId, asked.id, download.videoId))
+        assertEquals("Another Series", manager.keepSyncedRules(h.profileId).first().single().title)
+        assertEquals(listOf(download.videoId), manager.downloads(h.profileId).first().filter { it.metaId == asked.id }.map { it.videoId })
+
+        library.delete(h.profileId, SHOW.id)
+        h.answer(SHOW.copy(preview = SHOW.preview.copy(name = " another series")))
+        val right = h.graph.detailStore(h.profileId, "series", asked.id, videoId = null, Host())
+        h.settle()
+        assertEquals(true, right.state.value.inLibrary)
+        val chosen = right.state.value.download!!.menu.flatMap { it.entries }.filter { it.selected }.map { it.id }
+        assertEquals(listOf("${DetailDownloads.SYNC_PREFIX}1"), chosen)
+    }
 
     @Test
     fun aRuleKeptUnderTheIdAskedForIsThePagesAndIsTheOneChanged() = downloadsTest { h ->
