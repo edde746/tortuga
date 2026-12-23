@@ -573,15 +573,14 @@
       "invalidManifest": "Tệp manifest của tiện ích không hợp lệ.",
       "configurationRequired": "Cần cấu hình tiện ích này trước khi cài đặt.",
       "alreadyInstalled": "Tiện ích này đã được cài đặt.",
-      "notInstalled": "Tiện ích này chưa được cài đặt.",
-      "protectedAddon": "Tiện ích này được tích hợp sẵn và không thể gỡ hay tắt."
+      "notInstalled": "Tiện ích này chưa được cài đặt."
     },
     "title": "Tiện ích",
     "allTypes": "Tất cả",
     "empty": "Chưa cài tiện ích nào.",
     "emptyFiltered": "Không tiện ích nào đã cài có loại này.",
     "builtIn": "Tích hợp sẵn",
-    "builtInExplanation": "Tiện ích này được tích hợp sẵn và không thể gỡ hay tắt.",
+    "builtInExplanation": "Tiện ích này được tích hợp sẵn và không thể gỡ.",
     "cancel": "Hủy",
     "listSeparator": ", ",
     "factsJoin": "${first}\u00a0· ${second}",

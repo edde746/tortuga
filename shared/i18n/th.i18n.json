@@ -573,15 +573,14 @@
       "invalidManifest": "ไฟล์ manifest ของส่วนเสริมไม่ถูกต้อง",
       "configurationRequired": "ต้องตั้งค่าส่วนเสริมนี้ก่อนจึงจะติดตั้งได้",
       "alreadyInstalled": "ติดตั้งส่วนเสริมนี้แล้ว",
-      "notInstalled": "ยังไม่ได้ติดตั้งส่วนเสริมนี้",
-      "protectedAddon": "ส่วนเสริมนี้มีมาในตัว นำออกหรือปิดไม่ได้"
+      "notInstalled": "ยังไม่ได้ติดตั้งส่วนเสริมนี้"
     },
     "title": "ส่วนเสริม",
     "allTypes": "ทั้งหมด",
     "empty": "ยังไม่ได้ติดตั้งส่วนเสริม",
     "emptyFiltered": "ไม่มีส่วนเสริมที่ติดตั้งไว้สำหรับประเภทนี้",
     "builtIn": "ในตัว",
-    "builtInExplanation": "ส่วนเสริมนี้มีมาในตัว นำออกหรือปิดไม่ได้",
+    "builtInExplanation": "ส่วนเสริมนี้มีมาในตัว นำออกไม่ได้",
     "cancel": "ยกเลิก",
     "listSeparator": ", ",
     "factsJoin": "${first}\u00a0· ${second}",

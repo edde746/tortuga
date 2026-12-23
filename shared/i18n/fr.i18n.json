@@ -593,15 +593,14 @@
       "invalidManifest": "Le manifeste de l’add-on n’est pas valide.",
       "configurationRequired": "Cet add-on doit être configuré avant de pouvoir être installé.",
       "alreadyInstalled": "Cet add-on est déjà installé.",
-      "notInstalled": "Cet add-on n’est pas installé.",
-      "protectedAddon": "Cet add-on est intégré et ne peut être ni supprimé ni désactivé."
+      "notInstalled": "Cet add-on n’est pas installé."
     },
     "title": "Add-ons",
     "allTypes": "Tous",
     "empty": "Aucun add-on installé.",
     "emptyFiltered": "Aucun add-on installé ne propose ce type.",
     "builtIn": "Intégré",
-    "builtInExplanation": "Cet add-on est intégré et ne peut être ni supprimé ni désactivé.",
+    "builtInExplanation": "Cet add-on est intégré et ne peut pas être supprimé.",
     "cancel": "Annuler",
     "listSeparator": ", ",
     "factsJoin": "${first}\u00a0· ${second}",

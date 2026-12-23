@@ -583,15 +583,14 @@
       "invalidManifest": "Eklentinin manifest dosyası geçersiz.",
       "configurationRequired": "Bu eklentinin yüklenmeden önce yapılandırılması gerekiyor.",
       "alreadyInstalled": "Bu eklenti zaten yüklü.",
-      "notInstalled": "Bu eklenti yüklü değil.",
-      "protectedAddon": "Bu eklenti yerleşiktir; kaldırılamaz ve kapatılamaz."
+      "notInstalled": "Bu eklenti yüklü değil."
     },
     "title": "Eklentiler",
     "allTypes": "Tümü",
     "empty": "Yüklü eklenti yok.",
     "emptyFiltered": "Bu türde yüklü eklenti yok.",
     "builtIn": "Yerleşik",
-    "builtInExplanation": "Bu eklenti yerleşiktir; kaldırılamaz ve kapatılamaz.",
+    "builtInExplanation": "Bu eklenti yerleşiktir ve kaldırılamaz.",
     "cancel": "İptal",
     "listSeparator": ", ",
     "factsJoin": "${first}\u00a0· ${second}",

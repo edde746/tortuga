@@ -134,7 +134,6 @@ data class AddonTypeFilter(val id: String, val label: String, val selected: Bool
  *   without their agreement, that it gets none until they allow it in its details.
  * @param configurable it has a settings page (`{base}/configure`), opened in the browser by `configure`.
  * @param enabled its switch: off, it stays in the list but is asked for nothing (`setEnabled`).
- * @param canDisable the switch can be turned off: not for the addon that can't be removed.
  * @param enabledLabel the switch's name for assistive technology, "Use Example Streams".
  * @param canMoveUp it isn't first in the list shown (the filtered one, when a type is selected).
  * @param moveUpLabel the name of its Move up button, with its name: "Move Example Streams up".
@@ -154,7 +153,6 @@ data class AddonRow(
     val configurable: Boolean,
     val removable: Boolean,
     val enabled: Boolean,
-    val canDisable: Boolean,
     val enabledLabel: String,
     val canMoveUp: Boolean,
     val canMoveDown: Boolean,
@@ -196,7 +194,6 @@ data class AddonDetailsUiState(
     val removable: Boolean,
     val removeLabel: String,
     val enabled: Boolean,
-    val canDisable: Boolean,
     val enabledLabel: String,
     val enabledNote: String?,
     val watchActivity: AddonWatchActivity?,

@@ -39,7 +39,7 @@ import kotlin.time.Duration.Companion.seconds
  * fetched manifest shown against the installed copy):
  *
  * - the installed addons in order, reordered by moving up and down or by dragging to an index of the shown list;
- * - each addon's switch: off, it keeps its place and is asked for nothing (the built-in addon stays on);
+ * - each addon's switch: off, it keeps its place and is asked for nothing;
  * - removal after confirmation, except for the protected built-in addon (Cinemeta);
  * - "Configure", which opens `{base}/configure` through [host];
  * - installing from an `https://…/manifest.json` URL or a `stremio://` link: fetched, previewed, then installed or
@@ -231,7 +231,7 @@ class AddonsStore internal constructor(
         publish()
     }
 
-    /** Turns the addon on or off ([AddonRow.enabled]); the built-in addon stays on. */
+    /** Turns the addon on or off ([AddonRow.enabled]). */
     fun setEnabled(id: String, enabled: Boolean) {
         val addon = find(id) ?: return
         if (choices[addon.transportUrl]?.enabled == enabled) return
@@ -545,7 +545,6 @@ class AddonsStore internal constructor(
             configurable = AddonRegistry.configureUrl(addon) != null,
             removable = !addon.flags.protected,
             enabled = choice?.enabled != false,
-            canDisable = !addon.flags.protected,
             enabledLabel = T.addons.enabledNamed(name),
             canMoveUp = index > 0,
             canMoveDown = index < lastIndex,
@@ -580,7 +579,6 @@ class AddonsStore internal constructor(
             removable = !addon.flags.protected,
             removeLabel = text.remove,
             enabled = choices[addon.transportUrl]?.enabled != false,
-            canDisable = !addon.flags.protected,
             enabledLabel = text.enabled,
             enabledNote = text.enabledOff.takeIf { choices[addon.transportUrl]?.enabled == false },
             watchActivity = if (manifest.receivesWatchActivity) {

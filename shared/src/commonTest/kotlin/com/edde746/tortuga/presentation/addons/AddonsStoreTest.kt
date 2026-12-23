@@ -339,7 +339,7 @@ class AddonsStoreTest {
         assertEquals(T.addons.builtIn, cinemeta.note)
         f.addons.remove(cinemeta.id)
         assertNull(f.state.removeDialog)
-        assertEquals(T.addons.error.protectedAddon, f.state.notice)
+        assertEquals(T.addons.builtInExplanation, f.state.notice)
         assertEquals(3, f.state.rows.size)
 
         val streams = f.id("Example Streams")
@@ -435,35 +435,45 @@ class AddonsStoreTest {
     private val scrobblerUrl = "https://scrobbler.example/manifest.json"
 
     @Test
-    fun theRowSwitchTurnsAnAddonOffAndOnAndTheBuiltInAddonStaysOn() = runTest {
+    fun theRowSwitchTurnsAnAddonTheBuiltInOneTooOffAndOnInItsPlace() = runTest {
         val f = fixture(streamsUrl)
-        val streams = f.id("Example Streams")
-        fun row(name: String) = f.state.rows.first { it.name == name }
-        assertTrue(row("Example Streams").enabled)
-        assertTrue(row("Example Streams").canDisable)
+        val all = listOf("Cinemeta", "OpenSubtitles v3", "Example Streams")
+        for (name in listOf("Example Streams", "Cinemeta")) {
+            val id = f.id(name)
+            fun row() = f.state.rows.first { it.name == name }
+            assertTrue(row().enabled, name)
 
-        f.addons.setEnabled(streams, false)
-        runCurrent()
-        assertFalse(row("Example Streams").enabled)
-        assertEquals(listOf("Cinemeta", "OpenSubtitles v3", "Example Streams"), f.names(), "off, it keeps its place")
-        assertEquals(listOf("Cinemeta", "OpenSubtitles v3"), f.registry.addons.value.map { it.manifest.name }, "and is asked for nothing")
-        f.addons.openDetails(streams)
-        assertEquals(false, f.state.details?.enabled)
-        assertEquals(T.addons.details.enabledOff, f.state.details?.enabledNote)
+            f.addons.setEnabled(id, false)
+            runCurrent()
+            assertFalse(row().enabled, name)
+            assertEquals(all, f.names(), "off, $name keeps its place")
+            assertEquals(all - name, f.registry.addons.value.map { it.manifest.name }, "and is asked for nothing")
+            f.addons.openDetails(id)
+            assertEquals(false, f.state.details?.enabled, name)
+            assertEquals(T.addons.details.enabledOff, f.state.details?.enabledNote, name)
 
-        f.addons.setEnabled(streams, true)
-        runCurrent()
-        assertTrue(row("Example Streams").enabled)
-        assertEquals(true, f.state.details?.enabled)
-        assertNull(f.state.details?.enabledNote)
-        assertEquals(listOf("Cinemeta", "OpenSubtitles v3", "Example Streams"), f.registry.addons.value.map { it.manifest.name })
+            f.addons.setEnabled(id, true)
+            runCurrent()
+            assertTrue(row().enabled, name)
+            assertEquals(true, f.state.details?.enabled, name)
+            assertNull(f.state.details?.enabledNote, name)
+            assertEquals(all, f.registry.addons.value.map { it.manifest.name })
+        }
+    }
 
-        assertFalse(row("Cinemeta").canDisable)
-        f.addons.setEnabled(f.id("Cinemeta"), false)
+    @Test
+    fun theBuiltInAddonTurnedOffStillCannotBeRemoved() = runTest {
+        val f = fixture()
+        val cinemeta = f.id("Cinemeta")
+        f.addons.setEnabled(cinemeta, false)
         runCurrent()
-        assertTrue(row("Cinemeta").enabled)
-        assertTrue(f.store.stored.first { it.transportUrl == DefaultAddons.CINEMETA_URL }.enabled)
-        assertEquals("Cinemeta", f.registry.addons.value.first().manifest.name)
+        f.addons.openDetails(cinemeta)
+        assertEquals(T.addons.builtInExplanation, f.state.details?.note)
+        assertEquals(false, f.state.details?.removable)
+        f.addons.remove(cinemeta)
+        assertNull(f.state.removeDialog)
+        assertEquals(T.addons.builtInExplanation, f.state.notice)
+        assertEquals(listOf(DefaultAddons.CINEMETA_URL to false, DefaultAddons.OPENSUBTITLES_URL to true), f.store.stored.map { it.transportUrl to it.enabled })
     }
 
     @Test

@@ -583,15 +583,14 @@
       "invalidManifest": "The addon's manifest is invalid.",
       "configurationRequired": "This addon has to be configured before it can be installed.",
       "alreadyInstalled": "This addon is already installed.",
-      "notInstalled": "This addon isn't installed.",
-      "protectedAddon": "This addon is built in and can't be removed or turned off."
+      "notInstalled": "This addon isn't installed."
     },
     "title": "Addons",
     "allTypes": "All",
     "empty": "No addons installed.",
     "emptyFiltered": "No installed addon has this type.",
     "builtIn": "Built in",
-    "builtInExplanation": "This addon is built in and can't be removed or turned off.",
+    "builtInExplanation": "This addon is built in and can't be removed.",
     "cancel": "Cancel",
     "listSeparator": ", ",
     "factsJoin": "${first}\u00a0· ${second}",

@@ -2,10 +2,12 @@
 
 package com.edde746.tortuga.kids
 
+import com.edde746.tortuga.addons.DefaultAddons
 import com.edde746.tortuga.app.AppOverlay
 import com.edde746.tortuga.app.AppSession
 import com.edde746.tortuga.app.FakeAppPlatform
 import com.edde746.tortuga.app.FakeHomeScreen
+import com.edde746.tortuga.app.addonRegistry
 import com.edde746.tortuga.data.profile.HomeCatalog
 import com.edde746.tortuga.data.settings.ProfileSetting
 import com.edde746.tortuga.downloads.cdnChoice
@@ -14,6 +16,7 @@ import com.edde746.tortuga.model.DeepLink
 import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.model.MetaItemPreview
 import com.edde746.tortuga.playback.resolve.lcgBytes
+import com.edde746.tortuga.presentation.board.BoardBody
 import com.edde746.tortuga.presentation.board.BoardStore
 import com.edde746.tortuga.presentation.board.groups
 import com.edde746.tortuga.presentation.board.items
@@ -241,6 +244,43 @@ class KidsProfileTest {
         assertEquals(blocked.byAddon, (ghostbusters.state.value.body as? DetailBody.Blocked)?.reason)
         assertNull((ghostbusters.state.value.body as? DetailBody.Page)?.header)
         assertEquals(listOf("/stream/movie/${TOY_STORY.id}.json"), w.addonPaths.filter { it.startsWith("/stream/") })
+        app.close()
+    }
+
+    @Test
+    fun withItsAddonsOffTheProfileStillBlocksWhatItCantJudge() = runTest {
+        val w = kidsWorld(homeCatalogs = HomeCatalog.family)
+        w.catalog("movie/family", TOY_STORY)
+        w.graph.data.addons.install(w.kids.id, DefaultAddons.CINEMETA_URL, DefaultAddons.CINEMETA_MANIFEST_JSON)
+        val registry = w.graph.addonRegistry(w.kids.id)
+        val blocked = T.kids.blocked
+        // Cinemeta alone, then every addon.
+        for (url in listOf(DefaultAddons.CINEMETA_URL, KIDS_ADDON_URL)) {
+            registry.setEnabled(url, false)
+            val app = w.open()
+            val board = app.boardStore()
+            fun page(type: String, id: String) = app.detailStore(Route.Detail(type, id)).also { runCurrent() }.state.value.body
+            fun reason(type: String, id: String) = (page(type, id) as? DetailBody.Blocked)?.reason
+
+            assertEquals(blocked.suggested(isolate("16")), reason("movie", DEADPOOL.id))
+            assertEquals(blocked.notRated, reason("movie", TWELVE_ANGRY_MEN.id), "without a suggested age")
+            assertEquals(blocked.notRated, reason("movie", "custom:1"), "without an id to look one up by")
+            w.ages.offline = true
+            assertEquals(blocked.unchecked, reason("series", BLUEY.id), "its suggested age couldn't be checked")
+            w.ages.offline = false
+            app.playback.play(DEADPOOL.playRequest(), playerId = null)
+            app.playback.play(TWELVE_ANGRY_MEN.playRequest(), playerId = null)
+            runCurrent()
+            assertEquals(emptyList(), w.platform.playbacks)
+            assertEquals(BoardBody.Empty(T.browse.board.empty), board.state.value.body, "no other catalog takes the place of its family rows")
+            app.close()
+        }
+        assertEquals(emptyList(), w.addonPaths, "nothing is asked about a blocked title")
+
+        val app = w.open()
+        val allowed = app.detailStore(Route.Detail("movie", TOY_STORY.id))
+        runCurrent()
+        assertEquals(DetailBody.Failed(T.detail.noAddons, detail = null), allowed.state.value.body)
         app.close()
     }
 

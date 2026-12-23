@@ -593,15 +593,14 @@
       "invalidManifest": "Manifestul extensiei nu este valid.",
       "configurationRequired": "Această extensie trebuie configurată înainte de a putea fi instalată.",
       "alreadyInstalled": "Această extensie este deja instalată.",
-      "notInstalled": "Această extensie nu este instalată.",
-      "protectedAddon": "Această extensie este integrată și nu poate fi eliminată sau dezactivată."
+      "notInstalled": "Această extensie nu este instalată."
     },
     "title": "Extensii",
     "allTypes": "Toate",
     "empty": "Nicio extensie instalată.",
     "emptyFiltered": "Nicio extensie instalată nu are acest tip.",
     "builtIn": "Integrată",
-    "builtInExplanation": "Această extensie este integrată și nu poate fi eliminată sau dezactivată.",
+    "builtInExplanation": "Această extensie este integrată și nu poate fi eliminată.",
     "cancel": "Anulează",
     "listSeparator": ", ",
     "factsJoin": "${first}\u00a0· ${second}",

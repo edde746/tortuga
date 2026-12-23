@@ -77,8 +77,8 @@ import kotlin.test.assertTrue
  * The Addons list on phones, tablets, desktop and TV: each row's ⋮ opens its menu, Move up and Move down where the
  * addon can go, Configure where it can be configured and Remove unless it is built in, in that order; screen readers
  * get the same entries as the row's actions. A right click opens the same menu, a long press none. Remove asks first,
- * from the menu or with Delete on desktop. Each addon but the built-in one has a switch, on TV beside its row, which a
- * remote reaches with Right; its details hold the switch and, for an addon that asks for it, the watch-activity one.
+ * from the menu or with Delete on desktop. Each addon has a switch, on TV beside its row, which a remote reaches with
+ * Right; its details hold the switch and, for an addon that asks for it, the watch-activity one.
  * Browse lists a catalog's addons, each opening the install preview, which offers Configure for an addon with
  * settings, and installs a new addon that asks for the user's watch activity only once its tick box is ticked. On TV
  * the remote reaches every line of the preview and of the details, however far below their room they reach. A link
@@ -278,25 +278,25 @@ class AddonsScreenTest {
         assertTrue(wrong.isEmpty(), wrong.joinToString("\n"))
     }
 
-    /**
-     * A row's switch turns its addon off and on again; the off row keeps its place and its menu. The built-in addon has
-     * no switch.
-     */
+    /** A row's switch, the built-in addon's too, turns its addon off and on again; the off row keeps its place and its menu. */
     @Test
-    fun theRowSwitchTurnsTheAddonOffAndOnAndTheBuiltInOneHasNone() {
+    fun theRowSwitchTurnsTheAddonOffAndOn() {
+        val menus = mapOf("cinemeta" to listOf(down), "opensubtitles" to listOf(up, down, configure, remove))
         for (formFactor in listOf(FormFactor.HANDHELD, FormFactor.DESKTOP)) runComposeUiTest {
-            calls.clear()
             off = emptySet()
             addons(formFactor)
-            onNode(hasContentDescription(T.addons.enabledNamed("Cinemeta"))).assertDoesNotExist()
-            val switch = onNode(hasContentDescription(T.addons.enabledNamed("OpenSubtitles")))
-            switch.performClick()
-            assertEquals(listOf("enabled:opensubtitles:false"), calls, "on $formFactor")
-            assertEquals(listOf("Cinemeta", "OpenSubtitles", "Example Streams"), names.values.sortedBy { rowNode(it).fetchSemanticsNode().boundsInRoot.top }, "on $formFactor")
-            assertEquals(listOf(up, down, configure, remove), actionsOf("OpenSubtitles"), "the off row's menu on $formFactor")
-            calls.clear()
-            switch.performClick()
-            assertEquals(listOf("enabled:opensubtitles:true"), calls, "on $formFactor")
+            for ((id, menu) in menus) {
+                val name = names.getValue(id)
+                val switch = onNode(hasContentDescription(T.addons.enabledNamed(name)))
+                calls.clear()
+                switch.performClick()
+                assertEquals(listOf("enabled:$id:false"), calls, "on $formFactor")
+                assertEquals(listOf("Cinemeta", "OpenSubtitles", "Example Streams"), names.values.sortedBy { rowNode(it).fetchSemanticsNode().boundsInRoot.top }, "on $formFactor")
+                assertEquals(menu, actionsOf(name), "$name's menu while off on $formFactor")
+                calls.clear()
+                switch.performClick()
+                assertEquals(listOf("enabled:$id:true"), calls, "on $formFactor")
+            }
         }
     }
 
@@ -320,15 +320,12 @@ class AddonsScreenTest {
     /**
      * On TV the switch is beside its row: Right from the row lands on it, Select turns the addon off, Right goes on to
      * the row's ↑, and Left back to the switch and the row, whose Select still opens its details and a held Select its
-     * menu. The built-in addon's row has no switch: Right from it lands on its ↓.
+     * menu.
      */
     @Test
     fun onTvTheDpadReachesTheRowsSwitchAndTogglesIt() = runComposeUiTest {
         val probe = FocusedProbe()
         addons(FormFactor.TV, probe)
-        onNodeWithText("Cinemeta").requestFocus()
-        press(Key.DirectionRight)
-        assertEquals("addons.row.0.down", probe.focused, "Right from Cinemeta")
 
         val steps = mutableListOf<String?>()
         onNodeWithText("Example Streams").requestFocus()
@@ -410,8 +407,7 @@ class AddonsScreenTest {
 
     /**
      * On TV the remote reaches every line of the details: past their last switch Down scrolls them until their last
-     * catalog shows whole, then goes on to the link's card; past their first, Up scrolls back to the name. The built-in
-     * addon's, with no switch, are a stop of their own (Up from the link's card) whose Down scrolls them.
+     * catalog shows whole, then goes on to the link's card; past their first, Up scrolls back to the name.
      */
     @Test
     fun onTvTheRemoteReachesEveryLineOfTheDetails() {
@@ -445,29 +441,11 @@ class AddonsScreenTest {
             }
             assertTrue(shownWhole("Example Streams"), "Up from the first switch: the name never showed whole; focus after each key: $focus")
         }
-        runComposeUiTest {
-            val probe = FocusedProbe()
-            order = listOf("opensubtitles", "streams")
-            details = cinemetaDetails().copy(catalogs = catalogs)
-            addons(FormFactor.TV, probe)
-            assertTrue(!shownWhole(catalogs.last()), "the built-in addon's last catalog shows as the details open: nothing to reach")
-            val focus = mutableListOf<String?>()
-            for (key in List(2) { Key.DirectionUp } + List(8) { Key.DirectionDown }) {
-                if (shownWhole(catalogs.last())) break
-                press(key)
-                focus += probe.focused
-            }
-            assertTrue(shownWhole(catalogs.last()), "the built-in addon's last catalog never showed whole; focus after each key: $focus")
-            assertEquals("addons.details.facts", probe.focused, "focus once it shows")
-        }
     }
 
-    /**
-     * The details' switches tell the store: Use this addon and, for an addon that asks for it, Send watch activity. The
-     * built-in addon's details have neither.
-     */
+    /** The details' switches tell the store: Use this addon and, for an addon that asks for it, Send watch activity. */
     @Test
-    fun theDetailsSwitchesTellTheStoreAndTheBuiltInOneHasNone() {
+    fun theDetailsSwitchesTellTheStore() {
         for (formFactor in listOf(FormFactor.HANDHELD, FormFactor.TV)) {
             runComposeUiTest {
                 calls.clear()
@@ -482,10 +460,13 @@ class AddonsScreenTest {
                 assertEquals("watchActivity:streams:false", calls.last(), "on $formFactor")
             }
             runComposeUiTest {
+                calls.clear()
                 details = cinemetaDetails()
                 addons(formFactor)
-                onNodeWithText(T.addons.details.enabled).assertDoesNotExist()
                 onNodeWithText(T.addons.watchActivity.title).assertDoesNotExist()
+                onNodeWithText(T.addons.details.enabled).performClick()
+                assertEquals(listOf("enabled:cinemeta:false"), calls, "on $formFactor")
+                onNodeWithText(T.addons.details.enabledOff).assertExists()
             }
         }
     }
@@ -548,7 +529,7 @@ class AddonsScreenTest {
         notice = notice,
     )
 
-    /** As the store lists [id] at [index]: Cinemeta built in (no switch), OpenSubtitles configurable. */
+    /** As the store lists [id] at [index]: Cinemeta built in, OpenSubtitles configurable. */
     private fun row(id: String, index: Int) = AddonRow(
         id = id,
         name = names.getValue(id),
@@ -559,7 +540,6 @@ class AddonsScreenTest {
         configurable = id == "opensubtitles",
         removable = id != "cinemeta",
         enabled = id !in off,
-        canDisable = id != "cinemeta",
         enabledLabel = T.addons.enabledNamed(names.getValue(id)),
         canMoveUp = index > 0,
         canMoveDown = index < order.lastIndex,
@@ -569,13 +549,13 @@ class AddonsScreenTest {
         moreLabel = T.detail.moreActionsNamed(isolate(names.getValue(id))),
     )
 
-    /** Cinemeta's details as the store gives them: built in, so with its note, no Remove and no switch. */
+    /** Cinemeta's details as the store gives them: built in, so with its note and no Remove. */
     private fun cinemetaDetails() = AddonDetailsUiState(
         id = "cinemeta", name = "Cinemeta", version = "Version 3.0.13", description = "The official addon for movie and series catalogs.",
         logo = null, background = null, typesLabel = "Types", types = "Movies, Series", resourcesLabel = "Provides", resources = "Catalogs, Metadata",
         catalogsLabel = "Catalogs", catalogs = listOf("Popular · Movies", "Popular · Series"), contactLabel = "Contact", contact = null,
         note = BUILT_IN_NOTE, configurable = false, configureLabel = "Configure", removable = false, removeLabel = "Remove",
-        enabled = true, canDisable = false, enabledLabel = T.addons.details.enabled, enabledNote = null, watchActivity = null,
+        enabled = true, enabledLabel = T.addons.details.enabled, enabledNote = null, watchActivity = null,
         share = ShareLinkUiState("Addon link", "Anyone with this link can use the addon as you set it up.", false, null, "Show link", "Hide link", "Copy link"),
     )
 
@@ -585,7 +565,7 @@ class AddonsScreenTest {
         logo = null, background = null, typesLabel = "Types", types = "Movies, Series", resourcesLabel = "Provides", resources = "Streams",
         catalogsLabel = "Catalogs", catalogs = emptyList(), contactLabel = "Contact", contact = null,
         note = null, configurable = false, configureLabel = "Configure", removable = true, removeLabel = "Remove",
-        enabled = true, canDisable = true, enabledLabel = T.addons.details.enabled, enabledNote = null,
+        enabled = true, enabledLabel = T.addons.details.enabled, enabledNote = null,
         watchActivity = AddonWatchActivity(T.addons.watchActivity.title, T.addons.watchActivity.explanation, checked = false),
         share = ShareLinkUiState("Addon link", "Anyone with this link can use the addon as you set it up.", false, null, "Show link", "Hide link", "Copy link"),
     )

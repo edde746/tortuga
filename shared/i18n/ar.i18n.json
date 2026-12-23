@@ -623,15 +623,14 @@
       "invalidManifest": "ملف بيان الإضافة غير صالح.",
       "configurationRequired": "يجب إعداد هذه الإضافة قبل تثبيتها.",
       "alreadyInstalled": "هذه الإضافة مثبتة بالفعل.",
-      "notInstalled": "هذه الإضافة غير مثبتة.",
-      "protectedAddon": "هذه الإضافة مدمجة ولا يمكن إزالتها أو إيقافها."
+      "notInstalled": "هذه الإضافة غير مثبتة."
     },
     "title": "الإضافات",
     "allTypes": "الكل",
     "empty": "لا توجد إضافات مثبتة.",
     "emptyFiltered": "لا توجد إضافة مثبتة من هذه الفئة.",
     "builtIn": "مدمجة",
-    "builtInExplanation": "هذه الإضافة مدمجة ولا يمكن إزالتها أو إيقافها.",
+    "builtInExplanation": "هذه الإضافة مدمجة ولا يمكن إزالتها.",
     "cancel": "إلغاء",
     "listSeparator": "، ",
     "factsJoin": "‏${first}\u00a0· ${second}",

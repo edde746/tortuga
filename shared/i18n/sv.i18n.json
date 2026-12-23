@@ -583,15 +583,14 @@
       "invalidManifest": "Tilläggets manifest är ogiltigt.",
       "configurationRequired": "Tillägget måste konfigureras innan det kan installeras.",
       "alreadyInstalled": "Tillägget är redan installerat.",
-      "notInstalled": "Tillägget är inte installerat.",
-      "protectedAddon": "Tillägget är inbyggt och kan inte tas bort eller stängas av."
+      "notInstalled": "Tillägget är inte installerat."
     },
     "title": "Tillägg",
     "allTypes": "Alla",
     "empty": "Inga tillägg installerade.",
     "emptyFiltered": "Inget installerat tillägg har den här typen.",
     "builtIn": "Inbyggt",
-    "builtInExplanation": "Tillägget är inbyggt och kan inte tas bort eller stängas av.",
+    "builtInExplanation": "Tillägget är inbyggt och kan inte tas bort.",
     "cancel": "Avbryt",
     "listSeparator": ", ",
     "factsJoin": "${first}\u00a0· ${second}",

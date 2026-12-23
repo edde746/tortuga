@@ -573,15 +573,14 @@
       "invalidManifest": "Manifes add-on tidak valid.",
       "configurationRequired": "Add-on ini harus dikonfigurasi sebelum dapat dipasang.",
       "alreadyInstalled": "Add-on ini sudah terpasang.",
-      "notInstalled": "Add-on ini belum terpasang.",
-      "protectedAddon": "Add-on ini bawaan dan tidak dapat dihapus atau dimatikan."
+      "notInstalled": "Add-on ini belum terpasang."
     },
     "title": "Add-on",
     "allTypes": "Semua",
     "empty": "Tidak ada add-on terpasang.",
     "emptyFiltered": "Tidak ada add-on terpasang dengan jenis ini.",
     "builtIn": "Bawaan",
-    "builtInExplanation": "Add-on ini bawaan dan tidak dapat dihapus atau dimatikan.",
+    "builtInExplanation": "Add-on ini bawaan dan tidak dapat dihapus.",
     "cancel": "Batal",
     "listSeparator": ", ",
     "factsJoin": "${first}\u00a0· ${second}",

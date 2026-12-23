@@ -603,15 +603,14 @@
       "invalidManifest": "Manifest dodatku jest nieprawidłowy.",
       "configurationRequired": "Ten dodatek trzeba skonfigurować przed instalacją.",
       "alreadyInstalled": "Ten dodatek jest już zainstalowany.",
-      "notInstalled": "Ten dodatek nie jest zainstalowany.",
-      "protectedAddon": "Ten dodatek jest wbudowany i nie można go usunąć ani wyłączyć."
+      "notInstalled": "Ten dodatek nie jest zainstalowany."
     },
     "title": "Dodatki",
     "allTypes": "Wszystkie",
     "empty": "Brak zainstalowanych dodatków.",
     "emptyFiltered": "Żaden zainstalowany dodatek nie obsługuje tego typu.",
     "builtIn": "Wbudowany",
-    "builtInExplanation": "Ten dodatek jest wbudowany i nie można go usunąć ani wyłączyć.",
+    "builtInExplanation": "Ten dodatek jest wbudowany i nie można go usunąć.",
     "cancel": "Anuluj",
     "listSeparator": ", ",
     "factsJoin": "${first}\u00a0· ${second}",

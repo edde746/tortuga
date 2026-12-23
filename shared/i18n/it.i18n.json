@@ -593,15 +593,14 @@
       "invalidManifest": "Il manifest dell'add-on non è valido.",
       "configurationRequired": "Questo add-on deve essere configurato prima di poter essere installato.",
       "alreadyInstalled": "Questo add-on è già installato.",
-      "notInstalled": "Questo add-on non è installato.",
-      "protectedAddon": "Questo add-on è integrato e non può essere rimosso né disattivato."
+      "notInstalled": "Questo add-on non è installato."
     },
     "title": "Add-on",
     "allTypes": "Tutti",
     "empty": "Nessun add-on installato.",
     "emptyFiltered": "Nessun add-on installato è di questo tipo.",
     "builtIn": "Integrato",
-    "builtInExplanation": "Questo add-on è integrato e non può essere rimosso né disattivato.",
+    "builtInExplanation": "Questo add-on è integrato e non può essere rimosso.",
     "cancel": "Annulla",
     "listSeparator": ", ",
     "factsJoin": "${first}\u00a0· ${second}",

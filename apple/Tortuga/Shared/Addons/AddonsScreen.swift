@@ -16,8 +16,8 @@ struct AddonsSettingsRoute: View {
 /// Settings' Addons section: the profile's addons in the user's order, filterable by type, each with its
 /// logo, name, a line of its version, types and what it provides, its note (watch activity not allowed yet) and its
 /// switch, which turns it off (it keeps
-/// its place, dimmed, and is asked for nothing; the built-in addon's stays on); opening one shows its details. Every row
-/// moves up or down, opens its configuration
+/// its place, dimmed, and is asked for nothing); opening one shows its details. Every row moves up or down, opens its
+/// configuration
 /// (the browser; on Apple TV a QR code to open on a phone) and is removed: iOS and the Mac, an `OrderedRow` dragged by
 /// its handle (on iOS a touch held on it), its actions in the menu of its ⋯ (on the Mac a right click too), the Mac's
 /// rows in a grouped form as Settings → Home's; on both the type filter and Install are the section's header row
@@ -310,20 +310,18 @@ private struct AddonListRow: View {
     }
 }
 
-/// An addon's switch in its row (iOS, macOS): none for the built-in addon, which stays on.
+/// An addon's switch in its row (iOS, macOS).
 private struct AddonSwitch: View {
     let row: AddonRow
     let index: Int
     let store: AddonsStore
 
     var body: some View {
-        if row.canDisable {
-            Toggle(row.enabledLabel, isOn: Binding(get: { row.enabled }, set: { store.setEnabled(id: row.id, enabled: $0) }))
-                .labelsHidden()
-                .toggleStyle(.switch)
-                .tint(Palette.switchOn)
-                .accessibilityIdentifier("addons.row.\(index).enabled")
-        }
+        Toggle(row.enabledLabel, isOn: Binding(get: { row.enabled }, set: { store.setEnabled(id: row.id, enabled: $0) }))
+            .labelsHidden()
+            .toggleStyle(.switch)
+            .tint(Palette.switchOn)
+            .accessibilityIdentifier("addons.row.\(index).enabled")
     }
 }
 #endif
@@ -331,11 +329,11 @@ private struct AddonSwitch: View {
 #if os(tvOS)
 /// The installed addons on tvOS: a column of rows, each its summary, a button that opens the details and turns white
 /// with focus (no lift), dimmed while the addon is off, then its switch: a round button beside it, Right from the row,
-/// showing a check while the addon is on and a crossed circle while it is off (none for the built-in addon). A system
-/// switch would be a row of its own, out of the summary's line. Its item menu (`menuEntries`, iOS's and the Mac's)
-/// moves it up or down, opens its configuration (as a QR code to open on a phone) and removes it (built-in addons
-/// stay); a row with none of these has no menu. Nothing in a row grows past the column's padding, so the list clips its
-/// rows at its edges: scrolled, none draws over Install and the type filter above it.
+/// showing a check while the addon is on and a crossed circle while it is off. A system switch would be a row of its
+/// own, out of the summary's line. Its item menu (`menuEntries`, iOS's and the Mac's) moves it up or down, opens its
+/// configuration (as a QR code to open on a phone) and removes it (built-in addons stay); a row with none of these has
+/// no menu. Nothing in a row grows past the column's padding, so the list clips its rows at its edges: scrolled, none
+/// draws over Install and the type filter above it.
 private struct TVAddonList: View {
     let addons: [AddonRow]
     let store: AddonsStore
@@ -365,21 +363,15 @@ private struct TVAddonList: View {
                         } else {
                             button.itemMenu(entries: entries, probe: "\(id).menu")
                         }
-                        let toggle = IconButton(
+                        IconButton(
                             systemImage: row.enabled ? "checkmark" : "circle.slash",
                             label: row.enabledLabel,
                             id: "\(id).enabled",
-                            enabled: row.canDisable,
                             symbolBox: 40
                         ) {
                             store.setEnabled(id: row.id, enabled: !row.enabled)
                         }
-                        if row.canDisable {
-                            toggle.accessibilityAddTraits(row.enabled ? [.isToggle, .isSelected] : .isToggle)
-                        } else {
-                            // The built-in addon's row keeps the switch's room: every row ends on one line.
-                            toggle.hidden().accessibilityHidden(true)
-                        }
+                        .accessibilityAddTraits(row.enabled ? [.isToggle, .isSelected] : .isToggle)
                     }
                 }
             }
@@ -601,21 +593,16 @@ private struct AddonDetailsSheet: View {
         #endif
     }
 
-    /// The addon's switch (none for the built-in addon, which stays on; while off, why it shows nothing) and, for an
-    /// addon that asks for it, whether it receives the user's watch activity, in a section of their own.
-    @ViewBuilder
+    /// The addon's switch (while off, why it shows nothing) and, for an addon that asks for it, whether it receives the
+    /// user's watch activity, in a section of their own.
     private var switches: some View {
-        if details.canDisable || details.watchActivity != nil {
-            Section {
-                if details.canDisable {
-                    SettingsToggleRow(title: details.enabledLabel, subtitle: details.enabledNote, checked: details.enabled, id: "addons.details.enabled") {
-                        store.setEnabled(id: details.id, enabled: $0)
-                    }
-                }
-                if let activity = details.watchActivity {
-                    SettingsToggleRow(title: activity.label, subtitle: activity.explanation, checked: activity.checked, id: "addons.details.watchActivity") {
-                        store.setWatchActivity(id: details.id, allowed: $0)
-                    }
+        Section {
+            SettingsToggleRow(title: details.enabledLabel, subtitle: details.enabledNote, checked: details.enabled, id: "addons.details.enabled") {
+                store.setEnabled(id: details.id, enabled: $0)
+            }
+            if let activity = details.watchActivity {
+                SettingsToggleRow(title: activity.label, subtitle: activity.explanation, checked: activity.checked, id: "addons.details.watchActivity") {
+                    store.setWatchActivity(id: details.id, allowed: $0)
                 }
             }
         }

@@ -290,14 +290,24 @@ final class SettingsTests: TortugaUITestCase {
         require("settings.section.addons", "the back button returns to Settings' list")
     }
 
-    /// An install link opened while an addon's details show: its install page comes up over the details, and Cancel
-    /// leaves the details as they were.
+    /// The built-in addon turned off by its row's switch reads off in its details too, which offer no Remove, and is
+    /// turned on again there. An install link opened while the details show: its install page comes up over them, and
+    /// Cancel leaves them as they were.
     func testInstallLinkOverAnAddonsDetailsShowsItsInstallPage() throws {
         try launchDev()
         openSection("addons")
-        activate(require("addons.row.0", timeout: 30, "Addons lists Cinemeta"))
+        let toggle = require("addons.row.0.enabled", timeout: 30, "Addons lists Cinemeta with its switch")
+        flipSwitch(toggle)
+        if !waitUntil(5, { !switchIsOn(toggle) }) { fail("a tap or click on Cinemeta's switch doesn't turn it off") }
+        shot("cinemeta off")
+        activate(require("addons.row.0", "Cinemeta stays listed"))
         require("addons.details.close", "a tap or click on Cinemeta opens its details")
+        let enabled = showOnScreen("addons.details.enabled", "Cinemeta's details show its switch")
+        if switchIsOn(enabled) { fail("the details' switch is on with Cinemeta off") }
         shot("cinemeta's details")
+        flipSwitch(enabled)
+        if !waitUntil(5, { switchIsOn(enabled) }) { fail("a tap or click on the details' switch doesn't turn Cinemeta on") }
+        if element("addons.details.remove").exists { fail("Cinemeta's details offer Remove") }
         openFromOutside(Self.installLink)
         requireInstallPreview(of: Self.installLinkAddon, "a stremio:// install link opened over an addon's details")
         shot("install page over the details")

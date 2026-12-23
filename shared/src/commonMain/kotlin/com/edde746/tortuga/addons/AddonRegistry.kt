@@ -158,12 +158,10 @@ class AddonRegistry(
 
     /**
      * Turns the addon on or off. Off, it keeps its place in the list and is asked for nothing: it leaves [addons].
-     * The addon that can't be removed can't be turned off either.
      *
-     * @throws AddonException [AddonError.NotInstalled] or, turning the built-in addon off, [AddonError.Protected].
+     * @throws AddonException [AddonError.NotInstalled].
      */
     suspend fun setEnabled(transportUrl: String, enabled: Boolean): Unit = mutex.withLock {
-        if (!enabled && DefaultAddons.flags(transportUrl).protected) throw AddonException(AddonError.Protected)
         update(transportUrl) { it.copy(enabled = enabled) }
     }
 
@@ -280,9 +278,8 @@ class AddonRegistry(
     private fun publish(entries: List<Entry>) {
         decoded = entries.associate { it.stored.key to it.descriptor }
         loaded = true
-        // The built-in addon is on whatever the stored switch says (an older or other client may have stored it off).
         val profileAddons = entries.mapNotNull { entry ->
-            entry.descriptor?.let { ProfileAddon(it, entry.stored.enabled || it.flags.protected, entry.stored.watchActivity) }
+            entry.descriptor?.let { ProfileAddon(it, entry.stored.enabled, entry.stored.watchActivity) }
         }
         installedState.value = profileAddons
         state.value = profileAddons.filter { it.enabled }.map { it.descriptor }

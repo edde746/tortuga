@@ -583,15 +583,14 @@
       "invalidManifest": "Het manifest van de add-on is ongeldig.",
       "configurationRequired": "Deze add-on moet worden geconfigureerd voordat je hem kunt installeren.",
       "alreadyInstalled": "Deze add-on is al geïnstalleerd.",
-      "notInstalled": "Deze add-on is niet geïnstalleerd.",
-      "protectedAddon": "Deze add-on is ingebouwd en kan niet worden verwijderd of uitgezet."
+      "notInstalled": "Deze add-on is niet geïnstalleerd."
     },
     "title": "Add-ons",
     "allTypes": "Alle",
     "empty": "Geen add-ons geïnstalleerd.",
     "emptyFiltered": "Geen geïnstalleerde add-on heeft dit type.",
     "builtIn": "Ingebouwd",
-    "builtInExplanation": "Deze add-on is ingebouwd en kan niet worden verwijderd of uitgezet.",
+    "builtInExplanation": "Deze add-on is ingebouwd en kan niet worden verwijderd.",
     "cancel": "Annuleren",
     "listSeparator": ", ",
     "factsJoin": "${first}\u00a0· ${second}",

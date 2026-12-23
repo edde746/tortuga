@@ -583,15 +583,14 @@
       "invalidManifest": "ऐडऑन का मेनिफ़ेस्ट अमान्य है।",
       "configurationRequired": "इस ऐडऑन को इंस्टॉल करने से पहले कॉन्फ़िगर करना होगा।",
       "alreadyInstalled": "यह ऐडऑन पहले से इंस्टॉल है।",
-      "notInstalled": "यह ऐडऑन इंस्टॉल नहीं है।",
-      "protectedAddon": "यह ऐडऑन बिल्ट-इन है और इसे हटाया या बंद नहीं किया जा सकता।"
+      "notInstalled": "यह ऐडऑन इंस्टॉल नहीं है।"
     },
     "title": "ऐडऑन",
     "allTypes": "सभी",
     "empty": "कोई ऐडऑन इंस्टॉल नहीं है।",
     "emptyFiltered": "इस टाइप का कोई ऐडऑन इंस्टॉल नहीं है।",
     "builtIn": "बिल्ट-इन",
-    "builtInExplanation": "यह ऐडऑन बिल्ट-इन है और इसे हटाया या बंद नहीं किया जा सकता।",
+    "builtInExplanation": "यह ऐडऑन बिल्ट-इन है और इसे हटाया नहीं जा सकता।",
     "cancel": "रद्द करें",
     "listSeparator": ", ",
     "factsJoin": "${first}\u00a0· ${second}",

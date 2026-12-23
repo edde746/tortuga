@@ -593,15 +593,14 @@
       "invalidManifest": "O manifesto do addon é inválido.",
       "configurationRequired": "Este addon precisa ser configurado antes de ser instalado.",
       "alreadyInstalled": "Este addon já está instalado.",
-      "notInstalled": "Este addon não está instalado.",
-      "protectedAddon": "Este addon é integrado e não pode ser removido nem desativado."
+      "notInstalled": "Este addon não está instalado."
     },
     "title": "Addons",
     "allTypes": "Todos",
     "empty": "Nenhum addon instalado.",
     "emptyFiltered": "Nenhum addon instalado tem este tipo.",
     "builtIn": "Integrado",
-    "builtInExplanation": "Este addon é integrado e não pode ser removido nem desativado.",
+    "builtInExplanation": "Este addon é integrado e não pode ser removido.",
     "cancel": "Cancelar",
     "listSeparator": ", ",
     "factsJoin": "${first}\u00a0· ${second}",

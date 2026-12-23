@@ -55,7 +55,7 @@ val AddonError.message: String
         is AddonError.ConfigurationRequired -> T.addons.error.configurationRequired
         AddonError.AlreadyInstalled -> T.addons.error.alreadyInstalled
         AddonError.NotInstalled -> T.addons.error.notInstalled
-        AddonError.Protected -> T.addons.error.protectedAddon
+        AddonError.Protected -> T.addons.builtInExplanation
     }
 
 class AddonException(val error: AddonError, cause: Throwable? = null) : Exception(error.toString(), cause)

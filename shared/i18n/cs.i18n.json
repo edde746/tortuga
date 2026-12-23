@@ -593,15 +593,14 @@
       "invalidManifest": "Manifest doplňku je neplatný.",
       "configurationRequired": "Tento doplněk je před instalací nutné nakonfigurovat.",
       "alreadyInstalled": "Tento doplněk už je nainstalovaný.",
-      "notInstalled": "Tento doplněk není nainstalovaný.",
-      "protectedAddon": "Tento doplněk je vestavěný a nelze ho odebrat ani vypnout."
+      "notInstalled": "Tento doplněk není nainstalovaný."
     },
     "title": "Doplňky",
     "allTypes": "Vše",
     "empty": "Nejsou nainstalované žádné doplňky.",
     "emptyFiltered": "Žádný nainstalovaný doplněk nemá tento typ.",
     "builtIn": "Vestavěný",
-    "builtInExplanation": "Tento doplněk je vestavěný a nelze ho odebrat ani vypnout.",
+    "builtInExplanation": "Tento doplněk je vestavěný a nelze ho odebrat.",
     "cancel": "Zrušit",
     "listSeparator": ", ",
     "factsJoin": "${first}\u00a0· ${second}",

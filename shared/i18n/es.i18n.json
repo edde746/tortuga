@@ -593,15 +593,14 @@
       "invalidManifest": "El manifiesto del complemento no es válido.",
       "configurationRequired": "Este complemento debe configurarse antes de instalarlo.",
       "alreadyInstalled": "Este complemento ya está instalado.",
-      "notInstalled": "Este complemento no está instalado.",
-      "protectedAddon": "Este complemento viene integrado y no se puede quitar ni desactivar."
+      "notInstalled": "Este complemento no está instalado."
     },
     "title": "Complementos",
     "allTypes": "Todos",
     "empty": "No hay complementos instalados.",
     "emptyFiltered": "Ningún complemento instalado es de este tipo.",
     "builtIn": "Integrado",
-    "builtInExplanation": "Este complemento viene integrado y no se puede quitar ni desactivar.",
+    "builtInExplanation": "Este complemento viene integrado y no se puede quitar.",
     "cancel": "Cancelar",
     "listSeparator": ", ",
     "factsJoin": "${first}\u00a0· ${second}",

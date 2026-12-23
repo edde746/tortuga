@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -239,8 +238,8 @@ class AddonsIntents(
 
 /**
  * The profile's addons in the user's order, under Settings' Addons heading (its actions, the type filter
- * and "+", are [AddonsActions]): each with its logo, version, types and what it provides, and its switch (the built-in
- * one has none): an addon turned off stays in its place with its menu, dimmed. Reordered by the drag handle
+ * and "+", are [AddonsActions]): each with its logo, version, types and what it provides, and its switch: an addon
+ * turned off stays in its place with its menu, dimmed. Reordered by the drag handle
  * (mouse, touch), the row's menu (Move up, Move down: ⋮, a right click or the Menu key), on TV by the ↑ and ↓ buttons
  * beside each row, and by screen readers through the row's actions; removed from its menu or with Delete, always after
  * a confirmation (the built-in one can't be removed); configured in the browser from its menu or its details.
@@ -257,8 +256,7 @@ class AddonsIntents(
  * (opens details) with `.switch`, `.handle` (drag), `.more` (⋮), TV's `.up` and `.down`, and its menu
  * `.menu.<up|down|configure|remove>`; `addons.browse.catalog.<i>`, `addons.browse.type.<i>`, `addons.browse.item.<i>`
  * (opens the preview); `addons.install.<link|submit|summary|consent|confirm|configure|cancel|done>`,
- * `addons.details.<facts|note|enabled|watchActivity|reveal|hide|copy|configure|remove|close>` (`facts`: on TV, the
- * built-in addon's while they are a stop),
+ * `addons.details.<note|enabled|watchActivity|reveal|hide|copy|configure|remove|close>`,
  * `addons.remove.<confirm|cancel>`.
  */
 @Composable
@@ -435,11 +433,10 @@ private fun AddonList(
 }
 
 /**
- * An addon's row ([OrderedRow]): a click opens its details; its switch ([AddonSwitch]) turns it on and off, except the
- * built-in one's, which has none (its "Built in" note says why). Off, its logo and text are dimmed (as Detail's
- * episodes not out yet are) and it keeps its place and its menu. It moves up and down (its menu, or TV's ↑ and ↓), and
- * its menu holds Configure and Remove as the addon allows (the built-in one can't be removed); Remove asks for
- * confirmation first.
+ * An addon's row ([OrderedRow]): a click opens its details; its switch ([AddonSwitch]) turns it on and off. Off, its
+ * logo and text are dimmed (as Detail's episodes not out yet are) and it keeps its place and its menu. It moves up and
+ * down (its menu, or TV's ↑ and ↓), and its menu holds Configure and Remove as the addon allows (the built-in one can't
+ * be removed); Remove asks for confirmation first.
  *
  * A row narrower than [StackedBelow] (phones) gives its text the whole width: the logo leads the name's line, the facts
  * and the description run under them, and the drag handle, the switch and ⋮ are a line of their own at the bottom.
@@ -486,16 +483,7 @@ private fun AddonRowItem(
             onClick = { intents.openDetails(row.id) },
             surfaceModifier = surfaceModifier,
             contentTitle = true,
-            control = when {
-                row.canDisable -> {
-                    { AddonSwitch(row, "addons.row.$index.switch") { intents.setEnabled(row.id, it) } }
-                }
-                // Beside the row on TV: the built-in addon's row keeps the switch's room, so the group's rows stay aligned.
-                tv -> {
-                    { Spacer(Modifier.size(SwitchSize)) }
-                }
-                else -> null
-            },
+            control = { AddonSwitch(row, "addons.row.$index.switch") { intents.setEnabled(row.id, it) } },
             controlsBelow = if (stacked) ({ dragHandle?.invoke() }) else null,
         ) {
             val dim = Modifier.alpha(if (row.enabled) 1f else 0.6f)
@@ -621,25 +609,17 @@ private fun RemoveOverlay(dialog: AddonRemoveDialog, intents: AddonsIntents) {
  * accounts' keys). The built-in addon's note is a line of its own under the heading and description, never beside the
  * name, which keeps the heading's width. Its switches come before its facts, in view as the details open on TV. The
  * details scroll; the link's card and the actions stay whole under them. On TV the remote reaches every line of them:
- * a move past their first or last switch scrolls them first ([scrollPastControls]); the built-in addon's, which have no
- * switch, are a stop of their own while they scroll ([remoteScroll]).
+ * a move past their first or last switch scrolls them first ([scrollPastControls]).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DetailsSheet(details: AddonDetailsUiState, linkCopied: Boolean, intents: AddonsIntents) {
     val closeFocus = remember { FocusRequester() }
     val facts = rememberScrollState()
-    val scope = rememberCoroutineScope()
     val tv = LocalWindowLayout.current.formFactor == FormFactor.TV
-    val switches = details.canDisable || details.watchActivity != null
-    val reach = when {
-        tv && switches -> Modifier.scrollPastControls(facts)
-        tv && facts.viewportSize > 0 && facts.maxValue > 0 -> Modifier.layoutProbe("addons.details.facts").remoteScroll(facts, scope, MaterialTheme.shapes.medium)
-        else -> Modifier
-    }
     TortugaSheet(onDismiss = intents.closeDetails, initialFocus = closeFocus, probe = "addons.details", label = details.name) {
         Column(
-            Modifier.weight(1f, fill = false).then(reach).verticalScroll(facts).then(if (tv && !switches) Modifier.padding(StopInset) else Modifier),
+            Modifier.weight(1f, fill = false).then(if (tv) Modifier.scrollPastControls(facts) else Modifier).verticalScroll(facts),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             DetailsHeader(details)
@@ -687,21 +667,18 @@ private fun Field(label: String, values: List<String>, content: Boolean = false)
 }
 
 /**
- * The addon's switches, settings rows in one group: Use this addon, with what being off means while it is, unless it
- * is built in; and, for an addon that asks for it, whether it receives the user's watch activity, with what that is.
+ * The addon's switches, settings rows in one group: Use this addon, with what being off means while it is; and, for an
+ * addon that asks for it, whether it receives the user's watch activity, with what that is.
  */
 @Composable
 private fun DetailsSwitches(details: AddonDetailsUiState, intents: AddonsIntents) {
-    val enabled = SettingToggleRow("enabled", details.enabledLabel, details.enabledNote, details.enabled).takeIf { details.canDisable }
+    val enabled = SettingToggleRow("enabled", details.enabledLabel, details.enabledNote, details.enabled)
     val activity = details.watchActivity?.let { SettingToggleRow("watchActivity", it.label, it.explanation, it.checked) }
-    val count = listOfNotNull(enabled, activity).size
-    if (count == 0) return
+    val count = if (activity == null) 1 else 2
     Column(verticalArrangement = Arrangement.spacedBy(GroupGap)) {
-        enabled?.let { row ->
-            SettingToggleItem(row, { intents.setEnabled(details.id, it) }, groupShape(0, count), Modifier.layoutProbe("addons.details.enabled"))
-        }
+        SettingToggleItem(enabled, { intents.setEnabled(details.id, it) }, groupShape(0, count), Modifier.layoutProbe("addons.details.enabled"))
         activity?.let { row ->
-            SettingToggleItem(row, { intents.setWatchActivity(details.id, it) }, groupShape(count - 1, count), Modifier.layoutProbe("addons.details.watchActivity"))
+            SettingToggleItem(row, { intents.setWatchActivity(details.id, it) }, groupShape(1, count), Modifier.layoutProbe("addons.details.watchActivity"))
         }
     }
 }

@@ -65,12 +65,42 @@ class AddonRegistryTest {
     }
 
     @Test
-    fun theBuiltInAddonIsOnEvenWhenStoredOffAndCantBeTurnedOff() = runTest {
-        val store = MemoryStore(listOf(StoredAddon(cinemeta, DefaultAddons.CINEMETA_MANIFEST_JSON, enabled = false)))
-        val registry = registry(store)
-        assertEquals(listOf(cinemeta), registry.load().map { it.transportUrl })
-        assertEquals(listOf(true), registry.installed.value.map { it.enabled })
-        assertEquals(AddonError.Protected, assertFailsWith<AddonException> { registry.setEnabled(cinemeta, false) }.error)
+    fun theBuiltInAddonTurnedOffStaysOffInItsPlaceAcrossARestartAndIsNeverRemoved() = runTest {
+        val data = testData()
+        fun started() = registry(ProfileAddonStore(data.addons, "p"))
+        started().run {
+            seedDefaults()
+            setEnabled(cinemeta, false)
+            assertEquals(listOf(openSubtitles), addons.value.map { it.transportUrl }, "off, it is asked for nothing")
+        }
+
+        val restarted = started()
+        assertEquals(listOf(openSubtitles), restarted.load().map { it.transportUrl })
+        assertEquals(listOf(cinemeta to false, openSubtitles to true), restarted.installed.value.map { it.descriptor.transportUrl to it.enabled })
+        assertEquals(AddonError.Protected, assertFailsWith<AddonException> { restarted.remove(cinemeta) }.error)
+
+        restarted.setEnabled(cinemeta, true)
+        assertEquals(listOf(cinemeta, openSubtitles), started().load().map { it.transportUrl }, "on again, in its place")
+        data.close()
+    }
+
+    @Test
+    fun theBuiltInAddonIsAsItIsStoredAndOtherChangesToTheListKeepItSo() = runTest {
+        for (enabled in listOf(true, false)) {
+            val store = MemoryStore(listOf(StoredAddon(cinemeta, DefaultAddons.CINEMETA_MANIFEST_JSON, enabled)))
+            val registry = registry(store)
+            val a = "https://a.example.com/a/manifest.json"
+            registry.load()
+            assertEquals(listOf(enabled), registry.installed.value.map { it.enabled })
+            registry.install(a.transportUrl())
+            registry.move(a, 0)
+            registry.setEnabled(a, false)
+            // Installed again from its link, with a new manifest.
+            registry.install(cinemeta.transportUrl())
+            registry.remove(a)
+            assertEquals(listOf(cinemeta to enabled), store.stored.map { it.transportUrl to it.enabled })
+            assertEquals(listOf(enabled), registry.installed.value.map { it.enabled })
+        }
     }
 
     @Test
