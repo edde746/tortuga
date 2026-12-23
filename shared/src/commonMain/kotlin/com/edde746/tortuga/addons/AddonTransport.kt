@@ -6,6 +6,7 @@ import com.edde746.tortuga.model.AddonResponse
 import com.edde746.tortuga.model.DropCounter
 import com.edde746.tortuga.model.Manifest
 import com.edde746.tortuga.model.ResourceRequest
+import com.edde746.tortuga.model.Resources
 import com.edde746.tortuga.model.TransportUrl
 import com.edde746.tortuga.net.AddonResponseCache
 import com.edde746.tortuga.net.readBody
@@ -89,9 +90,9 @@ class AddonTransport(
     suspend fun resource(request: ResourceRequest, fresh: Boolean = false): AddonResponse {
         if (!fresh) cached(request)?.let { return it }
         val url = TransportUrl.resourceUrl(request.base, request.path)
-        val cache = cache ?: return answer(url)
+        val cache = cache ?: return answer(url, request)
         return try {
-            answer(url)
+            answer(url, request)
         } catch (e: AddonException) {
             cache.staleIfError(url) ?: throw e
         }
@@ -107,7 +108,7 @@ class AddonTransport(
         return when (val hit = cache.lookup(url)) {
             is AddonResponseCache.Lookup.Fresh -> hit.response
             is AddonResponseCache.Lookup.Stale -> scope?.let {
-                revalidate(url, it)
+                revalidate(url, request, it)
                 hit.response
             }
             AddonResponseCache.Lookup.Miss -> null
@@ -124,10 +125,10 @@ class AddonTransport(
     }
 
     /** Refreshes [url]'s stale entry in [scope]; a failure leaves the stale one, logged. */
-    private fun revalidate(url: String, scope: CoroutineScope) {
+    private fun revalidate(url: String, request: ResourceRequest, scope: CoroutineScope) {
         scope.launch {
             try {
-                flight(url, scope).await()
+                flight(url, request, scope).await()
             } catch (e: AddonException) {
                 Log.d(TAG) { "revalidating $url failed: ${e.error}" }
             }
@@ -135,25 +136,25 @@ class AddonTransport(
     }
 
     /** [url]'s answer: the request's on its way in [scope] ([flight]), or without one the caller's own. */
-    private suspend fun answer(url: String): AddonResponse {
-        val scope = scope ?: return fetch(url)
-        return flight(url, scope).await()
+    private suspend fun answer(url: String, request: ResourceRequest): AddonResponse {
+        val scope = scope ?: return fetch(url, request)
+        return flight(url, request, scope).await()
     }
 
     /**
-     * The request for [url] on its way, or a new one launched in [scope], on [parseDispatcher] where [fetch] works (no
+     * The request for [url] on its way, or [request] launched in [scope], on [parseDispatcher] where [fetch] works (no
      * hop through the scope's main thread on the way). It runs to its answer even when the caller that started it gives
      * up: Detail stops its own ask as the Streams list opens, and the list then gets that answer rather than asking a
      * slow addon again, so the addon answers once (its links stay good, one request of an addon's rate limit
      * spent). Every caller asking meanwhile gets that answer or failure.
      */
-    private suspend fun flight(url: String, scope: CoroutineScope): Deferred<AddonResponse> = inFlightLock.withLock {
+    private suspend fun flight(url: String, request: ResourceRequest, scope: CoroutineScope): Deferred<AddonResponse> = inFlightLock.withLock {
         inFlight.getOrPut(url) {
             CompletableDeferred<AddonResponse>().also { answer ->
                 scope.launch(parseDispatcher) {
                     // Kept for the callers waiting, whose await throws it.
                     val result = try {
-                        Result.success(fetch(url))
+                        Result.success(fetch(url, request))
                     } catch (e: Throwable) {
                         Result.failure(e)
                     }
@@ -164,10 +165,10 @@ class AddonTransport(
         }
     }
 
-    private suspend fun fetch(url: String): AddonResponse = withContext(parseDispatcher) {
+    private suspend fun fetch(url: String, request: ResourceRequest): AddonResponse = withContext(parseDispatcher) {
         val body = get(url)
         val response = try {
-            AddonResponse.decode(body)
+            AddonResponse.decode(body, metaAsked = request.path.resource == Resources.META)
         } catch (e: SerializationException) {
             throw AddonException(AddonError.InvalidResponse(Redactor.redact(e.message.orEmpty())), e)
         } catch (e: IllegalArgumentException) {

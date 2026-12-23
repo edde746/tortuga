@@ -43,12 +43,16 @@ data class AddonResponse(
          * one without an `id` (the SDK's `{ meta: {} }`, its way of saying "not mine"), is [ResourceContent.NoMeta]. List
          * elements are decoded one at a time; malformed ones are dropped and counted. Throws [SerializationException]
          * when the body isn't such an object or `meta` is malformed.
+         *
+         * [metaAsked]: the body answers a `meta` request, where `{}` is [ResourceContent.NoMeta] too: Cinemeta sends it
+         * for a title it hasn't. Everywhere else, and in stremio-core for a `meta` as well, `{}` is unreadable.
          */
-        fun decode(body: String): AddonResponse = decode(AddonJson.parseToJsonElement(body))
+        fun decode(body: String, metaAsked: Boolean = false): AddonResponse = decode(AddonJson.parseToJsonElement(body), metaAsked)
 
-        fun decode(element: JsonElement): AddonResponse {
+        fun decode(element: JsonElement, metaAsked: Boolean = false): AddonResponse {
             val o = element as? JsonObject
                 ?: throw SerializationException("expected an object response")
+            if (metaAsked && o.isEmpty()) return AddonResponse(ResourceContent.NoMeta)
             val present = KEYS.filter { it in o }
             if (present.isEmpty()) throw SerializationException("the response has none of the keys ${KEYS.joinToString()}")
             if (present.size > 1) throw SerializationException("the response has more than one of the keys ${KEYS.joinToString()}")

@@ -32,6 +32,7 @@ import com.edde746.tortuga.playback.session.StreamAutoPicker
 import com.edde746.tortuga.presentation.menu.MediaAction
 import com.edde746.tortuga.presentation.navigation.DetailVideoAction
 import com.edde746.tortuga.presentation.profiles.ParentCheck
+import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.trackers.WatchedMark
 import com.edde746.tortuga.trackers.WatchedMarkListener
 import dev.edde746.trackers.ratings.RatingSource
@@ -130,6 +131,8 @@ class DetailStoreTest {
                     else -> respond("", HttpStatusCode.NotFound)
                 }
                 "extras.example.com" -> json(EXTRAS)
+                // Cinemeta's answer for a title it hasn't.
+                "nothing.example.com" -> json("{}")
                 "backup.example.com" -> {
                     delay(5.seconds)
                     json("""{"meta":{"id":"tt7366338","type":"series","name":"Chernobyl (backup)","videos":[{"id":"tt7366338:1:1","title":"Episode one","season":1,"episode":1}]}}""")
@@ -288,6 +291,13 @@ class DetailStoreTest {
         store.selectSeason(0)
         assertEquals(12, store.state.value.episodes.size)
         assertEquals("S0E28", store.state.value.episodes.single { it.title == "What is Chernobyl" }.code)
+    }
+
+    @Test
+    fun aTitleEveryAddonAnswersWithAnEmptyObjectIsNotFound() = runTest {
+        val store = Fixture(this, listOf(metaAddon("nothing"))).store("series", "tt7366338")
+        runCurrent()
+        assertEquals(DetailBody.Failed(T.detail.notFound, detail = null), store.state.value.body)
     }
 
     @Test

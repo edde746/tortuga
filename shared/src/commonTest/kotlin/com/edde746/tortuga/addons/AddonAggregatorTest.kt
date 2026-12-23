@@ -1,11 +1,15 @@
 package com.edde746.tortuga.addons
 
+import com.edde746.tortuga.model.Descriptor
+import com.edde746.tortuga.model.Manifest
+import com.edde746.tortuga.model.transportUrl
 import com.edde746.tortuga.net.AddonResponseCache
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.currentTime
@@ -64,6 +68,26 @@ class AddonAggregatorTest {
         val slowReadyAt = emissions.indexOfFirst { it[0].state is Loadable.Ready }
         assertTrue(emissions[slowReadyAt][5].state == Loadable.Loading)
         assertEquals(10_000, currentTime)
+    }
+
+    /** Cinemeta's answer for a title it hasn't is `{}`; for anything but a title that says nothing, and fails. */
+    @Test
+    fun anEmptyObjectIsNoTitleAndAnUnreadableAnswerToTheRest() = runTest {
+        var body = "{}"
+        val aggregator = AddonAggregator(AddonTransport(mockClient { json(body) }, parseDispatcher = StandardTestDispatcher(testScheduler)))
+        val addon = Descriptor(
+            Manifest.decode("""{"id":"org.example.all","version":"1.0.0","name":"All","types":["movie"],"resources":["meta","stream","subtitles"],"idPrefixes":["tt"]}"""),
+            "https://all.example.com/manifest.json".transportUrl(),
+        )
+        suspend fun meta() = aggregator.meta(listOf(addon), "movie", movie).last().single().state.describe()
+
+        assertEquals(AddonError.EmptyContent.toString(), meta())
+        assertEquals("InvalidResponse", aggregator.streams(listOf(addon), "movie", movie).last().single().state.describe())
+        assertEquals("InvalidResponse", aggregator.subtitles(listOf(addon), "movie", movie).last().single().state.describe())
+        for (unreadable in listOf("""{"error":"down"}""", "[]", "<html>", "")) {
+            body = unreadable
+            assertEquals("InvalidResponse", meta(), unreadable)
+        }
     }
 
     @Test
