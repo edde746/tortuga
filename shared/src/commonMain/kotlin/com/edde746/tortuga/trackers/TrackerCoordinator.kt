@@ -323,6 +323,7 @@ class TrackerCoordinator internal constructor(
         val kind = when {
             videoIsTitle(meta.id, videoId) -> TrackerMediaKind.MOVIE
             meta.video(videoId)?.seriesInfo != null -> TrackerMediaKind.EPISODE
+            videoId == meta.titleVideoId -> TrackerMediaKind.MOVIE
             else -> return
         }
         val context = context(TrackerItem(meta.id, meta.type, videoId, meta), kind) ?: return

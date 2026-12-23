@@ -60,6 +60,14 @@ internal class WatchedBitField private constructor(private val bits: BitField8, 
             }
         }
 
+        /** [serialized]'s marks are of [meta]'s videos: it reads, and its anchor is one of them (else they start over, [parse]). */
+        fun isOf(serialized: String, meta: MetaItem): Boolean = try {
+            meta.video(WatchedField.parse(serialized).anchor) != null
+        } catch (e: IllegalArgumentException) {
+            Log.w(TAG, e) { "a stored watched field doesn't read: its marks are taken for no title's" }
+            false
+        }
+
         /** Every video unwatched. */
         fun empty(videoIds: List<String>): WatchedBitField = WatchedBitField(BitField8(videoIds.size), videoIds)
 

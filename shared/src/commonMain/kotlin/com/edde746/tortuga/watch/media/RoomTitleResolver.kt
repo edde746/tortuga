@@ -17,7 +17,7 @@ data class RoomTitle(val meta: MetaItem, val videoId: String, val minimal: Boole
 /**
  * Finds the guest's meta for a room's media, from the profile's installed addons, as Detail picks a meta
  * ([AddonAggregator.firstMeta]):
- * 1. the meta of the room's type and id, with the room's video;
+ * 1. the meta of the room's type and id, with the room's video (for a title played as a whole, the one that meta plays);
  * 2. else the meta of the room's IMDb id ([RoomMedia.imdbId]), with its video of the room's season and episode (or the
  *    title itself, for a title played as a whole);
  * 3. else a meta made of the room's media ([RoomMedia]'s title and episode line), so playback still starts.
@@ -28,7 +28,9 @@ class RoomTitleResolver internal constructor(
 ) {
     suspend fun resolve(media: RoomMedia): RoomTitle {
         val addons = installedAddons()
-        aggregator.firstMeta(addons, media.type, media.metaId)?.let { return RoomTitle(it, media.videoId) }
+        aggregator.firstMeta(addons, media.type, media.metaId)?.let {
+            return RoomTitle(it, if (videoIsTitle(media.metaId, media.videoId)) it.titleVideoId else media.videoId)
+        }
         val imdb = media.imdbVideo()
         if (imdb != null) {
             val meta = aggregator.firstMeta(addons, imdb.type, imdb.metaId)

@@ -205,7 +205,7 @@ class PlayerAppHandoff internal constructor(
         underWay?.cancel()
         underWay = null
         showBanner(null, null)
-        if (request != null && request.purpose != PlayPurpose.PROBE) dropPrompt(request.meta.id)
+        if (request != null && request.purpose != PlayPurpose.PROBE) dropPrompt(request.meta.ids)
     }
 
     /** The banner's Play in Tortuga: its video plays in Tortuga's player. */
@@ -230,17 +230,17 @@ class PlayerAppHandoff internal constructor(
     }
 
     /**
-     * The title [metaId]'s playback in a player app as Detail shows it: a live player playing it, else its "Finished
-     * watching?" prompt for this profile, else null.
+     * The playback in a player app of the title known by [metaIds], as Detail shows it: a live player playing it, else
+     * its "Finished watching?" prompt for this profile, else null.
      */
-    internal fun title(metaId: String): Flow<PlayerAppTitle?> =
+    internal fun title(metaIds: Set<String>): Flow<PlayerAppTitle?> =
         combine(live, catalog.settings) { playing, stored ->
-            playing.values.lastOrNull { it.metaId == metaId }
-                ?: stored?.playerAppPrompts?.lastOrNull { it.profileId == profileId && it.metaId == metaId }?.let(PlayerAppTitle::Asking)
+            playing.values.lastOrNull { it.metaId in metaIds }
+                ?: stored?.playerAppPrompts?.lastOrNull { it.profileId == profileId && it.metaId in metaIds }?.let(PlayerAppTitle::Asking)
         }.distinctUntilChanged()
 
-    /** The title [metaId]'s "Finished watching?" prompt was answered: it goes. */
-    internal fun answered(metaId: String) = dropPrompt(metaId)
+    /** The "Finished watching?" prompt of [metaId] was answered: it goes. */
+    internal fun answered(metaId: String) = dropPrompt(setOf(metaId))
 
     /**
      * Ends the hand-offs: the one under way stops, a live player's playback is saved where it last was and stopped (its
@@ -304,7 +304,7 @@ class PlayerAppHandoff internal constructor(
         val stream = if (local != null) local.resolved() else resolve(request) ?: return null
         val stored = settings.settings(profileId)
         val profile = LanguagePreferences.of(stored)
-        val item = library.item(profileId, request.meta.id)
+        val item = library.item(profileId, request.meta)
         // A player that can't be told where to start starts at the beginning.
         val start = if (app.capabilities.startPosition) request.startPosition(item) else 0.0
         val handed = when {
@@ -365,7 +365,7 @@ class PlayerAppHandoff internal constructor(
         play.progress = progress
         // Asked unless the player reports where it is as it plays, or the title is live (nothing to finish, as in
         // Tortuga's player); an ON_RETURN player that comes back with where it stopped drops it then.
-        if (progress == PlayerAppProgress.LIVE || meta.preview.isLive) dropPrompt(meta.id) else ask(play)
+        if (progress == PlayerAppProgress.LIVE || meta.preview.isLive) dropPrompt(meta.ids) else ask(play)
         if (progress != PlayerAppProgress.NONE) play.follow()
         if (progress == PlayerAppProgress.ON_RETURN) remember(play)
     }
@@ -388,14 +388,15 @@ class PlayerAppHandoff internal constructor(
             player = play.player,
             label = video?.takeIf { it.seriesInfo != null }?.episodeLine() ?: request.meta.name.ifBlank { video?.title.orEmpty() },
         )
-        updatePrompts { prompts -> (prompts.filterNot { it.profileId == profileId && it.metaId == prompt.metaId } + prompt).takeLast(MAX_PROMPTS) }
+        updatePrompts { prompts -> (prompts.filterNot { it.profileId == profileId && it.metaId in request.meta.ids } + prompt).takeLast(MAX_PROMPTS) }
     }
 
-    private fun dropPrompt(metaId: String) {
+    /** The prompts of the title known by [metaIds] go. */
+    private fun dropPrompt(metaIds: Set<String>) {
         // Read as the settings stand when known: most plays have no prompt to drop.
         val stored = catalog.settings.value
-        if (stored != null && stored.playerAppPrompts.none { it.profileId == profileId && it.metaId == metaId }) return
-        updatePrompts { prompts -> prompts.filterNot { it.profileId == profileId && it.metaId == metaId } }
+        if (stored != null && stored.playerAppPrompts.none { it.profileId == profileId && it.metaId in metaIds }) return
+        updatePrompts { prompts -> prompts.filterNot { it.profileId == profileId && it.metaId in metaIds } }
     }
 
     private fun updatePrompts(change: (List<PlayerAppPrompt>) -> List<PlayerAppPrompt>) {
@@ -659,7 +660,7 @@ class PlayerAppHandoff internal constructor(
             if (event.failed && event.positionMillis == null) {
                 // Its result says it failed before it played (a cancel, a failure): nothing to record or ask.
                 Log.w(TAG) { "$player says it failed before it played" }
-                dropPrompt(metaId)
+                dropPrompt(request.meta.ids)
                 finish()
                 return failed(request, T.playerApps.banner.didNotStart(isolate(player)))
             }
@@ -668,14 +669,14 @@ class PlayerAppHandoff internal constructor(
             length(duration ?: 0)
             // An error video: nothing to record, nothing to ask.
             if (errorVideo) {
-                dropPrompt(metaId)
+                dropPrompt(request.meta.ids)
                 return finish()
             }
             recording.recordStream(request.stream)
             val position = event.positionMillis ?: duration?.takeIf { event.completed }
             // Without a position the prompt kept at the hand-off asks (a live title has none).
             if (position == null) return finish()
-            dropPrompt(metaId)
+            dropPrompt(request.meta.ids)
             // From the start, so the time between counts as watched (a new video starts counting there).
             announce()
             positionMillis = position.coerceAtLeast(0)

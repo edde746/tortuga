@@ -6,8 +6,8 @@ import com.edde746.tortuga.data.library.posterShapeOf
 import com.edde746.tortuga.data.profile.Profile
 import com.edde746.tortuga.kids.KidsGate
 import com.edde746.tortuga.model.PosterShape
-import com.edde746.tortuga.model.videoIsTitle
 import com.edde746.tortuga.presentation.board.episodeNumbers
+import com.edde746.tortuga.presentation.board.restsOnTitle
 import com.edde746.tortuga.presentation.board.resumes
 import com.edde746.tortuga.presentation.board.shownProgress
 import com.edde746.tortuga.presentation.library.continueWatching
@@ -108,7 +108,7 @@ internal fun LibraryItem.toHomeScreenItem(profileId: String): HomeScreenItem {
         type = type,
         id = id,
         videoId = videoId,
-        kind = if (videoIsTitle(id, videoId)) HomeScreenItem.Kind.MOVIE else HomeScreenItem.Kind.EPISODE,
+        kind = if (restsOnTitle()) HomeScreenItem.Kind.MOVIE else HomeScreenItem.Kind.EPISODE,
         title = name,
         season = numbers?.takeIf { it.size == 2 }?.first(),
         episode = numbers?.last(),

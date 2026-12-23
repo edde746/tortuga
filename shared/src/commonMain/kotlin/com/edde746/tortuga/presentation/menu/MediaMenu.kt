@@ -384,9 +384,12 @@ internal class MediaActions(
         return ofTitle.firstOrNull { it.videoId == (videoId ?: title.id) } ?: ofTitle.firstOrNull()?.takeIf { title.type == MOVIE }
     }
 
-    /** Marks [title], or its episode [videoId]; returns [carryOut]'s message when the title's meta can't be had. */
+    /**
+     * Marks [title], or its episode [videoId]; returns [carryOut]'s message when the title's meta can't be had.
+     */
     private suspend fun markWatched(title: MetaSnapshot, videoId: String?, watched: Boolean): String? {
-        val episode = videoId?.takeIf { it != title.id }
+        // A movie's video can go by another id than the title's (behaviorHints.defaultVideoId).
+        val episode = videoId?.takeIf { it != title.id && title.type != MOVIE }
         if (episode == null && title.type == MOVIE) {
             if (library.markWatched(profileId, title, watched)) addonEvents?.titleMarked(title.type, title.id, watched)
             trackerMarks?.onMarked(WatchedMark.Title(title.id, title.type, null, watched))

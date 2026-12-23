@@ -214,7 +214,7 @@ class DownloadManager internal constructor(
     suspend fun enqueueEpisodes(profileId: String, meta: MetaItem, season: Int?, pick: SeasonPick, reference: StreamChoice?): Int {
         started.await()
         userActed()
-        val item = env.library.item(profileId, meta.id)
+        val item = env.library.item(profileId, meta)
         val videos = picker.episodes(meta, season, pick, item, env.clock.now())
         val queued = queueEpisodes(profileId, meta, videos, reference, keepSynced = false)
         wake()
@@ -223,12 +223,13 @@ class DownloadManager internal constructor(
 
     /**
      * Keep synced for [meta] (a series) and [profileId] at [rule]'s count: a paused rule runs again. Runs the rule now.
+     * [metaId]: the id the rule is kept under, another of the series' ids where it has a rule by that one.
      */
-    suspend fun keepSynced(profileId: String, meta: MetaItem, rule: KeepSynced) {
+    suspend fun keepSynced(profileId: String, meta: MetaItem, rule: KeepSynced, metaId: String = meta.id) {
         started.await()
         userActed()
-        repo.setRule(profileId, meta.id, meta.type, rule.episodes, meta.name, meta.preview.poster)
-        runRule(profileId, meta.id, force = true, known = meta)
+        repo.setRule(profileId, metaId, meta.type, rule.episodes, meta.name, meta.preview.poster)
+        runRule(profileId, metaId, force = true, known = meta)
     }
 
     /**
@@ -320,11 +321,9 @@ class DownloadManager internal constructor(
     /** Removes [profileId] from [id]'s owners; with none left, the download and its files go. */
     fun delete(profileId: String, id: Long): Deferred<Unit> = act("deleting download $id") { disown(profileId, id) }
 
-    /** [delete] for every download of [metaId] [profileId] owns (a series, a season's worth with [season]). */
-    fun deleteMeta(profileId: String, metaId: String, season: Int? = null): Deferred<Unit> = act("deleting the downloads of $metaId") {
-        repo.downloads()
-            .filter { it.metaId == metaId && profileId in it.owners && (season == null || it.season == season) }
-            .forEach { disown(profileId, it.id) }
+    /** [delete] for every download of [metaId] [profileId] owns. */
+    fun deleteMeta(profileId: String, metaId: String): Deferred<Unit> = act("deleting the downloads of $metaId") {
+        repo.downloads().filter { it.metaId == metaId && profileId in it.owners }.forEach { disown(profileId, it.id) }
     }
 
     /** Pauses every running or queued download of [profileId]. */
@@ -417,8 +416,9 @@ class DownloadManager internal constructor(
     }
 
     /**
-     * The meta saved with [id]'s downloads (artwork as `file://` URLs where saved), for Detail offline; null when none,
-     * or when it can't be read (logged as it was read): the callers then have the addons' meta or the download's own.
+     * The meta saved with [id]'s downloads, under that id (artwork as `file://` URLs where saved), for Detail offline;
+     * null when none, or when it can't be read (logged as it was read): the callers then have the addons' meta or the
+     * download's own.
      */
     suspend fun savedMeta(type: String, id: String): MetaItem? {
         val saved = repo.savedMeta(id) ?: return null
@@ -426,6 +426,7 @@ class DownloadManager internal constructor(
         fun local(url: String?): String? = savedUrl(url, saved.artwork, saved.locationId, mutableLocations.value)
         return meta.copy(
             preview = meta.preview.copy(
+                id = id,
                 poster = local(meta.preview.poster),
                 background = local(meta.preview.background),
                 logo = local(meta.preview.logo),
@@ -1090,11 +1091,13 @@ class DownloadManager internal constructor(
 
     /**
      * [runRule]'s run of [rule], started at [now]: in episode order from the library's pointer on, never deleting. The
-     * meta is fetched again first (new episodes; the rule keeps its name and poster), else [known] or the saved one. How
-     * it went is saved on the rule ([KeepSyncedRule.failure]): failed when the addons gave no meta (the run goes on
-     * with the meta it has; the episodes they added since wait for its next run), or when it wants episodes while a
-     * full disk stopped the queue; else not failed. Returns what it queued; null when it had no meta at all, or the
-     * rule was paused or stopped meanwhile.
+     * meta is fetched again first (new episodes; the rule keeps its name and poster), else [known] or the saved one, as
+     * the rule's own title whatever id of it an addon answers with ([MetaItem.ids]): its downloads are kept, counted and
+     * stopped by that. An answer that doesn't carry the rule's id queues under its own and leaves what is saved of the
+     * rule's title as it is. How it went is saved on the rule ([KeepSyncedRule.failure]): failed when the addons gave no
+     * meta (the run goes on with the meta it has; the episodes they added since wait for its next run), or when it wants
+     * episodes while a full disk stopped the queue; else not failed. Returns what it queued; null when it had no meta at
+     * all, or the rule was paused or stopped meanwhile.
      */
     private suspend fun topUp(rule: SyncRule, known: MetaItem?, now: Long): RuleRun? {
         val profileId = rule.profileId
@@ -1112,12 +1115,16 @@ class DownloadManager internal constructor(
             return run
         }
 
-        val meta = fetched ?: known ?: repo.savedMeta(metaId)?.meta ?: return ran(null, failed)
+        val answered = fetched ?: known ?: repo.savedMeta(metaId)?.meta ?: return ran(null, failed)
+        val rulesOwn = fetched == null || metaId in fetched.ids
+        val meta = if (!rulesOwn || answered.id == metaId) answered else answered.copy(preview = answered.preview.copy(id = metaId), askedId = null)
         // Paused or stopped while the meta was fetched.
         if (repo.rule(profileId, metaId)?.paused != false) return null
-        repo.setRuleTitle(metaId, meta.name, meta.preview.poster)
-        if (repo.hasSavedMeta(metaId)) repo.saveMeta(metaId, meta, mutableLocations.value.selected)
-        val item = env.library.item(profileId, metaId)
+        if (rulesOwn) {
+            repo.setRuleTitle(metaId, meta.name, meta.preview.poster)
+            if (repo.hasSavedMeta(metaId)) repo.saveMeta(metaId, meta, mutableLocations.value.selected)
+        }
+        val item = env.library.item(profileId, answered)
         val marks = WatchedBitField.of(item?.state?.watchedVideos, meta)
         val rows = repo.downloads().filter { it.metaId == metaId }
         val kept = rows.count { row ->

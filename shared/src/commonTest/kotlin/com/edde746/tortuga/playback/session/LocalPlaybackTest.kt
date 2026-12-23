@@ -153,4 +153,22 @@ class LocalPlaybackTest {
         assertTrue(h.http.requests.isEmpty(), "the binge pick isn't needed")
         assertEquals(listOf("started 5", "ended 5", "started 8"), downloads.events)
     }
+
+    /** Both episodes were downloaded under the id the title was asked by, before an addon answered with another. */
+    @Test
+    fun theNextEpisodePlaysFromItsDownloadKeptUnderTheIdAskedFor() = runTest {
+        val downloads = FakeLocalVideos()
+        val h = SessionHarness(this, localVideos = downloads)
+        val first = local(5, choice(urlStream("https://host.example/s01e01.mkv")), "/data/S01E01.mkv")
+        val second = local(8, choice(urlStream("https://host.example/s01e02.mkv")), "/data/S01E02.mkv")
+        downloads.videos["tt1" to "tt1:1:2"] = second
+        val answered = SERIES.copy(preview = SERIES.preview.copy(id = "tmdb:1")).askedBy("tt1")
+
+        h.start(localPlayRequest(answered, "tt1:1:1", first))
+        h.engine.open(duration = 3600.0)
+        h.settle()
+        h.session.playNextEpisode()
+        h.settle()
+        assertEquals(second.path, h.engine.loads.last().url)
+    }
 }

@@ -62,6 +62,16 @@ class RoomTitleResolverTest {
     }
 
     @Test
+    fun aMovieIsPlayedByTheGuestsOwnIdForIt() = runTest {
+        val f = WatchMediaFixture(this, addon("own", "meta"))
+        f.meta("own", "tt0111161", """{"id":"own:7","type":"movie","name":"The Shawshank Redemption"}""")
+
+        val title = f.titles.resolve(RoomMedia(type = "movie", metaId = "tt0111161", videoId = "tt0111161", title = "The Shawshank Redemption"))
+
+        assertEquals("own:7" to "own:7", title.meta.id to title.videoId)
+    }
+
+    @Test
     fun aTitleNoAddonHasUnderItsOwnIdIsFoundUnderItsImdbId() = runTest {
         val f = WatchMediaFixture(this, addon("kitsu", "meta", "kitsu:"), addon("cinemeta", "meta", "tt"))
         f.meta("cinemeta", "tt0434665", bleachOnImdb)

@@ -30,6 +30,7 @@ import com.edde746.tortuga.playback.session.choice
 import com.edde746.tortuga.playback.session.json
 import com.edde746.tortuga.playback.session.localPlayRequest
 import com.edde746.tortuga.playback.session.urlStream
+import com.edde746.tortuga.presentation.detail.DetailBody
 import com.edde746.tortuga.presentation.navigation.Route
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
@@ -180,7 +181,7 @@ class PlayerAppHandoffTest {
         app.playback.play(w.movie(), VLC.id)
         w.settle()
         assertEquals(0.0, w.launcher.media.startSeconds)
-        assertEquals(PlayerAppTitle.Playing(MOVIE.id, MOVIE.id, "VLC", 0, 0, paused = false), handoff.title(MOVIE.id).first())
+        assertEquals(PlayerAppTitle.Playing(MOVIE.id, MOVIE.id, "VLC", 0, 0, paused = false), handoff.title(setOf(MOVIE.id)).first())
 
         w.launcher.report(PlayerAppEvent.Started)
         var position = 0L
@@ -198,7 +199,7 @@ class PlayerAppHandoffTest {
         report(paused = true)
         w.settle()
         assertEquals(20_000, w.item(MOVIE.id)?.state?.timeOffset, "saved on pause")
-        assertEquals(PlayerAppTitle.Playing(MOVIE.id, MOVIE.id, "VLC", 20_000, 100_000, paused = true), handoff.title(MOVIE.id).first())
+        assertEquals(PlayerAppTitle.Playing(MOVIE.id, MOVIE.id, "VLC", 20_000, 100_000, paused = true), handoff.title(setOf(MOVIE.id)).first())
         assertEquals(0, w.item(MOVIE.id)?.state?.timesWatched)
 
         playTo(85_000)
@@ -229,7 +230,7 @@ class PlayerAppHandoffTest {
         val item = assertNotNull(w.item(MOVIE.id))
         assertEquals(0, item.state.timeOffset, "left in the credits: the movie starts over next time")
         assertEquals(1, item.state.timesWatched)
-        assertNull(handoff.title(MOVIE.id).first(), "nothing to ask: VLC said where it stopped")
+        assertNull(handoff.title(setOf(MOVIE.id)).first(), "nothing to ask: VLC said where it stopped")
         assertNotNull(w.data.streamHistory.lastStream(w.profileId, MOVIE.id, MOVIE.id))
         app.close()
     }
@@ -470,6 +471,75 @@ class PlayerAppHandoffTest {
         assertTrue(WatchedBitField.of(assertNotNull(w.item(SERIES.id)).state.watchedVideos, SERIES).isWatched("tt1:1:1"))
         detail.release()
         again.close()
+    }
+
+    @Test
+    fun anEpisodeFinishedInAPlayerThatReportsNothingGoesOnToTheNextWhateverIdTheAddonGivesTheTitle() = runTest {
+        val w = PlayerAppsWorld(this)
+        w.serveHostedLinks()
+        w.installMetaAddon()
+        val title = SERIES.copy(preview = SERIES.preview.copy(id = "tmdb:1"))
+        w.routes["meta.example"] = {
+            json(
+                """{"meta":{"id":"${title.id}","type":"series","name":"${SERIES.name}","videos":[
+                    {"id":"tt1:1:1","title":"1:23:45","season":1,"episode":1},
+                    {"id":"tt1:1:2","title":"Please Remain Calm","season":1,"episode":2}
+                ]}}""",
+            )
+        }
+        val app = w.open()
+        val detail = app.detailStore(Route.Detail("series", SERIES.id))
+        w.settle()
+        app.playback.play(PlayRequest(title, "tt1:1:1", choice(urlStream("https://addon.example/s01e01"))), INFUSE.id)
+        w.settle()
+        assertNotNull(detail.state.value.playerApp, "the page opened by the other id asks")
+
+        detail.answerPlayerApp(finished = true)
+        w.settle()
+        assertNull(detail.state.value.playerApp)
+        val item = w.data.library.observeContinueWatching(w.profileId, 10).first().single()
+        assertEquals(title.id to "tt1:1:2", item.id to item.state.videoId)
+        detail.release()
+        app.close()
+    }
+
+    /** The hand-off was made over one answer, and its prompt is answered once another, of another id, shows. */
+    @Test
+    fun aPromptStaysAsTheTitlesIdChanges() = runTest {
+        val w = PlayerAppsWorld(this)
+        w.serveHostedLinks()
+        w.installMetaAddon()
+        fun answer(id: String) {
+            w.routes["meta.example"] = {
+                json(
+                    """{"cacheMaxAge":0,"meta":{"id":"$id","type":"series","name":"$id","videos":[
+                        {"id":"tt1:1:1","title":"1:23:45","season":1,"episode":1},
+                        {"id":"tt1:1:2","title":"Please Remain Calm","season":1,"episode":2}
+                    ]}}""",
+                )
+            }
+        }
+        answer(SERIES.id)
+        val app = w.open()
+        val detail = app.detailStore(Route.Detail("series", SERIES.id))
+        w.settle()
+        app.playback.play(PlayRequest(SERIES, "tt1:1:1", choice(urlStream("https://addon.example/s01e01"))), INFUSE.id)
+        w.settle()
+        val prompt = assertNotNull(detail.state.value.playerApp)
+
+        answer("tmdb:1")
+        detail.reload()
+        w.settle()
+        assertEquals("tmdb:1", (detail.state.value.body as? DetailBody.Page)?.header?.title, "the other answer shows")
+        assertEquals(prompt, detail.state.value.playerApp)
+        detail.answerPlayerApp(finished = true)
+        w.settle()
+        assertNull(detail.state.value.playerApp)
+        assertEquals(emptyList(), w.data.deviceSettings.value(DeviceSetting.PlayerAppPrompts))
+        val item = w.data.library.observeContinueWatching(w.profileId, 10).first().single()
+        assertEquals(SERIES.id to "tt1:1:2", item.id to item.state.videoId)
+        detail.release()
+        app.close()
     }
 
     @Test

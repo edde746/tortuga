@@ -1,5 +1,6 @@
 package com.edde746.tortuga.trackers
 
+import com.edde746.tortuga.model.MetaItemBehaviorHints
 import com.edde746.tortuga.playback.resolve.lcgBytes
 import com.edde746.tortuga.playback.resolve.redirect
 import com.edde746.tortuga.playback.session.MOVIE
@@ -7,6 +8,8 @@ import com.edde746.tortuga.playback.session.PlayRequest
 import com.edde746.tortuga.playback.session.SessionHarness
 import com.edde746.tortuga.playback.session.choice
 import com.edde746.tortuga.playback.session.urlStream
+import com.edde746.tortuga.trackers.ids.FixtureMappings
+import com.edde746.tortuga.trackers.ids.StremioTrackerIdResolver
 import dev.edde746.trackers.TrackerService.Companion.SIMKL
 import dev.edde746.trackers.TrackerService.Companion.TRAKT
 import kotlinx.coroutines.test.currentTime
@@ -56,6 +59,28 @@ class PlaybackTrackingTest {
             // Playback went on as if no tracker existed: progress saved, engine released.
             assertEquals(505_000L, h.item(MOVIE.id)?.state?.timeOffset)
             assertTrue(h.engine.released)
+        } finally {
+            f.close()
+        }
+    }
+
+    /** An addon that keeps TMDB's id for a movie names IMDb's as its video (`behaviorHints.defaultVideoId`). */
+    @Test
+    fun aMoviePlayedByAnotherIdThanItsOwnReachesTheTrackers() = runTest {
+        val h = SessionHarness(this)
+        h.hostedLinks()
+        val f = TrackerFixture(this, idResolver = StremioTrackerIdResolver(FixtureMappings()))
+        val movie = MOVIE.copy(preview = MOVIE.preview.copy(id = "tmdb:278", behaviorHints = MetaItemBehaviorHints(defaultVideoId = MOVIE.id)))
+        try {
+            f.connect(TRAKT)
+            f.coordinator.follow(h.session)
+            h.start(PlayRequest(movie, MOVIE.id, choice(urlStream("https://addon.example/movie"))))
+            h.engine.open(duration = 1000.0)
+            h.settle()
+            h.playTo(10.0)
+            h.session.close()
+            h.advance(30.seconds)
+            assertEquals(listOf("scrobble START 0", "scrobble STOP 1"), f.calls(TRAKT))
         } finally {
             f.close()
         }

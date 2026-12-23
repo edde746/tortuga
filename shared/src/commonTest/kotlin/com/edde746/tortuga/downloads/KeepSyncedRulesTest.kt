@@ -1,11 +1,14 @@
 package com.edde746.tortuga.downloads
 
+import com.edde746.tortuga.model.AddonJson
 import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.model.MetaItemPreview
 import com.edde746.tortuga.model.SeriesInfo
 import com.edde746.tortuga.model.Stream
 import com.edde746.tortuga.model.Video
+import com.edde746.tortuga.model.transportUrl
 import com.edde746.tortuga.playback.resolve.lcgBytes
+import com.edde746.tortuga.playback.session.json
 import com.edde746.tortuga.playback.session.urlStream
 import kotlinx.coroutines.flow.first
 import kotlin.test.Test
@@ -116,6 +119,45 @@ class KeepSyncedRulesTest {
         h.settle()
         assertNull(h.download(ids.getValue("tt0903747:1:1")), "and goes once it ends")
         assertEquals(listOf("tt0903747:1:2", "tt0903747:2:2"), episodes(manager, h))
+    }
+
+    /** The rule was set while one addon answered; another, which gives the series another id, answers its next run. */
+    @Test
+    fun whatARuleQueuesStaysItsOwnWhenAnAddonAnswersWithAnotherId() = downloadsTest(fake = true) { h ->
+        h.serveCdn(bytes)
+        h.serveStreams(::stream)
+        h.data.addons.install(h.profileId, META_ADDON.transportUrl, """{"id":"org.example.meta","version":"1.0.0","name":"Meta","types":["series"],"resources":["meta"]}""")
+        val answered = SHOW.copy(preview = SHOW.preview.copy(id = "tmdb:1396"))
+        h.routes["meta.example.com"] = { json("""{"meta":${AddonJson.encodeToString(MetaItem.serializer(), answered)},"cacheMaxAge":0}""") }
+        val manager = h.install()
+        manager.keepSynced(h.profileId, SHOW, KeepSynced(2))
+        h.settle()
+        assertEquals(setOf(SHOW.id), manager.downloads(h.profileId).first().map { it.metaId }.toSet())
+        assertEquals(listOf("tt0903747:1:1", "tt0903747:1:2"), episodes(manager, h))
+
+        // Watched under the answer's id, as the title's page marks it.
+        h.data.library.markVideoWatched(h.profileId, answered, "tt0903747:1:1", watched = true)
+        manager.pauseKeepSynced(h.profileId, SHOW.id, paused = false)
+        h.settle()
+        assertEquals(listOf("tt0903747:1:1", "tt0903747:1:2", "tt0903747:1:3"), episodes(manager, h))
+
+        manager.stopKeepSynced(h.profileId, SHOW.id, deleteDownloads = true)
+        h.settle()
+        assertEquals(emptyList(), episodes(manager, h))
+    }
+
+    @Test
+    fun aWrongAnswerIsNeitherNamedNorKeptAsTheRulesSeries() = downloadsTest(fake = true) { h ->
+        h.serveCdn(bytes)
+        h.serveStreams(::stream)
+        h.data.addons.install(h.profileId, META_ADDON.transportUrl, """{"id":"org.example.meta","version":"1.0.0","name":"Meta","types":["series"],"resources":["meta"]}""")
+        val wrong = SHOW.copy(preview = SHOW.preview.copy(id = "tmdb:9", name = "Wrong"), videos = SHOW.videos.map { it.copy(id = "own:${it.id}") })
+        h.routes["meta.example.com"] = { json("""{"meta":${AddonJson.encodeToString(MetaItem.serializer(), wrong)},"cacheMaxAge":0}""") }
+        val manager = h.install()
+        manager.keepSynced(h.profileId, SHOW, KeepSynced(1))
+        h.settle()
+        assertEquals("Breaking Bad", manager.keepSyncedRules(h.profileId).first().single().title)
+        assertEquals(emptyList(), manager.downloads(h.profileId).first().filter { it.metaId == SHOW.id }.map { it.videoId })
     }
 
     @Test

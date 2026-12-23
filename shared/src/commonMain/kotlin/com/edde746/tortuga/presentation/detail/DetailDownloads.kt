@@ -45,9 +45,6 @@ internal object DetailDownloads {
 
     fun isSeries(meta: MetaItem): Boolean = meta.videos.any { it.seriesInfo != null }
 
-    /** The video a movie plays (and downloads) as. */
-    fun movieVideoId(meta: MetaItem): String = meta.preview.behaviorHints.defaultVideoId ?: meta.id
-
     /** The download of [videoId] among the title's [downloads], if any. */
     fun of(downloads: List<Download>, videoId: String): Download? = downloads.firstOrNull { it.videoId == videoId }
 
@@ -74,7 +71,7 @@ internal object DetailDownloads {
     }
 
     private fun movie(meta: MetaItem, downloads: List<Download>): Title {
-        val download = of(downloads, movieVideoId(meta)) ?: downloads.firstOrNull()
+        val download = of(downloads, meta.titleVideoId) ?: downloads.firstOrNull()
         val text = T.detail.download
         val state = state(download)
         val label = when (download?.status) {

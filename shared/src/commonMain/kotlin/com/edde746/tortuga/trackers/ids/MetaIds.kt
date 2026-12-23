@@ -29,7 +29,6 @@ internal class MetaIds(
     }
 
     companion object {
-        private val IMDB_PAGE = Regex("^https?://(?:www\\.|m\\.)?imdb\\.com/title/(tt[0-9]{1,10})(?:[/?#].*)?$", RegexOption.IGNORE_CASE)
         private val TMDB_PAGE = Regex("^https?://(?:www\\.)?themoviedb\\.org/(movie|tv)/([0-9]{1,9})(?:[-/?#].*)?$", RegexOption.IGNORE_CASE)
 
         fun of(meta: MetaItem, videoId: String): MetaIds {
@@ -37,7 +36,7 @@ internal class MetaIds(
             var tmdbMovie: Int? = null
             var tmdbTv: Int? = null
             for (link in meta.preview.links) {
-                IMDB_PAGE.matchEntire(link.url)?.let { if (imdb == null) imdb = it.groupValues[1].lowercase() }
+                imdb = imdb ?: link.imdbTitle
                 TMDB_PAGE.matchEntire(link.url)?.let {
                     val id = it.groupValues[2].toInt()
                     if (it.groupValues[1].lowercase() == "movie") tmdbMovie = tmdbMovie ?: id else tmdbTv = tmdbTv ?: id

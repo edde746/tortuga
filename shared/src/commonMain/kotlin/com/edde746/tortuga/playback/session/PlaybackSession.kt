@@ -642,7 +642,7 @@ class PlaybackSession internal constructor(
             updateInfo { it.copy(skipping = SkipModes.of(loaded), videoClick = loaded.videoClick) }
             val probe = request.purpose != PlayPurpose.WATCH
             if (!probe) recording.saveItem()
-            val item = library.item(profileId, meta.id)
+            val item = library.item(profileId, meta)
             val start = request.startPosition(item)
             // A trailer isn't the video: the video's length says nothing about it.
             knownDuration = item?.state?.takeIf { request.purpose != PlayPurpose.TRAILER && it.videoId == request.videoId && it.duration > 0 }?.let { it.duration / 1000.0 }
@@ -1420,7 +1420,7 @@ class PlaybackSession internal constructor(
         val choice = current ?: request.stream
         return scope.async {
             val profile = settings.settings(profileId)
-            val local = localVideos?.localVideo(request.meta.id, video.id)
+            val local = localVideos?.localVideo(request.meta, video.id)
             val picked = if (local != null) {
                 localPlayRequest(request.meta, video.id, local)
             } else {

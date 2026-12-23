@@ -9,6 +9,7 @@ import com.edde746.tortuga.data.library.posterShapeOf
 import com.edde746.tortuga.model.ManifestCatalog
 import com.edde746.tortuga.model.MetaItemPreview
 import com.edde746.tortuga.model.StreamPlayability
+import com.edde746.tortuga.model.StremioId
 import com.edde746.tortuga.model.videoIsTitle
 import com.edde746.tortuga.playback.session.PlaybackSession
 import com.edde746.tortuga.presentation.detail.DetailRatings
@@ -196,15 +197,19 @@ internal fun LibraryItem.resumes(): Boolean = state.videoId?.let { PlaybackSessi
  * Watching item's menu marks.
  */
 internal fun LibraryItem.videoWatched(): Boolean =
-    if (videoIsTitle(id, state.videoId)) isWatched else state.flaggedWatched == 1L
+    if (restsOnTitle()) isWatched else state.flaggedWatched == 1L
+
+/** The item's video is the title itself: a movie's always, whatever id its addon plays it by. */
+internal fun LibraryItem.restsOnTitle(): Boolean = type == "movie" || videoIsTitle(id, state.videoId)
 
 /**
  * The numbers in a video id that follows Stremio's `{metaId}:{season}:{episode}` convention (season and episode), or
- * `{metaId}:{episode}` (the episode alone, as Kitsu ids go); null for a movie or any other id, a negative number
- * included.
+ * `{metaId}:{episode}` (the episode alone, as Kitsu ids go), or that is an episode's on a catalog of its own
+ * ([StremioId]: `tt0903747:1:2` of `tmdb:1396`); null for a movie or any other id, a negative number included.
  */
 internal fun episodeNumbers(metaId: String, videoId: String?): List<Int>? {
-    if (videoId == null || !videoId.startsWith("$metaId:")) return null
+    if (videoId == null) return null
+    if (!videoId.startsWith("$metaId:")) return StremioId.parse(videoId)?.let { listOfNotNull(it.season, it.episode) }?.ifEmpty { null }
     return videoId.substring(metaId.length + 1).split(':').map { it.toIntOrNull()?.takeIf { n -> n >= 0 } ?: return null }.takeIf { it.size in 1..2 }
 }
 

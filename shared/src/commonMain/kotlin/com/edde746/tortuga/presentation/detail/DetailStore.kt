@@ -20,6 +20,7 @@ import com.edde746.tortuga.downloads.Download
 import com.edde746.tortuga.downloads.DownloadManager
 import com.edde746.tortuga.downloads.DownloadStatus
 import com.edde746.tortuga.downloads.KeepSynced
+import com.edde746.tortuga.downloads.KeepSyncedRule
 import com.edde746.tortuga.downloads.SeasonPick
 import com.edde746.tortuga.format.formatTimecode
 import com.edde746.tortuga.kids.KidsBlockReason
@@ -45,6 +46,8 @@ import com.edde746.tortuga.playback.session.PlaybackSession
 import com.edde746.tortuga.playback.session.StreamAutoPicker
 import com.edde746.tortuga.playback.session.StreamChoice
 import com.edde746.tortuga.playback.session.localPlayRequest
+import com.edde746.tortuga.playback.session.localVideo
+import com.edde746.tortuga.playback.session.localVideos
 import com.edde746.tortuga.playback.streams.StreamFilter
 import com.edde746.tortuga.playback.streams.StreamSort
 import com.edde746.tortuga.presentation.downloads.DownloadRows
@@ -85,6 +88,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.filterNotNull
@@ -102,6 +106,10 @@ import kotlin.time.Instant
  * The Detail screen's store (stremio-core `MetaDetails`): the title [id] of [type] from every installed
  * meta addon, with the profile's library item for it.
  *
+ * - An addon can answer with another id than [id]. What this device keeps is the shown meta's: its library item
+ *   ([LibraryRepository]), its downloads, its Keep synced rule and its player app's playback, under every id the title is
+ *   known by ([titleIds]), [id] among them only where the answer carries it ([MetaItem.askedBy]): a wrong answer shows
+ *   and changes nothing of [id]'s. A meta of another id shows once its item is read.
  * - The title shown is the first addon's answer in the installed order, as stremio-core picks it; each addon's
  *   loading or error is in [DetailUiState.sources]. While the addons are asked again ([reload]), the title stays.
  * - Seasons are in the title's order (specials last). The current episode ([DetailUiState.currentEpisode]) is the one
@@ -267,8 +275,40 @@ class DetailStore internal constructor(
     private var metaStates: List<AddonLoadable<MetaItem>> = emptyList()
     private var addonsKnown = false
     private var addonsUnreadable = false
+
+    /** The title's library item as read last, once [itemKnown]. */
     private var item: LibraryItem? = null
     private var itemKnown = false
+
+    /** The title's playback in a player app: a live one, or the prompt; null for none. */
+    private var playerAppTitle: PlayerAppTitle? = null
+
+    /** The meta of another id than [id] that [item] and [playerAppTitle] are followed for ([followItem]); null for [id]'s own. */
+    private var itemTitle: MetaItem? = null
+
+    /** [itemTitle]'s item was read. */
+    private var itemRead = false
+    private var itemJob: Job? = null
+
+    /**
+     * The ids the title shown is known by, its own first ([MetaItem.ids]). Its downloads and its Keep synced rule are
+     * kept under the one that was shown as they were made.
+     */
+    private var titleIds: Set<String> = setOf(id)
+
+    /** The ids whose downloads are followed: [id], the first answer's, the shown meta's and [deleting]'s, one title or not. */
+    private val followedIds = MutableStateFlow(setOf(id))
+
+    /** The titles saved with downloads of [followedIds], by the id they are saved under, as read. */
+    private val savedMetas = HashMap<String, MetaItem>()
+
+    /** The profile's downloads of [followedIds], newest first, cancelled ones left out. */
+    private var followedDownloads: List<Download> = emptyList()
+
+    /** The title's among them ([titleIds]). */
+    internal var titleDownloads: List<Download> = emptyList()
+        private set
+    private var syncRules: List<KeepSyncedRule> = emptyList()
 
     /** The season chosen ([selectSeason]), while it isn't [currentEpisode]'s. */
     private var chosenSeason: Int? = null
@@ -310,7 +350,11 @@ class DetailStore internal constructor(
      */
     private var asked: AskedStreams? = null
 
-    private class AskedStreams(val videoId: String, val job: Job) {
+    private class AskedStreams(val meta: MetaItem, val videoId: String, val job: Job) {
+        /** They are [videoId]'s of [meta]: another addon's title can list the same video with streams of its own. */
+        fun isFor(meta: MetaItem, videoId: String): Boolean =
+            this.videoId == videoId && this.meta.id == meta.id && this.meta.addon?.transportUrl == meta.addon?.transportUrl
+
         /** The answers so far; null before the first. */
         val states = MutableStateFlow<List<AddonLoadable<List<Stream>>>?>(null)
 
@@ -327,39 +371,35 @@ class DetailStore internal constructor(
     /** Opens [videoId]'s stream list, which asks the addons itself ([spendAnswers]). */
     private fun openList(meta: MetaItem, videoId: String, notice: String?, fromStart: Boolean = false) {
         videoActionDone = true
-        spendAnswers(videoId)
+        spendAnswers(meta, videoId)
         host.openStreams(meta, videoId, notice, fromStart)
     }
 
     /**
-     * No press reads [asked]'s answers for [videoId] once a stream list asks for it too, and the ask stops reading them;
-     * a request of it still on its way runs on in the addon transport, and the list gets that answer rather than asking
-     * the addon again, so the list's answer stays the addon's newest.
+     * No press reads [asked]'s answers for [videoId] of [meta] once a stream list asks for it too, and the ask stops
+     * reading them; a request of it still on its way runs on in the addon transport, and the list gets that answer rather
+     * than asking the addon again, so the list's answer stays the addon's newest.
      */
-    private fun spendAnswers(videoId: String) {
-        val asking = asked?.takeIf { it.videoId == videoId && !it.taken } ?: return
+    private fun spendAnswers(meta: MetaItem, videoId: String) {
+        val asking = asked?.takeIf { it.isFor(meta, videoId) && !it.taken } ?: return
         asking.taken = true
         asking.job.cancel()
     }
 
     private var online = network.value.online
 
-    /** The title saved with its downloads, once read; null when there is none. */
-    private var savedMeta: MetaItem? = null
-
-    /** [meta] is [savedMeta], shown in place of the addons' answers. */
+    /** [meta] is one of [savedMetas], shown in place of the addons' answers. */
     private var showingSaved = false
-
-    /** The profile's downloads of the title, newest first, cancelled ones left out. */
-    internal var titleDownloads: List<Download> = emptyList()
-    private var syncRule: KeepSynced? = null
     private var downloadNotice: String? = null
 
-    /** The downloads [downloadAction] asks before deleting ([DetailUiState.downloadDelete]); null while nothing is asked. */
+    /**
+     * The downloads [downloadAction] asks before deleting ([DetailUiState.downloadDelete]), and so the ones it deletes,
+     * whatever title shows by the answer; null while nothing is asked.
+     */
     private var deleting: DeleteAsked? = null
 
-    /** A season's downloads ([season]), or the whole title's (null). */
-    private class DeleteAsked(val season: Int?)
+    /** [downloads] of the title [name], as the question found them. */
+    private class DeleteAsked(val name: String, val downloads: List<Download>)
 
     /** The download button's press ([DetailDownloads.Title.press]). */
     private var downloadPress: String? = null
@@ -370,9 +410,6 @@ class DetailStore internal constructor(
     private var marksMeta: MetaItem? = null
     private var marksSource: String? = null
     private var marks: WatchedBitField? = null
-
-    /** The title's playback in a player app: a live one, or the prompt; null for none. */
-    private var playerAppTitle: PlayerAppTitle? = null
 
     /** The trackers' scores for [ratingsMeta], the title shown when they were asked. */
     internal var trackerScores: List<TitleRating> = emptyList()
@@ -541,13 +578,7 @@ class DetailStore internal constructor(
     private var loadJob: Job? = null
 
     init {
-        scope.launch {
-            library.observeItem(profileId, id).distinctUntilChanged().collect {
-                item = it
-                itemKnown = true
-                publish()
-            }
-        }
+        followItem(null)
         scope.launch {
             settings.collect {
                 profile = it
@@ -564,14 +595,6 @@ class DetailStore internal constructor(
                 // now, when the user may be elsewhere (the player).
                 if (back && (showingSaved || mutableState.value.body is DetailBody.Failed)) load(dropAction = true)
                 publish()
-            }
-        }
-        playerApps?.let { handoff ->
-            scope.launch {
-                handoff.title(id).collect {
-                    playerAppTitle = it
-                    publish()
-                }
             }
         }
         if (relatedTitles != null) {
@@ -695,7 +718,7 @@ class DetailStore internal constructor(
      */
     private fun autoPlay(meta: MetaItem, videoId: String, profile: ProfileSettings, fromStart: Boolean) =
         pickAndPlay(meta, videoId, fromStart, T.streams.autoPlay.noMatch) {
-            autoPicker.pick(profileId, meta, videoId, addons, profile.streamAutoPlay, StreamFilter.of(profile), StreamSort.of(profile), takeAnswers(videoId))
+            autoPicker.pick(profileId, meta, videoId, addons, profile.streamAutoPlay, StreamFilter.of(profile), StreamSort.of(profile), takeAnswers(meta, videoId))
         }
 
     /**
@@ -705,7 +728,7 @@ class DetailStore internal constructor(
      */
     private fun playRemembered(meta: MetaItem, videoId: String, profile: ProfileSettings?, fromStart: Boolean) =
         pickAndPlay(meta, videoId, fromStart, notice = null) {
-            autoPicker.lastPlayed(profileId, meta, videoId, addons, profile?.let(StreamFilter::of) ?: StreamFilter.NONE, takeAnswers(videoId))
+            autoPicker.lastPlayed(profileId, meta, videoId, addons, profile?.let(StreamFilter::of) ?: StreamFilter.NONE, takeAnswers(meta, videoId))
         }
 
     /**
@@ -758,15 +781,15 @@ class DetailStore internal constructor(
     }
 
     /**
-     * Plays [videoId] of [meta] from its download when the device has one (from 0 with [fromStart]); else runs
-     * [otherwise]. A lookup that fails opens the video's list, as a failed pick does ([pickAndPlay]).
+     * Plays [videoId] of [meta] from its download when the device has one under any of the title's ids (from 0 with
+     * [fromStart]); else runs [otherwise]. A lookup that fails opens the video's list, as a failed pick does ([pickAndPlay]).
      */
     private fun playLocalOr(meta: MetaItem, videoId: String, fromStart: Boolean = false, otherwise: () -> Unit) {
         videoActionDone = true
         val downloads = downloads ?: return otherwise()
         lookupJob = scope.launch {
             val local = try {
-                downloads.localVideo(profileId, meta.id, videoId)
+                downloads.localVideos(profileId).localVideo(meta, videoId)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -802,7 +825,7 @@ class DetailStore internal constructor(
         val meta = meta ?: return
         val downloads = downloads ?: return
         // A movie's menu is its one video's.
-        if (!DetailDownloads.isSeries(meta)) return episodeDownloadAction(DetailDownloads.movieVideoId(meta), id)
+        if (!DetailDownloads.isSeries(meta)) return episodeDownloadAction(meta.titleVideoId, id)
         val season = mutableState.value.selectedSeason
         when {
             id.startsWith(DetailDownloads.SEASON_PREFIX) -> pick(id.removePrefix(DetailDownloads.SEASON_PREFIX))?.let { queueEpisodes(meta, season, it) }
@@ -827,7 +850,7 @@ class DetailStore internal constructor(
             DetailDownloads.DOWNLOAD, DetailDownloads.PICK_STREAM -> {
                 videoActionDone = true
                 cancelPick()
-                spendAnswers(videoId)
+                spendAnswers(meta, videoId)
                 host.openDownloadStreams(meta, videoId)
             }
             DetailDownloads.PAUSE -> download?.let { downloads.pause(it.id) }
@@ -839,16 +862,22 @@ class DetailStore internal constructor(
     }
 
     private fun askDelete(season: Int?) {
-        deleting = DeleteAsked(season)
+        val meta = meta ?: return
+        deleting = DeleteAsked(meta.preview.name, titleDownloads.filter { season == null || it.season == season })
         publish()
+    }
+
+    /** The downloads [asked] about that there still are. */
+    private fun remaining(asked: DeleteAsked): List<Download> {
+        val ids = asked.downloads.mapTo(HashSet()) { it.id }
+        return followedDownloads.filter { it.id in ids }
     }
 
     /** Deletes the downloads [DetailUiState.downloadDelete] asked about. */
     fun confirmDownloadDelete() {
         val asked = deleting ?: return
-        val meta = meta ?: return
         deleting = null
-        downloads?.deleteMeta(profileId, meta.id, asked.season)
+        remaining(asked).forEach { downloads?.delete(profileId, it.id) }
         publish()
     }
 
@@ -891,9 +920,11 @@ class DetailStore internal constructor(
             DetailDownloads.SYNC_ALL -> KeepSynced(episodes = null)
             else -> KeepSynced(value.toIntOrNull()?.takeIf { it in KeepSynced.CHOICES } ?: return)
         }
+        // The rule the menu shows, whichever of the title's ids it is kept under.
+        val metaId = syncRule()?.metaId ?: meta.id
         parentScope.launch {
             try {
-                downloads.keepSynced(profileId, meta, rule)
+                downloads.keepSynced(profileId, meta, rule, metaId)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -916,16 +947,39 @@ class DetailStore internal constructor(
     }
 
     /**
-     * Follows the profile's downloads of the title and its Keep synced rule, and reads the title saved with them (a read
-     * that fails is tried again with the next change to the downloads).
+     * Follows the library item and the player app's playback of [title], a meta of another id than [id], or of [id] for
+     * null, in place of the ones followed; they stay as they were read last until the new ones are.
+     */
+    private fun followItem(title: MetaItem?) {
+        itemTitle = title
+        itemRead = false
+        itemJob?.cancel()
+        val items = if (title == null) library.observeItem(profileId, id) else library.observeItem(profileId, title)
+        itemJob = scope.launch {
+            combine(items, playerApps?.title(title?.ids ?: setOf(id)) ?: flowOf(null), ::Pair).distinctUntilChanged().collect { (kept, playing) ->
+                item = kept
+                playerAppTitle = playing
+                itemKnown = true
+                itemRead = true
+                publish()
+            }
+        }
+    }
+
+    /**
+     * Follows the profile's downloads of the title and its Keep synced rules, and reads the titles saved with the
+     * downloads (a read that fails is tried again with the next change to them).
      */
     private fun followDownloads(downloads: DownloadManager) {
         scope.launch {
-            downloads.downloads(profileId).map { all -> all.filter { it.metaId == id && it.status != DownloadStatus.CANCELLED } }.distinctUntilChanged().collect {
-                titleDownloads = it
-                if (savedMeta == null && titleDownloads.isNotEmpty()) {
+            combine(downloads.downloads(profileId), followedIds) { all, ids ->
+                all.filter { it.metaId in ids && it.status != DownloadStatus.CANCELLED }
+            }.distinctUntilChanged().collect {
+                followedDownloads = it
+                for (metaId in followedIds.value) {
+                    if (metaId in savedMetas || it.none { download -> download.metaId == metaId }) continue
                     try {
-                        savedMeta = downloads.savedMeta(type, id)
+                        downloads.savedMeta(type, metaId)?.let { saved -> savedMetas[metaId] = saved.askedBy(id) }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -936,12 +990,15 @@ class DetailStore internal constructor(
             }
         }
         scope.launch {
-            downloads.keepSyncedRules(profileId).collect { rules ->
-                syncRule = rules.firstOrNull { it.metaId == id }?.rule
+            downloads.keepSyncedRules(profileId).collect {
+                syncRules = it
                 publish()
             }
         }
     }
+
+    /** The title's Keep synced rule: its own id's, else one kept under another of [titleIds]. */
+    private fun syncRule(): KeepSyncedRule? = titleIds.firstNotNullOfOrNull { titleId -> syncRules.firstOrNull { it.metaId == titleId } }
 
     /** Follows a [DetailLink]: `stremio:` links inside the app, web pages (the title's website among them) outside. */
     fun openLink(id: String) {
@@ -988,15 +1045,17 @@ class DetailStore internal constructor(
 
     fun addToLibrary() {
         val meta = meta ?: return
+        val itemId = item?.id ?: meta.id
         parentScope.launch {
-            if (library.addToLibrary(profileId, meta.librarySnapshot())) addonEvents?.libraryAdded(meta.type, meta.id)
+            if (library.addToLibrary(profileId, meta.librarySnapshot(), item = meta)) addonEvents?.libraryAdded(meta.type, itemId)
         }
     }
 
-    /** Takes the title out of the library; its watch state stays. */
+    /** Takes the item shown out of the library; its watch state stays. */
     fun removeFromLibrary() {
+        val item = item ?: return
         parentScope.launch {
-            if (library.removeFromLibrary(profileId, id)) addonEvents?.libraryRemoved(meta?.type ?: type, id)
+            if (library.removeFromLibrary(profileId, item.id)) addonEvents?.libraryRemoved(item.type, item.id)
         }
     }
 
@@ -1010,11 +1069,12 @@ class DetailStore internal constructor(
         }
     }
 
-    private fun markEpisodeWatched(videoId: String, watched: Boolean) {
+    /** [played]: it was played to its end in a player app that recorded nothing. */
+    private fun markEpisodeWatched(videoId: String, watched: Boolean, played: Boolean = false) {
         val meta = meta ?: return
         followsCurrent = false
         parentScope.launch {
-            if (library.markVideoWatched(profileId, meta, videoId, watched)) addonEvents?.videosMarked(meta.type, meta.id, listOf(videoId), watched)
+            if (library.markVideoWatched(profileId, meta, videoId, watched, played = played)) addonEvents?.videosMarked(meta.type, meta.id, listOf(videoId), watched)
             trackerMarks?.onMarked(WatchedMark.Video(meta, videoId, watched))
         }
     }
@@ -1106,14 +1166,15 @@ class DetailStore internal constructor(
 
     /**
      * Answers the "Finished watching?" prompt ([DetailUiState.playerApp]): [finished] marks the video handed off watched
-     * as [markWatched] or [markEpisodeWatched] would (the trackers and sync follow), the season and the list following
-     * the current episode as after the player; either way the prompt goes.
+     * as [markWatched] or [markEpisodeWatched] would (the trackers and sync follow), the series going on to its next
+     * episode in Continue Watching, and the season and the list following the current episode, as after the player;
+     * either way the prompt goes.
      */
     fun answerPlayerApp(finished: Boolean) {
         val prompt = (playerAppTitle as? PlayerAppTitle.Asking)?.prompt ?: return
         if (finished) {
             val meta = meta ?: return
-            if (meta.videos.isEmpty() || videoIsTitle(meta.id, prompt.videoId)) markWatched(true) else markEpisodeWatched(prompt.videoId, true)
+            if (meta.videos.isEmpty() || videoIsTitle(meta.id, prompt.videoId)) markWatched(true) else markEpisodeWatched(prompt.videoId, true, played = true)
             followsCurrent = true
         }
         playerApps?.answered(prompt.metaId)
@@ -1271,11 +1332,21 @@ class DetailStore internal constructor(
 
     private fun publish() {
         val ready = metaStates.firstNotNullOfOrNull { (it.state as? Loadable.Ready)?.content }
+        val saved = ready?.let { savedMetas[it.id] } ?: savedMetas[id]
         val asking = metaStates.any { it.state == Loadable.Loading }
         // Offline the title saved with its downloads stands in, whatever an addon still answers; online once every
         // addon failed.
-        meta = savedMeta?.takeIf { !online } ?: ready ?: meta?.takeIf { asking } ?: savedMeta?.takeIf { (addonsKnown || addonsUnreadable) && !asking }
-        showingSaved = meta != null && meta === savedMeta
+        val next = saved?.takeIf { !online } ?: ready ?: meta?.takeIf { asking } ?: saved?.takeIf { (addonsKnown || addonsUnreadable) && !asking }
+        followedIds.value = setOfNotNull(id, ready?.id, next?.id) + deleting?.downloads.orEmpty().map { it.metaId }
+        val answered = next?.takeIf { it.id != id }
+        if (answered !== itemTitle) followItem(answered)
+        // The page stays as it is until the item of a title of another id is read, which publishes again.
+        if (itemKnown && !itemRead) return
+        meta = next
+        // The saved title of [id] is known by the answer's id too, where the answer carries [id].
+        titleIds = (next?.ids ?: setOf(id)) + setOfNotNull(ready?.id?.takeIf { next != null && ready.askedId == next.id })
+        titleDownloads = if (followedDownloads.all { it.metaId in titleIds }) followedDownloads else followedDownloads.filter { it.metaId in titleIds }
+        showingSaved = next != null && next === saved
         followReleases(meta)
         if (meta != null) judge()
         if (hidden) {
@@ -1316,12 +1387,12 @@ class DetailStore internal constructor(
      */
     private fun askStreams(meta: MetaItem, videoId: String?) {
         val previous = asked
-        if (previous?.videoId == videoId) return
+        if (videoId != null && previous?.isFor(meta, videoId) == true) return
         if (previous != null && !previous.taken) previous.job.cancel()
         asked = null
         if (videoId == null || downloaded(videoId)) return
         val job = Job(scope.coroutineContext[Job])
-        val asking = AskedStreams(videoId, job)
+        val asking = AskedStreams(meta, videoId, job)
         asked = asking
         scope.launch(job) {
             aggregator.streams(addons, meta, videoId).collect { states ->
@@ -1340,11 +1411,11 @@ class DetailStore internal constructor(
     }
 
     /**
-     * [asked]'s answers for [videoId] for one press, as they come until every addon has answered; null when they are
-     * of another video or a press read them already (the press then asks again).
+     * [asked]'s answers for [videoId] of [meta] for one press, as they come until every addon has answered; null when
+     * they are of another video or title, or a press read them already (the press then asks again).
      */
-    private fun takeAnswers(videoId: String): Flow<List<AddonLoadable<List<Stream>>>>? {
-        val asking = asked?.takeIf { it.videoId == videoId && !it.taken } ?: return null
+    private fun takeAnswers(meta: MetaItem, videoId: String): Flow<List<AddonLoadable<List<Stream>>>>? {
+        val asking = asked?.takeIf { it.isFor(meta, videoId) && !it.taken } ?: return null
         asking.taken = true
         return asking.states.filterNotNull().transformWhile { states ->
             emit(states)
@@ -1508,7 +1579,7 @@ class DetailStore internal constructor(
             primaryAction(meta, item, marks, now)?.let {
                 when {
                     picking(it.videoId) -> it.copy(label = T.detail.findingStream, spokenLabel = T.detail.findingStream, busy = true)
-                    asked?.takeIf { asking -> asking.videoId == it.videoId }?.none == true && !downloaded(it.videoId) -> it.copy(noStreams = T.streams.empty)
+                    asked?.takeIf { asking -> asking.isFor(meta, it.videoId) }?.none == true && !downloaded(it.videoId) -> it.copy(noStreams = T.streams.empty)
                     else -> it
                 }
             }
@@ -1526,12 +1597,12 @@ class DetailStore internal constructor(
         val episodes = if (selected != null) seasonVideos[selected].orEmpty() else meta.videos
         val trailers = trailers(meta.preview.trailerStreams).reusing(previous?.trailers)
         val download = downloads?.takeIf { DetailDownloads.downloadable(meta) }?.let {
-            DetailDownloads.title(meta, titleDownloads, syncRule, selected, sums.outEpisodes).also { title -> downloadPress = title.press }
+            DetailDownloads.title(meta, titleDownloads, syncRule()?.rule, selected, sums.outEpisodes).also { title -> downloadPress = title.press }
         }
         val share = if (sharing) DetailShare(TitleLink(meta.type, meta.id, meta.preview.name.ifEmpty { null }).toUrl(), T.detail.share, T.addons.details.linkCopied) else null
         // Downloads gone meanwhile (deleted on another screen) are no longer asked about.
-        val deleted = deleting?.let { asked -> titleDownloads.filter { asked.season == null || it.season == asked.season } }
-        if (deleted?.isEmpty() == true) deleting = null
+        val deleteDialog = deleting?.let { asked -> remaining(asked).ifEmpty { null }?.let { DownloadRows.deleteDialog(asked.name, it) } }
+        if (deleteDialog == null) deleting = null
         val selectedWatched = selected?.let(sums.seasonsWatched::getValue)
         val watchedActionText = when {
             !hasVideos -> if (watched) T.detail.markUnwatched else T.detail.markWatched
@@ -1587,7 +1658,7 @@ class DetailStore internal constructor(
             chooseStreamText = if (autoPlay && primary != null) T.detail.chooseStream else null,
             download = download?.download,
             downloadNotice = downloadNotice,
-            downloadDelete = deleted?.takeIf { it.isNotEmpty() }?.let { DownloadRows.deleteDialog(meta.preview.name, it) },
+            downloadDelete = deleteDialog,
             offlineNote = if (showingSaved) T.offline.detail else null,
             playerApp = playerAppTitle?.let(::playerApp),
             currentEpisode = currentEpisode?.takeIf { meta.lists(selected, it) },

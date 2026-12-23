@@ -51,9 +51,9 @@ class AddonAggregator(
         require(concurrency > 0) { "concurrency must be positive" }
     }
 
-    /** Each addon's answer for the title, with the addon that sent it ([MetaItem.addon]). */
+    /** Each addon's answer for the title, with the addon that sent it ([MetaItem.addon]) and as the answer to [id] ([MetaItem.askedBy]). */
     fun meta(addons: List<Descriptor>, type: String, id: String): Flow<List<AddonLoadable<MetaItem>>> =
-        load(AggrRequest.meta(type, id).plan(addons), ContentKind.META) { addon, meta -> meta.copy(addon = addon) }
+        load(AggrRequest.meta(type, id).plan(addons), ContentKind.META) { addon, meta -> meta.copy(addon = addon).askedBy(id) }
 
     /**
      * The title's meta from [addons]: the first answer in the installed order, taken once every addon before it has

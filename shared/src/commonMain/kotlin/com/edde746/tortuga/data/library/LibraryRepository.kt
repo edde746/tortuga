@@ -11,6 +11,7 @@ import com.edde746.tortuga.playback.session.isEpisode
 import com.edde746.tortuga.playback.session.nextUnwatched
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlin.time.Instant
 
@@ -20,10 +21,28 @@ import kotlin.time.Instant
  * HLC and marks the item for sync; a call that changes nothing writes nothing. A write that knows the item's meta ends
  * with the one rule for where the item rests ([LibraryItemState.settled]). An item's poster is the addon's, never a file
  * on this device ([keptPoster]): the item syncs to the profile's other devices and outlives the downloads.
+ *
+ * A title has one item, found by one rule wherever the meta is known ([itemOf]). An addon can answer a request with
+ * another id of the title than the one asked for ([MetaItem.askedId]), and the item can be kept under either: it is the
+ * meta's id's, else the one asked for's where that item is of this meta ([isOf]), else a new one under the meta's id. It
+ * is changed where it is, never copied, so the title's other devices and older builds go on with the same item.
+ * (stremio-core's `library_item_update` also looks up the id asked for, but saves what it finds under the meta's id.)
+ * Its marks are read over the videos of the meta at hand: where two addons list a title's videos differently before the
+ * anchor, they shift as they do when one addon's list changes ([WatchedBitField]).
  */
 class LibraryRepository internal constructor(private val db: Db) {
     fun observeItem(profileId: String, itemId: String): Flow<LibraryItem?> =
         db.observeOneOrNull(db.database.libraryItemQueries.selectLive(profileId, itemId)).map { it?.toModel() }
+
+    /** The item of [meta]'s title (see the class). */
+    fun observeItem(profileId: String, meta: MetaItem): Flow<LibraryItem?> {
+        val asked = meta.askedId ?: return observeItem(profileId, meta.id)
+        val queries = db.database.libraryItemQueries
+        return combine(
+            db.observeOneOrNull(queries.selectLive(profileId, meta.id)),
+            db.observeOneOrNull(queries.selectLive(profileId, asked)),
+        ) { own, other -> itemOf(meta) { if (it == asked) other else own }?.toModel() }
+    }
 
     /** The user's library (added and not removed), most recently changed first. */
     fun observeLibrary(profileId: String): Flow<List<LibraryItem>> =
@@ -52,23 +71,29 @@ class LibraryRepository internal constructor(private val db: Db) {
     suspend fun item(profileId: String, itemId: String): LibraryItem? =
         db.read { libraryItemQueries.selectLive(profileId, itemId).executeAsOneOrNull()?.toModel() }
 
+    /** [observeItem]'s item of [meta]'s title now. */
+    suspend fun item(profileId: String, meta: MetaItem): LibraryItem? = db.read {
+        itemOf(meta) { libraryItemQueries.selectLive(profileId, it).executeAsOneOrNull() }?.toModel()
+    }
+
     /**
      * Adds the item to the library, creating it or refreshing its meta fields. Returns whether it entered the library:
      * false when it was in it already (an item only in Continue Watching wasn't). [at] is the change's time (epoch
-     * milliseconds, what the library sorts by); null is now.
+     * milliseconds, what the library sorts by); null is now. [item] is the title's whole meta, where the caller has it:
+     * the title's item then, not only [meta]'s id's.
      */
-    suspend fun addToLibrary(profileId: String, meta: MetaSnapshot, at: Long? = null): Boolean = db.write(at) {
-        val existing = liveRow(profileId, meta.id)
+    suspend fun addToLibrary(profileId: String, meta: MetaSnapshot, at: Long? = null, item: MetaItem? = null): Boolean = db.write(at) {
+        val existing = rowOf(profileId, meta.id, item)
         save((existing?.let { withMeta(it, meta) } ?: newRow(profileId, meta)).copy(removed = false, temp = false))
         existing == null || existing.removed
     }
 
     /**
      * Refreshes the item's meta fields, or creates it as a temporary item (not in the library, shown in Continue
-     * Watching once it has progress). Playback calls this before [recordProgress]. [at] as for [addToLibrary].
+     * Watching once it has progress). Playback calls this before [recordProgress]. [at] and [item] as for [addToLibrary].
      */
-    suspend fun upsertFromMeta(profileId: String, meta: MetaSnapshot, at: Long? = null): LibraryItem = db.write(at) {
-        save(liveRow(profileId, meta.id)?.let { withMeta(it, meta) } ?: newRow(profileId, meta))
+    suspend fun upsertFromMeta(profileId: String, meta: MetaSnapshot, at: Long? = null, item: MetaItem? = null): LibraryItem = db.write(at) {
+        save(rowOf(profileId, meta.id, item)?.let { withMeta(it, meta) } ?: newRow(profileId, meta))
     }.toModel()
 
     /**
@@ -108,7 +133,8 @@ class LibraryRepository internal constructor(private val db: Db) {
      *   where it is: Continue Watching keeps the episode it had, and the rewatch's position is the player's alone. With
      *   no position to keep, the item moves to the next episode not watched after it ([movedOnFrom]).
      *
-     * Returns `null` when the item doesn't exist ([upsertFromMeta] creates it). [at] as for [addToLibrary].
+     * The item is [itemId]'s, or with [meta] (that id's) its title's; returns `null` when there is none
+     * ([upsertFromMeta] creates it). [at] as for [addToLibrary].
      */
     suspend fun recordProgress(
         profileId: String,
@@ -121,7 +147,7 @@ class LibraryRepository internal constructor(private val db: Db) {
         at: Long? = null,
     ): ProgressUpdate? =
         db.write(at) {
-            val row = liveRow(profileId, itemId) ?: return@write null
+            val row = rowOf(profileId, itemId, meta) ?: return@write null
             if (meta != null && row.video_id != videoId && meta.isEpisode(videoId) && WatchedBitField.of(row.watched, meta).isWatched(videoId)) {
                 return@write ProgressUpdate(save(movedOnFrom(row, meta, videoId).copy(last_watched = now()), meta).toModel(), crossedWatchedThreshold = false)
             }
@@ -155,15 +181,12 @@ class LibraryRepository internal constructor(private val db: Db) {
 
     /**
      * A seek in [videoId] to [timeMs] (stremio-core `ActionPlayer::Seek`): moves the position without counting watched
-     * time, when the pointer is on [videoId] (a rewatch leaves it where it was, [recordProgress]).
+     * time, when the pointer is on [videoId] (a rewatch leaves it where it was, [recordProgress], whose item this is).
      */
-    suspend fun recordSeek(profileId: String, itemId: String, videoId: String, timeMs: Long, durationMs: Long) {
-        mutate(profileId, itemId) {
-            if (it.video_id != videoId) {
-                it
-            } else {
-                it.copy(last_watched = now(), time_offset = timeMs.coerceAtLeast(0), duration = durationMs.coerceAtLeast(0))
-            }
+    suspend fun recordSeek(profileId: String, itemId: String, videoId: String, timeMs: Long, durationMs: Long, meta: MetaItem? = null) {
+        db.write {
+            val row = rowOf(profileId, itemId, meta)?.takeIf { it.video_id == videoId } ?: return@write
+            save(row.copy(last_watched = now(), time_offset = timeMs.coerceAtLeast(0), duration = durationMs.coerceAtLeast(0)))
         }
     }
 
@@ -185,8 +208,16 @@ class LibraryRepository internal constructor(private val db: Db) {
      * release date if that is later; an item that rests on a video now watched moves on ([LibraryItemState.settled]).
      * Unmarking the video the item rests on clears its watched flag too, so playing it again counts as a watch.
      * Returns whether the video's mark changed: never over a stored field that can't be read ([marksToChange]).
+     * [played]: the video was played to its end where nothing recorded it (a player app that reports nothing): an item
+     * without a position moves on from it, as after a playback here ([movedOnFrom]).
      */
-    suspend fun markVideoWatched(profileId: String, meta: MetaItem, videoId: String, watched: Boolean): Boolean = db.write {
+    suspend fun markVideoWatched(
+        profileId: String,
+        meta: MetaItem,
+        videoId: String,
+        watched: Boolean,
+        played: Boolean = false,
+    ): Boolean = db.write {
         val video = meta.videos.firstOrNull { it.id == videoId } ?: return@write false
         val row = rowForMarks(profileId, meta, watched) ?: return@write false
         val marks = marksToChange(row, meta) ?: return@write false
@@ -195,6 +226,7 @@ class LibraryRepository internal constructor(private val db: Db) {
         var next = row.copy(watched = marks.serialize())
         if (watched) next = next.copy(last_watched = laterOf(next.last_watched, video.released))
         if (!watched && row.video_id == videoId) next = next.copy(flagged_watched = 0)
+        if (played) next = movedOnFrom(next, meta, videoId)
         save(next, meta)
         changed
     }
@@ -271,15 +303,15 @@ class LibraryRepository internal constructor(private val db: Db) {
      */
     suspend fun advanceToVideo(profileId: String, meta: MetaItem, videoId: String) {
         db.write {
-            val row = liveRow(profileId, meta.id) ?: return@write
+            val row = rowOf(profileId, meta.id, meta) ?: return@write
             save(row.advancedTo(videoId), meta)
         }
     }
 
-    /** Holds the item of [meta] to the one rule ([LibraryItemState.settled]); writes only a change. */
-    suspend fun settle(profileId: String, meta: MetaItem) {
+    /** Holds the item [itemId], [meta]'s title, to the one rule ([LibraryItemState.settled]); writes only a change. */
+    private suspend fun settle(profileId: String, itemId: String, meta: MetaItem) {
         db.write {
-            val row = liveRow(profileId, meta.id) ?: return@write
+            val row = liveRow(profileId, itemId) ?: return@write
             save(row, meta)
         }
     }
@@ -299,7 +331,7 @@ class LibraryRepository internal constructor(private val db: Db) {
                     if (row.video_id == null || row.video_id == row.item_id || row.watched == null) continue
                     val meta = metas[row.item_id] ?: metaOf(row.type, row.item_id)?.also { metas[row.item_id] = it } ?: continue
                     val state = row.toModel().state
-                    if (state.settled(meta, Instant.fromEpochMilliseconds(db.wallClock())) != state) settle(profileId, meta)
+                    if (state.settled(meta, Instant.fromEpochMilliseconds(db.wallClock())) != state) settle(profileId, row.item_id, meta)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -319,10 +351,14 @@ class LibraryRepository internal constructor(private val db: Db) {
     private fun Tx.liveRow(profileId: String, itemId: String) =
         q.libraryItemQueries.selectLive(profileId, itemId).executeAsOneOrNull()
 
+    /** The item to change: [itemId]'s, or [meta]'s title's where the caller has the meta of that id ([itemOf]). */
+    private fun Tx.rowOf(profileId: String, itemId: String, meta: MetaItem?): Library_item? =
+        if (meta == null) liveRow(profileId, itemId) else itemOf(meta) { liveRow(profileId, it) }
+
     /** The item to change marks on, with [meta]'s fields; created (not in the library) only to mark something watched. */
     private fun Tx.rowForMarks(profileId: String, meta: MetaItem, watched: Boolean): Library_item? {
         val snapshot = meta.librarySnapshot()
-        return liveRow(profileId, meta.id)?.let { withMeta(it, snapshot) } ?: if (watched) newRow(profileId, snapshot) else null
+        return rowOf(profileId, meta.id, meta)?.let { withMeta(it, snapshot) } ?: if (watched) newRow(profileId, snapshot) else null
     }
 
     /**
@@ -403,6 +439,20 @@ class LibraryRepository internal constructor(private val db: Db) {
         q.libraryItemQueries.upsert(written)
         return written
     }
+}
+
+/** The item of [meta]'s title among the live ones [row] gives by id (see [LibraryRepository]); null when it has none. */
+private fun itemOf(meta: MetaItem, row: (itemId: String) -> Library_item?): Library_item? =
+    row(meta.id) ?: meta.askedId?.let(row)?.takeIf { it.isOf(meta) }
+
+/**
+ * This item, kept under [MetaItem.askedId], can go on as [meta]'s: it rests on no video, or on one that [meta] lists or
+ * plays the title as ([MetaItem.titleVideoId]), and its marks, if any, are of [meta]'s videos ([WatchedBitField.isOf]).
+ * An item that rests on another id for the movie stays as it is, for the devices that play it by that one.
+ */
+private fun Library_item.isOf(meta: MetaItem): Boolean {
+    val video = video_id
+    return (video == null || video == meta.titleVideoId || meta.video(video) != null) && watched.let { it == null || WatchedBitField.isOf(it, meta) }
 }
 
 /** stremio-core `LibraryItem::mark_as_watched`, at [now]; unwatched also clears the current video's watched flag. */

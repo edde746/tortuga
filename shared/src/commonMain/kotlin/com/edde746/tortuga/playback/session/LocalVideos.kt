@@ -22,6 +22,10 @@ internal interface LocalVideos {
     fun playbackEnded(downloadId: Long)
 }
 
+/** [LocalVideos.localVideo] of [meta], kept under any of its ids ([MetaItem.ids]). */
+internal suspend fun LocalVideos.localVideo(meta: MetaItem, videoId: String): LocalVideo? =
+    meta.ids.firstNotNullOfOrNull { localVideo(it, videoId) }
+
 /** This device's downloads as [profileId]'s playback sees them. */
 internal fun DownloadManager.localVideos(profileId: String): LocalVideos {
     val manager = this

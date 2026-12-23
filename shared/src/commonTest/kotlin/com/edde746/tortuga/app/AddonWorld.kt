@@ -32,11 +32,13 @@ import com.edde746.tortuga.presentation.search.SearchHost
 import com.edde746.tortuga.presentation.streams.StreamsHost
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlin.test.assertEquals
+import kotlin.time.Duration
 import kotlin.time.Instant
 
 /** A series with 102 episodes out in season 1 and a 103rd still to come. */
@@ -73,8 +75,8 @@ internal class SyncedAddon(val transportUrl: String, val manifest: String, val e
 /**
  * An [AppGraph] (its real stores) whose HTTP world is addons that record what they are asked: each host answers its
  * manifest from [manifests], `meta.example` the metas of [SHOW] and [FILM], `cdn.example` serves the files played, and
- * any other request gets its body from [answers] (by `host path`), else `{}`. [requests] is every request but the
- * manifests' and the files', as `host path`, in order.
+ * any other request gets its body from [answers] (by `host path`), else `{}`, after its host's [latency]. [requests] is
+ * every request but the manifests' and the files', as `host path`, in order.
  */
 internal class AddonWorld(scope: TestScope) {
     val clock = TestClock()
@@ -85,6 +87,7 @@ internal class AddonWorld(scope: TestScope) {
         "meta.example /meta/series/$SHOW_ID.json" to """{"meta":${AddonJson.encodeToString(MetaItem.serializer(), SHOW)}}""",
         "meta.example /meta/movie/$FILM_ID.json" to """{"meta":${AddonJson.encodeToString(MetaItem.serializer(), FILM)}}""",
     )
+    val latency = mutableMapOf<String, Duration>()
     private val file = lcgBytes(300_000)
     val http = FakeHttp(scope) { request ->
         val host = request.url.host
@@ -94,6 +97,7 @@ internal class AddonWorld(scope: TestScope) {
             path.endsWith("/manifest.json") -> manifests[host]?.let { json(it) } ?: respond("", HttpStatusCode.NotFound)
             else -> {
                 requests += "$host $path"
+                latency[host]?.let { delay(it) }
                 json(answers["$host $path"] ?: "{}")
             }
         }

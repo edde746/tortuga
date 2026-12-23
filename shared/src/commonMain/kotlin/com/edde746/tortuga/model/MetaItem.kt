@@ -111,6 +111,12 @@ data class MetaItem(
      * watch-together room's); it isn't written with the item.
      */
     val addon: Descriptor? = null,
+    /**
+     * The id the addon was asked for, where it answered with another ([id]) and the answer shows it is the same title
+     * ([askedBy]): an addon that keeps TMDB's ids answers `tt0903747` with `tmdb:1396`. What the device keeps of the
+     * title can be under either ([com.edde746.tortuga.data.library.LibraryRepository]). It isn't written with the item.
+     */
+    val askedId: String? = null,
 ) {
     val id: String get() = preview.id
     val type: String get() = preview.type
@@ -154,6 +160,26 @@ data class MetaItem(
 
     /** The position of [videoId] in [videos] (the first of an id listed twice); -1 when it isn't one of them. */
     internal fun indexOfVideo(videoId: String): Int = positions[videoId] ?: -1
+
+    /** The video this title plays as a whole: its default one, which can go by another id (`tt…` of a `tmdb:…` movie), else its own id. */
+    internal val titleVideoId: String get() = preview.behaviorHints.defaultVideoId ?: id
+
+    /** Every id the title is known by: its own first, then [askedId]. */
+    internal val ids: Set<String> get() = setOfNotNull(id, askedId)
+
+    /**
+     * This item as the answer to a request for [asked]: its [askedId] where the item itself carries that id, as its
+     * IMDb title, its default video or its videos' prefix. An answer that doesn't can be any title, a wrong one too, and
+     * so can one that names another IMDb title than the one asked for, whatever its videos go by.
+     */
+    internal fun askedBy(asked: String): MetaItem {
+        if (asked == id) return this
+        val title = ImdbId.parse(asked)
+        val named = (listOf(id, preview.imdbId) + preview.links.filter { it.category == Link.IMDB }.map { it.imdbTitle }).mapNotNull { it?.let(ImdbId::parse) }
+        if (title != null && named.any { it != title }) return this
+        val carried = title != null && named.isNotEmpty() || preview.behaviorHints.defaultVideoId == asked || videos.any { it.id.startsWith("$asked:") }
+        return if (carried) copy(askedId = asked) else this
+    }
 
     /** The video [videoId] of [videos] (the first of an id listed twice); null when it isn't one of them. */
     internal fun video(videoId: String): Video? = positions[videoId]?.let(videos::get)
@@ -238,7 +264,12 @@ data class ImdbEpisode(val id: String, val season: Int, val episode: Int)
  */
 @Serializable
 data class Link(val name: String, val category: String, val url: String) {
+    /** The IMDb title id of an IMDb page's link, else null. */
+    internal val imdbTitle: String? get() = IMDB_PAGE.matchEntire(url)?.groupValues?.get(1)?.lowercase()
+
     companion object {
+        private val IMDB_PAGE = Regex("^https?://(?:www\\.|m\\.)?imdb\\.com/title/(tt[0-9]{1,10})(?:[/?#].*)?$", RegexOption.IGNORE_CASE)
+
         /** The category of the title's IMDb page, its name the rating (stremio-core's legacy `imdbRating`). */
         const val IMDB = "imdb"
 

@@ -89,19 +89,20 @@ class DownloadOwnersTest {
     }
 
     @Test
-    fun deleteMetaDeletesASeasonOfTheProfile() = downloadsTest(fake = true) { h ->
+    fun deleteMetaDeletesTheTitlesDownloadsAlone() = downloadsTest(fake = true) { h ->
         h.serveCdn(bytes)
         val manager = h.install()
         val s1 = manager.enqueue(h.profileId, SHOW, "tt0903747:1:1", cdnChoice("1.mkv")).id
         val s2 = manager.enqueue(h.profileId, SHOW, "tt0903747:2:1", cdnChoice("2.mkv")).id
+        val film = manager.enqueue(h.profileId, FILM, FILM.id, cdnChoice("film.mkv")).id
         h.settle()
 
-        manager.deleteMeta(h.profileId, SHOW.id, season = 1)
+        manager.deleteMeta(h.profileId, SHOW.id)
         h.settle()
 
         assertNull(h.download(s1))
-        assertNotNull(h.download(s2))
-        assertEquals(listOf(s1.toString()), h.fakeTransport.stopped)
+        assertNull(h.download(s2))
+        assertNotNull(h.download(film))
     }
 
     @Test

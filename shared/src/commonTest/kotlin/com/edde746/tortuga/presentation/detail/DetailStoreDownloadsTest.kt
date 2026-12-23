@@ -1,16 +1,20 @@
 package com.edde746.tortuga.presentation.detail
 
 import com.edde746.tortuga.data.library.librarySnapshot
+import com.edde746.tortuga.downloads.DownloadsHarness
 import com.edde746.tortuga.downloads.FILM
+import com.edde746.tortuga.downloads.KeepSynced
 import com.edde746.tortuga.downloads.SHOW
 import com.edde746.tortuga.downloads.cdnChoice
 import com.edde746.tortuga.downloads.downloadsTest
+import com.edde746.tortuga.model.AddonJson
 import com.edde746.tortuga.model.DeepLink
 import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.model.MetaItemPreview
 import com.edde746.tortuga.playback.resolve.lcgBytes
 import com.edde746.tortuga.playback.session.PlayRequest
 import com.edde746.tortuga.playback.session.STREAM_ADDON
+import com.edde746.tortuga.playback.session.json
 import com.edde746.tortuga.presentation.downloads.DownloadDeleteDialog
 import com.edde746.tortuga.presentation.downloads.downloaded
 import com.edde746.tortuga.presentation.downloads.installMetaAddon
@@ -23,6 +27,7 @@ import com.edde746.tortuga.strings.isolate
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -110,6 +115,193 @@ class DetailStoreDownloadsTest {
         h.settle()
         assertEquals(listOf("tt0903747/tt0903747:1:2", "tt0903747/tt0903747:1:1"), host.streams)
         assertEquals(3, host.played.size)
+    }
+
+    /** [SHOW] as an addon that keeps TMDB's ids answers a request for it. */
+    private val answered = SHOW.copy(preview = SHOW.preview.copy(id = "tmdb:1396"))
+
+    /** The addon answers every request with [meta]. */
+    private fun DownloadsHarness.answer(meta: MetaItem) {
+        routes["meta.example.com"] = { json("""{"meta":${AddonJson.encodeToString(MetaItem.serializer(), meta)},"cacheMaxAge":0}""") }
+    }
+
+    /** [SHOW]'s page, the addon answering with another id, has the download kept under [kept]'s id, and plays it. */
+    private fun aDownloadKeptUnder(kept: MetaItem) = downloadsTest { h ->
+        h.serveCdn(bytes)
+        h.answer(answered)
+        h.installMetaAddon()
+        h.install()
+        val download = h.downloaded(kept, "tt0903747:1:1", cdnChoice("1-1.mkv"))
+        val host = Host()
+        val store = h.graph.detailStore(h.profileId, "series", SHOW.id, videoId = null, host)
+        h.settle()
+        for (online in listOf(true, false)) {
+            h.network(online)
+            assertEquals(DetailDownloadState.DOWNLOADED, store.state.value.episodes.first().download?.state, "online: $online")
+            assertEquals(T.offline.detail.takeUnless { online }, store.state.value.offlineNote)
+            store.play()
+            h.settle()
+            assertEquals(download.id, host.played.last().local?.downloadId, "online: $online")
+        }
+        assertEquals(2, host.played.size)
+        assertEquals(emptyList(), host.streams)
+    }
+
+    @Test
+    fun aDownloadKeptUnderTheIdAskedForIsOnThePageAndPlays() = aDownloadKeptUnder(SHOW)
+
+    @Test
+    fun aDownloadKeptUnderTheAnswersIdIsOnThePageAndPlays() = aDownloadKeptUnder(answered)
+
+    @Test
+    fun aRuleKeptUnderTheIdAskedForIsThePagesAndIsTheOneChanged() = downloadsTest { h ->
+        h.serveCdn(bytes)
+        h.answer(answered)
+        h.installMetaAddon()
+        val manager = h.install()
+        manager.keepSynced(h.profileId, SHOW, KeepSynced(1))
+        val store = h.graph.detailStore(h.profileId, "series", SHOW.id, videoId = null, Host())
+        h.settle()
+        fun selected() = store.state.value.download!!.menu.flatMap { it.entries }.filter { it.selected }.map { it.id }
+        assertEquals(listOf("${DetailDownloads.SYNC_PREFIX}1"), selected())
+
+        store.downloadAction("${DetailDownloads.SYNC_PREFIX}3")
+        h.settle()
+        assertEquals(listOf(SHOW.id to KeepSynced(3)), manager.keepSyncedRules(h.profileId).first().map { it.metaId to it.rule })
+        assertEquals(listOf("${DetailDownloads.SYNC_PREFIX}3"), selected())
+        h.network(online = false)
+        assertEquals(listOf("${DetailDownloads.SYNC_PREFIX}3"), selected(), "offline")
+    }
+
+    /** Offline the title saved with the asked id's download shows, and the rule is the answer's. */
+    @Test
+    fun aCountChosenOfflineChangesTheRuleShown() = downloadsTest { h ->
+        h.serveCdn(bytes)
+        h.answer(answered)
+        h.installMetaAddon()
+        val manager = h.install()
+        h.downloaded(SHOW, "tt0903747:1:1", cdnChoice("1-1.mkv"))
+        // Offline and paused, the rule queues nothing of its own.
+        h.network(online = false)
+        manager.keepSynced(h.profileId, answered, KeepSynced(1))
+        manager.pauseKeepSynced(h.profileId, answered.id, paused = true)
+        h.network(online = true)
+        val store = h.graph.detailStore(h.profileId, "series", SHOW.id, videoId = null, Host())
+        h.settle()
+        h.network(online = false)
+        assertEquals(T.offline.detail, store.state.value.offlineNote)
+        fun selected() = store.state.value.download!!.menu.flatMap { it.entries }.filter { it.selected }.map { it.id }
+        assertEquals(listOf("${DetailDownloads.SYNC_PREFIX}1"), selected())
+
+        store.downloadAction("${DetailDownloads.SYNC_PREFIX}3")
+        h.settle()
+        assertEquals(listOf(answered.id to KeepSynced(3)), manager.keepSyncedRules(h.profileId).first().map { it.metaId to it.rule })
+        assertEquals(listOf("${DetailDownloads.SYNC_PREFIX}3"), selected())
+    }
+
+    /** An answer that shares nothing with the title asked for: that title's downloads and rule aren't its own. */
+    @Test
+    fun aWrongAnswersPageLeavesTheDownloadsOfTheTitleAskedForAlone() = downloadsTest { h ->
+        val wrong = SHOW.copy(preview = SHOW.preview.copy(id = "tmdb:9", name = "Wrong"), videos = SHOW.videos.map { it.copy(id = "own:${it.id}") })
+        h.serveCdn(bytes)
+        h.answer(wrong)
+        h.installMetaAddon()
+        val manager = h.install()
+        val asked = h.downloaded(SHOW, "tt0903747:1:1", cdnChoice("1-1.mkv"))
+        val own = h.downloaded(wrong, "own:tt0903747:1:2", cdnChoice("1-2.mkv"))
+        manager.keepSynced(h.profileId, SHOW, KeepSynced(1))
+        val store = h.graph.detailStore(h.profileId, "series", SHOW.id, videoId = null, Host())
+        h.settle()
+        val menu = store.state.value.download!!.menu.flatMap { it.entries }
+        assertEquals(emptyList(), menu.filter { it.selected }, "the rule is the other title's")
+        store.downloadAction(DetailDownloads.DELETE_ALL)
+        h.settle()
+        val text = T.downloads.deleteConfirm
+        assertEquals(text.title(T.downloads.episodes(1), isolate("Wrong")), store.state.value.downloadDelete?.title)
+        store.confirmDownloadDelete()
+        h.settle()
+        assertNull(h.download(own.id))
+        assertNotNull(manager.localVideo(h.profileId, SHOW.id, asked.videoId), "its file stays")
+
+        h.network(online = false)
+        val offline = h.graph.detailStore(h.profileId, "series", SHOW.id, videoId = null, Host())
+        h.settle()
+        assertEquals(SHOW.name, (offline.state.value.body as? DetailBody.Page)?.header?.title, "offline the title asked for shows as saved")
+        assertEquals(DetailDownloadState.DOWNLOADED, offline.state.value.episodes.first().download?.state)
+    }
+
+    /** The answer lists the asked title's episodes and names another IMDb title as its own. */
+    @Test
+    fun anAnswerThatNamesAnotherTitleHasNoDownloadOrRuleOfTheOneAskedFor() = downloadsTest { h ->
+        h.serveCdn(bytes)
+        h.answer(answered.copy(preview = answered.preview.copy(imdbId = "tt0000002")))
+        h.installMetaAddon()
+        val manager = h.install()
+        val asked = h.downloaded(SHOW, "tt0903747:1:1", cdnChoice("1-1.mkv"))
+        manager.keepSynced(h.profileId, SHOW, KeepSynced(1))
+        val store = h.graph.detailStore(h.profileId, "series", SHOW.id, videoId = null, Host())
+        h.settle()
+        assertEquals(DetailDownloadState.AVAILABLE, store.state.value.download?.state)
+        assertEquals(emptyList(), store.state.value.download!!.menu.flatMap { it.entries }.filter { it.selected })
+        store.downloadAction(DetailDownloads.DELETE_ALL)
+        store.confirmDownloadDelete()
+        store.downloadAction("${DetailDownloads.SYNC_PREFIX}3")
+        h.settle()
+        assertNotNull(manager.localVideo(h.profileId, SHOW.id, asked.videoId))
+        assertEquals(KeepSynced(1), manager.keepSyncedRules(h.profileId).first().single { it.metaId == SHOW.id }.rule)
+    }
+
+    /** The same id's next answer no longer says it is the title asked for, while the question is open. */
+    @Test
+    fun theDeleteQuestionStaysAboutTheDownloadsItAskedAbout() = downloadsTest { h ->
+        h.serveCdn(bytes)
+        h.answer(answered)
+        h.installMetaAddon()
+        h.install()
+        val kept = listOf(h.downloaded(SHOW, "tt0903747:1:1", cdnChoice("1-1.mkv")), h.downloaded(answered, "tt0903747:1:2", cdnChoice("1-2.mkv")))
+        val store = h.graph.detailStore(h.profileId, "series", SHOW.id, videoId = null, Host())
+        h.settle()
+        store.downloadAction(DetailDownloads.DELETE_ALL)
+        h.settle()
+        val question = assertNotNull(store.state.value.downloadDelete)
+        assertEquals(T.downloads.deleteConfirm.title(T.downloads.episodes(2), isolate(SHOW.name)), question.title)
+
+        h.answer(answered.copy(preview = answered.preview.copy(name = "Fewer fields"), videos = SHOW.videos.map { it.copy(id = "own:${it.id}") }))
+        store.reload()
+        h.settle()
+        assertEquals("Fewer fields", (store.state.value.body as? DetailBody.Page)?.header?.title)
+        assertEquals(question, store.state.value.downloadDelete)
+        store.confirmDownloadDelete()
+        h.settle()
+        assertEquals(listOf(null, null), kept.map { h.download(it.id) })
+        assertNull(store.state.value.downloadDelete)
+    }
+
+    /** The question is asked over one answer, and confirmed once another, of another id, shows. */
+    @Test
+    fun onlyTheDownloadsAskedAboutAreDeletedOnceTheTitlesIdChanged() = downloadsTest { h ->
+        h.serveCdn(bytes)
+        h.answer(SHOW)
+        h.installMetaAddon()
+        h.install()
+        val asked = h.downloaded(SHOW, "tt0903747:1:1", cdnChoice("1-1.mkv"))
+        val other = h.downloaded(answered, "tt0903747:1:2", cdnChoice("1-2.mkv"))
+        val store = h.graph.detailStore(h.profileId, "series", SHOW.id, videoId = null, Host())
+        h.settle()
+        store.downloadAction(DetailDownloads.DELETE_SEASON)
+        h.settle()
+        val question = assertNotNull(store.state.value.downloadDelete)
+
+        h.answer(answered)
+        store.reload()
+        h.settle()
+        assertEquals(DetailDownloadState.DOWNLOADED, store.state.value.episodes[1].download?.state, "the other answer shows")
+        assertEquals(question, store.state.value.downloadDelete)
+        store.confirmDownloadDelete()
+        h.settle()
+        assertNull(h.download(asked.id))
+        assertNotNull(h.download(other.id), "not asked about")
+        assertNull(store.state.value.downloadDelete)
     }
 
     @Test

@@ -114,7 +114,7 @@ internal class PlaybackRecorder(
             private set
 
         /** The library item, created or refreshed from the meta. */
-        fun saveItem() = write { library.upsertFromMeta(profileId, meta.librarySnapshot()) }
+        fun saveItem() = write { library.upsertFromMeta(profileId, meta.librarySnapshot(), item = meta) }
 
         /**
          * [choice] becomes the video's last stream ([StreamHistoryRepository]), unless it can't be played (a download
@@ -127,7 +127,7 @@ internal class PlaybackRecorder(
         /** A seek to [positionMillis] of [durationMillis]; none once it moved on. */
         fun recordSeek(positionMillis: Long, durationMillis: Long) {
             if (movedOn) return
-            write { library.recordSeek(profileId, meta.id, videoId, positionMillis, durationMillis) }
+            write { library.recordSeek(profileId, meta.id, videoId, positionMillis, durationMillis, meta) }
         }
 
         /**
