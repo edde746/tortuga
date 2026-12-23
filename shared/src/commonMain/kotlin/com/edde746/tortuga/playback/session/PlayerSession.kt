@@ -48,8 +48,11 @@ interface PlayerSession {
      */
     fun watchErrorVideo()
 
-    /** Play [SessionInfo.nextEpisode]. */
-    fun playNextEpisode()
+    /**
+     * Play [SessionInfo.nextEpisode]. [byItself]: Up next goes on without the user asking, which leaves Continue Watching
+     * on the episode it had when this one is a rewatch.
+     */
+    fun playNextEpisode(byItself: Boolean = false)
 
     /** Play the episode before this one ([SessionInfo.hasPreviousEpisode]), its stream picked as the next episode's is. */
     fun playPreviousEpisode()

@@ -167,6 +167,9 @@ class FakeSession(title: String = "Big Buck Bunny") : PlayerSession {
     var retries = 0
     var nextStreams = 0
     var nextEpisodes = 0
+
+    /** Whether each next episode was Up next going on by itself. */
+    val nextByItself = mutableListOf<Boolean>()
     var streamChoices = 0
     var errorVideoWatches = 0
     var previousEpisodes = 0
@@ -195,8 +198,9 @@ class FakeSession(title: String = "Big Buck Bunny") : PlayerSession {
         errorVideoWatches++
     }
 
-    override fun playNextEpisode() {
+    override fun playNextEpisode(byItself: Boolean) {
         nextEpisodes++
+        nextByItself += byItself
     }
 
     override fun playPreviousEpisode() {

@@ -1472,18 +1472,18 @@ class PlayerStore(
         val countdown = next?.countdownSeconds?.takeIf { next.autoplay }
         // While the skip button counts down to the next episode, it is up next.
         val held = skip.counting && skip.segment?.toEnd == true
-        if (upNext.follow(displayPosition(), duration, engineState.eof, start, countdown, held)) playNextEpisode()
+        if (upNext.follow(displayPosition(), duration, engineState.eof, start, countdown, held)) playNextEpisode(byItself = true)
         upNext.tickWhile(playing = !scrubber.active && playingOn())
     }
 
-    private fun onUpNextStep(): Unit = update { if (upNext.step()) playNextEpisode() }
+    private fun onUpNextStep(): Unit = update { if (upNext.step()) playNextEpisode(byItself = true) }
 
-    private fun onSkipTick(): Unit = update { if (skip.tick()) skipSegment() }
+    private fun onSkipTick(): Unit = update { if (skip.tick()) skipSegment(byItself = true) }
 
-    private fun playNextEpisode() {
+    private fun playNextEpisode(byItself: Boolean = false) {
         upNext.finish()
         retriedStream = false
-        session.playNextEpisode()
+        session.playNextEpisode(byItself)
     }
 
     private fun playPreviousEpisode() {
@@ -1520,14 +1520,14 @@ class PlayerStore(
 
     /**
      * Skips the segment playing: seeks exactly to its end (no keyframe landing back inside it, and no message), or plays
-     * the next episode when its credits run to the end and up next stands for them.
+     * the next episode when its credits run to the end and up next stands for them. [byItself]: its countdown ran out.
      */
-    private fun skipSegment() {
+    private fun skipSegment(byItself: Boolean = false) {
         val segment = skip.segment ?: return
         if (!engineState.loaded) return
         skip.markSkipped(segment)
         if (playsNextEpisode(segment)) {
-            playNextEpisode()
+            playNextEpisode(byItself)
             return
         }
         val target = seekTo(segment.endSeconds)

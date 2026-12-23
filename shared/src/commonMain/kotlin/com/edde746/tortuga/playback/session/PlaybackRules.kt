@@ -87,16 +87,6 @@ internal fun pastCredits(positionSeconds: Double, durationSeconds: Double, credi
         (positionSeconds > durationSeconds * PlaybackSession.CREDITS_THRESHOLD || (creditsStart != null && positionSeconds >= creditsStart))
 
 /**
- * A video of [meta] left past its credits before it counts as watched (a threshold past the credits): the library's
- * pointer moves to [next] at its start (stremio-core `advance_to_video`), past it when it is watched, or a movie (or an
- * episode with nothing out after it) goes back to its start. An episode that counts as watched moved on as it was
- * recorded ([LibraryRepository.recordProgress]).
- */
-internal suspend fun LibraryRepository.moveOn(profileId: String, meta: MetaItem, next: Video?) {
-    if (next != null) advanceToVideo(profileId, meta, next.id) else rewind(profileId, meta.id)
-}
-
-/**
  * Records [videoId] of [meta] at [timeMs] of [durationMs] ([LibraryRepository.recordProgress]), [watched] when the
  * playback counts it as watched ([countsAsWatched]); an episode that comes to count moves the library's pointer on in
  * that write. Crossing into watched pushes to sync at once, as [flush] does.

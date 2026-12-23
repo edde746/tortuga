@@ -297,14 +297,28 @@ class LibraryRepository internal constructor(private val db: Db) {
     }
 
     /**
-     * Moves the pointer to [videoId] of [meta] (stremio-core `advance_to_video`) as the next one is asked
-     * for or the current one is left past its credits: it starts unwatched at position 1 ms, which keeps the item in
-     * Continue Watching; a video already watched moves on past it ([LibraryItemState.settled]).
+     * Moves the pointer to [videoId] of [meta] (stremio-core `advance_to_video`) as the user asks for it as the next one:
+     * it starts unwatched at position 1 ms, which keeps the item in Continue Watching; a video already watched moves on
+     * past it ([LibraryItemState.settled]).
      */
     suspend fun advanceToVideo(profileId: String, meta: MetaItem, videoId: String) {
         db.write {
             val row = rowOf(profileId, meta.id, meta) ?: return@write
             save(row.advancedTo(videoId), meta)
+        }
+    }
+
+    /**
+     * [videoId] of [meta] was left past its credits before it counts as watched (a threshold past them), or Up next goes
+     * on from it by itself: the pointer moves to [next] at its start, past it when it is watched, or without one back to
+     * [videoId]'s start (a movie, an episode with nothing out after it). Only from [videoId]: a rewatch leaves the
+     * episode Continue Watching had, its position with it ([recordProgress]). An episode that counts as watched moved on
+     * as it was recorded.
+     */
+    suspend fun moveOn(profileId: String, meta: MetaItem, videoId: String, next: Video?) {
+        db.write {
+            val row = rowOf(profileId, meta.id, meta)?.takeIf { it.video_id == videoId } ?: return@write
+            save(if (next != null) row.advancedTo(next.id) else row.copy(time_offset = 0, last_watched = now()), meta)
         }
     }
 

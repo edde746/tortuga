@@ -453,6 +453,35 @@ class PlaybackSessionTest {
         assertEquals("tt1:1:2", h.continueWatching().single().videoId, "past 90 %, as before")
     }
 
+    /** The first episode, watched before, open again at 92 % under a 95 % threshold, while Continue Watching has the second at 40 s. */
+    private suspend fun SessionHarness.rewatchPastTheCredits() {
+        redirectLinks()
+        data.settings.set(profileId, ProfileSetting.WatchedThresholdPercent, 95)
+        data.library.upsertFromMeta(profileId, snapshot(SERIES))
+        data.library.markVideoWatched(profileId, SERIES, "tt1:1:1", watched = true)
+        data.library.recordProgress(profileId, SERIES.id, "tt1:1:2", 40_000, 100_000, SERIES)
+        open(firstEpisode())
+        playTo(92.0)
+    }
+
+    @Test
+    fun aRewatchLeftPastTheCreditsUnderAHigherThresholdKeepsTheOtherEpisodesResume() = runTest {
+        val h = SessionHarness(this)
+        h.rewatchPastTheCredits()
+        h.session.close()
+        h.settle()
+        assertEquals(40.0, PlaybackSession.resumePoint(h.item(SERIES.id), "tt1:1:2"))
+    }
+
+    @Test
+    fun upNextGoingOnByItselfFromARewatchKeepsTheOtherEpisodesResume() = runTest {
+        val h = SessionHarness(this)
+        h.rewatchPastTheCredits()
+        h.session.playNextEpisode(byItself = true)
+        h.settle()
+        assertEquals(40.0, PlaybackSession.resumePoint(h.item(SERIES.id), "tt1:1:2"))
+    }
+
     @Test
     fun aMoviePastTheThresholdIsWatchedAndStillResumesWhereItWasLeft() = runTest {
         val h = SessionHarness(this)

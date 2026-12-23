@@ -69,6 +69,22 @@ class EpisodeButtonsTest {
     }
 
     @Test
+    fun upNextGoesOnByItselfAtTheEnd() = playerTest {
+        middleEpisode()
+        playing(position = 595.0, duration = 600.0)
+        engineState { it.copy(eof = true) }
+        assertEquals(listOf(true), session.nextByItself)
+    }
+
+    @Test
+    fun nextDuringUpNextIsTheUsers() = playerTest {
+        middleEpisode()
+        playing(position = 595.0, duration = 600.0)
+        dispatch(PlayerCommand.NextEpisode)
+        assertEquals(listOf(false), session.nextByItself)
+    }
+
+    @Test
     fun theHostChangesEpisodes() = playerTest {
         middleEpisode()
         playing()

@@ -153,11 +153,11 @@ internal class PlaybackRecorder(
 
         /**
          * Leaves the video once its last progress is saved: left past its credits ([pastCredits], never a live video),
-         * the library's pointer moves on ([moveOn]: to [next], or a movie back to its start) unless it moved on as it
-         * came to count; then sync pushes.
+         * the library's pointer moves on ([LibraryRepository.moveOn]: to [next], or a movie back to its start) unless it
+         * moved on as it came to count; then sync pushes.
          */
         fun leave(pastCredits: Boolean, next: Video?) {
-            if (pastCredits && !movedOn) write { library.moveOn(profileId, meta, next) }
+            if (pastCredits && !movedOn) write { library.moveOn(profileId, meta, videoId, next) }
             write { sync.flushNow() }
         }
     }

@@ -111,7 +111,7 @@ import kotlin.time.TimeSource
  *   out yet the series leaves Continue Watching. Its progress and seeks aren't recorded after that. A rewatched episode
  *   leaves the pointer where it is. A movie stays where it is left until past its credits ([pastCredits]), where
  *   leaving takes it back to its start; an episode left there before it counts (a threshold past the credits) moves on
- *   all the same ([moveOn]).
+ *   all the same ([LibraryRepository.moveOn]).
  * - The profile's settings the player follows while the video plays (auto-play of the next episode, its countdown,
  *   the skipping modes, what a click on the video does) reach [SessionInfo] as they change.
  * - The next episode comes from `meta.videos` ([nextVideo]). Its stream is picked once the current file opened
@@ -406,12 +406,14 @@ class PlaybackSession internal constructor(
         restart { load(sent.choice, sent.stream, 0.0, errorVideo = sent.sign) }
     }
 
-    override fun playNextEpisode() {
+    override fun playNextEpisode(byItself: Boolean) {
         val request = request ?: return
         val next = nextVideo ?: return
         if (closed) return
         // Like stremio-core's NextVideo: the pointer moves to the next episode now, whatever the position.
-        playEpisode(request, next, nextPick ?: pickEpisode(request, next), advance = true)
+        playEpisode(request, next, nextPick ?: pickEpisode(request, next)) {
+            if (byItself) library.moveOn(profileId, request.meta, request.videoId, next) else library.advanceToVideo(profileId, request.meta, next.id)
+        }
     }
 
     override fun playPreviousEpisode() {
@@ -419,19 +421,19 @@ class PlaybackSession internal constructor(
         val previous = previousVideo ?: return
         if (closed) return
         // The library's pointer follows once the previous episode plays (its progress), not before.
-        playEpisode(request, previous, pickEpisode(request, previous), advance = false)
+        playEpisode(request, previous, pickEpisode(request, previous), advance = null)
     }
 
     /**
      * Leaves the video for [video], another episode of [request]'s series: played from [pick]'s request, else asked
      * for in the stream list ([SessionEvent.ChooseStream]) with the player paused. [advance] moves the library's
-     * pointer to [video] at once.
+     * pointer on at once, once the progress so far is saved.
      */
-    private fun playEpisode(request: PlayRequest, video: Video, pick: Deferred<NextPick>, advance: Boolean) {
+    private fun playEpisode(request: PlayRequest, video: Video, pick: Deferred<NextPick>, advance: (suspend () -> Unit)?) {
         leavePick()
         saveProgress()
         stopObserved()
-        if (advance && !probing) recorder.write { library.advanceToVideo(profileId, request.meta, video.id) }
+        if (advance != null && !probing) recorder.write(advance)
         closeFile()
         updateInfo { it.copy(resolving = true, failure = null) }
         restart {
@@ -673,9 +675,9 @@ class PlaybackSession internal constructor(
 
     /**
      * Leaves the current video: its last progress (a seek still settling counts where it was sent) and, past its
-     * credits ([pastCredits]), the pointer's move on ([moveOn]: a movie back to its start, an episode that doesn't count
-     * as watched yet under a threshold past the credits to the next one). An episode that counts as watched moved on
-     * already.
+     * credits ([pastCredits]), the pointer's move on ([LibraryRepository.moveOn]: a movie back to its start, an episode
+     * that doesn't count as watched yet under a threshold past the credits to the next one). An episode that counts as
+     * watched moved on already.
      */
     private fun leaveVideo() {
         leavePick()
