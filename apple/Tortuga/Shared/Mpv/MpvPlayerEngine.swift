@@ -67,6 +67,11 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
     /// The load of the last START_FILE's entry: `file-loaded` and `playback-restart` name no entry, and belong to the
     /// file that started last.
     private var startedLoad: KotlinLong?
+    /// The last file mpv took (`open`), which a live stream's reload opens again (`reloadLive`).
+    private var openedFile: LoadFile?
+    /// The load the app stopped (`stop`): its values still on their way to mpv open no file, and a refusal of one is
+    /// only logged.
+    private var stoppedLoad: Int64?
     /// The playback info shows (`setStatsWanted`).
     private var statsWanted = false
     /// Bumped by each change of `statsWanted`: a reading, a reply or a timer of an earlier run finds itself stale.
@@ -168,20 +173,23 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
 
     func load(request: LoadRequest) -> Int64 {
         let id = lifecycle.nextLoadId()
-        let url = request.url
-        let decodingOptions = MpvLoad.shared.decodingOptions(options: request.options, live: request.live)
-        let headerFields = MpvLoad.shared.headerFields(headers: request.headers)
-        // A download lives in the app's container, which mpv reads uncached (`MpvLoad.fileProperties`).
-        let fileProperties = MpvLoad.shared.fileProperties(
-            request: request,
-            streamBufferCap: MpvLoad.shared.MAX_STREAM_BUFFER_BYTES,
-            uncachedRoots: [NSHomeDirectory() + "/"],
-            cacheForced: false
+        let live = request.live
+        let file = LoadFile(
+            url: request.url,
+            decodingOptions: MpvLoad.shared.decodingOptions(options: request.options, live: live),
+            // A download lives in the app's container, which mpv reads uncached (`MpvLoad.fileProperties`).
+            fileProperties: MpvLoad.shared.fileProperties(
+                request: request,
+                streamBufferCap: MpvLoad.shared.MAX_STREAM_BUFFER_BYTES,
+                uncachedRoots: [NSHomeDirectory() + "/"],
+                cacheForced: false
+            ),
+            headerFields: MpvLoad.shared.headerFields(headers: request.headers)
         )
         queue.async { [self] in
             guard !released else { return }
             fileStarts += 1
-            lifecycle.load(id: id)
+            lifecycle.load(id: id, live: live)
             // A load means play once the gate opens; `setPaused` behind it changes that.
             gate = StartGate(load: id)
             lifecycle.hold(viewerPaused: false)
@@ -190,10 +198,9 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
             // The file's values as mpv's properties (`MpvLoad`), so the files mpv opens from this one's playlist keep
             // them. mpv answers async requests in order: once it took the last one, it took every one before it, and the
             // file opens (`lastValueTaken`); one it refuses fails the load, and nothing opens.
-            for (name, value) in decodingOptions { setProperty(name, value, load: id) }
-            for (name, value) in fileProperties { setProperty(name, value, load: id) }
-            mpv.setProperty("http-header-fields", headerFields) { [weak self] error in
-                self?.lastValueTaken(load: id, url: url, error: error)
+            setValues(file, load: id)
+            mpv.setProperty("http-header-fields", file.headerFields) { [weak self] error in
+                self?.lastValueTaken(load: id, file: file, error: error)
             }
             publish()
         }
@@ -251,8 +258,8 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
 
     /// The user's GLSL shaders, in order, for this file and the later ones: mpv's `glsl-shaders` list, cleared and filled
     /// one path per `change-list` so a path with spaces or the list separator stays whole. libplacebo renders them on
-    /// vo_avfoundation; it skips them for Dolby Vision frames, a Core Image zoom, picture in picture with composited
-    /// subtitles and while the app is inactive.
+    /// vo_avfoundation; it skips them for Dolby Vision frames, picture in picture with composited subtitles and while the
+    /// app is inactive.
     func setShaders(paths: [String]) {
         queue.async { [self] in
             mpv.command(["change-list", "glsl-shaders", "clr", ""])
@@ -298,7 +305,7 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
     /// Shows the picture as `videoLayout` says on a surface of `surfaceAspect` (on `queue`): the layout's mpv
     /// properties, written where they changed. The display layer scales the picture (`VideoSurface.show`: video
     /// gravity and `setVideoZoom`, and a stretch to the surface for `FILL`), and mpv keeps `video-zoom` at 0, since
-    /// vo_avfoundation would re-render every zoomed frame through Core Image and lose HDR and Dolby Vision, and
+    /// vo_avfoundation doesn't apply it (a frame rendered again loses HDR and Dolby Vision), and
     /// `video-aspect-override` at `no`: the display layer showed neither its `resize` gravity nor vo_avfoundation's
     /// pixel-aspect tag for the override (the picture kept its shape on iOS 27 and tvOS 26.5), so the layer stretches by
     /// its transform, from the picture mpv places (`pictureStretch`). panscan still places mpv's subtitles and OSD over a
@@ -433,7 +440,13 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
     }
 
     func stop() {
-        queue.async { [self] in mpv.command(["stop"]) }
+        queue.async { [self] in
+            // First, so no reload of a live stream follows, nor the opening of a load whose values mpv hasn't answered.
+            stoppedLoad = lifecycle.state.loadId
+            lifecycle.stop()
+            mpv.command(["stop"])
+            publish()
+        }
     }
 
     // What the shared engine offers beyond the common contract (`features`): the Mac lists its audio outputs. HDR
@@ -670,19 +683,57 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
 
     // MARK: Requests
 
+    /// `file`'s values but its headers, which its opener sends last; `load`: the load whose error a refused one is.
+    private func setValues(_ file: LoadFile, load: Int64? = nil) {
+        for (name, value) in file.decodingOptions { setProperty(name, value, load: load) }
+        for (name, value) in file.fileProperties { setProperty(name, value, load: load) }
+        for (name, value) in lifecycle.fileProperties { setProperty(name, value, load: load) }
+    }
+
     /// The load's file, once mpv took every value of it (`lastValueTaken`): its playlist entry, as mpv answers it before
     /// the file starts, is the load's (`entries`); mpv refusing it is the load's error (`loadValueFailed`). `pause`
     /// survives loadfile: the new file starts paused and openGate starts it. Written after loadfile so nothing changes
     /// for the outgoing file before it is replaced.
-    private func open(load: Int64, url: String) {
-        mpv.loadfile([url, "replace"]) { [weak self] result in
+    private func open(load: Int64, file: LoadFile) {
+        mpv.loadfile([file.url, "replace"]) { [weak self] result in
             guard let self, !released else { return }
             switch result {
-            case let .success(entry): entries.issued(loadId: load, entry: entry)
+            case let .success(entry):
+                entries.issued(loadId: load, entry: entry)
+                openedFile = file
             case let .failure(error): loadValueFailed(error, load: load)
             }
         }
         setProperty("pause", "yes")
+    }
+
+    /// The live stream ended (`MpvLifecycle.takeLiveEnd`): its file is loaded again once the reload's delay passed, or
+    /// playback pauses at its end, where mpv leaves a live file playing (`MpvLifecycle.fileProperties`).
+    private func liveEnded(_ end: any LiveEnd) {
+        guard let reload = end as? LiveEndReload else { return setProperty("pause", "yes") }
+        let box = UncheckedBox(reload)
+        queue.asyncAfter(deadline: .now() + .milliseconds(Int(reload.delayMs))) { [weak self] in self?.reloadLive(box.value) }
+    }
+
+    /// Sends the live stream's file again under its load, unless a stop, another load or a seek came first
+    /// (`MpvLifecycle.reload`). mpv took these values for this file before, so the file opens without waiting for its
+    /// answers. No start gate: the display is set up for the stream, and `pause` stays the viewer's.
+    private func reloadLive(_ reload: LiveEndReload) {
+        guard !released, let file = openedFile, lifecycle.reload(reload: reload) else { return }
+        let load = lifecycle.state.loadId
+        setValues(file)
+        setProperty("http-header-fields", file.headerFields)
+        mpv.loadfile([file.url, "replace"]) { [weak self] result in
+            guard let self, !released else { return }
+            switch result {
+            case let .success(entry): entries.issued(loadId: load, entry: entry)
+            case let .failure(error):
+                guard load == lifecycle.state.loadId, load != stoppedLoad else {
+                    return log.error("\(error.description, privacy: .public)")
+                }
+                fail(error.description, kind: MpvState.shared.errorKind(code: error.code))
+            }
+        }
     }
 
     /// `load`: the load (`MpvLifecycle.load`) whose file this value is; mpv refusing it is that load's error
@@ -707,20 +758,24 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
     }
 
     /// mpv answered the load's last value (`load`): unless it or a value before it failed the load, the file opens.
-    private func lastValueTaken(load: Int64, url: String, error: MpvError?) {
+    private func lastValueTaken(load: Int64, file: LoadFile, error: MpvError?) {
         guard !released else { return }
         if let error { return loadValueFailed(error, load: load) }
-        // The load's last value is in, and mpv refused none before it: the load hasn't failed.
-        guard load == lifecycle.state.loadId, lifecycle.state.error == nil else { return }
-        open(load: load, url: url)
+        // The load's last value is in, and mpv refused none before it: the load hasn't failed, nor was it stopped.
+        guard load == lifecycle.state.loadId, lifecycle.state.error == nil, load != stoppedLoad else { return }
+        open(load: load, file: file)
     }
 
     /// mpv refused a value or the file of `load`: when that is the current load, nothing opens, and the player shows
     /// why; then the file mpv plays on is current again (`MpvLifecycle.keepOutgoing`), as the engines of the other
     /// platforms keep it. What mpv reported of that file while the load was out applies with it: its file events, which
-    /// answered nothing then, each count now as the true answer they would have been, once and in mpv's order.
+    /// answered nothing then, each count now as the true answer they would have been, once and in mpv's order. A stopped
+    /// load's refusal is only logged: it would make the file before it current again, a reload of its live stream
+    /// included.
     private func loadValueFailed(_ error: MpvError, load: Int64) {
-        guard load == lifecycle.state.loadId else { return log.error("\(error.description, privacy: .public)") }
+        guard load == lifecycle.state.loadId, load != stoppedLoad else {
+            return log.error("\(error.description, privacy: .public)")
+        }
         fail(error.description, kind: MpvState.shared.errorKind(code: error.code))
         for event in lifecycle.keepOutgoing().events {
             switch event {
@@ -1039,6 +1094,7 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
     // MARK: State
 
     private func publish() {
+        if !released, let end = lifecycle.takeLiveEnd() { liveEnded(end) }
         guard let listener, !released, let state = lifecycle.publishable() else { return }
         logChanges(state)
         listener.onState(state: state)
@@ -1074,6 +1130,14 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
         lifecycle.fail(error: EngineError(message: message, httpStatus: nil, kind: kind))
         publish()
     }
+}
+
+/// A load's file as mpv gets it (`MpvPlayerEngine.load`): its URL and its values as mpv's properties (`MpvLoad`).
+private struct LoadFile {
+    let url: String
+    let decodingOptions: [String: String]
+    let fileProperties: [String: String]
+    let headerFields: String
 }
 
 /// A stats reading under way (`MpvPlayerEngine.readStats`): the answers so far and how many it still waits for.

@@ -56,7 +56,7 @@ private val isLinux = System.getProperty("os.name").startsWith("Linux")
  */
 @OptIn(UnsafeNativeHandleApi::class)
 internal class AppWindow(private val test: TestLaunch?) {
-    val state = DirectCompositionWindowState(initialTitle = T.app.name)
+    val state = DirectCompositionWindowState(initialTitle = T.app.name, initialDarkTitleBar = true)
 
     private val ready = CompletableFuture<DirectCompositionWindowScope>()
     private val ended = CountDownLatch(1)
@@ -87,11 +87,11 @@ internal class AppWindow(private val test: TestLaunch?) {
     val scope: DirectCompositionWindowScope get() = ready.join()
 
     /** The window's HWND (Windows); waits as [scope] does. */
-    val hwnd: Long get() = scope.hwnd
+    val hwnd: Long get() = scope.nativeSurfaceHandle
 
     /** The parent of the file dialogs over the window; waits as [scope] does. */
     val dialogParent: DialogParent
-        get() = scope.let { if (isWindows) DialogParent.Win32(it.hwnd) else DialogParent.Wayland(it.nativeDisplayHandle, it.nativeSurfaceHandle) }
+        get() = scope.let { if (isWindows) DialogParent.Win32(it.nativeSurfaceHandle) else DialogParent.Wayland(it.nativeDisplayHandle, it.nativeSurfaceHandle) }
 
     /**
      * Borderless fullscreen on the window's monitor (Windows), the compositor's fullscreen under Wayland; minimized from
@@ -115,12 +115,10 @@ internal class AppWindow(private val test: TestLaunch?) {
         val fit = if (isWindows) Win32WorkArea.fit(widthDp, heightDp, pixelsPerDp) else null
         val waylandFit = if (isLinux) WaylandOutputs.fit(widthDp, heightDp, pixelsPerDp) else null
         val config = DirectCompositionConfig(
-            title = T.app.name,
             widthDp = fit?.widthDp ?: waylandFit?.first ?: widthDp,
             heightDp = fit?.heightDp ?: waylandFit?.second ?: heightDp,
             x = fit?.x ?: Int.MIN_VALUE,
             y = fit?.y ?: Int.MIN_VALUE,
-            darkTitleBar = true,
             // The desktop entry's id (desktop/app/packaging/linux): the desktop shows the window as that entry's app.
             appId = "com.edde746.tortuga",
             // The app image's copy (packagedResources); unpacked from compose-dcomp's jar without one.
@@ -135,7 +133,8 @@ internal class AppWindow(private val test: TestLaunch?) {
                 config = config,
                 // An exception in Compose's frame (its layout or drawing, input) goes where an uncaught one on the UI
                 // thread goes (stderr, crash reports) and the window keeps drawing; so does a failure of the window
-                // while it runs, before its Failure close request.
+                // while it runs, before its Failure close request. One that stops Compose's recomposer (thrown while
+                // composing or in an effect) ends the window with a Failure close request.
                 exceptionHandler = { e -> Thread.currentThread().let { it.uncaughtExceptionHandler.uncaughtException(it, e) } },
                 onCloseRequest = { reason -> onClose(reason) },
                 onReady = { scope ->
@@ -150,7 +149,7 @@ internal class AppWindow(private val test: TestLaunch?) {
                     if (isLinux) KdeDecorationPalette.applyDark(scope.nativeDisplayHandle, scope.nativeSurfaceHandle)
                     // Shown with its first presented frame, which may be presented already.
                     if (test != null) {
-                        if (state.composePresentCount > 0) {
+                        if (state.telemetry.composePresentCount > 0) {
                             test.mark("windowVisible")
                         } else {
                             var shown: AutoCloseable? = null
