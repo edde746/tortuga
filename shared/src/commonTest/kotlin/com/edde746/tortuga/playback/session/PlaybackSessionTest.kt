@@ -997,6 +997,7 @@ class PlaybackSessionTest {
         assertFalse(h.session.engineState.value.eof)
         assertNull(h.session.info.value.failure)
         assertEquals(listOf("https://cdn.example/movie-2.mkv", 1800.0), h.engine.loads.last().let { listOf(it.url, it.startSeconds) })
+        assertFalse(h.engine.state.paused, "mpv's own pause at the end isn't the viewer's")
         assertEquals(1_800_000, h.item(MOVIE.id)!!.state.timeOffset, "the movie stays where it was sent, not at its end")
 
         h.engine.open(duration = 3000.0)

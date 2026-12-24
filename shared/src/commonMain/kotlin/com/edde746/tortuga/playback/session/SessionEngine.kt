@@ -29,7 +29,15 @@ internal class SessionEngine(engine: PlayerEngine) : PlayerEngine {
         engine?.stop()
     }
 
+    /**
+     * The pause last asked for ([setPaused]). Not [dev.edde746.mpv.engine.EngineState.paused], which is also true where
+     * mpv paused by itself at the end of a file.
+     */
+    var pauseAsked = false
+        private set
+
     override fun setPaused(paused: Boolean) {
+        pauseAsked = paused
         engine?.setPaused(paused)
     }
 

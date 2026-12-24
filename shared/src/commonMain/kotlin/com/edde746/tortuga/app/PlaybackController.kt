@@ -142,7 +142,7 @@ class PlaybackController internal constructor(
             val output = playback?.output
             if (output == null || !output.restoresBeforeExit) return leave()
             exiting = scope.launch {
-                playback.engine.setPaused(true)
+                playback.session.playerEngine.setPaused(true)
                 playback.exit()
                 withTimeoutOrNull(EXIT_RESTORE_TIMEOUT) { output.releaseBeforeExit() }
                 exiting = null

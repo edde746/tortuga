@@ -68,6 +68,36 @@ class LivePlaybackTest {
         assertNotNull(h.data.streamHistory.lastStream(h.profileId, channel.id, channel.id), "its stream is remembered")
     }
 
+    /** A dead link's fresh one keeps the viewer's pause, asked before or while it is resolved; Retry plays. */
+    @Test
+    fun aPausedChannelWhoseLinkIsResolvedAgainStaysPausedUntilTheViewerRetries() = runTest {
+        for (pausedWhileResolving in listOf(false, true)) {
+            val h = SessionHarness(this)
+            h.links()
+            h.start(PlayRequest(channel, channel.id, choice(urlStream("https://addon.example/live"))))
+            h.engine.open(duration = 0.0)
+            h.settle()
+            if (!pausedWhileResolving) h.session.playerEngine.setPaused(true)
+            h.engine.fail("HTTP error 403 Forbidden", httpStatus = 403)
+            if (pausedWhileResolving) h.session.playerEngine.setPaused(true)
+            h.settle()
+            assertEquals(2, h.engine.loads.size, "a fresh link")
+            assertTrue(h.engine.state.paused)
+
+            h.engine.open(duration = 0.0)
+            h.settle()
+            h.engine.fail("HTTP error 403 Forbidden", httpStatus = 403)
+            h.settle()
+            assertNotNull(h.session.info.value.failure)
+            h.session.retry()
+            h.settle()
+            assertEquals(3, h.engine.loads.size)
+            assertFalse(h.engine.state.paused, "Retry asks to play")
+            h.session.close()
+            h.settle()
+        }
+    }
+
     /**
      * A live title's stream arrives at 1×: it opens with seconds buffered, so a late segment doesn't stall it. A video
      * starts at its first frame. What the engine sets for each load is mpv's (MpvLoad.fileProperties).

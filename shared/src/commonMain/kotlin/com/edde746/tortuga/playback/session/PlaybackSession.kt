@@ -195,7 +195,7 @@ class PlaybackSession internal constructor(
     private val picks: StreamPicks? = null,
 ) : PlayerSession {
     /** The platform's engine until [close] releases it: nothing that outlives the playback holds it through this. */
-    private val engine: PlayerEngine = SessionEngine(engine)
+    private val engine = SessionEngine(engine)
 
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
 
@@ -770,7 +770,8 @@ class PlaybackSession internal constructor(
 
     /**
      * Opens [stream] at [startAt], unless the resolve found it is an error video ([showErrorVideo]); [errorVideo] opens
-     * one anyway, for its message ([watchErrorVideo]): it is never recorded.
+     * one anyway, for its message ([watchErrorVideo]): it is never recorded. With [keepPause] a playback the viewer
+     * paused stays paused: a load they didn't ask for.
      */
     private suspend fun load(
         choice: StreamChoice,
@@ -779,6 +780,7 @@ class PlaybackSession internal constructor(
         local: LocalVideo? = null,
         pendingHash: (suspend () -> String?)? = null,
         errorVideo: ErrorVideoSign? = null,
+        keepPause: Boolean = false,
     ) {
         // Read before anything about the file changes: a cancelled attempt leaves the session as it was.
         val options = playbackOptions()
@@ -792,10 +794,11 @@ class PlaybackSession internal constructor(
         duration = 0.0
         if (startAt > 0) expectPosition(startAt)
         updateInfo { it.copy(resolving = false, failure = null, live = live(file), judging = true) }
-        val hold = holdNextLoad
+        val hold = if (keepPause) engine.pauseAsked else holdNextLoad
         holdNextLoad = false
         file.loadId = engine.load(loadRequest(request, file, startAt))
-        // mpv keeps `pause` across files: a new file starts playing, unless the request's first file opens paused.
+        // mpv keeps `pause` across files: a new file starts playing, unless the request's first file opens paused or
+        // the viewer paused the one a fresh link replaces.
         // Written after the load: at the end of a file mpv (keep-open) pauses again on its own until a load replaces
         // it, so a play written before the load could be undone and carried into the next file paused. Written every
         // time: that pause may not have been reported yet when the next file loads (an up next that runs out at the
@@ -1308,7 +1311,7 @@ class PlaybackSession internal constructor(
         when (val decision = step.decision) {
             is ExpiryDecision.Reload -> {
                 val pendingHash = (result as? ResolveResult.Resolved)?.pendingHash
-                load(choice, decision.stream, decision.resumeAtSeconds, pendingHash = pendingHash)
+                load(choice, decision.stream, decision.resumeAtSeconds, pendingHash = pendingHash, keepPause = true)
             }
             is ExpiryDecision.Surface -> fail(decision.failure)
             ExpiryDecision.Ignore, is ExpiryDecision.ReResolve -> {}
