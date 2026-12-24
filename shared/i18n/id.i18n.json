@@ -898,6 +898,8 @@
       "textHeader": "Teks",
       "size": "Ukuran",
       "textColor": "Warna",
+      "hdrBrightness": "Kecerahan subtitel HDR",
+      "hdrBrightnessHint": "Redupkan subtitel yang tampak terlalu terang di atas video HDR",
       "bold": "Tebal",
       "outlineHeader": "Garis tepi dan latar",
       "outline": "Garis tepi",

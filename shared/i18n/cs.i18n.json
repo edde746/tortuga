@@ -932,6 +932,8 @@
       "textHeader": "Text",
       "size": "Velikost",
       "textColor": "Barva",
+      "hdrBrightness": "Jas titulků v HDR",
+      "hdrBrightnessHint": "Ztlumí titulky, které na HDR videu působí příliš jasně",
       "bold": "Tučné",
       "outlineHeader": "Obrys a pozadí",
       "outline": "Obrys",

@@ -898,6 +898,8 @@
       "textHeader": "ข้อความ",
       "size": "ขนาด",
       "textColor": "สี",
+      "hdrBrightness": "ความสว่างของคำบรรยายใน HDR",
+      "hdrBrightnessHint": "ลดความสว่างของคำบรรยายที่ดูสว่างเกินไปบนวิดีโอ HDR",
       "bold": "ตัวหนา",
       "outlineHeader": "เส้นขอบและพื้นหลัง",
       "outline": "เส้นขอบ",

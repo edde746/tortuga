@@ -191,6 +191,12 @@ abstract class DeviceSetting<T>(val key: String, val default: T, internal val se
     /** Styled subtitles (ASS/SSA) take the subtitle style too, in place of their own. */
     data object SubtitleStyledOverride : DeviceSetting<Boolean>("subtitles.styledOverride", false, Boolean.serializer())
 
+    /** How bright subtitles are drawn over HDR video, in percent of their colours' sRGB values; 100 draws them as they are. */
+    data object HdrSubtitleBrightness : DeviceSetting<Int>("subtitles.hdrBrightnessPercent", 100, Int.serializer()) {
+        val range = SettingRange(0, 100)
+        override fun normalize(value: Int) = range.clamp(value)
+    }
+
     // ---- Downloads (DownloadManager) ---------------------------------------------------------------------------------
 
     /** Downloads use unmetered networks only; `null` for the platform's default (`DownloadPlatform.wifiOnlyDefault`). */
@@ -263,6 +269,8 @@ data class DeviceSettings(
     val shaderPreset: String = DeviceSetting.ShaderPreset.default,
     /** [DeviceSetting.CustomShaders]. */
     val customShaders: List<CustomShader> = emptyList(),
+    /** [DeviceSetting.HdrSubtitleBrightness]. */
+    val hdrSubtitleBrightness: Int = DeviceSetting.HdrSubtitleBrightness.default,
 ) {
     /**
      * Whether passthrough is on for a [formFactor] device: the stored choice, else on for a TV (Android TV, Apple TV),
@@ -311,6 +319,7 @@ data class DeviceSettings(
                 crashReports = DeviceSetting.CrashReports.value(),
                 shaderPreset = DeviceSetting.ShaderPreset.value(),
                 customShaders = DeviceSetting.CustomShaders.value(),
+                hdrSubtitleBrightness = DeviceSetting.HdrSubtitleBrightness.value(),
             )
         }
     }

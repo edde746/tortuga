@@ -85,6 +85,9 @@ final class ApplePlayback: @preconcurrency PlatformPlayback {
     /// `sub-use-margins`: by the picture on iOS, by mpv's default margins on tvOS and macOS).
     var subtitleMargins: Bool { false }
 
+    /// Nothing: Settings doesn't offer it here (`DeviceFeatures.hdrSubtitleBrightness`).
+    func setHdrSubtitleBrightness(percent: Int32) {}
+
     func attach(store: PlayerStore) {
         #if os(iOS) || os(tvOS)
         audio = PlaybackAudioSession(store: store) { [mpv] in mpv.reloadAudioOutput() }

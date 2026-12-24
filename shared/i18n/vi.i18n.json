@@ -898,6 +898,8 @@
       "textHeader": "Văn bản",
       "size": "Cỡ chữ",
       "textColor": "Màu",
+      "hdrBrightness": "Độ sáng phụ đề HDR",
+      "hdrBrightnessHint": "Làm dịu phụ đề trông quá sáng trên video HDR",
       "bold": "In đậm",
       "outlineHeader": "Viền và nền",
       "outline": "Viền",

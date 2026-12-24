@@ -223,6 +223,7 @@ class SettingRowTextTest {
                 stepper(playback.seekShort, playback.seekShortHint, value.seconds(60)),
                 stepper(playback.seekLong, playback.seekLongHint, value.seconds(300)),
                 stepper(subtitles.size, null, value.percent("200")),
+                stepper(subtitles.hdrBrightness, subtitles.hdrBrightnessHint, value.percent("100")),
                 stepper(subtitles.background, subtitles.backgroundHint, subtitles.backgroundOff),
                 stepper(subtitles.position, subtitles.positionHint, subtitles.positionBottom),
                 stepper(downloads.atOnce, downloads.atOnceHint, "3"),

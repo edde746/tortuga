@@ -191,6 +191,7 @@ private val DEV_VALUE_KEYS: List<String> = listOf(
     DeviceSetting.VideoFit, DeviceSetting.AudioChannels, DeviceSetting.AudioPassthrough,
     DeviceSetting.SubtitleSize, DeviceSetting.SubtitleTextColor, DeviceSetting.SubtitleOutlineThickness, DeviceSetting.SubtitleOutlineColor,
     DeviceSetting.SubtitleBackground, DeviceSetting.SubtitleBold, DeviceSetting.SubtitleLift, DeviceSetting.SubtitleStyledOverride,
+    DeviceSetting.HdrSubtitleBrightness,
     DeviceSetting.WatchRelay, DeviceSetting.Player, DeviceSetting.ShaderPreset,
 ).map { it.key }
 
@@ -232,6 +233,7 @@ private fun valueSetting(key: String, value: String, spec: String): DevSetting? 
         DeviceSetting.SubtitleBold.key -> switch(DeviceSetting.SubtitleBold)
         DeviceSetting.SubtitleLift.key -> number(DeviceSetting.SubtitleLift, DeviceSetting.SubtitleLift.range)
         DeviceSetting.SubtitleStyledOverride.key -> switch(DeviceSetting.SubtitleStyledOverride)
+        DeviceSetting.HdrSubtitleBrightness.key -> number(DeviceSetting.HdrSubtitleBrightness, DeviceSetting.HdrSubtitleBrightness.range)
         // Unset is the form factor's default (`DeviceSettings.audioPassthroughOn`); a run sets it either way.
         DeviceSetting.AudioPassthrough.key -> DevSetting.Value<Boolean?>(
             DeviceSetting.AudioPassthrough,

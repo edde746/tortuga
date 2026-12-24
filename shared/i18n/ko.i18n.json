@@ -898,6 +898,8 @@
       "textHeader": "텍스트",
       "size": "크기",
       "textColor": "색상",
+      "hdrBrightness": "HDR 자막 밝기",
+      "hdrBrightnessHint": "HDR 동영상에서 너무 밝게 보이는 자막을 어둡게 합니다",
       "bold": "굵게",
       "outlineHeader": "윤곽선 및 배경",
       "outline": "윤곽선",

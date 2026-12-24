@@ -932,6 +932,8 @@
       "textHeader": "Text",
       "size": "Mărime",
       "textColor": "Culoare",
+      "hdrBrightness": "Luminozitatea subtitrărilor în HDR",
+      "hdrBrightnessHint": "Estompează subtitrările care par prea luminoase peste un video HDR",
       "bold": "Aldin",
       "outlineHeader": "Contur și fundal",
       "outline": "Contur",

@@ -32,7 +32,8 @@ extension ApplePlatform {
             matchFrameRate: matchFrameRate,
             audioPassthrough: true,
             discordPresence: false,
-            passthroughTarget: passthroughTarget
+            passthroughTarget: passthroughTarget,
+            hdrSubtitleBrightness: false
         )
     }
 

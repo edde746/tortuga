@@ -949,6 +949,8 @@
       "textHeader": "Текст",
       "size": "Розмір",
       "textColor": "Колір",
+      "hdrBrightness": "Яскравість субтитрів у HDR",
+      "hdrBrightnessHint": "Приглушує субтитри, які здаються надто яскравими на HDR-відео",
       "bold": "Жирний",
       "outlineHeader": "Контур і фон",
       "outline": "Контур",

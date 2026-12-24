@@ -932,6 +932,8 @@
       "textHeader": "Testo",
       "size": "Dimensione",
       "textColor": "Colore",
+      "hdrBrightness": "Luminosità dei sottotitoli in HDR",
+      "hdrBrightnessHint": "Attenua i sottotitoli che appaiono troppo luminosi sui video HDR",
       "bold": "Grassetto",
       "outlineHeader": "Contorno e sfondo",
       "outline": "Contorno",

@@ -915,6 +915,8 @@
       "textHeader": "टेक्स्ट",
       "size": "साइज़",
       "textColor": "रंग",
+      "hdrBrightness": "HDR में सबटाइटल की चमक",
+      "hdrBrightnessHint": "HDR वीडियो पर बहुत ज़्यादा चमकीले दिखने वाले सबटाइटल को मंद करें",
       "bold": "बोल्ड",
       "outlineHeader": "आउटलाइन और बैकग्राउंड",
       "outline": "आउटलाइन",

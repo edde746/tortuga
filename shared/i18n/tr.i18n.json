@@ -915,6 +915,8 @@
       "textHeader": "Metin",
       "size": "Boyut",
       "textColor": "Renk",
+      "hdrBrightness": "HDR altyazı parlaklığı",
+      "hdrBrightnessHint": "HDR videoda çok parlak görünen altyazıları karartır",
       "bold": "Kalın",
       "outlineHeader": "Kontur ve arka plan",
       "outline": "Kontur",

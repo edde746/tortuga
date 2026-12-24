@@ -160,6 +160,12 @@ interface PlatformPlayback {
     val subtitleMargins: Boolean get() = false
 
     /**
+     * Draws subtitles over HDR video at [percent] (0–100) of their brightness, at once: this device's setting as the
+     * playback opens, and again whenever it changes. Nothing where [DeviceFeatures.hdrSubtitleBrightness] is false.
+     */
+    fun setHdrSubtitleBrightness(percent: Int) {}
+
+    /**
      * The playback's store exists, before its first file loads: glue that drives the store starts here (the Apple audio
      * session pauses and resumes it around interruptions). Called once.
      */

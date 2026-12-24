@@ -43,6 +43,8 @@ data class DeviceSettingsUiState(
  *   an Android TV, a Windows monitor with more than one refresh rate at its resolution. Where only the system switches
  *   (tvOS, phones, tablets) there is nothing to force, and no row.
  * @param passthroughTarget what passthrough hands the encoded audio to here, which its hint says.
+ * @param hdrSubtitleBrightness subtitles over HDR video can be dimmed
+ *   ([com.edde746.tortuga.app.PlatformPlayback.setHdrSubtitleBrightness]): Android on an HDR display.
  */
 data class DeviceFeatures(
     val hardwareDecoding: Boolean,
@@ -51,6 +53,7 @@ data class DeviceFeatures(
     val audioPassthrough: Boolean,
     val discordPresence: Boolean = false,
     val passthroughTarget: PassthroughTarget = PassthroughTarget.RECEIVER,
+    val hdrSubtitleBrightness: Boolean = false,
 )
 
 /** What audio passthrough sends Dolby and DTS to, undecoded ([DeviceFeatures.passthroughTarget]). */

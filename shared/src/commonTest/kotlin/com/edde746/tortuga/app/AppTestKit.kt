@@ -130,7 +130,7 @@ internal class FakeAppLanguage(initial: String? = null) : SystemAppLanguage {
 
 /**
  * One playback's engine (a [ScriptedEngine]), media controls and display output, logging what happens to them; [awake]
- * is every [keepDisplayAwake] it got, in order.
+ * is every [keepDisplayAwake] it got, in order, [subtitleBrightness] every [setHdrSubtitleBrightness].
  */
 internal class FakePlatformPlayback(
     private val number: Int,
@@ -141,6 +141,7 @@ internal class FakePlatformPlayback(
     var attached: PlayerStore? = null
         private set
     val awake = mutableListOf<Boolean>()
+    val subtitleBrightness = mutableListOf<Int>()
 
     override val engine: PlayerEngine = object : PlayerEngine by scripted {
         override fun release() {
@@ -191,6 +192,10 @@ internal class FakePlatformPlayback(
     override fun attach(store: PlayerStore) {
         attached = store
         log += "$number: attached"
+    }
+
+    override fun setHdrSubtitleBrightness(percent: Int) {
+        subtitleBrightness += percent
     }
 
     override fun keepDisplayAwake(awake: Boolean) {

@@ -122,9 +122,9 @@ class SettingsSession internal constructor(private val app: AppSession, private 
     val device: DeviceSettingsStore?
         get() = deviceStore ?: if (released) null else app.graph.deviceSettingsStore(app.profileId, deviceFeatures, platform.formFactor).also { deviceStore = it }
 
-    /** The subtitles section's store, created on first use; null once released. */
+    /** The subtitles section's store, created on first use with what this device supports; null once released. */
     val subtitles: SubtitleSettingsStore?
-        get() = subtitlesStore ?: if (released) null else app.graph.subtitleSettingsStore(app.profileId).also { subtitlesStore = it }
+        get() = subtitlesStore ?: if (released) null else app.graph.subtitleSettingsStore(app.profileId, deviceFeatures).also { subtitlesStore = it }
 
     /**
      * The account section's store, created on first use; null without an account (a development session), on a kids

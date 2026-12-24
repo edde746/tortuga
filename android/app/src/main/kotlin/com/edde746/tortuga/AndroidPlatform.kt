@@ -194,6 +194,8 @@ internal class AndroidPlatform(context: Context) : TortugaPlatform {
                 this@AndroidPlatform.mediaControls.displaySwitching = it
             }
 
+            override fun setHdrSubtitleBrightness(percent: Int) = mpv.setHdrSubtitleBrightness(percent)
+
             override fun keepDisplayAwake(awake: Boolean) {
                 keepScreenOn = awake
             }

@@ -898,6 +898,8 @@
       "textHeader": "テキスト",
       "size": "サイズ",
       "textColor": "色",
+      "hdrBrightness": "HDR字幕の明るさ",
+      "hdrBrightnessHint": "HDR映像で明るすぎる字幕を暗くします",
       "bold": "太字",
       "outlineHeader": "縁取りと背景",
       "outline": "縁取り",

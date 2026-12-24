@@ -932,6 +932,8 @@
       "textHeader": "Texto",
       "size": "Tamanho",
       "textColor": "Cor",
+      "hdrBrightness": "Brilho das legendas em HDR",
+      "hdrBrightnessHint": "Atenua as legendas que parecem brilhantes demais sobre vídeo HDR",
       "bold": "Negrito",
       "outlineHeader": "Contorno e fundo",
       "outline": "Contorno",

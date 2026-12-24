@@ -98,6 +98,8 @@ class PlaybackController internal constructor(
     private var events: Job? = null
     /** Passes the store's [com.edde746.tortuga.presentation.player.PlayerUiState.keepAwake] on to the platform. */
     private var awake: Job? = null
+    /** Passes this device's subtitle brightness over HDR video on to the platform. */
+    private var subtitleBrightness: Job? = null
     private var closed = false
 
     /** The user's track picks by title while the app runs, shared by every player ([PlaybackSession.trackCarries]). */
@@ -273,6 +275,10 @@ class PlaybackController internal constructor(
         awake = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             store.state.map { it.keepAwake }.distinctUntilChanged().collect(playback::keepDisplayAwake)
         }
+        subtitleBrightness = scope.launch {
+            graph.data.deviceSettings.observe().map { it.hdrSubtitleBrightness }.distinctUntilChanged()
+                .collect(playback::setHdrSubtitleBrightness)
+        }
         start(session)
         val active = ActivePlayback(playback, session, store, controls, discord, output, config)
         this.active = active
@@ -319,6 +325,8 @@ class PlaybackController internal constructor(
         events = null
         awake?.cancel()
         awake = null
+        subtitleBrightness?.cancel()
+        subtitleBrightness = null
         room?.onStopped(playback, replaced)
         if (playback.store.state.value.fullscreen) platform.setFullscreen(false)
         if (!replaced) platform.deviceLevels?.restoreBrightness()

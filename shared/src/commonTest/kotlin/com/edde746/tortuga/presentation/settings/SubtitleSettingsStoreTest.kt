@@ -23,18 +23,18 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SubtitleSettingsStoreTest {
-    private class Fixture(scope: TestScope) {
+    private class Fixture(scope: TestScope, dimsOverHdr: Boolean) {
         val data = LocalData(
             inMemoryDatabase(), { 1_790_000_000_000L },
             StandardTestDispatcher(scope.testScheduler), HybridClock.DEFAULT_MAX_DRIFT_MILLIS,
         )
-        val store = SubtitleSettingsStore(data.deviceSettings, scope.backgroundScope) { error("not saved: $it") }
+        val store = SubtitleSettingsStore(data.deviceSettings, dimsOverHdr, scope.backgroundScope) { error("not saved: $it") }
         val state get() = store.state.value
 
         suspend fun stored() = data.deviceSettings.settings().subtitles
     }
 
-    private fun TestScope.fixture() = Fixture(this).also { runCurrent() }
+    private fun TestScope.fixture(dimsOverHdr: Boolean = false) = Fixture(this, dimsOverHdr).also { runCurrent() }
 
     @Test
     fun theSteppersStopAtTheirBoundsAndLabelTheirEnds() = runTest {
@@ -60,6 +60,33 @@ class SubtitleSettingsStoreTest {
         assertEquals(5, f.stored().liftPercent)
         assertEquals(listOf("25%", "5%"), listOf(f.state.background.valueLabel, f.state.position.valueLabel))
         f.data.close()
+    }
+
+    @Test
+    fun theHdrBrightnessStepsFromFullToNoneWhereTheDeviceDimsSubtitles() = runTest {
+        val f = fixture(dimsOverHdr = true)
+        suspend fun brightness() = f.data.deviceSettings.settings().hdrSubtitleBrightness
+        assertEquals("100%", f.state.hdrBrightness?.valueLabel)
+        assertEquals(false, f.state.hdrBrightness?.canIncrease)
+
+        f.store.stepNumber(SubtitleNumber.HDR_BRIGHTNESS, up = false)
+        runCurrent()
+        assertEquals(95, brightness())
+        assertEquals("95%", f.state.hdrBrightness?.valueLabel)
+
+        repeat(30) { f.store.stepNumber(SubtitleNumber.HDR_BRIGHTNESS, up = false) }
+        runCurrent()
+        assertEquals(0, brightness())
+        assertEquals(false, f.state.hdrBrightness?.canDecrease)
+
+        f.data.deviceSettings.set(DeviceSetting.HdrSubtitleBrightness, 140)
+        assertEquals(100, brightness())
+        assertEquals(0, DeviceSettings.fromStored(mapOf("subtitles.hdrBrightnessPercent" to "-5")).hdrSubtitleBrightness)
+        f.data.close()
+
+        val without = fixture()
+        assertNull(without.state.hdrBrightness, "nothing to dim here")
+        without.data.close()
     }
 
     @Test

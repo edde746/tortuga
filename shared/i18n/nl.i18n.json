@@ -915,6 +915,8 @@
       "textHeader": "Tekst",
       "size": "Grootte",
       "textColor": "Kleur",
+      "hdrBrightness": "Helderheid van ondertiteling bij HDR",
+      "hdrBrightnessHint": "Dimt ondertiteling die te helder lijkt over HDR-video",
       "bold": "Vet",
       "outlineHeader": "Rand en achtergrond",
       "outline": "Rand",

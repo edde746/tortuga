@@ -93,7 +93,8 @@ internal data class TestOptions(
                             subtitle style: subtitles.sizePercent (50-200), subtitles.textColor and
                             subtitles.outlineColor (white, yellow, green, cyan, gray, black),
                             subtitles.outline (none, thin, thick), subtitles.backgroundPercent (0-100),
-                            subtitles.liftPercent (0-50), subtitles.bold and subtitles.styledOverride (true|false), or
+                            subtitles.liftPercent (0-50), subtitles.bold and subtitles.styledOverride (true|false),
+                            subtitles.hdrBrightnessPercent (0-100, which only Android's player draws with), or
                             offline=true to hold the app offline whatever the network (offline mode, downloads), or
                             player.fastTimers=true to count the sleep timer's minutes as 6 s each (5 minutes in 30 s),
                             or the player every play opens in: playback.player=<player id> (tortuga, a found player app:

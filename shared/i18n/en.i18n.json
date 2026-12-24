@@ -915,6 +915,8 @@
       "textHeader": "Text",
       "size": "Size",
       "textColor": "Color",
+      "hdrBrightness": "HDR subtitle brightness",
+      "hdrBrightnessHint": "Dim subtitles that look too bright over HDR video",
       "bold": "Bold",
       "outlineHeader": "Outline and background",
       "outline": "Outline",

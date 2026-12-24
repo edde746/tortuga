@@ -10,6 +10,7 @@ import com.edde746.tortuga.addons.mockClient
 import com.edde746.tortuga.crash.FailureBoundary
 import com.edde746.tortuga.data.library.MetaSnapshot
 import com.edde746.tortuga.data.settings.AutoPlayMode
+import com.edde746.tortuga.data.settings.DeviceSetting
 import com.edde746.tortuga.data.settings.ProfileSetting
 import com.edde746.tortuga.downloads.LocalVideo
 import com.edde746.tortuga.fixtures.FixtureCorpus
@@ -117,6 +118,34 @@ class AppSessionTest {
         app.close()
         runCurrent()
         assertEquals(playing + false, second.awake)
+    }
+
+    @Test
+    fun theHdrSubtitleBrightnessReachesEachPlaybackAsItOpensAndAsItChanges() = runTest {
+        val (app, platform) = app()
+        val settings = app.graph.data.deviceSettings
+        app.playback.play(MOVIE_REQUEST)
+        runCurrent()
+        val first = platform.playbacks.single()
+        assertEquals(listOf(100), first.subtitleBrightness)
+        settings.set(DeviceSetting.HdrSubtitleBrightness, 60)
+        settings.set(DeviceSetting.SubtitleBold, true)
+        runCurrent()
+        assertEquals(listOf(100, 60), first.subtitleBrightness, "the change at once, and nothing for another setting")
+
+        app.playback.play(EPISODE_1)
+        runCurrent()
+        val second = platform.playbacks[1]
+        assertEquals(listOf(60), second.subtitleBrightness, "a new playback opens with the stored value")
+        settings.set(DeviceSetting.HdrSubtitleBrightness, 20)
+        runCurrent()
+        assertEquals(listOf(60, 20), second.subtitleBrightness)
+        assertEquals(listOf(100, 60), first.subtitleBrightness, "nothing reaches the one that ended")
+
+        app.close()
+        settings.set(DeviceSetting.HdrSubtitleBrightness, 40)
+        runCurrent()
+        assertEquals(listOf(60, 20), second.subtitleBrightness)
     }
 
     @Test

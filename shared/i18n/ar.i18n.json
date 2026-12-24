@@ -983,6 +983,8 @@
       "textHeader": "النص",
       "size": "الحجم",
       "textColor": "اللون",
+      "hdrBrightness": "سطوع الترجمة في HDR",
+      "hdrBrightnessHint": "خفّت الترجمة التي تبدو ساطعة أكثر من اللازم فوق فيديو HDR",
       "bold": "عريض",
       "outlineHeader": "الحدود والخلفية",
       "outline": "الحدود",

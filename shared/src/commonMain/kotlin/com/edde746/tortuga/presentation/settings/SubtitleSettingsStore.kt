@@ -2,6 +2,7 @@ package com.edde746.tortuga.presentation.settings
 
 import dev.edde746.mpv.engine.SubtitleStyle
 import com.edde746.tortuga.data.settings.DeviceSetting
+import com.edde746.tortuga.data.settings.DeviceSettings
 import com.edde746.tortuga.data.settings.DeviceSettingsRepository
 import com.edde746.tortuga.data.settings.SubtitleAppearance
 import com.edde746.tortuga.data.settings.SubtitleColor
@@ -20,7 +21,8 @@ import kotlin.math.roundToLong
 
 /**
  * This device's subtitle style screen: size, text colour and bold, outline and its colour, a box behind
- * the text, the height above the bottom, and whether styled subtitles take the style too ([SubtitleAppearance]).
+ * the text, the height above the bottom, and whether styled subtitles take the style too ([SubtitleAppearance]); and
+ * where the device has it, their brightness over HDR video ([DeviceSettings.hdrSubtitleBrightness]).
  * Values are never synced; every change is written at once, and the screen and a playing video ([SubtitleStyle])
  * follow the stored values. A step applies to the stored value, so quick steps add up. The preview draws a sample
  * line with the values the player gets. [notice] says when a change can't be stored.
@@ -29,13 +31,15 @@ import kotlin.math.roundToLong
  */
 class SubtitleSettingsStore internal constructor(
     private val settings: DeviceSettingsRepository,
+    /** Subtitles over HDR video can be dimmed here ([DeviceFeatures.hdrSubtitleBrightness]). */
+    private val dimsOverHdr: Boolean,
     parentScope: CoroutineScope,
     /** The app's notice: a change wasn't saved. */
     private val notice: (String) -> Unit,
 ) {
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
 
-    private var stored: SubtitleAppearance? = null
+    private var stored: DeviceSettings? = null
 
     private val mutableState = MutableStateFlow(buildState())
     val state: StateFlow<SubtitleSettingsUiState> = mutableState.asStateFlow()
@@ -43,7 +47,7 @@ class SubtitleSettingsStore internal constructor(
     init {
         scope.launch {
             settings.observe().collect {
-                stored = it.subtitles
+                stored = it
                 publish()
             }
         }
@@ -87,14 +91,11 @@ class SubtitleSettingsStore internal constructor(
         scope.save(notice) { settings.set(setting, value) }
     }
 
-    private fun current(): SubtitleAppearance = stored ?: SubtitleAppearance.DEFAULT
-
-    private fun numberValue(field: SubtitleNumber): Int = current().let {
-        when (field) {
-            SubtitleNumber.SIZE -> it.sizePercent
-            SubtitleNumber.BACKGROUND -> it.backgroundPercent
-            SubtitleNumber.POSITION -> it.liftPercent
-        }
+    private fun numberValue(field: SubtitleNumber, values: DeviceSettings): Int = when (field) {
+        SubtitleNumber.SIZE -> values.subtitles.sizePercent
+        SubtitleNumber.HDR_BRIGHTNESS -> values.hdrSubtitleBrightness
+        SubtitleNumber.BACKGROUND -> values.subtitles.backgroundPercent
+        SubtitleNumber.POSITION -> values.subtitles.liftPercent
     }
 
     private fun publish() {
@@ -102,9 +103,10 @@ class SubtitleSettingsStore internal constructor(
     }
 
     private fun buildState(): SubtitleSettingsUiState {
-        val values = current()
+        val settings = stored ?: DeviceSettings.DEFAULT
+        val values = settings.subtitles
         val text = T.settings.subtitles
-        fun number(field: SubtitleNumber, title: String, subtitle: String?) = field.spec.row(title, subtitle, numberValue(field))
+        fun number(field: SubtitleNumber, title: String, subtitle: String?) = field.spec.row(title, subtitle, numberValue(field, settings))
         return SubtitleSettingsUiState(
             loading = stored == null,
             title = text.title,
@@ -113,6 +115,7 @@ class SubtitleSettingsStore internal constructor(
             textHeader = text.textHeader,
             size = number(SubtitleNumber.SIZE, text.size, null),
             textColor = colorRow("textColor", text.textColor, values.textColor),
+            hdrBrightness = if (dimsOverHdr) number(SubtitleNumber.HDR_BRIGHTNESS, text.hdrBrightness, text.hdrBrightnessHint) else null,
             bold = SettingToggleRow("bold", text.bold, null, values.bold),
             outlineHeader = text.outlineHeader,
             outline = choiceRow("outline", text.outline, SubtitleOutline.entries.map { it.name to it.label }, values.outline.name),
@@ -175,6 +178,7 @@ private val SubtitleOutline.label: String
 private val SubtitleNumber.setting: DeviceSetting<Int>
     get() = when (this) {
         SubtitleNumber.SIZE -> DeviceSetting.SubtitleSize
+        SubtitleNumber.HDR_BRIGHTNESS -> DeviceSetting.HdrSubtitleBrightness
         SubtitleNumber.BACKGROUND -> DeviceSetting.SubtitleBackground
         SubtitleNumber.POSITION -> DeviceSetting.SubtitleLift
     }
@@ -182,6 +186,7 @@ private val SubtitleNumber.setting: DeviceSetting<Int>
 private val SubtitleNumber.spec: StepperSpec
     get() = when (this) {
         SubtitleNumber.SIZE -> SIZE_SPEC
+        SubtitleNumber.HDR_BRIGHTNESS -> HDR_BRIGHTNESS_SPEC
         SubtitleNumber.BACKGROUND -> BACKGROUND_SPEC
         SubtitleNumber.POSITION -> POSITION_SPEC
     }
@@ -189,6 +194,8 @@ private val SubtitleNumber.spec: StepperSpec
 // The steppers cover the settings' stored ranges (DeviceSetting).
 
 private val SIZE_SPEC = StepperSpec(min = 50, max = 200, step = 10) { T.settings.value.percent(it.toString()) }
+
+private val HDR_BRIGHTNESS_SPEC = StepperSpec(min = 0, max = 100, step = 5) { T.settings.value.percent(it.toString()) }
 
 private val BACKGROUND_SPEC = StepperSpec(min = 0, max = 100, step = 25) {
     if (it == 0) T.settings.subtitles.backgroundOff else T.settings.value.percent(it.toString())

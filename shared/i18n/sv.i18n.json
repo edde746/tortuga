@@ -915,6 +915,8 @@
       "textHeader": "Text",
       "size": "Storlek",
       "textColor": "Färg",
+      "hdrBrightness": "Undertexternas ljusstyrka i HDR",
+      "hdrBrightnessHint": "Dämpar undertexter som ser för ljusa ut över HDR-video",
       "bold": "Fetstil",
       "outlineHeader": "Kontur och bakgrund",
       "outline": "Kontur",

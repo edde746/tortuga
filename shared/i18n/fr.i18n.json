@@ -932,6 +932,8 @@
       "textHeader": "Texte",
       "size": "Taille",
       "textColor": "Couleur",
+      "hdrBrightness": "Luminosité des sous-titres en HDR",
+      "hdrBrightnessHint": "Atténue les sous-titres qui paraissent trop lumineux sur une vidéo HDR",
       "bold": "Gras",
       "outlineHeader": "Contour et arrière-plan",
       "outline": "Contour",

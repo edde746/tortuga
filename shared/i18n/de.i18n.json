@@ -915,6 +915,8 @@
       "textHeader": "Text",
       "size": "Größe",
       "textColor": "Farbe",
+      "hdrBrightness": "Untertitelhelligkeit bei HDR",
+      "hdrBrightnessHint": "Dunkelt Untertitel ab, die auf HDR-Videos zu hell wirken",
       "bold": "Fett",
       "outlineHeader": "Kontur und Hintergrund",
       "outline": "Kontur",

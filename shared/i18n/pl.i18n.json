@@ -949,6 +949,8 @@
       "textHeader": "Tekst",
       "size": "Rozmiar",
       "textColor": "Kolor",
+      "hdrBrightness": "Jasność napisów w HDR",
+      "hdrBrightnessHint": "Przyciemnia napisy, które na filmach HDR wyglądają na zbyt jasne",
       "bold": "Pogrubienie",
       "outlineHeader": "Obrys i tło",
       "outline": "Obrys",

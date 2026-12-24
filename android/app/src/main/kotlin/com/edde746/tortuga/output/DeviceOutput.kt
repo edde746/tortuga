@@ -43,6 +43,7 @@ internal object DeviceOutput {
      *   whose current resolution has more than one refresh rate. Phones and tablets have nothing to force: the video's
      *   Surface votes for its rate on every playback and the system decides.
      * - Passthrough: the current audio route takes a compressed surround format undecoded.
+     * - Subtitle brightness over HDR video: the display shows HDR. The engine dims them on its video plane.
      */
     fun features(context: Context, television: Boolean): DeviceFeatures {
         val display = display(context)
@@ -53,6 +54,7 @@ internal object DeviceOutput {
             hdr = !television && Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM && display?.hdrSupported == true,
             matchFrameRate = television && rates.size > 1,
             audioPassthrough = passthroughCodecs(context).isNotEmpty(),
+            hdrSubtitleBrightness = display?.hdrSupported == true,
         )
     }
 

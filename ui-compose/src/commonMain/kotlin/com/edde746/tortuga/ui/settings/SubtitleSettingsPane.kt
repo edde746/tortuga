@@ -57,9 +57,9 @@ internal fun SubtitleSettingsRoute(store: SubtitleSettingsStore) {
  * A choice gives its row's id and the option's to [onChoose], a switch its row's id to [onToggle].
  *
  * Harness names: `settings.subtitles.column` (the rows and the preview beside them, wide panes),
- * `settings.subtitles.preview`, the steppers `settings.subtitles.<size|background|position>` with their parts (see
- * [SettingStepperItem]), the choices `settings.subtitles.<textColor|outline|outlineColor>` (see [SettingChoiceItem])
- * and the switches `settings.subtitles.<bold|styledOverride>`.
+ * `settings.subtitles.preview`, the steppers `settings.subtitles.<size|hdrBrightness|background|position>` with their
+ * parts (see [SettingStepperItem]), the choices `settings.subtitles.<textColor|outline|outlineColor>` (see
+ * [SettingChoiceItem]) and the switches `settings.subtitles.<bold|styledOverride>`.
  */
 @Composable
 internal fun SubtitleSettingsPane(
@@ -111,6 +111,7 @@ private fun LazyListScope.rows(
         listOf(
             stepper(state.size, SubtitleNumber.SIZE, "size", onStep),
             choice(state.textColor),
+            state.hdrBrightness?.let { stepper(it, SubtitleNumber.HDR_BRIGHTNESS, "hdrBrightness", onStep) },
             toggle(state.bold),
         ),
     )

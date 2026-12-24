@@ -77,9 +77,12 @@ internal fun AppGraph.playerSettingsStore(profileId: String, catalog: PlayerAppC
 fun AppGraph.deviceSettingsStore(profileId: String, features: DeviceFeatures, formFactor: FormFactor): DeviceSettingsStore =
     DeviceSettingsStore(data.deviceSettings, features, formFactor, scope) { notice(profileId, it) }
 
-/** This device's subtitle style, set in [profileId]'s session. */
-fun AppGraph.subtitleSettingsStore(profileId: String): SubtitleSettingsStore =
-    SubtitleSettingsStore(data.deviceSettings, scope) { notice(profileId, it) }
+/**
+ * This device's subtitle style, set in [profileId]'s session; [features] says whether subtitles can be dimmed over HDR
+ * video.
+ */
+fun AppGraph.subtitleSettingsStore(profileId: String, features: DeviceFeatures): SubtitleSettingsStore =
+    SubtitleSettingsStore(data.deviceSettings, features.hdrSubtitleBrightness, scope) { notice(profileId, it) }
 
 /**
  * This device's download settings, with [profileId]'s subtitle languages as the default of the ones saved; null where
