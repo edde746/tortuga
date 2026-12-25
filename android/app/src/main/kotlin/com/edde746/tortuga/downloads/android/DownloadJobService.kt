@@ -6,7 +6,6 @@ import android.app.job.JobScheduler
 import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
-import android.net.NetworkRequest
 import android.os.Build
 import android.os.PersistableBundle
 import androidx.annotation.RequiresApi
@@ -98,19 +97,21 @@ internal class DownloadJobService : JobService() {
 internal class DownloadJob(private val context: Context) {
     private val jobs = context.getSystemService(JobScheduler::class.java)
 
-    /** Whether the job is scheduled (it may be running) on the network [wifiOnly] asks for. */
-    fun isScheduled(wifiOnly: Boolean): Boolean = jobs.getPendingJob(ID)?.extras?.getBoolean(WIFI_ONLY) == wifiOnly
+    /** The network the scheduled job (it may be running) asks for; null when none is scheduled. */
+    val scheduledOn: DownloadNetwork?
+        get() = jobs.getPendingJob(ID)?.extras?.getString(NETWORK)?.let { name -> DownloadNetwork.entries.firstOrNull { it.name == name } }
 
     /**
-     * Schedules the job on [network] (any for null), in place of the one there; false when the system refuses it: only an
+     * Schedules the job on [network], in place of the one there; false when the system refuses it: only an
      * app the user sees may start a user's data transfer.
      */
-    fun schedule(wifiOnly: Boolean, network: NetworkRequest?): Boolean {
+    fun schedule(network: DownloadNetwork): Boolean {
         val builder = JobInfo.Builder(ID, ComponentName(context, DownloadJobService::class.java))
             .setUserInitiated(true)
             .setPersisted(true)
-            .setExtras(PersistableBundle().apply { putBoolean(WIFI_ONLY, wifiOnly) })
-        if (network != null) builder.setRequiredNetwork(network) else builder.setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+            .setExtras(PersistableBundle().apply { putString(NETWORK, network.name) })
+        val request = network.request()
+        if (request != null) builder.setRequiredNetwork(request) else builder.setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
         return jobs.schedule(builder.build()) == JobScheduler.RESULT_SUCCESS
     }
 
@@ -119,6 +120,6 @@ internal class DownloadJob(private val context: Context) {
     private companion object {
         /** Apart from WorkManager's job ids, which count up from 0. */
         const val ID = 0x7D010001
-        const val WIFI_ONLY = "wifiOnly"
+        const val NETWORK = "network"
     }
 }

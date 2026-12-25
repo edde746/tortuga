@@ -57,12 +57,14 @@ import kotlin.time.Duration.Companion.seconds
  * - **Wi-Fi only:** on by default on phones and tablets, off on Android TV; the network constraint follows it.
  * - `POST_NOTIFICATIONS` (Android 13+) is asked once, through the activity, as the first download starts.
  *
+ * @param vpn the default network is a VPN's: the Wi-Fi only constraint is asked another way then ([DownloadScheduler]).
  * @param buildProduct builds the product's graph (which installs its downloads): the worker's or job's way to the queue
  *   when the system started the process without an activity. Main thread.
  */
 internal class AndroidDownloads(
     context: Context,
     private val formFactor: FormFactor,
+    vpn: StateFlow<Boolean>,
     private val activity: () -> Activity?,
     private val buildProduct: () -> Unit,
 ) {
@@ -79,7 +81,7 @@ internal class AndroidDownloads(
 
     val notifications = DownloadNotifications(this.context, this)
 
-    private val scheduler = DownloadScheduler(this.context, this)
+    private val scheduler = DownloadScheduler(this.context, this, vpn)
 
     private val mutableInstalled = MutableStateFlow<List<Installed>>(emptyList())
 

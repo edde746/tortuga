@@ -76,7 +76,7 @@ class TortugaApplication : Application() {
 
     /** Downloads' platform and worker host; the worker builds the product through it when the process has no graph. */
     internal val downloads: AndroidDownloads by lazy {
-        AndroidDownloads(this, platform.formFactor, { platform.activity }) { product }
+        AndroidDownloads(this, platform.formFactor, network.vpn, { platform.activity }) { product }
     }
 
     /** The debug launch the activity shows, if any; each fresh launch replaces it. */

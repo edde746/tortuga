@@ -8,6 +8,9 @@ import android.os.Handler
 import android.os.Looper
 import com.edde746.tortuga.app.AppBootstrap
 import com.edde746.tortuga.net.NetworkState
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * The device's default network, for the whole process: one callback, registered as the process starts ([start]), so
@@ -23,18 +26,25 @@ internal class ProcessNetwork(context: Context, private val boots: () -> List<Ap
     var state: NetworkState = NetworkState.ONLINE
         private set
 
+    private val mutableVpn = MutableStateFlow(false)
+
+    /** The default network is a VPN's: the system judges what the app asks of its network on the VPN, not what it runs over. */
+    val vpn: StateFlow<Boolean> = mutableVpn.asStateFlow()
+
     /** The default network the state is about; a lost network that isn't it (one replaced already) changes nothing. */
     private var current: Network? = null
 
     private val callback = object : ConnectivityManager.NetworkCallback() {
         override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
             current = network
+            mutableVpn.value = capabilities.vpn()
             report(capabilities.state())
         }
 
         override fun onLost(network: Network) {
             if (network != current) return
             current = null
+            mutableVpn.value = false
             report(NetworkState.OFFLINE)
         }
     }
@@ -44,7 +54,9 @@ internal class ProcessNetwork(context: Context, private val boots: () -> List<Ap
         val connectivity = connectivity ?: return
         val active = connectivity.activeNetwork
         current = active
-        state = active?.let(connectivity::getNetworkCapabilities)?.state() ?: NetworkState.OFFLINE
+        val capabilities = active?.let(connectivity::getNetworkCapabilities)
+        mutableVpn.value = capabilities?.vpn() == true
+        state = capabilities?.state() ?: NetworkState.OFFLINE
         connectivity.registerDefaultNetworkCallback(callback, Handler(Looper.getMainLooper()))
     }
 
@@ -61,8 +73,10 @@ internal class ProcessNetwork(context: Context, private val boots: () -> List<Ap
 
     private fun NetworkCapabilities.state() = NetworkState(
         online = hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
-        metered = metered(link(), if (hasTransport(NetworkCapabilities.TRANSPORT_VPN)) others() else emptyList()),
+        metered = metered(link(), if (vpn()) others() else emptyList()),
     )
+
+    private fun NetworkCapabilities.vpn() = hasTransport(NetworkCapabilities.TRANSPORT_VPN)
 
     // The device's networks besides the default; allNetworks is deprecated for callbacks, which a one-off read doesn't need.
     @Suppress("DEPRECATION")

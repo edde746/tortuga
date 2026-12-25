@@ -16,6 +16,7 @@ import com.edde746.tortuga.log.Log
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flowOf
@@ -25,16 +26,47 @@ import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
 /**
+ * The network downloads run on: any, or for Wi-Fi only an unmetered Wi-Fi or Ethernet one. The system judges a job's or
+ * worker's network on the app's default one, a VPN's while one is up, and counts a VPN metered unless its app declares
+ * it unmetered, so [WIFI_UNDER_VPN] asks for a VPN over Wi-Fi or Ethernet, metered or not; the queue itself knows what
+ * the network under the VPN costs (`ProcessNetwork`) and holds the downloads back on a metered one.
+ */
+internal enum class DownloadNetwork {
+    ANY, UNMETERED_WIFI, WIFI_UNDER_VPN;
+
+    /**
+     * Whether what runs on this network does where [wanted] is asked for: once the VPN is gone, what was scheduled for it
+     * goes on on the Wi-Fi, as another may not be scheduled with the app in the background.
+     */
+    fun serves(wanted: DownloadNetwork): Boolean = this == wanted || this == WIFI_UNDER_VPN && wanted == UNMETERED_WIFI
+
+    /**
+     * The network asked for; null for any. With NOT_METERED in it, a metered Wi-Fi (a hotspot) stops the worker or the
+     * job and keeps it waiting without waking it, and it starts again as soon as the Wi-Fi is unmetered.
+     */
+    fun request(): NetworkRequest? {
+        if (this == ANY) return null
+        val request = NetworkRequest.Builder()
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+            .addTransportType(NetworkCapabilities.TRANSPORT_ETHERNET)
+        if (this == UNMETERED_WIFI) request.addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+        return request.build()
+    }
+}
+
+/**
  * Has downloads run while a queue is active, on the network Wi-Fi only asks for: Wi-Fi or Ethernet (a VPN over them
  * included), else any connected network. On Android 14+ that is the user's data transfer job ([DownloadJobService]),
  * which only an app on screen can schedule; without one (before Android 14, or for work queued in the background, as
  * Keep synced does, until the app is next on screen) one [DownloadWorker] is enqueued (unique work). Never both: the
  * job's scheduling cancels the worker, whose transfers go on in the job. Either is enqueued again (replacing what's
- * there) when there is none, when the constraint changed (the running one stops; its transfers queue again and continue
- * in the new one), or when it waits out a retry's backoff although the network is back. It ends on its own once no
- * queue is active. Main thread.
+ * there) when there is none, when the constraint changed, Wi-Fi only's as a VPN comes up too (the running one stops; its
+ * transfers queue again and continue in the new one), or when it waits out a retry's backoff although the network is
+ * back. It ends on its own once no queue is active. Main thread.
  */
-internal class DownloadScheduler(context: Context, private val downloads: AndroidDownloads) {
+internal class DownloadScheduler(context: Context, private val downloads: AndroidDownloads, private val vpn: StateFlow<Boolean>) {
     private val workManager: WorkManager by lazy { WorkManager.getInstance(context) }
     private val scope = MainScope()
     private val job = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) DownloadJob(context) else null
@@ -55,8 +87,13 @@ internal class DownloadScheduler(context: Context, private val downloads: Androi
         scope.launch {
             // The app on screen again can hand the worker's downloads to the job.
             val shown = merge(flowOf(0), downloads.foregrounds.drop(1).onEach { delay(AndroidDownloads.FOREGROUND_SETTLE) })
-            combine(wanted, workManager.getWorkInfosForUniqueWorkFlow(WORK), shown) { wifiOnly, infos, _ -> wifiOnly to infos }
-                .collect { (wifiOnly, infos) -> if (wifiOnly != null) reconcile(wifiOnly, infos) }
+            combine(wanted, vpn, workManager.getWorkInfosForUniqueWorkFlow(WORK), shown) { wifiOnly, vpn, infos, _ ->
+                when (wifiOnly) {
+                    null -> null
+                    false -> DownloadNetwork.ANY
+                    true -> if (vpn) DownloadNetwork.WIFI_UNDER_VPN else DownloadNetwork.UNMETERED_WIFI
+                } to infos
+            }.collect { (network, infos) -> if (network != null) reconcile(network, infos) }
         }
     }
 
@@ -65,9 +102,9 @@ internal class DownloadScheduler(context: Context, private val downloads: Androi
         wanted.value = null
     }
 
-    private fun reconcile(wifiOnly: Boolean, infos: List<WorkInfo>) {
+    private fun reconcile(network: DownloadNetwork, infos: List<WorkInfo>) {
         val work = infos.firstOrNull { !it.state.isFinished }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && job != null && runsInJob(job, wifiOnly)) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && job != null && runsInJob(job, network)) {
             asked = false
             if (work != null) workManager.cancelUniqueWork(WORK)
             return
@@ -75,15 +112,15 @@ internal class DownloadScheduler(context: Context, private val downloads: Androi
         val replace = when {
             // A worker that failed (it threw) isn't started over and over: only when the queue asks again.
             work == null -> asked || infos.none { it.state == WorkInfo.State.FAILED }
-            tag(wifiOnly) !in work.tags -> true
+            DownloadNetwork.entries.none { tag(it) in work.tags && it.serves(network) } -> true
             // A retry waiting for its backoff (DownloadWorker ended while the network was away), and the network is back.
             work.state == WorkInfo.State.ENQUEUED && work.runAttemptCount > 0 -> true
             else -> false
         }
         if (!replace) return
-        Log.i(TAG) { "Scheduling the download worker (wifiOnly=$wifiOnly, was ${work?.state})" }
+        Log.i(TAG) { "Scheduling the download worker (network=$network, was ${work?.state})" }
         asked = false
-        workManager.enqueueUniqueWork(WORK, ExistingWorkPolicy.REPLACE, request(wifiOnly))
+        workManager.enqueueUniqueWork(WORK, ExistingWorkPolicy.REPLACE, request(network))
     }
 
     /**
@@ -91,53 +128,46 @@ internal class DownloadScheduler(context: Context, private val downloads: Androi
      * while the queue asks for it is scheduled anew, so it starts at once.
      */
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-    private fun runsInJob(job: DownloadJob, wifiOnly: Boolean): Boolean {
-        val scheduled = job.isScheduled(wifiOnly)
+    private fun runsInJob(job: DownloadJob, network: DownloadNetwork): Boolean {
+        val on = job.scheduledOn
+        val scheduled = on != null && on.serves(network)
         if (scheduled && (downloads.jobRuns || !asked)) return true
-        if (job.schedule(wifiOnly, if (wifiOnly) unmeteredNetwork() else null)) {
-            Log.i(TAG) { "Scheduled the download job (wifiOnly=$wifiOnly)" }
+        if (job.schedule(network)) {
+            Log.i(TAG) { "Scheduled the download job (network=$network)" }
             return true
         }
         if (!scheduled) job.cancel()
         return scheduled
     }
 
-    private fun request(wifiOnly: Boolean) = OneTimeWorkRequestBuilder<DownloadWorker>()
-        .setConstraints(constraints(wifiOnly))
+    private fun request(network: DownloadNetwork) = OneTimeWorkRequestBuilder<DownloadWorker>()
+        .setConstraints(constraints(network))
         .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, RETRY_SECONDS, TimeUnit.SECONDS)
-        .addTag(tag(wifiOnly))
+        .addTag(tag(network))
         .build()
 
-    // Wi-Fi only's: an unmetered Wi-Fi or Ethernet network, whether or not a VPN runs over it. The system counts a VPN
-    // metered unless its app declares it unmetered, so the unmetered network type alone, which JobScheduler judges on
-    // the app's default network (the VPN), would hold the worker back behind most VPNs; this request is met by the
-    // network under the VPN. With NOT_METERED in it, a metered Wi-Fi (a hotspot) stops the worker or the job and keeps
-    // it waiting without waking it, and it starts again as soon as the Wi-Fi is unmetered.
-    private fun constraints(wifiOnly: Boolean): Constraints = Constraints.Builder().apply {
+    // The unmetered network type below Android 9, which takes no request: judged on the VPN, it waits behind most VPNs.
+    private fun constraints(network: DownloadNetwork): Constraints = Constraints.Builder().apply {
+        val request = network.request()
         when {
-            !wifiOnly -> setRequiredNetworkType(NetworkType.CONNECTED)
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.P -> setRequiredNetworkRequest(unmeteredNetwork(), NetworkType.UNMETERED)
+            request == null -> setRequiredNetworkType(NetworkType.CONNECTED)
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.P -> setRequiredNetworkRequest(request, NetworkType.UNMETERED)
             else -> setRequiredNetworkType(NetworkType.UNMETERED)
         }
     }.build()
 
-    private fun unmeteredNetwork(): NetworkRequest = NetworkRequest.Builder()
-        .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-        .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
-        .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
-        .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
-        .addTransportType(NetworkCapabilities.TRANSPORT_ETHERNET)
-        .build()
-
-    private fun tag(wifiOnly: Boolean): String = if (wifiOnly) TAG_WIFI else TAG_CONNECTED
+    private fun tag(network: DownloadNetwork): String = when (network) {
+        DownloadNetwork.ANY -> TAG_CONNECTED
+        DownloadNetwork.UNMETERED_WIFI -> TAG_UNMETERED
+        DownloadNetwork.WIFI_UNDER_VPN -> TAG_VPN
+    }
 
     private companion object {
         const val TAG = "Downloads"
         const val WORK = "downloads"
-        // A worker enqueued with an earlier constraint for Wi-Fi only (unmetered, which held it back behind a VPN) has
-        // another tag, so the next schedule replaces it.
-        const val TAG_WIFI = "downloads:wifi"
         const val TAG_CONNECTED = "downloads:connected"
+        const val TAG_UNMETERED = "downloads:unmetered-wifi"
+        const val TAG_VPN = "downloads:wifi"
         const val RETRY_SECONDS = 30L
     }
 }
