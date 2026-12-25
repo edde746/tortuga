@@ -78,7 +78,7 @@ class CachedDatasetTest {
         clock.advance(CachedDataset.REFRESH_INTERVAL - 1.milliseconds)
         val relaunched = dataset()
         assertEquals("rows v1", relaunched.get())
-        relaunched.refreshIfDue()
+        relaunched.updateDiskCopy()
         assertEquals(3, github.requests.size)
     }
 

@@ -75,7 +75,7 @@ class CachedDatasetReleaseTest {
         // The copy is v1's, so the next day's check sees the tag moved and takes v2's files.
         github.afterLatest = null
         clock.advance(CachedDataset.REFRESH_INTERVAL + 1.days)
-        data.refreshIfDue()
+        data.updateDiskCopy()
         assertEquals("ages v2", data.get()?.text)
         assertEquals(listOf(LATEST, "v2/SHA256SUMS", "v2/$FILE"), github.requests.drop(3))
     }
@@ -93,13 +93,12 @@ class CachedDatasetReleaseTest {
         clock.advance(CachedDataset.REFRESH_INTERVAL)
         val late = dataset()
         assertEquals("ages v1", late.get()?.text)
-        advanceUntilIdle()
+        late.updateDiskCopy()
         assertEquals(3, github.requests.size)
         assertEquals("ages v1", late.get()?.text)
 
         github.offline = false
-        dataset().get()
-        advanceUntilIdle()
+        dataset().updateDiskCopy()
         assertEquals(LATEST, github.requests.last(), "the overdue check runs at the next launch")
     }
 
@@ -111,10 +110,12 @@ class CachedDatasetReleaseTest {
         val relaunched = dataset()
         assertEquals("ages v1", relaunched.get()?.text)
         advanceUntilIdle()
+        assertEquals(3, github.requests.size, "a load asks nothing about the copy it has: the network may be metered")
 
+        relaunched.updateDiskCopy()
         assertEquals(listOf(LATEST, "v1/SHA256SUMS", "v1/$FILE", LATEST), github.requests)
         // The unchanged tag counts as today's check.
-        relaunched.refreshIfDue()
+        relaunched.updateDiskCopy()
         assertEquals(4, github.requests.size)
     }
 
@@ -125,13 +126,13 @@ class CachedDatasetReleaseTest {
         advanceUntilIdle()
         github.publish("v2", "ages v2")
         clock.advance(CachedDataset.REFRESH_INTERVAL + 1.days)
-        data.refreshIfDue()
+        data.updateDiskCopy()
 
         assertEquals("ages v2", data.get()?.text)
         assertEquals(PACKED + "ages v2", read(FILE))
         assertEquals(listOf("ages v1", "ages v2"), opened, "each download opened once, to check it")
         clock.advance(CachedDataset.REFRESH_INTERVAL + 1.days)
-        data.refreshIfDue()
+        data.updateDiskCopy()
         assertEquals(LATEST, github.requests.last(), "v2 is the copy's tag")
     }
 
@@ -142,7 +143,7 @@ class CachedDatasetReleaseTest {
         advanceUntilIdle()
         github.publish("v2", "ages v2", listed = "ages v3")
         clock.advance(CachedDataset.REFRESH_INTERVAL + 1.days)
-        data.refreshIfDue()
+        data.updateDiskCopy()
 
         assertEquals("ages v1", data.get()?.text)
         assertEquals(PACKED + "ages v1", read(FILE))
@@ -151,7 +152,7 @@ class CachedDatasetReleaseTest {
         // The corrupt download counts as the check: nothing is asked again before the next day.
         val asked = github.requests.size
         clock.advance(CachedDataset.REFRESH_INTERVAL - 1.milliseconds)
-        data.refreshIfDue()
+        data.updateDiskCopy()
         assertEquals(asked, github.requests.size)
     }
 
@@ -202,12 +203,11 @@ class CachedDatasetReleaseTest {
         advanceUntilIdle()
         clock.advance(CachedDataset.REFRESH_INTERVAL + 1.milliseconds)
         github.malformedTag = true
+        dataset().updateDiskCopy()
         assertEquals("ages v1", dataset().get()?.text)
-        advanceUntilIdle()
         assertEquals(listOf(LATEST, "v1/SHA256SUMS", "v1/$FILE", LATEST), github.requests)
 
-        dataset().get()
-        advanceUntilIdle()
+        dataset().updateDiskCopy()
         assertEquals(4, github.requests.size, "the answer counts as today's check")
     }
 

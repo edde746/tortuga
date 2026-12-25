@@ -78,7 +78,7 @@ internal class AgeRatingDataset(
         open = { path -> AgeIndex.read(gunzip(fileSystem.source(path).buffered().use { it.readByteArray() })) },
         isEmpty = AgeIndex::isEmpty,
         summary = AgeIndex::summary,
-        // The packed list is about 2 MB.
+        // The packed list is about 0.8 MB.
         maxBytes = 16L * 1024 * 1024,
     )
 

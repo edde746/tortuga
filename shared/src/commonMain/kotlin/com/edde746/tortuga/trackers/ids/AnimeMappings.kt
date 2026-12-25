@@ -29,7 +29,7 @@ internal interface AnimeMappingSource {
 internal class AnimeMappingIndexes(val fribb: FribbIndex, val animeLists: AnimeListsIndex)
 
 /**
- * The anime mappings: anime-mappings' packed list (`anime-mappings.bin.gz`, about 0.65 MB, from the latest release of
+ * The anime mappings: anime-mappings' packed list (`anime-mappings.bin.gz`, about 2.2 MB, from the latest release of
  * https://github.com/edde746/anime-mappings, which rebuilds it daily from two community datasets):
  *
  * - Fribb's `anime-list-mini.json` (~40 000 rows; https://github.com/Fribb/anime-lists): which AniDB, Kitsu,
@@ -39,12 +39,13 @@ internal class AnimeMappingIndexes(val fribb: FribbIndex, val animeLists: AnimeL
  *
  * The file is kept gzipped in [directory] (a cache location: it can be downloaded again) and re-checked daily by the
  * latest release's tag ([CachedDataset]). [updateDiskCopy] brings that copy up to date each time the app comes to
- * the foreground on every device; the indexes load into memory only when the resolver first needs anime ids, which it does only while an
- * anime tracker is active, or when [load] asks (an anime tracker connected on this device). Both indexes are also kept
- * as a snapshot of their arrays, which loads in a fraction of the time the packed list takes to decode on a TV stick.
+ * the foreground on every device. The indexes load into memory when something first needs an anime title's ids (an
+ * anime tracker, a kids profile's suggested ages, a watch-together room's media) or when [load] asks (an anime tracker
+ * connected on this device), and stay there. Both are also kept as a snapshot of their arrays, which loads in a
+ * fraction of the time the packed list takes to decode on a TV stick.
  *
  * @param directory the platform's cache directory for the file, created on first download.
- * @param scope where loads and daily checks run, so a lookup that is cancelled doesn't waste a download.
+ * @param scope where loads run, so a lookup that is cancelled doesn't waste a download.
  */
 class AnimeMappings internal constructor(
     http: HttpClient,
@@ -74,7 +75,7 @@ class AnimeMappings internal constructor(
         open = { path -> read(gunzip(fileSystem.source(path).buffered().use { it.readByteArray() })) },
         isEmpty = { it.fribb.isEmpty || it.animeLists.isEmpty },
         summary = { "${it.fribb.summary}; ${it.animeLists.summary}" },
-        // The packed list is about 0.65 MB.
+        // The packed list is about 2.2 MB.
         maxBytes = 8L * 1024 * 1024,
         // Decoding the packed list takes about 0.4 s on a TV stick; the indexes' arrays load in a fifth of that.
         snapshot = PackedForm(write = ::writeSnapshot, read = ::readSnapshot),

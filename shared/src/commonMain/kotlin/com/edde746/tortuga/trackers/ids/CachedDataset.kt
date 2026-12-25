@@ -41,19 +41,20 @@ import kotlin.time.Duration.Companion.seconds
 
 /**
  * The file [asset] of the latest release of the GitHub [repository] (`https://github.com/<owner>/<name>`), asked for as
- * [accept], downloaded on first use or by [updateDiskCopy], kept on disk and re-checked daily by the latest release's
- * tag.
+ * [accept], downloaded on first use or by [updateDiskCopy], kept on disk and re-checked by the latest release's tag, at
+ * most every [REFRESH_INTERVAL].
  *
  * - [get] loads the disk copy, or downloads it when there is none, and opens it off the caller's thread
  *   ([parseDispatcher]); concurrent callers share one load, and later ones get the index at once. The load runs on
  *   [ioDispatcher] from start to end, never on [scope]'s own dispatcher (the app's main thread), so a busy main thread
  *   doesn't hold it up between its steps. No index (offline with no disk copy) isn't kept, so the next call tries again.
- * - [updateDiskCopy] brings the disk copy up to date without keeping its index: it downloads the file when there is
- *   none, else makes the daily check, opening a download only to check it (and to write its snapshot). A load that
- *   starts meanwhile waits for it, then opens the disk copy without a request.
- * - After the first load, [refreshIfDue] runs in [scope] at most every [REFRESH_INTERVAL]: the tag of the latest
- *   release, which downloads only once the tag moved. An unchanged tag only records the check; a new release replaces
- *   the disk copy and the index, once its file has opened.
+ *   A load never checks a copy it has: it doesn't know whether the network is metered.
+ * - [updateDiskCopy] brings the disk copy up to date without loading it: it downloads the file when there is none, else
+ *   makes the check, opening a download only to check it (and to write its snapshot). A load that starts meanwhile
+ *   waits for it, then opens the disk copy without a request.
+ * - The check asks for the tag of the latest release, and downloads only once the tag moved. An unchanged tag only
+ *   records the check; a new release replaces the disk copy, and the index when one is loaded, once its file has
+ *   opened.
  * - A release's file comes from one tag: the latest release is resolved to its tag first, then its `SHA256SUMS` and
  *   the file are both fetched from that tag, so a release published in between can't pair one release's checksum
  *   with another's file. A file that doesn't match its listed checksum is therefore corrupt.
@@ -63,9 +64,9 @@ import kotlin.time.Duration.Companion.seconds
  *   [REFRESH_INTERVAL] later. A copy on disk that is unreadable, empty or larger than [maxBytes] is deleted, so the
  *   next call downloads it again.
  * - With [snapshot], the index is also kept as `<fileName>.packed`, written once a copy has opened (after the lookups
- *   waiting for that load have the index, before its daily check; under the lock a check holds, and only while that
- *   copy is still the one in place) and deleted before another copy replaces it; a load reads it instead of opening
- *   the copy, and opens the copy (writing it again) when it is missing or unreadable.
+ *   waiting for that load have the index; under the lock a check holds, and only while that copy is still the one in
+ *   place) and deleted before another copy replaces it; a load reads it instead of opening the copy, and opens the
+ *   copy (writing it again) when it is missing or unreadable.
  * - The release tag, the time of the last check and of the last unusable download are in `<fileName>.state` next to
  *   the copy.
  */
@@ -115,20 +116,12 @@ internal class CachedDataset<T : Any>(
         return load.await()
     }
 
-    /** The check, when the last one is [REFRESH_INTERVAL] old and an index is loaded. Never throws. */
-    suspend fun refreshIfDue() {
-        if (index == null) return
-        check()
-    }
-
     /**
-     * Brings the disk copy up to date without keeping its index (the app's start, on every device): downloads the file
-     * when there is none, else the check when the last one is [REFRESH_INTERVAL] old. An index loaded already is
-     * replaced by a new release, as [refreshIfDue] does. Never throws.
+     * Brings the disk copy up to date without loading it (the app's start, on every device): downloads the file when
+     * there is none, else the check when the last one is [REFRESH_INTERVAL] old. An index loaded already is replaced by
+     * a new release's. Never throws.
      */
-    suspend fun updateDiskCopy() = check()
-
-    private suspend fun check() = disk.withLock {
+    suspend fun updateDiskCopy() = disk.withLock {
         try {
             val state = readState()
             val now = clock.now().toEpochMilliseconds()
@@ -172,14 +165,11 @@ internal class CachedDataset<T : Any>(
             null
         }
         lock.withLock { loading = null }
-        // Neither the snapshot nor the daily check holds up the lookups waiting for this load.
-        if (loaded != null) {
+        // The snapshot doesn't hold up the lookups waiting for this load.
+        if (loaded != null && snapshot != null) {
             scope.launch(ioDispatcher) {
                 // Under [disk], so no check puts another copy in place meanwhile; one that did since wrote its own.
-                if (snapshot != null) {
-                    disk.withLock { if (lock.withLock { index === loaded } && !fileSystem.exists(snapshotFile)) saveSnapshot(loaded) }
-                }
-                refreshIfDue()
+                disk.withLock { if (lock.withLock { index === loaded } && !fileSystem.exists(snapshotFile)) saveSnapshot(loaded) }
             }
         }
         return loaded
@@ -458,7 +448,7 @@ internal class CachedDataset<T : Any>(
     }
 
     companion object {
-        /** How often a loaded file is re-checked. */
+        /** How often the disk copy is checked at most. */
         val REFRESH_INTERVAL: Duration = 1.days
 
         /** One download or check. */
