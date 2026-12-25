@@ -5,8 +5,9 @@ import XCTest
 /// from its link, its summary walked by Down to Import and Up back onto its last line; launched again, Home opens with
 /// focus on the first collection's first tile; a tile opens its folder (a rows folder shows the missing addon's note
 /// with its action in the remote's reach; in a tabs folder Up from the grid reaches the tabs; Menu comes back to the
-/// tile); the editor asks before Menu, or a keyboard's Escape, drops a change (Keep editing focused first); a
-/// collection's row moved up in Settings → Home leads Home.
+/// tile); a folder still loading holds focus itself, and one with tabs keeps it on them; the editor asks before Menu, or
+/// a keyboard's Escape, drops a change (Keep editing focused first); a collection's row moved up in Settings → Home
+/// leads Home.
 final class CollectionsTests: TortugaUITestCase {
     func testImportFromALinkWalksItsSummaryAndHomeOpensOnItsFirstTile() throws {
         let data = freshDataName()
@@ -53,6 +54,36 @@ final class CollectionsTests: TortugaUITestCase {
         require("folder.grid.item.0", timeout: 30, "the second tab's grid shows its source's titles")
         press(.menu)
         requireFocus("board.row.\(Self.studiosRow).folder.0", timeout: 10, "Menu goes back to Home, focus on the tile that opened the folder")
+    }
+
+    /// The late pack (test_addon.py `/collections-late.json`): Menu goes back from a rows folder whose one source still
+    /// loads, rather than leave the app from the tab bar; a folder of two tabs keeps focus on its tabs while each loads.
+    func testAFolderStillLoadingHoldsFocusAndMenuGoesBack() throws {
+        let data = freshDataName()
+        try launchCollections(keepingData: data)
+        try importPack(walking: false, late: true)
+        app.terminate()
+        try launchCollections(keepingData: data)
+        requireFocus("board.row.0.folder.0", timeout: 60, "Home opens on its first tile")
+        press(.select)
+        require("folder.row.0.loading", timeout: 5, "the folder's one row is still loading")
+        if !waitUntil(5, { !focusInTabBar }) || !holds(for: 2, { !focusInTabBar }) {
+            fail("the folder whose row still loads leaves focus on the tab bar (\(focusedId ?? "no identifier"))")
+        }
+        shot("folder still loading")
+        press(.menu)
+        requireFocus("board.row.0.folder.0", timeout: 10, "Menu goes back to Home, focus on the tile that opened the folder")
+
+        moveFocus(to: "board.row.1.folder.0", with: .down, limit: 2, "Down reaches the folder with two tabs")
+        press(.select)
+        requireFocus("folder.tab.0", timeout: 5, "the folder opens on its first tab while that loads")
+        if !holds(for: 3, { holdsFocus("folder.tab.0") }) { fail("focus leaves the first tab while it loads: it is on \(focusedId ?? "nothing")") }
+        moveFocus(to: "folder.tab.1", with: Self.rightToLeft ? .left : .right, limit: 1, "Right reaches the second tab")
+        press(.select)
+        if !holds(for: 3, { holdsFocus("folder.tab.1") }) { fail("focus leaves the second tab while it loads: it is on \(focusedId ?? "nothing")") }
+        shot("second tab still loading")
+        press(.menu)
+        requireFocus("board.row.1.folder.0", timeout: 10, "Menu goes back to Home, focus on the tile that opened the folder")
     }
 
     func testTheEditorAsksBeforeDroppingAChange() throws {
@@ -131,14 +162,18 @@ final class CollectionsTests: TortugaUITestCase {
     /// Settings → Home → Import collections: the pack's link typed and fetched, its summary checked (`walking`: Down
     /// from its first row walks every row and line of it to Import, and Up from Import comes back onto its last line),
     /// imported, and Done.
-    private func importPack(walking: Bool) throws {
+    private func importPack(walking: Bool, late: Bool = false) throws {
         openSection("home")
         moveFocus(to: "settings.home.import", with: .down, limit: 4, "Down reaches Import collections")
         press(.select)
         requireFocus("collections.import.url", timeout: 10, "Import collections opens on its link field")
         press(.select)
-        app.typeText(try packURL + "\n")
-        requireImportSummary("the pack's link fetched")
+        app.typeText(try late ? latePackURL + "\n" : packURL + "\n")
+        if late {
+            require("collections.import.collection.1", timeout: 30, "the late pack's link fetched: the summary lists its two collections")
+        } else {
+            requireImportSummary("the pack's link fetched")
+        }
         // A form's row takes focus as a whole on tvOS; the button inside it keeps the identifier (`holdsFocus`).
         let stops = summaryStops()
         if !waitUntil(5, { focusedStop(stops) == stops.first }) {

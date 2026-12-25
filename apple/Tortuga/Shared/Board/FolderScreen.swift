@@ -68,7 +68,7 @@ struct FolderIntents {
 /// its cards, with the note's action where it has one (Go to Trackers, Go to Addons). A card's menu is the media menu,
 /// as on Home. tvOS: the screen opens on the first card, else the selected chip; the chips' row is a focus section, so
 /// Up from the grid's top row reaches it and Down returns to the grid; coming back from a Detail, focus goes back to the
-/// card that opened it; Menu leaves the screen.
+/// card that opened it; Menu leaves the screen, which holds focus itself while nothing on it can take it.
 ///
 /// Accessibility identifiers (the Compose UI's names): `folder.tab.<i>`, `folder.grid.item.<i>`,
 /// `folder.grid.note` (with `.action`), `folder.grid.failed`, `folder.grid.retry` (a later page's),
@@ -92,6 +92,8 @@ struct FolderScreen: View {
     var body: some View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            // Behind the content, which coming and going would otherwise build again.
+            .background { if nothingToFocus { Color.clear.holdsBackFocus() } }
             .background(alignment: .top) {
                 if let backdrop = state.backdropUrl { Backdrop(url: backdrop) }
             }
@@ -128,10 +130,26 @@ struct FolderScreen: View {
                     TabGrid(grid: grid, tab: Int(state.selectedTab), focus: $focus, intents: intents)
                         // A tab's grid of its own: another tab's starts at its top.
                         .id(state.selectedTab)
+                        // The chips are there to hold focus: a loading or empty tab leaves it on them.
+                        .transformEnvironment(\.isPushedScreen) { if state.tabs.count > 1 { $0 = false } }
                 }
             }
         case .rows:
             SourceRows(rows: state.rows, focus: $focus, intents: intents)
+        }
+    }
+
+    /// Nothing here takes focus: no tab or grid yet (a lone tab's grid holds focus by itself while it has no cards), or
+    /// no row with a card, a Retry or a note's action.
+    private var nothingToFocus: Bool {
+        switch state.layout {
+        case .tabs:
+            state.tabs.count <= 1 && state.grid == nil
+        case .rows:
+            state.rows.allSatisfy { row in
+                if let note = row.note { return note.actionLabel == nil }
+                return row.items.isEmpty && !(row.status is RowStatusFailed)
+            }
         }
     }
 
@@ -236,8 +254,14 @@ private struct TabGrid: View {
 
     var body: some View {
         if let note = grid.note {
-            EmptyStateView(message: note.text, systemImage: note.action.systemImage) {
-                NoteButton(note: note, id: "folder.grid.note.action") { intents.noteAction(tab) }
+            Group {
+                if note.actionLabel == nil {
+                    EmptyStateView(message: note.text, systemImage: note.action.systemImage)
+                } else {
+                    EmptyStateView(message: note.text, systemImage: note.action.systemImage) {
+                        NoteButton(note: note, id: "folder.grid.note.action") { intents.noteAction(tab) }
+                    }
+                }
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("folder.grid.note")

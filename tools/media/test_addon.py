@@ -344,6 +344,11 @@ reached it at, the way the pack's other URLs are:
                                            the studio catalogs (ember and tide of each type, moss movies, dusk series;
                                            skip declared): 60 titles each in pages of 20, then an empty page
   /meta/<type>/tortuga-studio-<studio>-<type>-<n>.json  each of those titles (1-60)
+  /collections-late.json                   two collections whose sources answer late (tvOS CollectionsTests): "Late"
+                                           (ROWS), a folder of one source, and "Late Tabs" (TABBED_GRID, no All tab), a
+                                           folder of two
+  /catalog/movie/tortuga-late-<rows|one|two>/genre=Late.json  their catalogs, declared with a genre they need, so that
+                                           Home has no rows of them: six titles, LATE_SECONDS late
 
 Five more stream addons on this server, always served, for a Streams list with several addons (the streams-bar
 tests on the desktop and Android): each streams h264-sdr.mkv and h264-4x3.mkv for every movie and
@@ -622,6 +627,10 @@ STUDIOS = {"ember": ("Ember Pictures", ("movie", "series")), "tide": ("Tide Stud
 STUDIO_TITLES = 60
 MISSING_ADDON = ("org.example.missing", "Missing Addon")
 TRAKT_LIST_ID = 1234
+# The pack of late sources: its path, how late they answer, and their catalogs (id's last part: name).
+LATE_COLLECTIONS_PATH = "/collections-late.json"
+LATE_SECONDS = 12
+LATE_CATALOGS = {"rows": "Late Movies", "one": "Late One", "two": "Late Two"}
 # The artwork's sizes by shape (art_png), as real addons' come: Cinemeta's posters, a TMDB still or backdrop, a TV
 # addon's channel logo.
 ART_SIZES = {"poster": (300, 450), "landscape": (1280, 720), "square": (512, 512), "still": (1280, 720)}
@@ -860,6 +869,8 @@ def manifest(all_movies=False, catalog=False, tour=False, downloads=False, title
     if collections:
         catalogs += [{"type": kind, "id": f"tortuga-studio-{key}", "name": studio_catalog_name(key, kind), "extra": [{"name": "skip"}]}
                      for key, (_, kinds) in STUDIOS.items() for kind in kinds]
+        catalogs += [{"type": "movie", "id": f"tortuga-late-{key}", "name": name,
+                      "extra": [{"name": "genre", "isRequired": True, "options": ["Late"]}]} for key, name in LATE_CATALOGS.items()]
     return {
         "id": ADDON_ID,
         "version": "1.0.0",
@@ -1183,6 +1194,33 @@ def collections_pack(base):
             ]),
         ]),
     ]
+
+
+def late_collections_pack(base):
+    """The pack of late sources (the module's docstring), its URLs on [base]."""
+    def source(key):
+        return {"provider": "addon", "addonId": ADDON_ID, "addonBaseUrl": None, "addonName": "Tortuga Test", "type": "movie",
+                "catalogId": f"tortuga-late-{key}", "catalogName": LATE_CATALOGS[key], "title": LATE_CATALOGS[key], "genre": "Late"}
+
+    def collection(collection_id, title, view_mode, folders):
+        return {"id": collection_id, "title": title, "backdropImageUrl": None, "pinToTop": False, "focusGlowEnabled": True,
+                "viewMode": view_mode, "showAllTab": False, "folders": folders}
+
+    return [
+        collection("tortuga-late", "Late", "ROWS", [
+            collection_folder(base, "tortuga-folder-late", "Late Titles", "LANDSCAPE", [source("rows")]),
+        ]),
+        collection("tortuga-late-tabs", "Late Tabs", "TABBED_GRID", [
+            collection_folder(base, "tortuga-folder-late-tabs", "Two Late Tabs", "LANDSCAPE", [source("one"), source("two")]),
+        ]),
+    ]
+
+
+def late_titles(base, key):
+    """The late catalog [key]'s titles."""
+    return {"metas": [
+        {"id": f"tortuga-late-{key}-{n}", "type": "movie", "name": f"{LATE_CATALOGS[key]} {n}", "poster": art(base, f"tortuga-late-{key}-{n}", "poster")}
+        for n in range(1, 7)]}
 
 
 def catalog(base):
@@ -2445,6 +2483,10 @@ def main():
                 base, f"tortuga-page-{n}", f"Tortuga Page {n}", f"Title {n} of the Tortuga Pages catalog.")
     if a.collections:
         routes[COLLECTIONS_PATH] = collections_pack
+        routes[LATE_COLLECTIONS_PATH] = late_collections_pack
+        for key in LATE_CATALOGS:
+            routes[f"/catalog/movie/tortuga-late-{key}/genre=Late.json"] = (
+                lambda base, key=key: late(LATE_SECONDS, lambda: late_titles(base, key)))
         for key, (_, kinds) in STUDIOS.items():
             for kind in kinds:
                 for skip in range(0, STUDIO_TITLES + PAGE_SIZE, PAGE_SIZE):

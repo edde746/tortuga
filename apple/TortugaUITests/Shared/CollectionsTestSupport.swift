@@ -6,12 +6,15 @@ import XCTest
 /// installed; a Trakt list; TMDB Only, whose TMDB sources leave it out) become Home's first two rows.
 extension TortugaUITestCase {
     /// The pack's link: the test addon's `/collections.json`, beside its manifest.
-    var packURL: String {
-        get throws {
-            let manifest = try addonURL
-            guard manifest.hasSuffix("/manifest.json") else { throw HarnessError("the test addon's URL \(manifest) doesn't end in /manifest.json") }
-            return manifest.dropLast("manifest.json".count) + "collections.json"
-        }
+    var packURL: String { get throws { try packURL("collections.json") } }
+
+    /// The link of its pack of late sources.
+    var latePackURL: String { get throws { try packURL("collections-late.json") } }
+
+    private func packURL(_ file: String) throws -> String {
+        let manifest = try addonURL
+        guard manifest.hasSuffix("/manifest.json") else { throw HarnessError("the test addon's URL \(manifest) doesn't end in /manifest.json") }
+        return manifest.dropLast("manifest.json".count) + file
     }
 
     /// A `--dev` session that keeps its database under `name`, with the test addon and the fake trackers.
