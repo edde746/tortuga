@@ -74,6 +74,7 @@ class SyncTest {
         assertTrue(first.hasMore)
         assertEquals(3, first.cursor)
         assertEquals(4, first.latestVersion)
+        assertEquals(clock.millis(), first.serverTimeMillis)
 
         val rest = pull(token, since = first.cursor, limit = 2)
         assertEquals(listOf("c" to 4L), rest.changes.map { it.recordId to it.version })

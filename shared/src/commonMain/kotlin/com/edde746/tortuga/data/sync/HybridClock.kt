@@ -91,21 +91,24 @@ internal class HybridClock(
         val next = next(base.wallMillis, base.counter + 1)
         while (true) {
             val prev = state.load()
-            if (prev >= next || ranAhead(next, wallNow()) || state.compareAndSet(prev, next)) return next
+            if (prev >= next || isAhead(next) || state.compareAndSet(prev, next)) return next
         }
     }
 
-    /** Whether [stored] is this device's own timestamp from while its clock ran ahead: other devices refuse it. */
-    fun isOwnAhead(stored: Hlc): Boolean =
-        (stored.node == node && ranAhead(stored, wallNow())).also { if (it) mayHoldAhead = true }
+    /**
+     * Whether [stored] is further ahead of the wall clock than devices accept from each other: it was issued while its
+     * device's clock ran ahead, or this one is behind.
+     */
+    fun isAhead(stored: Hlc): Boolean = ranAhead(stored, wallNow()).also { if (it && stored.node == node) mayHoldAhead = true }
 
     /**
      * The earliest timestamp other devices refuse, when this clock's own from there on may be stored and are to be
-     * stamped again; null when there can be none since the last call.
+     * stamped again; null when there can be none since the last call, and while the wall clock is more than
+     * [maxDriftMillis] behind the server's, [serverMillis]: what looks ahead then may have been stamped rightly.
      */
-    fun takeAhead(): Hlc? {
+    fun takeAhead(serverMillis: Long): Hlc? {
         val now = wallNow()
-        if (!mayHoldAhead && !ranAhead(last, now)) return null
+        if (serverMillis - now > maxDriftMillis || !mayHoldAhead && !ranAhead(last, now)) return null
         mayHoldAhead = false
         return Hlc((now + maxDriftMillis + 1).coerceAtMost(Hlc.MAX_WALL_MILLIS), 0, Hlc.ZERO.node)
     }

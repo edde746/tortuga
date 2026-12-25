@@ -110,7 +110,8 @@ class SyncRecords(
             .ascii(",\"hasMore\":").ascii((counters.upcoming > page.size).toString())
             .ascii(",\"latestVersion\":").number(counters.syncVersion)
             .ascii(",\"trackersVersion\":").number(counters.trackersVersion)
-            .ascii(",\"historyId\":\"").ascii(counters.historyId).ascii("\"}")
+            .ascii(",\"historyId\":\"").ascii(counters.historyId)
+            .ascii("\",\"serverTimeMillis\":").number(clock.millis()).ascii("}")
     }
 
     /**

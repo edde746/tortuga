@@ -41,6 +41,8 @@ data class RecordChange(
  * @property historyId names the history these versions belong to: a random id a restore from a backup replaces. The
  *   client keeps the one it pulled with beside its cursor; another one means the same as a [latestVersion] below `since`,
  *   also once new writes have moved the counter past it. `null` from a server older than the field.
+ * @property serverTimeMillis the server's clock as it answered, by which a device can tell whether its own is wrong.
+ *   `null` from a server older than the field.
  */
 @Serializable
 data class PullResponse(
@@ -50,6 +52,7 @@ data class PullResponse(
     val latestVersion: Long,
     val trackersVersion: Long? = null,
     val historyId: String? = null,
+    val serverTimeMillis: Long? = null,
 )
 
 /**

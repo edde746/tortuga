@@ -179,11 +179,12 @@ class SyncStore internal constructor(private val db: Db) {
     /**
      * Stamps this device's own records from while its clock ran ahead again, by the clock as it is now, as changes to
      * push: other devices refuse them as they are ([HybridClock]). Only its own, and only those: an old copy of another
-     * device's record would win over what that device wrote since. Not while this device's clock may be behind instead.
+     * device's record would win over what that device wrote since. Nothing while this device's clock is behind the
+     * server's, [serverMillis], instead: records stamped rightly look ahead to it, and would get a wrong, older time.
      */
-    suspend fun restampAhead() {
+    suspend fun restampAhead(serverMillis: Long) {
         db.write {
-            val from = takeAhead()?.toString() ?: return@write
+            val from = takeAhead(serverMillis)?.toString() ?: return@write
             val hlc = tick().toString()
             q.profileQueries.restamp(hlc, from, node)
             q.addonQueries.restamp(hlc, from, node)
@@ -257,21 +258,19 @@ class SyncStore internal constructor(private val db: Db) {
         if (record.key.recordId() != remote.recordId) {
             return RejectedRecord(remote.recordId, RejectedRecord.Reason.ID_MISMATCH, "Payload key doesn't match the record id")
         }
-        // This device's own write from while its clock ran ahead isn't refused here: restampAhead mends it.
-        if (!isOwnAhead(record.hlc)) {
-            try {
-                receive(record.hlc)
-            } catch (e: ClockDriftException) {
-                return RejectedRecord(remote.recordId, RejectedRecord.Reason.CLOCK_DRIFT, e.message ?: "Clock drift", e.acceptedFromMillis)
+        try {
+            // This device's own write from while its clock ran ahead: resolve decides, and restampAhead mends it.
+            if (record.hlc.node != node || !isAhead(record.hlc)) receive(record.hlc)
+            when (val key = record.key) {
+                is RecordKey.Profile -> applyProfile(key, record, remote)
+                is RecordKey.AddonList -> applyAddonList(key, record, remote)
+                is RecordKey.LibraryItem -> applyLibraryItem(key, record, remote)
+                is RecordKey.StreamHistory -> applyStreamHistory(key, record, remote)
+                is RecordKey.Setting -> applySetting(key, record, remote)
+                is RecordKey.StreamPick -> if (applyStreamPick(key, record, remote)) picked += key.profileId
             }
-        }
-        when (val key = record.key) {
-            is RecordKey.Profile -> applyProfile(key, record, remote)
-            is RecordKey.AddonList -> applyAddonList(key, record, remote)
-            is RecordKey.LibraryItem -> applyLibraryItem(key, record, remote)
-            is RecordKey.StreamHistory -> applyStreamHistory(key, record, remote)
-            is RecordKey.Setting -> applySetting(key, record, remote)
-            is RecordKey.StreamPick -> if (applyStreamPick(key, record, remote)) picked += key.profileId
+        } catch (e: ClockDriftException) {
+            return RejectedRecord(remote.recordId, RejectedRecord.Reason.CLOCK_DRIFT, e.message ?: "Clock drift", e.acceptedFromMillis)
         }
         return null
     }
@@ -282,7 +281,7 @@ class SyncStore internal constructor(private val db: Db) {
             row != null && !row.deleted && record.body == null -> Resolution(null, record.hlc, dirty = false)
             // Another device edited it before it knew of the deletion, or lets the later write win: deleted once more.
             row != null && row.deleted && record.body != null -> Resolution(null, tick(), dirty = true)
-            else -> resolve(row?.let { Local(Hlc.parse(it.hlc), if (it.deleted) null else it.toBody()) }, record) ?: return
+            else -> resolve(row?.let { Local(Hlc.parse(it.hlc), it.dirty, if (it.deleted) null else it.toBody()) }, record) ?: return
         }
         val body = resolved.body as ProfileBody?
         val next = if (body != null) {
@@ -309,7 +308,7 @@ class SyncStore internal constructor(private val db: Db) {
 
     private fun Tx.applyAddonList(key: RecordKey.AddonList, record: SyncRecord, remote: RemoteRecord) {
         val list = q.addonQueries.selectList(key.profileId).executeAsOneOrNull()
-        val local = list?.let { Local(Hlc.parse(it.hlc), if (it.deleted) null else q.addonListBody(key.profileId)) }
+        val local = list?.let { Local(Hlc.parse(it.hlc), it.dirty, if (it.deleted) null else q.addonListBody(key.profileId)) }
         val resolved = resolve(local, record) ?: return
         val body = resolved.body as AddonListBody?
         if (body != null) {
@@ -325,7 +324,7 @@ class SyncStore internal constructor(private val db: Db) {
 
     private fun Tx.applyLibraryItem(key: RecordKey.LibraryItem, record: SyncRecord, remote: RemoteRecord) {
         val row = q.libraryItemQueries.select(key.profileId, key.itemId).executeAsOneOrNull()
-        val local = row?.let { Local(Hlc.parse(it.hlc), if (it.deleted) null else it.toBody()) }
+        val local = row?.let { Local(Hlc.parse(it.hlc), it.dirty, if (it.deleted) null else it.toBody()) }
         // Changed here and on another device, neither knowing of the other. Not this device's own earlier write, nor a
         // record this change was made on: a mark taken back since would return.
         val conflict = row != null && row.dirty && record.hlc.node != node && remote.serverVersion > (row.server_version ?: 0)
@@ -349,7 +348,7 @@ class SyncStore internal constructor(private val db: Db) {
 
     private fun Tx.applyStreamHistory(key: RecordKey.StreamHistory, record: SyncRecord, remote: RemoteRecord) {
         val row = q.streamHistoryQueries.select(key.profileId, key.metaId, key.videoId).executeAsOneOrNull()
-        val local = row?.let { Local(Hlc.parse(it.hlc), if (it.deleted) null else it.toBody()) }
+        val local = row?.let { Local(Hlc.parse(it.hlc), it.dirty, if (it.deleted) null else it.toBody()) }
         val resolved = resolve(local, record) ?: return
         val body = resolved.body as StreamHistoryBody?
         val next = if (body != null) {
@@ -374,7 +373,7 @@ class SyncStore internal constructor(private val db: Db) {
 
     private fun Tx.applySetting(key: RecordKey.Setting, record: SyncRecord, remote: RemoteRecord) {
         val row = q.settingQueries.select(key.profileId, key.key).executeAsOneOrNull()
-        val local = row?.let { Local(Hlc.parse(it.hlc), if (it.deleted) null else SettingBody(it.value_json)) }
+        val local = row?.let { Local(Hlc.parse(it.hlc), it.dirty, if (it.deleted) null else SettingBody(it.value_json)) }
         val resolved = resolve(local, record) ?: return
         val body = resolved.body as SettingBody?
         val next = if (body != null) {
@@ -397,7 +396,7 @@ class SyncStore internal constructor(private val db: Db) {
     /** Returns whether a live pick was stored. */
     private fun Tx.applyStreamPick(key: RecordKey.StreamPick, record: SyncRecord, remote: RemoteRecord): Boolean {
         val row = q.streamPickQueries.select(key.pickId).executeAsOneOrNull()
-        val local = row?.let { Local(Hlc.parse(it.hlc), if (it.deleted) null else it.toBody()) }
+        val local = row?.let { Local(Hlc.parse(it.hlc), it.dirty, if (it.deleted) null else it.toBody()) }
         val resolved = resolve(local, record) ?: return false
         val body = resolved.body as StreamPickBody?
         val next = body?.toRow(key, remote.recordId, resolved.hlc.toString(), remote.serverVersion, resolved.dirty)
@@ -406,8 +405,8 @@ class SyncStore internal constructor(private val db: Db) {
         return body != null
     }
 
-    /** A stored record's HLC and content; `null` content is a tombstone. */
-    private class Local(val hlc: Hlc, val body: RecordBody?)
+    /** A stored record's HLC, whether it still has to be pushed, and its content; `null` content is a tombstone. */
+    private class Local(val hlc: Hlc, val dirty: Boolean, val body: RecordBody?)
 
     /** What to store: the content (`null`: a tombstone), its HLC, and whether it still has to be pushed. */
     private class Resolution(val body: RecordBody?, val hlc: Hlc, val dirty: Boolean)
@@ -415,7 +414,8 @@ class SyncStore internal constructor(private val db: Db) {
     /**
      * Last writer wins between [local] and [remote], with [merge] combining two live versions (winner first) and [keep]
      * adding to the outcome what the app itself had kept with the loser, no change of the user's ([Tx.after]).
-     * Returns `null` when there is nothing to store: a tombstone for a record this device never had.
+     * Returns `null` when there is nothing to store: a tombstone for a record this device never had. Throws
+     * [ClockDriftException] for this device's own write from while its clock ran ahead when it has replaced it already.
      */
     private fun Tx.resolve(
         local: Local?,
@@ -427,9 +427,15 @@ class SyncStore internal constructor(private val db: Db) {
         val order = remote.hlc.compareTo(local.hlc)
         // The same write: this device's own, echoed back, or one applied before.
         if (order == 0) return Resolution(local.body, local.hlc, dirty = false)
-        // This device's own write from while its clock ran ahead: what is stored was written after it.
-        if (order > 0 && isOwnAhead(remote.hlc)) return Resolution(local.body, local.hlc, dirty = true)
-        val remoteWins = order > 0
+        if (order > 0 && isAhead(remote.hlc)) {
+            // This device's own write from while its clock ran ahead (receive refused any other's), and what is stored
+            // was written after it. Pushed already, it came back from a device that held on to the later timestamp: the
+            // two would push at each other without end, so it is refused as another device's would be.
+            if (!local.dirty) receive(remote.hlc)
+            return Resolution(local.body, local.hlc, dirty = true)
+        }
+        // Also over a synced version from while some clock ran ahead, whichever device's: the server took this one after it.
+        val remoteWins = order > 0 || !local.dirty && isAhead(local.hlc) && !isAhead(remote.hlc)
         val winner = if (remoteWins) remote.body else local.body
         val loser = if (remoteWins) local.body else remote.body
         val winnerHlc = if (remoteWins) remote.hlc else local.hlc

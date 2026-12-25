@@ -33,6 +33,7 @@ import com.edde746.tortuga.sync.api.SyncProtocol
 import dev.edde746.trackers.TrackerService
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -728,20 +729,95 @@ class SyncEngineTest {
     }
 
     @Test
-    fun aDeviceWhoseClockFallsBehindLeavesItsRecordsTimesAlone() = runTest {
+    fun aChangeNotSyncedYetWhenTheDateIsSetBackStaysTheLatest() = runTest {
         val (phone, tv) = pair()
         phone.use { tv.use {
             val profile = phone.data.profiles.create("Wednesday", null)
             phone.sync()
             tv.sync()
-            tv.data.library.addToLibrary(profile.id, movie())
+            advanceTimeBy(5 * DAY_MILLIS)
+            tv.data.profiles.rename(profile.id, "Older")
             tv.sync()
-            phone.data.profiles.rename(profile.id, "Unsynced")
-            val stamped = phone.data.sync.dirtyRecords(null, 10).single().hlc
-            // The TV's film, stored just now by the server's clock, looks far ahead to the phone.
-            phone.clockSkewMillis = -30 * DAY_MILLIS
-            assertEquals(SyncStatus.Kind.Error(SyncStatus.Failure.CLOCK_WRONG), phone.engine.syncNow().kind)
-            assertEquals(stamped.toString(), server.account().records.getValue("profile/${profile.id}").payload.getValue("hlc").jsonPrimitive.content)
+            phone.sync()
+            advanceTimeBy(60 * 60_000)
+            phone.data.profiles.rename(profile.id, "Newer")
+            // Nothing the phone pulls says that its clock is the wrong one; the server's time does.
+            phone.clockSkewMillis = -2 * DAY_MILLIS
+            phone.engine.syncNow()
+            tv.engine.syncNow()
+            phone.clockSkewMillis = 0
+            phone.sync()
+            tv.sync()
+            assertEquals(listOf("Newer", "Newer"), listOf(phone, tv).map { it.data.profiles.profiles().single().name })
+        } }
+    }
+
+    /** How often [devices] push in ten minutes with the app open on all of them and 100 ms per push. */
+    private fun TestScope.pushesWhileOpen(vararg devices: TestDevice): Int {
+        server.requests.clear()
+        fun slowPushes() {
+            server.beforeNextPush = {
+                slowPushes()
+                delay(100)
+            }
+        }
+        slowPushes()
+        for (device in devices) {
+            device.engine.start()
+            device.engine.onForeground()
+        }
+        advanceTimeBy(10 * 60_000)
+        return pushes()
+    }
+
+    @Test
+    fun aDateSetBackDoesntMakeDevicesPushOverEachOther() = runTest {
+        val (phone, tv) = pair()
+        phone.use { tv.use {
+            val profile = phone.data.profiles.create("Wednesday", null)
+            phone.sync()
+            tv.sync()
+            advanceTimeBy(5 * DAY_MILLIS)
+            phone.data.profiles.rename(profile.id, "Now")
+            phone.sync()
+            tv.sync()
+            advanceTimeBy(60 * 60_000)
+            phone.clockSkewMillis = -2 * DAY_MILLIS
+            assertEquals(0, pushesWhileOpen(phone, tv))
+
+            phone.data.profiles.rename(profile.id, "Back")
+            assertEquals(2, pushesWhileOpen(phone, tv), "the phone's change, and the TV's later one over it")
+            assertEquals(SyncStatus.Kind.Error(SyncStatus.Failure.CLOCK_WRONG), phone.engine.status.value.kind)
+
+            phone.clockSkewMillis = 0
+            phone.sync()
+            assertEquals(listOf("Now", "Now"), listOf(phone, tv).map { it.data.profiles.profiles().single().name })
+        } }
+    }
+
+    @Test
+    fun devicesWhoseDatesWereAllAheadAgreeOnceTheyAreRight() = runTest {
+        val (phone, tv) = pair()
+        phone.use { tv.use {
+            val profile = phone.data.profiles.create("Wednesday", null)
+            phone.sync()
+            tv.sync()
+            phone.clockSkewMillis = 30 * DAY_MILLIS
+            tv.clockSkewMillis = 30 * DAY_MILLIS
+            phone.data.profiles.rename(profile.id, "Ahead")
+            phone.sync()
+            tv.sync()
+            advanceTimeBy(60 * 60_000)
+            phone.clockSkewMillis = 0
+            tv.clockSkewMillis = 0
+            assertEquals(1, pushesWhileOpen(phone, tv), "the phone's change, stamped again")
+            assertEquals(listOf(SyncStatus.Kind.Idle, SyncStatus.Kind.Idle), listOf(phone, tv).map { it.engine.status.value.kind })
+
+            // The TV took the new timestamp: a change made on the phone now wins there too.
+            phone.data.profiles.rename(profile.id, "Later")
+            phone.sync()
+            tv.sync()
+            assertEquals("Later", tv.data.profiles.profiles().single().name)
         } }
     }
 

@@ -106,7 +106,8 @@ data class SyncEngineConfig(
  *    ([SyncStatus.Failure.CLOCK_WRONG]). A newer version of a held record takes its place. After the last page, what a
  *    deleted profile still owns becomes tombstones ([com.edde746.tortuga.data.sync.SyncStore.deleteOrphans]), and what
  *    this device wrote while its own clock ran ahead is stamped again and goes with the push
- *    ([com.edde746.tortuga.data.sync.SyncStore.restampAhead]), unless the pull shows that its clock is behind.
+ *    ([com.edde746.tortuga.data.sync.SyncStore.restampAhead]), unless its clock is behind the server's or the server
+ *    doesn't tell its time (`PullResponse.serverTimeMillis`).
  * 2. Push: dirty records oldest first (by HLC, then record id), in batches of at most
  *    [SyncProtocol.MAX_WRITES_PER_PUSH] writes and under [SyncProtocol.MAX_REQUEST_BYTES]. Accepted writes are
  *    acknowledged; a stale write's current record is merged (furthest progress wins, else last writer by HLC), which
@@ -609,8 +610,7 @@ class SyncEngine internal constructor(
                         for (record in rejected) {
                             when (record.reason) {
                                 RejectedRecord.Reason.CLOCK_DRIFT, RejectedRecord.Reason.NEWER_FORMAT -> {
-                                    val change = changes.getValue(record.recordId)
-                                    held[record.recordId] = HeldRecord(change.version, record.acceptedFromMillis, change.updatedAtMillis)
+                                    held[record.recordId] = HeldRecord(changes.getValue(record.recordId).version, record.acceptedFromMillis)
                                 }
                                 RejectedRecord.Reason.UNREADABLE, RejectedRecord.Reason.ID_MISMATCH -> {}
                             }
@@ -628,7 +628,7 @@ class SyncEngine internal constructor(
                 val clockWrong = held.values.any { it.acceptedFrom != null }
                 drift = if (clockWrong) Refusal(target.accountId, target.generation, SyncStatus.Failure.CLOCK_WRONG) else null
                 held.before()?.let { Log.w(TAG) { "Records are held back (clock drift or a newer format); pulled again from version ${it + 1}" } }
-                if (held.values.none { it.saysThisClockIsBehind }) guarded(target) { data.sync.restampAhead() }
+                page.serverTimeMillis?.let { guarded(target) { data.sync.restampAhead(it) } }
                 page.trackersVersion?.let { trackerVersions.tryEmit(it) }
                 return
             }
@@ -776,14 +776,10 @@ class SyncEngine internal constructor(
     private class Refusal(val accountId: String, val generation: Long, val failure: SyncStatus.Failure)
 
     /**
-     * A record a pull held back at [version], stored on the server at [updatedAt] by the server's clock. [acceptedFrom]:
-     * this device's clock reading from which a drifted record is no longer refused; null for a newer format, which waits
-     * for a restart.
+     * A record a pull held back at [version]. [acceptedFrom]: this device's clock reading from which a drifted record is
+     * no longer refused; null for a newer format, which waits for a restart.
      */
-    private class HeldRecord(val version: Long, val acceptedFrom: Long?, updatedAt: Long) {
-        /** The record wasn't too far ahead of the server's clock as it came there: it is this device's that is behind. */
-        val saysThisClockIsBehind: Boolean = acceptedFrom != null && updatedAt >= acceptedFrom
-    }
+    private class HeldRecord(val version: Long, val acceptedFrom: Long?)
 
     /** The version before the first of these records: the stored cursor goes no further. Null when there are none. */
     private fun Map<String, HeldRecord>.before(): Long? = values.minOfOrNull { it.version }?.minus(1)

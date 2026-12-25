@@ -425,7 +425,10 @@ internal class FakeSyncServer {
                 val page = newer.take(limit)
                 ok(
                     PullResponse.serializer(),
-                    PullResponse(page, page.lastOrNull()?.version ?: since, newer.size > limit, account.version, historyId = historyId),
+                    PullResponse(
+                        page, page.lastOrNull()?.version ?: since, newer.size > limit, account.version, historyId = historyId,
+                        serverTimeMillis = clock(),
+                    ),
                 )
             }
             path == SyncPaths.SYNC_PUSH -> {
