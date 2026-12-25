@@ -314,7 +314,8 @@ struct PanelRowStyle: ButtonStyle {
 
 /// A delay: − value + (disabled at the ends of the range; VoiceOver names them by the way they move the delay,
 /// "Subtitle delay: earlier") and Reset, disabled at zero, under the card's title, the delay's name. Each line is a focus
-/// section across the card: Down from − or + reaches Reset, which lies between them, and Up from Reset comes back.
+/// section across the card: Down from − or + reaches Reset, which lies between them, and Up from Reset comes back. The
+/// value stays on one line, smaller where the language needs it, so a step moves none of the buttons.
 private struct DelayControl: View {
     let delay: DelayState
     let store: PlayerStore
@@ -322,21 +323,24 @@ private struct DelayControl: View {
 
     var body: some View {
         VStack(spacing: 20) {
-            HStack(spacing: 32) {
+            HStack(spacing: 20) {
                 PlayerIconButton(systemImage: "minus", label: delay.decreaseLabel, value: delay.label, id: "player.delay.decrease") {
                     store.dispatch(command: delay.decrease)
                 }
                 .disabled(!delay.canDecrease)
                 .focused(focus, equals: .delayDecrease)
                 Text(delay.label)
-                    .font(.title2.monospacedDigit())
-                    .frame(minWidth: 320)
+                    .font(.title3.monospacedDigit())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .frame(maxWidth: .infinity)
                 PlayerIconButton(systemImage: "plus", label: delay.increaseLabel, value: delay.label, id: "player.delay.increase") {
                     store.dispatch(command: delay.increase)
                 }
                 .disabled(!delay.canIncrease)
             }
-            .frame(maxWidth: .infinity)
+            // Room for a focused button's lift.
+            .padding(.horizontal, 24)
             .focusSection()
             Button(T.shared.player.menu.reset) { store.dispatch(command: delay.reset) }
                 .playerActionStyle()

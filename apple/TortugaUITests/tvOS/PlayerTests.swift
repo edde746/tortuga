@@ -742,20 +742,28 @@ final class PlayerTests: TortugaUITestCase {
     /// The subtitle delay's Reset, picked, disables itself (the delay back at zero): focus moves on to a control of the
     /// card, never to nothing, and the remote still moves it.
     func testResetOfTheSubtitleDelayLeavesFocusInTheCard() throws {
-        try launchDev(addon: true, open: ["streams:movie:tt0111161:tt0111161"])
+        // Romanian, whose delay ("cu 0,1 s mai devreme") is the widest.
+        try launchDev(addon: true, open: ["streams:movie:tt0111161:tt0111161"], languages: ["ro"])
         requireFocus("streams.row.0", timeout: 60, "the remux stream has focus once the Streams screen lists them")
         press(.select)
         require("player.video", "Select on the remux stream opens the player")
         requirePlayback(1, timeout: 90)
         putAwaySkipButton()
-        pauseWithSelect()
+        press(.select)
+        requireFocus("player.scrub", "Select pauses the video, the timeline focused")
         walkControls(to: "player.subtitles", "the remote reaches the subtitle button")
         press(.select)
         require("player.menu", timeout: 5, "Select on the subtitle button opens its menu")
         walkFocus(to: "player.menu.delay", limit: 12, "the remote reaches the subtitle delay")
         press(.select)
         requireFocus("player.delay.decrease", "the delay opens with focus on −")
+        screenSettles()
+        let reset = element("player.delay.reset"), resetTop = reset.frame.minY
         press(.select)
+        if !waitUntil(5, { reset.isEnabled }) { fail("Select on − doesn't step the delay") }
+        screenSettles()
+        shot("subtitle delay a step earlier")
+        if abs(reset.frame.minY - resetTop) > 1 { fail("the delay's first step moves Reset by \(Int(reset.frame.minY - resetTop)) pt") }
         moveFocus(to: "player.delay.reset", with: .down, limit: 2, "Down reaches Reset")
         press(.select)
         if !waitUntil(5, { !element("player.delay.reset").isEnabled }) { fail("Reset doesn't put the delay back at zero") }
