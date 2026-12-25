@@ -2,6 +2,7 @@ package com.edde746.tortuga.watch
 
 import com.edde746.tortuga.app.testData
 import com.edde746.tortuga.data.TestClock
+import com.edde746.tortuga.data.settings.DeviceSetting
 import com.edde746.tortuga.data.settings.DeviceSettingsRepository
 import com.edde746.tortuga.presentation.watch.WatchStore
 import com.edde746.tortuga.watch.relay.WatchInvite
@@ -16,10 +17,12 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import party.openwatch.PartyException
 import party.openwatch.Relays
 import party.openwatch.WatchParty
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -130,13 +133,40 @@ class WatchTogetherTest {
         join.cancel()
     }
 
+    /** An invite that starts the app comes before the stored relay is in the room's state. */
+    @Test
+    fun anInviteThatStartsTheAppJoinsOnTheStoredRelay() = runTest {
+        val own = checkNotNull(WatchRelayEndpoint.parse("http://10.0.0.9:8085"))
+        val room = room(relay = own)
+        val join = launch { room.watch.openInvite(WatchInvite("K7MQ2X", own)) }
+        runCurrent()
+        assertNull(room.watch.state.value.invite)
+        assertEquals(WatchActivity.JOINING, room.watch.state.value.activity)
+        join.cancel()
+    }
+
+    @Test
+    fun aRelayThatDoesntAnswerIsUnreachable() = runTest {
+        assertFalse(room().watch.checkRelay(checkNotNull(WatchRelayEndpoint.parse("http://10.0.0.9:8085"))))
+    }
+
+    @Test
+    fun aRefusedCreateBlamesTheRoomsOpenAndARefusedJoinTheTries() {
+        val refused = PartyException("rate_limited", "too many")
+        assertEquals(WatchFailure.TOO_MANY_ROOMS, WatchTogether.failureOf(refused, WatchFailure.CREATE))
+        assertEquals(WatchFailure.RATE_LIMITED, WatchTogether.failureOf(refused, WatchFailure.JOIN))
+    }
+
     /** Watch together for one profile, on the public relays (the device's setting), with its HTTP requests so far. */
     private class Room(val test: TestScope, val watch: WatchTogether, val settings: DeviceSettingsRepository, val requests: List<HttpRequestData>) {
         fun lobby() = WatchStore(watch, watch.playback, settings, FixedClock, test.backgroundScope)
     }
 
-    /** A profile named [name] over relays that never answer. */
-    private fun TestScope.room(name: String = "Anna"): Room {
+    /**
+     * A profile named [name] over relays that never answer. With [relay] stored as the device's, the app only just started:
+     * nothing has run yet.
+     */
+    private suspend fun TestScope.room(name: String = "Anna", relay: WatchRelayEndpoint? = null): Room {
         val requests = mutableListOf<HttpRequestData>()
         val http = HttpClient(
             MockEngine.create {
@@ -148,6 +178,7 @@ class WatchTogetherTest {
             },
         ) { install(WebSockets) }
         val data = testData()
+        relay?.let { data.deviceSettings.set(DeviceSetting.WatchRelay, it.baseUrl) }
         val watch = testWatchTogether(
             http = http,
             data = data,
@@ -157,7 +188,7 @@ class WatchTogetherTest {
             wallClock = FixedClock,
             parentScope = backgroundScope,
         )
-        runCurrent()
+        if (relay == null) runCurrent()
         return Room(this, watch, data.deviceSettings, requests)
     }
 

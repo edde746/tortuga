@@ -1,5 +1,6 @@
 package com.edde746.tortuga.watch
 
+import com.edde746.tortuga.data.settings.DeviceSetting
 import com.edde746.tortuga.data.settings.DeviceSettingsRepository
 import com.edde746.tortuga.data.settings.RecentRoom
 import com.edde746.tortuga.data.settings.RecentRooms
@@ -31,7 +32,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import party.openwatch.EndReason
 import party.openwatch.PartyEvent
 import party.openwatch.PartyException
@@ -119,7 +120,7 @@ internal class WatchTogether(
     suspend fun checkRelay(relay: WatchRelayEndpoint = state.value.relay): Boolean {
         if (relay == WatchRelayEndpoint.HOSTED) return true
         return try {
-            withTimeout(HEALTH_TIMEOUT) { http.get(relay.baseUrl + HEALTH).status.isSuccess() }
+            withTimeoutOrNull(HEALTH_TIMEOUT) { http.get(relay.baseUrl + HEALTH).status.isSuccess() } ?: false
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -185,12 +186,14 @@ internal class WatchTogether(
      * joined at once.
      */
     suspend fun openInvite(invite: WatchInvite) {
+        // The stored one: as an invite starts the app, [state] may not have it yet.
+        val relay = WatchRelayEndpoint.resolve(deviceSettings.value(DeviceSetting.WatchRelay))
         val current = state.value
         if (current.inRoom) {
             if (current.party.room?.code != invite.code || current.roomRelay != invite.relay) mutableState.update { it.copy(invite = invite) }
             return
         }
-        if (invite.relay != current.relay) {
+        if (invite.relay != relay) {
             mutableState.update { it.copy(invite = invite) }
             return
         }
