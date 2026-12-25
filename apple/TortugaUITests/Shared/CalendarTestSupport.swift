@@ -1,6 +1,11 @@
 import Foundation
 import XCTest
 
+/// When episode 4 comes out (`episodeComesOut`): its release day of the month in UTC, as the Calendar files an episode;
+/// the next day's where it is in the same month (episode 5's); and whether that month is this device's, on which the
+/// Calendar opens: not for the hours around a month's start in which UTC and the time zone are in two months.
+typealias EpisodeRelease = (day: Int, nextDay: Int?, inThisMonth: Bool)
+
 /// What the Calendar tests share (`CalendarTests`, Pointer and tvOS): the test addon's episodes addon
 /// (tools/media/test_addon.py's `/episodes/`: the calendar's and the badges' catalogs) and its series, whose
 /// episodes 1-3 came out long ago, episode 4 once the test calls `/episodes/out`, and episode 5 a day after that.
@@ -48,11 +53,10 @@ extension TortugaUITestCase {
     }
 
     /// Makes the series' episode 4 come out now, or `seconds` from now, listed ahead of its release
-    /// (`/episodes/out?in=`); its release day of the month in UTC, as the Calendar files an episode, and the next day's
-    /// where it is in the same month (episode 5's). The app's clock is this Mac's (a simulator, or the Mac itself), and
+    /// (`/episodes/out?in=`). The app's clock is this Mac's (a simulator, or the Mac itself), and
     /// the addon's too, so no margin is needed past the launch before.
     @discardableResult
-    func episodeComesOut(in seconds: TimeInterval = 0) throws -> (day: Int, nextDay: Int?) {
+    func episodeComesOut(in seconds: TimeInterval = 0) throws -> EpisodeRelease {
         let out = try addonURL.replacingOccurrences(of: "/manifest.json", with: "/episodes/out?in=\(Int(seconds))")
         guard let url = URL(string: out) else { throw HarnessError("TORTUGA_ADDON is not a URL") }
         _ = try Data(contentsOf: url)
@@ -61,7 +65,15 @@ extension TortugaUITestCase {
         let now = Date().addingTimeInterval(seconds)
         let next = now.addingTimeInterval(86_400)
         let sameMonth = utc.component(.month, from: next) == utc.component(.month, from: now)
-        return (utc.component(.day, from: now), sameMonth ? utc.component(.day, from: next) : nil)
+        let inThisMonth = utc.component(.month, from: now) == Calendar.current.component(.month, from: now)
+        return (utc.component(.day, from: now), sameMonth ? utc.component(.day, from: next) : nil, inThisMonth)
+    }
+
+    /// Skips the rest of the test, the Calendar's month, where `out` isn't in the month the Calendar opens on.
+    func skipUnlessInThisMonth(_ out: EpisodeRelease) throws {
+        if !out.inThisMonth {
+            throw XCTSkip("episode 4's release is in another month in UTC than here, so the Calendar opens on a month without it")
+        }
     }
 
     /// A fresh name for `launchCalendar(data:)`'s database.

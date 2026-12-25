@@ -34,6 +34,7 @@ final class CalendarTests: TortugaUITestCase {
         press(.down)
         moveFocus(to: "library.calendar", with: forward, limit: 6, "Down and Right reach the Calendar button at the end of Library's filters")
         shot("library badge")
+        try skipUnlessInThisMonth(out)
         press(.select)
 
         // As it opens, the first day with episodes from today on.
@@ -133,7 +134,7 @@ final class CalendarTests: TortugaUITestCase {
     private var back: XCUIRemote.Button { Self.rightToLeft ? .right : .left }
 
     /// The first episode of `day`: 4 on the day it came out, else 5.
-    private func firstEpisode(on day: Int, _ out: (day: Int, nextDay: Int?)) -> String {
+    private func firstEpisode(on day: Int, _ out: EpisodeRelease) -> String {
         day == out.day ? Self.newEpisode : Self.nextEpisode
     }
 }

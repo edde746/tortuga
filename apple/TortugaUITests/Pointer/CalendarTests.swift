@@ -25,6 +25,7 @@ final class CalendarTests: TortugaUITestCase {
         activate(navItem("nav.library", "the sidebar lists Library"))
         requireValue("library.item.0", Self.newEpisodeValue, "Library's card counts the episode out since")
         shot("library badge")
+        try skipUnlessInThisMonth(out)
 
         activate(require("library.calendar", timeout: 10, "Library shows the Calendar button"))
         requireCalendarMonth(day: out.day, nextDay: out.nextDay, "Library's Calendar button")
