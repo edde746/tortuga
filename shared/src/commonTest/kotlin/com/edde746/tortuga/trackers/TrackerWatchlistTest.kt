@@ -6,6 +6,7 @@ import com.edde746.tortuga.data.tracker.TrackerWriteFailure
 import com.edde746.tortuga.data.tracker.TrackerWriteQueue
 import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.model.MetaItemPreview
+import com.edde746.tortuga.trackers.catalog.WatchlistMembership
 import dev.edde746.trackers.ExternalIds
 import dev.edde746.trackers.TrackerException
 import dev.edde746.trackers.TrackerService
@@ -90,6 +91,16 @@ class TrackerWatchlistTest {
             listOf("trakt false IDLE", "simkl false IDLE", "mdblist false IDLE", "mal false IDLE", "anilist false IDLE"),
             f.lines(movieMeta("tt0245429")).last(),
         )
+    }
+
+    @Test
+    fun aListedTitleIsFoundByAnyOfItsIds() = runTest {
+        val f = fixture(TRAKT)
+        f.watchlist(TRAKT).titles += CatalogItem(type = CatalogType.MOVIE, name = "The Shawshank Redemption", ids = ExternalIds(imdb = "tt0111161", tmdb = 278))
+        f.readLists()
+        val list = checkNotNull(f.coordinator.watchlists().first().single().watchlist).membership
+        assertEquals(true, list.listed(setOf(WatchlistMembership.titleKey("movie", "tmdb:278"))), "a card with TMDB's id")
+        assertEquals(true, list.listed(setOf(WatchlistMembership.titleKey("movie", "tt0111161"))))
     }
 
     @Test

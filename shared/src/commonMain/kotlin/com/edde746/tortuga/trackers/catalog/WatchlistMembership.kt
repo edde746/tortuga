@@ -45,7 +45,8 @@ internal class WatchlistMembership {
     /** A page of [catalog] was read: its first ([first]) starts the row's titles over, a later one adds to them. */
     fun read(catalog: TrackerCatalog, first: Boolean, page: TrackerCatalogPage) {
         if (catalog.kind !in WATCHLIST_KINDS) return
-        val keys = page.previews.mapTo(HashSet()) { titleKey(it.type, it.id) }
+        // By every id an item has: a card or a Detail page may know the title by another than the row shows it under.
+        val keys = page.items.flatMapTo(HashSet()) { titleKeys(WatchlistTarget(it.type == CatalogType.MOVIE, it.ids, it.anime)) }
         known.update { k ->
             val before = k.reads[catalog.id]?.takeIf { !first }?.keys.orEmpty()
             val seq = k.seq + 1
