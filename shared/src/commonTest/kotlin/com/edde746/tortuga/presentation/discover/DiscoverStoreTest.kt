@@ -260,7 +260,7 @@ class DiscoverStoreTest {
     }
 
     @Test
-    fun aPageOfTitlesListedAlreadyIsTheEnd() = runTest {
+    fun threePagesOfTitlesListedAlreadyAreTheEnd() = runTest {
         val f = Fixture(this, listOf(pages), link = null)
         runCurrent()
         f.store.loadNextPage()
@@ -270,9 +270,9 @@ class DiscoverStoreTest {
 
         f.store.loadNextPage()
         runCurrent()
-        assertEquals("movie/all/skip=4", f.requests.last())
+        assertEquals(listOf("movie/all/skip=4", "movie/all/skip=5", "movie/all/skip=6"), f.requests.takeLast(3))
         assertEquals(listOf("tt1", "tt2", "tt9"), f.store.state.value.items.map { it.id })
-        assertEquals(DiscoverMore.None, f.store.state.value.more, "a page of titles listed already is the end, as an empty page is")
+        assertEquals(DiscoverMore.None, f.store.state.value.more, "three pages of titles listed already are the end, as an empty page is")
         val asked = f.requests.size
         f.store.loadNextPage()
         runCurrent()
@@ -397,7 +397,7 @@ class DiscoverStoreTest {
         assertEquals(DiscoverMore.Available, find.store.state.value.more)
         find.store.loadNextPage()
         runCurrent()
-        assertEquals("movie/find/skip=1&genre=A&search=x", find.requests.last())
+        assertTrue("movie/find/skip=1&genre=A&search=x" in find.requests)
 
         // One of an addon that isn't installed loads as linked, with neither filters nor pages.
         assertEquals(listOf("other.example.com movie/top/genre=Drama"), elsewhere.env.http.catalogRequests)
@@ -570,6 +570,22 @@ class DiscoverStoreTest {
         trakt.failPages.clear()
         f.store.retry()
         runCurrent()
+        assertEquals(listOf("tt0903747"), f.store.state.value.items.map { it.id })
+    }
+
+    @Test
+    fun aLinkToATrackerWhoseListsCantBeReadSaysSoAndRetryOpensTheList() = runTest {
+        val trakt = trakt()
+        trakt.failLists = TrackerException.Network(TrackerService.TRAKT, IllegalStateException("offline"))
+        val f = Fixture(this, listOf(CINEMETA), trackerDiscoverLink(TrackerService.TRAKT, watchlist, "series"), listOf(trakt))
+        runCurrent()
+        assertEquals(DiscoverBody.Failed("Couldn’t reach Trakt."), f.store.state.value.body)
+        assertEquals(emptyList(), f.requests, "no other catalog opens in its place")
+
+        trakt.failLists = null
+        f.store.retry()
+        runCurrent()
+        assertEquals("\u2068Watchlist\u2069 · Series", f.store.state.value.title)
         assertEquals(listOf("tt0903747"), f.store.state.value.items.map { it.id })
     }
 

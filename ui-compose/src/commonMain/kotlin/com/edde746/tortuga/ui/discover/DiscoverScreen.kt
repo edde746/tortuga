@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
@@ -142,7 +143,8 @@ fun DiscoverScreen(
                 DiscoverBody.Loading -> LoadingState()
                 is DiscoverBody.Failed -> ErrorState(body.text, onRetry = onRetry)
                 is DiscoverBody.Empty -> EmptyState(body.text)
-                is DiscoverBody.Grid -> ItemGrid(body, focus, onLoadMore, onRetry, onOpenItem, onItemMenu)
+                // Another catalog, or other filters: a grid of its own, at its top.
+                is DiscoverBody.Grid -> key(state.opened) { ItemGrid(body, focus, onLoadMore, onRetry, onOpenItem, onItemMenu) }
             }
         }
     }

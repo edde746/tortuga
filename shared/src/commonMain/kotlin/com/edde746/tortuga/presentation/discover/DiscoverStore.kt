@@ -16,8 +16,10 @@ import com.edde746.tortuga.model.Extras
 import com.edde746.tortuga.model.ManifestCatalog
 import com.edde746.tortuga.model.ResourceRequest
 import com.edde746.tortuga.net.NetworkState
+import com.edde746.tortuga.presentation.board.HIDDEN_PAGES
 import com.edde746.tortuga.presentation.board.MetaCard
 import com.edde746.tortuga.presentation.board.OfflineState
+import com.edde746.tortuga.presentation.board.REPEATED_PAGES
 import com.edde746.tortuga.presentation.board.catalogRowTitle
 import com.edde746.tortuga.presentation.board.marked
 import com.edde746.tortuga.presentation.board.rowTitle
@@ -69,10 +71,12 @@ import kotlin.coroutines.cancellation.CancellationException
  *   loads any request: also one Discover doesn't list (a required extra without options, an addon not installed).
  *   That one shows under its type with none of the type's catalogs picked, titled with its manifest's name (its id
  *   when the addon isn't installed); it has its manifest's filters and pages where its addon is installed, none
- *   otherwise. A link to a tracker list waits for the tracker's lists to be read.
+ *   otherwise. A link to a tracker list waits for the tracker's lists to be read; when they can't be, Discover says so
+ *   ([DiscoverBody.Failed]) and [retry] reads them again.
  * - Addon pages follow stremio-core's rule ([CatalogPaging]): `skip` is the number of items the addon sent so far, and
  *   there is a next page while every page so far had items. Tracker pages follow the service's cursor. An item on two
- *   pages is listed once.
+ *   pages is listed once. An addon page that adds none is followed by the next one at once, and [REPEATED_PAGES] of them
+ *   in a row end the catalog ([com.edde746.tortuga.presentation.board.RowPages] has why).
  * - The selection follows the installed addons and the connected trackers; a selected catalog that goes away falls
  *   back to the first (a catalog a link opened stays). When the installed addons can't be read, Discover says so
  *   instead ([DiscoverBody.Empty]).
@@ -91,8 +95,8 @@ import kotlin.coroutines.cancellation.CancellationException
  *   (until the gate asks again).
  * - The grid leaves out the titles of [hiddenTitles] (the finished ones while "Hide watched titles" is on). When more
  *   than half of a catalog's first page is left out, its second page loads by itself, once per catalog opened; further
- *   pages come as the grid is scrolled to its end. Its cards show their captions as [posterCaptions] says
- *   ([MetaCard.caption]).
+ *   pages come as the grid is scrolled to its end, the next one by itself after a page that shows nothing (at most
+ *   [HIDDEN_PAGES] in a row). Its cards show their captions as [posterCaptions] says ([MetaCard.caption]).
  *
  * Call everything on the main thread; [release] ends it.
  */
@@ -171,6 +175,9 @@ class DiscoverStore internal constructor(
         /** Top-level items the addon sent, malformed ones included: what `skip` counts. Null unless ready. */
         var size: Int? = null
 
+        /** An addon's page whose titles the pages before it list already: [cards] is empty. */
+        var repeated = false
+
         /** A tracker page's next cursor; null on the last. */
         var next: String? = null
         var job: Job? = null
@@ -179,6 +186,9 @@ class DiscoverStore internal constructor(
     /** A connected tracker's lists, once read (null while reading, or when they couldn't be read). */
     private class TrackerLists(val source: TrackerCatalogSource) {
         var catalogs: List<TrackerCatalog>? = null
+
+        /** Why they couldn't be read, worded; null otherwise. */
+        var error: String? = null
         var listing = true
         var job: Job? = null
     }
@@ -204,6 +214,9 @@ class DiscoverStore internal constructor(
 
     /** The first page's selection (an addon request without `skip`). */
     private var selection: Selection? = null
+
+    /** Counts the selections shown ([DiscoverUiState.opened]). */
+    private var opened = 0
     private val pages = mutableListOf<Page>()
 
     /** How the grid pages on a kids profile, and what its last walk over the cards found ([KidsGate.Paging]). */
@@ -285,17 +298,23 @@ class DiscoverStore internal constructor(
 
     /** Opens the first catalog of the type at [index] of [DiscoverUiState.types]. */
     fun selectType(index: Int) {
-        types.getOrNull(index)?.let { select(it.selection) }
+        types.getOrNull(index)?.let { pick(it.selection) }
     }
 
     /** Opens the catalog at [index] of [DiscoverUiState.catalogs]. */
     fun selectCatalog(index: Int) {
-        ofType.getOrNull(index)?.let { select(it.selection) }
+        ofType.getOrNull(index)?.let { pick(it.selection) }
     }
 
     /** Picks option [optionIndex] of the filter at [filterIndex] of [DiscoverUiState.filters]. */
     fun selectFilter(filterIndex: Int, optionIndex: Int) {
-        filters.getOrNull(filterIndex)?.options?.getOrNull(optionIndex)?.let { select(Selection.Addon(it.request)) }
+        filters.getOrNull(filterIndex)?.options?.getOrNull(optionIndex)?.let { pick(Selection.Addon(it.request)) }
+    }
+
+    /** Shows the user's pick, in place of a link still waiting for its tracker. */
+    private fun pick(selection: Selection) {
+        pendingLink = null
+        select(selection)
     }
 
     /**
@@ -303,6 +322,7 @@ class DiscoverStore internal constructor(
      * to a tracker list that isn't connected changes nothing.
      */
     fun open(link: DeepLink.Discover) {
+        failedLists(link)?.let(::list)
         if (!addonsKnown || waitsForTracker(link)) {
             pendingLink = link
             publish()
@@ -327,8 +347,15 @@ class DiscoverStore internal constructor(
         return true
     }
 
-    /** Loads the failed page again: the first ([DiscoverBody.Failed]) or the last ([DiscoverMore.Failed]). */
+    /**
+     * Loads the failed page again: the first ([DiscoverBody.Failed]) or the last ([DiscoverMore.Failed]); a link's
+     * tracker lists that couldn't be read are read again.
+     */
     fun retry() {
+        pendingLink?.let(::failedLists)?.let {
+            list(it)
+            return publish()
+        }
         val page = pages.lastOrNull() ?: return
         if (page.error == null) return
         load(page)
@@ -366,6 +393,7 @@ class DiscoverStore internal constructor(
     /** Reads a tracker's lists. */
     private fun list(lists: TrackerLists) {
         lists.listing = true
+        lists.error = null
         lists.job = scope.launch {
             val source = lists.source
             lists.catalogs = try {
@@ -374,6 +402,7 @@ class DiscoverStore internal constructor(
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, e) { "${source.service.id} lists failed" }
+                lists.error = trackerErrorText(source.service, e)
                 null
             }
             lists.listing = false
@@ -414,7 +443,7 @@ class DiscoverStore internal constructor(
                 select(target)
                 return
             }
-            if (waitsForTracker(link)) {
+            if (waitsForTracker(link) || failedLists(link) != null) {
                 select(null)
                 return
             }
@@ -455,6 +484,12 @@ class DiscoverStore internal constructor(
         return !trackersKnown || trackers.any { it.source.service == service && it.listing }
     }
 
+    /** The lists of the tracker [link] names when they couldn't be read. */
+    private fun failedLists(link: DeepLink.Discover): TrackerLists? {
+        val service = trackerOfLink(link.transportUrl) ?: return null
+        return trackers.firstOrNull { it.source.service == service && it.error != null }
+    }
+
     private fun find(selection: Selection): Entry? = when (selection) {
         is Selection.Addon -> entries.firstOrNull { it is AddonEntry && it.names(selection.request) }
             ?: linked?.takeIf { it.names(selection.request) }
@@ -473,6 +508,7 @@ class DiscoverStore internal constructor(
         val catalog = (entry as? AddonEntry)?.catalog
         filters = if (selection is Selection.Addon && catalog != null) DiscoverCatalogs.filters(catalog, selection.request) else emptyList()
         if (changed) {
+            opened++
             pages.forEach { it.job?.cancel() }
             pages.clear()
             paging = KidsGate.Paging<MetaCard>(kids)
@@ -494,6 +530,7 @@ class DiscoverStore internal constructor(
             is AddonEntry -> {
                 val request = (selection as? Selection.Addon)?.request ?: return null
                 val catalog = entry.catalog ?: return null
+                if (pages.takeLastWhile { it.repeated }.size == REPEATED_PAGES) return null
                 CatalogPaging.nextPage(catalog, request, pages.map { it.size })?.let { Page(it, cursor = null) }
             }
             is TrackerEntry -> last.next?.takeIf { !last.loading && last.error == null }?.let { Page(request = null, cursor = it) }
@@ -522,11 +559,11 @@ class DiscoverStore internal constructor(
                         page.error = error?.takeIf { it != AddonError.EmptyContent }?.message
                         val cards = if (state is Loadable.Ready) state.content else emptyList()
                         val listed = pages.takeWhile { it !== page }.flatMapTo(HashSet()) { earlier -> earlier.cards.map { it.id } }
-                        // The page's size counts what the addon sent (paging goes by it), before toCards drops repeats;
-                        // a page of titles listed already is the end, as an empty one is (an addon that ignores skip
-                        // answers every page with its first).
-                        page.size = (state as? Loadable.Ready)?.let { ready -> if (cards.any { it.id !in listed }) ready.sent else 0 }
-                        page.cards = cards
+                        // The page's size counts what the addon sent (paging goes by it), before toCards drops repeats.
+                        page.size = (state as? Loadable.Ready)?.sent
+                        page.cards = cards.filter { it.id !in listed }
+                        page.repeated = cards.isNotEmpty() && page.cards.isEmpty()
+                        if (page.repeated) appendPage()
                         publish()
                     }
                 }
@@ -569,14 +606,19 @@ class DiscoverStore internal constructor(
     }
 
     /**
-     * Loads the second page when the first, loaded, has more than half of its cards [leftOut]: at most one page for
-     * the catalog opened, so the grid isn't left nearly empty.
+     * Loads the second page when the first, loaded, has more than half of its cards [leftOut], so the grid isn't left
+     * nearly empty; and the next one after a page whose cards are all [leftOut], which the screen, asking as its cards
+     * change, doesn't: at most [HIDDEN_PAGES] in a row.
      */
     private fun fillLeftOut() {
-        val first = pages.singleOrNull() ?: return
-        if (leftOut.isEmpty() || first.loading || first.error != null) return
-        if (first.cards.count { it.id in leftOut } * 2 <= first.cards.size) return
-        appendPage()
+        if (leftOut.isEmpty() || pages.isEmpty() || pages.any { it.loading || it.error != null }) return
+        val first = pages.singleOrNull()
+        val fill = if (first != null) {
+            first.cards.count { it.id in leftOut } * 2 > first.cards.size
+        } else {
+            pages.takeLastWhile { page -> page.cards.all { it.id in leftOut } }.count { !it.repeated } in 1 until HIDDEN_PAGES
+        }
+        if (fill) appendPage()
     }
 
     private fun buildState(): DiscoverUiState {
@@ -627,6 +669,7 @@ class DiscoverStore internal constructor(
                 )
             },
             body = body(items, first, last, waiting, judging),
+            opened = opened,
         )
     }
 
@@ -635,7 +678,7 @@ class DiscoverStore internal constructor(
         if (!online) return DiscoverBody.Offline(OfflineState.of(offersDownloads))
         val loading = !addonsUnreadable && (!addonsKnown || waiting || first?.loading == true || (judging && items.isEmpty()))
         if (items.isEmpty() && loading) return DiscoverBody.Loading
-        first?.error?.let { return DiscoverBody.Failed(it) }
+        (first?.error ?: pendingLink?.let(::failedLists)?.error)?.let { return DiscoverBody.Failed(it) }
         val emptyText = when {
             addonsUnreadable && items.isEmpty() -> T.addons.unreadable
             addonsKnown && !waiting && entries.isEmpty() && selected == null -> T.browse.discover.noCatalogs

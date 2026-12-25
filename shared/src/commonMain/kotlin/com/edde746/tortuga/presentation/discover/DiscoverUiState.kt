@@ -17,6 +17,8 @@ import com.edde746.tortuga.presentation.menu.MediaMenuHost
  *   under series, with that type's items).
  * @param filters the selected catalog's extras that have options (genre, year…), in the manifest's order.
  * @param body what shows under the filters.
+ * @param opened another number each time another catalog, or the catalog with other filters, is shown: the grid opens at
+ *   its top then, also when its cards come at once (a stored answer).
  */
 data class DiscoverUiState(
     val title: String?,
@@ -24,19 +26,21 @@ data class DiscoverUiState(
     val catalogs: DiscoverPicker?,
     val filters: List<DiscoverPicker>,
     val body: DiscoverBody,
+    val opened: Int = 0,
 )
 
 /**
  * What Discover shows under its filters, the first that holds: [Offline] while the device is offline (the catalog loads
  * again once it is back), [Loading] while the first page (or the addon list) loads and no card is there yet, [Failed]
- * when the first page failed, [Empty] when there is nothing to show and nothing loading, else the [Grid].
+ * when the first page failed or the tracker lists a link names can't be read, [Empty] when there is nothing to show and
+ * nothing loading, else the [Grid].
  */
 sealed interface DiscoverBody {
     data class Offline(val offline: OfflineState) : DiscoverBody
 
     data object Loading : DiscoverBody
 
-    /** [text]: why the first page failed, worded ([DiscoverStore.retry] tries again). */
+    /** [text]: why the first page or the tracker's lists failed, worded ([DiscoverStore.retry] tries again). */
     data class Failed(val text: String) : DiscoverBody
 
     /** [text]: the catalog is empty, or no addon has a catalog. */

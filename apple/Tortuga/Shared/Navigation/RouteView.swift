@@ -118,6 +118,16 @@ final class LastDrawn<Value> {
 final class ScrollMemory {
     /// The content's offset from its top at rest, in points.
     var y: CGFloat = 0
+    private var content: AnyHashable?
+
+    /// This memory for `content`: back at the top when it held another's offset.
+    func of(_ content: AnyHashable) -> ScrollMemory {
+        if content != self.content {
+            self.content = content
+            y = 0
+        }
+        return self
+    }
 }
 
 extension View {

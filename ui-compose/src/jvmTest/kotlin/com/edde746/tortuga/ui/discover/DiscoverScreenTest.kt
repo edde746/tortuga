@@ -15,11 +15,17 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import com.edde746.tortuga.model.FormFactor
+import com.edde746.tortuga.model.PosterShape
+import com.edde746.tortuga.presentation.board.MetaCard
 import com.edde746.tortuga.presentation.discover.DiscoverBody
+import com.edde746.tortuga.presentation.discover.DiscoverMore
 import com.edde746.tortuga.presentation.discover.DiscoverOption
 import com.edde746.tortuga.presentation.discover.DiscoverPicker
 import com.edde746.tortuga.presentation.discover.DiscoverUiState
@@ -35,14 +41,42 @@ import kotlin.test.Test
 @OptIn(ExperimentalTestApi::class)
 class DiscoverScreenTest {
     @Test
+    fun anotherCatalogOpensAtItsTopAndMoreOfTheSameStaysPut() = runComposeUiTest {
+        var shown by mutableStateOf(grid(opened = 1, count = 60))
+        discover { shown }
+        onNode(hasScrollToIndexAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).performScrollToIndex(50)
+        onNodeWithText("Title 50").assertExists()
+
+        shown = grid(opened = 1, count = 80)
+        waitForIdle()
+        onNodeWithText("Title 50").assertExists()
+
+        shown = grid(opened = 2, count = 80)
+        waitForIdle()
+        onNodeWithText("Title 0").assertExists()
+        onNodeWithText("Title 50").assertDoesNotExist()
+    }
+
+    @Test
     fun eachFilterChipShowsOneTextAndIsHeardWithItsName() = runComposeUiTest {
         var genre by mutableStateOf(0)
+        discover { state(genre) }
+        chip("Movies").assert(hasContentDescription("\u2068Type\u2069: \u2068Movies\u2069")).assert(notSelected)
+        chip("Popular").assert(hasContentDescription("\u2068Catalog\u2069: \u2068Popular\u2069")).assert(notSelected)
+        chip("Genre").assert(hasContentDescription("\u2068Genre\u2069: \u2068All\u2069")).assert(notSelected)
+
+        genre = 2
+        waitForIdle()
+        chip("Drama").assert(hasContentDescription("\u2068Genre\u2069: \u2068Drama\u2069")).assertIsSelected()
+    }
+
+    private fun ComposeUiTest.discover(state: () -> DiscoverUiState) {
         setContent {
             TortugaTheme {
                 Box(Modifier.size(411.dp, 800.dp)) {
                     AdaptiveLayout(FormFactor.HANDHELD) {
                         DiscoverScreen(
-                            state(genre),
+                            state(),
                             onSelectType = {},
                             onSelectCatalog = {},
                             onSelectFilter = { _, _ -> },
@@ -56,14 +90,15 @@ class DiscoverScreenTest {
                 }
             }
         }
-        chip("Movies").assert(hasContentDescription("\u2068Type\u2069: \u2068Movies\u2069")).assert(notSelected)
-        chip("Popular").assert(hasContentDescription("\u2068Catalog\u2069: \u2068Popular\u2069")).assert(notSelected)
-        chip("Genre").assert(hasContentDescription("\u2068Genre\u2069: \u2068All\u2069")).assert(notSelected)
-
-        genre = 2
-        waitForIdle()
-        chip("Drama").assert(hasContentDescription("\u2068Genre\u2069: \u2068Drama\u2069")).assertIsSelected()
     }
+
+    private fun grid(opened: Int, count: Int) = state(genre = 0).copy(
+        opened = opened,
+        body = DiscoverBody.Grid(
+            List(count) { MetaCard("tt$it", "movie", "Title $it", null, null, null, PosterShape.POSTER, null) },
+            DiscoverMore.None,
+        ),
+    )
 
     /** Discover on Popular movies, its genre [genre] of [genres] (0: All). */
     private fun state(genre: Int) = DiscoverUiState(

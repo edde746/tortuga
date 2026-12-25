@@ -138,7 +138,12 @@ struct DiscoverScreen: View {
         let grid = Group {
             switch onEnum(of: state.body) {
             case .grid(let grid):
-                ItemGrid(grid: grid, scroll: scroll, focus: $focus, onLoadMore: onLoadMore, onRetry: onRetry, onOpenItem: onOpenItem, onItemMenu: onItemMenu)
+                // Another catalog, or other filters, whose cards came at once: a grid of its own, at its top.
+                ItemGrid(
+                    grid: grid, scroll: scroll.of(state.opened), focus: $focus, onLoadMore: onLoadMore, onRetry: onRetry,
+                    onOpenItem: onOpenItem, onItemMenu: onItemMenu
+                )
+                .id(state.opened)
             case .offline(let offline):
                 // A catalog picked, or loaded again: its grid opens at the top.
                 OfflineStateView(state: offline.offline, onOpenDownloads: onOpenDownloads).onAppear { scroll.y = 0 }
