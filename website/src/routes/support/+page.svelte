@@ -47,12 +47,18 @@
 					address instead. We confirm by writing to the account’s address and delete the account within 30 days of
 					your answer.
 				</li>
+				<li>
+					<strong>Signed up with Apple on an iPhone, iPad or Apple TV:</strong> the account may hold no email
+					address, so an email can’t show that it is yours. Sign in with Apple in Tortuga on any device, also a
+					computer or an Android device, and delete the account there.
+				</li>
 			</ul>
 			<p>
 				Either way, Tortuga’s server deletes the account and everything it keeps for it: sign-in identities,
 				devices, profiles, addons, library, progress, settings, tracker sign-ins and device links. Server log lines
-				that name the account’s ID go as the log rotates (it keeps at most its newest 30 MB). The server has no
-				backups. The <a href={resolve("privacy/")}>privacy policy</a> has the details.
+				that name the account’s ID go as the log rotates (it keeps at most its newest 30 MB). The server’s nightly
+				backups, encrypted and kept away from it, hold the account until they age out, up to 12 months later. The
+				<a href="{resolve('privacy/')}#keeping">privacy policy</a> has the details.
 			</p>
 			<p>An account on a server someone else runs is deleted by that server’s operator.</p>
 		</section>
