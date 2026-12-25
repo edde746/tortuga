@@ -356,7 +356,7 @@
     "notFound": "Không có tiện ích nào có thông tin chi tiết cho nội dung này.",
     "noAddons": "Không tiện ích nào đã cài có thông tin chi tiết cho nội dung này.",
     "noAnimeAddon": "Không tiện ích nào đã cài có thông tin chi tiết cho anime này. Hãy cài một tiện ích anime để mở.",
-    "animeListsUnavailable": "Không tải được danh sách anime nên không thể khớp anime này với một tựa phim. Hãy kiểm tra kết nối và thử lại.",
+    "animeListsUnavailable": "Không tải được danh sách anime nên không thể khớp anime này với một nội dung. Hãy kiểm tra kết nối và thử lại.",
     "findingAnime": "Đang tìm anime này trong danh sách anime…",
     "sourceError": "${addon}: ${error}",
     "infoJoin": "${first} · ${second}",
