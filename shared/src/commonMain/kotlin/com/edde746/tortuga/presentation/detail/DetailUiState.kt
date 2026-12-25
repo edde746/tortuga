@@ -366,6 +366,9 @@ data class DetailHeader(
     val castLine: String? = null,
     val castAndCrew: List<DetailLink> = emptyList(),
 ) {
+    /** This header for a [background] that failed to load. */
+    fun withoutBackground(): DetailHeader = copy(background = null)
+
     /** The information block's plain lines: [facts] but the [DetailFact.linked] ones, which [linkGroups] shows as links. */
     val informationFacts: List<DetailFact> = facts.filterNot { it.linked }
 

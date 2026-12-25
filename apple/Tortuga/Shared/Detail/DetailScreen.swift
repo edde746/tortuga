@@ -122,8 +122,8 @@ final class DetailIntents {
 /// description (three lines, then More) and the title's information, its genres, cast, directors and writers as text
 /// links. Phones centre the title, the metadata line, the ratings and the actions. A series adds its season chips
 /// (`DetailSeasonChips`) and the season's episodes as free-flowing rows; wide windows put those in a column beside the
-/// details. The poster shows only when there is no backdrop. Apple TV has its own page of sections, as Android TV's
-/// (`DetailTvPage`).
+/// details. The poster shows only when there is no backdrop or it fails to load. Apple TV has its own page of sections,
+/// as Android TV's (`DetailTvPage`).
 ///
 /// Every text comes from `DetailUiState`. An episode (Select, and on Apple TV the remote's Play/Pause too) plays
 /// auto-play's pick or opens its streams; its menu (a long press, a right click, a long Select on the remote, the ⋯ on
@@ -151,6 +151,9 @@ struct DetailScreen: View {
     /// Its destination's stack is the one that shows: not while another tab shows.
     var shown = true
 
+    /// The title's background, once it failed to load: the page shows as one without.
+    @State private var failedBackground: String?
+
     var body: some View {
         switch onEnum(of: state.body) {
         case .loading:
@@ -163,7 +166,9 @@ struct DetailScreen: View {
                 .focusable()
                 #endif
         case .page(let page):
-            DetailPage(state: state, header: page.header, intents: intents, isTop: isTop, underPlayer: underPlayer, shown: shown)
+            let header = page.header.background == failedBackground ? page.header.withoutBackground() : page.header
+            DetailPage(state: state, header: header, intents: intents, isTop: isTop, underPlayer: underPlayer, shown: shown)
+                .environment(\.onBackdropFailure) { if $0 == page.header.background { failedBackground = $0 } }
                 #if DEBUG
                 .overlayPreferenceValue(DetailArtPending.self) { DetailArtProbe(header: page.header, pending: $0) }
                 #endif
@@ -657,10 +662,12 @@ struct DetailBackdrop: View {
     /// The leading points under a sidebar; 0 for none.
     let sidebar: CGFloat
 
+    @Environment(\.onBackdropFailure) private var onFailure
+
     var body: some View {
         let black = Palette.background
         Color.clear
-            .overlay { RemoteImage(url: url) { Color.clear.detailArtPending("backdrop") } }
+            .overlay { RemoteImage(url: url, onFailure: { onFailure?(url) }) { Color.clear.detailArtPending("backdrop") } }
             .clipped()
             .overlay {
                 switch style {
@@ -727,6 +734,11 @@ struct DetailBackdrop: View {
 
     /// The dim under a sidebar, from the leading edge to 3 times its width.
     private static let sidebarDim = easedStops(Palette.background, from: 0.95, to: 0, over: 0...1)
+}
+
+extension EnvironmentValues {
+    /// Told the address of a `DetailBackdrop`'s picture that failed to load.
+    @Entry fileprivate var onBackdropFailure: ((String?) -> Void)? = nil
 }
 
 /// `color` from opacity `from` to `to` across `over` (gradient locations, 0 to 1), eased (smoothstep), in 16 straight

@@ -17,14 +17,15 @@ import SwiftUI
 /// stays sharp.
 ///
 /// `fallbackUrl`, when set, is loaded in `url`'s place once `url` fails (or isn't an address), sharp (a series' art in
-/// place of an episode's still gives nothing away); without one nothing more is requested. `placeholder` is told in
-/// its environment once no image is to come (`artworkMissing`).
+/// place of an episode's still gives nothing away); without one nothing more is requested. `onFailure` hears of `url`'s
+/// failure, and `placeholder` is told in its environment once no image is to come (`artworkMissing`).
 struct RemoteImage<Placeholder: View>: View {
     let url: String?
     var fallbackUrl: String?
     var contentMode: ContentMode = .fill
     var alignment: Alignment = .center
     var blurred = false
+    var onFailure: () -> Void = {}
     @ViewBuilder var placeholder: () -> Placeholder
 
     @Environment(\.displayScale) private var displayScale
@@ -55,7 +56,10 @@ struct RemoteImage<Placeholder: View>: View {
                     }
                 }
                 .onCompletion { result in
-                    if case .success(let response) = result { LastMade.keep(response) }
+                    switch result {
+                    case .success(let response): LastMade.keep(response)
+                    case .failure(let error): if loadFailed(error) { onFailure() }
+                    }
                 }
             }
             .clipped()
@@ -74,11 +78,12 @@ struct RemoteImage<Placeholder: View>: View {
 
 extension LazyImageState {
     /// The load failed, rather than having no request yet (no frame laid out).
-    var failed: Bool {
-        guard let error else { return false }
-        if case ImagePipeline.Error.imageRequestMissing = error { return false }
-        return true
-    }
+    var failed: Bool { error.map(loadFailed) ?? false }
+}
+
+/// The load failed, rather than having no request yet: what Nuke reports for either.
+private func loadFailed(_ error: any Error) -> Bool {
+    if case ImagePipeline.Error.imageRequestMissing = error { false } else { true }
 }
 
 extension EnvironmentValues {
