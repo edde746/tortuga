@@ -63,7 +63,7 @@ them fails the builds ([licenses/README.md](licenses/README.md#mpv-builds-texts)
 | `desktop/mpv/` | the desktop's pinned libmpv natives (`:mpv-jvm`) over mpv-build's `mpv-engine-desktop` library (FFM bindings, the Windows video host and Linux's Wayland video plane) |
 | `apple/` | the SwiftUI apps for iOS, iPadOS, macOS and tvOS (`project.yml`, for XcodeGen) and their UI tests |
 | `server/` | the sync server and the trackers' sign-in relay: Ktor and Postgres, shipped as one Docker image |
-| `gradle/` | the Gradle wrapper, the version catalog (with the Gradle plugins `dev.edde746.strings`, kmp-kit's strings code generator, and mpv-build's `dev.edde746.mpv-artifacts`, the pinned libmpv artifacts) and the mpv AAR's dependency verification |
+| `gradle/` | the Gradle wrapper and the version catalog (with the Gradle plugins `dev.edde746.strings`, kmp-kit's strings code generator, and mpv-build's `dev.edde746.mpv-artifacts`, the pinned libmpv artifacts) |
 | `website/` | usetortuga.app (SvelteKit, static), with the demo addon the store review notes name (`static/demo/`) |
 | `store/` | the store listings in the app's 21 languages (Amazon in 10), the stores' questionnaires and review notes, and the listing graphics; `store/check.py` checks them |
 | `tools/` | `brand/` (the icon and TV banner SVGs and the scripts that make every platform's icons from them), `media/` (the test media's builders, the media server `serve.py`, the test addon `test_addon.py`, the fake Trakt `test_trackers.py` and the fake Sentry `fake_sentry.py`, which takes crash reports as edde746/bugs does), `install_xcodegen.sh`, `set_native_revision.sh`, `upload_symbols.sh` (the release build's debug-file uploads) |

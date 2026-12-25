@@ -55,8 +55,9 @@ The files that let the apps open the links themselves, in `static/.well-known/`:
 
 - Fonts: Fraunces (instanced at SOFT 100, WONK 0, opsz 72, weights 500–800) and Figtree, subset to Latin as WOFF2
   in `src/lib/fonts/` with their SIL OFL licences; the site serves the licences at `/fonts/LICENSE.txt`.
-- Captures: `static/shots/`, AVIF and WebP at a few widths, made from the store captures (invented titles over
-  blurred images: the Apple UI tests' MarketingShots) by the store screenshot pipeline's website export.
+- Captures: `static/shots/`, AVIF and WebP at a few widths, made by the store screenshot pipeline's website export.
+  They show real titles, posters and descriptions from Cinemeta and a real frame in the player; only the stores' own
+  screenshots use invented titles over blurred images.
 - `static/og.png` (1200×630) and the apple-touch-icon are drawn from `tools/brand/tortuga-icon-dark.svg`.
   `static/favicon.svg` is the mark alone, with no background: navy in a light browser theme, cream in a dark one.
 - The demo addon: `static/demo/` (`https://usetortuga.app/demo/manifest.json`), a Stremio addon of static JSON that
