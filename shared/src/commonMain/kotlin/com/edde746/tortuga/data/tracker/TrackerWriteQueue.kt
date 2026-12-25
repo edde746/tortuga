@@ -79,8 +79,7 @@ data class TrackerQueueCounts(val queued: Int, val failed: Int, val lastFailure:
 
 /**
  * The persisted retry queue for failed tracker writes, watched and unwatched marks, ratings and watchlist writes.
- * Live scrobbles are never queued. The tracker coordinator drains it on connect, app resume and network restore, in
- * [pending] order.
+ * Live scrobbles are never queued. The tracker coordinator drains it on connect, app resume and network restore.
  *
  * Coalescing is by intent, per profile, service and [QueuedTrackerWrite.coalesceKey]:
  * - a history write ("watched" or "not watched"), a rating or a watchlist write replaces any write queued or failed for
