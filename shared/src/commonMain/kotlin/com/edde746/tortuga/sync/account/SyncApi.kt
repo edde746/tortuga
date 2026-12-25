@@ -414,7 +414,8 @@ internal class SyncApi(
         /**
          * The error an answer with [status] and [error] is. Only the server's own codes end the session
          * ([ApiErrorCode.UNAUTHORIZED], [ApiErrorCode.INVALID_REFRESH_TOKEN]): a 401 without one (a login proxy in front
-         * of a self-hosted server) is [AccountError.Unexpected], which leaves the session as it is.
+         * of a self-hosted server) is [AccountError.Unexpected], which leaves the session as it is. So is a 404 without
+         * the server's error body: a proxy in front whose server is away (Traefik while its container restarts).
          */
         internal fun errorFor(status: Int, error: ApiError?): AccountError = when (error?.code) {
             ApiErrorCode.INVALID_REQUEST -> AccountError.InvalidRequest(error.message)
@@ -432,7 +433,7 @@ internal class SyncApi(
             ApiErrorCode.INTERNAL -> AccountError.Server(status)
             else -> when {
                 status >= 500 -> AccountError.Server(status)
-                status == 404 -> AccountError.NotFound
+                status == 404 && error != null -> AccountError.NotFound
                 status == 413 -> AccountError.PayloadTooLarge
                 else -> AccountError.Unexpected(status, error?.code ?: "")
             }

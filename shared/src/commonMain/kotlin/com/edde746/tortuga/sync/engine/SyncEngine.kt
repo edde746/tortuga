@@ -364,7 +364,7 @@ class SyncEngine internal constructor(
      * The notice stream's loop. Each open and each notice ask for a pull ([noticed]). A stream that ends or fails opens
      * again after [Backoff.equalJitter] of [SyncEngineConfig.noticeRetryMillis], whose bound doubles per stream that
      * failed or lasted under [STABLE_NOTICES_MILLIS], up to [SyncEngineConfig.maxRetryMillis]; a 429's or 503's
-     * `Retry-After` takes its place. A 404 (a server older than the stream) stops it for [server] until the process
+     * `Retry-After` takes its place. The server's own 404 (one older than the stream) stops it for [server] until the process
      * restarts. A session the server ended signs the account out, which ends it too.
      */
     private suspend fun listen(server: String) {

@@ -146,6 +146,9 @@ internal class FakeSyncServer {
     var refuseEvents: HttpStatusCode? = null
     var eventsRetryAfterSeconds = 60L
 
+    /** The refusal's body: null is the server's own error, anything else what a proxy in front answers. */
+    var refuseEventsBody: String? = null
+
     /** Every notice stream ends as soon as it opens (a proxy that cuts it, a server that drops it). */
     var endEventsAtOnce = false
 
@@ -438,7 +441,7 @@ internal class FakeSyncServer {
                 refuseEvents?.let { status ->
                     val code = if (status == HttpStatusCode.NotFound) ApiErrorCode.NOT_FOUND else ApiErrorCode.SERVER_BUSY
                     return respond(
-                        json.encodeToString(ApiError.serializer(), ApiError(code, code)),
+                        refuseEventsBody ?: json.encodeToString(ApiError.serializer(), ApiError(code, code)),
                         status,
                         headersOf(HttpHeaders.RetryAfter to listOf(eventsRetryAfterSeconds.toString()), HttpHeaders.ContentType to listOf("application/json")),
                     )

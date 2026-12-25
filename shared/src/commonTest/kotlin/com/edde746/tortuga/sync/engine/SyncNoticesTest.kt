@@ -168,6 +168,20 @@ class SyncNoticesTest {
     }
 
     @Test
+    fun aProxysOwn404OnlyDelaysTheStream() = runTest {
+        // The server restarts, and the proxy in front knows no route to it meanwhile.
+        server.refuseEvents = HttpStatusCode.NotFound
+        server.refuseEventsBody = "404 page not found"
+        val tv = running("TV")
+        tv.use {
+            assertEquals(1, opens())
+            server.refuseEvents = null
+            advanceTimeBy(11_000)
+            assertEquals(listOf(server.account().id), server.openStreams())
+        }
+    }
+
+    @Test
     fun aStreamThatEndsAtOnceReopensNoFasterThanTheBackoff() = runTest {
         server.endEventsAtOnce = true
         val tv = running("TV")
