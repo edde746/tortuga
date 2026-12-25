@@ -48,7 +48,7 @@
     "vi": "Vietnamese"
   },
   "user_data_privacy": {
-    "_about": "Amazon's User Data Privacy Questionnaire, as google-play/forms.json data_safety: collected means it leaves the device for Tortuga's server or crash-report server. Nothing is transferred to a third party except at the user's request (addons they install, trackers they connect, watch-together rooms they open), and crash reports go only to the developer's own crash-report server.",
+    "_about": "Amazon's User Data Privacy Questionnaire, as google-play/forms.json data_safety: collected means it leaves the device for Tortuga's server or crash-report server. Trakt gets the IMDb ID of each movie or series whose page the user opens, for similar titles, without an account. Nothing else is transferred to a third party except at the user's request (addons they install, trackers they connect, public Trakt lists they put in a collection, watch-together rooms they open), and crash reports go only to the developer's own crash-report server.",
     "user_info": {
       "collected": true,
       "transferred_to_third_parties": false,
@@ -102,11 +102,11 @@
     },
     "app_activity": {
       "collected": true,
-      "transferred_to_third_parties": false,
+      "transferred_to_third_parties": true,
       "purposes": [
         "App functionality"
       ],
-      "what": "library, watch progress, watched marks, the stream picked for each video; profiles (name, avatar, PIN hash), each profile's addons with their links, profile settings; while Suggest a stream is on (off by default), the streams picked by hand with the parsed descriptions of those around them (no links). Recent searches stay on the device"
+      "what": "library, watch progress, watched marks, the stream picked for each video; profiles (name, avatar, PIN hash), each profile's addons with their links, profile settings; while Suggest a stream is on (off by default), the streams picked by hand with the parsed descriptions of those around them (no links). Transferred to Trakt: the IMDb ID of each movie or series whose page the user opens, for similar titles. Recent searches stay on the device"
     },
     "messages": {
       "collected": false,
@@ -129,7 +129,7 @@
     "account_deletion": true,
     "deletion_url": "https://usetortuga.app/support/#delete",
     "only_data_deletion_from_the_account": true,
-    "how": "Without deleting the account: Settings > Account > Sign-ins removes a sign-in method, Settings > Account > Devices signs a device out and deletes its session, disconnecting a tracker deletes its sign-in from the server, and deleting a profile or removing a library item or addon removes it from every device, the server keeping only an encrypted deletion marker with the item's ID."
+    "how": "Without deleting the account: Settings > Account > Sign-ins removes a sign-in method, Settings > Account > Devices signs a device out and deletes its session, disconnecting a tracker deletes its sign-in from the server, removing an addon takes it off the synced list, and deleting a profile deletes its data from the server and every device, the server keeping only encrypted deletion markers with the items' IDs. Removing a title from the library keeps its watch history until its profile or the account is deleted."
   },
   "testing_instructions": "On the sign-in screen, choose Link from another device: the TV shows a code. On a phone or computer, open https://api.usetortuga.app/review in any browser, enter the review password {reviewer_password} and the TV's code, and choose Sign in the device. The TV signs in to the review account within a few seconds. Nothing plays until an addon with streams is installed. To see something play, open Settings, then Addons, choose Install addon, enter https://usetortuga.app/demo/manifest.json, then Continue and Install. On Home, the last row is Tortuga demo: open Tears of Steel, choose Play and pick the Tortuga demo stream (it plays from download.blender.org); Night of the Living Dead (1968) plays from the Internet Archive. Support: support@usetortuga.app."
 }
