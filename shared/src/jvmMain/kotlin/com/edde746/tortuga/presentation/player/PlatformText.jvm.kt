@@ -16,7 +16,9 @@ internal actual fun localeOrder(locale: String): Comparator<String> {
  */
 private fun spacedCollator(locale: String): Collator {
     val collator = Collator.getInstance(Locale.forLanguageTag(locale))
-    return if (collator is RuleBasedCollator) RuleBasedCollator(collator.rules + "& '_' < ' '") else collator
+    if (collator !is RuleBasedCollator) return collator
+    // Built from rules, a collator decomposes, which would order the scripts anew.
+    return RuleBasedCollator(collator.rules + "& '_' < ' '").apply { decomposition = collator.decomposition }
 }
 
 /** Built from its rules once per locale. */

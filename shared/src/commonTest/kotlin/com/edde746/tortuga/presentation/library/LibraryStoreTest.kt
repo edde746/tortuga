@@ -262,6 +262,7 @@ class LibraryStoreTest {
         for (locale in listOf("en", "sv", "cs", "ja")) {
             assertEquals(listOf("Élite", "Star", "Star Wars", "Starman", "The Boys", "Thea"), names.sortedWith(localeOrder(locale)), locale)
         }
+        assertEquals(listOf("가나", "日本"), listOf("日本", "가나").sortedWith(localeOrder("ko")), "Hangul first in Korean")
     }
 
     @Test
