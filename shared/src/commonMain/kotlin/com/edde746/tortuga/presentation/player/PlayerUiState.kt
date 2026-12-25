@@ -313,11 +313,12 @@ data class TimelineState(
     /**
      * Seconds until [motion] has moved the played part of a bar [width] pixels wide on by a quarter of a pixel, less than
      * which the eye doesn't see: how long the bar can stay as it is drawn (a second in a two-hour film, less than a frame
-     * in a short clip). 0 while there is no motion to follow.
+     * in a short clip). Null while there is no such time, never 0, with which SwiftUI's animation schedule looks for its
+     * next date forever: no motion to follow, no duration, or a bar not laid out yet.
      */
-    fun redrawSeconds(width: Double): Double {
-        val pixels = width * (motion?.speed ?: return 0.0)
-        return if (pixels > 0.0) durationSeconds / pixels / 4 else 0.0
+    fun redrawSeconds(width: Double): Double? {
+        val pixels = width * (motion?.speed ?: return null)
+        return if (pixels > 0.0 && durationSeconds > 0.0) durationSeconds / pixels / 4 else null
     }
 }
 

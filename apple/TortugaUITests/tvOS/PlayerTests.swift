@@ -680,6 +680,26 @@ final class PlayerTests: TortugaUITestCase {
         requireFocus("player.scrub", "the timeline has focus with the paused video's controls up")
     }
 
+    /// The controls, once hidden, come up again over the playing video by Up, then by a pause, and the app still
+    /// answers. Several times: whether a report of the position came between the timeline and its layout, which hung
+    /// the app, was up to chance.
+    func testControlsComeUpAgainWhileTheVideoPlays() throws {
+        try launchDev(addon: true, open: ["streams:movie:tortuga-chapters-numbered:tortuga-chapters-numbered"])
+        requireFocus("streams.row.0", timeout: 60, "the 7-minute file has focus once the Streams screen lists it")
+        press(.select)
+        require("player.video", "Select on the file opens the player")
+        requirePlayback(1, timeout: 90)
+        for time in 1...4 {
+            requireGone("player.scrub", timeout: 15, "the controls hide while the video plays")
+            XCUIRemote.shared.press(.up)
+            require("player.scrub", timeout: 5, "Up brings the timeline up, time \(time)")
+        }
+        requireGone("player.scrub", timeout: 15, "the controls hide again")
+        XCUIRemote.shared.press(.playPause)
+        require("player.scrub", timeout: 5, "Play/Pause brings the timeline up")
+        requireNowPlaying("state=paused", "Play/Pause pauses the video")
+    }
+
     /// The remote's Play/Pause, wherever focus is, pauses the playing 4:3 clip and plays it again: once per press. The
     /// press reaches the app both as the focused screen's press and as the command center's play/pause; both taken,
     /// one press toggled twice and nothing seemed to happen.

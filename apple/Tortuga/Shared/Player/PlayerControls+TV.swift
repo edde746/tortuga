@@ -141,7 +141,7 @@ private struct TVTimeline: View {
         let now = timeline.state
         // While the video plays the playhead moves on between the store's reports (`TimelineState.progressNow`), and the
         // elapsed time under it with it, drawn again once it has moved on screen (`TimelineState.redrawSeconds`).
-        TimelineView(.animation(minimumInterval: now.redrawSeconds(width: width * displayScale), paused: now.motion == nil)) { _ in
+        TimelineView(.animation(minimumInterval: now.redrawSeconds(width: width * displayScale)?.doubleValue, paused: now.motion == nil)) { _ in
             content(now)
         }
     }

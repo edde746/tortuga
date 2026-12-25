@@ -719,7 +719,7 @@ private fun ScrubBar(
     LaunchedEffect(motion) {
         if (motion != null) while (true) {
             withFrameNanos { frame.longValue = it }
-            delay(timeline.redrawSeconds(barWidth.intValue.toDouble()).seconds)
+            timeline.redrawSeconds(barWidth.intValue.toDouble())?.let { delay(it.seconds) }
         }
     }
 

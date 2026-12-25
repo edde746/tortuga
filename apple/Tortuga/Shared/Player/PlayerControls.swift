@@ -925,7 +925,7 @@ private struct ScrubBar: View {
         #endif
         return GeometryReader { proxy in
             let width = proxy.size.width
-            TimelineView(.animation(minimumInterval: timeline.redrawSeconds(width: width * displayScale), paused: timeline.motion == nil)) { _ in
+            TimelineView(.animation(minimumInterval: timeline.redrawSeconds(width: width * displayScale)?.doubleValue, paused: timeline.motion == nil)) { _ in
                 let progress = Double(scrub?.progress ?? timeline.progressNow())
                 ZStack(alignment: .leading) {
                     Rectangle().fill(Palette.onVideo.opacity(0.25))

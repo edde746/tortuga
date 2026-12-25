@@ -4,6 +4,8 @@ import com.edde746.tortuga.input.PlayerCommand
 import kotlin.math.round
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -78,7 +80,18 @@ class TimelineMotionTest {
         engineState { it.copy(speed = 2.0, positionSeconds = 10.25) }
         assertEquals(0.5, timeline.redrawSeconds(1800.0))
         engineState { it.copy(speed = 1.0, durationSeconds = 20.0, positionSeconds = 10.5) }
-        assertTrue(timeline.redrawSeconds(1800.0) < 1.0 / 120, "a short clip's moves at each frame")
+        assertTrue(assertNotNull(timeline.redrawSeconds(1800.0)) < 1.0 / 120, "a short clip's moves at each frame")
+    }
+
+    /** SwiftUI hangs on an interval of 0: a bar not laid out, a file without a duration and a paused one have none. */
+    @Test
+    fun aBarWithNothingToWaitForHasNoTimeRatherThanZero() = playerTest {
+        playing(position = 10.0, duration = 7200.0)
+        assertNull(timeline.redrawSeconds(0.0))
+        engineState { it.copy(durationSeconds = 0.0, positionSeconds = 10.25) }
+        assertNull(timeline.redrawSeconds(1800.0))
+        engineState { it.copy(durationSeconds = 7200.0, paused = true) }
+        assertNull(timeline.redrawSeconds(1800.0))
     }
 
     /** Where the knob is drawn now, in seconds of the video. */
