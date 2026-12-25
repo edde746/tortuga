@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -90,7 +91,8 @@ val PosterShape.aspectRatio: Float
  * "Watched" ([itemStateText]); the caption under it is hidden from them, where it read the title a second time and the
  * subtitle as an item of its own. Without [caption] the card is the artwork alone: no title, no subtitle and no room
  * kept for them; on TV the room stays and the focused card alone shows its caption, so the row keeps its height as the
- * focus moves. Its semantics don't change. Focus brings the whole card into view, its caption too ([inViewOnFocus]).
+ * focus moves. Off TV a card without its caption shows [title] on the artwork's place once no picture is to come, which
+ * would tell nothing apart. Its semantics don't change. Focus brings the whole card into view, its caption too ([inViewOnFocus]).
  */
 @Composable
 fun PosterCard(
@@ -130,7 +132,7 @@ fun PosterCard(
                 .overlayOpener()
                 .combinedClickable(role = Role.Button, onLongClick = onLongClick, onClick = onClick),
         ) {
-            RemoteImage(imageUrl, contentDescription = null, modifier = Modifier.fillMaxSize(), blank = TortugaColors.SurfaceHigh, fallbackUrl = fallbackUrl) {
+            val icon = @Composable {
                 Icon(
                     TortugaIcons.Movie,
                     contentDescription = null,
@@ -138,6 +140,28 @@ fun PosterCard(
                     tint = TortugaColors.TextFaint,
                 )
             }
+            RemoteImage(
+                imageUrl,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                blank = TortugaColors.SurfaceHigh,
+                fallbackUrl = fallbackUrl,
+                fallback = icon,
+                missing = if (caption || tv) {
+                    icon
+                } else {
+                    {
+                        Text(
+                            title,
+                            modifier = Modifier.align(Alignment.Center).padding(8.dp).semantics { hideFromAccessibility() },
+                            style = MaterialTheme.typography.titleSmall.contentDirection().hyphenated(),
+                            textAlign = TextAlign.Center,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                },
+            )
             if (badge != null) Badge(badge, Modifier.align(Alignment.TopStart).padding(6.dp).clearAndSetSemantics {}, emphasised = true)
             if (watched) {
                 Icon(

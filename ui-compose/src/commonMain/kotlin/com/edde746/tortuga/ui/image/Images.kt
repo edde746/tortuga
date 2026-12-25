@@ -170,10 +170,11 @@ internal expect fun ComponentRegistry.Builder.addDecoders()
 /**
  * An image from [url] (posters, backgrounds, logos), cropped to the bounds by default, placed by [alignment] where it
  * doesn't fill them; without [url], or once it fails to load, the one from [fallbackUrl] instead (unless it is the
- * same). [fallback] shows while there is no URL, while it loads and when it fails, so a card is never an empty box;
- * [blank] (a card's own fill) fills the bounds under it. A loaded image fades in over [blank] ([fadingIn]), which goes
- * when the fade ends: nothing is drawn under an image once it is in. [blurred] shows [url]'s image blurred past
- * recognition ([StillBlur]); [fallbackUrl]'s stays sharp. An image is made at the size it first shows at; a [growing]
+ * same). [fallback] shows while it loads and [missing] (else [fallback] still) once no image is to come (no URL, or the
+ * last one failed, which calls [onMissing]), so a card is never an empty box; [blank] (a card's own fill) fills the
+ * bounds under it. A loaded image fades in over [blank] ([fadingIn]), which goes when the fade ends: nothing is drawn
+ * under an image once it is in. [blurred] shows [url]'s image blurred past recognition ([StillBlur]); [fallbackUrl]'s
+ * stays sharp. An image is made at the size it first shows at; a [growing]
  * one (a picture as large as the window) is made again once its bounds have grown and settled, the one before showing
  * until then. Its first successful load marks `image` to the perf probe ([perfImage]); each gives [onAspect] the
  * image's width over height.
@@ -190,16 +191,19 @@ fun RemoteImage(
     blurred: Boolean = false,
     growing: Boolean = false,
     onAspect: ((Float) -> Unit)? = null,
+    onMissing: (() -> Unit)? = null,
+    missing: (@Composable () -> Unit)? = null,
     fallback: @Composable () -> Unit = {},
 ) {
     var failed by remember(url, fallbackUrl) { mutableStateOf(false) }
     val shown = if (failed || url == null) fallbackUrl else url
     val blur = blurred && shown == url
     var loaded by remember(shown) { mutableStateOf(false) }
-    // A growing image's bounds, the size it is made at, and the last one made.
+    // A growing image's bounds, the size it is made at, and the last one made; and whether no image is to come.
     var bounds by remember { mutableStateOf(IntSize.Zero) }
     var target by remember { mutableStateOf(IntSize.Zero) }
     var made by remember(shown) { mutableStateOf<Painter?>(null) }
+    var gone by remember(shown) { mutableStateOf(shown == null) }
     if (growing) {
         LaunchedEffect(Unit) {
             snapshotFlow { bounds }.collectLatest {
@@ -211,7 +215,7 @@ fun RemoteImage(
     }
     val placed = if (growing) modifier.onSizeChanged { bounds = it } else modifier
     Box(if (loaded || blank.isUnspecified) placed.perfImage(loaded) else placed.perfImage(loaded).background(blank)) {
-        if (!loaded) fallback()
+        if (!loaded) (if (gone) missing ?: fallback else fallback)()
         if (shown != null && (!growing || target != IntSize.Zero)) {
             // Coil's crossfade fades an image in over nothing, whatever is behind the card: fadingIn's is over the blank.
             val context = LocalPlatformContext.current
@@ -242,7 +246,14 @@ fun RemoteImage(
                         val image = it.result.image
                         if (image.width > 0 && image.height > 0) onAspect(image.width.toFloat() / image.height)
                     }
-                    if (it is AsyncImagePainter.State.Error && made == null && !failed && fallbackUrl != null && fallbackUrl != url) failed = true
+                    if (it is AsyncImagePainter.State.Error && made == null) {
+                        if (url != null && !failed && fallbackUrl != null && fallbackUrl != url) {
+                            failed = true
+                        } else {
+                            gone = true
+                            onMissing?.invoke()
+                        }
+                    }
                 },
             )
         }

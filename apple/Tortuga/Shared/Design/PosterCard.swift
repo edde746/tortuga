@@ -5,7 +5,8 @@ import TortugaKit
 /// store), one line each (two at the accessibility text sizes) so every card of a row has the same height, never broken
 /// inside a word (`CaptionText`); with `caption` false the artwork alone, nothing under it and no room kept for it
 /// (Settings → Appearance → Hide titles under posters), except on tvOS, where the focused card shows its caption in
-/// room the row keeps. `progress` (0–1) shows on the artwork (`ArtworkProgress`: Continue Watching, the library);
+/// room the row keeps; a card without its caption shows `title` in the artwork's place once no picture is to come.
+/// `progress` (0–1) shows on the artwork (`ArtworkProgress`: Continue Watching, the library);
 /// `watched` marks it watched with a check; `badge`
 /// labels the corner (a series' count of new episodes). One button: the tvOS card style lifts the artwork on focus;
 /// elsewhere it dims while pressed and shows the focus ring on keyboard focus. `accessibilityId` and `focus` go on that
@@ -159,9 +160,7 @@ struct PosterCard: View {
         ZStack {
             Palette.surfaceContainerHighest
             RemoteImage(url: imageURL, fallbackUrl: fallbackImageURL) {
-                Image(systemName: "film")
-                    .font(.title)
-                    .foregroundStyle(Palette.onSurfaceVariant)
+                PosterPlaceholder(title: keepsCaptionRoom ? nil : title)
             }
         }
         .overlay(alignment: .topLeading) {
@@ -186,6 +185,29 @@ struct PosterCard: View {
             if let progress {
                 ArtworkProgress(value: progress)
             }
+        }
+    }
+}
+
+/// A card's artwork while there is none: the film symbol, or `title` (set where nothing else shows it) once no picture
+/// is to come.
+private struct PosterPlaceholder: View {
+    let title: String?
+
+    @Environment(\.artworkMissing) private var missing
+
+    var body: some View {
+        if missing, let title {
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Palette.onBackground)
+                .multilineTextAlignment(.center)
+                .lineLimit(3)
+                .padding(8)
+        } else {
+            Image(systemName: "film")
+                .font(.title)
+                .foregroundStyle(Palette.onSurfaceVariant)
         }
     }
 }

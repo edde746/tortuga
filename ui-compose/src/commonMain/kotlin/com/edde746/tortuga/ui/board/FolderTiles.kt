@@ -67,7 +67,8 @@ import kotlin.math.abs
  * wide as Home's cards of that shape, so every tile of a row has one size), a still of the image (a GIF shows its
  * first frame). A cover within [COVER_TOLERANCE] of the tile's aspect is cropped from its centre to fill the tile;
  * one further off is drawn whole in the middle, over its own [CoverFill] (so the bars are the cover's colours).
- * Without a cover, the title in the middle of a tile tinted from the title ([folderTint]). Under it the caption line:
+ * Without a cover, or where it fails to load and the folder hides its title, the title in the middle of a tile tinted
+ * from the title ([folderTint]). Under it the caption line:
  * the title, or nothing when the folder hides it
  * ([FolderTile.showTitle]) or the tile already shows it, its room kept so the captions of a row line up (harness name
  * `<probe>.caption`); then the note of a folder whose sources can't show ([FolderTile.note]: "Needs the addon
@@ -87,7 +88,7 @@ internal fun FolderTileCard(tile: FolderTile, shape: PosterShape, onClick: () ->
                 .aspectRatio(shape.aspectRatio)
                 .focusRing(corner)
                 .clip(corner)
-                .background(if (cover == null) folderTint(tile.title) else TortugaColors.SurfaceHigh)
+                .background(TortugaColors.SurfaceHigh)
                 .semantics {
                     contentDescription = tile.title
                     tile.note?.let { stateDescription = it }
@@ -108,17 +109,10 @@ internal fun FolderTileCard(tile: FolderTile, shape: PosterShape, onClick: () ->
                     alignment = Alignment.Center,
                     blank = TortugaColors.SurfaceHigh,
                     onAspect = { aspect = it },
+                    missing = { if (!tile.showTitle) TitleTile(tile.title) },
                 )
             } else {
-                Text(
-                    tile.title,
-                    modifier = Modifier.padding(12.dp).semantics { hideFromAccessibility() },
-                    style = MaterialTheme.typography.titleMedium.contentDirection().hyphenated(),
-                    color = TortugaColors.Text,
-                    textAlign = TextAlign.Center,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                TitleTile(tile.title)
             }
         }
         Spacer(Modifier.height(if (dimens.focus.grows) 10.dp else 6.dp))
@@ -134,6 +128,22 @@ internal fun FolderTileCard(tile: FolderTile, shape: PosterShape, onClick: () ->
         tile.note?.let { note ->
             Text(note, modifier = hidden, style = MaterialTheme.typography.bodySmall, color = TortugaColors.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+    }
+}
+
+/** [title] in the middle of a tile of its own colour ([folderTint]). */
+@Composable
+private fun TitleTile(title: String) {
+    Box(Modifier.fillMaxSize().background(folderTint(title)), contentAlignment = Alignment.Center) {
+        Text(
+            title,
+            modifier = Modifier.padding(12.dp).semantics { hideFromAccessibility() },
+            style = MaterialTheme.typography.titleMedium.contentDirection().hyphenated(),
+            color = TortugaColors.Text,
+            textAlign = TextAlign.Center,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

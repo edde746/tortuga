@@ -17,7 +17,8 @@ import SwiftUI
 /// stays sharp.
 ///
 /// `fallbackUrl`, when set, is loaded in `url`'s place once `url` fails (or isn't an address), sharp (a series' art in
-/// place of an episode's still gives nothing away); without one nothing more is requested.
+/// place of an episode's still gives nothing away); without one nothing more is requested. `placeholder` is told in
+/// its environment once no image is to come (`artworkMissing`).
 struct RemoteImage<Placeholder: View>: View {
     let url: String?
     var fallbackUrl: String?
@@ -46,10 +47,11 @@ struct RemoteImage<Placeholder: View>: View {
                             shown.accessibilityIgnoresInvertColors()
                         }
                     } else if let fallbackUrl, frame.width > 0, frame.height > 0,
-                              request == nil || state.error.map(Self.failed) == true {
+                              request == nil || state.failed {
                         RemoteImage(url: fallbackUrl, contentMode: contentMode, alignment: alignment, placeholder: placeholder)
                     } else {
-                        placeholder()
+                        let noneToCome = fallbackUrl == nil && frame.width > 0 && frame.height > 0 && (request == nil || state.failed)
+                        placeholder().environment(\.artworkMissing, noneToCome)
                     }
                 }
                 .onCompletion { result in
@@ -60,12 +62,6 @@ struct RemoteImage<Placeholder: View>: View {
             .contentShape(Rectangle())
     }
 
-    /// The load failed, rather than having no request yet (no frame laid out).
-    private static func failed(_ error: ImagePipeline.Error) -> Bool {
-        if case .imageRequestMissing = error { return false }
-        return true
-    }
-
     private func request() -> ImageRequest? {
         guard let url = url.flatMap(URL.init(string:)), frame.width > 0, frame.height > 0 else { return nil }
         let pixels = CGSize(width: (frame.width * displayScale).rounded(), height: (frame.height * displayScale).rounded())
@@ -74,6 +70,20 @@ struct RemoteImage<Placeholder: View>: View {
         if layoutDirection == .rightToLeft { anchor.x = 1 - anchor.x }
         return ArtworkResize(pixels: pixels, fill: contentMode == .fill, anchor: anchor).request(url)
     }
+}
+
+extension LazyImageState {
+    /// The load failed, rather than having no request yet (no frame laid out).
+    var failed: Bool {
+        guard let error else { return false }
+        if case ImagePipeline.Error.imageRequestMissing = error { return false }
+        return true
+    }
+}
+
+extension EnvironmentValues {
+    /// In a `RemoteImage`'s placeholder: no image is to come, there being no address or the last one having failed.
+    @Entry var artworkMissing = false
 }
 
 extension RemoteImage where Placeholder == EmptyView {

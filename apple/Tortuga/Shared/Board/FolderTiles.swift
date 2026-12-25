@@ -58,19 +58,28 @@ struct FolderTileCard: View {
         if let cover = tile.coverUrl {
             ZStack {
                 Palette.surfaceContainerHighest
-                FolderCover(url: cover, shape: shape)
+                FolderCover(url: cover, title: tile.showTitle ? nil : tile.title, shape: shape)
             }
         } else {
-            ZStack {
-                folderTint(tile.title)
-                Text(tile.title)
-                    .font(.headline)
-                    .foregroundStyle(Palette.onBackground)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(3)
-                    .padding(12)
-                    .accessibilityHidden(true)
-            }
+            FolderTitle(title: tile.title)
+        }
+    }
+}
+
+/// `title` in the middle of a tile of its own colour (`folderTint`).
+private struct FolderTitle: View {
+    let title: String
+
+    var body: some View {
+        ZStack {
+            folderTint(title)
+            Text(title)
+                .font(.headline)
+                .foregroundStyle(Palette.onBackground)
+                .multilineTextAlignment(.center)
+                .lineLimit(3)
+                .padding(12)
+                .accessibilityHidden(true)
         }
     }
 }
@@ -86,11 +95,12 @@ func folderTint(_ title: String) -> Color {
 
 /// A folder's cover, a still of the image (a GIF shows its first frame), against the tile's `shape`: within
 /// `tolerance` of the tile's aspect it is cropped from its centre to fill the tile; further off it is drawn whole in the
-/// middle, over its own `CoverFill`, so the bars are the cover's colours. Until it loads, and when it fails, nothing:
-/// the tile's grey shows. The image is made at the tile's size in pixels, fitted whole (`ArtworkResize`), which keeps
-/// its aspect for the choice.
+/// middle, over its own `CoverFill`, so the bars are the cover's colours. Until it loads nothing: the tile's grey shows,
+/// as it does when it fails, unless `title` (set where the caption doesn't show it) takes the tile then. The image is
+/// made at the tile's size in pixels, fitted whole (`ArtworkResize`), which keeps its aspect for the choice.
 private struct FolderCover: View {
     let url: String
+    let title: String?
     let shape: PosterShape
 
     @Environment(\.displayScale) private var displayScale
@@ -110,6 +120,8 @@ private struct FolderCover: View {
                                 image.resizable().aspectRatio(contentMode: whole ? .fit : .fill)
                             }
                             .accessibilityIgnoresInvertColors()
+                        } else if state.failed, let title {
+                            FolderTitle(title: title)
                         }
                     }
                 }

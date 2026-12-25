@@ -19,6 +19,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Density
@@ -41,6 +42,7 @@ import com.edde746.tortuga.ui.adaptive.AdaptiveLayout
 import com.edde746.tortuga.ui.image.toCoilBitmap
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.TortugaTheme
+import okio.IOException
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.test.AfterTest
@@ -52,7 +54,7 @@ import kotlin.time.TimeSource
 /**
  * A folder tile's cover against the row's shape (square here): one whose aspect is the tile's fills it; one far off it
  * (16 : 9) is drawn whole, its own image dimmed and blurred filling the bars; a transparent one (a logo) is drawn whole
- * over the tile's grey, with nothing behind it.
+ * over the tile's grey, with nothing behind it; one that fails leaves its folder's title.
  */
 @OptIn(ExperimentalTestApi::class, DelicateCoilApi::class)
 class FolderCoverTest {
@@ -71,11 +73,14 @@ class FolderCoverTest {
         }
     }.toCoilBitmap().asImage()
 
-    private val covers = mapOf(
-        "https://covers.test/square.png" to cover(200, 196),
-        "https://covers.test/wide.png" to cover(320, 180),
-        "https://covers.test/logo.png" to cover(320, 180, logo = true),
-    )
+    // Made in the test: drawing needs the graphics the test's window brings.
+    private val covers by lazy {
+        mapOf(
+            "https://covers.test/square.png" to cover(200, 196),
+            "https://covers.test/wide.png" to cover(320, 180),
+            "https://covers.test/logo.png" to cover(320, 180, logo = true),
+        )
+    }
 
     @Test
     fun aCoverOffTheTilesShapeIsDrawnWholeOverItsOwnFill() = runComposeUiTest {
@@ -111,6 +116,13 @@ class FolderCoverTest {
         assertTrue(same(pixels.at(logo, 0.5f, 0.08f), TortugaColors.SurfaceHigh), "the logo's bar isn't the tile's grey: ${pixels.at(logo, 0.5f, 0.08f)}")
     }
 
+    /** A cover that fails to load on a folder whose caption is hidden: its title on the tile, as without a cover. */
+    @Test
+    fun aFailedCoverLeavesTheTitleOfAFolderThatHidesIt() = runComposeUiTest {
+        tiles("Gone" to "gone")
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Gone"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+    }
+
     private fun red(color: Color) = color.red > 0.9f && color.green < 0.1f && color.blue < 0.1f
 
     private fun green(color: Color) = color.green > 0.4f && color.red < 0.2f
@@ -129,10 +141,10 @@ class FolderCoverTest {
     private fun PixelMap.at(tile: Rect, x: Float, y: Float) =
         this[(tile.left + tile.width * x).roundToInt(), (tile.top + tile.height * y).roundToInt()]
 
-    private fun ComposeUiTest.tiles() {
+    private fun ComposeUiTest.tiles(vararg shown: Pair<String, String> = arrayOf("Square" to "square", "Wide" to "wide", "Logo" to "logo")) {
         val fetcher = object : Fetcher.Factory<Uri> {
             override fun create(data: Uri, options: Options, imageLoader: ImageLoader) = object : Fetcher {
-                override suspend fun fetch() = ImageFetchResult(covers.getValue(data.toString()), isSampled = false, dataSource = DataSource.NETWORK)
+                override suspend fun fetch() = ImageFetchResult(covers[data.toString()] ?: throw IOException("no such cover"), isSampled = false, dataSource = DataSource.NETWORK)
             }
         }
         SingletonImageLoader.setUnsafe(ImageLoader.Builder(PlatformContext.INSTANCE).components { add(fetcher) }.build())
@@ -140,7 +152,7 @@ class FolderCoverTest {
             TortugaTheme {
                 AdaptiveLayout(FormFactor.DESKTOP) {
                     Row {
-                        for ((title, url) in listOf("Square" to "square", "Wide" to "wide", "Logo" to "logo")) {
+                        for ((title, url) in shown) {
                             FolderTileCard(
                                 FolderTile(url, title, "https://covers.test/$url.png", showTitle = false, note = null),
                                 PosterShape.SQUARE,
