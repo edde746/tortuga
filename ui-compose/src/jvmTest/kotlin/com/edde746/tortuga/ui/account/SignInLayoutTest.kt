@@ -123,6 +123,36 @@ class SignInLayoutTest {
         assertTrue(wrong.isEmpty(), wrong.joinToString("\n"))
     }
 
+    /**
+     * The address field keeps focus and its cursor while its address is checked and as the check fails, so typing goes on
+     * where the mistake is; Check server, pressed, keeps focus too.
+     */
+    @Test
+    fun aFailedCheckOfTheServerLeavesFocusWhereItWas() = runComposeUiTest {
+        val probe = FocusedProbe()
+        val editing = answers.first().copy(server = loading.server.copy(editing = true, field = "my.servr"))
+        var state by mutableStateOf(editing)
+        setContent {
+            CompositionLocalProvider(LocalLayoutProbe provides probe) {
+                TortugaTheme {
+                    Box(Modifier.size(1280.dp, 720.dp)) {
+                        AdaptiveLayout(FormFactor.DESKTOP, Modifier.arrowKeyFocus()) { SignInScreen(state, notice = null, intents = intents) }
+                    }
+                }
+            }
+        }
+        waitForIdle()
+        for (control in listOf("signIn.server.field", "signIn.server.submit")) {
+            assertEquals(control, probe.focused)
+            state = editing.copy(server = editing.server.copy(checking = true))
+            waitForIdle()
+            state = editing.copy(server = editing.server.copy(error = "No Tortuga server answers there."))
+            waitForIdle()
+            assertEquals(control, probe.focused, "after the check failed")
+            press(Key.DirectionDown)
+        }
+    }
+
     /** The sign-in screen of [state] on a 1080p TV (960 × 540 dp), the arrow keys as the D-pad. */
     private fun ComposeUiTest.tvSignIn(probe: FocusedProbe, state: SignInUiState) {
         setContent {

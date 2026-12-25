@@ -235,8 +235,8 @@ private fun Server(server: SignInServerUiState, intents: SignInIntents, editFocu
             label = { Text(T.account.signIn.serverField) },
             placeholder = { Text(T.account.signIn.serverFieldHint) },
             lineLimits = TextFieldLineLimits.SingleLine,
-            enabled = !server.checking,
-            readOnly = keyboard.readOnly,
+            // Not disabled while the address is checked: focus would go, and an address to correct with it.
+            readOnly = keyboard.readOnly || server.checking,
             isError = server.error != null,
             supportingText = server.error?.let { { Text(it) } },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go, autoCorrectEnabled = false),
@@ -271,7 +271,8 @@ private fun Server(server: SignInServerUiState, intents: SignInIntents, editFocu
                 intents.submitServer,
                 Modifier.layoutProbe("signIn.server.submit").focusRequester(submit),
                 style = ButtonStyle.PRIMARY,
-                enabled = server.canSubmit,
+                // Pressed, it keeps focus: the store checks one address at a time.
+                enabled = server.canSubmit || server.checking,
             )
             TortugaButton(T.account.signIn.cancel, intents.cancelServerEdit, Modifier.layoutProbe("signIn.server.cancel"), style = ButtonStyle.TEXT)
         }
