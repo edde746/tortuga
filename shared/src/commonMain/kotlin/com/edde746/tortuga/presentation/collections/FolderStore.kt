@@ -8,7 +8,6 @@ import com.edde746.tortuga.collections.CollectionSources
 import com.edde746.tortuga.collections.CollectionViewMode
 import com.edde746.tortuga.collections.SourceState
 import com.edde746.tortuga.collections.note
-import com.edde746.tortuga.data.library.LibraryRepository
 import com.edde746.tortuga.data.library.TitleMark
 import com.edde746.tortuga.kids.KidsGate
 import com.edde746.tortuga.model.Descriptor
@@ -60,7 +59,6 @@ import kotlinx.coroutines.launch
  * Call everything on the main thread; [release] ends it.
  */
 class FolderStore internal constructor(
-    private val profileId: String,
     private val collectionId: String,
     private val folderId: String,
     private val collections: Flow<List<Collection>>,
@@ -68,7 +66,8 @@ class FolderStore internal constructor(
     private val trackerSources: Flow<List<TrackerCatalogSource>>,
     private val traktLists: TraktLists?,
     private val aggregator: AddonAggregator,
-    private val library: LibraryRepository,
+    /** What the cards show of their titles, by id ([titleMarks]). */
+    private val titleMarks: Flow<Map<String, TitleMark>>,
     private val actions: MediaActions,
     private val host: FolderHost,
     parentScope: CoroutineScope,
@@ -154,7 +153,7 @@ class FolderStore internal constructor(
             }
         }
         scope.launch {
-            library.observeMarks(profileId).distinctUntilChanged().collect {
+            titleMarks.distinctUntilChanged().collect {
                 marks = it
                 publish()
             }

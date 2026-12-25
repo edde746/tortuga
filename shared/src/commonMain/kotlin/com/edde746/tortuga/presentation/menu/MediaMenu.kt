@@ -124,7 +124,8 @@ enum class MenuDownload {
  * - Play from the beginning for an item [inProgress], one Play resumes (`PlaybackSession.resumePoint`): a movie, or the
  *   episode a Continue Watching card or a library item resumes, or the episode itself.
  * - Mark as watched while the item isn't [watched] or is [inProgress] (finishing it); Mark as unwatched once it is
- *   [watched]. An item in progress that was watched before offers both. An episode's season mark follows
+ *   [watched]. An item in progress that was watched before offers both, and so does a series with some of its episodes
+ *   watched ([partlyWatched]), whose marks are every episode's. An episode's season mark follows
  *   ([seasonWatched], null for none).
  * - On a Continue Watching card ([continueWatching]), whose press resumes: Remove from Continue Watching, then Go to
  *   details.
@@ -144,6 +145,7 @@ enum class MenuDownload {
 internal fun mediaMenu(
     inLibrary: Boolean?,
     watched: Boolean,
+    partlyWatched: Boolean = false,
     inProgress: Boolean = false,
     continueWatching: Boolean = false,
     seasonWatched: Boolean? = null,
@@ -157,7 +159,7 @@ internal fun mediaMenu(
         fun add(action: MediaAction, label: String) = add(MediaMenuEntry(action, label))
         if (inProgress) add(MediaAction.PLAY_FROM_START, text.playFromStart)
         if (!watched || inProgress) add(MediaAction.MARK_WATCHED, text.markWatched)
-        if (watched) add(MediaAction.MARK_UNWATCHED, text.markUnwatched)
+        if (watched || partlyWatched) add(MediaAction.MARK_UNWATCHED, text.markUnwatched)
         when (seasonWatched) {
             true -> add(MediaAction.MARK_SEASON_UNWATCHED, text.markSeasonUnwatched)
             false -> add(MediaAction.MARK_SEASON_WATCHED, text.markSeasonWatched)

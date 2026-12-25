@@ -2,6 +2,7 @@ package com.edde746.tortuga.presentation.library
 
 import com.edde746.tortuga.data.library.LibraryItem
 import com.edde746.tortuga.data.library.MetaSnapshot
+import com.edde746.tortuga.data.library.hasEpisodes
 import com.edde746.tortuga.data.library.posterShapeOf
 import com.edde746.tortuga.kids.KidsGate
 import com.edde746.tortuga.presentation.board.resumes
@@ -47,7 +48,8 @@ import kotlinx.coroutines.launch
  *   in Continue Watching the video to resume's.
  *   [actions] carries them out, and says so over the app's screens when one can't be.
  * - On a kids profile ([kids]) an item shows once its verdict is known and it passes.
- * - A series' row counts its new episodes ([newEpisodes], [LibraryRow.newEpisodes]).
+ * - A series' row counts its new episodes ([newEpisodes], [LibraryRow.newEpisodes]), and is watched once every episode
+ *   out is ([finishedSeries]).
  * - The Library's rows show their names under the artwork as [posterCaptions] says ([LibraryRow.caption]); Continue
  *   Watching's always do.
  * - The screen has the Calendar button ([openCalendar]).
@@ -69,6 +71,8 @@ class LibraryStore internal constructor(
     private val kids: KidsGate? = null,
     /** The Library's rows show their names under the artwork ([LibraryRow.caption]). */
     private val posterCaptions: Flow<Boolean> = flowOf(true),
+    /** The ids of the series watched to their last episode out ([com.edde746.tortuga.presentation.board.finishedSeries]). */
+    private val finishedSeries: Flow<Set<String>> = flowOf(emptySet()),
 ) {
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
 
@@ -82,6 +86,16 @@ class LibraryStore internal constructor(
     private var watchlists: WatchlistMarks? = null
     private var newEpisodeCounts: Map<String, Int> = emptyMap()
     private var captions = true
+    private var finished: Set<String> = emptySet()
+
+    /** The items as they are listed ([listed]), until what it was made from changes ([relist]); not its pages. */
+    private var listing: Listing? = null
+
+    /**
+     * @param visible the items the profile may see; [filtered] those of the selected type, sorted.
+     * @param judging a kids profile's items wait for their verdicts.
+     */
+    private class Listing(val visible: List<LibraryItem>, val filtered: List<LibraryItem>, val judging: Boolean, val locale: String)
 
     private val mutableState = MutableStateFlow(buildState())
     val state: StateFlow<LibraryUiState> = mutableState.asStateFlow()
@@ -92,7 +106,7 @@ class LibraryStore internal constructor(
             items.collect {
                 all = it
                 known = true
-                publish()
+                relist()
             }
         }
         actions.downloadMarks?.let { flow ->
@@ -111,7 +125,13 @@ class LibraryStore internal constructor(
                 }
             }
         }
-        kids?.let { gate -> scope.launch { gate.changes.collect { publish() } } }
+        kids?.let { gate -> scope.launch { gate.changes.collect { relist() } } }
+        scope.launch {
+            finishedSeries.distinctUntilChanged().collect {
+                finished = it
+                relist()
+            }
+        }
         scope.launch {
             newEpisodes.collect {
                 newEpisodeCounts = it
@@ -130,13 +150,13 @@ class LibraryStore internal constructor(
     fun selectType(type: String?) {
         this.type = type
         pages = 1
-        publish()
+        relist()
     }
 
     fun selectSort(sort: LibrarySort) {
         this.sort = sort
         pages = 1
-        publish()
+        relist()
     }
 
     /** Adds the next page to [LibraryBody.Grid.items] when [LibraryBody.Grid.hasMore]. */
@@ -182,23 +202,37 @@ class LibraryStore internal constructor(
         mutableState.value = buildState()
     }
 
-    private fun buildState(): LibraryUiState {
+    /** [publish] after a change of what is listed or its order. */
+    private fun relist() {
+        listing = null
+        publish()
+    }
+
+    /** The items as the type, the sort and the kids rules list them: a further page or a new badge takes them as they are. */
+    private fun listed(): Listing {
+        listing?.takeIf { it.locale == T.locale }?.let { return it }
         val visible = if (kids == null) all else all.filter { kids.shows(it.type, it.id, preview = null, it.certifications) }
-        // A kids profile's items waiting for their verdicts.
-        val judging = kids != null && all.any { kids.verdictNow(it.type, it.id, preview = null) == null }
-        val filtered = visible.filter { type == null || it.type == type }
-        val sorted = filtered.sortedWith(comparator(sort))
-        val shown = sorted.take(pages * PAGE_SIZE)
+        return Listing(
+            visible,
+            visible.filter { type == null || it.type == type }.sortedWith(comparator(sort)),
+            judging = kids != null && all.any { kids.verdictNow(it.type, it.id, preview = null) == null },
+            T.locale,
+        ).also { listing = it }
+    }
+
+    private fun buildState(): LibraryUiState {
+        val listed = listed()
+        val shown = listed.filtered.take(pages * PAGE_SIZE)
         return LibraryUiState(
             title = if (mode == LibraryMode.LIBRARY) T.library.title else T.library.continueWatching,
             types = listOf(LibraryTypeOption(null, T.browse.type.all, type == null)) +
-                (visible.map { it.type } + listOfNotNull(type)).distinct().sortedWith(typeOrder).map { LibraryTypeOption(it, typeLabel(it), it == type) },
+                (listed.visible.map { it.type } + listOfNotNull(type)).distinct().sortedWith(typeOrder).map { LibraryTypeOption(it, typeLabel(it), it == type) },
             sorts = LibrarySort.entries.map { LibrarySortOption(it, sortLabel(it), it == sort) },
             body = when {
                 !known -> LibraryBody.Loading
-                filtered.isNotEmpty() -> LibraryBody.Grid(shown.map(::row), hasMore = sorted.size > shown.size)
-                judging -> LibraryBody.Loading
-                visible.isNotEmpty() -> LibraryBody.Empty(T.library.emptyType)
+                shown.isNotEmpty() -> LibraryBody.Grid(shown.map(::row), hasMore = listed.filtered.size > shown.size)
+                listed.judging -> LibraryBody.Loading
+                listed.visible.isNotEmpty() -> LibraryBody.Empty(T.library.emptyType)
                 mode == LibraryMode.LIBRARY -> LibraryBody.Empty(T.library.empty)
                 else -> LibraryBody.Empty(T.library.emptyContinueWatching)
             },
@@ -206,8 +240,30 @@ class LibraryStore internal constructor(
         )
     }
 
+    /**
+     * stremio-core `Sort::sort_items` (a stable sort over the most recently changed first); missing times count as
+     * oldest. Names go in the app language's collation, so "Élite" sorts among the E's, not after "Zorro".
+     */
+    private fun comparator(sort: LibrarySort): Comparator<LibraryItem> = when (sort) {
+        LibrarySort.LAST_WATCHED -> compareByDescending<LibraryItem, Long?>(nullsFirst()) { it.state.lastWatched }
+        LibrarySort.ADDED -> compareByDescending<LibraryItem, Long?>(nullsFirst()) { it.ctime }
+        LibrarySort.NAME -> compareBy(localeOrder(T.locale)) { it.name }
+        LibrarySort.NAME_REVERSE -> compareBy(localeOrder(T.locale).reversed()) { it.name }
+        LibrarySort.TIMES_WATCHED -> compareByDescending { it.state.timesWatched }
+        LibrarySort.WATCHED -> compareByDescending<LibraryItem>(::watched)
+            .thenByDescending<LibraryItem, Long?>(nullsFirst()) { it.state.lastWatched }
+            .thenByDescending<LibraryItem, Long?>(nullsFirst()) { it.ctime }
+        LibrarySort.NOT_WATCHED -> compareBy<LibraryItem>(::watched)
+            .thenBy<LibraryItem, Long?>(nullsFirst()) { it.state.lastWatched }
+            .thenBy<LibraryItem, Long?>(nullsFirst()) { it.ctime }
+    }
+
+    /** Watched: a title with episodes once every one out is. */
+    private fun watched(item: LibraryItem): Boolean = if (hasEpisodes(item.type)) item.id in finished else item.isWatched
+
     private fun row(item: LibraryItem): LibraryRow {
         val progress = item.shownProgress()
+        val watched = watched(item)
         val continueWatching = mode == LibraryMode.CONTINUE_WATCHING
         return LibraryRow(
             id = item.id,
@@ -216,10 +272,11 @@ class LibraryStore internal constructor(
             poster = item.poster,
             posterShape = posterShapeOf(item.posterShape),
             progress = progress,
-            watched = item.isWatched,
+            watched = watched,
             menu = mediaMenu(
                 inLibrary = !item.removed,
-                watched = if (continueWatching) item.videoWatched() else item.isWatched,
+                watched = if (continueWatching) item.videoWatched() else watched,
+                partlyWatched = !continueWatching && !watched && hasEpisodes(item.type) && item.isPartlyWatched,
                 inProgress = item.resumes(),
                 continueWatching = continueWatching,
                 chooseStream = choosesStream(item.type),
@@ -252,24 +309,6 @@ class LibraryStore internal constructor(
             LibrarySort.TIMES_WATCHED -> T.library.sort.timesWatched
             LibrarySort.WATCHED -> T.library.sort.watched
             LibrarySort.NOT_WATCHED -> T.library.sort.notWatched
-        }
-
-        /**
-         * stremio-core `Sort::sort_items` (a stable sort over the most recently changed first); missing times count as
-         * oldest. Names go in the app language's collation, so "Élite" sorts among the E's, not after "Zorro".
-         */
-        private fun comparator(sort: LibrarySort): Comparator<LibraryItem> = when (sort) {
-            LibrarySort.LAST_WATCHED -> compareByDescending<LibraryItem, Long?>(nullsFirst()) { it.state.lastWatched }
-            LibrarySort.ADDED -> compareByDescending<LibraryItem, Long?>(nullsFirst()) { it.ctime }
-            LibrarySort.NAME -> compareBy(localeOrder(T.locale)) { it.name }
-            LibrarySort.NAME_REVERSE -> compareBy(localeOrder(T.locale).reversed()) { it.name }
-            LibrarySort.TIMES_WATCHED -> compareByDescending { it.state.timesWatched }
-            LibrarySort.WATCHED -> compareByDescending<LibraryItem> { it.isWatched }
-                .thenByDescending<LibraryItem, Long?>(nullsFirst()) { it.state.lastWatched }
-                .thenByDescending<LibraryItem, Long?>(nullsFirst()) { it.ctime }
-            LibrarySort.NOT_WATCHED -> compareBy<LibraryItem> { it.isWatched }
-                .thenBy<LibraryItem, Long?>(nullsFirst()) { it.state.lastWatched }
-                .thenBy<LibraryItem, Long?>(nullsFirst()) { it.ctime }
         }
     }
 }

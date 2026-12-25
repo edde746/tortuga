@@ -59,4 +59,18 @@ class FinishedTitlesTest {
             "watching the new episode finishes it again",
         )
     }
+
+    /** A series' card says it is watched once its last episode is, not after any episode. */
+    @Test
+    fun aSeriesWithoutAnAnswerIsWatchedWhileItRestsOnNoEpisodeLeft() {
+        val show = series("tt10", "2026-01-01T00:00:00Z", "2026-01-08T00:00:00Z")
+        fun at(videoId: String?, timeOffset: Long, flaggedWatched: Long) = watched(libraryItem("tt10"), show, 1)
+            .let { it.copy(state = it.state.copy(videoId = videoId, timeOffset = timeOffset, flaggedWatched = flaggedWatched)) }
+        val finale = at("tt10:1:2", 0, 1)
+        assertEquals(setOf("tt10"), finishedSeries(listOf(finale), emptyList(), now), "nothing out after it")
+        assertEquals(setOf("tt10"), finishedSeries(listOf(at(null, 0, 0)), emptyList(), now), "marked watched, never played")
+        assertEquals(emptySet(), finishedSeries(listOf(at("tt10:1:2", 1, 0)), emptyList(), now), "the next one is up")
+        assertEquals(emptySet(), finishedSeries(listOf(finale), listOf(show), now), "the addon's list knows better")
+        assertEquals(emptySet(), finishedSeries(listOf(movie("tt1", 1)), emptyList(), now), "a movie isn't a series")
+    }
 }

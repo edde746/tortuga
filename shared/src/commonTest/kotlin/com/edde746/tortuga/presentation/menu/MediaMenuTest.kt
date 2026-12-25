@@ -99,6 +99,11 @@ class MediaMenuTest {
         )
         val series = movie.copy(id = "tt9", type = "series", watched = true)
         assertEquals(listOf(MARK_UNWATCHED, CHOOSE_STREAM, ADD_TO_LIBRARY), series.menu.actions(), "a series' poster offers what a movie's does")
+        assertEquals(
+            listOf(MARK_WATCHED, MARK_UNWATCHED, CHOOSE_STREAM, ADD_TO_LIBRARY),
+            series.copy(watched = false, partlyWatched = true).menu.actions(),
+            "partway through, it can be marked either way",
+        )
         val channel = movie.copy(id = "yt1", type = "channel")
         assertEquals(listOf(MARK_WATCHED, ADD_TO_LIBRARY), channel.menu.actions(), "a channel's Play plays one of its videos, not the channel")
     }
@@ -243,7 +248,7 @@ class MediaMenuTest {
         assertEquals(null, data.library.item("p", "tt9"), "and nothing is marked")
         assertNull(actions(show).carryOut(title, videoId = null, MARK_WATCHED))
         assertEquals(listOf(true, true), watched())
-        assertEquals(TitleMark(inLibrary = false, watched = true), data.library.observeMarks("p").first()["tt9"])
+        assertEquals(TitleMark(inLibrary = false, watched = false, partlyWatched = true), data.library.observeMarks("p").first()["tt9"])
         actions(show).carryOut(title, videoId = null, MARK_UNWATCHED)
         assertEquals(listOf(false, false), watched())
     }

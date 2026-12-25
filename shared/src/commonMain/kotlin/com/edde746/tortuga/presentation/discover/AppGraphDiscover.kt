@@ -6,6 +6,7 @@ import com.edde746.tortuga.model.DeepLink
 import com.edde746.tortuga.presentation.board.hiddenWatchedTitles
 import com.edde746.tortuga.presentation.board.installedAddonsFlow
 import com.edde746.tortuga.presentation.board.posterCaptions
+import com.edde746.tortuga.presentation.board.titleMarks
 import com.edde746.tortuga.presentation.board.trackerCatalogSources
 import com.edde746.tortuga.presentation.menu.mediaActions
 
@@ -25,7 +26,7 @@ fun AppGraph.discoverStore(profileId: String, link: DeepLink.Discover?, host: Di
     parentScope = scope,
     network = network,
     offersDownloads = downloads != null,
-    marks = data.library.observeMarks(profileId),
+    marks = titleMarks(profileId),
     actions = mediaActions(profileId),
     disabledAddons = { addonRegistry(profileId).installed.value.filterNot { it.enabled }.mapTo(HashSet()) { it.descriptor.transportUrl } },
     kids = kidsGate(profileId),

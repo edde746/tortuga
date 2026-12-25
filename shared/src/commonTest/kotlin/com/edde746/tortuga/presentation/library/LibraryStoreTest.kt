@@ -21,6 +21,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -60,6 +61,8 @@ class LibraryStoreTest {
         )
         val host = Host()
 
+        val finished = MutableStateFlow(emptySet<String>())
+
         fun store(mode: LibraryMode) = LibraryStore(
             mode,
             when (mode) {
@@ -68,6 +71,7 @@ class LibraryStoreTest {
             },
             host, scope.backgroundScope,
             MediaActions("p", data.library, trackerMarks = null, scope.backgroundScope, notice = {}) { _, _ -> null }, flowOf(emptyMap()),
+            finishedSeries = finished,
         )
 
         /** Adds [id] a minute after the previous change. */
@@ -208,6 +212,28 @@ class LibraryStoreTest {
         store.menuAction("a", MediaAction.MARK_UNWATCHED)
         runCurrent()
         assertFalse(store.state.value.items.single { it.id == "a" }.watched)
+    }
+
+    /** One episode of it watched is no series watched: the check and the sorts wait for the last one out. */
+    @Test
+    fun aSeriesIsWatchedOnceEveryEpisodeOutIs() = runTest {
+        val f = Fixture(this)
+        f.add("tt1", "movie", "Alien")
+        f.add("tt2", "series", "Breaking Bad")
+        f.data.library.markWatched("p", MetaSnapshot("tt2", "series", "Breaking Bad", null, "poster"), true)
+        val store = f.store(LibraryMode.LIBRARY)
+        store.selectSort(LibrarySort.WATCHED)
+        runCurrent()
+        fun series() = store.state.value.items.single { it.id == "tt2" }
+        fun marks() = series().menu.map { it.action }.filter { it == MediaAction.MARK_WATCHED || it == MediaAction.MARK_UNWATCHED }
+        assertFalse(series().watched)
+        assertEquals(listOf(MediaAction.MARK_WATCHED, MediaAction.MARK_UNWATCHED), marks())
+
+        f.finished.value = setOf("tt2")
+        runCurrent()
+        assertTrue(series().watched)
+        assertEquals(listOf(MediaAction.MARK_UNWATCHED), marks())
+        assertEquals(listOf("tt2", "tt1"), store.state.value.items.map { it.id })
     }
 
     @Test

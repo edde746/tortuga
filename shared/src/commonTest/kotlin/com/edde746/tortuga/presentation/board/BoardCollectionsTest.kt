@@ -58,7 +58,7 @@ class BoardCollectionsTest {
         val layout = MutableStateFlow(layout)
         val host = Host()
         val store = BoardStore(
-            "p", flowOf(listOf(lists)), env.aggregator, env.data.library, flowOf(emptyList()),
+            flowOf(listOf(lists)), env.aggregator, flowOf(emptyMap()), flowOf(emptyList()),
             flowOf(emptyList()), this.layout, host, scope.backgroundScope, MutableStateFlow(NetworkState.ONLINE), offersDownloads = false,
             flowOf(emptyList()), flowOf(0), flowOf(false), StandardTestDispatcher(scope.testScheduler),
             MediaActions("p", env.data.library, trackerMarks = null, scope.backgroundScope, notice = {}) { _, _ -> null }, remote = false,

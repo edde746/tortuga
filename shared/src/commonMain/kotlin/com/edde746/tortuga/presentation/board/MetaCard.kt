@@ -20,7 +20,8 @@ import kotlin.math.roundToInt
  * @param rating the IMDb rating ("8.3"), when the addon sends one.
  * @param backgroundUrl a backdrop, e.g. behind the focused item on a TV.
  * @param preview the item as the catalog sent it: Detail draws its header from it while the title loads.
- * @param watched the title is watched at least once: a mark on the poster.
+ * @param watched the title is watched, a series every episode out: a mark on the poster.
+ * @param partlyWatched a series that isn't [watched], but an episode of it is: its menu marks it either way.
  * @param inLibrary the title is in the user's library.
  * @param download where its download stands, for its menu: a movie's, where this device has downloads; else null.
  * @param trailer the catalog item names a trailer this app can open, for its menu.
@@ -44,6 +45,7 @@ data class MetaCard(
     val trailer: Boolean = false,
     val watchlist: MenuWatchlist? = null,
     val caption: Boolean = true,
+    val partlyWatched: Boolean = false,
 ) : KidsGate.Card {
     /** The line under the title: "1994 · ★ 9.3", "1994", "★ 9.3", or null with neither. */
     val subtitle: String?
@@ -56,7 +58,9 @@ data class MetaCard(
 
     /** The item's menu (long press, right click): its store's `menuAction` carries an entry out. */
     val menu: List<MediaMenuEntry>
-        get() = mediaMenu(inLibrary, watched, chooseStream = choosesStream(type), download = download, trailer = trailer, watchlist = watchlist)
+        get() = mediaMenu(
+            inLibrary, watched, partlyWatched, chooseStream = choosesStream(type), download = download, trailer = trailer, watchlist = watchlist,
+        )
 }
 
 /**

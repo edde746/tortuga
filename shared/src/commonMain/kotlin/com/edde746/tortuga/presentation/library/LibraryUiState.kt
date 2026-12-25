@@ -102,7 +102,7 @@ data class LibrarySortOption(val sort: LibrarySort, val label: String, val selec
  * One library item.
  *
  * @param progress the resume position, 0 to 1, when there is one.
- * @param watched watched at least once.
+ * @param watched watched at least once; a title with episodes, every one out.
  * @param menu the item's menu (long press, right click): [LibraryStore.menuAction] carries an entry out.
  * @param newEpisodes the series' episodes out since it was last watched, as its addons list them (the badge).
  * @param caption its name shows under the artwork; false shows the artwork alone (Settings → Appearance → Hide titles

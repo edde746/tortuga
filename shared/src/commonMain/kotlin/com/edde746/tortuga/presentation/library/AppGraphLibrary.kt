@@ -14,8 +14,8 @@ import kotlinx.coroutines.flow.combine
  * episodes. Its rows follow the profile's "Hide titles under posters" ([posterCaptions]).
  */
 fun AppGraph.libraryStore(profileId: String, host: LibraryHost): LibraryStore = LibraryStore(
-    LibraryMode.LIBRARY, data.library.observeLibrary(profileId), host, scope, mediaActions(profileId), newEpisodeCounts(profileId), kidsGate(profileId),
-    posterCaptions(profileId),
+    LibraryMode.LIBRARY, libraryFlows(profileId).library, host, scope, mediaActions(profileId), newEpisodeCounts(profileId), kidsGate(profileId),
+    posterCaptions(profileId), libraryFlows(profileId).finished,
 )
 
 /**
@@ -24,7 +24,7 @@ fun AppGraph.libraryStore(profileId: String, host: LibraryHost): LibraryStore = 
  */
 fun AppGraph.continueWatchingStore(profileId: String, host: LibraryHost): LibraryStore = LibraryStore(
     LibraryMode.CONTINUE_WATCHING, continueWatching(profileId, Int.MAX_VALUE), host, scope, mediaActions(profileId), newEpisodeCounts(profileId),
-    kidsGate(profileId),
+    kidsGate(profileId), finishedSeries = libraryFlows(profileId).finished,
 )
 
 /**

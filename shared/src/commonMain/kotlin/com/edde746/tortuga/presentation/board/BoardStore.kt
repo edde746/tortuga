@@ -10,7 +10,6 @@ import com.edde746.tortuga.collections.CollectionSources
 import com.edde746.tortuga.collections.SourceState
 import com.edde746.tortuga.collections.note
 import com.edde746.tortuga.data.library.LibraryItem
-import com.edde746.tortuga.data.library.LibraryRepository
 import com.edde746.tortuga.data.library.TitleMark
 import com.edde746.tortuga.data.profile.HomeCatalog
 import com.edde746.tortuga.data.settings.HomeLayout
@@ -84,7 +83,7 @@ import kotlin.coroutines.cancellation.CancellationException
  * - Continue Watching follows its items ([continueWatchingItems]) and stays first; the layout can hide it
  *   ([HomeLayout.CONTINUE_WATCHING]). A library write that leaves its cards as they were publishes nothing. Each card
  *   counts its series' new episodes ([newEpisodes], [ContinueWatchingCard.newEpisodes]).
- * - Every card follows its title's library state ([LibraryRepository.observeMarks]) and its download's on this device
+ * - Every card follows its title's library state ([titleMarks]) and its download's on this device
  *   ([MediaActions.downloadMarks]): watched, in the library, downloaded. [actions] carries out its menu's entries
  *   ([MetaCard.menu], [ContinueWatchingCard.menu]), and says so over the app's screens when one can't be.
  * - While the device is offline ([network]) the Board says so ([BoardBody.Offline]), pointing to Downloads where
@@ -125,10 +124,10 @@ import kotlin.coroutines.cancellation.CancellationException
  * Answers and library items become cards on [parseDispatcher]. Call everything on the main thread; [release] ends it.
  */
 class BoardStore internal constructor(
-    private val profileId: String,
     private val installedAddons: Flow<List<Descriptor>>,
     private val aggregator: AddonAggregator,
-    private val library: LibraryRepository,
+    /** What the cards show of their titles, by id ([titleMarks]). */
+    private val titleMarks: Flow<Map<String, TitleMark>>,
     /** Continue Watching's items, most recently changed first, at most [CONTINUE_WATCHING_LIMIT]; read while it shows. */
     private val continueWatchingItems: Flow<List<LibraryItem>>,
     private val trackerSources: Flow<List<TrackerCatalogSource>>,
@@ -332,7 +331,7 @@ class BoardStore internal constructor(
             }
         }
         scope.launch {
-            library.observeMarks(profileId).distinctUntilChanged().collect {
+            titleMarks.distinctUntilChanged().collect {
                 marks = it
                 publish()
             }

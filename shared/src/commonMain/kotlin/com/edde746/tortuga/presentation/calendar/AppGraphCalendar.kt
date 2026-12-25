@@ -8,6 +8,7 @@ import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.net.asTimeSource
 import com.edde746.tortuga.net.delayWhileLeft
 import com.edde746.tortuga.presentation.board.installedAddonsFlow
+import com.edde746.tortuga.presentation.library.libraryFlows
 import com.edde746.tortuga.trackers.firstMeta
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -25,7 +26,7 @@ import kotlinx.coroutines.launch
 import kotlin.time.Instant
 
 fun AppGraph.calendarStore(profileId: String, host: CalendarHost): CalendarStore = CalendarStore(
-    episodeFeed(profileId, Extras.CALENDAR_VIDEOS_IDS) { it.onCalendar }, data.library.observeLibrary(profileId), host, clock, scope,
+    episodeFeed(profileId, Extras.CALENDAR_VIDEOS_IDS) { it.onCalendar }, libraryFlows(profileId).library, host, clock, scope,
     kidsGate(profileId), data.settings.observe(profileId), foreground,
 )
 
@@ -72,7 +73,7 @@ internal fun AppGraph.newEpisodesUpNext(profileId: String): Flow<List<LibraryIte
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 private fun <T> AppGraph.newEpisodes(profileId: String, of: (List<LibraryItem>, List<MetaItem>, Instant) -> T): Flow<T> {
-    val library = data.library.observeLibrary(profileId)
+    val library = libraryFlows(profileId).library
     val feed = episodeFeed(profileId, Extras.LAST_VIDEOS_IDS) { it.followsNewEpisodes }
     return combine(feed.state, library, foreground) { answers, items, shown -> Triple(answers.metas, items, shown) }
         .transformLatest { (metas, items, shown) ->
@@ -92,7 +93,7 @@ private fun <T> AppGraph.newEpisodes(profileId: String, of: (List<LibraryItem>, 
 internal fun AppGraph.episodeFeed(
     profileId: String,
     extraName: String,
-    library: Flow<List<LibraryItem>> = data.library.observeLibrary(profileId),
+    library: Flow<List<LibraryItem>> = libraryFlows(profileId).library,
     key: String = extraName,
     parts: Int = 1,
     follows: (LibraryItem) -> Boolean,

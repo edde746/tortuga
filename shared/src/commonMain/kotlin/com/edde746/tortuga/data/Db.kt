@@ -86,6 +86,10 @@ internal class Db(
     /** [query]'s rows, now and after every change to its tables; a read that finds the database busy runs again. */
     fun <T : Any> observeList(query: Query<T>): Flow<List<T>> = query.asFlow().map { useDriver { it.executeAsList() } }.busyRetried()
 
+    /** [observeList]'s rows as [read] makes them, on [io] too. */
+    fun <T : Any, R> observeList(query: Query<T>, read: (T) -> R): Flow<List<R>> =
+        query.asFlow().map { useDriver { it.executeAsList().map(read) } }.busyRetried()
+
     /** [query]'s row or null, now and after every change to its tables; a read that finds the database busy runs again. */
     fun <T : Any> observeOneOrNull(query: Query<T>): Flow<T?> = query.asFlow().map { useDriver { it.executeAsOneOrNull() } }.busyRetried()
 

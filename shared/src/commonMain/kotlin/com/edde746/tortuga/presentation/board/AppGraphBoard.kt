@@ -31,10 +31,9 @@ fun AppGraph.boardStore(
     watchingTogether: Flow<Int>,
     kidsProfile: Flow<Boolean>,
 ): BoardStore = BoardStore(
-    profileId = profileId,
     installedAddons = installedAddonsFlow(profileId),
     aggregator = aggregator,
-    library = data.library,
+    titleMarks = titleMarks(profileId),
     continueWatchingItems = continueWatching(profileId, BoardStore.CONTINUE_WATCHING_LIMIT),
     trackerSources = trackerCatalogSources(profileId),
     homeLayout = data.settings.observe(profileId).map { it.homeRows }.distinctUntilChanged(),

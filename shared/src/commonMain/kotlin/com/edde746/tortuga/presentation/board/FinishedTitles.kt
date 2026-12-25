@@ -2,13 +2,16 @@ package com.edde746.tortuga.presentation.board
 
 import com.edde746.tortuga.app.AppGraph
 import com.edde746.tortuga.data.library.LibraryItem
+import com.edde746.tortuga.data.library.TitleMark
 import com.edde746.tortuga.data.library.WatchedBitField
+import com.edde746.tortuga.data.library.hasEpisodes
 import com.edde746.tortuga.model.Extras
 import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.model.Video
 import com.edde746.tortuga.net.delayWhileLeft
 import com.edde746.tortuga.presentation.calendar.EpisodeFeedState
 import com.edde746.tortuga.presentation.calendar.episodeFeed
+import com.edde746.tortuga.presentation.library.libraryFlows
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -30,15 +33,40 @@ import kotlin.time.Instant
  * seasons): a series counts as finished when those that are out are watched.
  */
 internal fun finishedTitles(items: List<LibraryItem>, metas: List<MetaItem>, now: Instant): Set<String> {
-    val byId = metas.filter { it.videos.isNotEmpty() }.groupBy { it.id }
-    return items.filterTo(mutableListOf()) { item ->
-        if (item.type == "movie") return@filterTo item.isWatched
-        val meta = byId[item.id]?.first() ?: return@filterTo false
-        if (meta.preview.isLive) return@filterTo false
+    val answers = Answers(metas)
+    return items.mapNotNullTo(HashSet()) { item ->
+        item.id.takeIf { if (item.type == "movie") item.isWatched else answers.finished(item, now) == true }
+    }
+}
+
+/**
+ * The ids of the series (any episodic type, [hasEpisodes]) of [items] whose cards say they are watched, by [now]: finished
+ * as [finishedTitles] says; one [metas] don't answer for (offline, an addon without last videos, the answer still on its
+ * way) while its item rests as finishing it leaves it: watched, with no episode left to go on with.
+ */
+internal fun finishedSeries(items: List<LibraryItem>, metas: List<MetaItem>, now: Instant): Set<String> {
+    val answers = Answers(metas)
+    return items.mapNotNullTo(HashSet()) { item ->
+        item.id.takeIf { hasEpisodes(item.type) && (answers.finished(item, now) ?: item.restsFinished) }
+    }
+}
+
+/** Counted as watched, at no position, and on no episode but one played to its end ([com.edde746.tortuga.data.library.settled]). */
+private val LibraryItem.restsFinished: Boolean
+    get() = isWatched && state.timeOffset == 0L && (state.videoId == null || state.flaggedWatched == 1L)
+
+/** The first of [metas] with each id and videos. */
+private class Answers(metas: List<MetaItem>) {
+    private val byId = HashMap<String, MetaItem>().also { map -> metas.forEach { if (it.videos.isNotEmpty()) map.getOrPut(it.id) { it } } }
+
+    /** The videos of the series [item] out by [now] are all marked watched; null without an answer. */
+    fun finished(item: LibraryItem, now: Instant): Boolean? {
+        val meta = byId[item.id] ?: return null
+        if (meta.preview.isLive) return false
         val out = meta.videos.filter { it.seriesInfo?.season != 0 && it.isOutBy(now) }
         val marks = WatchedBitField.of(item.state.watchedVideos, meta)
-        out.isNotEmpty() && out.all { marks.isWatched(it.id) }
-    }.mapTo(HashSet()) { it.id }
+        return out.isNotEmpty() && out.all { marks.isWatched(it.id) }
+    }
 }
 
 /** The first release after [now] among [metas]' videos, when [finishedTitles] may change with time alone; null with none. */
@@ -56,22 +84,39 @@ private fun Video.isOutBy(now: Instant): Boolean = released?.let { it <= now } ?
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal fun AppGraph.hiddenWatchedTitles(profileId: String): Flow<Set<String>> =
-    data.settings.observe(profileId).map { it.hideWatched }.distinctUntilChanged().flatMapLatest { hide ->
-        if (!hide) return@flatMapLatest flowOf(emptySet())
-        val watched = data.library.observeWatched(profileId)
-        val feed = episodeFeed(profileId, Extras.LAST_VIDEOS_IDS, watched, key = FINISHED_FEED, parts = FINISHED_PARTS) { it.type != "movie" }
-        val answered = feed.state.onStart { emit(EpisodeFeedState(emptyList(), asked = false, loading = true)) }
-        combine(answered, watched, foreground) { answers, items, shown -> Triple(answers.metas, items, shown) }
-            .transformLatest { (metas, items, shown) ->
-                while (true) {
-                    val now = clock.now()
-                    emit(finishedTitles(items, metas, now))
-                    val next = nextRelease(metas, now)?.takeIf { shown } ?: break
-                    delayWhileLeft { next - clock.now() }
-                }
+    data.settings.observe(profileId).map { it.hideWatched }.distinctUntilChanged()
+        .flatMapLatest { hide -> if (hide) watchedTitles(profileId, ::finishedTitles) else flowOf(emptySet()) }
+
+/**
+ * What [profileId]'s cards show of their titles, by id: in the library, watched ([finishedSeries] for one with episodes),
+ * or watched in part.
+ */
+internal fun AppGraph.titleMarks(profileId: String): Flow<Map<String, TitleMark>> = libraryFlows(profileId).marks
+
+/** [TitleMark]s of [marks], the library's, with the [finished] series watched. */
+internal fun withFinished(marks: Map<String, TitleMark>, finished: Set<String>): Map<String, TitleMark> =
+    marks.mapValues { (id, mark) -> if (mark.partlyWatched && id in finished) mark.copy(watched = true, partlyWatched = false) else mark }
+
+/**
+ * [of] the profile's watched titles, the addons' last videos of the series among them and the time: at once, then as either
+ * changes, as one of their episodes comes out and as the app returns to the foreground.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+internal fun AppGraph.watchedTitles(profileId: String, of: (List<LibraryItem>, List<MetaItem>, Instant) -> Set<String>): Flow<Set<String>> {
+    val watched = libraryFlows(profileId).watched
+    val feed = episodeFeed(profileId, Extras.LAST_VIDEOS_IDS, watched, key = FINISHED_FEED, parts = FINISHED_PARTS) { hasEpisodes(it.type) }
+    val answered = feed.state.onStart { emit(EpisodeFeedState(emptyList(), asked = false, loading = true)) }
+    return combine(answered, watched, foreground) { answers, items, shown -> Triple(answers.metas, items, shown) }
+        .transformLatest { (metas, items, shown) ->
+            while (true) {
+                val now = clock.now()
+                emit(of(items, metas, now))
+                val next = nextRelease(metas, now)?.takeIf { shown } ?: break
+                delayWhileLeft { next - clock.now() }
             }
-            .distinctUntilChanged()
-    }
+        }
+        .distinctUntilChanged()
+}
 
 /** The key of the feed of the profile's watched series' last videos ([AppGraph.episodeFeed]). */
 private const val FINISHED_FEED = "finished"

@@ -53,7 +53,7 @@ class FolderStoreTest {
         val trackers = MutableStateFlow(trackers)
         val host = Host()
         val store = FolderStore(
-            "p", "c", "f", collections, this.addons, this.trackers, traktLists = null, env.aggregator, env.data.library,
+            "c", "f", collections, this.addons, this.trackers, traktLists = null, env.aggregator, env.data.library.observeMarks("p"),
             MediaActions("p", env.data.library, trackerMarks = null, scope.backgroundScope, notice = {}) { _, _ -> null },
             host, scope.backgroundScope, noteActions = true,
         )

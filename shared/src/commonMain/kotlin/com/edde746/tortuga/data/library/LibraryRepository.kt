@@ -51,27 +51,36 @@ class LibraryRepository internal constructor(private val db: Db) {
 
     /** The user's library (added and not removed), most recently changed first. */
     fun observeLibrary(profileId: String): Flow<List<LibraryItem>> =
-        db.observeList(db.database.libraryItemQueries.selectLibrary(profileId)).map { rows -> rows.map { it.toModel() } }
+        db.observeList(db.database.libraryItemQueries.selectLibrary(profileId)) { it.toModel() }
 
     /**
      * The items with a resume position, most recently changed first: Continue Watching, without the series a new
      * episode brings back ([com.edde746.tortuga.presentation.library.continueWatching] adds them).
      */
     fun observeContinueWatching(profileId: String, limit: Int): Flow<List<LibraryItem>> =
-        db.observeList(db.database.libraryItemQueries.selectContinueWatching(profileId, limit.toLong()))
-            .map { rows -> rows.map { it.toModel() } }
+        db.observeList(db.database.libraryItemQueries.selectContinueWatching(profileId, limit.toLong())) { it.toModel() }
 
-    /** The profile's titles in the library or watched at least once, by id: what a catalog card shows of its title. */
+    /**
+     * The profile's titles in the library or watched, by id: what a catalog card shows of its title. Whether all of a
+     * series is watched its item doesn't say, only that something of it is ([TitleMark.partlyWatched]); its episodes do
+     * ([com.edde746.tortuga.presentation.board.titleMarks]).
+     */
     fun observeMarks(profileId: String): Flow<Map<String, TitleMark>> =
-        db.observeList(db.database.libraryItemQueries.selectMarks(profileId))
-            .map { rows -> rows.associate { it.item_id to TitleMark(inLibrary = !it.removed, watched = it.times_watched > 0) } }
+        db.observeList(db.database.libraryItemQueries.selectMarks(profileId)) { row ->
+            val counted = row.times_watched > 0
+            row.item_id to if (hasEpisodes(row.type)) {
+                TitleMark(inLibrary = !row.removed, watched = false, partlyWatched = counted || WatchedBitField.marksAny(row.watched))
+            } else {
+                TitleMark(inLibrary = !row.removed, watched = counted)
+            }
+        }.map { it.toMap() }
 
     /**
      * The profile's titles watched at least once or with a video marked watched, in the library or not, most recently
      * changed first.
      */
     fun observeWatched(profileId: String): Flow<List<LibraryItem>> =
-        db.observeList(db.database.libraryItemQueries.selectWatched(profileId)).map { rows -> rows.map { it.toModel() } }
+        db.observeList(db.database.libraryItemQueries.selectWatched(profileId)) { it.toModel() }
 
     suspend fun item(profileId: String, itemId: String): LibraryItem? =
         db.read { libraryItemQueries.selectLive(profileId, itemId).executeAsOneOrNull()?.toModel() }

@@ -11,6 +11,7 @@ import com.edde746.tortuga.model.AddonJson
 import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.playback.resolve.lcgBytes
 import com.edde746.tortuga.playback.session.json
+import com.edde746.tortuga.presentation.board.titleMarks
 import com.edde746.tortuga.presentation.board.toCard
 import com.edde746.tortuga.presentation.downloads.downloaded
 import com.edde746.tortuga.presentation.downloads.installMetaAddon
@@ -143,7 +144,7 @@ class CardMarksTest {
         app.close()
         h.advance(5.seconds)
 
-        val marks = h.data.library.observeMarks(h.profileId).first()
+        val marks = h.graph.titleMarks(h.profileId).first()
         assertEquals(listOf(true, true, true, true), shows.map { marks.getValue(it.id).watched })
     }
 }

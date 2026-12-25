@@ -3,6 +3,7 @@ package com.edde746.tortuga.presentation.search
 import com.edde746.tortuga.app.AppGraph
 import com.edde746.tortuga.presentation.board.installedAddonsFlow
 import com.edde746.tortuga.presentation.board.posterCaptions
+import com.edde746.tortuga.presentation.board.titleMarks
 import com.edde746.tortuga.presentation.menu.mediaActions
 
 /**
@@ -20,7 +21,7 @@ fun AppGraph.searchStore(profileId: String, query: String?, host: SearchHost): S
     parentScope = scope,
     network = network,
     offersDownloads = downloads != null,
-    marks = data.library.observeMarks(profileId),
+    marks = titleMarks(profileId),
     actions = mediaActions(profileId),
     kids = kidsGate(profileId),
     posterCaptions = posterCaptions(profileId),

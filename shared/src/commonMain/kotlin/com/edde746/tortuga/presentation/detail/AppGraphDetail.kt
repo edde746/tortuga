@@ -5,6 +5,7 @@ import com.edde746.tortuga.app.addonEvents
 import com.edde746.tortuga.app.addonRegistry
 import com.edde746.tortuga.model.MetaItemPreview
 import com.edde746.tortuga.playback.players.PlayerAppHandoff
+import com.edde746.tortuga.presentation.board.titleMarks
 import com.edde746.tortuga.presentation.menu.mediaActions
 import com.edde746.tortuga.presentation.navigation.DetailVideoAction
 import kotlinx.coroutines.flow.Flow
@@ -68,7 +69,7 @@ fun AppGraph.detailStore(
         videoActionAgain = videoActionAgain,
         sharing = sharing,
         relatedTitles = RelatedTitles(aggregator, trackers?.related),
-        titleMarks = data.library.observeMarks(profileId),
+        titleMarks = titleMarks(profileId),
         actions = mediaActions(profileId),
         kids = kidsGate(profileId),
         opensVideoInOtherApps = flavor.opensVideoInOtherApps,

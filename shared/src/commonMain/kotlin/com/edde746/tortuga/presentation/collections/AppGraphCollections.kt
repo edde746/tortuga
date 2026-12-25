@@ -5,6 +5,7 @@ import com.edde746.tortuga.app.addonRegistry
 import com.edde746.tortuga.presentation.board.hiddenWatchedTitles
 import com.edde746.tortuga.presentation.board.installedAddonsFlow
 import com.edde746.tortuga.presentation.board.posterCaptions
+import com.edde746.tortuga.presentation.board.titleMarks
 import com.edde746.tortuga.presentation.board.trackerCatalogSources
 import com.edde746.tortuga.presentation.menu.mediaActions
 import kotlinx.coroutines.flow.first
@@ -15,7 +16,6 @@ import kotlinx.coroutines.flow.first
  */
 fun AppGraph.folderStore(profileId: String, collectionId: String, folderId: String, host: FolderHost, kidsProfile: Boolean): FolderStore =
     FolderStore(
-        profileId = profileId,
         collectionId = collectionId,
         folderId = folderId,
         collections = data.collections.observe(profileId),
@@ -23,7 +23,7 @@ fun AppGraph.folderStore(profileId: String, collectionId: String, folderId: Stri
         trackerSources = trackerCatalogSources(profileId),
         traktLists = trackers?.traktLists,
         aggregator = aggregator,
-        library = data.library,
+        titleMarks = titleMarks(profileId),
         actions = mediaActions(profileId),
         host = host,
         parentScope = scope,

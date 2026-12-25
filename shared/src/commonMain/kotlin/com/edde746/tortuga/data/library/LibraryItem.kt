@@ -34,8 +34,14 @@ data class LibraryItem(
     val isInContinueWatching: Boolean
         get() = type != "other" && type != "tv" && (!removed || temp) && state.timeOffset > 0
 
-    /** Watched at least once (Stremio's `LibraryItem::watched`). */
+    /**
+     * Watched at least once (Stremio's `LibraryItem::watched`): of a title with episodes, any one of them. Whether all of
+     * it is, its episodes say ([com.edde746.tortuga.presentation.board.finishedSeries]).
+     */
     val isWatched: Boolean get() = state.timesWatched > 0
+
+    /** Something of it is watched: it counts as watched ([isWatched]), or a video is marked. */
+    internal val isPartlyWatched: Boolean get() = isWatched || WatchedBitField.marksAny(state.watchedVideos)
 
     /** Position as a fraction of the duration, 0 when either is unknown. */
     val progress: Double
@@ -68,12 +74,20 @@ data class LibraryItemState(
     val noNotif: Boolean,
 )
 
-/** A title's place in the library as a catalog card shows it ([LibraryRepository.observeMarks]). */
+/**
+ * A title of [type] has episodes, which are watched one by one: a series or any other type but Stremio's `movie`, `tv`
+ * (a live channel) and `other`.
+ */
+internal fun hasEpisodes(type: String): Boolean = type != "movie" && type != "tv" && type != "other"
+
+/** A title's place in the library as a catalog card shows it ([com.edde746.tortuga.presentation.board.titleMarks]). */
 data class TitleMark(
     /** In the user's library (added, not removed). */
     val inLibrary: Boolean,
-    /** Watched at least once ([LibraryItem.isWatched]). */
+    /** Watched at least once ([LibraryItem.isWatched]); a title with episodes ([hasEpisodes]), every one out. */
     val watched: Boolean,
+    /** Not [watched], but an episode of it is. */
+    val partlyWatched: Boolean = false,
 )
 
 /**

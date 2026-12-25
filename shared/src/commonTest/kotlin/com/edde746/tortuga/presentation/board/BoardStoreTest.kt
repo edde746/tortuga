@@ -186,7 +186,7 @@ class BoardStoreTest {
         val watching = MutableStateFlow(0)
         val stale = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
         val store = BoardStore(
-            "p", this.addons, env.aggregator, env.data.library, env.data.library.observeContinueWatching("p", BoardStore.CONTINUE_WATCHING_LIMIT),
+            this.addons, env.aggregator, env.data.library.observeMarks("p"), env.data.library.observeContinueWatching("p", BoardStore.CONTINUE_WATCHING_LIMIT),
             this.trackers, this.layout, host, scope.backgroundScope, network, offersDownloads,
             flowOf(emptyList()), watching, flowOf(false), StandardTestDispatcher(scope.testScheduler),
             MediaActions("p", env.data.library, trackerMarks = null, scope.backgroundScope, notice = {}) { _, _ -> null }, remote,

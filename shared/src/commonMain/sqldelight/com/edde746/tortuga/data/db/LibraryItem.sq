@@ -73,8 +73,8 @@ ORDER BY mtime DESC;
 
 -- What a catalog card shows of its title (presentation/board/MetaCard.kt): the titles in the library or watched.
 selectMarks:
-SELECT item_id, removed, times_watched FROM library_item
-WHERE profile_id = ? AND deleted = 0 AND (removed = 0 OR times_watched > 0);
+SELECT item_id, type, removed, times_watched, watched FROM library_item
+WHERE profile_id = ? AND deleted = 0 AND (removed = 0 OR times_watched > 0 OR watched IS NOT NULL);
 
 -- The titles watched at least once or with a video marked watched, in the library or not, newest first: what
 -- Settings' "Hide watched titles" reads (presentation/board/FinishedTitles.kt).

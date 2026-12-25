@@ -50,6 +50,7 @@ import com.edde746.tortuga.playback.subtitles.SubtitleFiles
 import com.edde746.tortuga.playback.subtitles.SubtitleResolver
 import com.edde746.tortuga.playback.suggest.StreamPicks
 import com.edde746.tortuga.presentation.calendar.EpisodeFeed
+import com.edde746.tortuga.presentation.library.LibraryFlows
 import com.edde746.tortuga.presentation.menu.WatchlistRequest
 import com.edde746.tortuga.presentation.player.DiscordPresence
 import com.edde746.tortuga.presentation.player.DiscordPresenceHost
@@ -172,6 +173,9 @@ class AppGraph internal constructor(
 
     /** Each profile's [EpisodeFeed]s by extra, kept for the app's life. */
     internal val episodeFeeds = mutableMapOf<Pair<String, String>, EpisodeFeed>()
+
+    /** Each profile's library as the screens follow it, kept for the app's life. */
+    internal val libraryFlows = mutableMapOf<String, LibraryFlows>()
 
     /** Each profile's series whose last videos don't say which episode comes next, whole, kept for the app's life. */
     internal val wholeTitles = mutableMapOf<String, AskedMetas>()

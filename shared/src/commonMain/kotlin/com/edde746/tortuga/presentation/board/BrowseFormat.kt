@@ -110,7 +110,7 @@ internal fun List<MetaItemPreview>.toCards(opensVideoInOtherApps: Boolean): List
     distinctBy { it.id }.map { it.toCard(opensVideoInOtherApps) }
 
 /**
- * The cards with their titles' library state from [marks] ([MetaCard.watched], [MetaCard.inLibrary]), their
+ * The cards with their titles' library state from [marks] ([MetaCard.watched], [MetaCard.partlyWatched], [MetaCard.inLibrary]), their
  * downloads' from [downloads] ([MetaCard.download]), their Watchlist entries from [watchlists]
  * ([MetaCard.watchlist]) and [caption] ([MetaCard.caption]); on a kids profile ([kids]) without a trailer that opens a
  * web page ([MetaCard.trailer]). The same list when no card's differs, the same card where it doesn't.
@@ -125,16 +125,20 @@ internal fun List<MetaCard>.marked(
     fun MetaCard.marked(): MetaCard {
         val mark = marks[id]
         val watched = mark?.watched == true
+        val partlyWatched = mark?.partlyWatched == true
         val inLibrary = mark?.inLibrary == true
         val download = downloads.menuDownload(type, id, videoId = null)
         val watchlist = watchlists?.menu(type, id)
         val trailer = trailer && (!kids || preview?.trailerStreams.orEmpty().any { it.playability.forProfile(kids) !is StreamPlayability.Unsupported })
         if (this.watched == watched && this.inLibrary == inLibrary && this.download == download && this.watchlist == watchlist &&
-            this.caption == caption && this.trailer == trailer
+            this.caption == caption && this.trailer == trailer && this.partlyWatched == partlyWatched
         ) {
             return this
         }
-        return copy(watched = watched, inLibrary = inLibrary, download = download, trailer = trailer, watchlist = watchlist, caption = caption)
+        return copy(
+            watched = watched, inLibrary = inLibrary, download = download, trailer = trailer, watchlist = watchlist, caption = caption,
+            partlyWatched = partlyWatched,
+        )
     }
     return if (all { it.marked() === it }) this else map { it.marked() }
 }
