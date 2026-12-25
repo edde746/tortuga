@@ -80,7 +80,8 @@ data class TrackerQueueCounts(val queued: Int, val failed: Int, val lastFailure:
  *   walks backwards;
  * - a claim made while the entry's own set-back (its unwatched write) waits is queued behind it, under a key of its own
  *   ([AFTER]): the claim alone would leave an entry that is further along where it is. [setBackWaits] says whether one
- *   does; a write that covers everything covers both.
+ *   does; a write that covers everything covers both;
+ * - a set-back that changes nothing after the ones waiting (they take the entry further back) is left out.
  *
  * A write given up on ([TrackerWriteFailure]) stays as a failed write: [observeCounts] counts it until a newer write
  * for its key replaces it, a write that went through covers it ([invalidate]), or its account's writes are dropped.
@@ -146,6 +147,11 @@ class TrackerWriteQueue internal constructor(private val db: Db) {
         val setBack = progressClaim != null && queued?.isSetBack == true
         val claims = listOfNotNull(queued, behind).mapNotNull { row -> row.progress_claim.takeIf { row.failure == null } }
         if (progressClaim != null && claims.any { it > progressClaim }) return@write false
+        if (content is QueuedTrackerContent.Mark && !content.watched && queued?.isSetBack == true) {
+            val from = content.context.animeEpisode
+            val waiting = queued.setBackFrom()
+            if (from != null && waiting != null && waiting < from && claims.none { it >= from }) return@write true
+        }
         if (!setBack) q.trackerQueries.deleteQueuedByKey(profileId, service.id, coalesceKey)
         q.trackerQueries.deleteQueuedByKey(profileId, service.id, coalesceKey + AFTER)
         val key = if (setBack) coalesceKey + AFTER else coalesceKey
@@ -244,6 +250,13 @@ class TrackerWriteQueue internal constructor(private val db: Db) {
         /** An unwatched write still waiting; of a series entry, where a watched one claims progress, its set-back. */
         private val Tracker_write_queue.isSetBack: Boolean
             get() = failure == null && !watched && rating == null && !watchlist && progress_claim == null
+
+        /** The episode a set-back takes its entry back before; `null` for one that names none or no longer reads. */
+        private fun Tracker_write_queue.setBackFrom(): Int? = try {
+            mark(context_json, watched).context.animeEpisode
+        } catch (_: IllegalArgumentException) {
+            null
+        }
 
         /** @throws IllegalArgumentException when the row's content doesn't decode. */
         private fun Tracker_write_queue.toModel(service: TrackerService) = QueuedTrackerWrite(

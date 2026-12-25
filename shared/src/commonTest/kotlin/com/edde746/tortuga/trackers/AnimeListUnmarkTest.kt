@@ -203,6 +203,21 @@ class AnimeListUnmarkTest {
         }
     }
 
+    /** Two seasons of one entry unmarked while the service is out of reach: it ends where both sent at once would leave it. */
+    @Test
+    fun aSetBackThatWaitsIsNotReplacedByOneThatTakesTheEntryLessFarBack() = runTest {
+        val list = MalList(this, mutableMapOf(HUNTER_X_HUNTER to 100))
+        val f = connected(list)
+        for (season in 1..2) {
+            list.failNextRead = { throw IOException("offline") }
+            f.unmark(hunterXHunter, season)
+        }
+        f.coordinator.replayQueuedWrites()
+        f.drain()
+        assertEquals(listOf("$HUNTER_X_HUNTER=0"), list.writes)
+        assertEquals(emptyList(), f.queued())
+    }
+
     @Test
     fun anEpisodeMarkedOnACompletedEntryThatCanNotBeReadIsReplayedAsARewatch() = runTest {
         val list = MalList(this, mutableMapOf(HERO_ACADEMIA_2 to 25), completed = setOf(HERO_ACADEMIA_2))

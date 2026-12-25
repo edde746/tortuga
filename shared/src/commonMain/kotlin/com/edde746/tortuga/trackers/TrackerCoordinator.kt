@@ -1098,7 +1098,7 @@ class TrackerCoordinator internal constructor(
             return false
         }
         val write = UnsavedWrite(b.service, b.account.connectedAt, key, content, claim, clock.now().toEpochMilliseconds())
-        forgetUnsaved(b.service, key, claim)
+        forgetUnsaved(b.service, key, claim, keepSetBacks = tracker is SeriesProgress && write.isSetBack)
         val queued = try {
             // Older ones first: the queue holds a claim behind the set-back made before it.
             restoreUnsaved()
@@ -1142,10 +1142,17 @@ class TrackerCoordinator internal constructor(
     /**
      * Drops the writes for [key] waiting in memory that a newer one covers: all of them when its [claim] is `null`,
      * otherwise claims up to it and writes that claim nothing but a set-back (the queue's rule,
-     * [TrackerWriteQueue.invalidate]).
+     * [TrackerWriteQueue.invalidate]). [keepSetBacks]: the newer one is a set-back itself, which an earlier one may take
+     * further back; the queue weighs them.
      */
-    private fun forgetUnsaved(service: TrackerService, key: String, claim: Long?) {
-        unsaved.removeAll { it.service == service && it.key == key && (claim == null || if (it.claim == null) !it.isSetBack else it.claim <= claim) }
+    private fun forgetUnsaved(service: TrackerService, key: String, claim: Long?, keepSetBacks: Boolean = false) {
+        unsaved.removeAll {
+            it.service == service && it.key == key && when {
+                claim == null -> !(keepSetBacks && it.isSetBack)
+                it.claim == null -> !it.isSetBack
+                else -> it.claim <= claim
+            }
+        }
     }
 
     /** Drops the queued writes for [key] that a write which went through covers ([TrackerWriteQueue.invalidate]). */
