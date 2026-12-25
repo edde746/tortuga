@@ -167,6 +167,21 @@ class TrackerCoordinatorTest {
         assertEquals(emptyList(), f.queued(), "Trakt took the stop")
     }
 
+    /** A quit doesn't wait for the entry behind the stop, which the service's spacing holds back. */
+    @Test
+    fun aQuitOnceTheStopIsThroughLeavesNoWatchToSendAgain() = runTest {
+        val f = fixture()
+        f.connect(TRAKT)
+        f.observer.onVideoStarted(movieMeta(), "tt0111161", at(0), playing = true)
+        f.play(1, 980)
+        assertEquals(1, f.queued().size)
+        f.tracker(TRAKT).latency = 2_100.milliseconds
+        f.observer.onVideoStopped(at(980))
+        f.hub.settle()
+        assertEquals(listOf("scrobble START 0", "scrobble STOP 98"), f.calls(TRAKT))
+        assertEquals(emptyList(), f.queued())
+    }
+
     @Test
     fun jumpsOfMoreThanFiveSecondsAreSeeksWithinEachServicesPolicy() = runTest {
         val f = fixture()
