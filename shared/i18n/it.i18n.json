@@ -1969,6 +1969,7 @@
     "noChannels": "Questa guida non ha canali per questo giorno.",
     "noGuide": "Nessun add-on installato offre una guida TV.",
     "failed": "Impossibile caricare la guida: ${reason}",
+    "partFailed": "Impossibile caricare tutta la guida: ${reason}",
     "cast": "Con ${names}",
     "directors": "Regia di ${names}"
   },
@@ -1981,6 +1982,7 @@
     "emptyLibrary": "Aggiungi delle serie alla tua libreria per vederne qui gli episodi.",
     "noAddon": "Nessuno dei tuoi add-on ha un calendario per le serie della tua libreria.",
     "emptyMonth": "Nessun episodio.",
+    "failed": "Impossibile caricare il calendario: ${reason}",
     "newEpisodes": {
       "one": "${n} nuovo episodio",
       "many": "${n} nuovi episodi",

@@ -1967,6 +1967,7 @@
     "noChannels": "Esta guía no tiene canales para este día.",
     "noGuide": "Ningún complemento instalado ofrece una guía de TV.",
     "failed": "No se pudo cargar la guía: ${reason}",
+    "partFailed": "No se pudo cargar toda la guía: ${reason}",
     "cast": "Con ${names}",
     "directors": "Dirigido por ${names}"
   },
@@ -1979,6 +1980,7 @@
     "emptyLibrary": "Agrega series a tu biblioteca para ver aquí sus episodios.",
     "noAddon": "Ninguno de tus complementos tiene un calendario para las series de tu biblioteca.",
     "emptyMonth": "No hay episodios.",
+    "failed": "No se pudo cargar el calendario: ${reason}",
     "newEpisodes": {
       "one": "${n} episodio nuevo",
       "many": "${n} episodios nuevos",

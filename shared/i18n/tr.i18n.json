@@ -1922,6 +1922,7 @@
     "noChannels": "Bu rehberde bu gün için kanal yok.",
     "noGuide": "Yüklü eklentilerin hiçbiri TV rehberi sunmuyor.",
     "failed": "Rehber yüklenemedi: ${reason}",
+    "partFailed": "Rehberin tamamı yüklenemedi: ${reason}",
     "cast": "Oyuncular: ${names}",
     "directors": "Yönetmen: ${names}"
   },
@@ -1934,6 +1935,7 @@
     "emptyLibrary": "Bölümlerini burada görmek için kitaplığınıza dizi ekleyin.",
     "noAddon": "Eklentilerinizin hiçbirinde kitaplığınızdaki diziler için takvim yok.",
     "emptyMonth": "Bölüm yok.",
+    "failed": "Takvim yüklenemedi: ${reason}",
     "newEpisodes": {
       "one": "${n} yeni bölüm",
       "other": "${n} yeni bölüm"

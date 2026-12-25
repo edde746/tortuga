@@ -1922,6 +1922,7 @@
     "noChannels": "This guide has no channels for this day.",
     "noGuide": "No installed addon offers a TV guide.",
     "failed": "Couldn't load the guide: ${reason}",
+    "partFailed": "Couldn't load all of the guide: ${reason}",
     "cast": "With ${names}",
     "directors": "Directed by ${names}"
   },
@@ -1934,6 +1935,7 @@
     "emptyLibrary": "Add series to your library to see their episodes here.",
     "noAddon": "None of your addons has a calendar for the series in your library.",
     "emptyMonth": "No episodes.",
+    "failed": "Couldn't load the calendar: ${reason}",
     "newEpisodes": {
       "one": "${n} new episode",
       "other": "${n} new episodes"

@@ -169,7 +169,7 @@ private class Shown(val channel: GuideChannel, val programme: GuideProgramme?)
  * Harness names: `guide.header`, `guide.now`, `guide.day.<index>`, `guide.catalog.<index>`, `guide.details`,
  * `guide.sheet`, `guide.play`, `guide.grid`, `guide.channel.<channel index>`, `guide.logo.<channel index>` (the
  * channel column's cell), `guide.programme.<channel index>.<programme index>`, `guide.empty.<channel index>`, and
- * `guide.selected` on the picked programme's cell too.
+ * `guide.selected` on the picked programme's cell too; `guide.retry` under a guide some of which failed to load.
  */
 @Composable
 fun GuideScreen(state: GuideUiState, intents: GuideIntents, onBack: (() -> Unit)?, modifier: Modifier = Modifier) {
@@ -206,21 +206,26 @@ fun GuideScreen(state: GuideUiState, intents: GuideIntents, onBack: (() -> Unit)
                 if (!inSheet) {
                     Details(shown, onPlay = shown?.takeIf { form == GuideForm.WIDE }?.let { s -> { intents.play(s.channel.id) } })
                 }
-                Grid(
-                    state, form, focus, intents, toNow,
-                    picked = shown.takeIf { form != GuideForm.TV },
-                    onFocused = { channel, programme -> picked = channel.id to programme?.id },
-                    onPress = { channel, programme ->
-                        val current = shown(state, picked, opening = true)
-                        val isPicked = current?.channel?.id == channel.id && current.programme?.id == programme?.id
-                        if (form == GuideForm.TV || (!inSheet && isPicked)) {
-                            intents.play(channel.id)
-                        } else {
-                            picked = channel.id to programme?.id
-                            if (inSheet) sheet = true
-                        }
-                    },
-                )
+                // Another catalog's guide opens at its own time and on its first channel.
+                key(state.catalogs.firstOrNull { it.selected }?.key) {
+                    Grid(
+                        state, form, focus, intents, toNow,
+                        picked = shown.takeIf { form != GuideForm.TV },
+                        onFocused = { channel, programme -> picked = channel.id to programme?.id },
+                        onPress = { channel, programme ->
+                            val current = shown(state, picked, opening = true)
+                            val isPicked = current?.channel?.id == channel.id && current.programme?.id == programme?.id
+                            if (form == GuideForm.TV || (!inSheet && isPicked)) {
+                                intents.play(channel.id)
+                            } else {
+                                picked = channel.id to programme?.id
+                                if (inSheet) sheet = true
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                state.partFailed?.let { PartFailed(it, intents.retry) }
                 if (inSheet && sheet && shown != null) {
                     DetailsSheet(
                         shown,
@@ -236,6 +241,19 @@ fun GuideScreen(state: GuideUiState, intents: GuideIntents, onBack: (() -> Unit)
         }
     }
     RestoreFocus(focus, ready = state.body is GuideBody.Grid, fallback = state.channels.firstOrNull()?.let { startKey(it) })
+}
+
+/** Under the grid: that some of the guide is missing and why, with Retry. */
+@Composable
+private fun PartFailed(text: String, onRetry: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = LocalTortugaDimens.current.screenPadding, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyMedium, color = TortugaColors.TextMuted)
+        TortugaButton(T.nav.retry, onRetry, Modifier.layoutProbe("guide.retry"), icon = TortugaIcons.Refresh)
+    }
 }
 
 /**
@@ -420,12 +438,13 @@ private fun Grid(
     picked: Shown?,
     onFocused: (GuideChannel, GuideProgramme?) -> Unit,
     onPress: (GuideChannel, GuideProgramme?) -> Unit,
+    modifier: Modifier,
 ) {
     val dimens = LocalTortugaDimens.current
     val inputMode = LocalInputModeManager.current
     val visibility = LocalFocusVisibility.current
     val scope = rememberCoroutineScope()
-    BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = dimens.screenPadding).layoutProbe("guide.grid", reportsFocus = false)) {
+    BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = dimens.screenPadding).layoutProbe("guide.grid", reportsFocus = false)) {
         val visible = ((maxWidth - form.channelWidth) / form.minute).coerceAtLeast(60f)
         val dayMinutes = (state.dayEndMillis - state.dayStartMillis) / MINUTE_MILLIS.toFloat()
         val latest = (dayMinutes - visible).coerceAtLeast(0f)

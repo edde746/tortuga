@@ -1967,6 +1967,7 @@
     "noChannels": "Acest ghid nu are canale pentru această zi.",
     "noGuide": "Nicio extensie instalată nu oferă un ghid TV.",
     "failed": "Ghidul nu a putut fi încărcat: ${reason}",
+    "partFailed": "Ghidul nu a putut fi încărcat în întregime: ${reason}",
     "cast": "Cu ${names}",
     "directors": "Regia: ${names}"
   },
@@ -1979,6 +1980,7 @@
     "emptyLibrary": "Adaugă seriale în bibliotecă pentru a le vedea episoadele aici.",
     "noAddon": "Niciuna dintre extensiile tale nu are un calendar pentru serialele din bibliotecă.",
     "emptyMonth": "Niciun episod.",
+    "failed": "Calendarul nu a putut fi încărcat: ${reason}",
     "newEpisodes": {
       "one": "${n} episod nou",
       "few": "${n} episoade noi",

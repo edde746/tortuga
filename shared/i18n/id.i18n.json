@@ -1877,6 +1877,7 @@
     "noChannels": "Panduan ini tidak memiliki saluran untuk hari tersebut.",
     "noGuide": "Tidak ada add-on terpasang yang menyediakan panduan TV.",
     "failed": "Panduan tidak dapat dimuat: ${reason}",
+    "partFailed": "Panduan tidak dapat dimuat seluruhnya: ${reason}",
     "cast": "Dibintangi ${names}",
     "directors": "Disutradarai oleh ${names}"
   },
@@ -1889,6 +1890,7 @@
     "emptyLibrary": "Tambahkan serial ke pustaka untuk melihat episodenya di sini.",
     "noAddon": "Tidak ada add-on Anda yang memiliki kalender untuk serial di pustaka Anda.",
     "emptyMonth": "Tidak ada episode.",
+    "failed": "Kalender tidak dapat dimuat: ${reason}",
     "newEpisodes": {
       "other": "${n} episode baru"
     },

@@ -35,9 +35,12 @@ import kotlin.time.Instant
  * - A day is local: its window runs from its local midnight to the next, and it asks for every UTC day (`date`) that
  *   window overlaps, merging their channels ([Guides.schedule]). A page may answer `metasDetailed` or plain `metas`.
  * - A catalog declaring `skip` has pages: [loadMore] asks each UTC day for the page after its last, `skip` being the
- *   channels that day's pages sent; an empty page ends that day's, a short one doesn't.
- * - While pages are on their way the channels shown stay; they change once all have come.
- * - Every minute it moves its now on; every [REFRESH] it asks for the day's pages again, as the SDK says clients do.
+ *   channels that day's pages sent; an empty page ends that day's, and one of channels that day has already (an addon
+ *   that ignores `skip`), a short one doesn't.
+ * - While pages are on their way the channels shown stay; they change once all have come. When some couldn't, the guide
+ *   says so under them ([GuideUiState.partFailed]), and [retry] asks for those again.
+ * - Every minute it moves its now on, and at midnight the day shown with it when it was today; every [REFRESH] it asks for
+ *   the day's pages again, as the SDK says clients do.
  * - A channel plays by its own id, never a programme's ([play]).
  */
 class GuideStore internal constructor(
@@ -63,13 +66,15 @@ class GuideStore internal constructor(
     private var addonsUnreadable = false
     private var guides: List<GuideCatalog> = emptyList()
     private var selectedKey: String? = null
-    private var day: Long = localDay(now().toEpochMilliseconds(), utcOffset)
+    private var today: Long = localDay(now().toEpochMilliseconds(), utcOffset)
+    private var day: Long = today
     private var pages: List<Page> = emptyList()
     private var loads = SupervisorJob(scope.coroutineContext[Job])
     private var loadedAt: Instant? = null
 
-    /** The day's schedule as last merged: kept while pages are on their way. */
+    /** The day's schedule as last merged: kept while pages are on their way. Its times are in [mergedIn]. */
     private var channels: List<GuideChannel> = emptyList()
+    private var mergedIn: TimeFormat? = null
 
     /** The marks last made ([marks]), by their window's start and format. */
     private var madeMarks: Pair<Pair<Long, TimeFormat>, List<GuideMark>>? = null
@@ -87,8 +92,15 @@ class GuideStore internal constructor(
         scope.launch {
             while (true) {
                 delay(MINUTE_MILLIS - now().toEpochMilliseconds().mod(MINUTE_MILLIS))
+                val before = today
+                today = localDay(now().toEpochMilliseconds(), utcOffset)
                 val loaded = loadedAt
-                if (loaded != null && now() - loaded >= REFRESH && pages.none { it.state == Loadable.Loading }) refresh()
+                if (today != before && day == before) {
+                    day = today
+                    load()
+                } else if (loaded != null && now() - loaded >= REFRESH && pages.none { it.state == Loadable.Loading }) {
+                    refresh()
+                }
                 publish()
             }
         }
@@ -198,7 +210,8 @@ class GuideStore internal constructor(
         if (!guide.pages || pages.any { it.state == Loadable.Loading }) return emptyList()
         return pages.groupBy { it.date }.mapNotNull { (date, own) ->
             val last = own.last().state as? Loadable.Ready ?: return@mapNotNull null
-            if (last.content.isEmpty()) return@mapNotNull null
+            val earlier = own.dropLast(1).flatMapTo(HashSet()) { page -> (page.state as? Loadable.Ready)?.content.orEmpty().map { it.id } }
+            if (last.content.all { it.id in earlier }) return@mapNotNull null
             val skip = own.sumOf { (it.state as? Loadable.Ready)?.sent ?: 0 }
             Page(date, skip, guide.request(date, skip))
         }
@@ -209,6 +222,7 @@ class GuideStore internal constructor(
         val ready = pages.mapNotNull { (it.state as? Loadable.Ready)?.content }
         val offset = utcOffset
         val format = InterfaceLocale.timeFormat
+        mergedIn = format
         channels = Guides.schedule(ready, Instant.fromEpochMilliseconds(start), Instant.fromEpochMilliseconds(end)).map { schedule ->
             val preview = schedule.channel
             GuideChannel(
@@ -276,9 +290,10 @@ class GuideStore internal constructor(
 
     private fun publish() {
         val nowMillis = now().toEpochMilliseconds()
-        val today = localDay(nowMillis, utcOffset)
         val (start, end) = window()
         val loading = pages.any { it.state == Loadable.Loading }
+        // The system's time format changed meanwhile.
+        if (!loading && channels.isNotEmpty() && mergedIn != InterfaceLocale.timeFormat) merge()
         val firstLoading = pages.any { it.skip == 0 && it.state == Loadable.Loading }
         val shown = channels.map { channel ->
             val (onNow, next) = Guides.nowAndNext(channel.programmes, nowMillis)
@@ -289,14 +304,15 @@ class GuideStore internal constructor(
             if (same) channel else channel.copy(programmes = programmes, onNow = onNow, next = next, startIndex = startIndex)
         }
         channels = shown
-        val failure = pages.filter { it.skip == 0 }.mapNotNull { (it.state as? Loadable.Error)?.error }.firstOrNull { it != AddonError.EmptyContent }
+        val failures = pages.mapNotNull { page -> (page.state as? Loadable.Error)?.error?.takeIf { it != AddonError.EmptyContent } }
         val body = when {
             addonsUnreadable -> GuideBody.Failed(T.guide.failed(T.addons.unreadable))
             !addonsKnown -> GuideBody.Loading
             guides.isEmpty() -> GuideBody.Empty(T.guide.noGuide)
             shown.isNotEmpty() -> GuideBody.Grid(shown)
             firstLoading -> GuideBody.Loading
-            failure != null && pages.none { it.state is Loadable.Ready } -> GuideBody.Failed(T.guide.failed(failure.message))
+            // A part that came without channels says nothing of the ones that failed.
+            failures.isNotEmpty() -> GuideBody.Failed(T.guide.failed(failures.first().message))
             else -> GuideBody.Empty(T.guide.noChannels)
         }
         mutableState.value = GuideUiState(
@@ -311,6 +327,7 @@ class GuideStore internal constructor(
             body = body,
             hasMore = !loading && nextPages().isNotEmpty(),
             loadingMore = pages.any { it.skip > 0 && it.state == Loadable.Loading },
+            partFailed = failures.firstOrNull()?.takeIf { body is GuideBody.Grid }?.let { T.guide.partFailed(it.message) },
         )
     }
 

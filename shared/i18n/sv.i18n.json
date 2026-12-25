@@ -1922,6 +1922,7 @@
     "noChannels": "Den här tablån har inga kanaler för den här dagen.",
     "noGuide": "Inget installerat tillägg erbjuder en tv-tablå.",
     "failed": "Det gick inte att läsa in tablån: ${reason}",
+    "partFailed": "Det gick inte att läsa in hela tablån: ${reason}",
     "cast": "Med ${names}",
     "directors": "Regi: ${names}"
   },
@@ -1934,6 +1935,7 @@
     "emptyLibrary": "Lägg till serier i ditt bibliotek för att se deras avsnitt här.",
     "noAddon": "Inget av dina tillägg har en kalender för serierna i ditt bibliotek.",
     "emptyMonth": "Inga avsnitt.",
+    "failed": "Det gick inte att läsa in kalendern: ${reason}",
     "newEpisodes": {
       "one": "${n} nytt avsnitt",
       "other": "${n} nya avsnitt"

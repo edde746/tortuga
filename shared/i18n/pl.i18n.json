@@ -2012,6 +2012,7 @@
     "noChannels": "Ten program nie ma kanałów na ten dzień.",
     "noGuide": "Żaden zainstalowany dodatek nie oferuje programu TV.",
     "failed": "Nie udało się wczytać programu: ${reason}",
+    "partFailed": "Nie udało się wczytać całego programu: ${reason}",
     "cast": "Występują: ${names}",
     "directors": "Reżyseria: ${names}"
   },
@@ -2024,6 +2025,7 @@
     "emptyLibrary": "Dodaj seriale do biblioteki, aby zobaczyć tutaj ich odcinki.",
     "noAddon": "Żaden z twoich dodatków nie ma kalendarza dla seriali z twojej biblioteki.",
     "emptyMonth": "Brak odcinków.",
+    "failed": "Nie udało się wczytać kalendarza: ${reason}",
     "newEpisodes": {
       "one": "${n} nowy odcinek",
       "few": "${n} nowe odcinki",

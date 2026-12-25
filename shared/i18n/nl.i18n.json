@@ -1923,6 +1923,7 @@
     "noChannels": "Deze gids heeft geen zenders voor deze dag.",
     "noGuide": "Geen geïnstalleerde add-on biedt een tv-gids.",
     "failed": "De gids kon niet worden geladen: ${reason}",
+    "partFailed": "De gids kon niet volledig worden geladen: ${reason}",
     "cast": "Met ${names}",
     "directors": "Regie: ${names}"
   },
@@ -1935,6 +1936,7 @@
     "emptyLibrary": "Voeg series toe aan je bibliotheek om hier hun afleveringen te zien.",
     "noAddon": "Geen van je add-ons heeft een kalender voor de series in je bibliotheek.",
     "emptyMonth": "Geen afleveringen.",
+    "failed": "De kalender kon niet worden geladen: ${reason}",
     "newEpisodes": {
       "one": "${n} nieuwe aflevering",
       "other": "${n} nieuwe afleveringen"

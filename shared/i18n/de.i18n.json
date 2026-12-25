@@ -1923,6 +1923,7 @@
     "noChannels": "Dieses Programm hat für diesen Tag keine Sender.",
     "noGuide": "Kein installiertes Add-on bietet ein TV-Programm an.",
     "failed": "Das TV-Programm konnte nicht geladen werden: ${reason}",
+    "partFailed": "Das TV-Programm konnte nicht vollständig geladen werden: ${reason}",
     "cast": "Mit ${names}",
     "directors": "Regie: ${names}"
   },
@@ -1935,6 +1936,7 @@
     "emptyLibrary": "Fügen Sie Serien zu Ihrer Bibliothek hinzu, um hier ihre Folgen zu sehen.",
     "noAddon": "Keines Ihrer Add-ons hat einen Kalender für die Serien in Ihrer Bibliothek.",
     "emptyMonth": "Keine Folgen.",
+    "failed": "Der Kalender konnte nicht geladen werden: ${reason}",
     "newEpisodes": {
       "one": "${n} neue Folge",
       "other": "${n} neue Folgen"

@@ -1969,6 +1969,7 @@
     "noChannels": "Tento program nemá pro tento den žádné kanály.",
     "noGuide": "Žádný nainstalovaný doplněk nenabízí TV program.",
     "failed": "TV program se nepodařilo načíst: ${reason}",
+    "partFailed": "TV program se nepodařilo načíst celý: ${reason}",
     "cast": "Hrají: ${names}",
     "directors": "Režie: ${names}"
   },
@@ -1981,6 +1982,7 @@
     "emptyLibrary": "Přidejte seriály do knihovny a uvidíte tu jejich epizody.",
     "noAddon": "Žádný z vašich doplňků nemá kalendář pro seriály ve vaší knihovně.",
     "emptyMonth": "Žádné epizody.",
+    "failed": "Kalendář se nepodařilo načíst: ${reason}",
     "newEpisodes": {
       "one": "${n} nová epizoda",
       "few": "${n} nové epizody",

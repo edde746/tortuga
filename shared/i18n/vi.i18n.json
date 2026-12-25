@@ -1877,6 +1877,7 @@
     "noChannels": "Lịch này không có kênh nào cho ngày này.",
     "noGuide": "Không có tiện ích đã cài đặt nào cung cấp lịch phát sóng.",
     "failed": "Không thể tải lịch phát sóng: ${reason}",
+    "partFailed": "Không thể tải toàn bộ lịch phát sóng: ${reason}",
     "cast": "Diễn viên: ${names}",
     "directors": "Đạo diễn: ${names}"
   },
@@ -1889,6 +1890,7 @@
     "emptyLibrary": "Thêm phim bộ vào thư viện để xem các tập của chúng tại đây.",
     "noAddon": "Không tiện ích nào của bạn có lịch cho các phim bộ trong thư viện.",
     "emptyMonth": "Không có tập nào.",
+    "failed": "Không thể tải lịch: ${reason}",
     "newEpisodes": {
       "other": "${n} tập mới"
     },

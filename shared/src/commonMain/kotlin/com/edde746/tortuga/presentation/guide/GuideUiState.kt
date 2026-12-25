@@ -15,6 +15,8 @@ import com.edde746.tortuga.model.MetaItemPreview
  *   the first channel's first programme, else the day's start; never before the day's start.
  * @param body the channels, or what shows instead of them.
  * @param hasMore the catalog has pages not loaded yet ([GuideStore.loadMore]); [loadingMore] while they come.
+ * @param partFailed that channels or part of the day are missing under a [GuideBody.Grid], and why: some of its requests
+ *   failed, and [GuideStore.retry] asks them again; null otherwise.
  */
 data class GuideUiState(
     val catalogs: List<GuideCatalogChoice> = emptyList(),
@@ -28,6 +30,7 @@ data class GuideUiState(
     val body: GuideBody = GuideBody.Loading,
     val hasMore: Boolean = false,
     val loadingMore: Boolean = false,
+    val partFailed: String? = null,
 ) {
     /** The channels shown: [body]'s [GuideBody.Grid], else none. */
     val channels: List<GuideChannel> get() = (body as? GuideBody.Grid)?.channels.orEmpty()
@@ -37,7 +40,7 @@ data class GuideUiState(
  * What the guide shows under its catalog and day choices, the first that applies: that the installed addons can't be
  * read ([Failed]); a spinner while they aren't known yet ([Loading]); that no installed addon has a guide catalog
  * ([Empty]); the day's channels, which stay while more pages come ([Grid]); a spinner while the day's first pages are
- * on their way ([Loading]); that every first page failed, [GuideStore.retry] asking again ([Failed]); else that the
+ * on their way ([Loading]); that a page failed, [GuideStore.retry] asking again ([Failed]); else that the
  * catalog has no channels for the day ([Empty]).
  */
 sealed interface GuideBody {

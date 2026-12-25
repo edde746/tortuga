@@ -223,6 +223,15 @@ struct GuideScreen: View {
                 // shows whole.
                 .ignoresSafeArea(.container, edges: .bottom)
                 #endif
+                if let partFailed = state.partFailed {
+                    HStack(spacing: 16) {
+                        Text(partFailed).font(.callout).foregroundStyle(.secondary)
+                        ActionButton(title: T.shared.nav.retry, id: "guide.retry", systemImage: "arrow.clockwise", fullWidth: false) {
+                            session.store.retry()
+                        }
+                    }
+                    .padding(sides.insets)
+                }
             }
         }
     }

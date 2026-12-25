@@ -247,6 +247,54 @@ class GuideStoreTest {
     }
 
     @Test
+    fun aPartOfTheDayThatFailedIsSaidUnderTheGuideAndRetryBringsIt() = runTest {
+        val pages = day()
+        val morning = pages.getValue("tv/channels/date=2026-09-11")
+        pages.remove("tv/channels/date=2026-09-11")
+        val f = Fixture(this, listOf(LIVE), pages = pages)
+        runCurrent()
+        assertIs<GuideBody.Grid>(f.state.body)
+        assertEquals(T.guide.partFailed("The addon returned an error (HTTP 500)."), f.state.partFailed)
+
+        f.pages["tv/channels/date=2026-09-11"] = morning
+        f.store.retry()
+        runCurrent()
+        assertEquals(null, f.state.partFailed)
+        assertEquals("tv/channels/date=2026-09-11", f.requests.last(), "only the failed part is asked again")
+        assertEquals(3, f.requests.size)
+        assertEquals("news:evening", f.programmes("live:news").first())
+    }
+
+    @Test
+    fun todaysGuideMovesOnAtMidnightAndAnotherDayStays() = runTest {
+        val today = Fixture(this, listOf(LIVE), pages = day())
+        val other = Fixture(this, listOf(LIVE), pages = day())
+        runCurrent()
+        val later = other.state.days.last().epochDay
+        other.store.selectDay(later)
+        // Local midnight is 22:00 UTC, eleven and a half hours on.
+        advanceTimeBy(12 * 60 * MINUTE)
+        runCurrent()
+        assertEquals("Today", today.state.days.single { it.selected }.label)
+        assertEquals(Instant.parse("2026-09-12T22:00:00Z").toEpochMilliseconds(), today.state.dayStartMillis)
+        assertEquals(later, other.state.days.single { it.selected }.epochDay)
+    }
+
+    @Test
+    fun aCatalogThatSendsItsFirstPageForEverySkipEnds() = runTest {
+        val first = page(channel("a"), channel("b"))
+        val f = Fixture(
+            this, listOf(LIVE), offset = { 0 },
+            pages = mutableMapOf("tv/channels/date=2026-09-12" to first, "tv/channels/date=2026-09-12&skip=2" to first),
+        )
+        runCurrent()
+        f.store.loadMore()
+        runCurrent()
+        assertEquals(listOf("a", "b"), f.state.channels.map { it.id })
+        assertEquals(false, f.state.hasMore)
+    }
+
+    @Test
     fun aDayAsksForItsDatesAndAChannelPlaysByItsOwnId() = runTest {
         val f = Fixture(this, listOf(LIVE), pages = day())
         runCurrent()

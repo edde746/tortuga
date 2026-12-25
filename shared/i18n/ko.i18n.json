@@ -1877,6 +1877,7 @@
     "noChannels": "이 편성표에는 이날의 채널이 없습니다.",
     "noGuide": "설치된 애드온 중 TV 편성표를 제공하는 애드온이 없습니다.",
     "failed": "편성표를 불러올 수 없습니다: ${reason}",
+    "partFailed": "편성표의 일부를 불러올 수 없습니다: ${reason}",
     "cast": "출연: ${names}",
     "directors": "감독: ${names}"
   },
@@ -1889,6 +1890,7 @@
     "emptyLibrary": "보관함에 시리즈를 추가하면 여기에서 에피소드를 볼 수 있습니다.",
     "noAddon": "보관함의 시리즈에 대한 캘린더를 제공하는 애드온이 없습니다.",
     "emptyMonth": "에피소드가 없습니다.",
+    "failed": "캘린더를 불러올 수 없습니다: ${reason}",
     "newEpisodes": {
       "other": "새 에피소드 ${n}개"
     },
