@@ -463,7 +463,7 @@ class PlayerAppHandoffTest {
         assertEquals(0, assertNotNull(w.item(MOVIE.id)).state.timeOffset)
         assertTrue(w.observer.events.isEmpty())
 
-        // Left mid-way, then played to the end (mpv-android and MX Player leave the duration out then).
+        // Left mid-way, then played to the end (MX Player leaves the duration out then).
         app.playback.play(w.movie(), MX_PLAYER.id)
         w.settle()
         w.launcher.report(PlayerAppEvent.Ended(60_000, 3_000_000, completed = false))

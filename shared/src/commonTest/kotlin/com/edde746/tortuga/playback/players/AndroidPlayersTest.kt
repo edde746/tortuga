@@ -200,13 +200,15 @@ class AndroidPlayersTest {
     }
 
     @Test
-    fun mpvLeavesThePositionOutWhenPlaybackFinishedNormally() {
+    fun mpvFinishedOnlyWhereItsPositionSaysSo() {
         val mpv = "is.xyz.mpv.MPVActivity.result"
         assertEquals(
             PlayerAppEvent.Ended(754_000, 3_600_000, completed = false),
             ended(AndroidPlayerApi.MPV, mpv, AndroidPlayers.RESULT_OK, "position" to 754_000, "duration" to 3_600_000),
         )
-        assertEquals(PlayerAppEvent.Ended(null, null, completed = true), ended(AndroidPlayerApi.MPV, mpv, AndroidPlayers.RESULT_OK))
+        val unknown = PlayerAppEvent.Ended(null, null, completed = false)
+        assertEquals(unknown, ended(AndroidPlayerApi.MPV, mpv, AndroidPlayers.RESULT_OK), "the end, or a stream that failed")
+        assertEquals(unknown, ended(AndroidPlayerApi.MPV, mpv, AndroidPlayers.RESULT_OK, "position" to -1, "duration" to 0), "left before the video opened")
         assertEquals(PlayerAppEvent.Ended(null, null, completed = false, failed = true), ended(AndroidPlayerApi.MPV, mpv, AndroidPlayers.RESULT_CANCELED), "playback didn't start")
     }
 

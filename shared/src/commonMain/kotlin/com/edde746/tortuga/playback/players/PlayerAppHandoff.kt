@@ -693,7 +693,7 @@ class PlayerAppHandoff internal constructor(
                 finish()
                 return failed(request, T.playerApps.banner.didNotStart(isolate(player)))
             }
-            // Played to the end: Android's players (mpv-android, MX Player, Vimu) say so without the duration.
+            // Played to the end: Android's players (MX Player, Vimu) say so without the duration.
             val duration = event.durationMillis ?: knownDurationMillis?.takeIf { event.completed }
             length(duration ?: 0)
             // An error video: nothing to record, nothing to ask.

@@ -95,7 +95,9 @@ data class AndroidSubtitle(val uri: String, val subtitle: PlayerAppSubtitle) {
  *   `sub-add` before it sets the start (the commands it queues when the file starts), and a subtitle being fetched
  *   holds the start back until the video already plays from 0, which then returns an earlier position than the one
  *   stored. Its result, `is.xyz.mpv.MPVActivity.result`: `RESULT_OK` with `position` and `duration` (int, ms) when
- *   the user left, without them when playback finished normally; `RESULT_CANCELED` when playback didn't start.
+ *   the user left; `RESULT_CANCELED` when playback didn't start. A `RESULT_OK` without them comes at the video's end and
+ *   after a stream that failed alike, and one with position -1 from a video left before it opened: neither says it
+ *   finished.
  * - **VLC** (`org.videolan.vlc`), wiki.videolan.org/Android_Player_Intents and its `VideoPlayerActivity`: `position`
  *   (long, ms) with `from_start` false, or `from_start` true to start from the beginning rather than its own resume
  *   point, and `title`. Its subtitle extra, `subtitles_location`, is a file path, which neither an addon's URL nor a
@@ -218,11 +220,10 @@ object AndroidPlayers {
         }?.takeIf { it >= 0 }
         return when (answer) {
             AndroidPlayerApi.MPV -> {
-                val position = millis(POSITION)
                 if (resultCode == RESULT_CANCELED && action == MPV_RESULT) {
                     PlayerAppEvent.Ended(null, null, completed = false, failed = true)
                 } else {
-                    stoppedAt(position, millis(DURATION), completed = resultCode == RESULT_OK && position == null)
+                    stoppedAt(millis(POSITION), millis(DURATION), completed = false)
                 }
             }
             AndroidPlayerApi.VLC -> {
