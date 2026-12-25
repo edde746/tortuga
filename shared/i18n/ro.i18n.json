@@ -1167,6 +1167,7 @@
       "exportFailed": "Exportul a eșuat.",
       "importHeader": "Import",
       "importNote": "Deschide un fișier exportat din Tortuga. Datele mai noi au prioritate, element cu element, și nimic de pe acest dispozitiv nu este șters.",
+      "importLocked": "Celelalte profiluri blocate cu PIN nu apar aici. Pentru a importa unul, deschide-l și importă fișierul de acolo.",
       "importAction": "Importă dintr-un fișier",
       "reviewTitle": "Import",
       "source": "Exportat pe ${date} din Tortuga ${version}",

@@ -1167,6 +1167,7 @@
       "exportFailed": "No se pudo exportar.",
       "importHeader": "Importación",
       "importNote": "Abre un archivo exportado desde Tortuga. Los datos más recientes prevalecen elemento por elemento, y no se elimina nada de este dispositivo.",
+      "importLocked": "Los demás perfiles bloqueados con PIN no aparecen aquí. Para importar uno, ábrelo e importa el archivo desde él.",
       "importAction": "Importar desde un archivo",
       "reviewTitle": "Importación",
       "source": "Exportado el ${date} con Tortuga ${version}",

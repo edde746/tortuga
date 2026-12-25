@@ -1146,6 +1146,7 @@
       "exportFailed": "Exporten misslyckades.",
       "importHeader": "Import",
       "importNote": "Öppnar en fil som har exporterats från Tortuga. Nyare data går före, objekt för objekt, och inget på den här enheten raderas.",
+      "importLocked": "Andra profiler som är låsta med PIN-kod visas inte här. Öppna profilen och importera filen därifrån om du vill importera den.",
       "importAction": "Importera från en fil",
       "reviewTitle": "Import",
       "source": "Exporterad ${date} med Tortuga ${version}",

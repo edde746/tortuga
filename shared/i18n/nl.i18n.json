@@ -1146,6 +1146,7 @@
       "exportFailed": "Het exporteren is mislukt.",
       "importHeader": "Importeren",
       "importNote": "Opent een bestand dat met Tortuga is geëxporteerd. Per item krijgen de nieuwste gegevens voorrang, en er wordt niets op dit apparaat verwijderd.",
+      "importLocked": "Andere profielen die met een pincode zijn vergrendeld, worden hier niet weergegeven. Open het profiel zelf en importeer het bestand daar om het te importeren.",
       "importAction": "Importeren uit bestand",
       "reviewTitle": "Importeren",
       "source": "Geëxporteerd op ${date} met Tortuga ${version}",

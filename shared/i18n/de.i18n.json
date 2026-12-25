@@ -1146,6 +1146,7 @@
       "exportFailed": "Der Export ist fehlgeschlagen.",
       "importHeader": "Import",
       "importNote": "Öffnet eine aus Tortuga exportierte Datei. Neuere Daten haben Eintrag für Eintrag Vorrang, und auf diesem Gerät wird nichts gelöscht.",
+      "importLocked": "Andere mit einer PIN gesperrte Profile werden hier nicht aufgeführt. Um ein solches Profil zu importieren, öffnen Sie es und importieren Sie die Datei von dort aus.",
       "importAction": "Aus Datei importieren",
       "reviewTitle": "Import",
       "source": "Exportiert am ${date} mit Tortuga ${version}",

@@ -1125,6 +1125,7 @@
       "exportFailed": "Ekspor gagal.",
       "importHeader": "Impor",
       "importNote": "Membuka file yang diekspor dari Tortuga. Data yang lebih baru diutamakan untuk setiap item, dan tidak ada yang dihapus dari perangkat ini.",
+      "importLocked": "Profil lain yang dikunci dengan PIN tidak ditampilkan di sini. Untuk mengimpornya, buka profil itu, lalu impor file dari sana.",
       "importAction": "Impor dari file",
       "reviewTitle": "Impor",
       "source": "Diekspor pada ${date} oleh Tortuga ${version}",

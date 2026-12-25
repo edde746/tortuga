@@ -1146,6 +1146,7 @@
       "exportFailed": "Dışa aktarma başarısız oldu.",
       "importHeader": "İçe aktarma",
       "importNote": "Tortuga'dan dışa aktarılmış bir dosyayı açar. Her öğede daha yeni olan veri geçerli olur ve bu cihazdaki hiçbir şey silinmez.",
+      "importLocked": "PIN ile kilitli diğer profiller burada gösterilmez. Birini içe aktarmak için o profili açıp dosyayı oradan içe aktarın.",
       "importAction": "Dosyadan içe aktar",
       "reviewTitle": "İçe aktarma",
       "source": "${date} tarihinde Tortuga ${version} ile dışa aktarıldı",

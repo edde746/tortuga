@@ -1146,6 +1146,7 @@
       "exportFailed": "The export failed.",
       "importHeader": "Import",
       "importNote": "Opens a file exported from Tortuga. Newer data wins item by item, and nothing on this device is deleted.",
+      "importLocked": "Other profiles locked with a PIN aren't listed here. To import one, open that profile and import the file from there.",
       "importAction": "Import from a file",
       "reviewTitle": "Import",
       "source": "Exported on ${date} by Tortuga ${version}",

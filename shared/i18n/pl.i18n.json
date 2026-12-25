@@ -1188,6 +1188,7 @@
       "exportFailed": "Eksport nie powiódł się.",
       "importHeader": "Import",
       "importNote": "Otwiera plik wyeksportowany z aplikacji Tortuga. Nowsze dane mają pierwszeństwo, element po elemencie, a na tym urządzeniu nic nie zostanie usunięte.",
+      "importLocked": "Inne profile zablokowane kodem PIN nie są tu wyświetlane. Aby zaimportować taki profil, otwórz go i zaimportuj plik z jego poziomu.",
       "importAction": "Importuj z pliku",
       "reviewTitle": "Import",
       "source": "Wyeksportowano ${date} z aplikacji Tortuga ${version}",

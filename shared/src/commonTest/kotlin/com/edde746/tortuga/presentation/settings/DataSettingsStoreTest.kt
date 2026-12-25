@@ -176,6 +176,7 @@ class DataSettingsStoreTest {
         val before = f.data.library.item(locked.id, movie().id)
         f.store.open(both)
         runCurrent()
+        assertTrue(T.settings.data.importLocked in assertNotNull(f.state.review).note)
         f.store.confirmImport()
         runCurrent()
         assertEquals(before, f.data.library.item(locked.id, movie().id))

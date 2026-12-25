@@ -328,7 +328,7 @@ class DataSettingsStore internal constructor(
                     target = if (same != null) null else targetChoice(id, here, ticked),
                 )
             },
-            note = text.importNote,
+            note = if (file.profiles.none { it.first in locked }) text.importNote else text.importNote + "\n" + text.importLocked,
             confirmLabel = text.importConfirm,
             canConfirm = canImport(),
             cancelLabel = T.settings.cancel,
