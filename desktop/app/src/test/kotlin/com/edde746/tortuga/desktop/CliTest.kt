@@ -31,6 +31,7 @@ class CliTest {
         assertEquals(Cli(link = link), parse(link))
         assertEquals(Cli(link = "STREMIO:///detail/movie/tt0111161"), parse("STREMIO:///detail/movie/tt0111161"))
         assertEquals(link, parse("--mpv-opt", "mute=yes", link).link)
+        assertEquals("tortuga://detail?type=movie&id=tt0111161", parse("tortuga://detail?type=movie&id=tt0111161").link)
         assertFailsWith<Cli.Error> { parse(link, "stremio:///board") }
         assertFailsWith<Cli.Error> { parse("https://v3-cinemeta.strem.io/manifest.json") }
     }

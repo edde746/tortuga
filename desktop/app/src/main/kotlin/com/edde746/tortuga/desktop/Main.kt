@@ -137,13 +137,13 @@ internal fun runApp(cli: Cli, test: TestLaunch?) {
     val session = test?.session
     // The window is a Wayland client on Linux: in an X11 session (or none) there is no compositor to open it on.
     if (isLinux && System.getenv("WAYLAND_DISPLAY").isNullOrEmpty() && System.getenv("WAYLAND_SOCKET").isNullOrEmpty()) refuseWithoutWayland()
-    // One app per data directory (SingleInstance): a later start, such as the one the OS makes for a stremio: link
+    // One app per data directory (SingleInstance): a later start, such as the one the OS makes for a link of the app's
     // while Tortuga runs, hands its link to the running app and exits, before it touches the database or starts the
     // test launch. A test session without a data directory has a database of its own in memory: any number run side
     // by side.
     val instance = (test?.dataDir?.toAbsolutePath() ?: DatabaseFactory.defaultDirectory().takeUnless { session != null })?.let { directory ->
         try {
-            SingleInstance.claim(directory, cli.link, appName = "Tortuga", linkScheme = "stremio:", log = PlatformLog) ?: exitProcess(0)
+            SingleInstance.claim(directory, cli.link, appName = "Tortuga", linkSchemes = Cli.LINK_SCHEMES, log = PlatformLog) ?: exitProcess(0)
         } catch (e: IOException) {
             System.err.println("tortuga: ${e.message}")
             exitProcess(1)
@@ -367,7 +367,7 @@ private fun AppWindow.Scaled(test: TestLaunch?, textScale: Float = 1f, content: 
  * through MPRIS ([LinuxMediaControls]). On both the Passthrough setting reaches each playback's mpv
  * ([WindowsDisplayMatching], [LinuxPlaybackOutput]), and with the Discord setting on, the playbacks show on Discord
  * ([DesktopDiscordPresence]). A playing video keeps the display awake ([WindowsDisplayAwake], [LinuxDisplayAwake])
- * while the window isn't minimized. The app follows the `stremio:` link it started with and the ones later starts hand
+ * while the window isn't minimized. The app follows the link it started with ([Cli.link]) and the ones later starts hand
  * it ([SingleInstance]), bringing its window forward. Closing releases the playback and waits for mpv before the window
  * goes (Linux's video plane lives under the window's surface) and puts the display back, then exits. A start whose
  * database couldn't be opened after all shows the startup failure screen, whose Retry and Reset data release the app

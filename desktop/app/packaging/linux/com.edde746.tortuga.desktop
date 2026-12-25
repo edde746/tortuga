@@ -7,6 +7,6 @@ Icon=com.edde746.tortuga
 Terminal=false
 StartupNotify=true
 Categories=AudioVideo;Video;Player;
-MimeType=x-scheme-handler/stremio;
+MimeType=x-scheme-handler/stremio;x-scheme-handler/tortuga;
 Keywords=stremio;addons;streaming;video;player;
 StartupWMClass=com-edde746-tortuga-desktop-MainKt

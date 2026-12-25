@@ -85,13 +85,13 @@ function New-AppxManifest {
     # DirectComposition need nothing from AppContainer. privateNetworkClientServer declares the local network: a
     # self-hosted sync server or addon at home, and the loopback redirect of the browser sign-in.
     #
-    # The stremio protocol opens Stremio links (an addon's install link, stremio:///detail/...) in Tortuga: Windows
+    # The stremio protocol opens Stremio links (an addon's install link, stremio:///detail/...) in Tortuga, the tortuga
+    # one its own (a shared title's page's button, a watch-together invite, a new device's sign-in code): Windows
     # starts Tortuga.exe with the link as its one argument (uap3's Parameters, "%1"; Cli.kt), and a start while Tortuga
     # runs hands it over and exits (Main.kt, through desktop-platform's SingleInstance). Cli.kt takes nothing after a
     # link, so a link holding a quote, which splits there into more arguments, can't add options. With the official
-    # Stremio app installed too, the user's choice decides: Windows asks which app opens them, then Settings > Apps >
-    # Default apps keeps it. There is no tortuga protocol: a watch-together invite link is pasted into the app on
-    # Windows.
+    # Stremio app installed too, the user's choice decides: Windows asks which app opens stremio links, then Settings >
+    # Apps > Default apps keeps it.
     $ResourceLines = ($Languages | ForEach-Object { "    <Resource Language=""$_"" />" }) -join "`n"
     return @"
 <?xml version="1.0" encoding="utf-8"?>
@@ -142,6 +142,9 @@ $ResourceLines
       <Extensions>
         <uap3:Extension Category="windows.protocol">
           <uap3:Protocol Name="stremio" Parameters="&quot;%1&quot;" />
+        </uap3:Extension>
+        <uap3:Extension Category="windows.protocol">
+          <uap3:Protocol Name="tortuga" Parameters="&quot;%1&quot;" />
         </uap3:Extension>
       </Extensions>
     </Application>
