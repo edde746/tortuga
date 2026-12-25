@@ -172,7 +172,7 @@ class KtorTransport internal constructor(
             }.execute { response ->
                 val location = response.headers[HttpHeaders.Location]
                 if (response.status.value in REDIRECTS && location != null) {
-                    StreamResolver.redirectTarget(response.call.request.url, location)?.let { Hop.Redirect(it) } ?: Hop.Done(TransferResult.Http(response.status.value))
+                    StreamResolver.redirectTarget(url, location)?.let { Hop.Redirect(it) } ?: Hop.Done(TransferResult.Http(response.status.value))
                 } else {
                     Hop.Done(receive(response, request, part, listener))
                 }

@@ -19,6 +19,7 @@ import io.ktor.client.plugins.websocket.WebSockets
  *   at [com.edde746.tortuga.trackers.MAX_APP_ANSWER_BYTES]), files (their own request timeouts, streamed to disk). A
  *   body read inside `HttpStatement.execute` goes through [readBody].
  * - Redirects are followed (Cinemeta's catalogs redirect).
+ * - An address's user name and password go out as Basic authorization ([UrlCredentials]).
  * - No HTTP cache: addon JSON is cached by [AddonResponseCache] from the response's own cache hints.
  * - WebSockets, which Open Watch Party's SDK needs for its relays (`watch/`).
  */
@@ -43,6 +44,7 @@ object TortugaHttpClient {
         }
         followRedirects = true
         install(WebSockets)
+        install(UrlCredentials)
         configure()
     }
 }

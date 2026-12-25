@@ -48,7 +48,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  * [KtorTransport][com.edde746.tortuga.downloads.KtorTransport]): a `Location` that leaves http(s), or goes from https to
  * http, is refused ([redirectTarget]; the resolve fails as [ResolveFailure.UnsupportedUrl]), and `Authorization`,
  * `Cookie` and `Proxy-Authorization` go only to the stream URL's scheme, host and port: once a hop leaves it they are
- * dropped, from that hop on and from [ResolvedStream.headers] ([redirectHeaders]). Relative `Location`s resolve against
+ * dropped, from that hop on and from [ResolvedStream.headers] ([redirectHeaders]), and so are the user name and password
+ * in the URL itself. Relative `Location`s resolve against
  * the URL that answered.
  *
  * Timeouts are this class's own, not the client's: an addon's service can take tens of seconds on the first byte while
@@ -132,11 +133,11 @@ class StreamResolver(
 
     /** The playlist at [url] ([get]); a body past [PLAYLIST_BYTES] is no playlist this player reads. */
     private suspend fun playlistText(url: Url, headers: Map<String, String>): Playlist =
-        get(url, headers, configure = { header(HttpHeaders.CacheControl, "no-cache") }) { response, sent ->
+        get(url, headers, configure = { header(HttpHeaders.CacheControl, "no-cache") }) { response, answered, sent ->
             if (response.status.value != OK) throw Abort(ResolveFailure.Http(response.status.value))
             val body = response.readBody { it.readBuffer(PLAYLIST_BYTES + 1) }
             if (body.size > PLAYLIST_BYTES) throw Abort(ResolveFailure.UnsupportedUrl)
-            Playlist(response.call.request.url, sent, body.readString())
+            Playlist(answered, sent, body.readString())
         }
 
     /**
@@ -183,19 +184,20 @@ class StreamResolver(
                     header(HttpHeaders.AcceptEncoding, "identity")
                 }
             },
-        ) { response, sent -> answer(response, sent, first, last) }
+        ) { response, url, sent -> answer(response, url, sent, first, last) }
 
     /**
      * GET [start] with the stream's [headers], following redirects itself (at most [MAX_REDIRECTS]): each hop sends the
      * headers [redirectHeaders] leaves it, then what [configure] adds; a `Location` [redirectTarget] refuses fails it as
-     * [ResolveFailure.UnsupportedUrl]. [read] takes the first answer that isn't a redirect, with the stream headers its
-     * request sent, and reads its body through [readBody], which cancels what it leaves unread.
+     * [ResolveFailure.UnsupportedUrl]. [read] takes the first answer that isn't a redirect, with its URL (as the link or
+     * the `Location` wrote it, its user name and password included, which the client sends as a header) and the stream
+     * headers its request sent, and reads its body through [readBody], which cancels what it leaves unread.
      */
     private suspend fun <T> get(
         start: Url,
         headers: Map<String, String>,
         configure: HttpRequestBuilder.() -> Unit,
-        read: suspend (response: HttpResponse, sent: Map<String, String>) -> T,
+        read: suspend (response: HttpResponse, url: Url, sent: Map<String, String>) -> T,
     ): T {
         var url = start
         var sent = headers
@@ -207,9 +209,9 @@ class StreamResolver(
             }.execute { response ->
                 val location = response.headers[HttpHeaders.Location]
                 if (response.status.value in REDIRECTS && location != null) {
-                    Hop.Redirect(redirectTarget(response.call.request.url, location) ?: throw Abort(ResolveFailure.UnsupportedUrl))
+                    Hop.Redirect(redirectTarget(url, location) ?: throw Abort(ResolveFailure.UnsupportedUrl))
                 } else {
-                    Hop.Answered(read(response, sent))
+                    Hop.Answered(read(response, url, sent))
                 }
             }
             when (hop) {
@@ -223,7 +225,7 @@ class StreamResolver(
         throw Abort(ResolveFailure.TooManyRedirects)
     }
 
-    private suspend fun answer(response: HttpResponse, sent: Map<String, String>, first: Long, last: Long): Answer {
+    private suspend fun answer(response: HttpResponse, url: Url, sent: Map<String, String>, first: Long, last: Long): Answer {
         val status = response.status.value
         val range = ContentRange.parse(response.headers[HttpHeaders.ContentRange])
         val encoding = response.headers[HttpHeaders.ContentEncoding]
@@ -237,7 +239,7 @@ class StreamResolver(
         }
         val body = if (limit > 0) response.readBody { it.readUpTo(limit) } else ByteArray(0)
         return Answer(
-            url = response.call.request.url,
+            url = url,
             headers = sent,
             status = status,
             range = range,
@@ -344,14 +346,22 @@ class StreamResolver(
         /**
          * Where a `Location` (or a playlist's URI) [location] in the answer from [from] leads, a relative one resolved
          * against [from]; null, the hop refused, when it isn't an http(s) URL with a host or it goes from https to http.
+         * [from]'s user name and password stay only on its own scheme, host and port, as its credential headers do.
          */
         internal fun redirectTarget(from: Url, location: String): Url? {
             val target = runCatching {
-                URLBuilder(from).apply {
+                val target = URLBuilder(from).apply {
+                    encodedUser = null
+                    encodedPassword = null
                     parameters.clear()
                     fragment = ""
                     takeFrom(location)
-                }.build()
+                }
+                if (target.encodedUser == null && target.build().sameOrigin(from)) {
+                    target.encodedUser = from.encodedUser
+                    target.encodedPassword = from.encodedPassword
+                }
+                target.build()
             }.getOrNull() ?: return null
             val downgrade = from.protocol.name == "https" && target.protocol.name == "http"
             return target.takeIf { it.isHttp() && !downgrade }
