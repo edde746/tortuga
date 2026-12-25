@@ -24,11 +24,12 @@ import XCTest
 ///   room, hosted by this device again, where an invite link to another room (Sam's) asks the room's Leave
 ///   question, Cancel keeping the room; the lock goes on and off again, and End room asks first, then ends the room,
 ///   the shortcut back to "Watch Together";
-/// - a guest's side: an invite link to the scripted host Sam's room joins it, and the player finds a file matching
-///   his (the matching line in the spinner's place while the test addon's slow streams load), the remux, which plays
-///   with no prompt and follows Sam: paused, at 0:02, then playing at 1.5× and paused again, where on iOS AVKit has
-///   picture in picture (the iPad, not the iPhone simulators) both in its window over the home screen, and on the Mac
-///   with Finder in front of the window (which still shows); the controls say who controls playback, with play/pause
+/// - a guest's side: an invite link to the scripted host Sam's room joins it (on the Mac with the relay's editor open,
+///   which can still be closed over the player), and the player finds a file matching his (the matching line in the
+///   spinner's place while the test addon's slow streams load), the remux, which plays with no prompt and follows Sam:
+///   paused, at 0:02, then playing at 1.5× and paused again, where on iOS AVKit has picture in picture (the iPad, not the
+///   iPhone simulators) both in its window over the home screen, and on the Mac with Finder in front of the window (which
+///   still shows); the controls say who controls playback, with play/pause
 ///   disabled; the indicator opens the room panel, with no End room for a guest, where the offset steps by +0.5 s;
 ///   Sam removes this device, which the panel says; the player closed, the code typed as the relay prints it joins
 ///   the room again, whose title opens the player; Leave room asks first, then leaves.
@@ -169,7 +170,16 @@ final class WatchTests: TortugaUITestCase {
         require("watch.room.leave", timeout: 5, "the host may leave the room, which goes on without it")
         require("watch.room.end", timeout: 5, "the host may end the room for everyone")
         let step = require(WatchScenario.offsetStep, timeout: 5, "the room panel shows the host's offset while it plays the room's title")
-        ready(scrollTo(step, over: panel, "the room panel scrolls to the offset")).click()
+        ready(scrollTo(step, over: panel, "the room panel scrolls to the offset"))
+        if NSApplication.shared.isFullKeyboardAccessEnabled {
+            // With the system's Keyboard navigation Space presses the focused button, the film under the panel left alone.
+            let focused = { step.value(forKey: "hasKeyboardFocus") as? Bool == true }
+            for _ in 0..<30 where !focused() { app.typeKey(.tab, modifierFlags: []) }
+            if !focused() { fail("Tab doesn't reach the offset's step") }
+            app.typeKey(" ", modifierFlags: [])
+        } else {
+            step.click()
+        }
         requireOffset(WatchScenario.offsetStepped, "a step moves the offset")
         // The relay's report adds the offset under this device's row, moving Reset down: the click waits for it.
         requireOffsetReported(WatchScenario.offsetStepped, "the room reports the host's offset")
@@ -308,8 +318,20 @@ final class WatchTests: TortugaUITestCase {
         requireTabScreen("nav.board", "Home shows at launch")
         #endif
         requireWatchTogetherShortcut(reading: "Watch Together", "Home's shortcuts offer Watch together")
+        #if os(macOS)
+        // The relay's editor stays up as the host's film opens the player under it, and can still be closed.
+        activate(element("board.shortcut.watchTogether"))
+        requireRelayReached("the screen reaches the relay")
+        activate(showOnScreen("watch.relay.setting", "the screen lists the relay"))
+        let cancel = require("watch.relay.cancel", timeout: 10, "the relay row opens its editor")
+        #endif
         openFromOutside(scenario.hostInvite)
         require("player.watch.matching", timeout: 60, "the invite joins the room, whose title opens the player, which finds a file matching the host's")
+        #if os(macOS)
+        if !cancel.isEnabled { fail("the relay's editor is disabled over the player") }
+        activate(cancel)
+        requireGone("watch.relay.field", "Cancel closes the editor over the player")
+        #endif
         shot("guest finding a file")
         // The remux matches Sam's file: no prompt, and the player follows his pause, seek and speed.
         requirePlayer(playing: true, timeout: 120, "the remux matches the host's file and plays with the room")

@@ -1,6 +1,10 @@
 import SwiftUI
 import TortugaKit
 
+#if os(macOS)
+import Combine
+#endif
+
 /// The running profile's app: the navigation chrome over the shared navigator's back stacks, each route drawn by
 /// `RouteView`, the player over everything, and `AppModel.overlay` (profile editor, adding a sign-in method, a link to
 /// open on a phone) as a sheet; on Apple TV a link to open on a phone shows over whatever is up (`openOnPhoneCover`),
@@ -38,7 +42,10 @@ struct AppShell: View {
     let app: AppModel
 
     @Environment(\.formFactor) private var formFactor
-    #if !os(macOS)
+    #if os(macOS)
+    /// A sheet or an alert is up over the window.
+    @State private var sheetAttached = false
+    #else
     /// The player's cover is up: while the player is the top screen, from the moment no sheet over the screens is up.
     @State private var coverShown = false
     /// The sheet over the screens is up, or still going away.
@@ -104,8 +111,11 @@ struct AppShell: View {
             #endif
             #if os(macOS)
             // The player lies over the screens in one window: disabled, their controls don't take the keyboard from it
-            // with Tab (their lists do: `PlayerWindowChrome`).
-            .disabled(playerShown)
+            // with Tab (their lists do: `PlayerWindowChrome`). Not under a sheet, which has the keyboard to itself: one of
+            // the screens' own, still up as a room's host starts a film, would be disabled with them.
+            .disabled(playerShown && !sheetAttached)
+            .onReceive(NotificationCenter.default.publisher(for: NSWindow.willBeginSheetNotification)) { sheetChanged($0, attached: true) }
+            .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEndSheetNotification)) { sheetChanged($0, attached: false) }
             .overlay {
                 if playerShown, let playback {
                     PlayerScreen(playback: playback).id(ObjectIdentifier(playback))
@@ -160,6 +170,14 @@ struct AppShell: View {
             #endif
             .watchlistSheet(app)
     }
+
+    #if os(macOS)
+    /// Follows the window's sheet; one over a sheet leaves that one up.
+    private func sheetChanged(_ notification: Notification, attached: Bool) {
+        guard let window = notification.object as? NSWindow, window.sheetParent == nil else { return }
+        sheetAttached = attached
+    }
+    #endif
 
     /// What covers the screens (`OverlayView`), as the sheet or panel shows it.
     private func overlayPage(_ item: OverlayItem) -> some View {

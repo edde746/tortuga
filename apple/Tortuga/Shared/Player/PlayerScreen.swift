@@ -222,6 +222,19 @@ struct PlayerScreen: View {
             if shows { TouchLevels.shared.restoreBrightness() }
         }
         #endif
+        #if os(macOS)
+        // Tab and Shift-Tab (its back tab) moving keyboard focus between the controls is using the player, as on iPad:
+        // a focused control keeps the keys from the video's layer, so the store hears the move here and keeps the
+        // controls up. Before the sheets below, which would pass on the keys pressed in them too.
+        .onKeyPress(keys: [.tab, KeyEquivalent("\u{19}")]) { _ in
+            _ = store.onInput(event: InputEventFocusMove.shared)
+            return .ignored
+        }
+        // The player's keys, from the video and from a focused control, which keeps those that work it.
+        .onKeyPress(phases: .all) { [focus = $focus] press in
+            Self.handle(press, onControl: focus.wrappedValue != .video, to: store) ? .handled : .ignored
+        }
+        #endif
         #if os(iOS) || os(macOS)
         // The watch-together room panel (`PlayerMenu.watchTogether`), from the session indicator or the options menu. It
         // keeps the player's form factor: a sheet's own width class is compact on iPad too, where it would take an
@@ -238,17 +251,6 @@ struct PlayerScreen: View {
         .modifier(ShaderPromptsPresenter(prompts: shaderPrompts, store: store))
         #endif
         #if os(macOS)
-        // Tab and Shift-Tab (its back tab) moving keyboard focus between the controls is using the player, as on iPad:
-        // a focused control keeps the keys from the video's layer, so the store hears the move here and keeps the
-        // controls up.
-        .onKeyPress(keys: [.tab, KeyEquivalent("\u{19}")]) { _ in
-            _ = store.onInput(event: InputEventFocusMove.shared)
-            return .ignored
-        }
-        // The player's keys, from the video and from a focused control, which keeps those that work it.
-        .onKeyPress(phases: .all) { [focus = $focus] press in
-            Self.handle(press, onControl: focus.wrappedValue != .video, to: store) ? .handled : .ignored
-        }
         // Over the video the pointer goes with the controls; moving it brings both back (a pointer move).
         .onChange(of: state.controlsVisible) { _, visible in NSCursor.setHiddenUntilMouseMoves(!visible) }
         // The window's toolbar and title step aside for the player's own; its buttons come and go with the controls,
