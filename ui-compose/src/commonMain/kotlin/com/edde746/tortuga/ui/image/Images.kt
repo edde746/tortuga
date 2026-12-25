@@ -165,14 +165,14 @@ internal expect fun ComponentRegistry.Builder.addDecoders()
 /**
  * An image from [url] (posters, backgrounds, logos), cropped to the bounds by default, placed by [alignment] where it
  * doesn't fill them; without [url], or once it fails to load, the one from [fallbackUrl] instead (unless it is the
- * same). [fallback] shows while it loads and [missing] (else [fallback] still) once no image is to come (no URL, or the
- * last one failed, which calls [onMissing]), so a card is never an empty box; [blank] (a card's own fill) fills the
- * bounds under it. A loaded image fades in over [blank] ([fadingIn]), which goes when the fade ends: nothing is drawn
- * under an image once it is in. [blurred] shows [url]'s image blurred past recognition ([StillBlur]); [fallbackUrl]'s
- * stays sharp. An image is made at the size it first shows at; a [growing]
- * one (a picture as large as the window) is made again once its bounds have grown and settled, the one before showing
- * until then. Its first successful load marks `image` to the perf probe ([perfImage]); each gives [onAspect] the
- * image's width over height.
+ * same). [fallback] shows while there is no URL, while it loads and when it fails, so a card is never an empty box;
+ * [missing], where given, takes its place once no image is to come (no URL, or the last one failed, which calls
+ * [onMissing]). [blank] (a card's own fill) fills the bounds under it. A loaded image fades in over [blank]
+ * ([fadingIn]), which goes when the fade ends: nothing is drawn under an image once it is in. [blurred] shows [url]'s
+ * image blurred past recognition ([StillBlur]); [fallbackUrl]'s stays sharp. An image is made at the size it first
+ * shows at; a [growing] one (a picture as large as the window) is made again once its bounds have grown and settled, the
+ * one before showing until then. Its first successful load marks `image` to the perf probe ([perfImage]); each gives
+ * [onAspect] the image's width over height.
  */
 @Composable
 fun RemoteImage(

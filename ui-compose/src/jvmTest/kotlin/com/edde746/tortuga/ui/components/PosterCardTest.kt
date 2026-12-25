@@ -42,7 +42,6 @@ import coil3.Uri
 import coil3.annotation.DelicateCoilApi
 import coil3.asImage
 import coil3.decode.DataSource
-import coil3.fetch.FetchResult
 import coil3.fetch.Fetcher
 import coil3.fetch.ImageFetchResult
 import coil3.request.Options
@@ -51,6 +50,7 @@ import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.model.PosterShape
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.ui.adaptive.AdaptiveLayout
+import com.edde746.tortuga.ui.image.loadImages
 import com.edde746.tortuga.ui.image.toCoilBitmap
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.TortugaTheme
@@ -137,7 +137,7 @@ class PosterCardTest {
 
     @Test
     fun aCardWithoutItsCaptionShowsNoTextButReadsAsBefore() = runComposeUiTest {
-        posters { awaitCancellation() }
+        loadImages { awaitCancellation() }
         setContent {
             TortugaTheme {
                 PosterCard("Dune", "https://posters.test/dune.jpg", PosterShape.POSTER, onClick = {}, subtitle = "2021 · ★ 8.0", watched = true, caption = false)
@@ -148,32 +148,25 @@ class PosterCardTest {
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, listOf("2021 · ★ 8.0", T.library.watched).joinToString(T.detail.listSeparator)))
     }
 
-    /** With no picture to come, no address or both failing, a card without its caption names its title in its place. */
+    /** With no picture to come, no address or each one failing, a card without its caption names its title in its place. */
     @Test
     fun aCardWithoutItsCaptionOrPictureShowsItsTitleThere() = runComposeUiTest {
-        posters { throw IOException("gone") }
+        loadImages { throw IOException("gone") }
         setContent {
             TortugaTheme {
                 AdaptiveLayout(FormFactor.DESKTOP) {
                     Row {
                         PosterCard("Dune", null, PosterShape.POSTER, onClick = {}, caption = false)
                         PosterCard("Alien", "https://a.test/1.jpg", PosterShape.POSTER, onClick = {}, fallbackUrl = "https://a.test/2.jpg", caption = false)
+                        PosterCard("Heat", null, PosterShape.POSTER, onClick = {}, fallbackUrl = "https://a.test/3.jpg", caption = false)
                     }
                 }
             }
         }
-        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Alien"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
-        onAllNodes(hasText("Dune"), useUnmergedTree = true).assertCountEquals(1)
-    }
-
-    /** Every image comes by [load]. */
-    private fun posters(load: suspend () -> FetchResult) {
-        val fetcher = object : Fetcher.Factory<Uri> {
-            override fun create(data: Uri, options: Options, imageLoader: ImageLoader) = object : Fetcher {
-                override suspend fun fetch() = load()
-            }
+        for (title in listOf("Alien", "Heat")) {
+            waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText(title), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         }
-        SingletonImageLoader.setUnsafe(ImageLoader.Builder(PlatformContext.INSTANCE).components { add(fetcher) }.build())
+        onAllNodes(hasText("Dune"), useUnmergedTree = true).assertCountEquals(1)
     }
 
     /**

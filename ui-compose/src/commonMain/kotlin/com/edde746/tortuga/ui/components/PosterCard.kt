@@ -132,23 +132,14 @@ fun PosterCard(
                 .overlayOpener()
                 .combinedClickable(role = Role.Button, onLongClick = onLongClick, onClick = onClick),
         ) {
-            val icon = @Composable {
-                Icon(
-                    TortugaIcons.Movie,
-                    contentDescription = null,
-                    modifier = Modifier.align(Alignment.Center).size(32.dp),
-                    tint = TortugaColors.TextFaint,
-                )
-            }
             RemoteImage(
                 imageUrl,
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
                 blank = TortugaColors.SurfaceHigh,
                 fallbackUrl = fallbackUrl,
-                fallback = icon,
                 missing = if (caption || tv) {
-                    icon
+                    null
                 } else {
                     {
                         Text(
@@ -161,7 +152,14 @@ fun PosterCard(
                         )
                     }
                 },
-            )
+            ) {
+                Icon(
+                    TortugaIcons.Movie,
+                    contentDescription = null,
+                    modifier = Modifier.align(Alignment.Center).size(32.dp),
+                    tint = TortugaColors.TextFaint,
+                )
+            }
             if (badge != null) Badge(badge, Modifier.align(Alignment.TopStart).padding(6.dp).clearAndSetSemantics {}, emphasised = true)
             if (watched) {
                 Icon(

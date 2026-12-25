@@ -41,6 +41,8 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import coil3.SingletonImageLoader
+import coil3.annotation.DelicateCoilApi
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.model.MetaItemPreview
 import com.edde746.tortuga.presentation.guide.GuideBody
@@ -53,17 +55,23 @@ import com.edde746.tortuga.presentation.guide.GuideUiState
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.ui.adaptive.AdaptiveLayout
 import com.edde746.tortuga.ui.components.OverlayHostBox
+import com.edde746.tortuga.ui.image.loadImages
 import com.edde746.tortuga.ui.probe.LayoutProbe
 import com.edde746.tortuga.ui.probe.LocalLayoutProbe
 import com.edde746.tortuga.ui.theme.TortugaTheme
 import dev.edde746.focus.arrowKeyFocus
+import kotlinx.coroutines.awaitCancellation
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-@OptIn(ExperimentalTestApi::class)
+@OptIn(ExperimentalTestApi::class, DelicateCoilApi::class)
 class GuideScreenTest {
+    @AfterTest
+    fun forgetTheImageLoader() = SingletonImageLoader.reset()
+
     /** Where each harness name was placed, in px. */
     private val placed = mutableMapOf<String, Rect>()
 
@@ -238,6 +246,23 @@ class GuideScreenTest {
         val mark = onNodeWithText("10:00 PM", useUnmergedTree = true).getUnclippedBoundsInRoot()
         val first = onNodeWithText("first 0", useUnmergedTree = true).getUnclippedBoundsInRoot()
         assertTrue(first.top >= mark.bottom, "the ruler's times end at ${mark.bottom}, the first title starts at ${first.top}")
+    }
+
+    /** On a phone a channel's name stands in its column while its logo loads: nothing else there names it. */
+    @Test
+    fun onAPhoneAChannelIsNamedWhileItsLogoLoads() = runComposeUiTest {
+        loadImages { awaitCancellation() }
+        val guide = twoChannels(secondHasProgrammes = true)
+        val grid = guide.body as GuideBody.Grid
+        val shown = guide.copy(body = grid.copy(channels = grid.channels.map { it.copy(logo = "https://logos.test/${it.id}.png") }))
+        setContent {
+            TortugaTheme {
+                Box(Modifier.size(411.dp, 914.dp)) {
+                    AdaptiveLayout(FormFactor.HANDHELD) { GuideScreen(shown, GuideIntents({}, {}, {}, {}, {}), onBack = null) }
+                }
+            }
+        }
+        for (channel in grid.channels) onNodeWithText(channel.name, useUnmergedTree = true).assertIsDisplayed()
     }
 
     /** On TV Down from the last channel reaches the Retry under a guide some of which failed to load. */
