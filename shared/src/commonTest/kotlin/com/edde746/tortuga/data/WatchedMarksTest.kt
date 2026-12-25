@@ -124,7 +124,9 @@ class WatchedMarksTest {
 
     @Test
     fun markingAllCountsAWatchAndClearsTheResumePosition() = runTest {
-        data.library.markAllWatched(p, show, watched = true)
+        data.library.markVideoWatched(p, show, "tt9:1:1", watched = true)
+        val changed = data.library.markAllWatched(p, show, watched = true)
+        assertEquals(show.videos.map { it.id } - setOf("tt9:1:1", "tt9:2:3"), changed)
         var item = data.library.item(p, "tt9")!!
         assertEquals(show.videos.map { it.id } - "tt9:2:3", watched())
         assertEquals(1, item.state.timesWatched)
@@ -176,7 +178,7 @@ class WatchedMarksTest {
         val update = assertNotNull(data.library.recordProgress(p, "tt9", "tt9:2:1", 75_000, 100_000, show, watched = true))
         assertTrue(update.crossedWatchedThreshold)
         assertEquals(1, update.item.state.timesWatched, "the rest of the write goes through")
-        assertTrue(data.library.markAllWatched(p, show, watched = true))
+        assertEquals(emptyList(), data.library.markAllWatched(p, show, watched = true))
         assertEquals(2, data.library.item(p, "tt9")?.state?.timesWatched)
         assertEquals(unreadable, data.library.item(p, "tt9")?.state?.watchedVideos)
     }

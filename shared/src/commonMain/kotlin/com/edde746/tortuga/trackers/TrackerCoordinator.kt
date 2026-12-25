@@ -90,10 +90,11 @@ import kotlin.time.TimeSource
  * - **Manual marks** from Detail and Library ([marks]) go out one at a time, in the order they were made, to
  *   [Tracker.markWatched]/[Tracker.markUnwatched]: a movie or episode to every tracker (an unwatched episode only to
  *   [EpisodeHistory] ones, since a series counter can't lose one episode); a season or show to [EpisodeHistory]
- *   trackers as [EpisodeHistory.writeHistory] batches of [HISTORY_BATCH] episodes, one request each, and one entry
- *   update per series to [SeriesProgress] ones. Unmarked, that entry goes back to before the first of its episodes
- *   the mark covers (a whole show: to its start), and a season whose episodes can't all be numbered on the entry
- *   leaves it as it is: an entry can span several seasons, and a counter set blind would take theirs too.
+ *   trackers as [EpisodeHistory.writeHistory] batches of [HISTORY_BATCH] episodes, one request each (marked watched,
+ *   only those that weren't: each would count another play), and one entry update per series to [SeriesProgress] ones.
+ *   Unmarked, that entry goes back to before the first of its episodes the mark covers (a whole show: to its start),
+ *   and a season whose episodes can't all be numbered on the entry leaves it as it is: an entry can span several
+ *   seasons, and a counter set blind would take theirs too.
  * - **Ratings** from Detail ([userScores], [rate]): the user gives one score, 1–10, and every [Rating] tracker that
  *   takes the title gets it (a movie or a show; an anime list only for a title with anime ids), in its service's
  *   channel like a mark. Reads ask the trackers in parallel, each answering for itself; a rating still queued for one
@@ -490,14 +491,15 @@ class TrackerCoordinator internal constructor(
                     return
                 }
                 // A library row carries no episodes: the addons have them.
-                val meta = mark.meta?.takeIf { it.videos.isNotEmpty() } ?: loadMeta(mark.type, mark.metaId)
+                val own = mark.meta?.takeIf { it.videos.isNotEmpty() }
+                val meta = own ?: loadMeta(mark.type, mark.metaId)
                 if (meta == null || meta.videos.none { it.seriesInfo != null }) {
                     Log.i(TAG) { "no episodes known for ${mark.metaId}: not marked on trackers" }
                     return
                 }
-                container(meta, meta.videos, mark.watched, wholeTitle = true)
+                container(meta, meta.videos, mark.watched, mark.changed.takeIf { own != null }, wholeTitle = true)
             }
-            is WatchedMark.Season -> container(mark.meta, mark.meta.videosInSeason(mark.season), mark.watched, wholeTitle = false)
+            is WatchedMark.Season -> container(mark.meta, mark.meta.videosInSeason(mark.season), mark.watched, mark.changed, wholeTitle = false)
             is WatchedMark.Video -> {
                 val kind = if (videoIsTitle(mark.meta.id, mark.videoId)) TrackerMediaKind.MOVIE else TrackerMediaKind.EPISODE
                 single(TrackerItem(mark.meta.id, mark.meta.type, mark.videoId, mark.meta), kind, mark.watched)
@@ -514,9 +516,11 @@ class TrackerCoordinator internal constructor(
 
     /**
      * A season or show: [HISTORY_BATCH] episodes a request for history trackers, one update per series entry for
-     * progress ones. [wholeTitle]: every episode of the title, so an unmark takes each entry back to its start.
+     * progress ones. [changed]: the episodes whose mark the library changed, the only ones a history hears are watched
+     * (null: not known, so all). [wholeTitle]: every episode of the title, so an unmark takes each entry back to its
+     * start.
      */
-    private suspend fun container(meta: MetaItem, videos: List<Video>, watched: Boolean, wholeTitle: Boolean) {
+    private suspend fun container(meta: MetaItem, videos: List<Video>, watched: Boolean, changed: List<String>?, wholeTitle: Boolean) {
         val now = clock.now()
         val episodes = videos.filter { video ->
             video.seriesInfo != null && (!watched || video.released.let { it == null || it <= now })
@@ -529,9 +533,10 @@ class TrackerCoordinator internal constructor(
             val key = seriesGroupKey(context) ?: continue
             entries.getOrPut(key) { SeriesGroup(context) }.add(context)
         }
+        val plays = if (watched && changed != null) changed.toHashSet().let { new -> contexts.filter { it.videoId in new } } else contexts
         for (b in bound) {
             if (b.tracker !is EpisodeHistory) continue
-            for (batch in contexts.filter { b.takes(it.contentType) }.chunked(HISTORY_BATCH)) {
+            for (batch in plays.filter { b.takes(it.contentType) }.chunked(HISTORY_BATCH)) {
                 channel(b.service).submitSend(null, b.tracker.writeSpacing) { applyWrite(b.tracker, batch, watched) }
             }
         }

@@ -1073,8 +1073,9 @@ class DetailStore internal constructor(
         val meta = meta ?: return
         followsCurrent = false
         parentScope.launch {
-            if (library.markAllWatched(profileId, meta, watched)) addonEvents?.titleMarked(meta.type, meta.id, watched)
-            trackerMarks?.onMarked(WatchedMark.Title(meta.id, meta.type, meta, watched))
+            val changed = library.markAllWatched(profileId, meta, watched)
+            if (changed != null) addonEvents?.titleMarked(meta.type, meta.id, watched)
+            trackerMarks?.onMarked(WatchedMark.Title(meta.id, meta.type, meta, watched, changed))
         }
     }
 
@@ -1131,7 +1132,7 @@ class DetailStore internal constructor(
         parentScope.launch {
             val changed = library.markSeasonWatched(profileId, meta, season, watched)
             addonEvents?.videosMarked(meta.type, meta.id, changed, watched)
-            trackerMarks?.onMarked(WatchedMark.Season(meta, season, watched))
+            trackerMarks?.onMarked(WatchedMark.Season(meta, season, watched, changed))
         }
     }
 

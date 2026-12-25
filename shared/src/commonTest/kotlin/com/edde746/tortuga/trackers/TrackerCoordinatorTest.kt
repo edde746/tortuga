@@ -464,6 +464,21 @@ class TrackerCoordinatorTest {
         assertTrue(f.queued().isEmpty())
     }
 
+    /** A history counts every episode it is sent as another play; a list's counter goes to the last one either way. */
+    @Test
+    fun aSeasonOrShowMarkSendsHistoriesOnlyTheEpisodesThatWerentWatched() = runTest {
+        val f = fixture()
+        f.resolver.kitsuImdb["kitsu:100"] = "tt5626028"
+        f.connect(TRAKT)
+        f.connect(ANILIST)
+        val left = listOf("kitsu:100:1", "kitsu:100:2")
+        f.coordinator.marks.onMarked(WatchedMark.Season(anime, 1, watched = true, changed = left))
+        f.coordinator.marks.onMarked(WatchedMark.Title(anime.id, anime.type, anime, watched = true, changed = left))
+        f.drain()
+        assertEquals(List(2) { "watched kitsu:100:1, kitsu:100:2" }, f.calls(TRAKT))
+        assertEquals(List(2) { "watched 100@3" }, f.calls(ANILIST))
+    }
+
     @Test
     fun aShowMarkIsOneHistoryRequestPerHundredEpisodesWithTheServicesSpacing() = runTest {
         val f = fixture()

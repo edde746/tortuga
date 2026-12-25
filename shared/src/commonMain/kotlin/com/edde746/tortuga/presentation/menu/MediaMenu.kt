@@ -405,8 +405,9 @@ internal class MediaActions(
             return T.mediaMenu.markFailed(isolate(title.name))
         }
         if (episode == null) {
-            if (library.markAllWatched(profileId, meta, watched)) addonEvents?.titleMarked(meta.type, meta.id, watched)
-            trackerMarks?.onMarked(WatchedMark.Title(meta.id, meta.type, meta, watched))
+            val changed = library.markAllWatched(profileId, meta, watched)
+            if (changed != null) addonEvents?.titleMarked(meta.type, meta.id, watched)
+            trackerMarks?.onMarked(WatchedMark.Title(meta.id, meta.type, meta, watched, changed))
         } else {
             if (library.markVideoWatched(profileId, meta, episode, watched)) addonEvents?.videosMarked(meta.type, meta.id, listOf(episode), watched)
             trackerMarks?.onMarked(WatchedMark.Video(meta, episode, watched))

@@ -263,26 +263,30 @@ class LibraryRepository internal constructor(private val db: Db) {
      * Marks the whole item watched or unwatched: [markWatched], plus every video's mark for an item with videos
      * (only videos released by now when marking watched, as [markSeasonWatched]); a stored field that can't be read
      * keeps its marks ([marksToChange]). Unwatched is every item of the title ([itemOf]), or another one's marks would
-     * be the title's next.
+     * be the title's next. Returns the videos whose mark changed on the title's item, as [markSeasonWatched]; null for
+     * unwatched without an item, which marks nothing.
      */
-    suspend fun markAllWatched(profileId: String, meta: MetaItem, watched: Boolean): Boolean = db.write {
-        val row = rowForMarks(profileId, meta, watched) ?: return@write false
-        save(allMarked(row, meta, watched), meta)
+    suspend fun markAllWatched(profileId: String, meta: MetaItem, watched: Boolean): List<String>? = db.write {
+        val row = rowForMarks(profileId, meta, watched) ?: return@write null
+        val (marked, changed) = allMarked(row, meta, watched)
+        save(marked, meta)
         if (!watched) {
             q.libraryItemQueries.ofTitle(profileId, meta).executeAsList()
                 .filter { it.item_id != row.item_id && it.isOf(meta) }
-                .forEach { save(allMarked(it, meta, watched = false), meta) }
+                .forEach { save(allMarked(it, meta, watched = false).first, meta) }
         }
-        true
+        changed
     }
 
-    /** [row] with [meta]'s title and videos marked ([markAllWatched]). */
-    private fun Tx.allMarked(row: Library_item, meta: MetaItem, watched: Boolean): Library_item {
+    /** [row] with [meta]'s title and videos marked, and the videos whose mark that changed ([markAllWatched]). */
+    private fun Tx.allMarked(row: Library_item, meta: MetaItem, watched: Boolean): Pair<Library_item, List<String>> {
         val next = row.markedWatched(watched, now())
-        if (meta.videos.isEmpty() || !watched && row.watched == null) return next
-        val marks = marksToChange(row, meta) ?: return next
-        meta.videos.filter { !watched || isReleased(it) }.forEach { marks.set(it.id, watched) }
-        return next.copy(watched = marks.serialize())
+        if (meta.videos.isEmpty() || !watched && row.watched == null) return next to emptyList()
+        val marks = marksToChange(row, meta) ?: return next to emptyList()
+        val videos = meta.videos.filter { !watched || isReleased(it) }
+        val changed = videos.filter { marks.isWatched(it.id) != watched }.map { it.id }
+        videos.forEach { marks.set(it.id, watched) }
+        return next.copy(watched = marks.serialize()) to changed
     }
 
     /**
