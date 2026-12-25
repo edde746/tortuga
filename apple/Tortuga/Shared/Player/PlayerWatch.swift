@@ -352,13 +352,14 @@ private struct PlayerWatchOffsetSection: View {
 /// The room panel on Apple TV: the Options tab's page (`PlayerMenu.watchTogether`), opened from its row or the session
 /// indicator. What runs and the last failure; in a room the code large beside its QR code, who hosts, who controls
 /// playback (a guest's line), that the room is locked and what plays, Join playback for a guest that left it, the
-/// participants (the host's Make host on a guest's row, its Remove on a row under it, which asks first), the host's
-/// choice of who controls playback (the room's checked) and the lock (checked while locked), this device's offset
-/// while it plays the room's media (its value, its steps and Reset in a row), Leave and the host's End, which ask
-/// first and, confirmed, close the panel with the room (one that ends some other way leaves it open on why); else the
-/// start choices, or for a live stream, which can't start a room, the line that says so and Close, which takes focus and
-/// closes the panel (focus back on the Options button). Each line and its focus (`PlayerFocus.watchItem`) go by what it
-/// is, a participant's by who (`Entry.id`): focus stays on a line, or goes with it, as others come and go.
+/// participants (the host's Make host on a guest's row, its Remove on a row under it, which asks first; for a guest,
+/// lines that do nothing but take focus, so the remote scrolls the list back up to the code), the host's choice of who
+/// controls playback (the room's checked) and the lock (checked while locked), this device's offset while it plays the
+/// room's media (its value, its steps and Reset in a row), Leave and the host's End, which ask first and, confirmed,
+/// close the panel with the room (one that ends some other way leaves it open on why); else the start choices, or for a
+/// live stream, which can't start a room, the line that says so and Close, which takes focus and closes the panel
+/// (focus back on the Options button). Each line and its focus (`PlayerFocus.watchItem`) go by what it is, a
+/// participant's by who (`Entry.id`): focus stays on a line, or goes with it, as others come and go.
 struct PlayerTVWatchPanel: View {
     let watch: PlayerWatchUi
     let store: PlayerStore
@@ -472,11 +473,11 @@ struct PlayerTVWatchPanel: View {
             }
         }
 
-        /// The focus of the line's first button; nil for a line without one.
+        /// The focus of the line, or of its first button; nil for one that takes none.
         var focus: PlayerFocus? {
             switch self {
             case .code, .heading, .liveNote: nil
-            case .participant(let participant, _, _): participant.canMakeHost ? .watchItem(id) : nil
+            case .participant(let participant, _, let room): participant.canMakeHost || !room.isHost ? .watchItem(id) : nil
             case .offset: Self.offsetStep(0)
             case .start, .kick, .controlChoice, .lock, .dismissFailure, .joinPlayback, .leave, .end, .close: .watchItem(id)
             }
@@ -486,7 +487,7 @@ struct PlayerTVWatchPanel: View {
         static func offsetStep(_ index: Int) -> PlayerFocus { .watchItem("offset.\(index)") }
     }
 
-    /// The panel's first button, which takes focus as it opens.
+    /// The panel's first line that takes focus, which has it as the panel opens.
     nonisolated static func firstFocus(_ watch: PlayerWatchUi) -> PlayerFocus? {
         entries(watch).lazy.compactMap(\.focus).first
     }
@@ -582,29 +583,15 @@ struct PlayerTVWatchPanel: View {
                 }
                 .focused(focus, equals: key)
                 .accessibilityIdentifier("\(id).makeHost")
+            } else if room.isHost {
+                participantLine(participant, hostBadge: room.hostBadge)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier(id)
             } else {
-                HStack(spacing: 16) {
-                    // The status line carries the tone's symbol.
-                    Image(systemName: participant.isHost ? "crown.fill" : "person.fill")
-                        .font(.body.weight(.semibold))
-                        .frame(width: 36)
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack(spacing: 10) {
-                            Text(participant.name).font(.body).lineLimit(1)
-                            if participant.isHost { BadgeView(text: room.hostBadge, emphasis: .strong) }
-                        }
-                        if let status = participant.status {
-                            WatchStatusLine(text: status, tone: participant.tone).font(.caption)
-                        }
-                        if let offset = participant.offset {
-                            WatchStatusLine(text: offset, tone: .neutral).font(.caption)
-                        }
-                    }
-                }
-                .padding(.horizontal, 20)
-                .padding(.vertical, 12)
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier(id)
+                Button {} label: { participantLine(participant, hostBadge: room.hostBadge) }
+                    .buttonStyle(PanelRowStyle())
+                    .focused(focus, equals: key)
+                    .accessibilityIdentifier(id)
             }
         case .kick(let participant, let index, let kick):
             PanelRow(label: kick.label, detail: nil, symbol: "person.badge.minus", chevron: false, selected: false) {
@@ -663,6 +650,31 @@ struct PlayerTVWatchPanel: View {
             .focused(focus, equals: key)
             .accessibilityIdentifier("watch.room.end")
         }
+    }
+
+    /// A participant this device can't make host: its name with the host's badge, its status and its offset.
+    private func participantLine(_ participant: ParticipantUi, hostBadge: String) -> some View {
+        HStack(spacing: 16) {
+            // The status line carries the tone's symbol.
+            Image(systemName: participant.isHost ? "crown.fill" : "person.fill")
+                .font(.body.weight(.semibold))
+                .frame(width: 36)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 10) {
+                    Text(participant.name).font(.body).lineLimit(1)
+                    if participant.isHost { BadgeView(text: hostBadge, emphasis: .strong) }
+                }
+                if let status = participant.status {
+                    WatchStatusLine(text: status, tone: participant.tone).font(.caption)
+                }
+                if let offset = participant.offset {
+                    WatchStatusLine(text: offset, tone: .neutral).font(.caption)
+                }
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// This device's offset: its title and value, its steps and Reset in a row (on two where the language needs it), and

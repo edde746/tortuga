@@ -122,7 +122,7 @@ enum PlayerFocus: Hashable {
     }
 
     /// The entry the panel opens on: the selected track, speed or choice, the delay's decrease button, the options'
-    /// first row, the room panel's first button, or the playback info's tab.
+    /// first row, the room panel's first line that takes focus, or the playback info's tab.
     private static func entry(state: PlayerUiState) -> PlayerFocus? {
         guard let menu = state.menu else { return .infoPanelTab }
         return switch menu {

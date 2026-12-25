@@ -304,6 +304,7 @@ struct PanelRowStyle: ButtonStyle {
         var body: some View {
             configuration.label
                 .foregroundStyle(focused ? Color.black : Palette.onVideo)
+                .environment(\.onFocusedSurface, focused)
                 .background(Capsule().fill(focused ? Palette.onVideo : .clear))
                 .animation(.easeOut(duration: 0.15), value: focused)
                 .tvPressed(configuration.isPressed)

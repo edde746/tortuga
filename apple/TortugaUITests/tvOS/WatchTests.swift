@@ -20,10 +20,10 @@ import XCTest
 /// - a guest's side: an invite link to the scripted host Sam's room joins it, and the player finds a file matching
 ///   his (the matching line in the spinner's place while the test addon's slow streams load), the remux, which plays
 ///   with no prompt and follows Sam: paused (the controls, up, say who controls playback), at 0:02, playing at
-///   1.5×; the indicator opens the room panel, with no End room for a guest, where the offset steps by +0.5 s; Sam
-///   removes this device, which the panel says; the panel and the player closed by Menu, the code typed as the relay
-///   prints it, joined by the keyboard's Join key, joins the room again, whose title opens the player; Leave room asks
-///   first, then leaves;
+///   1.5×; the indicator opens the room panel on the first participant, with no End room for a guest, where the offset
+///   steps by +0.5 s; Sam removes this device, which the panel says; the panel and the player closed by Menu, the code
+///   typed as the relay prints it, joined by the keyboard's Join key, joins the room again, whose title opens the
+///   player, in whose room panel Up from Leave brings the code back into view; Leave room asks first, then leaves;
 /// - a live stream (the test addon's 24/7 channel): Watch together in the Options tab opens the room panel on the line
 ///   that says a live stream can't be watched together, with focus on Close, whose Select closes the panel, focus back
 ///   on the options button;
@@ -252,6 +252,7 @@ final class WatchTests: TortugaUITestCase {
         require("player.watch.panel", timeout: 10, "the indicator opens the room panel")
         require("watch.room.leave", timeout: 5, "the room panel offers Leave room")
         if element("watch.room.end").exists { fail("a guest's room panel offers End room") }
+        requireFocus("watch.room.participant.0", "a guest's room panel opens on the first participant, under the code")
         walkFocus(to: WatchScenario.offsetStep, "the remote reaches the offset's +0.5 s")
         press(.select)
         requireOffset(WatchScenario.offsetStepped, "a step moves the offset")
@@ -278,6 +279,16 @@ final class WatchTests: TortugaUITestCase {
         if WatchScenario.relayCode(requireRoomCode("the room panel shows the room's code")) != WatchScenario.relayCode(scenario.hostCode) {
             fail("the code \(scenario.hostCode) joins another room")
         }
+        // Up from Leave brings the participants and the code over them back into the panel's view. Join playback, over the
+        // participants, goes once the file found joins the room's playback.
+        requireGone("watch.room.joinPlayback", timeout: 60, "the file found joins the room's playback")
+        focusRoomButton("watch.room.leave", "Leave room: the remote reaches it past the participants")
+        moveFocus(to: "watch.room.participant.0", with: .up, "Up from Leave comes back to the first participant")
+        let panel = element("player.watch.panel").frame
+        if !waitUntil(3, { element("watch.room.qr").frame.minY >= panel.minY }) {
+            fail("the room's code stays above the panel's view: \(element("watch.room.qr").frame) in \(panel)")
+        }
+        shot("room panel as guest: back at the code")
 
         // On Watch together a guest's participants, which offer it nothing to press, take focus on the way to Leave.
         press(.menu)
