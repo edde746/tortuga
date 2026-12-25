@@ -1881,6 +1881,16 @@ class PlaybackSessionTest {
         assertEquals(6L, h.engine.second(), "the late French, though the Japanese never came")
     }
 
+    /** Anime Kitsu lists a film as its own one episode. */
+    @Test
+    fun theTrailerOfAFilmThatListsItselfNamesNoEpisode() = runTest {
+        val h = SessionHarness(this)
+        h.redirectLinks()
+        val film = MOVIE.copy(videos = listOf(SERIES.videos.first().copy(id = MOVIE.id)))
+        h.start(PlayRequest(film, film.id, choice(urlStream("https://addon.example/trailer")), purpose = PlayPurpose.TRAILER))
+        assertEquals("Trailer", h.session.info.value.subtitle)
+    }
+
     @Test
     fun aTrailerPlaysFromTheStartAsItIsAndRecordsNothing() = runTest {
         val h = SessionHarness(this, addons = listOf(STREAM_ADDON, SUBTITLE_ADDON))
