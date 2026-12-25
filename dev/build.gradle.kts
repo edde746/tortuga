@@ -125,4 +125,11 @@ tasks.register<JavaExec>("recordFixtures") {
 }
 
 // Nothing else builds the recorder, so it compiles with dev's tests: an API change that breaks it fails there.
-tasks.named("jvmTest") { dependsOn(kotlin.jvm().compilations.getByName("record").compileTaskProvider) }
+tasks.named("jvmTest") {
+    dependsOn(kotlin.jvm().compilations.getByName("record").compileTaskProvider)
+    // StreamSuggestionEvaluationTest reads shared's stream lists from their folder and writes its reports.
+    inputs.dir(rootDir.resolve("shared/src/commonTest/fixtures/streams"))
+        .withPropertyName("streamFixtures")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+    outputs.dir(layout.buildDirectory.dir("reports/stream-suggestions")).withPropertyName("streamSuggestionReports")
+}
