@@ -204,11 +204,16 @@ struct LibraryScreen: View {
             // The grid shown next (another type picked, an item added) opens at the top.
             EmptyStateView(message: empty.text, systemImage: "books.vertical").onAppear { scroll.y = 0 }
         case .grid(let grid):
-            // One grid per view (the library, Continue Watching): a grid opens where its own view's was scrolled
-            // (`scrollMemory` reads it once per grid), not where the other view's was.
-            LibraryGrid(grid: grid, plays: state.continueWatching, scroll: scroll, intents: intents)
-                .id(selectedView)
+            // One grid per view (the library, Continue Watching), type and sort: a grid opens where its own view's was
+            // scrolled (`scrollMemory` reads it once per grid), and at the top of another type or sort picked.
+            LibraryGrid(grid: grid, plays: state.continueWatching, scroll: scroll.of(picked), intents: intents)
+                .id([AnyHashable(selectedView), picked])
         }
+    }
+
+    /// The type and the sort picked.
+    private var picked: AnyHashable {
+        [state.types.first { $0.selected }?.type, state.sorts.first { $0.selected }?.sort.name]
     }
 
     /// The view menu, then the filters.
