@@ -211,13 +211,14 @@ class ManifestRefreshTest {
     }
 
     @Test
-    fun homeAndDiscoverFollowTheCatalogsAndTheLayoutKeepsTheRowsThatStayAndForgetsTheOthers() = runTest {
+    fun homeAndDiscoverFollowTheCatalogsAndTheLayoutKeepsEveryRowsPlace() = runTest {
         val w = World(this)
         w.manifests["rows.example"] = manifest("rows.example", catalogs = listOf("one", "two", "three"))
         val p = w.data.profiles.create("Ann", null).id
         w.graph.addonRegistry(p).install(url("rows.example").transportUrl())
         fun key(catalog: String) = "addon|${url("rows.example")}|movie|$catalog"
-        w.data.settings.set(p, ProfileSetting.HomeRows, HomeLayout(order = listOf(key("three"), key("two"), key("one")), hidden = listOf(key("one"))))
+        val layout = HomeLayout(order = listOf(key("three"), key("two"), key("one")), hidden = listOf(key("one")))
+        w.data.settings.set(p, ProfileSetting.HomeRows, layout)
         w.manifests["rows.example"] = manifest("rows.example", "2.0.0", catalogs = listOf("one", "two", "four"))
         w.session(p)
         val board = w.graph.boardStore(p, NoHosts, remote = false, watchingTogether = flowOf(0), kidsProfile = flowOf(false))
@@ -232,7 +233,15 @@ class ManifestRefreshTest {
 
         assertEquals(listOf("Two", "Four"), rows(), "Two keeps its place, One stays hidden, Four comes in its default place")
         assertEquals(listOf("One", "Two", "Four"), catalogs())
-        assertEquals(HomeLayout(order = listOf(key("two"), key("one")), hidden = listOf(key("one"))), w.data.settings.settings(p).homeRows)
+        assertEquals(layout, w.data.settings.settings(p).homeRows)
+
+        // An addon that bundles others lost one for a moment: it is asked again without waiting a day, then as before.
+        w.manifests["rows.example"] = manifest("rows.example", "2.0.0", catalogs = listOf("one", "two", "three", "four"))
+        w.asked.clear()
+        with(w) { foreground() }
+        assertEquals(listOf("Three", "Two", "Four"), rows(), "Three is back in its place")
+        with(w) { foreground() }
+        assertEquals(1, w.asked.size)
         board.release()
         discover.release()
     }

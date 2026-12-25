@@ -126,6 +126,22 @@ class HomeSettingsStoreTest {
         f.data.close()
     }
 
+    /** An addon that bundles others leaves out the catalogs of one it can't reach: a change made meanwhile forgets none. */
+    @Test
+    fun aCatalogItsAddonLacksForNowKeepsItsPlaceThroughAChange() = runTest {
+        val f = Fixture(this, listOf(lists, CINEMETA))
+        val layout = HomeLayout(order = listOf(featuredSeries, popularMovies), hidden = listOf(featuredMovies))
+        f.data.settings.set("p", ProfileSetting.HomeRows, layout)
+        val reduced = CINEMETA.copy(manifest = CINEMETA.manifest.copy(catalogs = CINEMETA.manifest.catalogs.filter { it.id == "top" }))
+        f.addons.value = listOf(lists, reduced)
+        runCurrent()
+
+        f.store.setShown("com.linvo.cinemeta/movie/top", shown = false)
+        runCurrent()
+        assertEquals(layout.copy(hidden = listOf(featuredMovies, popularMovies)), f.stored())
+        f.data.close()
+    }
+
     @Test
     fun newRowsTakeTheirDefaultPlaceAndRemovedAddonsLeaveTheLayout() = runTest {
         val f = Fixture(this, listOf(lists, CINEMETA))

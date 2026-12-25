@@ -64,8 +64,8 @@ data class HomeLayout(val order: List<String> = emptyList(), val hidden: List<St
         copy(hidden = if (hidden) (this.hidden + key).distinct() else this.hidden - key)
 
     /**
-     * The layout without the keys of rows that are gone (an addon removed, a catalog its addon no longer has): those
-     * not in [present] that [kept] doesn't keep. Continue Watching's is always kept.
+     * The layout without the keys of rows that are gone (an addon removed, a tracker disconnected): those not
+     * in [present] that [kept] doesn't keep. Continue Watching's is always kept.
      */
     fun pruned(present: Set<String>, kept: (String) -> Boolean): HomeLayout {
         fun stays(key: String) = key == CONTINUE_WATCHING || key in present || kept(key)

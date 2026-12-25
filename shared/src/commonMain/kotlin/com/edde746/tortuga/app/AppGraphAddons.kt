@@ -3,7 +3,6 @@ package com.edde746.tortuga.app
 import com.edde746.tortuga.addons.AddonEvents
 import com.edde746.tortuga.addons.AddonRegistry
 import com.edde746.tortuga.addons.AddonStore
-import com.edde746.tortuga.addons.AggrRequest
 import com.edde746.tortuga.addons.StoredAddon
 import com.edde746.tortuga.data.addon.AddonDescriptor
 import com.edde746.tortuga.data.addon.AddonRepository
@@ -12,8 +11,7 @@ import com.edde746.tortuga.data.profile.Profile
 import com.edde746.tortuga.data.settings.ManifestChecks
 import com.edde746.tortuga.data.settings.ProfileSetting
 import com.edde746.tortuga.log.Log
-import com.edde746.tortuga.presentation.board.addonHomeKeyPrefix
-import com.edde746.tortuga.presentation.board.homeRowKeys
+import com.edde746.tortuga.model.Manifest
 import com.edde746.tortuga.trackers.START_DELAY
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -99,10 +97,11 @@ internal fun CoroutineScope.refreshManifestsInForeground(graph: AppGraph, profil
 /**
  * Fetches [profileId]'s enabled addons' manifests again ([AddonRegistry.refreshManifests]) unless the device is offline
  * (a metered network is fine: manifests are small). With [maxAge], only those this device last fetched again that long
- * ago or more, or never ([ManifestChecks]); without, all of them (the Addons screen opening). Home's layout then forgets
- * the rows of the catalogs a new manifest dropped ([ProfileSetting.HomeRows]); a row keeps its place and visibility
- * across an update, since its key (the addon's transport URL with the catalog's type, id and extra) doesn't change. A
- * failure to read or write the database is logged; the next refresh tries again.
+ * ago or more, or never ([ManifestChecks]); without, all of them (the Addons screen opening). An addon that comes back
+ * with fewer catalogs is asked again at the next foreground: one that bundles others leaves out those it couldn't reach
+ * just then. Home's layout ([ProfileSetting.HomeRows]) keeps every row's place and visibility meanwhile, under its key
+ * (the addon's transport URL with the catalog's type, id and extra). A failure to read or write the database is logged;
+ * the next refresh tries again.
  */
 internal suspend fun AppGraph.refreshAddonManifests(profileId: String, maxAge: Duration?) {
     if (!network.value.online) {
@@ -124,18 +123,17 @@ internal suspend fun AppGraph.refreshAddonManifests(profileId: String, maxAge: D
         if (due.isEmpty()) return
         val urls = installed.mapTo(HashSet()) { it.descriptor.transportUrl }
         data.deviceSettings.update(checks) { stamps -> stamps.filterKeys { it in urls } + due.associate { it.transportUrl to now } }
-        val changed = registry.refreshManifests(due)
-        if (changed.isEmpty()) return
-        val rows = homeRowKeys(AggrRequest.board().plan(changed)).toSet()
-        data.settings.update(profileId, ProfileSetting.HomeRows) { layout ->
-            layout.pruned(rows) { key -> changed.none { key.startsWith(addonHomeKeyPrefix(it.transportUrl)) } }
-        }
+        val before = due.associate { it.transportUrl to it.manifest.catalogKeys() }
+        val reduced = registry.refreshManifests(due).filter { !it.manifest.catalogKeys().containsAll(before.getValue(it.transportUrl)) }
+        if (reduced.isNotEmpty()) data.deviceSettings.update(checks) { stamps -> stamps - reduced.map { it.transportUrl }.toSet() }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
         Log.e(TAG, e) { "fetching the manifests again failed (${e::class.simpleName}); the next refresh tries again" }
     }
 }
+
+private fun Manifest.catalogKeys(): Set<Pair<String, String>> = catalogs.mapTo(HashSet()) { it.type to it.id }
 
 /** How long a fetched manifest counts as current: a return to the foreground asks each addon at most once a day. */
 internal val MANIFEST_MAX_AGE: Duration = 1.days

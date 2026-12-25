@@ -104,6 +104,9 @@ class HomeSettingsStore internal constructor(
     }
 
     private var addonEntries: List<Entry>? = null
+
+    /** The transport URLs of the installed addons that are on. */
+    private var addonUrls: Set<String> = emptySet()
     private var addonsUnreadable = false
     private var collectionEntries: List<Entry>? = null
     private var trackers: List<TrackerSection> = emptyList()
@@ -138,6 +141,7 @@ class HomeSettingsStore internal constructor(
                     addonEntries = plan.mapIndexed { i, planned ->
                         Entry(ids[i], keys[i], planned.catalog()?.let(::catalogRowTitle) ?: ids[i], planned.addon.manifest.name)
                     }
+                    addonUrls = addons.mapTo(HashSet()) { it.transportUrl }
                     publish()
                 }
             } ?: run {
@@ -340,12 +344,12 @@ class HomeSettingsStore internal constructor(
     }
 
     /**
-     * A key of no row here that may come back: a row of an installed addon that is turned off (its place and
-     * visibility wait for it to come back on), or a list of a tracker connected to the profile whose lists this
+     * A key of no row here that may come back: a row of an installed addon that is turned off, or whose manifest lacks
+     * the catalog now (its place and visibility wait for it to come back), or a list of a tracker connected to the profile whose lists this
      * device hasn't read. Until the connections are read, every tracker's.
      */
     private fun kept(key: String): Boolean {
-        if (disabledAddons().any { key.startsWith(addonHomeKeyPrefix(it)) }) return true
+        if ((addonUrls + disabledAddons()).any { key.startsWith(addonHomeKeyPrefix(it)) }) return true
         val service = trackerOfHomeKey(key) ?: return false
         if (connected?.contains(service) == false) return false
         return trackers.none { it.source.service == service && it.entries != null }
