@@ -434,7 +434,13 @@ private fun DownloadRowItem(
                 trailing = { DownloadMark(row.status.icon, row.progress?.toFloat()?.takeIf { row.status == DownloadStatus.DOWNLOADING }) },
             ) {
                 val muted = LocalContentColor.current.copy(alpha = 0.6f)
-                Text(row.title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), maxLines = if (stacked) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)
+                val titleStyle = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
+                Text(
+                    row.title,
+                    style = if (row.contentTitle) titleStyle.contentDirection() else titleStyle,
+                    maxLines = if (stacked) Int.MAX_VALUE else 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Text(
                     listOfNotNull(row.subtitle, row.statusText, row.bytesText).reduce(T.detail::infoJoin),
                     style = MaterialTheme.typography.bodySmall,
@@ -475,6 +481,7 @@ private fun DownloadRowItem(
                 },
                 probe = "downloads.action",
                 title = row.title,
+                contentTitle = row.contentTitle,
             )
         }
     }

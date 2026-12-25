@@ -85,6 +85,7 @@ internal object DownloadRows {
             metaId = download.metaId,
             videoId = download.videoId,
             title = title,
+            contentTitle = download.episode == null,
             subtitle = if (download.season != null && download.episode != null) {
                 T.session.episode(download.season.toString(), download.episode.toString())
             } else {

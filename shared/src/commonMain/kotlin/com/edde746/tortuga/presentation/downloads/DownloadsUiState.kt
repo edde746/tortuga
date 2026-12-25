@@ -103,6 +103,8 @@ data class DownloadSeason(val season: Int, val title: String, val episodes: List
  * @param id what [DownloadsStore.open] and [DownloadsStore.perform] take.
  * @param title a movie's name, or an episode's "3. Open Wide, O Earth" ("Episode 3" without a title of its own); a
  *   video without an episode number, its own title, else the series' name.
+ * @param contentTitle whether [title] is the addon's own text (a movie's, a video's without an episode number), which
+ *   takes its direction from its first letter; an episode's holds the app's number.
  * @param subtitle an episode's code, "S1E3"; null for a movie or a video without an episode number.
  * @param artwork the episode's thumbnail, else the poster (a `file://` URL once saved).
  * @param statusText "Queued", "Waiting for Wi-Fi", "Waiting for a connection", "Preparing…", "Downloading · 45%",
@@ -121,6 +123,7 @@ data class DownloadRow(
     val metaId: String,
     val videoId: String,
     val title: String,
+    val contentTitle: Boolean,
     val subtitle: String?,
     val artwork: String?,
     val status: DownloadStatus,

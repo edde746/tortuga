@@ -71,6 +71,7 @@ class DownloadRowsTest {
         assertNull(series.movie)
         val movie = groups[1]
         assertEquals("The Shawshank Redemption", movie.movie?.title)
+        assertEquals(listOf(false, false, true), (series.seasons[0].episodes + listOfNotNull(movie.movie)).map { it.contentTitle }, "the movie's title alone is the addon's text")
         assertEquals(formatByteSize(2 * gib), movie.summary)
         assertEquals(
             listOf(DownloadAction.PLAY, DownloadAction.OPEN_DETAIL, DownloadAction.DELETE),

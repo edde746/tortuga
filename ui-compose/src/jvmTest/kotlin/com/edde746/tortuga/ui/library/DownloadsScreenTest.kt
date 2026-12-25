@@ -460,6 +460,7 @@ class DownloadsScreenTest {
             metaId = if (subtitle == null) "tt0111161" else "tt0903747",
             videoId = if (subtitle == null) "tt0111161" else "tt0903747:1:$id",
             title = title,
+            contentTitle = subtitle == null,
             subtitle = subtitle,
             artwork = null,
             status = status,
