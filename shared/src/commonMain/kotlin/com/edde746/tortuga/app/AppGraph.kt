@@ -242,6 +242,8 @@ class AppGraph internal constructor(
 
     internal fun setForeground(foreground: Boolean) {
         mutableForeground.value = foreground
+        // Each return to the app, the desktop's window focused again included, though it counted as in front all along.
+        if (foreground) downloads?.retryUnreachable()
     }
 
     /** The Mac's window as it last reported it ([AppBootstrap.onWindowVisibleChanged]); null where nothing reports it. */

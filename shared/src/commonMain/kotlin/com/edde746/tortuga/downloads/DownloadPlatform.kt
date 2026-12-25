@@ -164,6 +164,12 @@ interface DownloadTransport {
      */
     val resumesThroughCopy: Boolean get() = false
 
+    /**
+     * Its transfers go on while the system has the app suspended (iPhone and iPad), when no other can start: in the
+     * background it is given more of the queue at once.
+     */
+    val runsWhileSuspended: Boolean get() = false
+
     /** Starts [request]; it reports to [listener] until its [TransferListener.onResult]. */
     fun start(request: TransferRequest, listener: TransferListener)
 

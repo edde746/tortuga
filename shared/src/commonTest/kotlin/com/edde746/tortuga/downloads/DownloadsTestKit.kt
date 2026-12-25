@@ -75,6 +75,7 @@ internal class FakeTransport : DownloadTransport {
     var listener: TransferListener? = null
     var onStart: (TransferRequest, TransferListener) -> Unit = { _, _ -> }
     override var resumesThroughCopy = false
+    override var runsWhileSuspended = false
 
     override fun start(request: TransferRequest, listener: TransferListener) {
         started += request

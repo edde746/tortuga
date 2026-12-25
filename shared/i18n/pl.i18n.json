@@ -1772,6 +1772,7 @@
     "title": "Pobrane",
     "empty": "Nic jeszcze nie pobrano. Pobieraj filmy i odcinki z ich stron, aby oglądać je bez połączenia.",
     "offline": "Jesteś offline. Pobieranie wznowi się po przywróceniu połączenia.",
+    "stopped": "Pobieranie zatrzymało się po trzech niepowodzeniach. Aby kontynuować, wybierz „Wznów wszystkie”.",
     "storage": "Zajęte: ${used} · wolne: ${free}",
     "storageUsed": "Zajęte: ${used}",
     "pauseAll": "Wstrzymaj wszystkie",

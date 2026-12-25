@@ -137,10 +137,14 @@ final class AppLaunch {
         boot?.onForeground()
     }
 
-    /// The app went to the background (or, on the Mac, another app is frontmost): sync stops its periodic pulls.
+    /// The app went to the background (or, on the Mac, another app is frontmost): sync stops its periodic pulls, and on
+    /// iPhone and iPad the next downloads go to the system before it suspends the app.
     func onBackground() {
         inForeground = false
         boot?.onBackground()
+        #if os(iOS)
+        DownloadHandOver.hold()
+        #endif
     }
 
     #if os(macOS)
@@ -322,7 +326,10 @@ final class AppLaunch {
         #if !os(tvOS)
         // Offline downloads (none on Apple TV), product and dev alike: the queue picks up where the last process left it,
         // the background session's transfers reattached (the session itself exists since the app finished launching).
-        _ = boot.graph.installDownloads(platform: AppleDownloadPlatform())
+        let downloads = boot.graph.installDownloads(platform: AppleDownloadPlatform())
+        #if os(iOS)
+        DownloadHandOver.downloads = downloads
+        #endif
         #endif
         watchNetwork()
         Task { await CrashReporting.follow(crashReports) }

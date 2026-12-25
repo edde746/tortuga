@@ -1702,6 +1702,7 @@
     "title": "Nedladdningar",
     "empty": "Inget har laddats ned än. Ladda ned filmer och avsnitt från deras sidor för att se dem utan anslutning.",
     "offline": "Du är offline. Nedladdningarna fortsätter när du är online igen.",
+    "stopped": "Nedladdningarna stoppades efter tre misslyckanden. Välj ”Fortsätt alla” för att gå vidare.",
     "storage": "${used} används · ${free} ledigt",
     "storageUsed": "${used} används",
     "pauseAll": "Pausa alla",

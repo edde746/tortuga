@@ -13,9 +13,12 @@ import com.edde746.tortuga.presentation.probeName
  * @param title "Downloads": the section's tab.
  * @param body what the list under the toolbar shows.
  * @param offlineNote the device is offline: "You're offline. Downloads continue once you're back online."; null online.
+ * @param stoppedNote queued downloads wait because three in a row failed: "Downloads stopped after three failures.
+ *   Resume all to go on."; null otherwise.
  * @param storage the downloads' space: "12.3 GB used · 40 GB free", or "12.3 GB used" where the free space can't be told.
  * @param pauseAllText the label of [DownloadsStore.pauseAll] while something is queued or downloading; null otherwise.
- * @param resumeAllText the label of [DownloadsStore.resumeAll] while something is paused or failed; null otherwise.
+ * @param resumeAllText the label of [DownloadsStore.resumeAll] while something is paused, failed with a stream to try
+ *   again or waiting in a stopped queue ([stoppedNote]); null otherwise.
  * @param playWith the players of every row's "Play with…" ([DownloadAction.PLAY_WITH], a completed download's): the
  *   download once in Tortuga or a player app ([DownloadsStore.playWith]); null where this device has no player app or
  *   none can open its files (iPhone, iPad), and then no row offers it.
@@ -36,6 +39,7 @@ data class DownloadsUiState(
     val notice: String? = null,
     val keepSynced: KeepSyncedLink? = null,
     val deleteDialog: DownloadDeleteDialog? = null,
+    val stoppedNote: String? = null,
 )
 
 /**

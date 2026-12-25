@@ -35,7 +35,8 @@ import kotlinx.coroutines.launch
  *   (its location unavailable, its file missing) and offering Retry and Delete; nothing opens
  *   ([DownloadManager.localVideo]'s `failIfGone`).
  * - A download plays with the meta saved with it ([DownloadManager.savedMeta]), so it plays offline.
- * - Offline ([network]), queued downloads say they wait for a connection ([DownloadsUiState.offlineNote]).
+ * - Offline ([network]), queued downloads say they wait for a connection ([DownloadsUiState.offlineNote]); once three
+ *   in a row failed, a note says that the rest wait for Resume all ([DownloadsUiState.stoppedNote]).
  * - Player apps ([playerApps], where other apps can open the files): a completed download's row offers "Play with…"
  *   ([DownloadAction.PLAY_WITH]) Tortuga or one of them for this play ([playWith]).
  * - [cacheWording]: failures may speak of instant (cached) streams; Apple builds never do.
@@ -65,6 +66,9 @@ class DownloadsStore internal constructor(
     private var players: List<PlayerApp> = emptyList()
     private var notice: String? = null
 
+    /** The queue stopped after failures in a row ([DownloadManager.stoppedByFailures]). */
+    private var stopped = false
+
     /** How many Keep synced rules the profile has. */
     private var rules = 0
 
@@ -91,6 +95,12 @@ class DownloadsStore internal constructor(
         scope.launch {
             network.collect {
                 online = it.online
+                publish()
+            }
+        }
+        scope.launch {
+            downloads.stoppedByFailures.collect {
+                stopped = it
                 publish()
             }
         }
@@ -242,6 +252,8 @@ class DownloadsStore internal constructor(
         // A group gone meanwhile (deleted on another screen) is no longer asked about.
         val deleted = deleting?.let { key -> list.filter { it.metaId == key } }
         if (deleted?.isEmpty() == true) deleting = null
+        // Downloads wait for the user: the queue stopped, and Resume all is what runs it again.
+        val waiting = stopped && list.any { it.status == DownloadStatus.QUEUED }
         return DownloadsUiState(
             title = text.title,
             body = when {
@@ -250,9 +262,10 @@ class DownloadsStore internal constructor(
                 else -> DownloadsBody.Groups(DownloadRows.groups(list, online, cacheWording, playsWith = playWith != null))
             },
             offlineNote = if (online) null else text.offline,
+            stoppedNote = text.stopped.takeIf { waiting },
             storage = DownloadRows.storage(storage ?: DownloadStorage(usedBytes = 0, freeBytes = null)),
             pauseAllText = text.pauseAll.takeIf { list.any { it.status.active } },
-            resumeAllText = text.resumeAll.takeIf { list.any { it.status == DownloadStatus.PAUSED || it.status == DownloadStatus.FAILED } },
+            resumeAllText = text.resumeAll.takeIf { waiting || list.any { it.status == DownloadStatus.PAUSED || it.retryable } },
             playWith = playWith,
             notice = notice,
             keepSynced = KeepSyncedLink(text.keepSynced.title, text.keepSynced.series(rules)).takeIf { rules > 0 },

@@ -1737,6 +1737,7 @@
     "title": "Downloads",
     "empty": "Nada baixado ainda. Baixe filmes e episódios pela página de detalhes deles para assistir sem conexão.",
     "offline": "Você está offline. Os downloads continuam quando a conexão voltar.",
+    "stopped": "Os downloads pararam após três falhas. Escolha “Retomar tudo” para continuar.",
     "storage": "${used} usados · ${free} livres",
     "storageUsed": "${used} usados",
     "pauseAll": "Pausar tudo",

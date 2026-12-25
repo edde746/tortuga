@@ -1739,6 +1739,7 @@
     "title": "Stažené",
     "empty": "Zatím tu nic není staženo. Filmy a epizody stáhnete z jejich podrobností a pak je můžete sledovat i bez připojení.",
     "offline": "Jste offline. Stahování bude pokračovat po obnovení připojení.",
+    "stopped": "Stahování se po třech selháních zastavilo. Budete-li chtít pokračovat, zvolte „Pokračovat ve stahování“.",
     "storage": "Využito ${used} · volno ${free}",
     "storageUsed": "Využito ${used}",
     "pauseAll": "Pozastavit vše",

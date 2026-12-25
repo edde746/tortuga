@@ -1667,6 +1667,7 @@
     "title": "Unduhan",
     "empty": "Belum ada yang diunduh. Unduh film dan episode dari halamannya untuk menontonnya tanpa koneksi.",
     "offline": "Anda sedang offline. Unduhan akan berlanjut setelah Anda kembali online.",
+    "stopped": "Unduhan berhenti setelah tiga kegagalan. Pilih “Lanjutkan semua” untuk meneruskan.",
     "storage": "${used} terpakai · ${free} tersedia",
     "storageUsed": "${used} terpakai",
     "pauseAll": "Jeda semua",

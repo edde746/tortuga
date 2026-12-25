@@ -36,6 +36,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -98,10 +99,10 @@ import dev.edde746.focus.rememberFocusMemory
 
 /**
  * Library's Downloads section ([DownloadsUiState]): the Library's tabs ([FilterBar], the tabs alone), then the offline
- * note, the storage line with Pause all and Resume all, the row to the Keep synced screen while the profile has rules
- * ([DownloadsUiState.keepSynced], [onOpenKeepSynced]), and the profile's downloads: each series under its poster and
- * name (its episodes by season, then its videos without an episode number), each movie as one row; the store's empty
- * text instead when there are none. A row shows its artwork, title, a line of its code, status and bytes (with the
+ * note and the one that the queue stopped after failures, the storage line with Pause all and Resume all, the row to the
+ * Keep synced screen while the profile has rules ([DownloadsUiState.keepSynced], [onOpenKeepSynced]), and the
+ * profile's downloads: each series under its poster and name (its episodes by season, then its videos without an episode
+ * number), each movie as one row; the store's empty text instead when there are none. A row shows its artwork, title, a line of its code, status and bytes (with the
  * speed while it downloads), a progress bar while it transfers and why it failed; a press opens it ([onOpen]: plays a
  * complete download). Its actions ([DownloadRow.actions]) are a menu in their order: the ⋮ button at its end
  * (focusable, a remote's Right from the row), a long press, a right click or the Menu key; "Play with…"
@@ -110,9 +111,10 @@ import dev.edde746.focus.rememberFocusMemory
  * ([DownloadsUiState.deleteDialog]) is answered: [onConfirmDeleteGroup] or [onDismissDeleteGroup]. An action that
  * failed ([DownloadsUiState.notice]) shows as a toast at the bottom, then [onNoticeShown].
  *
- * Harness names: `downloads.list` (the column), `downloads.offline`, `downloads.storage`, `downloads.pauseAll`,
- * `downloads.resumeAll`, `downloads.keepSynced`, `downloads.empty`, `downloads.notice`, `downloads.group.<key>` with its
- * `.menu` and `.delete`, the question's `downloads.deleteGroup.<cancel|confirm>`, `downloads.season.<key>.<season>`,
+ * Harness names: `downloads.list` (the column), `downloads.offline`, `downloads.stopped`, `downloads.storage`,
+ * `downloads.pauseAll`, `downloads.resumeAll`, `downloads.keepSynced`, `downloads.empty`, `downloads.notice`,
+ * `downloads.group.<key>` with its `.menu` and `.delete`, the question's `downloads.deleteGroup.<cancel|confirm>`,
+ * `downloads.season.<key>.<season>`,
  * `downloads.videos.<key>` (the heading over a series' videos without an episode number), `downloads.row.<id>` with its
  * `.menu`, a row's actions `downloads.action.<play|pause|resume|retry|pickStream|cancel|delete|openDetail>` and its
  * players `downloads.action.playWith.<player id>`.
@@ -204,7 +206,8 @@ private fun DownloadsList(state: DownloadsUiState, focus: FocusMemory, intents: 
         // Room at the top for a focused button's growth (TV).
         contentPadding = PaddingValues(start = dimens.screenPadding, end = dimens.screenPadding, top = dimens.focus.reach, bottom = dimens.sectionSpacing),
     ) {
-        state.offlineNote?.let { note -> item(key = "offline") { OfflineNote(note) } }
+        state.offlineNote?.let { note -> item(key = "offline") { Note(note, TortugaIcons.CloudOff, "downloads.offline") } }
+        state.stoppedNote?.let { note -> item(key = "stopped") { Note(note, TortugaIcons.ErrorOutline, "downloads.stopped") } }
         // Down from the toolbar: the Keep synced row while it shows, else a film's row first in the list.
         val below = if (state.keepSynced != null) FOCUS_KEEP_SYNCED else firstFilm
         item(key = "toolbar") { Toolbar(state, focus, intents, below) }
@@ -213,20 +216,20 @@ private fun DownloadsList(state: DownloadsUiState, focus: FocusMemory, intents: 
     }
 }
 
-/** "You're offline. Downloads continue once you're back online.", on top while offline. */
+/** A note on top of the list: "You're offline. Downloads continue once you're back online." */
 @Composable
-private fun OfflineNote(text: String) {
+private fun Note(text: String, icon: ImageVector, probe: String) {
     Row(
         Modifier
             .fillMaxWidth()
             .padding(bottom = 8.dp)
             .background(TortugaColors.SurfaceHighest, MaterialTheme.shapes.large)
             .padding(horizontal = RowInset, vertical = 10.dp)
-            .layoutProbe("downloads.offline"),
+            .layoutProbe(probe),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Icon(TortugaIcons.CloudOff, contentDescription = null, Modifier.size(20.dp))
+        Icon(icon, contentDescription = null, Modifier.size(20.dp))
         Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
     }
 }

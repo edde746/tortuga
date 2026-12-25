@@ -1703,6 +1703,7 @@
     "title": "Downloads",
     "empty": "Noch nichts heruntergeladen. Laden Sie Filme und Folgen über ihre Detailseite herunter, um sie ohne Verbindung anzusehen.",
     "offline": "Sie sind offline. Downloads werden fortgesetzt, sobald Sie wieder online sind.",
+    "stopped": "Downloads wurden nach drei Fehlern angehalten. Mit „Alle fortsetzen“ geht es weiter.",
     "storage": "${used} belegt · ${free} frei",
     "storageUsed": "${used} belegt",
     "pauseAll": "Alle pausieren",

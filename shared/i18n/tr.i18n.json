@@ -1702,6 +1702,7 @@
     "title": "İndirilenler",
     "empty": "Henüz bir şey indirilmedi. Bağlantı olmadan izlemek için filmleri ve bölümleri kendi sayfalarından indirin.",
     "offline": "Çevrimdışısınız. Bağlantı geri geldiğinde indirmeler devam eder.",
+    "stopped": "Üç başarısız denemeden sonra indirmeler durdu. Sürdürmek için “Tümünü devam ettir” seçeneğini kullanın.",
     "storage": "${used} kullanılıyor · ${free} boş",
     "storageUsed": "${used} kullanılıyor",
     "pauseAll": "Tümünü duraklat",

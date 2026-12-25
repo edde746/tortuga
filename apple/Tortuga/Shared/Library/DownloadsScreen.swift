@@ -16,17 +16,18 @@ import TortugaKit
 /// take and the space left. Pause all and Resume all are the row's actions: the bar's buttons on iPad, each its icon and
 /// title in a glass capsule at the row's trailing end on iPhone and the Mac. The view menu, the artwork, the season and
 /// videos headings and the storage line start at the screen's leading edge. Offline, a note says the downloads wait for
-/// a connection. While the profile has Keep synced rules, a row above the downloads (above the empty state too) leads
-/// to their screen (`DownloadsUiState.keepSynced`: Keep synced's symbol, "Keep synced", "2 series" and a chevron,
-/// filled as Settings' rows are; `DownloadsStore.openKeepSynced`). An action that failed (`DownloadsUiState.notice`)
-/// shows as a toast, then `DownloadsStore.dismissNotice`. Every text comes from `DownloadsUiState`.
+/// a connection; once three in a row failed, a note says the rest wait for Resume all. While the profile has Keep synced
+/// rules, a row above the downloads (above the empty state too) leads to their screen (`DownloadsUiState.keepSynced`:
+/// Keep synced's symbol, "Keep synced", "2 series" and a chevron, filled as Settings' rows are;
+/// `DownloadsStore.openKeepSynced`). An action that failed (`DownloadsUiState.notice`) shows as a toast, then `DownloadsStore.dismissNotice`. Every text comes from `DownloadsUiState`.
 ///
 /// Accessibility identifiers: `downloads.row.<id>` with `downloads.row.<id>.menu`, the actions `downloads.action.<action>`
 /// (`play`, `pause`, `resume`, `retry`, `pickStream`, `cancel`, `delete`, `openDetail`) and Play with…'s players
 /// `downloads.action.playWith.<player id>`, `downloads.group.<key>` with `downloads.group.<key>.delete` and the
 /// question's `downloads.deleteGroup.<confirm|cancel>`, `downloads.season.<key>.<season>`, `downloads.videos.<key>`
 /// (the heading over a series' videos without an episode number), `downloads.pauseAll`, `downloads.resumeAll`,
-/// `downloads.keepSynced`, `downloads.storage`, `downloads.empty`, `downloads.offline`, `downloads.notice`.
+/// `downloads.keepSynced`, `downloads.storage`, `downloads.empty`, `downloads.offline`, `downloads.stopped`,
+/// `downloads.notice`.
 struct DownloadsScreen: View {
     let state: DownloadsUiState
     /// The Library's views' names, and the one shown (Downloads).
@@ -81,7 +82,7 @@ struct DownloadsScreen: View {
     private func emptyContent(_ empty: String) -> some View {
         VStack(spacing: 0) {
             if let note = state.offlineNote {
-                DownloadsOfflineNote(text: note).padding(.top, 8)
+                DownloadsNote(text: note, systemImage: "wifi.slash", id: "downloads.offline").padding(.top, 8)
             }
             if let link = state.keepSynced {
                 KeepSyncedLinkRow(link: link, onOpen: store.openKeepSynced)
@@ -107,7 +108,10 @@ private struct DownloadsList: View {
     var body: some View {
         List {
             if let note = state.offlineNote {
-                DownloadsOfflineNote(text: note).downloadsListRow(sides, top: 4)
+                DownloadsNote(text: note, systemImage: "wifi.slash", id: "downloads.offline").downloadsListRow(sides, top: 4)
+            }
+            if let note = state.stoppedNote {
+                DownloadsNote(text: note, systemImage: "exclamationmark.circle", id: "downloads.stopped").downloadsListRow(sides, top: 4)
             }
             if let link = state.keepSynced {
                 KeepSyncedLinkRow(link: link, onOpen: store.openKeepSynced).downloadsListRow(sides, top: 4, bottom: 8)
@@ -192,19 +196,21 @@ private struct IconLine: View {
     }
 }
 
-/// "You're offline. Downloads continue once you're back online.", a muted line with the offline symbol.
-private struct DownloadsOfflineNote: View {
+/// A muted line with its symbol over the downloads: "You're offline. Downloads continue once you're back online."
+private struct DownloadsNote: View {
     let text: String
+    let systemImage: String
+    let id: String
 
     var body: some View {
-        IconLine(text: text, systemImage: "wifi.slash")
+        IconLine(text: text, systemImage: systemImage)
             .font(.footnote.weight(.medium))
             .foregroundStyle(Palette.onSurfaceVariant)
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
             .background(Palette.surfaceContainerHigh, in: Capsule())
             .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("downloads.offline")
+            .accessibilityIdentifier(id)
     }
 }
 

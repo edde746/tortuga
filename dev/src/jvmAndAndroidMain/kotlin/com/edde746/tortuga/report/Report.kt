@@ -408,6 +408,7 @@ class Report(private val listLimit: Int = Int.MAX_VALUE) {
         "loading" to (s.body == DownloadsBody.Loading),
         "emptyText" to (s.body as? DownloadsBody.Empty)?.text,
         "offlineNote" to s.offlineNote,
+        "stoppedNote" to s.stoppedNote,
         "storage" to s.storage,
         "pauseAllText" to s.pauseAllText,
         "resumeAllText" to s.resumeAllText,

@@ -6,6 +6,7 @@ import com.edde746.tortuga.downloads.FILM
 import com.edde746.tortuga.downloads.QueuedEpisodes
 import com.edde746.tortuga.downloads.SHOW
 import com.edde746.tortuga.downloads.SeasonPick
+import com.edde746.tortuga.downloads.TransferResult
 import com.edde746.tortuga.downloads.cdnChoice
 import com.edde746.tortuga.downloads.complete
 import com.edde746.tortuga.downloads.downloadsTest
@@ -245,6 +246,31 @@ class DownloadsStoreTest {
     }
 
     @Test
+    fun aQueueStoppedByFailuresSaysSoUntilResumeAllRunsIt() = downloadsTest(fake = true) { h ->
+        h.serveCdn(bytes)
+        h.fakeTransport.onStart = { request, listener -> listener.onResult(request.id, TransferResult.Http(400)) }
+        val manager = h.install()
+        val store = assertNotNull(h.graph.downloadsStore(h.profileId, Host()))
+        val ids = SHOW.videos.take(4).map { video ->
+            h.wallClock.now += 1000
+            manager.enqueue(h.profileId, SHOW, video.id, cdnChoice("${video.id}.mkv")).id
+        }
+        h.settle()
+        assertEquals(T.downloads.stopped, store.state.value.stoppedNote)
+
+        // Without the failed ones, the one waiting still has a way on.
+        ids.take(3).forEach { store.perform(it, DownloadAction.DELETE) }
+        h.settle()
+        assertEquals(T.downloads.resumeAll, store.state.value.resumeAllText)
+
+        h.fakeTransport.onStart = { _, _ -> }
+        store.resumeAll()
+        h.settle()
+        assertNull(store.state.value.stoppedNote)
+        assertEquals(DownloadStatus.DOWNLOADING, h.download(ids[3])?.status)
+    }
+
+    @Test
     fun anEpisodeNoStreamWasPickedForPicksOneAndTheStorageFollowsTheDisk() = downloadsTest(fake = true) { h ->
         h.serveStreams { emptyList() }
         val manager = h.install()
@@ -259,6 +285,7 @@ class DownloadsStoreTest {
         assertEquals("tt0903747:2:1", row.videoId)
         assertEquals(DownloadStatus.FAILED, row.status)
         assertEquals(listOf(DownloadAction.PICK_STREAM, DownloadAction.DELETE, DownloadAction.OPEN_DETAIL), row.actions.map { it.action })
+        assertNull(store.state.value.resumeAllText, "Resume all has nothing to try again")
 
         store.open(row.id)
         h.settle()

@@ -36,9 +36,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -74,7 +76,7 @@ import kotlin.time.TimeSource
  *   history finds it); the transfer restarts from zero only when the new file isn't the same. The final size is
  *   verified and the file moved into place atomically.
  * - **Network:** nothing runs offline, nor on a metered network with Wi-Fi only on (the setting, else the platform's
- *   default); a transfer running when that changes goes back to the queue.
+ *   default); a transfer running when that or the setting changes goes back to the queue.
  * - **Extras** once the file is complete: the artwork (poster, background, logo, the episode's thumbnail) and the addon
  *   subtitles for the subtitle languages to save; the meta JSON is saved when the download is queued.
  * - **Seasons and Keep synced:** [enqueueEpisodes] picks each episode's stream automatically; [keepSynced] keeps a series
@@ -116,10 +118,13 @@ class DownloadManager internal constructor(
 
     /**
      * Queued downloads whose server gave no answer through their retries ([Outcome.Unreachable]): held, not started
-     * and not counted as [active], until the network changes, the app comes to the foreground, the user acts or the
-     * platform asks ([retryUnreachable]).
+     * and not counted as [active], until the network changes, the app comes to the foreground, the user acts, the
+     * platform asks ([retryUnreachable]) or, in the foreground, [unreachablePause] has passed.
      */
     private val unreachable = MutableStateFlow<Set<Long>>(emptySet())
+
+    /** How long the [unreachable] downloads are held in the foreground; longer each time in a row, up to [MAX_UNREACHABLE_PAUSE]. */
+    private var unreachablePause = UNREACHABLE_PAUSE
 
     /** Why the queue stopped until the user acts; null while it runs. */
     private val stopped = MutableStateFlow<QueueStop?>(null)
@@ -171,6 +176,24 @@ class DownloadManager internal constructor(
     /** Some queued download waits for a server that gave no answer: Android's worker ends as a retry. */
     val waitingForServer: Boolean
         get() = unreachable.value.let { held -> rows.value.orEmpty().any { it.id in held && it.status == DownloadStatus.QUEUED } }
+
+    /** Three downloads in a row failed, so the queue waits for the user ([resumeAll], or any other action). */
+    val stoppedByFailures: Flow<Boolean> = stopped.map { it == QueueStop.FAILURES }.distinctUntilChanged()
+
+    /**
+     * Suspends, at most [HAND_OVER_LIMIT], until the transport has every transfer that can run now: iPhone and iPad ask
+     * it before they let the system suspend the app, since a queued download needs the app to start. Main thread.
+     */
+    suspend fun awaitHandOver() {
+        withTimeoutOrNull(HAND_OVER_LIMIT) {
+            started.await()
+            combine(combine(rows.filterNotNull(), unreachable, ::Pair), runningIds, transfers.awaited, stopped, env.network) { (rows, held), running, awaited, stop, network ->
+                val waits = stop == null && env.networkAllows(network) && running.size < slots() &&
+                    rows.any { it.status == DownloadStatus.QUEUED && it.owners.isNotEmpty() && it.id !in held && it.id !in running }
+                !waits && running.all { it.toString() in awaited }
+            }.first { it }
+        }
+    }
 
     /** Queued downloads waiting for a server that gave no answer try again, with their retries anew. Main thread. */
     fun retryUnreachable() {
@@ -553,9 +576,12 @@ class DownloadManager internal constructor(
         }
         scope.launch {
             env.deviceSettings.observe().collect { settings ->
+                val wifiOnly = env.wifiOnly()
                 env.device.value = settings
                 if (!located || settings.downloadLocation != locatedFor) logFailures("reading the download locations") { refreshLocations() }
-                if (!env.networkAllows()) stopRunning(StopReason.REQUEUE)
+                // A transfer keeps the Wi-Fi rule it started with (Apple's background tasks, Android's worker): it goes on
+                // from where it is under the new one.
+                if (env.wifiOnly() != wifiOnly || !env.networkAllows()) stopRunning(StopReason.REQUEUE)
                 wake()
             }
         }
@@ -568,6 +594,7 @@ class DownloadManager internal constructor(
                     stopRunning(StopReason.REQUEUE)
                     return@collect
                 }
+                unreachablePause = UNREACHABLE_PAUSE
                 retryUnreachable()
                 wake()
                 if (before != null && (!before.online || before.metered != network.metered)) {
@@ -577,7 +604,18 @@ class DownloadManager internal constructor(
             }
         }
         scope.launch {
-            env.foreground.collect { foreground -> if (foreground) retryUnreachable() }
+            // The network's state says nothing of a fault behind the router, nor of a server that comes back. In the
+            // background the platform's own retry does it (Android's worker).
+            combine(unreachable, env.foreground) { held, foreground -> foreground && held.isNotEmpty() }.distinctUntilChanged().collectLatest { waits ->
+                if (!waits) return@collectLatest
+                delay(unreachablePause)
+                unreachablePause = minOf(unreachablePause * 2, MAX_UNREACHABLE_PAUSE)
+                retryUnreachable()
+            }
+        }
+        if (env.platform.transport.runsWhileSuspended) {
+            // There are more slots in the background ([slots]).
+            scope.launch { env.foreground.collect { wake() } }
         }
         scope.launch {
             var previous: Map<Pair<String, String>, WatchState>? = null
@@ -624,12 +662,21 @@ class DownloadManager internal constructor(
     /** Starts queued downloads in the queue's order while there are free slots and the network allows. */
     private suspend fun schedule() {
         if (!ready || stopped.value != null || !env.networkAllows()) return
-        val slots = (env.device.value?.downloadsAtOnce ?: 1) - running.size
+        val slots = slots() - running.size
         if (slots <= 0) return
         repo.queued().asSequence()
             .filter { it.id !in running && it.id !in purging && it.id !in unreachable.value }
             .take(slots)
             .forEach { start(it.id, attached = null) }
+    }
+
+    /**
+     * How many downloads run at once: the setting's number, and [BACKGROUND_AHEAD] more in the background where the
+     * transport goes on while the app is suspended, which starts no other until the system wakes it.
+     */
+    private fun slots(): Int {
+        val atOnce = env.device.value?.downloadsAtOnce ?: 1
+        return if (env.platform.transport.runsWhileSuspended && !env.foreground.value) atOnce + BACKGROUND_AHEAD else atOnce
     }
 
     private fun start(id: Long, attached: CompletableDeferred<TransferResult>?) {
@@ -709,6 +756,7 @@ class DownloadManager internal constructor(
                     reason != null && (reason == StopReason.DELETE || !completed) -> applyStop(id, reason, reported)
                     completed -> {
                         failureStreak = 0
+                        unreachablePause = UNREACHABLE_PAUSE
                         scope.launch { logFailures("saving download $id's extras") { repo.download(id)?.let { saveExtras(listOf(it)) } } }
                     }
                     outcome is Outcome.Failed -> {
@@ -853,6 +901,7 @@ class DownloadManager internal constructor(
     private fun userActed() {
         failureStreak = 0
         stopped.value = null
+        unreachablePause = UNREACHABLE_PAUSE
         unreachable.value = emptySet()
     }
 

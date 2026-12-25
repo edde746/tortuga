@@ -331,6 +331,75 @@ class DownloadQueueTest {
         assertEquals(DownloadStatus.COMPLETED, h.download(id)?.status)
     }
 
+    /** On a PC neither the network nor the foreground changes when the fault is behind the router. */
+    @Test
+    fun aServerThatNeverAnsweredIsTriedAgainOnATimerInTheForegroundAndAsTheWindowComesBack() = downloadsTest(fake = true) { h ->
+        h.serveCdn(bytes)
+        h.fakeTransport.onStart = { request, listener -> listener.onResult(request.id, TransferResult.Network("IOException")) }
+        h.graph.setForeground(true)
+        val manager = h.install()
+        manager.enqueue(h.profileId, FILM, FILM.id, cdnChoice())
+        h.settle()
+        val retries = DownloadWorker.RETRY_DELAY * DownloadWorker.MAX_RETRIES
+        val attempts = DownloadWorker.MAX_RETRIES + 1
+        h.advance(retries)
+        assertEquals(attempts, h.fakeTransport.started.size)
+
+        h.advance(DownloadManager.UNREACHABLE_PAUSE)
+        assertEquals(attempts + 1, h.fakeTransport.started.size)
+        h.advance(retries)
+        h.advance(DownloadManager.UNREACHABLE_PAUSE)
+        assertEquals(2 * attempts, h.fakeTransport.started.size, "a longer pause the second time")
+        h.advance(DownloadManager.UNREACHABLE_PAUSE)
+        assertEquals(2 * attempts + 1, h.fakeTransport.started.size)
+        h.advance(retries)
+
+        h.graph.setForeground(true)
+        h.settle()
+        assertEquals(3 * attempts + 1, h.fakeTransport.started.size, "the window focused again, in front all along")
+    }
+
+    @Test
+    fun changingWifiOnlyRestartsARunningTransferUnderTheNewRule() = downloadsTest(fake = true) { h ->
+        h.serveCdn(bytes)
+        val manager = h.install()
+        manager.enqueue(h.profileId, FILM, FILM.id, cdnChoice())
+        h.settle()
+        val first = h.fakeTransport.started.single()
+        writePart(first, 50_000)
+
+        h.data.deviceSettings.set(DeviceSetting.DownloadWifiOnly, false)
+        h.settle()
+
+        assertEquals(listOf(true, false), h.fakeTransport.started.map { it.wifiOnly })
+        assertEquals(50_000L, h.fakeTransport.started.last().offset)
+
+        h.data.deviceSettings.set(DeviceSetting.DownloadsAtOnce, 2)
+        h.settle()
+        assertEquals(2, h.fakeTransport.started.size, "another setting leaves it alone")
+    }
+
+    /** iPhone: a suspended app starts no download, so the system gets the next ones before. */
+    @Test
+    fun goingToTheBackgroundHandsTheNextDownloadsToATransportThatRunsWhileSuspended() = downloadsTest(fake = true) { h ->
+        h.serveCdn(bytes)
+        h.fakeTransport.runsWhileSuspended = true
+        h.graph.setForeground(true)
+        val manager = h.install()
+        for (episode in 1..3) {
+            h.wallClock.now += 1000
+            manager.enqueue(h.profileId, SHOW, "tt0903747:1:$episode", cdnChoice("$episode.mkv"))
+        }
+        h.settle()
+        assertEquals(1, h.fakeTransport.started.size)
+        manager.awaitHandOver()
+
+        h.graph.setForeground(false)
+        manager.awaitHandOver()
+
+        assertEquals(3, h.fakeTransport.started.size)
+    }
+
     /** Resume is the user acting: a paused download's failed attempts start over (`download.attempts`). */
     @Test
     fun aResumedDownloadHasItsRetriesAgain() = downloadsTest(fake = true) { h ->

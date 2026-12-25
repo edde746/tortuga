@@ -1702,6 +1702,7 @@
     "title": "Downloads",
     "empty": "Nothing downloaded yet. Download movies and episodes from their pages to watch them without a connection.",
     "offline": "You're offline. Downloads continue once you're back online.",
+    "stopped": "Downloads stopped after three failures. Resume all to go on.",
     "storage": "${used} used · ${free} free",
     "storageUsed": "${used} used",
     "pauseAll": "Pause all",

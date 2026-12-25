@@ -1667,6 +1667,7 @@
     "title": "Tải xuống",
     "empty": "Chưa có nội dung tải xuống nào. Hãy tải xuống phim và các tập từ trang chi tiết để xem khi không có kết nối.",
     "offline": "Bạn đang ngoại tuyến. Việc tải xuống sẽ tiếp tục khi có kết nối trở lại.",
+    "stopped": "Việc tải xuống đã dừng sau ba lần thất bại. Chọn “Tiếp tục tất cả” để tiếp tục.",
     "storage": "Đã dùng ${used} · Còn trống ${free}",
     "storageUsed": "Đã dùng ${used}",
     "pauseAll": "Tạm dừng tất cả",

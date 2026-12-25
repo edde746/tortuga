@@ -1737,6 +1737,7 @@
     "title": "Descargas",
     "empty": "Aún no has descargado nada. Descarga películas y episodios desde sus páginas para verlos sin conexión.",
     "offline": "Sin conexión. Las descargas continuarán cuando vuelva la conexión.",
+    "stopped": "Las descargas se detuvieron tras tres fallos. Presiona «Reanudar todo» para continuar.",
     "storage": "${used} usados · ${free} libres",
     "storageUsed": "${used} usados",
     "pauseAll": "Pausar todo",

@@ -1737,6 +1737,7 @@
     "title": "Descărcări",
     "empty": "Nimic descărcat deocamdată. Descarcă filme și episoade din paginile lor ca să le vizionezi fără conexiune.",
     "offline": "Ești offline. Descărcările continuă când revine conexiunea.",
+    "stopped": "Descărcările s-au oprit după trei eșecuri. Alege „Reia toate” pentru a continua.",
     "storage": "Folosit: ${used} · Liber: ${free}",
     "storageUsed": "Folosit: ${used}",
     "pauseAll": "Întrerupe toate",

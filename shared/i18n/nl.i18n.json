@@ -1703,6 +1703,7 @@
     "title": "Downloads",
     "empty": "Nog niets gedownload. Download films en afleveringen via hun pagina om ze zonder verbinding te bekijken.",
     "offline": "Je bent offline. Downloads gaan verder zodra je weer online bent.",
+    "stopped": "Downloads zijn na drie mislukte pogingen gestopt. Kies “Alles hervatten” om door te gaan.",
     "storage": "${used} gebruikt · ${free} vrij",
     "storageUsed": "${used} gebruikt",
     "pauseAll": "Alles pauzeren",

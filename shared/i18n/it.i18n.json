@@ -1739,6 +1739,7 @@
     "title": "Download",
     "empty": "Ancora niente di scaricato. Scarica film ed episodi dalla loro pagina per guardarli senza connessione.",
     "offline": "Sei offline. I download riprenderanno quando tornerai online.",
+    "stopped": "I download si sono fermati dopo tre errori. Scegli «Riprendi tutto» per continuare.",
     "storage": "${used} usati · ${free} liberi",
     "storageUsed": "${used} usati",
     "pauseAll": "Metti tutto in pausa",

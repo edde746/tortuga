@@ -2,6 +2,9 @@
 import Foundation
 import OSLog
 import TortugaKit
+#if os(iOS)
+import UIKit
+#endif
 
 private let log = Logger(subsystem: "com.edde746.tortuga", category: "downloads")
 
@@ -85,7 +88,8 @@ final class BackgroundTransport: NSObject, DownloadTransport, @unchecked Sendabl
     }
 
     /// The system woke or relaunched the app for the events of the session `identifier`: `completion` runs once they
-    /// are delivered (`urlSessionDidFinishEvents`), letting the system suspend the app again. iOS only calls it.
+    /// are delivered (`urlSessionDidFinishEvents`) and the next downloads run (`DownloadHandOver`), letting the system
+    /// suspend the app again. iOS only calls it.
     @MainActor
     static func handleEvents(of identifier: String, completion: @escaping () -> Void) {
         guard identifier == anyNetwork || identifier == unmetered else { return completion() }
@@ -97,6 +101,20 @@ final class BackgroundTransport: NSObject, DownloadTransport, @unchecked Sendabl
 
     /// A resumed task's body is a file of its own until `adopt` has copied it onto the part file.
     var resumesThroughCopy: Bool { true }
+
+    /// The Mac doesn't suspend the app.
+    var runsWhileSuspended: Bool {
+        #if os(iOS)
+        true
+        #else
+        false
+        #endif
+    }
+
+    /// Returns once every start asked for so far is a task of the system's.
+    fileprivate func settle() async {
+        await withCheckedContinuation { done in queue.async { done.resume() } }
+    }
 
     func start(request: TransferRequest, listener: any TransferListener) {
         let call = UncheckedBox((request, listener))
@@ -550,9 +568,56 @@ extension BackgroundTransport: URLSessionDownloadDelegate {
 
     func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {
         guard let identifier = session.configuration.identifier else { return }
-        Task { @MainActor in BackgroundEvents.handlers.removeValue(forKey: identifier)?() }
+        Task { @MainActor in
+            guard let handler = BackgroundEvents.handlers.removeValue(forKey: identifier) else { return }
+            #if os(iOS)
+            DownloadHandOver.hold(then: handler)
+            #else
+            handler()
+            #endif
+        }
     }
 }
+
+#if os(iOS)
+/// Keeps the app running in the background until the system has every download that can run now: the queue starts one
+/// (its link resolved first) only while the app runs, and a suspended app would leave the rest of a season waiting.
+@MainActor
+enum DownloadHandOver {
+    /// The core's downloads once it is up; a relaunch in the background waits for them.
+    static var downloads: DownloadManager?
+
+    /// Holds off the suspension until the downloads are handed over (`DownloadManager.awaitHandOver`, which has a limit
+    /// of its own) or the system's time is up, then runs `done`.
+    static func hold(then done: @escaping () -> Void = {}) {
+        var assertion = UIBackgroundTaskIdentifier.invalid
+        var held = true
+        let end = {
+            guard held else { return }
+            held = false
+            done()
+            UIApplication.shared.endBackgroundTask(assertion)
+        }
+        assertion = UIApplication.shared.beginBackgroundTask(withName: "downloads", expirationHandler: end)
+        Task {
+            // A relaunch: the core opens its database first.
+            let start = ContinuousClock.now
+            while downloads == nil, held, start.duration(to: .now) < .seconds(10) { try? await Task.sleep(for: .milliseconds(100)) }
+            if let downloads { await handOver(UncheckedBox(downloads)) }
+            await BackgroundTransport.shared.settle()
+            end()
+        }
+    }
+
+    nonisolated private static func handOver(_ downloads: UncheckedBox<DownloadManager>) async {
+        do {
+            try await downloads.value.awaitHandOver()
+        } catch {
+            log.error("waiting for the downloads to be handed over failed: \(String(describing: error), privacy: .public)")
+        }
+    }
+}
+#endif
 
 /// The completion handlers of background-session events the system is waiting on, by session.
 @MainActor

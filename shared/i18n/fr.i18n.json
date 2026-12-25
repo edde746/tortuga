@@ -1739,6 +1739,7 @@
     "title": "Téléchargements",
     "empty": "Aucun téléchargement pour l’instant. Téléchargez des films et des épisodes depuis leur fiche pour les regarder sans connexion.",
     "offline": "Vous êtes hors ligne. Les téléchargements reprendront au retour de la connexion.",
+    "stopped": "Les téléchargements se sont arrêtés après trois échecs. Choisissez « Tout reprendre » pour continuer.",
     "storage": "${used} utilisés · ${free} disponibles",
     "storageUsed": "${used} utilisés",
     "pauseAll": "Tout mettre en pause",

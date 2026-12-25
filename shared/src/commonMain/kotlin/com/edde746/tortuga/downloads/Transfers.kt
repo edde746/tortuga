@@ -43,6 +43,10 @@ internal class Transfers(
     private val validator: (id: Long, validator: String?) -> Unit,
 ) : TransferListener {
     private val pending = mutableMapOf<String, CompletableDeferred<TransferResult>>()
+    private val mutableAwaited = MutableStateFlow<Set<String>>(emptySet())
+
+    /** The ids of the transfers the transport has now ([pending]'s). */
+    val awaited: StateFlow<Set<String>> = mutableAwaited.asStateFlow()
     private val mutableLive = MutableStateFlow<Map<Long, LiveProgress>>(emptyMap())
 
     /** Each transfer's wait for its next progress, by download id: past [SPEED_STALE] its speed goes. Main thread. */
@@ -65,7 +69,7 @@ internal class Transfers(
 
     override fun onResult(id: String, result: TransferResult) {
         scope.launch {
-            val waiting = pending.remove(id)
+            val waiting = drop(id)
             if (waiting == null) Log.d(TAG) { "result for transfer $id, which nothing waits for: ${result::class.simpleName}" }
             waiting?.complete(result)
         }
@@ -79,11 +83,16 @@ internal class Transfers(
     }
 
     /** A result to wait for from a transfer the transport already runs ([DownloadTransport.reattach]). */
-    fun expect(id: String): CompletableDeferred<TransferResult> = CompletableDeferred<TransferResult>().also { pending[id] = it }
+    fun expect(id: String): CompletableDeferred<TransferResult> = CompletableDeferred<TransferResult>().also {
+        pending[id] = it
+        mutableAwaited.value = pending.keys.toSet()
+    }
 
     fun forget(id: String) {
-        pending.remove(id)
+        drop(id)
     }
+
+    private fun drop(id: String): CompletableDeferred<TransferResult>? = pending.remove(id).also { mutableAwaited.value = pending.keys.toSet() }
 
     /**
      * Suspends until [result]. Cancelled, it asks the transport to stop [id] and, when [stopping] (a pause, cancel or
@@ -95,7 +104,7 @@ internal class Transfers(
     } catch (e: CancellationException) {
         transport.stop(id)
         if (stopping()) withContext(NonCancellable) { withTimeoutOrNull(STOP_WAIT) { result.await() } }
-        pending.remove(id)
+        drop(id)
         throw e
     }
 
