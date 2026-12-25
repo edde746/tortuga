@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.io.IOException
 
 /**
  * The Tortuga account on this device: sign-in, device links, devices, identities, sign-out and
@@ -429,8 +430,9 @@ class SyncAccount internal constructor(
 
     /**
      * Drops the synced data and every pull cursor, in one transaction. The generation moves on even when the drop's
-     * caller is cancelled as it commits, so no cycle started before it applies its records over it. Callers hold
-     * [transitions].
+     * caller is cancelled as it commits, so no cycle started before it applies its records over it. The whole database a
+     * reset kept beside this one ([LocalData.deleteSetAside]) goes too; one that can't be deleted stops nothing. Callers
+     * hold [transitions].
      */
     private suspend fun dropLocal() {
         dataLock.withLock {
@@ -439,6 +441,11 @@ class SyncAccount internal constructor(
             } finally {
                 generation++
             }
+        }
+        try {
+            data.deleteSetAside()
+        } catch (e: IOException) {
+            Log.e(TAG, e) { "Deleting the database an earlier reset set aside failed" }
         }
     }
 

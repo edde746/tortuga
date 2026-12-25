@@ -27,21 +27,30 @@ internal const val DATABASE_FILE_NAME = "tortuga.db"
 /**
  * Sets the database aside with its journal files, as `tortuga.db.reset-<now>` (epoch milliseconds) beside it, after
  * deleting a copy an earlier reset left: the next open creates a new database, and the last one set aside stays for a
- * bug report. Nothing may have it open. A database in memory, or one never created, has nothing to set aside.
+ * bug report until the account's data is dropped ([deleteSetAside]). Nothing may have it open. A database in memory, or
+ * one never created, has nothing to set aside.
  */
 internal fun DatabaseFactory.setAside(now: Long) {
+    deleteSetAside()
     val file = Path(file() ?: return)
-    val directory = checkNotNull(file.parent) { "The database file has no directory" }
-    if (!SystemFileSystem.exists(directory)) return
-    val prefix = "${file.name}.reset-"
-    for (old in SystemFileSystem.list(directory)) {
-        if (old.name.startsWith(prefix)) SystemFileSystem.delete(old)
-    }
     for (suffix in listOf("", "-wal", "-shm", "-journal")) {
         val from = Path("$file$suffix")
-        if (SystemFileSystem.exists(from)) SystemFileSystem.atomicMove(from, Path(directory, "$prefix$now$suffix"))
+        if (SystemFileSystem.exists(from)) SystemFileSystem.atomicMove(from, Path(file.directory, "${file.setAsidePrefix}$now$suffix"))
     }
 }
+
+/** Deletes the database an earlier reset set aside ([setAside]), if one is there. */
+internal fun DatabaseFactory.deleteSetAside() {
+    val file = Path(file() ?: return)
+    if (!SystemFileSystem.exists(file.directory)) return
+    for (old in SystemFileSystem.list(file.directory)) {
+        if (old.name.startsWith(file.setAsidePrefix)) SystemFileSystem.delete(old)
+    }
+}
+
+private val Path.directory: Path get() = checkNotNull(parent) { "The database file has no directory" }
+
+private val Path.setAsidePrefix: String get() = "$name.reset-"
 
 /**
  * How long a statement waits for another connection's lock before SQLITE_BUSY, on the drivers that let the app set

@@ -23,6 +23,7 @@ import com.edde746.tortuga.data.tracker.TrackerWriteQueue
 import com.edde746.tortuga.data.transfer.DataTransfer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.withContext
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
@@ -44,9 +45,9 @@ import kotlin.time.Clock
  *   [com.edde746.tortuga.app.StartupStep.MIGRATION]).
  */
 class LocalData internal constructor(
-    factory: DatabaseFactory,
+    private val factory: DatabaseFactory,
     wallClock: () -> Long,
-    io: CoroutineContext,
+    private val io: CoroutineContext,
     maxClockDriftMillis: Long,
     onMigrate: () -> Unit = {},
 ) : AutoCloseable {
@@ -94,6 +95,9 @@ class LocalData internal constructor(
             throw databaseFault(e)
         }
     }
+
+    /** Deletes the copy of the database an earlier reset of this device's data kept for a bug report ([setAside]). */
+    internal suspend fun deleteSetAside() = withContext(io) { factory.deleteSetAside() }
 
     /**
      * Closes the database once the reads and writes running are done (a cancelled coroutine's read still running on the

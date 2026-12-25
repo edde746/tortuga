@@ -154,7 +154,8 @@ class AppBootstrap private constructor(
 
         /**
          * Resets this device's data after a start that failed on it ([StartupFailure.fault]), once the user confirmed
-         * it: the database is set aside beside itself (`tortuga.db.reset-<epoch ms>`, the last one kept) and the next
+         * it: the database is set aside beside itself (`tortuga.db.reset-<epoch ms>`, the last one kept until the
+         * account signs out here or is deleted) and the next
          * [product] starts on a new one, which sync fills again; the changes that hadn't synced and the downloads' list
          * are gone, and with the list the downloaded files in the app's own storage (the downloads' next launch deletes
          * them; the ones on a card or in a folder the user picked stay). The account's session stays in the secret
