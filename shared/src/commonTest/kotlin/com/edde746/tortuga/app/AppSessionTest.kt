@@ -29,6 +29,7 @@ import com.edde746.tortuga.presentation.addons.AddonInstallStep
 import com.edde746.tortuga.presentation.board.MetaCard
 import com.edde746.tortuga.presentation.discover.DiscoverStore
 import com.edde746.tortuga.presentation.navigation.BackStackLayout
+import com.edde746.tortuga.presentation.detail.DetailStore
 import com.edde746.tortuga.presentation.navigation.DetailVideoAction
 import com.edde746.tortuga.presentation.navigation.LibrarySection
 import com.edde746.tortuga.presentation.navigation.Route
@@ -588,6 +589,33 @@ class AppSessionTest {
         graph.data.driver.execute(null, "ALTER TABLE stream_history_unreadable RENAME TO stream_history", 0)
         store.release()
         board.release()
+        app.close()
+    }
+
+    @Test
+    fun aLinkToAPageAlreadyOpenDoesWhatItAsksForAgain() = runTest {
+        val http = FakeHttp(this) { request ->
+            if (request.url.encodedPath == "/meta/movie/tt0111161.json") json(FixtureCorpus.text("live/cinemeta/meta-movie-tt0111161.json"))
+            else respond("", HttpStatusCode.NotFound)
+        }
+        val graph = testGraph(http = http.client)
+        graph.data.addons.install("profile-1", DefaultAddons.CINEMETA_URL, FixtureCorpus.text("live/cinemeta/manifest.json"))
+        val (app, _) = app(graph = graph)
+        val link = DeepLink.Detail("movie", "tt0111161", "tt0111161")
+        val list = Route.Streams("movie", "tt0111161", "tt0111161")
+        app.openLink(link)
+        val detail = assertIs<Route.Detail>(app.navigator.current)
+        app.navigator.retain(detail, DetailStore.KEY, create = { app.detailStore(detail) }, release = DetailStore::release)
+        runCurrent()
+        assertEquals(list, app.navigator.layout.sheet)
+
+        // Back to the page: it doesn't open the list again by itself; the link does.
+        app.navigator.back()
+        runCurrent()
+        assertNull(app.navigator.layout.sheet)
+        app.openLink(link)
+        runCurrent()
+        assertEquals(BackStackLayout(listOf(Route.Board, detail), sheet = list), app.navigator.layout)
         app.close()
     }
 

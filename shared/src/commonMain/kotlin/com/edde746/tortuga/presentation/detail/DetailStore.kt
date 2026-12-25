@@ -1443,6 +1443,12 @@ class DetailStore internal constructor(
         }
     }
 
+    /** Does [videoAction] again: a link the system handed the app opened this page, which was open already. */
+    internal fun repeatVideoAction() {
+        videoActionDone = false
+        publish()
+    }
+
     private fun downloaded(videoId: String): Boolean = titleDownloads.any { it.videoId == videoId && it.status == DownloadStatus.COMPLETED }
 
     /**

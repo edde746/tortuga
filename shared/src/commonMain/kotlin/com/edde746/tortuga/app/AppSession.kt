@@ -484,7 +484,7 @@ class AppSession internal constructor(
         when (link) {
             is DeepLink.Detail -> {
                 navigator.pop(Route.Player)
-                navigator.navigate(
+                openLinked(
                     Route.Detail(
                         link.type, link.id, link.videoId,
                         videoAction = if (link.autoPlay && link.videoId != null) DetailVideoAction.AUTO_PLAY_LINK else DetailVideoAction.STREAMS,
@@ -502,6 +502,13 @@ class AppSession internal constructor(
                 else -> openAddons(link.transportUrl)
             }
         }
+    }
+
+    /** Opens the title a link names; on a page of it still open, what the link asks for is done again. */
+    private fun openLinked(route: Route.Detail) {
+        val open = navigator.retained(route, DetailStore.KEY) as? DetailStore
+        navigator.navigate(route)
+        if (open != null && navigator.retained(route, DetailStore.KEY) === open) open.repeatVideoAction()
     }
 
     /**
@@ -553,7 +560,8 @@ class AppSession internal constructor(
                 }
                 navigator.pop(Route.Player)
                 when (item) {
-                    is HomeScreenLink.Play -> hosts.openVideo(item.type, item.id, item.videoId)
+                    is HomeScreenLink.Play ->
+                        openLinked(Route.Detail(item.type, item.id, item.videoId, videoAction = DetailVideoAction.PLAY))
                     is HomeScreenLink.Detail -> hosts.openMeta(item.type, item.id)
                 }
             }
