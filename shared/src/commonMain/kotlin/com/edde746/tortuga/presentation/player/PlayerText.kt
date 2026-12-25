@@ -1,14 +1,15 @@
 package com.edde746.tortuga.presentation.player
 
 import com.edde746.tortuga.format.formatTimecode
+import com.edde746.tortuga.strings.InterfaceLocale
 import com.edde746.tortuga.strings.T
 import kotlin.math.abs
 
 /** The player's number and time formatting, in the language `T` is set to. */
 internal object PlayerText {
-    /** [value] with [minFractionDigits] to [maxFractionDigits] decimals, in the current language's notation. */
+    /** [value] with [minFractionDigits] to [maxFractionDigits] decimals, in the system's notation. */
     fun decimal(value: Double, minFractionDigits: Int = 0, maxFractionDigits: Int = 2): String =
-        localizedDecimal(value, minFractionDigits, maxFractionDigits, T.locale)
+        localizedDecimal(value, minFractionDigits, maxFractionDigits, InterfaceLocale.formats)
 
     /** "Normal" at 1×, otherwise "1.5×". */
     fun speed(speed: Double): String =

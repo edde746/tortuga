@@ -13,7 +13,7 @@ internal actual fun localUtcOffsetSeconds(epochMillis: Long): Int =
 
 internal actual fun localizedDate(epochDay: Long, skeleton: String, locale: String): String {
     val formatter = NSDateFormatter().apply {
-        this.locale = NSLocale(localeIdentifier = locale)
+        this.locale = NSLocale(localeIdentifier = "$locale-$GREGORIAN")
         timeZone = NSTimeZone.timeZoneForSecondsFromGMT(0)
         setLocalizedDateFormatFromTemplate(skeleton)
     }

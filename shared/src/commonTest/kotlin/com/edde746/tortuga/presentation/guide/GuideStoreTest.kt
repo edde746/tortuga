@@ -10,6 +10,7 @@ import com.edde746.tortuga.model.transportUrl
 import com.edde746.tortuga.presentation.board.BrowseEnv
 import com.edde746.tortuga.presentation.board.catalogPath
 import com.edde746.tortuga.presentation.calendar.localDay
+import com.edde746.tortuga.strings.InterfaceLocale
 import com.edde746.tortuga.strings.T
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
@@ -336,7 +337,7 @@ class GuideStoreTest {
          * in newer.
          */
         fun clock(hour: Int, minute: Int): String =
-            localizedTime(Instant.parse("2026-09-12T00:00:00Z").toEpochMilliseconds() + (hour * 60L + minute) * MINUTE, 0, T.locale)
+            localizedTime(Instant.parse("2026-09-12T00:00:00Z").toEpochMilliseconds() + (hour * 60L + minute) * MINUTE, 0, InterfaceLocale.timeFormat)
 
         fun addon(name: String, epgProvider: Boolean = true, catalogs: String) = Descriptor(
             Manifest.decode(

@@ -59,18 +59,34 @@ final class AppLaunch {
         // The system's settings the shared code follows, before anything reads them (`SystemInputs`): the user's
         // preferred languages, the interface's until the profile chooses one (the app's own first where the system's
         // per-app language setting is used); the Region setting, which streams' country lists are checked against and
-        // a per-app language leaves as it is; the caption and audio-description settings, for the track choice; the
-        // caption style, for the subtitles' look.
+        // a per-app language leaves as it is, and which dates, times and numbers follow with the 24-Hour Time switch;
+        // the caption and audio-description settings, for the track choice; the caption style, for the subtitles' look.
         let media = Self.mediaAccessibility()
+        let formats = Self.formats()
         SystemInputs.shared.report(
             languages: Locale.preferredLanguages,
             region: Locale.current.region?.identifier,
             captions: media.captions,
-            audioDescriptions: media.audioDescriptions
+            audioDescriptions: media.audioDescriptions,
+            formatRegion: formats.region,
+            hours24: formats.hours24
         )
         SystemMediaAccessibility.shared.reportCaptionStyle(style: Self.captionStyle())
         followMediaAccessibility()
+        _ = NotificationCenter.default.addObserver(forName: NSLocale.currentLocaleDidChangeNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated {
+                let formats = Self.formats()
+                InterfaceLocale.shared.setSystemFormats(region: formats.region, hours24: formats.hours24)
+            }
+        }
         Task { await start() }
+    }
+
+    /// The region whose formats the system uses, and whether its clock has 24 hours: its hour pattern then has no day
+    /// period (`a`, or `B` as in Traditional Chinese).
+    private static func formats() -> (region: String?, hours24: KotlinBoolean) {
+        let hour = DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: .current) ?? ""
+        return (Locale.current.region?.identifier, KotlinBoolean(bool: !hour.contains("a") && !hour.contains("B")))
     }
 
     /// The caption, audio-description and caption style settings again whenever MediaAccessibility says one changed.

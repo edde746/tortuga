@@ -1,20 +1,18 @@
 package com.edde746.tortuga.presentation.guide
 
+import com.edde746.tortuga.strings.TimeFormat
 import platform.Foundation.NSDate
 import platform.Foundation.NSDateFormatter
-import platform.Foundation.NSDateFormatterNoStyle
-import platform.Foundation.NSDateFormatterShortStyle
 import platform.Foundation.NSLocale
 import platform.Foundation.NSTimeZone
 import platform.Foundation.dateWithTimeIntervalSince1970
 import platform.Foundation.timeZoneForSecondsFromGMT
 
-internal actual fun localizedTime(epochMillis: Long, offsetSeconds: Int, locale: String): String {
+internal actual fun localizedTime(epochMillis: Long, offsetSeconds: Int, format: TimeFormat): String {
     val formatter = NSDateFormatter().apply {
-        this.locale = NSLocale(localeIdentifier = locale)
+        locale = NSLocale(localeIdentifier = format.locale)
         timeZone = NSTimeZone.timeZoneForSecondsFromGMT(offsetSeconds.toLong())
-        dateStyle = NSDateFormatterNoStyle
-        timeStyle = NSDateFormatterShortStyle
+        setLocalizedDateFormatFromTemplate(format.skeleton)
     }
     return formatter.stringFromDate(NSDate.dateWithTimeIntervalSince1970(epochMillis / 1000.0))
 }

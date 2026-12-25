@@ -32,16 +32,25 @@ internal object Bootstrap {
      * interface's languages until the profile chooses another (Windows' preferred languages, or Linux's LANGUAGE list,
      * else the JVM's locale); the region streams' country lists are checked against (Windows' country or region, else
      * the format locale's, LC_CTYPE's or LANG's, not the messages one's); captions and audio descriptions off, which
-     * neither system has a setting for.
+     * neither system has a setting for; the region whose formats dates, times and numbers have (Windows' regional format,
+     * or Linux's LC_ALL, LC_TIME or LANG).
      */
     fun reportSystemInputs() {
         val windows = System.getProperty("os.name").startsWith("Windows")
+        val format = Locale.getDefault(Locale.Category.FORMAT).country.takeIf { it.isNotEmpty() }
         SystemInputs.report(
             languages = if (windows) WindowsLocale.preferredLanguages() else LinuxLocale.preferredLanguages(System.getenv(), Locale.getDefault()),
-            region = if (windows) WindowsLocale.region() else Locale.getDefault(Locale.Category.FORMAT).country.takeIf { it.isNotEmpty() },
+            region = if (windows) WindowsLocale.region() else format,
             captions = false,
             audioDescriptions = false,
+            formatRegion = if (windows) format else timeRegion(System.getenv()),
         )
+    }
+
+    /** The region of the locale Linux writes dates and times in, `SE` of `sv_SE.UTF-8`; null for one without (`C`). */
+    fun timeRegion(environment: Map<String, String>): String? {
+        val locale = listOf("LC_ALL", "LC_TIME", "LANG").firstNotNullOfOrNull { name -> environment[name]?.takeIf { it.isNotEmpty() } }
+        return locale?.substringBefore('.')?.substringBefore('@')?.substringAfter('_', "")?.takeIf { it.isNotEmpty() }
     }
 
     /**

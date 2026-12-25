@@ -12,7 +12,9 @@ import com.edde746.tortuga.model.Programme
 import com.edde746.tortuga.model.ResourceRequest
 import com.edde746.tortuga.presentation.calendar.localDay
 import com.edde746.tortuga.presentation.detail.DetailText
+import com.edde746.tortuga.strings.InterfaceLocale
 import com.edde746.tortuga.strings.T
+import com.edde746.tortuga.strings.TimeFormat
 import com.edde746.tortuga.strings.isolate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -69,8 +71,8 @@ class GuideStore internal constructor(
     /** The day's schedule as last merged: kept while pages are on their way. */
     private var channels: List<GuideChannel> = emptyList()
 
-    /** The marks last made ([marks]), by their window's start and language. */
-    private var madeMarks: Pair<Pair<Long, String>, List<GuideMark>>? = null
+    /** The marks last made ([marks]), by their window's start and format. */
+    private var madeMarks: Pair<Pair<Long, TimeFormat>, List<GuideMark>>? = null
 
     private val mutableState = MutableStateFlow(GuideUiState())
     val state: StateFlow<GuideUiState> = mutableState.asStateFlow()
@@ -206,7 +208,7 @@ class GuideStore internal constructor(
         val (start, end) = window()
         val ready = pages.mapNotNull { (it.state as? Loadable.Ready)?.content }
         val offset = utcOffset
-        val locale = T.locale
+        val format = InterfaceLocale.timeFormat
         channels = Guides.schedule(ready, Instant.fromEpochMilliseconds(start), Instant.fromEpochMilliseconds(end)).map { schedule ->
             val preview = schedule.channel
             GuideChannel(
@@ -214,7 +216,7 @@ class GuideStore internal constructor(
                 type = preview.type,
                 name = preview.name,
                 logo = preview.logo ?: preview.poster,
-                programmes = schedule.programmes.map { (video, programme) -> programme(video.id, video.title, video.overview, video.thumbnail, programme, preview.name, offset, locale) },
+                programmes = schedule.programmes.map { (video, programme) -> programme(video.id, video.title, video.overview, video.thumbnail, programme, preview.name, offset, format) },
                 onNow = null,
                 next = null,
                 startIndex = null,
@@ -231,9 +233,9 @@ class GuideStore internal constructor(
         programme: Programme,
         channelName: String,
         offset: (Long) -> Int,
-        locale: String,
+        format: TimeFormat,
     ): GuideProgramme {
-        fun time(instant: Instant): String = instant.toEpochMilliseconds().let { localizedTime(it, offset(it), locale) }
+        fun time(instant: Instant): String = instant.toEpochMilliseconds().let { localizedTime(it, offset(it), format) }
         // The addon's words (genres, runtime text, release info, ratings) isolated, as the info line joins them.
         val info = programme.genres.map(::isolate) + listOfNotNull(
             DetailText.runtimePart(programme.runtime),
@@ -312,13 +314,13 @@ class GuideStore internal constructor(
         )
     }
 
-    /** The half hours from [start] to [end], kept while the window and the language stay. */
+    /** The half hours from [start] to [end], kept while the window and the time format stay. */
     private fun marks(start: Long, end: Long): List<GuideMark> {
-        val locale = T.locale
+        val format = InterfaceLocale.timeFormat
         val kept = madeMarks
-        if (kept != null && kept.first == start to locale) return kept.second
-        val made = (start until end step HALF_HOUR_MILLIS).map { GuideMark(it, localizedTime(it, utcOffset(it), locale)) }
-        madeMarks = (start to locale) to made
+        if (kept != null && kept.first == start to format) return kept.second
+        val made = (start until end step HALF_HOUR_MILLIS).map { GuideMark(it, localizedTime(it, utcOffset(it), format)) }
+        madeMarks = (start to format) to made
         return made
     }
 
@@ -332,7 +334,7 @@ class GuideStore internal constructor(
         today -> T.guide.today
         today - 1 -> T.guide.yesterday
         today + 1 -> T.guide.tomorrow
-        else -> T.guide.day(localizedWeekday(Guides.isoDayOfWeek(epochDay), T.locale), Guides.dayOfMonth(epochDay).toString())
+        else -> T.guide.day(localizedWeekday(Guides.isoDayOfWeek(epochDay), InterfaceLocale.formats), Guides.dayOfMonth(epochDay).toString())
     }
 
     companion object {

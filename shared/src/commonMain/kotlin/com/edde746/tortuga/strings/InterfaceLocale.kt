@@ -9,8 +9,8 @@ import kotlinx.coroutines.flow.asStateFlow
  * languages as it starts ([com.edde746.tortuga.app.SystemInputs.report]) and again when they change
  * ([setSystemLanguages]); the running profile's "Interface language" setting, when it isn't "System default", overrides
  * them ([setChosen]). Until a profile runs, the language the system's settings give this app alone ([setAppLanguage])
- * comes before the system's. Either way dates, times and numbers follow the system's region ([tag]). The UI redraws
- * itself when [tag] changes and lays out right to left when [isRightToLeft] says so. Main thread only.
+ * comes before the system's. Either way dates, times and numbers are in the system's formats ([formats], [timeFormat]).
+ * The UI redraws itself when [tag] changes and lays out right to left when [isRightToLeft] says so. Main thread only.
  */
 object InterfaceLocale {
     private var system: List<String> = emptyList()
@@ -19,6 +19,10 @@ object InterfaceLocale {
 
     /** Whether a profile has said its language ([setChosen]) in this process; internal for the tests, which start a case without. */
     internal var profileRan = false
+
+    /** The region whose formats the system uses, and its clock: 24 hours or 12, null for the region's own. */
+    private var formatRegion: String? = null
+    private var hours24: Boolean? = null
 
     private val shown = MutableStateFlow(T.locale)
 
@@ -55,6 +59,29 @@ object InterfaceLocale {
         if (tag == app) return
         app = tag
         apply()
+    }
+
+    /**
+     * The locale of dates, times and numbers, as a BCP 47 tag: the language of the strings with the region whose formats
+     * the system uses ([setSystemFormats]), as `en-SE` for American English on a system with Swedish formats; `T.locale`
+     * itself where the system names no region, or the region would change the language's words (`zh-TW`).
+     */
+    val formats: String
+        get() {
+            val tag = T.locale.substringBefore("-u-")
+            return formatRegion?.let { withRegion(tag, it) } ?: tag
+        }
+
+    /** The times of day's: in [formats], on the system's clock. */
+    internal val timeFormat: TimeFormat get() = TimeFormat(formats, hours24)
+
+    /**
+     * The formats the system uses whatever its languages: their [region] (`SE`), null for the languages' own, and
+     * whether its clock has 24 hours, null for the region's. What is shown takes them as it is next made.
+     */
+    fun setSystemFormats(region: String?, hours24: Boolean?) {
+        formatRegion = region?.takeIf { it.isNotBlank() }?.uppercase()
+        this.hours24 = hours24
     }
 
     /** The profile's interface language, or null for the system's. */
@@ -94,7 +121,14 @@ object InterfaceLocale {
         val subtags = tag.split('-')
         if (subtags.size > 2 || (subtags.size == 2 && subtags[1].length != 4)) return tag
         val region = system.firstNotNullOfOrNull(::regionOf) ?: return tag
-        val regional = "$tag-$region"
+        return withRegion(tag, region)
+    }
+
+    /** [tag]'s language and script with [region]; [tag] itself where that would change the strings shown. */
+    private fun withRegion(tag: String, region: String): String {
+        val subtags = tag.split('-')
+        val language = subtags.take(if (subtags.getOrNull(1)?.length == 4) 2 else 1).joinToString("-")
+        val regional = "$language-$region"
         return if (Locales.resolve(regional) == Locales.resolve(tag)) regional else tag
     }
 
@@ -107,3 +141,6 @@ object InterfaceLocale {
     // The scripts of the languages this build can show are Arabic only; the rest are for when a language is added.
     private val RIGHT_TO_LEFT = setOf("ar", "fa", "he", "ur", "ps", "sd", "ug", "yi", "dv")
 }
+
+/** How times of day are written: in [locale], with 24 hours or 12 ([hours24]; null: as the locale's region has it). */
+internal data class TimeFormat(val locale: String, val hours24: Boolean?)

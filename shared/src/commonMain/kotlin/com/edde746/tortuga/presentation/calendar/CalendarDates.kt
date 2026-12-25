@@ -28,9 +28,12 @@ internal fun isoDate(epochDay: Long): String {
 /**
  * The date [epochDay] (days since 1970-01-01) in [locale]'s words and order for the CLDR [skeleton] (`yMMMM`:
  * "October 2026", `MMMMEEEEd`: "Tuesday, October 27", `EEE`: "Tue"), from the platform's CLDR data (JDK/ICU,
- * `NSDateFormatter`).
+ * `NSDateFormatter`), in the Gregorian calendar whichever the locale's region uses.
  */
 internal expect fun localizedDate(epochDay: Long, skeleton: String, locale: String): String
+
+/** The BCP 47 extension that asks a locale for the Gregorian calendar, which Saudi Arabia's and Iran's don't default to. */
+internal const val GREGORIAN = "u-ca-gregory"
 
 internal const val MILLIS_PER_DAY = 86_400_000L
 

@@ -1,5 +1,7 @@
 package com.edde746.tortuga.strings
 
+import com.edde746.tortuga.presentation.calendar.localizedDate
+import com.edde746.tortuga.presentation.guide.localizedTime
 import com.edde746.tortuga.presentation.player.localizedDecimal
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -12,6 +14,32 @@ class InterfaceLocaleTest {
     fun reset() {
         InterfaceLocale.setChosen(null)
         InterfaceLocale.setSystemLanguages(listOf("en"))
+        InterfaceLocale.setSystemFormats(null, null)
+    }
+
+    @Test
+    fun datesTimesAndNumbersTakeTheSystemsFormatsAndTheWordsKeepTheirLanguage() {
+        fun time() = localizedTime(18 * 3_600_000L, 0, InterfaceLocale.timeFormat).replace('\u202F', ' ')
+        InterfaceLocale.setSystemLanguages(listOf("en-US"))
+        assertEquals("6:00 PM", time())
+        InterfaceLocale.setSystemFormats("SE", null)
+        assertEquals("18:00", time())
+        assertEquals("en-US", InterfaceLocale.tag.value, "the strings' language stays")
+        InterfaceLocale.setSystemFormats("US", hours24 = true)
+        assertEquals("18:00", time(), "a 24-hour clock on an American system")
+        InterfaceLocale.setSystemFormats("CH", null)
+        InterfaceLocale.setChosen("de")
+        assertEquals("1.5", localizedDecimal(1.5, 1, 1, InterfaceLocale.formats))
+        InterfaceLocale.setChosen("pt-BR")
+        InterfaceLocale.setSystemFormats("PT", null)
+        assertEquals("pt-PT", InterfaceLocale.formats)
+    }
+
+    @Test
+    fun monthsAreGregorianWhereTheRegionsOwnCalendarIsnt() {
+        for (locale in listOf("en-SA", "en-IR", "th-TH")) {
+            assertTrue("2026" in localizedDate(20_752, "yMMMM", locale), "$locale: ${localizedDate(20_752, "yMMMM", locale)}")
+        }
     }
 
     @Test

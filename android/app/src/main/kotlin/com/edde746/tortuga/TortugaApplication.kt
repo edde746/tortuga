@@ -2,9 +2,14 @@ package com.edde746.tortuga
 
 import android.app.Application
 import android.app.LocaleManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.res.Configuration
 import android.content.res.Resources
 import android.os.Build
+import android.text.format.DateFormat
 import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.CaptioningManager
 import dev.edde746.mpv.engine.android.MpvPlayerEngine
@@ -99,6 +104,7 @@ class TortugaApplication : Application() {
         // The system's languages or region changed, or this app's language in the system settings (Android 13+).
         InterfaceLocale.setAppLanguage(appLanguage())
         InterfaceLocale.setSystemLanguages(languages(newConfig))
+        reportFormats()
         DeviceRegion.setSystemRegion(systemRegion())
     }
 
@@ -115,7 +121,8 @@ class TortugaApplication : Application() {
 
     /**
      * The system's settings the shared code follows ([SystemInputs]), as the process starts: the activity, or WorkManager
-     * for the download worker without one. The languages and the region again on each configuration change; Caption
+     * for the download worker without one. The languages, the region and the 24-hour clock again on each configuration
+     * change, the clock also when its setting changes (which the system says as a change of the time); Caption
      * preferences' switch and, on Android 13+, Audio description (for the track choice) again whenever either changes,
      * and Caption size and style (for the subtitles' look) whenever it changes.
      */
@@ -125,6 +132,10 @@ class TortugaApplication : Application() {
         fun audioDescriptions() = Build.VERSION.SDK_INT >= 33 && accessibility.isAudioDescriptionRequested
         InterfaceLocale.setAppLanguage(appLanguage())
         SystemInputs.report(languages(resources.configuration), systemRegion(), captioning.isEnabled, audioDescriptions())
+        reportFormats()
+        registerReceiver(object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) = reportFormats()
+        }, IntentFilter(Intent.ACTION_TIME_CHANGED))
         SystemMediaAccessibility.reportCaptionStyle(captionStyle(captioning))
         fun reportMediaAccessibility() = SystemMediaAccessibility.report(captioning.isEnabled, audioDescriptions())
         captioning.addCaptioningChangeListener(object : CaptioningManager.CaptioningChangeListener() {
@@ -170,6 +181,9 @@ class TortugaApplication : Application() {
     /** This app's own language in the system's settings (Android 13+), or null for none. */
     private fun appLanguage(): String? =
         if (Build.VERSION.SDK_INT >= 33) getSystemService(LocaleManager::class.java).applicationLocales.takeUnless { it.isEmpty }?.get(0)?.toLanguageTag() else null
+
+    /** The languages name their formats' region; the clock's 24 hours or 12 is a setting of its own. */
+    private fun reportFormats() = InterfaceLocale.setSystemFormats(region = null, hours24 = DateFormat.is24HourFormat(this))
 
     /**
      * The system's region, for streams' country lists: its first language's country. Not this process's locales, which
