@@ -39,8 +39,8 @@ import com.edde746.tortuga.presentation.player.MediaCommand
  *   the pause, the playback is paused for good first.
  *
  * Each of these pauses is the system's, not the viewer's: it goes through [perform] as [MediaCommand.SystemPause], and
- * a resume on the gain as [MediaCommand.SystemResume], so that in a watch-together room a guest's device pauses alone
- * while the room plays on. Main thread.
+ * a resume on the gain as [MediaCommand.SystemResume], so that in a watch-together room a guest's device, or anyone's
+ * back on screen, pauses alone while the room plays on. Main thread.
  */
 internal class PlaybackAudioFocus(
     private val context: Context,

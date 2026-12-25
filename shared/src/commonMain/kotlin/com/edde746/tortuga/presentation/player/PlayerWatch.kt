@@ -23,12 +23,19 @@ interface PlayerWatch {
     /** The room's speed, which the player shows while the room nudges its own; null outside a room. */
     val roomRate: Double?
 
+    /**
+     * This player follows a room that plays on without it for now, whoever controls it: the app is out of sight, the
+     * player paused here alone ([stoppedHere]), or its file failed.
+     */
+    val away: Boolean
+
     /** This player paused on this device alone ([stopHere]) and stays out of the room's playback until [resumeHere]. */
     val stoppedHere: Boolean
 
     /**
-     * The playback stopped on this device for one who doesn't control the room's playback (a call, the audio output
-     * gone, the sleep timer): the player leaves the room's playback, which plays on without it.
+     * The playback stopped on this device alone (a call, the audio output gone, the sleep timer), for one who doesn't
+     * control the room's playback or is [away] from it: the player leaves the room's playback, which plays on without
+     * it.
      */
     fun stopHere()
 

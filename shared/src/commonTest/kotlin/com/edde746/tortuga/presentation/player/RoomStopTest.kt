@@ -2,6 +2,7 @@ package com.edde746.tortuga.presentation.player
 
 import com.edde746.tortuga.input.InputProfile
 import com.edde746.tortuga.input.PlayerCommand
+import com.edde746.tortuga.playback.session.NextEpisode
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -20,9 +21,10 @@ import kotlin.time.Duration.Companion.seconds
  * Stops of the playback on this device rather than the viewer's: the system's (Android's audio focus and noisy audio
  * through the OS media controls' [MediaCommand.SystemPause] and [MediaCommand.SystemResume], Apple's audio session's
  * [PlayerCommand.SystemPause]) and the sleep timer's. In a watch-together room one who controls playback pauses the
- * room, as Pause does; anyone else pauses this device alone, its player out of the room's playback, which plays on,
- * until the system's resume or the viewer's Play joins it again and the room catches it up. A guest's own Pause from
- * the lock screen, a remote or a media key stays refused. Outside a room they are Pause and Play.
+ * room, as Pause does; anyone else, or a player the room plays on without, pauses this device alone, its player out of
+ * the room's playback, which plays on, until the system's resume or the viewer's Play (or, the host's, of another
+ * episode) joins it again and the room catches it up. A guest's own Pause from the lock screen, a remote or a media key
+ * stays refused. Outside a room they are Pause and Play.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class RoomStopTest {
@@ -96,6 +98,16 @@ class RoomStopTest {
         }
     }
 
+    /** Android's engine pauses by itself for its lost Surface; the headphones gone by the time the app is back keep it so. */
+    @Test
+    fun theSystemsPauseReachesAnEngineThatPausedByItself() = runTest {
+        Fixture(this, watch = null).run {
+            player.engineState { it.copy(paused = true) }
+            os(MediaCommand.SystemPause)
+            assertEquals(listOf(true), player.engine.paused)
+        }
+    }
+
     @Test
     fun aTransientLossRegainedJoinsTheRoomAgainAndPlays() = guest { watch ->
         os(MediaCommand.SystemPause)
@@ -164,6 +176,36 @@ class RoomStopTest {
         }
         assertEquals(listOf("pause", "play", "pause"), watch.presses)
         assertEquals(emptyList(), watch.here)
+    }
+
+    @Test
+    fun outOfSightTheseStopsAreThisDevicesAloneWhoeverControlsTheRoom() = runTest {
+        val stops = listOf<Fixture.() -> Unit>({ os(MediaCommand.SystemPause) }, { sleepTimerRunsOut() })
+        for (stop in stops) {
+            val watch = FakeWatch(canControl = true, canChangeEpisode = false)
+            Fixture(this, watch).run {
+                watch.outOfSight = true
+                watch.routesControls = false
+                stop()
+                assertEquals(listOf(true), player.engine.paused)
+            }
+            assertEquals(listOf("stop"), watch.here, "back in sight, the room doesn't play it")
+            assertEquals(emptyList(), watch.presses, "the room plays on")
+        }
+    }
+
+    @Test
+    fun theHostsNextEpisodeEndsItsStop() = runTest {
+        val watch = FakeWatch(canControl = true, canChangeEpisode = true)
+        Fixture(this, watch).run {
+            watch.stopHere()
+            player.dispatch(PlayerCommand.NextEpisode)
+            assertEquals(listOf("stop"), watch.here, "there is no next episode")
+            player.sessionInfo { it.copy(episode = true, nextEpisode = NextEpisode(title = "Chapter Three", subtitle = "S1E3")) }
+            player.dispatch(PlayerCommand.NextEpisode)
+            assertEquals(listOf("stop", "resume"), watch.here, "the next one plays here with the room")
+            assertEquals(1, player.session.nextEpisodes)
+        }
     }
 
     @Test

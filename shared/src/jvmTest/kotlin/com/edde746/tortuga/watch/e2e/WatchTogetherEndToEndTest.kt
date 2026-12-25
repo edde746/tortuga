@@ -520,6 +520,40 @@ class WatchTogetherEndToEndTest {
     }
 
     /**
+     * The host's phone locks while the film plays (Android's engine pauses for its lost Surface), and its headphones go
+     * meanwhile: the system's pause as the app comes back, before the room has the player again, pauses the host's device
+     * alone. It stays paused in sight while the room plays on; the host's Play catches it up.
+     */
+    @Test
+    fun aStopOutOfSightKeepsTheHostPausedOnceBackInSight() = world {
+        val host = host()
+        val anna = anna()
+        openRoom(host, WatchControlMode.HOST_ONLY, anna)
+        val both = listOf(host, anna)
+        playMovieTogether(host, anna)
+        host.on { host.graph.setWindowVisible(true) }
+        host.on {
+            host.graph.setWindowVisible(false)
+            host.engine.setPaused(true)
+        }
+        until("the host out of the room's playback") { !host.attached() && host.paused() }
+
+        host.on {
+            host.graph.setWindowVisible(true)
+            host.store.dispatch(PlayerCommand.SystemPause)
+        }
+        until("the host in sight again") { WatchPlayback.Away.OUT_OF_SIGHT !in host.watch.playback.away.value }
+        val from = anna.position()
+        until("the room playing on without the host") { anna.playing() && anna.room?.phase == Phase.PLAYING && anna.position() > from + 3 }
+        assertTrue(host.paused() && !host.attached(), "the host stays paused")
+        assertEquals(T.watch.player.pausedHere, host.store.state.value.watch?.pausedHere)
+        assertFalse(anna.heard("pause", "Sam"), "the room heard no pause of the host's")
+
+        host.dispatch(PlayerCommand.TogglePause)
+        until("the host's Play caught it up") { host.attached() && host.playing() && inSync(both) }
+    }
+
+    /**
      * A guest whose file fails for good leaves the room's playback: the room plays on without holding anyone for her, and
      * Join playback brings her back with the room.
      */

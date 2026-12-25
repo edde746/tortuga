@@ -85,10 +85,11 @@ internal interface RoomPlayer : PlayerAdapter {
  *   file as the room's media (the SDK's own media), and comes back to it through [joinPlayback].
  * - **Out of sight.** While the app can't be seen ([setAppVisible]) and the room's player isn't in picture in picture,
  *   the player is detached, so the room doesn't wait for it; in sight again, it is attached again.
- * - **Stopped here.** A stop of a guest's playback on this device (a call, its audio output gone, its sleep timer:
- *   [stopHere], from the player store, which pauses it) detaches the player too, and the room plays on without it; its
- *   Play or the system's resume ([resumeHere]) attaches it again, and the SDK catches it up with the room. Each reason
- *   to stay detached holds on its own ([away]): one ending while the other holds keeps the player detached.
+ * - **Stopped here.** A stop of the playback on this device (a call, its audio output gone, its sleep timer), of a guest
+ *   who doesn't control the room's playback or of anyone's player that is detached already ([stopHere], from the player
+ *   store, which pauses it), detaches the player too, and the room plays on without it; its Play, the host's of another
+ *   episode or the system's resume ([resumeHere]) attaches it again, and the SDK catches it up with the room. Each
+ *   reason to stay detached holds on its own ([away]): one ending while the other holds keeps the player detached.
  * - **Failed.** A file that fails for good once attached detaches the player, and the room plays on without it,
  *   keeping its media; the next file that opens in the player (a retry, [joinPlayback]) is attached again.
  *
@@ -413,9 +414,9 @@ internal class WatchPlayback(
     private fun followSight() = setAway(Away.OUT_OF_SIGHT, appHidden && !pictureInPicture)
 
     /**
-     * [active]'s playback stopped on this device for one who doesn't control the room's playback (a call, the audio
-     * output gone, the sleep timer; the player store pauses it): the player leaves the room's playback, which plays on
-     * without it, until [resumeHere].
+     * [active]'s playback stopped on this device alone (a call, the audio output gone, the sleep timer; the player store
+     * pauses it), for one who doesn't control the room's playback or whose player is detached already: the player leaves
+     * the room's playback, which plays on without it, until [resumeHere].
      */
     fun stopHere(active: RoomPlayback) {
         if (roomPlayback === active) setAway(Away.STOPPED, true)
@@ -655,7 +656,7 @@ internal class WatchPlayback(
         /** The app can't be seen, and the player isn't in picture in picture ([setAppVisible]). */
         OUT_OF_SIGHT,
 
-        /** The playback stopped on this device for one who doesn't control the room's playback ([stopHere]). */
+        /** The playback stopped on this device alone ([stopHere]). */
         STOPPED,
 
         /**

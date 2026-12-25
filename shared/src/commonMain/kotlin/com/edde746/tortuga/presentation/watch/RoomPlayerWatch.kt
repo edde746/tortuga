@@ -71,6 +71,8 @@ internal class RoomPlayerWatch(
 
     override val roomRate: Double? get() = watch.state.value.party.room?.takeIf { routesControls }?.rate
 
+    override val away: Boolean get() = playback.follows(active) && playback.away.value.isNotEmpty()
+
     override val stoppedHere: Boolean get() = playback.stoppedHere(active)
 
     override fun stopHere() = playback.stopHere(active)

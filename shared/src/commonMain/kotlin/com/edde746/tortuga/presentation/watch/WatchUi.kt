@@ -207,7 +207,7 @@ data class WatchIndicatorUi(val count: Int, val label: String, val isHost: Boole
  * @param controlsLocked why the controls are disabled ("Only Sam controls playback in this room"), while
  *   [canControl] is false: the line above them, and the message a refused command shows.
  * @param pausedHere "Paused on this device…" while the player paused here alone, out of the room's playback, which
- *   plays on (a guest's call, its audio output gone, its sleep timer: [com.edde746.tortuga.presentation.player.PlayerWatch.stopHere]):
+ *   plays on (a guest's call, its sleep timer, headphones gone while out of sight: [com.edde746.tortuga.presentation.player.PlayerWatch.stopHere]):
  *   the line above the controls in [controlsLocked]'s place, and play/pause enabled, whose Play catches up with the
  *   room. Null otherwise.
  * @param busy what is in progress ("Starting a room…"), with the panel's actions disabled; null when idle.

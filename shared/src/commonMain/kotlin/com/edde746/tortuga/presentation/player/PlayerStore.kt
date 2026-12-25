@@ -338,9 +338,10 @@ class PlayerStore(
      * room) play, pause, every seek and the speed are refused, as is the next episode for anyone but the host
      * ([allowedInRoom]); a scrub or a held seek under way when it stops letting the viewer control playback ends without
      * seeking. A stop on this device rather than the viewer's ([PlayerCommand.SystemPause], the sleep timer) pauses the
-     * room for whoever controls playback, and for anyone else pauses this device alone, its player out of the room's
-     * playback, which plays on ([PlayerWatch.stopHere]), until its Play or the system's resume catches it up
-     * ([PlayerWatch.resumeHere]). Null detaches it.
+     * room for whoever controls playback, and for anyone else, or a player the room already plays on without
+     * ([PlayerWatch.away]), pauses this device alone, its player out of the room's playback, which plays on
+     * ([PlayerWatch.stopHere]), until its Play or the system's resume catches it up ([PlayerWatch.resumeHere]). Null
+     * detaches it.
      */
     fun attachWatch(watch: PlayerWatch?) {
         watchJobs.forEach(Job::cancel)
@@ -724,13 +725,17 @@ class PlayerStore(
             commitScrub()
             return execute(PlayerCommand.Play)
         }
-        // Paused already, the system's pause stops nothing: a guest whose room is paused stays in the room's playback.
-        if (command == PlayerCommand.SystemPause && paused.resolve(engineState.paused)) return
+        // Paused already, and no room plays on without this player: the system's pause takes no one out of the room and
+        // asks the room nothing. Outside its playback the engine still hears it: one that paused only for its
+        // lost video surface (Android) would play on with the next.
+        if (command == PlayerCommand.SystemPause && paused.resolve(engineState.paused) && watch?.away != true) {
+            if (watch?.routesControls != true) setPaused(true)
+            return
+        }
         val pausing = command == PlayerCommand.Pause ||
             command == PlayerCommand.TogglePause && !ended() && !paused.resolve(engineState.paused)
         if (pausing && !system) mutableUserPauses.tryEmit(Unit)
-        // A stop on this device for one who doesn't control the room's playback is this device's alone, and so is the
-        // Play that ends it.
+        // A stop on this device alone ([stopsHereAlone]) is ended by a Play that is this device's alone too.
         val stopped = watch?.takeIf { it.stoppedHere }
         if (stopped != null && command.resumes()) return resumeHere(stopped)
         if (stopsHereAlone() && command.stopsHere()) return stopHere()
@@ -749,8 +754,8 @@ class PlayerStore(
             PlayerCommand.TogglePause -> if (ended() || paused.resolve(engineState.paused)) playOrStartOver() else setPaused(true)
             PlayerCommand.Play -> playOrStartOver()
             PlayerCommand.Pause -> setPaused(true)
-            // Whoever controls the room's playback, or anyone outside a room: the system's pause is Pause, its resume
-            // Play.
+            // Whoever controls the room's playback and is in it, or anyone outside a room: the system's pause is Pause,
+            // its resume Play.
             PlayerCommand.SystemPause -> execute(PlayerCommand.Pause, system = true)
             PlayerCommand.SystemResume -> if (!stopsHereAlone()) execute(PlayerCommand.Play, system = true)
             is PlayerCommand.SeekBy ->
@@ -897,8 +902,7 @@ class PlayerStore(
      * In a room ([PlayerCommand.roomControl]): play, pause, every seek and the speed when the room lets this device
      * control them; the episode the host's. A guest's player paused here alone ([stopHere]) takes Play, which catches
      * it up with the room; Pause while the sleep timer asks is the timer's stop. The system's pause and resume are
-     * always taken: in a room they pause or play this device alone for one who doesn't control playback
-     * ([stopsHereAlone]).
+     * always taken, whether they are the room's or this device's alone ([stopsHereAlone]).
      */
     private fun allowedInRoom(command: PlayerCommand): Boolean {
         val ui = watchUi ?: return true
@@ -911,8 +915,12 @@ class PlayerStore(
         }
     }
 
-    /** A stop on this device pauses it alone ([stopHere]): in a room whose playback this device doesn't control. */
-    private fun stopsHereAlone(): Boolean = watchUi?.canControl == false
+    /**
+     * A stop on this device pauses it alone ([stopHere]): in a room whose playback this device doesn't control, or,
+     * whoever controls it, one that plays on without this player ([PlayerWatch.away]: the headphones gone while the app
+     * was out of sight), which would otherwise play it again as soon as it is back.
+     */
+    private fun stopsHereAlone(): Boolean = watchUi?.canControl == false || watch?.away == true
 
     /** The system's pause, and Pause as the answer to the sleep timer's question: a stop on this device. */
     private fun PlayerCommand.stopsHere(): Boolean = this == PlayerCommand.SystemPause || this == PlayerCommand.Pause && sleep.asking != null
@@ -922,8 +930,8 @@ class PlayerStore(
         this == PlayerCommand.Play || this == PlayerCommand.TogglePause || this == PlayerCommand.SystemResume
 
     /**
-     * Pauses this device alone, for one who doesn't control the room's playback: its player leaves the room's playback
-     * first ([PlayerWatch.stopHere]), so the room neither waits for it nor plays it again, and plays on without it.
+     * Pauses this device alone ([stopsHereAlone]): its player leaves the room's playback first
+     * ([PlayerWatch.stopHere]), so the room neither waits for it nor plays it again, and plays on without it.
      */
     private fun stopHere() {
         watch?.stopHere()
@@ -932,7 +940,7 @@ class PlayerStore(
 
     /**
      * Ends [stopHere]: the player joins the room's playback again, and the room catches it up, playing it if the room
-     * plays. Made one who controls playback meanwhile, this device plays the room too.
+     * plays. One who controls playback plays the room too.
      */
     private fun resumeHere(watch: PlayerWatch) {
         watch.resumeHere()
@@ -1552,15 +1560,20 @@ class PlayerStore(
     private fun onSkipTick(): Unit = update { if (skip.tick()) skipSegment(byItself = true) }
 
     private fun playNextEpisode(byItself: Boolean = false) {
-        upNext.finish()
-        retriedStream = false
+        leaveEpisode()
         session.playNextEpisode(byItself)
     }
 
     private fun playPreviousEpisode() {
+        leaveEpisode()
+        session.playPreviousEpisode()
+    }
+
+    /** Another episode is about to play. A stop on this device ([stopHere]) was this one's: the room plays the next here too. */
+    private fun leaveEpisode() {
         upNext.finish()
         retriedStream = false
-        session.playPreviousEpisode()
+        watch?.takeIf { it.stoppedHere }?.resumeHere()
     }
 
     /** The prompt button as it shows ([PlayerUiState.prompt]): the skip button, else up next; null while neither shows. */
@@ -1627,8 +1640,8 @@ class PlayerStore(
 
     /**
      * The sleep timer stops the playback, a stop on this device as the system's are ([PlayerCommand.SystemPause]): in a
-     * room whoever controls playback pauses the room, and anyone else pauses here alone ([stopHere]), the room playing
-     * on.
+     * room whoever controls playback pauses the room, and anyone else, or a player the room plays on without, pauses
+     * here alone ([stopHere]), the room playing on.
      */
     private fun pauseForSleep() {
         val room = watch?.takeIf { it.routesControls }

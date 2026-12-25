@@ -73,8 +73,8 @@ sealed interface PlayerCommand {
      * The system stopped the playback on this device, not the viewer: a call or another app took the audio (Android's
      * audio focus, an iOS or tvOS interruption), the audio output went (headphones unplugged, AirPods or a Bluetooth
      * device gone), the platform's audio restarted, the app's task was removed. It pauses as [Pause] does, but in a
-     * watch-together room only whoever controls playback pauses the room; anyone else's player pauses on this device
-     * alone and the room plays on (`PlayerStore`'s room rule).
+     * watch-together room only whoever controls playback pauses the room; anyone else's player, or one the room already
+     * plays on without, pauses on this device alone and the room plays on (`PlayerStore`'s room rule).
      */
     data object SystemPause : PlayerCommand
 
