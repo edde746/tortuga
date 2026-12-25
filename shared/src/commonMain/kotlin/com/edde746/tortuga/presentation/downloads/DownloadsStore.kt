@@ -9,6 +9,7 @@ import com.edde746.tortuga.downloads.DownloadStatus
 import com.edde746.tortuga.downloads.DownloadStorage
 import com.edde746.tortuga.downloads.KeepSyncedRule
 import com.edde746.tortuga.kids.KidsGate
+import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.net.NetworkState
 import com.edde746.tortuga.playback.players.PlayerApp
 import com.edde746.tortuga.playback.session.localPlayRequest
@@ -30,7 +31,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
@@ -79,8 +82,8 @@ class DownloadsStore internal constructor(
     /** The profile's kids rules; without them every download is listed. */
     kids: KidsGate?,
     settings: Flow<ProfileSettings>,
-    /** The profile's library item of a title, by its id. */
-    private val libraryItem: (metaId: String) -> Flow<LibraryItem?>,
+    /** The profile's library item of a title, by its id, or by the title's meta where that is known. */
+    private val libraryItem: (metaId: String, meta: MetaItem?) -> Flow<LibraryItem?>,
 ) {
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
 
@@ -297,7 +300,8 @@ class DownloadsStore internal constructor(
     /** The ids of [episodes] the profile has watched or started. */
     private fun seen(episodes: List<Episode>): Flow<Set<Long>> {
         val titles = episodes.groupBy { it.metaId }.map { (metaId, ofTitle) ->
-            libraryItem(metaId).map { item -> if (item == null) emptyList() else seen(ofTitle, item) }
+            flow { emitAll(libraryItem(metaId, downloads.savedMeta(ofTitle.first().type, metaId))) }
+                .map { item -> if (item == null) emptyList() else seen(ofTitle, item) }
         }
         return if (titles.isEmpty()) flowOf(emptySet()) else combine(titles) { ids -> ids.flatMapTo(hashSetOf()) { it } }
     }

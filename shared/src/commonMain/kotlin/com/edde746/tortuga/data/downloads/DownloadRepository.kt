@@ -533,7 +533,10 @@ internal class DownloadRepository(private val db: Db) {
         db.write { q.downloadQueries.setRuleFailure(failure?.kind?.name, failure?.atMillis, profileId, metaId) }
     }
 
-    /** The watch state of every (profile, item) a download or a rule follows. */
+    /** The titles [profileId] has downloads or a rule of, by the id they are kept under. */
+    suspend fun followedTitles(profileId: String): List<String> = db.read { downloadQueries.selectFollowedTitles(profileId).executeAsList() }
+
+    /** The watch state of every (profile, item) watched, of the profiles with downloads or rules ([followedTitles]). */
     fun observeWatchStates(): Flow<Map<Pair<String, String>, WatchState>> =
         db.observeList(db.database.downloadQueries.selectWatchStates()).map { rows ->
             rows.associate { (it.profile_id to it.item_id) to WatchState(it.watched, it.times_watched, it.flagged_watched) }

@@ -358,19 +358,18 @@ DELETE FROM download_sync_rule WHERE profile_id = ?;
 deleteAllRules:
 DELETE FROM download_sync_rule;
 
--- The watch state of every item a download or a Keep synced rule follows, per profile: the manager's "after a watch"
--- (a watched mark, the watched threshold crossed) for auto-remove and Keep synced.
+-- The watch state of every item watched by a profile that has downloads or Keep synced rules: the manager's "after a
+-- watch" (a watched mark, the watched threshold crossed) for auto-remove and Keep synced. Which title an item is, the
+-- title's meta says (it can be kept under another id than the title's downloads), so all of them are here.
 selectWatchStates:
-SELECT library_item.profile_id, library_item.item_id, library_item.watched, library_item.times_watched,
-    library_item.flagged_watched
+SELECT profile_id, item_id, watched, times_watched, flagged_watched
 FROM library_item
-WHERE library_item.deleted = 0 AND (
-    EXISTS (
-        SELECT 1 FROM download_owner JOIN download ON download.id = download_owner.download_id
-        WHERE download_owner.profile_id = library_item.profile_id AND download.meta_id = library_item.item_id
-    )
-    OR EXISTS (
-        SELECT 1 FROM download_sync_rule
-        WHERE download_sync_rule.profile_id = library_item.profile_id AND download_sync_rule.meta_id = library_item.item_id
-    )
-);
+WHERE deleted = 0 AND (times_watched > 0 OR watched IS NOT NULL)
+    AND profile_id IN (SELECT profile_id FROM download_owner UNION SELECT profile_id FROM download_sync_rule);
+
+-- The titles [profileId] has downloads or a Keep synced rule of.
+selectFollowedTitles:
+SELECT download.meta_id FROM download_owner JOIN download ON download.id = download_owner.download_id
+WHERE download_owner.profile_id = :profileId
+UNION
+SELECT meta_id FROM download_sync_rule WHERE profile_id = :profileId;

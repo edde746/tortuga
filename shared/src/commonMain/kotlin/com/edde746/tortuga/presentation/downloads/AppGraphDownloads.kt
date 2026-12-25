@@ -14,7 +14,7 @@ fun AppGraph.downloadsStore(profileId: String, host: DownloadsHost, playerApps: 
     return DownloadsStore(
         profileId, manager, network, flavor.streamListPolicy.cacheBadge, host, scope, playerApps, kidsGate(profileId),
         data.settings.observe(profileId),
-    ) { metaId -> data.library.observeItem(profileId, metaId) }
+    ) { metaId, meta -> if (meta == null) data.library.observeItem(profileId, metaId) else data.library.observeItem(profileId, meta) }
 }
 
 /**

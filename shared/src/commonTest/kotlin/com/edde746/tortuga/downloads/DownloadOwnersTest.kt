@@ -146,6 +146,26 @@ class DownloadOwnersTest {
         assertNull(h.download(second))
     }
 
+    /** The title is in the library under IMDb's id, from one addon, and downloaded from another that keeps TMDB's. */
+    @Test
+    fun autoRemoveFollowsATitleKeptUnderAnotherId() = downloadsTest { h ->
+        h.serveCdn(bytes)
+        h.data.deviceSettings.set(DeviceSetting.DownloadAutoRemoveWatched, true)
+        h.data.library.markVideoWatched(h.profileId, SHOW, "tt0903747:1:3", true)
+        val manager = h.install()
+        val other = SHOW.copy(preview = SHOW.preview.copy(id = "tmdb:1396", imdbId = SHOW.id))
+        val first = manager.enqueue(h.profileId, other, "tt0903747:1:1", cdnChoice("1.mkv")).id
+        val second = manager.enqueue(h.profileId, other, "tt0903747:1:2", cdnChoice("2.mkv")).id
+        h.settle()
+
+        h.data.library.markVideoWatched(h.profileId, other, "tt0903747:1:1", true)
+        h.settle()
+
+        assertNull(h.data.library.item(h.profileId, "tmdb:1396"), "the title goes on with its item")
+        assertNull(h.download(first))
+        assertEquals(DownloadStatus.COMPLETED, h.download(second)?.status)
+    }
+
     @Test
     fun autoRemoveIsOffByDefault() = downloadsTest { h ->
         h.serveCdn(bytes)

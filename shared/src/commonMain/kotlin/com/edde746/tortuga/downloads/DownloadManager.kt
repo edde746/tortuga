@@ -10,6 +10,7 @@ import com.edde746.tortuga.data.downloads.NewDownload
 import com.edde746.tortuga.data.downloads.SavedMeta
 import com.edde746.tortuga.data.downloads.SyncRule
 import com.edde746.tortuga.data.downloads.WatchState
+import com.edde746.tortuga.data.library.LibraryItem
 import com.edde746.tortuga.data.library.WatchedBitField
 import com.edde746.tortuga.data.settings.DeviceSetting
 import com.edde746.tortuga.data.settings.DeviceSettings
@@ -716,9 +717,8 @@ class DownloadManager internal constructor(
                 val before = previous
                 previous = states
                 if (before == null) return@collect
-                for ((key, state) in states) {
-                    if (watchedMore(before[key], state)) launch { afterWatch(key.first, key.second) }
-                }
+                states.filter { (key, state) -> watchedMore(before[key], state) }.keys.groupBy({ it.first }, { it.second })
+                    .forEach { (profileId, items) -> launch { afterWatch(profileId, items.toSet()) } }
             }
         }
         scope.launch {
@@ -1267,18 +1267,33 @@ class DownloadManager internal constructor(
 
     // ---- Keep synced and auto-remove ----------------------------------------------------------------------------------
 
-    /** A watch was recorded for [metaId] by [profileId]: auto-remove what it watched, then top its rule up. */
-    private suspend fun afterWatch(profileId: String, metaId: String) {
-        logFailures("auto-remove and Keep synced after a watch") {
-            autoRemove(profileId, metaId)
-            runRuleOnItsOwn(profileId, metaId, force = true)
+    /**
+     * [profileId] watched something of the library's [items]: for each title it follows that one of them is, auto-remove
+     * what it watched, then top its rule up.
+     */
+    private suspend fun afterWatch(profileId: String, items: Set<String>) {
+        logFailures("finding the downloads of what was watched") {
+            for (metaId in repo.followedTitles(profileId)) {
+                if (libraryItem(profileId, metaId)?.id !in items) continue
+                logFailures("auto-remove and Keep synced after a watch") {
+                    autoRemove(profileId, metaId)
+                    runRuleOnItsOwn(profileId, metaId, force = true)
+                }
+            }
         }
     }
+
+    /**
+     * [profileId]'s library item of the title [metaId], whatever id it is kept under (another addon's, from before this
+     * one answered), as the title's saved meta tells; the one of that id where none is saved.
+     */
+    private suspend fun libraryItem(profileId: String, metaId: String): LibraryItem? =
+        repo.savedMeta(metaId)?.meta?.let { env.library.item(profileId, it.withId(metaId)) } ?: env.library.item(profileId, metaId)
 
     /** With auto-remove on, [profileId] lets go of its completed downloads of [metaId] it has watched (not one playing). */
     private suspend fun autoRemove(profileId: String, metaId: String) {
         if (env.device.value?.downloadAutoRemoveWatched != true) return
-        val item = env.library.item(profileId, metaId) ?: return
+        val item = libraryItem(profileId, metaId) ?: return
         val saved = repo.savedMeta(metaId)
         // Without its videos (its saved meta can't be read) a mark can't be matched to a download: none goes.
         if (saved != null && saved.meta == null) return
