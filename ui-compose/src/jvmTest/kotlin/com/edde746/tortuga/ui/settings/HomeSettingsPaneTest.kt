@@ -31,7 +31,7 @@ class HomeSettingsPaneTest {
         var state by mutableStateOf(loaded.copy(body = HomeSettingsBody.Loading, continueWatching = loaded.continueWatching.copy(enabled = false)))
         setContent {
             TortugaTheme {
-                AdaptiveLayout(FormFactor.DESKTOP) { HomeSettingsPane(state, { _, _ -> }, { _, _ -> }, { _, _ -> }, { _, _ -> }, {}, {}, {}, {}) }
+                AdaptiveLayout(FormFactor.DESKTOP) { HomeSettingsPane(state, { _, _ -> }, { _, _ -> }, { _, _ -> }, { _, _ -> }, {}, {}, {}, {}, {}) }
             }
         }
         onNodeWithText(ROW).assertDoesNotExist()

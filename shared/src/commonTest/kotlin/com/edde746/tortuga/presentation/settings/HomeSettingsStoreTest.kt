@@ -8,6 +8,7 @@ import com.edde746.tortuga.data.settings.HomeLayout
 import com.edde746.tortuga.data.settings.ProfileSetting
 import com.edde746.tortuga.data.sync.HybridClock
 import com.edde746.tortuga.model.Descriptor
+import com.edde746.tortuga.net.NetworkState
 import com.edde746.tortuga.presentation.board.CINEMETA
 import com.edde746.tortuga.presentation.board.FakeCatalogSource
 import com.edde746.tortuga.presentation.board.catalogAddon
@@ -56,9 +57,11 @@ class HomeSettingsStoreTest {
         val addons = MutableStateFlow(addons)
         val trackers = MutableStateFlow(trackers)
         val connected = MutableStateFlow(connected)
+        val network = MutableStateFlow(NetworkState.ONLINE)
         val store = HomeSettingsStore(
             "p", installed ?: this.addons, this.trackers, this.connected, data.settings, data.collections, scope.backgroundScope,
             newImport = { error("no import here") }, newEditor = { _, _ -> error("no editor here") }, now = { 0L }, utcOffset = { 0 },
+            network = network,
         )
         val state get() = store.state.value
 
@@ -203,6 +206,40 @@ class HomeSettingsStoreTest {
         f.store.setShown(f.state.rows.first().id, shown = false)
         runCurrent()
         assertEquals(listOf(simkl, popularMovies, featuredSeries, popularSeries, featuredMovies), f.stored().order)
+        f.data.close()
+    }
+
+    /** Settings opened as the device wakes, its network not yet back: the page says why Trakt has no rows, and gets them. */
+    @Test
+    fun trackerListsThatCouldntBeReadAreReadAgain() = runTest {
+        val offline = TrackerException.Network(TrackerService.TRAKT, IllegalStateException("offline"))
+        val trakt = trakt(listOf(WATCHLIST)).apply { failLists = offline }
+        val f = Fixture(this, listOf(CINEMETA), listOf(trakt))
+        f.network.value = NetworkState.OFFLINE
+        runCurrent()
+        assertEquals(listOf(FailedTrackerLists(TrackerService.TRAKT, T.browse.tracker.unreachable("Trakt"))), f.state.failedLists)
+        assertFalse("Watchlist" in f.titles())
+
+        f.store.retryLists(TrackerService.TRAKT)
+        runCurrent()
+        assertEquals(1, f.state.failedLists.size, "still out of reach")
+
+        trakt.failLists = null
+        f.network.value = NetworkState.ONLINE
+        runCurrent()
+        assertEquals("Watchlist", f.titles().first())
+        assertEquals(emptyList(), f.state.failedLists)
+
+        // Opened again, the page has the lists as they are now; one that can't be read then keeps those it has.
+        trakt.catalogs = listOf(WATCHLIST, TRENDING)
+        f.store.pageShown()
+        runCurrent()
+        assertEquals(listOf("Watchlist", movies("Trending")), f.titles().take(2))
+        trakt.failLists = offline
+        f.store.pageShown()
+        runCurrent()
+        assertEquals(listOf("Watchlist", movies("Trending")), f.titles().take(2))
+        assertEquals(emptyList(), f.state.failedLists)
         f.data.close()
     }
 

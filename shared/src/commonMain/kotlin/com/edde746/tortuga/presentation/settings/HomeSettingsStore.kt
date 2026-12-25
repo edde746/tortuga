@@ -10,12 +10,14 @@ import com.edde746.tortuga.data.settings.ProfileSetting
 import com.edde746.tortuga.data.settings.SettingsRepository
 import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.model.Descriptor
+import com.edde746.tortuga.net.NetworkState
 import com.edde746.tortuga.presentation.board.addonHomeKeyPrefix
 import com.edde746.tortuga.presentation.board.catalog
 import com.edde746.tortuga.presentation.board.catalogRowTitle
 import com.edde746.tortuga.presentation.board.collectionHomeKey
 import com.edde746.tortuga.presentation.board.homeRowKeys
 import com.edde746.tortuga.presentation.board.rowKeys
+import com.edde746.tortuga.presentation.board.trackerErrorText
 import com.edde746.tortuga.presentation.board.trackerHomeKey
 import com.edde746.tortuga.presentation.board.trackerOfHomeKey
 import com.edde746.tortuga.presentation.board.trackerRowTitle
@@ -35,6 +37,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -75,31 +81,51 @@ class HomeSettingsStore internal constructor(
     private val utcOffset: (Long) -> Int,
     /** The transport URLs of the installed addons that are turned off, whose rows aren't here but keep their place. */
     private val disabledAddons: () -> Set<String> = { emptySet() },
+    /** Lists that couldn't be read are read again as the network comes back. */
+    network: Flow<NetworkState> = emptyFlow(),
 ) {
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
 
     /**
-     * One row Home can show: [id] for the views, [key] in the layout, which holds the addon's link; [collection] for a
-     * collection's.
+     * One row Home can show: [id] for the views, [key] in the layout, which holds the addon's link; [title] and
+     * [sourceName] in the language shown; [collection] for a collection's.
      */
-    private class Entry(val id: String, val key: String, val title: String, val sourceName: String, val collection: Collection? = null)
+    private class Entry(val id: String, val key: String, val title: () -> String, val sourceName: () -> String, val collection: Collection? = null)
 
-    /** One connected tracker: its lists once read; null while being read or when they couldn't be. */
+    /** One connected tracker: its lists as last read, null until they are; why the last read failed, null when it didn't. */
     private inner class TrackerSection(val source: TrackerCatalogSource) {
         var entries: List<Entry>? = null
-        val job: Job = scope.launch {
-            val service = source.service
-            entries = try {
-                source.catalogs().distinctBy { it.id }.map { catalog ->
-                    Entry("tracker/${service.id}/${catalog.id}", trackerHomeKey(service, catalog), trackerRowTitle(catalog), serviceName(service))
+            private set
+        var failure: Exception? = null
+            private set
+        private var reading: Job? = null
+
+        init {
+            read()
+        }
+
+        /** Reads the lists, unless they are being read; those read before stay when they can't be. */
+        fun read() {
+            if (reading?.isActive == true) return
+            reading = scope.launch {
+                val service = source.service
+                try {
+                    entries = source.catalogs().distinctBy { it.id }.map { catalog ->
+                        Entry("tracker/${service.id}/${catalog.id}", trackerHomeKey(service, catalog), { trackerRowTitle(catalog) }, { serviceName(service) })
+                    }
+                    failure = null
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w(TAG, e) { "${service.id} lists failed" }
+                    failure = e
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w(TAG, e) { "${service.id} lists failed" }
-                null
+                publish()
             }
-            publish()
+        }
+
+        fun close() {
+            reading?.cancel()
         }
     }
 
@@ -139,7 +165,8 @@ class HomeSettingsStore internal constructor(
                     val ids = rowKeys(plan)
                     val keys = homeRowKeys(plan)
                     addonEntries = plan.mapIndexed { i, planned ->
-                        Entry(ids[i], keys[i], planned.catalog()?.let(::catalogRowTitle) ?: ids[i], planned.addon.manifest.name)
+                        val catalog = planned.catalog()
+                        Entry(ids[i], keys[i], { catalog?.let(::catalogRowTitle) ?: ids[i] }, { planned.addon.manifest.name })
                     }
                     addonUrls = addons.mapTo(HashSet()) { it.transportUrl }
                     publish()
@@ -152,7 +179,7 @@ class HomeSettingsStore internal constructor(
         scope.launch {
             collections.observe(profileId).collect { list ->
                 collectionEntries = list.map {
-                    Entry("collection/${it.id}", collectionHomeKey(it.id), it.title, T.collections.rowSource(it.folders.size), it)
+                    Entry("collection/${it.id}", collectionHomeKey(it.id), { it.title }, { T.collections.rowSource(it.folders.size) }, it)
                 }
                 publish()
             }
@@ -161,12 +188,17 @@ class HomeSettingsStore internal constructor(
             trackerSources.collect { sources ->
                 val previous = trackers
                 trackers = sources.map { source -> previous.firstOrNull { it.source === source } ?: TrackerSection(source) }
-                previous.filter { it !in trackers }.forEach { it.job.cancel() }
+                previous.filter { it !in trackers }.forEach { it.close() }
                 publish()
             }
         }
         scope.launch {
             connectedServices.collect { connected = it }
+        }
+        scope.launch {
+            network.map { it.online }.distinctUntilChanged().filter { it }.collect {
+                trackers.filter { it.failure != null }.forEach { it.read() }
+            }
         }
         scope.launch {
             settings.observe(profileId).collect {
@@ -177,6 +209,12 @@ class HomeSettingsStore internal constructor(
             }
         }
     }
+
+    /** The page shows: the trackers' lists are read again, as they may have changed since it last did. */
+    fun pageShown() = trackers.forEach { it.read() }
+
+    /** Reads [service]'s lists again, which couldn't be ([HomeSettingsUiState.failedLists]). */
+    fun retryLists(service: TrackerService) = trackers.filter { it.source.service == service }.forEach { it.read() }
 
     /**
      * Switches the row [key] ([SettingToggleRow.id]) on or off: Continue Watching, which is no row of the addons', so it
@@ -400,12 +438,13 @@ class HomeSettingsStore internal constructor(
                 else -> HomeSettingsBody.Rows(
                     arranged.mapIndexed { index, entry ->
                         // The title is an addon's catalog name, a tracker list's or a collection's: content, in its own direction.
-                        val name = isolate(entry.title)
+                        val title = entry.title()
+                        val name = isolate(title)
                         val collection = entry.collection
                         HomeRowSetting(
                             id = entry.id,
-                            title = entry.title,
-                            sourceName = entry.sourceName,
+                            title = title,
+                            sourceName = entry.sourceName(),
                             shown = !layout.isHidden(entry.key),
                             canMoveUp = index > 0,
                             canMoveDown = index < arranged.lastIndex,
@@ -419,6 +458,9 @@ class HomeSettingsStore internal constructor(
                         )
                     },
                 )
+            },
+            failedLists = trackers.mapNotNull { section ->
+                section.failure?.takeIf { section.entries == null }?.let { FailedTrackerLists(section.source.service, trackerErrorText(section.source.service, it)) }
             },
             resetLabel = text.reset,
             canReset = layout != HomeLayout(),

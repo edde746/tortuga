@@ -134,6 +134,7 @@ fun AppGraph.homeSettingsStore(profileId: String, offersFiles: Boolean): HomeSet
     now = { clock.now().toEpochMilliseconds() },
     utcOffset = ::localUtcOffsetSeconds,
     disabledAddons = { addonRegistry(profileId).installed.value.filterNot { it.enabled }.mapTo(HashSet()) { it.descriptor.transportUrl } },
+    network = network,
 )
 
 /**

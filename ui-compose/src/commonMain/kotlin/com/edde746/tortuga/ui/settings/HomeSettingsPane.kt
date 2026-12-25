@@ -4,12 +4,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -34,6 +36,7 @@ import com.edde746.tortuga.ui.adaptive.LocalWindowLayout
 import com.edde746.tortuga.ui.app.LocalTortugaPlatform
 import com.edde746.tortuga.ui.app.SaveResult
 import com.edde746.tortuga.ui.components.ButtonStyle
+import com.edde746.tortuga.ui.components.ErrorState
 import com.edde746.tortuga.ui.components.GroupGap
 import com.edde746.tortuga.ui.components.GroupHeader
 import com.edde746.tortuga.ui.components.ItemMenuEntry
@@ -48,6 +51,7 @@ import com.edde746.tortuga.ui.components.TortugaIconButton
 import com.edde746.tortuga.ui.components.groupShape
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.probe.layoutProbe
+import dev.edde746.trackers.TrackerService
 
 /**
  * The home section over [store], with what its collections open over it: the delete confirmation
@@ -56,6 +60,7 @@ import com.edde746.tortuga.ui.probe.layoutProbe
 @Composable
 internal fun HomeSettingsRoute(store: HomeSettingsStore) {
     val state by store.state.collectAsState()
+    LaunchedEffect(store) { store.pageShown() }
     HomeSettingsPane(
         state = state,
         onToggle = store::toggle,
@@ -65,6 +70,7 @@ internal fun HomeSettingsRoute(store: HomeSettingsStore) {
         onReset = store::reset,
         onEdit = store::editCollection,
         onDelete = store::askDelete,
+        onRetryLists = store::retryLists,
         onDismissNotice = store::dismissNotice,
     )
     state.deleteDialog?.let { DeleteCollectionOverlay(it, store::confirmDelete, store::dismissDelete) }
@@ -122,8 +128,9 @@ private fun DeleteCollectionOverlay(dialog: CollectionDeleteDialog, onConfirm: (
  * (mouse, touch) or its menu (⋮, a right click or the Menu key): Move up and Move down; on TV by its ↑ and ↓ buttons
  * instead. A collection's row ([HomeRowSetting.collectionId]) adds Edit ([onEdit]) and Delete ([onDelete], which asks
  * first) to its menu. Reset to default ends the list. While the store reads the addons and the layout, a spinner holds
- * the place of the rows and Reset. Continue Watching's switch gives its row's id to [onToggle]. A failed export's
- * notice ([HomeSettingsUiState.notice]) heads the page until dismissed.
+ * the place of the rows and Reset. A tracker whose lists couldn't be read says so under the rows, with Retry
+ * ([onRetryLists]). Continue Watching's switch gives its row's id to [onToggle]. A failed export's notice
+ * ([HomeSettingsUiState.notice]) heads the page until dismissed.
  *
  * Harness names: `settings.home.continueWatching`, `settings.home.row.<i>` with `.handle`, `.more` (⋮), its menu
  * `.menu.<up|down|edit|delete>` and TV's `.up` and `.down`, `settings.home.reset`, `settings.home.notice`.
@@ -139,6 +146,7 @@ internal fun HomeSettingsPane(
     onReset: () -> Unit,
     onEdit: (collectionId: String) -> Unit,
     onDelete: (collectionId: String) -> Unit,
+    onRetryLists: (TrackerService) -> Unit,
     onDismissNotice: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -187,6 +195,9 @@ internal fun HomeSettingsPane(
                     )
                 }
             }
+        }
+        items(state.failedLists, key = { "failed:${it.service.id}" }) { lists ->
+            ErrorState(lists.text, Modifier.padding(vertical = 8.dp), onRetry = { onRetryLists(lists.service) })
         }
         item(key = "reset") {
             Box(Modifier.padding(top = 16.dp)) {

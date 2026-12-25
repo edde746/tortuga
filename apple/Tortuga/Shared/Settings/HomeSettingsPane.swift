@@ -22,6 +22,7 @@ struct HomeSettingsRoute: View {
         let state = model.observer.state
         HomeSettingsPane(state: state, store: store, onExport: startExport)
             .task { await model.observer.observe() }
+            .onAppear(perform: store.pageShown)
             .confirmation(
                 state.deleteDialog.map { dialog in
                     Confirmation(
@@ -70,7 +71,8 @@ struct HomeSettingsRoute: View {
 /// opens the same menu). tvOS: its switch (an eye), Move up and Move down as round buttons beside its title, a
 /// collection's Edit and Delete before them; the arrows keep focus on the moved row, so Select again moves it further.
 /// Reset to default brings back Home's own rows and order. While the store reads the addons and the layout, a spinner
-/// holds the place of the rows and Reset. The collection actions, New collection, Import collections and Export
+/// holds the place of the rows and Reset. A tracker whose lists couldn't be read says so under the rows, with Retry. The
+/// collection actions, New collection, Import collections and Export
 /// collections (`onExport`; off while the profile has none), are the bar's round buttons named by their labels; on tvOS
 /// New and Import head the form, without Export. A failed export's notice heads the page until dismissed.
 ///
@@ -78,7 +80,7 @@ struct HomeSettingsRoute: View {
 /// `i`; on tvOS a toggle button, selected while the row shows) with `.up` and `.down` (its buttons on tvOS, its menu's
 /// entries on iOS and macOS), `.edit` and `.delete` (a collection's, the same), `.handle` and `.more` (⋯; iOS and
 /// macOS), `settings.home.reset`, `settings.home.new`, `settings.home.import`, `settings.home.export`,
-/// `settings.home.notice`.
+/// `settings.home.notice`, `settings.home.failed.<service>.retry`.
 struct HomeSettingsPane: View {
     let state: HomeSettingsUiState
     let store: HomeSettingsStore
@@ -124,6 +126,7 @@ struct HomeSettingsPane: View {
                 } header: {
                     Text(state.rowsHeader)
                 }
+                failedLists
                 reset
             case .rows(let shown):
                 Section {
@@ -135,6 +138,7 @@ struct HomeSettingsPane: View {
                     if shown.rows.count > 1 { Text(T.shared.settings.home.dragToReorder) }
                     #endif
                 }
+                failedLists
                 reset
             }
         }
@@ -173,6 +177,19 @@ struct HomeSettingsPane: View {
             .accessibilityIdentifier("settings.home.export")
         }
         #endif
+    }
+
+    /// Why a connected tracker has no rows, with Retry.
+    private var failedLists: some View {
+        ForEach(state.failedLists, id: \.service) { lists in
+            Section {
+                ErrorLine(text: lists.text)
+                Button { store.retryLists(service: lists.service) } label: {
+                    Label(T.shared.nav.retry, systemImage: "arrow.clockwise")
+                }
+                .accessibilityIdentifier("settings.home.failed.\(lists.service.id).retry")
+            }
+        }
     }
 
     /// Reset to default, under the rows or why there are none.

@@ -1,5 +1,7 @@
 package com.edde746.tortuga.presentation.settings
 
+import dev.edde746.trackers.TrackerService
+
 /**
  * Home's rows as the profile arranged them (Settings → Home; per profile, synced, as [note] says): Continue Watching,
  * which stays first and can only be hidden, then every other row Home can show, in Home's order, each shown or
@@ -8,6 +10,7 @@ package com.edde746.tortuga.presentation.settings
  * @param continueWatching enabled once the stored layout is read, whether or not the addons are.
  * @param collections the header's collection actions: New, Import and Export.
  * @param body what shows under [rowsHeader] ([HomeSettingsBody]).
+ * @param failedLists the connected trackers whose lists couldn't be read, under the rows ([HomeSettingsStore.retryLists]).
  * @param canReset the layout differs from Home's default.
  * @param deleteDialog a collection's Delete asks first ([HomeSettingsStore.askDelete]); null while nothing is asked.
  * @param page the page open over Settings → Home: the import's ([HomeSettingsStore.collectionImport]) or the
@@ -26,7 +29,11 @@ data class HomeSettingsUiState(
     val deleteDialog: CollectionDeleteDialog? = null,
     val page: HomeSettingsPage? = null,
     val notice: String? = null,
+    val failedLists: List<FailedTrackerLists> = emptyList(),
 )
+
+/** A tracker whose lists couldn't be read, so none of them is among the rows: [text] says why. */
+data class FailedTrackerLists(val service: TrackerService, val text: String)
 
 /**
  * The collection actions of Settings → Home: "New collection" ([HomeSettingsStore.newCollection]), "Import
@@ -76,7 +83,8 @@ sealed interface HomeSettingsBody {
 
     /**
      * [rows]: the profile's collections, the addon catalogs and the connected trackers' lists, in Home's order, never
-     * none. A tracker's lists join once read (one whose lists can't be read has none here; Home keeps their place).
+     * none. A tracker's lists join once read (one whose lists can't be read has none here, but its line in
+     * [HomeSettingsUiState.failedLists]; Home keeps their place).
      */
     data class Rows(val rows: List<HomeRowSetting>) : HomeSettingsBody
 }
