@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
@@ -23,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -139,6 +142,13 @@ fun TimedToast(text: String, probe: String, onShown: () -> Unit, modifier: Modif
 /** How long a [TimedToast] shows unless the user's accessibility setting asks for longer. */
 const val TOAST_MILLIS = 4_000L
 
+/** The most a message takes where nothing limits its height, in px: far more than any message needs. */
+private const val UNBOUNDED_MESSAGE_HEIGHT = 30_000
+
+/**
+ * [icon], [title], [message] and [actions] in the middle of the space there is. Where they are taller than it (a phone
+ * on its side at a large font size) they scroll, so the action is always reached.
+ */
 @Composable
 private fun MessageState(
     icon: ImageVector,
@@ -149,7 +159,18 @@ private fun MessageState(
 ) {
     Box(modifier.fillMaxSize().padding(LocalTortugaDimens.current.screenPadding), contentAlignment = Alignment.Center) {
         Column(
-            Modifier.widthIn(max = 480.dp),
+            Modifier
+                .widthIn(max = 480.dp)
+                // In a list, which gives it all the height it wants: a scrolling column takes only a height with an end.
+                .layout { measurable, constraints ->
+                    val placeable = measurable.measure(
+                        if (constraints.hasBoundedHeight) constraints else constraints.copy(maxHeight = UNBOUNDED_MESSAGE_HEIGHT),
+                    )
+                    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                }
+                .verticalScroll(rememberScrollState())
+                // Inside what scrolls, which clips: room for the focused action's growth.
+                .padding(vertical = LocalTortugaDimens.current.focus.reach),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
