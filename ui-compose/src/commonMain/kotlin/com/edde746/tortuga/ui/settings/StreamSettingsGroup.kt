@@ -132,7 +132,7 @@ internal fun PatternOverlay(
     errorFor: (String) -> String?,
     onSave: (String) -> Unit,
     onClose: () -> Unit,
-    keyboardType: KeyboardType = KeyboardType.Ascii,
+    keyboardType: KeyboardType = KeyboardType.Text,
 ) {
     val keyboard = rememberKeyboardOnSelect()
     val field = remember { FocusRequester() }
