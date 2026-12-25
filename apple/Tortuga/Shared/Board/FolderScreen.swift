@@ -2,7 +2,8 @@ import SwiftUI
 import TortugaKit
 
 /// A collection's folder (`RouteCollectionFolder`), opened from its tile on Home: its `FolderStore` lives while the
-/// route is on the back stack. Once the folder is deleted (elsewhere: another device, the editor) the screen goes back.
+/// route is on the back stack. Once the folder is deleted (elsewhere: another device, the editor) the screen goes back,
+/// from under a title or the player only as it is shown again: leaving takes what is over it along.
 struct CollectionFolderRoute: View {
     let app: AppModel
     let route: RouteCollectionFolder
@@ -15,8 +16,8 @@ struct CollectionFolderRoute: View {
             let state = model.observer.state
             FolderScreen(state: state, intents: FolderIntents(model.store), isTop: app.isTop(route))
                 .task { await model.observer.observe() }
-                .onChange(of: state.gone, initial: true) { _, gone in
-                    if gone { _ = app.navigator.pop(route: route) }
+                .onChange(of: state.gone && app.isTop(route), initial: true) { _, leaves in
+                    if leaves { _ = app.navigator.pop(route: route) }
                 }
         }
     }
