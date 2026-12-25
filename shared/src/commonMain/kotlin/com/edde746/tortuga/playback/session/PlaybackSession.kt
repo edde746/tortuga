@@ -401,6 +401,7 @@ class PlaybackSession internal constructor(
             subtitle = subtitle,
             artworkUrl = artworkUrl,
             resolving = resolving,
+            searching = true,
             skipping = mutableInfo.value.skipping,
             videoClick = mutableInfo.value.videoClick,
         )
