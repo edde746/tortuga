@@ -6,10 +6,10 @@ package com.edde746.tortuga.input
  * what they mean. A key the platform can't translate is simply not passed on.
  *
  * Letters and punctuation are logical keys: the character the key types without modifiers, so shortcuts follow the
- * keyboard layout (`M` mutes on an AZERTY keyboard too). The number row types its digits by place, whatever the layout
- * has there (AZERTY's signs and accented letters). A key typing a letter of another script than Latin (a Russian, Greek
- * or Arabic layout) is the key in its place on a US keyboard, so the player's keys work on every layout. Arrow keys and
- * a remote's D-pad are the same keys.
+ * keyboard layout (`M` mutes on an AZERTY keyboard too). The number row types its digits by place where the layout has
+ * signs or accented letters there (AZERTY). A key typing a letter of another script than Latin (a Russian, Greek or
+ * Arabic layout) is the key in its place on a US keyboard, so the player's keys work on every layout. Arrow keys and a
+ * remote's D-pad are the same keys.
  */
 enum class InputKey {
     UP, DOWN, LEFT, RIGHT,

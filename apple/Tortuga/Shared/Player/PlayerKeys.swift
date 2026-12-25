@@ -170,9 +170,9 @@ struct HardwareKeys: UIViewRepresentable {
 /// - Arrows and editing keys go by their key, the rest by the character they type without modifiers, so shortcuts
 ///   follow the keyboard layout, or by their place where that character is of another script
 ///   (`InputKey(typed:usCharacter:)`).
-/// - The number row types its digits by place, whatever the layout has there: the French, Belgian, Czech and Slovak
-///   ones have signs and accented letters. With Option, Control or Command the character counts, so - and + stay the
-///   zoom's and the audio delay's where a layout has them in that row.
+/// - The number row types its digits by place where the layout has signs or accented letters there (French, Belgian,
+///   Czech, Slovak, Kazakh). With Option, Control or Command the character counts, so - and + stay the zoom's and the
+///   audio delay's. A letter, bracket or other digit in that row (Dvorak for one hand) is its own key.
 /// - [ and ] typed with Option, alone or with Shift (German, French, Spanish, Nordic layouts), are those keys, the
 ///   modifiers that typed them left out.
 struct PressedKey {
@@ -192,10 +192,13 @@ struct PressedKey {
             self.modifiers = KeyModifiers.companion.NONE
             return
         }
-        if !modifiers.alt, !modifiers.command, let usCharacter, ("0"..."9").contains(usCharacter), let digit = InputKey(typing: usCharacter) {
+        let typedKey = plain.flatMap { InputKey(typed: $0, usCharacter: usCharacter) }
+        let typesSign = typedKey.map { [InputKey.minus, .plus, .comma, .period].contains($0) } ?? true
+        if typesSign, !modifiers.alt, !modifiers.command,
+           let usCharacter, ("0"..."9").contains(usCharacter), let digit = InputKey(typing: usCharacter) {
             key = digit
-        } else if let plain, let key = InputKey(typed: plain, usCharacter: usCharacter) {
-            self.key = key
+        } else if let typedKey {
+            key = typedKey
         } else {
             return nil
         }
