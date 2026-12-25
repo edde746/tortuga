@@ -36,16 +36,16 @@
     "opening": "Abriendo…",
     "remaining": "−${time}",
     "live": {
-      "badge": "EN DIRECTO",
-      "position": "En directo · visto ${time}",
-      "behind": "En directo · ${time} de retraso",
-      "goToLive": "Ir al directo"
+      "badge": "EN VIVO",
+      "position": "En vivo · visto ${time}",
+      "behind": "En vivo · ${time} de retraso",
+      "goToLive": "Ver en vivo"
     },
     "nextEpisode": "Siguiente episodio",
     "previousEpisode": "Episodio anterior",
     "lock": {
       "button": "Bloquear pantalla",
-      "holdToUnlock": "Mantén pulsado para desbloquear"
+      "holdToUnlock": "Mantén presionado para desbloquear"
     },
     "format": {
       "seconds": "${value} s",
@@ -185,7 +185,7 @@
       "resetZoom": "Restablecer",
       "shaders": "Shaders",
       "shader": {
-        "nvscalerDetail": "Escalado de imagen de NVIDIA para un vídeo más nítido",
+        "nvscalerDetail": "Escalado de imagen de NVIDIA para un video más nítido",
         "neutral": "Neutral",
         "denoise": "Reducción de ruido",
         "denoiseSharpen": "Reducción de ruido + enfoque",
@@ -355,11 +355,11 @@
       "notice": "Elige la transmisión que quieres descargar.",
       "action": "Descargar",
       "actionNamed": "Descargar ${name}",
-      "queued": "Se añadió a Descargas",
-      "failed": "No se pudo añadir la descarga."
+      "queued": "Se agregó a Descargas",
+      "failed": "No se pudo agregar la descarga."
     },
     "suggested": {
-      "label": "Sugerido",
+      "label": "Sugerida",
       "reason": "Como tus elecciones recientes: ${features}",
       "audio": "audio: ${language}",
       "subtitles": "subtítulos: ${language}",
@@ -462,7 +462,7 @@
     "playEpisode": "Reproducir ${episode}",
     "resume": "Reanudar ${time}",
     "resumeEpisode": "Reanudar ${episode} · ${time}",
-    "addToLibrary": "Añadir a la biblioteca",
+    "addToLibrary": "Agregar a la biblioteca",
     "removeFromLibrary": "Quitar de la biblioteca",
     "markWatched": "Marcar como visto",
     "markUnwatched": "Marcar como no visto",
@@ -477,7 +477,7 @@
     "showMore": "Más",
     "showLess": "Menos",
     "findingStream": "Buscando una transmisión…",
-    "chooseStream": "Elige una transmisión",
+    "chooseStream": "Elegir una transmisión",
     "download": {
       "download": "Descargar",
       "queued": "En cola",
@@ -509,12 +509,12 @@
       "deleteSeason": "Eliminar las descargas de esta temporada",
       "deleteAll": "Eliminar todas las descargas",
       "queuedEpisodes": {
-        "one": "Se añadió ${n} episodio a Descargas",
-        "many": "Se añadieron ${n} de episodios a Descargas",
-        "other": "Se añadieron ${n} episodios a Descargas"
+        "one": "Se agregó ${n} episodio a Descargas",
+        "many": "Se agregaron ${n} de episodios a Descargas",
+        "other": "Se agregaron ${n} episodios a Descargas"
       },
       "nothingQueued": "Todos los episodios ya están descargados o en cola.",
-      "failedToQueue": "No se pudieron añadir las descargas.",
+      "failedToQueue": "No se pudieron agregar las descargas.",
       "episode": {
         "download": "Descargar episodio",
         "pause": "Pausar descarga",
@@ -540,7 +540,7 @@
     "continueWatching": "Seguir viendo",
     "sort": {
       "lastWatched": "Vistos recientemente",
-      "added": "Añadidos recientemente",
+      "added": "Agregados recientemente",
       "name": "Título A–Z",
       "nameReverse": "Título Z–A",
       "timesWatched": "Más vistos",
@@ -549,7 +549,7 @@
     },
     "sortBy": "Ordenar por",
     "sortByNamed": "Ordenar por: ${name}",
-    "empty": "Aún no hay nada. Añade títulos a la biblioteca desde sus detalles.",
+    "empty": "Aún no hay nada. Agrega títulos a la biblioteca desde sus detalles.",
     "emptyContinueWatching": "No hay nada que seguir viendo. Los títulos aparecen aquí cuando empiezas a verlos.",
     "emptyType": "No hay nada de este tipo.",
     "watched": "Visto"
@@ -559,12 +559,12 @@
     "markUnwatched": "Marcar como no visto",
     "removeFromContinueWatching": "Quitar de Seguir viendo",
     "details": "Ver detalles",
-    "addToLibrary": "Añadir a la biblioteca",
+    "addToLibrary": "Agregar a la biblioteca",
     "removeFromLibrary": "Quitar de la biblioteca",
     "playFromStart": "Reproducir desde el principio",
     "markSeasonWatched": "Marcar temporada como vista",
     "markSeasonUnwatched": "Marcar temporada como no vista",
-    "chooseStream": "Elige una transmisión",
+    "chooseStream": "Elegir una transmisión",
     "download": "Descargar",
     "pauseDownload": "Pausar descarga",
     "resumeDownload": "Reanudar descarga",
@@ -645,7 +645,7 @@
     },
     "watchActivity": {
       "title": "Enviar actividad de visualización",
-      "explanation": "Este complemento recibe tu actividad de visualización: lo que reproduces, pausas y detienes, lo que añades a tu biblioteca o quitas de ella y lo que marcas como visto.",
+      "explanation": "Este complemento recibe tu actividad de visualización: lo que reproduces, pausas y detienes, lo que agregas a tu biblioteca o quitas de ella y lo que marcas como visto.",
       "agree": "Acepto que este complemento reciba mi actividad de visualización",
       "notAllowed": "No recibe actividad de visualización hasta que lo permitas"
     },
@@ -773,7 +773,7 @@
       "hidePosterCaptionsHint": "Muestra solo la imagen. Seguir viendo conserva el episodio y el tiempo restante",
       "posterTemplate": "Plantilla de URL de pósteres",
       "posterTemplateHint": "{imdb_id}, {tmdb_id} y {tvdb_id} son los ID de cada título; {type}, movie o series",
-      "posterTemplateNone": "Pósteres de los addons",
+      "posterTemplateNone": "Pósteres de los complementos",
       "posterTemplatePlaceholder": "https://example.com/{imdb_id}.jpg",
       "posterTemplateInvalid": "No es una dirección http o https, así que se ignora"
     },
@@ -810,7 +810,7 @@
       "subtitleLanguagesNone": "Desactivados",
       "subtitleLanguagesExplanation": "Se activan los subtítulos en el primero de estos idiomas que tenga el video. Si no eliges ninguno, los subtítulos quedan desactivados, salvo que el video los fuerce.",
       "secondSubtitleLanguage": "Idioma de los segundos subtítulos",
-      "secondSubtitleLanguageHint": "Se muestran arriba de la imagen, junto con los primeros",
+      "secondSubtitleLanguageHint": "Se muestran en la parte superior de la imagen, junto con los primeros",
       "secondSubtitleLanguageExplanation": "Los subtítulos en este idioma se muestran en la parte superior de la imagen, junto con los primeros. Si no eliges ninguno, no se muestran segundos subtítulos, salvo que los elijas en el reproductor.",
       "secondSubtitleLanguageNone": "Desactivados",
       "showSubtitles": "Mostrar subtítulos",
@@ -818,7 +818,7 @@
       "showSubtitlesFollowAudio": "Según el audio",
       "showSubtitlesAlways": "Siempre",
       "chosenHeader": "Tus idiomas",
-      "availableHeader": "Añadir un idioma",
+      "availableHeader": "Agregar un idioma",
       "searchLanguages": "Buscar idiomas",
       "noLanguageMatches": "Ningún idioma coincide.",
       "playbackHeader": "Reproducción",
@@ -876,12 +876,12 @@
         "qualityUnknown": "Desconocida",
         "ranges": "Rango dinámico",
         "rangesHint": "Cuáles de SDR, HDR y Dolby Vision muestran las listas de transmisiones",
-        "codecs": "Códecs de vídeo",
-        "codecsHint": "Qué códecs de vídeo muestran las listas de transmisiones",
+        "codecs": "Códecs de video",
+        "codecsHint": "Qué códecs de video muestran las listas de transmisiones",
         "minSize": "Tamaño mínimo",
-        "minSizeHint": "Oculta las transmisiones de archivos más pequeños; una que no indica tamaño se queda",
+        "minSizeHint": "Oculta las transmisiones de archivos más pequeños; las que no indican tamaño se siguen mostrando",
         "maxSize": "Tamaño máximo",
-        "maxSizeHint": "Oculta las transmisiones de archivos más grandes; una que no indica tamaño se queda",
+        "maxSizeHint": "Oculta las transmisiones de archivos más grandes; las que no indican tamaño se siguen mostrando",
         "sizeAny": "Cualquier tamaño",
         "includePattern": "Solo transmisiones que coincidan",
         "includePatternHint": "Una expresión regular que se compara con el nombre, la descripción y el nombre de archivo de cada transmisión, sin distinguir mayúsculas",
@@ -914,7 +914,7 @@
       "audioPassthroughNormalized": "Desactivado mientras la normalización del volumen esté activada",
       "gesturesHeader": "Gestos",
       "swipeGestures": "Deslizar para brillo y volumen",
-      "swipeGesturesHint": "Desliza hacia arriba o hacia abajo en la mitad izquierda del vídeo para el brillo y en la mitad derecha para el volumen.",
+      "swipeGesturesHint": "Desliza hacia arriba o hacia abajo en la mitad izquierda del video para el brillo y en la mitad derecha para el volumen.",
       "streamingHeader": "Transmisión",
       "cacheSize": "Caché de lectura anticipada",
       "cacheSizeHint": "Cuánto de una transmisión se carga por delante de la reproducción",
@@ -969,7 +969,7 @@
       "lastSynced": "Última sincronización: ${time}",
       "serverLabel": "Servidor de sincronización",
       "identitiesHeader": "Métodos de acceso",
-      "linkIdentity": "Añadir método de acceso",
+      "linkIdentity": "Agregar método de acceso",
       "devicesHeader": "Dispositivos",
       "thisDevice": "Este dispositivo",
       "activeNow": "Activo ahora",
@@ -1328,7 +1328,7 @@
       "newCode": "Obtener un código nuevo"
     },
     "identityLink": {
-      "title": "Añadir método de acceso",
+      "title": "Agregar método de acceso",
       "intro": "Vincula otra forma de iniciar sesión para no quedarte sin acceso si pierdes una cuenta.",
       "allLinked": "Ya están vinculados todos los métodos de acceso que ofrece este dispositivo.",
       "linking": "Vinculando…"
@@ -1339,7 +1339,7 @@
     "manageTitle": "Administrar perfiles",
     "manage": "Administrar perfiles",
     "done": "Listo",
-    "add": "Añadir perfil",
+    "add": "Agregar perfil",
     "empty": "Crea un perfil para empezar.",
     "loading": "Cargando tus perfiles…",
     "current": "Perfil actual",
@@ -1399,9 +1399,9 @@
         "familySeries": "Series familiares",
         "addonMissing": "Su complemento no está instalado en este perfil.",
         "allowed": "Títulos permitidos",
-        "allowedNone": "Ninguno todavía. Un adulto permite un título desde su página.",
+        "allowedNone": "Ninguno todavía. Un adulto puede permitir un título desde la página del título.",
         "blocked": "Títulos bloqueados",
-        "blockedNone": "Ninguno todavía. Un adulto bloquea un título desde su página.",
+        "blockedNone": "Ninguno todavía. Un adulto puede bloquear un título desde la página del título.",
         "remove": "Quitar ${title}",
         "leaving": "Salir de este perfil pide el PIN de un adulto.",
         "off": "Los enlaces, los complementos y la mayoría de los ajustes están desactivados.",
@@ -1427,11 +1427,11 @@
     "blocked": {
       "title": "No disponible en este perfil",
       "suggested": "Sugerido ${age}+",
-      "byAddon": "Su addon lo considera para mayores",
+      "byAddon": "Su complemento lo clasifica para un público de más edad",
       "notRated": "Sin edad sugerida",
       "byParent": "Bloqueado por un adulto",
       "unchecked": "No se pudo comprobar su edad sugerida. Inténtalo más tarde.",
-      "ask": "Preguntar a un adulto"
+      "ask": "Pedir permiso a un adulto"
     },
     "block": "Bloquear en este perfil",
     "pin": {
@@ -1663,7 +1663,7 @@
     "player": {
       "optionRoom": "Sala ${code}",
       "startTitle": "Crear una sala con lo que se está reproduciendo",
-      "liveNoRoom": "Una transmisión en directo no se puede ver en grupo",
+      "liveNoRoom": "Una transmisión en vivo no se puede ver en grupo",
       "watching": {
         "one": "${n} persona viendo",
         "many": "${n} de personas viendo juntas",
@@ -1683,11 +1683,11 @@
       "chooseStream": "Elegir otra transmisión",
       "noStream": "Ninguno de tus complementos tiene una transmisión de ${title}.",
       "searchFailed": "No se pudo buscar ${title} en algunos de tus complementos.",
-      "chooseAStream": "Elige una transmisión",
+      "chooseAStream": "Elegir una transmisión",
       "pickFailed": "No se pudo abrir esa transmisión.",
       "hostControls": "Solo ${name} controla la reproducción en esta sala",
       "hostControlsUnnamed": "Solo el anfitrión controla la reproducción en esta sala",
-      "pausedHere": "En pausa en este dispositivo. Pulsa Reproducir para ponerte al día con la sala.",
+      "pausedHere": "En pausa en este dispositivo. Presiona Reproducir para ponerte al día con la sala.",
       "dontPlay": "No reproducir",
       "declined": "No estás reproduciendo ${title}.",
       "offsetTitle": "Desfase",
@@ -1711,7 +1711,7 @@
       "create": "No se pudo crear la sala. Inténtalo de nuevo.",
       "join": "No se pudo entrar en la sala. Inténtalo de nuevo.",
       "share": "No se pudo compartir este video con la sala. Prueba otra transmisión.",
-      "live": "Una transmisión en directo no se puede ver en grupo. La sala espera un video.",
+      "live": "Una transmisión en vivo no se puede ver en grupo. La sala espera un video.",
       "roomNotFound": "No hay ninguna sala con ese código.",
       "roomFull": "Esa sala está llena.",
       "rateLimited": "Demasiados intentos. Espera un minuto e inténtalo de nuevo.",
@@ -1742,11 +1742,11 @@
       "other": "${n} episodios"
     },
     "videos": {
-      "one": "${n} vídeo",
-      "many": "${n} de vídeos",
-      "other": "${n} vídeos"
+      "one": "${n} video",
+      "many": "${n} de videos",
+      "other": "${n} videos"
     },
-    "otherVideos": "Otros vídeos",
+    "otherVideos": "Otros videos",
     "summary": "${count} · ${size}",
     "progress": "${done} de ${total}",
     "speed": "${speed}/s",
@@ -1813,9 +1813,9 @@
       "stop": {
         "title": "¿Dejar de sincronizar ${title}?",
         "message": {
-          "one": "${n} episodio de Descargas se añadió con «Mantener sincronizado». ¿Eliminarlo también?",
-          "many": "${n} de episodios de Descargas se añadieron con «Mantener sincronizado». ¿Eliminarlos también?",
-          "other": "${n} episodios de Descargas se añadieron con «Mantener sincronizado». ¿Eliminarlos también?"
+          "one": "${n} episodio de Descargas se agregó con «Mantener sincronizado». ¿Eliminarlo también?",
+          "many": "${n} de episodios de Descargas se agregaron con «Mantener sincronizado». ¿Eliminarlos también?",
+          "other": "${n} episodios de Descargas se agregaron con «Mantener sincronizado». ¿Eliminarlos también?"
         },
         "messageNone": "No se descargarán más episodios.",
         "keep": "Conservar descargas",
@@ -1824,14 +1824,14 @@
         "cancel": "Cancelar"
       },
       "notice": {
-        "one": "«Mantener sincronizado» añadió ${n} episodio de ${title}",
-        "many": "«Mantener sincronizado» añadió ${n} de episodios de ${title}",
-        "other": "«Mantener sincronizado» añadió ${n} episodios de ${title}"
+        "one": "«Mantener sincronizado» agregó ${n} episodio de ${title}",
+        "many": "«Mantener sincronizado» agregó ${n} de episodios de ${title}",
+        "other": "«Mantener sincronizado» agregó ${n} episodios de ${title}"
       },
       "noticeSeveral": {
-        "one": "«Mantener sincronizado» añadió ${n} episodio",
-        "many": "«Mantener sincronizado» añadió ${n} de episodios",
-        "other": "«Mantener sincronizado» añadió ${n} episodios"
+        "one": "«Mantener sincronizado» agregó ${n} episodio",
+        "many": "«Mantener sincronizado» agregó ${n} de episodios",
+        "other": "«Mantener sincronizado» agregó ${n} episodios"
       },
       "actionFailed": "No se pudo cambiar «Mantener sincronizado». Inténtalo de nuevo.",
       "lastRunFailed": "La última sincronización falló ${time}",
@@ -1915,10 +1915,10 @@
       "asksAfterFromStart": "Solo abre el video y luego pregunta si terminaste",
       "chooserDetail": "Tu dispositivo pregunta qué app reproduce cada video",
       "customHeader": "Reproductores personalizados",
-      "addCustom": "Añadir reproductor personalizado",
+      "addCustom": "Agregar reproductor personalizado",
       "deleteNamed": "Eliminar ${name}",
       "form": {
-        "title": "Añadir reproductor personalizado",
+        "title": "Agregar reproductor personalizado",
         "name": "Nombre",
         "nameHint": "Mi reproductor",
         "program": "Programa",
@@ -1931,7 +1931,7 @@
         "urlTemplatePlaceholders": "{url} es el enlace del video, codificado para URL, y {url_raw} el enlace sin modificar.",
         "packageName": "Nombre del paquete",
         "packageNameHint": "org.videolan.vlc",
-        "save": "Añadir",
+        "save": "Agregar",
         "cancel": "Cancelar",
         "nameMissing": "Ponle un nombre al reproductor.",
         "programMissing": "Escribe el programa que se ejecutará.",
@@ -1966,7 +1966,7 @@
     "nextMonth": "Mes siguiente",
     "today": "Hoy",
     "tomorrow": "Mañana",
-    "emptyLibrary": "Añade series a tu biblioteca para ver aquí sus episodios.",
+    "emptyLibrary": "Agrega series a tu biblioteca para ver aquí sus episodios.",
     "noAddon": "Ninguno de tus complementos tiene un calendario para las series de tu biblioteca.",
     "emptyMonth": "No hay episodios.",
     "newEpisodes": {
@@ -1983,7 +1983,7 @@
   "watchlist": {
     "lists": "Listas de seguimiento",
     "hint": "Cada lista está en tu cuenta de ese servicio. Tu biblioteca no cambia.",
-    "add": "Añadir a ${list}",
+    "add": "Agregar a ${list}",
     "remove": "Quitar de ${list}",
     "trakt": "Mi lista de Trakt",
     "simkl": "Pendientes de Simkl",
@@ -1993,7 +1993,7 @@
     "saving": "Guardando…",
     "queued": "Aún no enviado, se reintentará",
     "failed": "No guardado",
-    "addFailed": "No se pudo añadir ${title} a ${list}.",
+    "addFailed": "No se pudo agregar ${title} a ${list}.",
     "removeFailed": "No se pudo quitar ${title} de ${list}."
   },
   "collections": {
@@ -2015,8 +2015,8 @@
     },
     "summary": {
       "adds": {
-        "one": "Añade ${n} colección",
-        "other": "Añade ${n} colecciones"
+        "one": "Agrega ${n} colección",
+        "other": "Agrega ${n} colecciones"
       },
       "replaces": {
         "one": "Reemplaza ${n} colección con el mismo id",
@@ -2027,14 +2027,14 @@
         "other": "${n} fuentes necesitan el complemento ${name}"
       },
       "needsTracker": {
-        "one": "${n} fuente necesita conectar ${service}",
-        "other": "${n} fuentes necesitan conectar ${service}"
+        "one": "${n} fuente necesita que conectes ${service}",
+        "other": "${n} fuentes necesitan que conectes ${service}"
       },
       "unsupported": {
         "one": "${kind}: se omite ${n} fuente",
         "other": "${kind}: se omiten ${n} fuentes"
       },
-      "unsupportedHint": "Tortuga lee catálogos de complementos y listas de trackers, no estas fuentes. Usa en su lugar un catálogo de complemento, como los de AIOMetadata o MDBList.",
+      "unsupportedHint": "Tortuga lee catálogos de complementos y listas de los servicios de seguimiento, no estas fuentes. Usa en su lugar un catálogo de complemento, como los de AIOMetadata o MDBList.",
       "folderDropped": "Se omite la carpeta «${folder}» de «${collection}»: no se puede leer ninguna de sus fuentes",
       "collectionDropped": "Se omite la colección «${title}»: no se puede leer ninguna de sus carpetas",
       "tooLarge": "La colección «${title}» no se importa: es demasiado grande para sincronizarse"
@@ -2108,7 +2108,7 @@
       "allTab": "Pestaña Todos",
       "allTabHint": "Una primera pestaña con los títulos de todas las fuentes",
       "foldersHeader": "Carpetas",
-      "addFolder": "Añadir carpeta",
+      "addFolder": "Agregar carpeta",
       "noFolders": "Aún no hay carpetas",
       "sources": {
         "one": "${n} fuente",
@@ -2126,14 +2126,14 @@
       "hideTitle": "Ocultar el título",
       "hideTitleHint": "El mosaico muestra solo su portada",
       "sourcesHeader": "Fuentes",
-      "addSource": "Añadir fuente",
+      "addSource": "Agregar fuente",
       "noSources": "Aún no hay fuentes",
       "deleteNamed": "Eliminar ${name}",
       "removeNamed": "Quitar ${name}",
       "noTitle": "Ponle un título a la colección.",
-      "noFolder": "Añade una carpeta a la colección.",
+      "noFolder": "Agrega una carpeta a la colección.",
       "folderNoTitle": "Ponle un título a la carpeta ${position}.",
-      "folderNoSource": "Añade una fuente a «${folder}».",
+      "folderNoSource": "Agrega una fuente a «${folder}».",
       "saveFailed": "No se pudo guardar la colección.",
       "discardTitle": "¿Descartar los cambios?",
       "discard": "Descartar",
@@ -2141,13 +2141,13 @@
       "picker": {
         "addons": "Catálogos de complementos",
         "trackers": "Seguimiento",
-        "noAddons": "Ningún complemento instalado tiene un catálogo que añadir.",
-        "noTrackers": "Conecta un servicio en Ajustes → Seguimiento para añadir sus listas.",
+        "noAddons": "Ningún complemento instalado tiene un catálogo que agregar.",
+        "noTrackers": "Conecta un servicio en Ajustes → Seguimiento para agregar sus listas.",
         "listsFailed": "Ahora no se pueden leer las listas de ${service}.",
         "byLink": "Una lista de ${service} por su enlace",
         "traktHint": "https://trakt.tv/users/…/lists/…",
         "mdblistHint": "https://mdblist.com/lists/…/…",
-        "add": "Añadir",
+        "add": "Agregar",
         "notAList": "Este no es un enlace a una lista de ${service}.",
         "notFound": "${service} no tiene ninguna lista en este enlace.",
         "unreachable": "Ahora no se puede acceder a ${service}."
