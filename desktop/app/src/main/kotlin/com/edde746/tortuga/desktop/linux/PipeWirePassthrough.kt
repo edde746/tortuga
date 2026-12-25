@@ -20,9 +20,10 @@ import java.util.concurrent.TimeUnit
  * the video playing on silent: mpv decodes only a format the output refuses as it opens. So under PipeWire passthrough
  * offers the formats the sink lists, read from `pw-dump`, and none where that can't be read.
  *
- * Every format where PipeWire doesn't decide ([MPV_PASSTHROUGH_CODECS]): no PipeWire running, a graph with no sink (where
- * mpv's PipeWire output steps aside too) or an output mpv opens itself (`alsa/…`); PulseAudio and ALSA refuse a format
- * as they open.
+ * Every format where PipeWire doesn't decide ([MPV_PASSTHROUGH_CODECS]): no PipeWire within the app's reach (none runs,
+ * or a Flatpak's sandbox shows only its PulseAudio socket), a graph with no sink (where mpv's PipeWire output steps aside
+ * too) or an output mpv opens itself (`alsa/…`); PulseAudio and ALSA refuse a format as they open, and mpv then sends a
+ * refused DTS-HD track's DTS core before it decodes.
  */
 internal object PipeWirePassthrough {
     /** The formats [audioDevice] (an `audio-device` name, "auto" for the default sink) takes undecoded. */
@@ -68,7 +69,7 @@ internal object PipeWirePassthrough {
         return (entry["value"] as? JsonObject)?.string("name")
     }
 
-    /** Whether this session's PipeWire daemon is up: its socket in the runtime directory. */
+    /** Whether this session's PipeWire daemon can be reached: its socket in the runtime directory. */
     private fun pipeWireRunning(): Boolean =
         System.getenv("XDG_RUNTIME_DIR")?.let { Files.exists(Path.of(it, "pipewire-0")) } == true
 

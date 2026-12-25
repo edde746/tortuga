@@ -45,10 +45,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
  *
  * [restore] (the playback ended) withdraws the window's mode and lets go of a hold; the Surface's frame-rate vote and
  * HDR headroom go with the engine. On a TV whose display the playback left in another mode (forced, or the system's
- * following the vote), the player waits for the display's own mode before it leaves ([restoreBeforeExit]): playback held
- * (its vote with it), the window's mode withdrawn, until the display leaves the content's mode
- * ([ModeSwitch.awaitLeft]). A playback that takes this one's place reads the display while it still shows the content's
- * mode: [ownMode], one for the app, tells it the display's own. Main thread.
+ * following the vote), the player waits for the display's own mode before it leaves ([restoreBeforeExit]): playback
+ * held, the vote and the window's mode withdrawn, until the display leaves the content's mode ([ModeSwitch.awaitLeft]).
+ * A playback that takes this one's place reads the display while it still shows the content's mode: [ownMode], one for
+ * the app, tells it the display's own. Main thread.
  */
 internal class AndroidPlaybackOutput(
     context: Context,
@@ -153,6 +153,7 @@ internal class AndroidPlaybackOutput(
         val content = checkNotNull(shown.value)
         try {
             hold("the player leaves")
+            engine.withdrawFrameRateVote()
             requestMode(0)
             val left = ModeSwitch.awaitLeft(shown, content)
             Log.i(TAG, if (left) "Display left mode $content before the player left: mode ${shown.value}" else "Display still on mode $content as the player leaves")

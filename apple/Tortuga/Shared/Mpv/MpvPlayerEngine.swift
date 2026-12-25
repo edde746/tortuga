@@ -203,7 +203,7 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
             // them. mpv answers async requests in order: once it took the last one, it took every one before it, and the
             // file opens (`lastValueTaken`); one it refuses fails the load, and nothing opens.
             setValues(file, load: id)
-            mpv.setProperty("http-header-fields", file.headerFields) { [weak self] error in
+            setHeaders(file) { [weak self] error in
                 self?.lastValueTaken(load: id, file: file, error: error)
             }
             publish()
@@ -714,6 +714,15 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
         for (name, value) in lifecycle.fileProperties { setProperty(name, value, load: load) }
     }
 
+    /// The file's HTTP headers. None is a command of its own: mpv reads an empty value as one blank header line.
+    private func setHeaders(_ file: LoadFile, completion: ((MpvError?) -> Void)? = nil) {
+        if file.headerFields.isEmpty {
+            mpv.command(MpvLoad.shared.CLEAR_HEADERS, completion: completion)
+        } else {
+            mpv.setProperty("http-header-fields", file.headerFields, completion: completion)
+        }
+    }
+
     /// The load's file, once mpv took every value of it (`lastValueTaken`): its playlist entry, as mpv answers it before
     /// the file starts, is the load's (`entries`); mpv refusing it is the load's error (`loadValueFailed`). `pause`
     /// survives loadfile: the new file starts paused and openGate starts it. Written after loadfile so nothing changes
@@ -746,7 +755,7 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
         guard !released, let file = openedFile, lifecycle.reload(reload: reload) else { return }
         let load = lifecycle.state.loadId
         setValues(file)
-        setProperty("http-header-fields", file.headerFields)
+        setHeaders(file)
         mpv.loadfile([file.url, "replace"]) { [weak self] result in
             guard let self, !released else { return }
             switch result {
