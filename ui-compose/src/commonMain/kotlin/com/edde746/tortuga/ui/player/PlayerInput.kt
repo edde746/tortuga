@@ -21,14 +21,17 @@ val LocalHiddenPointerIcon = staticCompositionLocalOf<PointerIcon?> { null }
 
 /**
  * The modifiers held with this key, as the keymap reads them. AltGr typing one of the player's punctuation keys is the
- * layout's, not a modifier: Windows reports it as Ctrl and Alt both down, which the keymap would read as a shortcut
- * (`[` on a German or Nordic layout is AltGr 8).
+ * layout's, not a modifier: Windows reports it as Ctrl and Alt both down and Android as the right Alt
+ * ([isRightAltPressed]), which the keymap would read as a shortcut (`[` on a German or Nordic layout is AltGr 8).
  */
 internal val KeyEvent.inputModifiers: KeyModifiers
     get() {
-        val altGr = isCtrlPressed && isAltPressed && typedPunctuation() != null
+        val altGr = ((isCtrlPressed && isAltPressed) || isRightAltPressed) && typedPunctuation() != null
         return KeyModifiers(shift = isShiftPressed, ctrl = isCtrlPressed && !altGr, alt = isAltPressed && !altGr, meta = isMetaPressed)
     }
+
+/** Whether the right Alt key (AltGr on layouts that have one) is held, on Android; always false on desktop. */
+internal expect val KeyEvent.isRightAltPressed: Boolean
 
 /**
  * The platform-neutral key for a Compose key event (shared keymaps decide what it does), or null for keys the
