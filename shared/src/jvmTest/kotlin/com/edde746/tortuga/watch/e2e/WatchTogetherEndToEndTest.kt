@@ -1032,6 +1032,29 @@ class WatchTogetherEndToEndTest {
         assertEquals(epoch, anna.room!!.epoch)
     }
 
+    /** The next stream a new host goes on to when its file of the room's film fails is another file of it, not a new film. */
+    @Test
+    fun aNewHostsNextStreamKeepsTheRoomsFilm() = world {
+        val host = host()
+        val ben = ben()
+        openRoom(host, WatchControlMode.HOST_ONLY, ben)
+        host.play("movie", MOVIE, MOVIE)
+        until("Ben asked", 40.seconds) { ben.prompt()?.actions?.any { it.command == WatchCommand.DontPlay } == true }
+        val (meta, streams) = ben.title("movie", MOVIE, MOVIE)
+        val far = streams.single { it.stream.behaviorHints.filename == movieFar.name }
+        ben.on { ben.session.playback.play(PlayRequest(meta, MOVIE, far, alternatives = streams - far)) }
+        until("Ben playing his pick with the room") { ben.plays(movieFar) && ben.playing() && ben.attached() }
+        val epoch = host.room!!.epoch
+
+        handOver(host, ben)
+        ben.on { ben.engine.fail() }
+        until("Ben's failed file out of the room's playback") { !ben.attached() }
+        ben.dispatch(PlayerCommand.NextStream)
+        until("Ben's next stream with the room") { ben.plays(movieNear) && ben.attached() && listOf(host, ben).let { both -> both.all { it.playing() } && inSync(both) } }
+        assertEquals(epoch, host.room!!.epoch)
+        assertTrue(host.plays(movieHost))
+    }
+
     /** The next episode a new host picks for the series it watches beside the room plays by itself, as the last one did. */
     @Test
     fun aNewHostsOwnSeriesPlaysOnBesideTheRoom() = world {
@@ -1192,6 +1215,42 @@ class WatchTogetherEndToEndTest {
         until("Sam's episode open") { host.plays(hostEpisodes[0]) && host.engine.state.loaded }
         restore(link, host)
         until("both playing it", 40.seconds) { anna.plays(annaEpisodes[0]) && both.all { it.playing() && it.attached() } && inSync(both) }
+    }
+
+    /**
+     * A host whose next episode opened while its connection was down so long that another became host is back in the room's
+     * episode; stopped here meanwhile (a call), its player waits there for its Play.
+     */
+    @Test
+    fun aHostReplacedWhileTheConnectionIsDownIsBackInTheRoomsEpisode() = world {
+        val rooms = listOf("Sam" to "Anna", "Sid" to "Ada").map { (hostName, guestName) ->
+            val link = link()
+            val host = app(hostName, listOf("host"), link = link)
+            val guest = anna(guestName)
+            openRoom(host, WatchControlMode.HOST_ONLY, guest)
+            host.play("series", SHOW, "$SHOW:1:1")
+            Triple(link, host, guest)
+        }
+        for ((link, host, guest) in rooms) {
+            until("${host.name} and ${guest.name} on the first episode", 40.seconds) { listOf(host, guest).let { both -> both.all { it.playing() && it.attached() } && inSync(both) } }
+            drop(link, host)
+            host.dispatch(PlayerCommand.NextEpisode)
+            until("${host.name}'s next episode open") { host.plays(hostEpisodes[1]) && host.engine.state.loaded }
+        }
+        val (_, sid, ada) = rooms[1]
+        for ((link, host, guest) in rooms) {
+            until("${guest.name} hosts", 60.seconds) { guest.party.isHost }
+            if (host === sid) sid.dispatch(PlayerCommand.SystemPause)
+            restore(link, host)
+            until("${host.name} on the room's episode") { host.plays(hostEpisodes[0]) && host.engine.state.loaded }
+        }
+
+        val (_, sam, anna) = rooms[0]
+        until("Sam playing with Anna") { sam.attached() && sam.playing() && anna.playing() && inSync(listOf(sam, anna)) }
+        assertTrue(sid.paused() && !sid.attached(), "Sid stays paused")
+        sid.dispatch(PlayerCommand.Play)
+        until("Sid caught up with Ada") { sid.attached() && sid.playing() && ada.playing() && inSync(listOf(sid, ada)) }
+        assertTrue(anna.plays(annaEpisodes[0]) && ada.plays(annaEpisodes[0]))
     }
 
     /** A trailer is never the room's: its controls work while the host's connection is down. */
