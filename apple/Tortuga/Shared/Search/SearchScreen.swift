@@ -157,7 +157,7 @@ struct SearchScreen: View {
             .navigationTitle(TopLevelDestination.search.label)
             .inlineNavigationTitle()
             .onChange(of: field) { _, text in onQueryChange(text) }
-            .onChange(of: focus) { _, key in
+            .onFocusMove($focus) { _, key in
                 if let key { lastFocused = key }
             }
             .task {

@@ -385,7 +385,7 @@ struct StreamsScreen: View {
                     await FocusRestore.restore($focus, to: firstFocus)
                 }
             }
-            .onChange(of: focus) { old, new in
+            .onFocusMove($focus) { old, new in
                 // The focus engine gives focus whose row the column dropped to the first stream: back to that row.
                 if old == nil, let dropped, let new, new != .row(dropped) {
                     focus = .row(dropped)

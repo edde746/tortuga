@@ -130,6 +130,23 @@ struct FailedShelf: View {
     }
 }
 
+extension View {
+    /// Calls `action` with the key focus moves to (nil: to nothing of the screen's). It alone reads `focus`: read in a
+    /// screen's own body, each move of the remote would evaluate the whole screen, every card loaded with it.
+    func onFocusMove<Key: Hashable>(_ focus: FocusState<Key?>.Binding, perform action: @escaping (_ from: Key?, _ to: Key?) -> Void) -> some View {
+        modifier(FocusMoves(focus: focus, action: action))
+    }
+}
+
+private struct FocusMoves<Key: Hashable>: ViewModifier {
+    let focus: FocusState<Key?>.Binding
+    let action: (Key?, Key?) -> Void
+
+    func body(content: Content) -> some View {
+        content.onChange(of: focus.wrappedValue, action)
+    }
+}
+
 /// A screen's first focus on its first item (tvOS), kept with the screen's store (the view is rebuilt whenever its tab
 /// is shown again): the Board's first card, and the first item of a screen opened on a link (a Board shelf's "See all",
 /// a Detail link), given once the screen has one unless the user has moved focus while the screen was on top since it
@@ -194,7 +211,7 @@ extension View {
     ) -> some View {
         onAppear { if isTop { firstFocus.shown() } }
             .onChange(of: isTop) { _, top in top ? firstFocus.shown() : firstFocus.hidden() }
-            .onChange(of: focus.wrappedValue) { _, now in
+            .onFocusMove(focus) { _, now in
                 if now != nil, now == target { firstFocus.given() }
             }
             .onDisappear { firstFocus.hidden() }

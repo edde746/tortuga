@@ -99,7 +99,7 @@ struct FolderScreen: View {
                 if let backdrop = state.backdropUrl { Backdrop(url: backdrop) }
             }
             .pageTitle(state.title)
-            .onChange(of: focus) { _, key in
+            .onFocusMove($focus) { _, key in
                 if let key { lastFocused = key }
             }
             #if os(tvOS)

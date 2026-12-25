@@ -104,7 +104,7 @@ struct DiscoverScreen: View {
         page
             .navigationTitle(TopLevelDestination.discover.label)
             .inlineNavigationTitle()
-            .onChange(of: focus) { _, key in
+            .onFocusMove($focus) { _, key in
                 if let key { lastFocused = key }
             }
             #if os(tvOS)

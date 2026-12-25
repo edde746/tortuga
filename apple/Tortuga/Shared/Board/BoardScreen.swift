@@ -117,7 +117,7 @@ struct BoardScreen: View {
     @Environment(\.tortugaDimens) private var dimens
     @Environment(\.posterTemplate) private var posterTemplate
     @FocusState private var focus: String?
-    @State private var backdrop: String?
+    @State private var backdrop = FocusedBackdrop()
     @State private var returns = 0
     /// The user's moves (`FocusRestore.userMoves`) at the last return: a move since ends that return's restore.
     @State private var returnMoves = 0
@@ -129,7 +129,7 @@ struct BoardScreen: View {
             // window unzoomed from 985 pt tall came back no shorter than 734).
             .background(alignment: .top) {
                 if formFactor != .compact {
-                    Backdrop(url: backdrop)
+                    BoardBackdrop(focused: backdrop)
                 }
             }
             // The window's title (the Mac's Window menu); the tabs and the sidebar name the screen (`destinationChrome`).
@@ -198,11 +198,11 @@ struct BoardScreen: View {
                 .padding(.bottom, dimens.sectionSpacing)
         }
         .scrollMemory(scroll)
-        .onChange(of: focus) { _, key in
+        .onFocusMove($focus) { _, key in
             guard let key else { return }
             memory.last = key
             // What has no picture of its own shows none, not the last card's; See all keeps its row's.
-            if !key.hasPrefix(Self.seeAllPrefix) { backdrop = card(key)?.backgroundUrl }
+            if !key.hasPrefix(Self.seeAllPrefix) { backdrop.url = card(key)?.backgroundUrl }
         }
         #if os(tvOS)
         .onChange(of: isTop) { wasTop, top in
@@ -431,6 +431,18 @@ private struct SeeAllCard: View {
         .accessibilityIdentifier(accessibilityId)
         .focused(focus.binding, equals: focus.key)
     }
+}
+
+/// The focused item's backdrop, read by `BoardBackdrop` alone, so a move of focus doesn't evaluate Home.
+@Observable
+private final class FocusedBackdrop {
+    var url: String?
+}
+
+private struct BoardBackdrop: View {
+    let focused: FocusedBackdrop
+
+    var body: some View { Backdrop(url: focused.url) }
 }
 
 /// The backdrop of the focused item, in colour and faint (30 %), fading into the background towards the bottom and
