@@ -20,8 +20,10 @@ import com.edde746.tortuga.presentation.player.MediaCommand
  *   pause asks for focus again (a guest's Play after a loss, which the room's playback catches up): Android 12+ keeps
  *   a player that lost focus to another app muted until it asks.
  * - A permanent loss pauses and lets go. A transient loss (a call, navigation prompt) pauses and resumes on the gain if
- *   the playback was playing; the viewer's Pause meanwhile ([userPaused]) cancels that and lets focus go. A gain that
- *   comes while the app is off the screen ([onScreen]) resumes once it is back, so nothing plays unseen.
+ *   the playback was playing; the viewer's Pause meanwhile ([userPaused]) cancels that and lets focus go. Where the
+ *   viewer left the app ([onScreen]) while the playback was paused for the loss, a gain resumes it once the app is
+ *   back, so nothing starts unseen; one that played off the screen already (the notification's Play, a headset's)
+ *   plays on there.
  * - A loss that allows ducking is ducked by the system (API 26+): a film's dialogue stays audible under a navigation
  *   prompt, so nothing pauses for it ([AudioFocusRequest.willPauseWhenDucked] false, as Media3's ExoPlayer does for
  *   `CONTENT_TYPE_MOVIE`).
@@ -51,12 +53,16 @@ internal class PlaybackAudioFocus(
     private var focused = false
     private var playing = false
     private var resumeOnGain = false
+
+    /** The playback waiting to resume played off the screen, and the app hasn't shown since: it may resume there. */
+    private var resumeOffScreen = false
     private var noisyRegistered = false
 
     /** The app shows, picture-in-picture included: a resume its absence held back happens as it comes back. */
     var onScreen = false
         set(value) {
             field = value
+            if (value) resumeOffScreen = false
             resume()
         }
 
@@ -128,6 +134,7 @@ internal class PlaybackAudioFocus(
                 focused = false
                 if (playing) {
                     resumeOnGain = true
+                    resumeOffScreen = !onScreen
                     perform(MediaCommand.SystemPause)
                 }
             }
@@ -135,9 +142,9 @@ internal class PlaybackAudioFocus(
         }
     }
 
-    /** Plays on after a transient loss, once focus and the app's screen are both back. */
+    /** Plays on after a transient loss, once focus is back and, unless it played off the screen, the app is too. */
     private fun resume() {
-        if (!resumeOnGain || !focused || !onScreen) return
+        if (!resumeOnGain || !focused || !(onScreen || resumeOffScreen)) return
         resumeOnGain = false
         perform(MediaCommand.SystemResume)
     }
