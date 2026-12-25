@@ -45,6 +45,9 @@ private final class KeyboardDismissal: NSObject, UIGestureRecognizerDelegate {
 
     /// The text field or view that began editing last.
     private weak var editing: UIView?
+    /// The one being edited as the tap under way began: the tap may land on another field, which is edited by the time
+    /// it ends.
+    private weak var left: UIView?
 
     override init() {
         super.init()
@@ -64,14 +67,16 @@ private final class KeyboardDismissal: NSObject, UIGestureRecognizerDelegate {
     /// Ends the editing once the tap has reached what it landed on: the keyboard going away resizes a sheet and moves
     /// a list's rows, which would cancel a row's tap still on its way (a language added from the languages' search).
     @objc private func endEditing() {
-        DispatchQueue.main.async { [weak self] in self?.editing?.resignFirstResponder() }
+        DispatchQueue.main.async { [weak left] in left?.resignFirstResponder() }
     }
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         guard let editing, editing.isFirstResponder, editing.window === tap.view else { return false }
         // The field's line: its height again above and below its middle, which takes in the capsule around it.
         let line = editing.convert(editing.bounds, to: nil)
-        return abs(touch.location(in: nil).y - line.midY) > line.height
+        guard abs(touch.location(in: nil).y - line.midY) > line.height else { return false }
+        left = editing
+        return true
     }
 
     func gestureRecognizer(
