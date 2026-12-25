@@ -79,6 +79,19 @@ internal class WatchedBitField private constructor(
         }
 
         /**
+         * [serialized] marks every video from the first it marks to the last, whichever title's (specials nobody marked
+         * come before the first); so does one that marks none, or is absent or unreadable (logged).
+         */
+        fun marksWithoutGap(serialized: String?): Boolean = serialized == null || try {
+            val bits = WatchedField.parse(serialized).bits
+            val last = bits.lastIndexOf(true)
+            last == null || (0..last).dropWhile { !bits[it] }.all { bits[it] }
+        } catch (e: IllegalArgumentException) {
+            Log.w(TAG, e) { "a stored watched field doesn't read: its marks read as none" }
+            true
+        }
+
+        /**
          * [serialized] marks videos later than the ones [meta] lists: [meta] is an older or partial list of the title's
          * ([MetaItem.saved]), and the anchor isn't in it. Read over it they'd be none, and a mark would replace them all.
          */

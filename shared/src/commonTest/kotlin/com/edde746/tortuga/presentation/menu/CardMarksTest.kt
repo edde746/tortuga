@@ -2,6 +2,7 @@ package com.edde746.tortuga.presentation.menu
 
 import com.edde746.tortuga.app.AppSession
 import com.edde746.tortuga.app.FakeAppPlatform
+import com.edde746.tortuga.data.library.TitleMark
 import com.edde746.tortuga.data.library.WatchedBitField
 import com.edde746.tortuga.data.library.librarySnapshot
 import com.edde746.tortuga.downloads.SHOW
@@ -27,7 +28,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
@@ -103,7 +103,7 @@ class CardMarksTest {
             h.settle()
             assertNull(app.state.value.menuNotice, "$screen: once shown, it goes")
         }
-        assertFalse(h.data.library.observeMarks(h.profileId).first().getValue(SHOW.id).watched, "nothing is marked")
+        assertEquals(TitleMark(inLibrary = true, watched = false), h.data.library.observeMarks(h.profileId).first()[SHOW.id], "nothing is marked")
 
         board.menuAction(card, MediaAction.MARK_WATCHED)
         board.release()

@@ -42,7 +42,8 @@ internal fun finishedTitles(items: List<LibraryItem>, metas: List<MetaItem>, now
 /**
  * The ids of the series (any episodic type, [hasEpisodes]) of [items] whose cards say they are watched, by [now]: finished
  * as [finishedTitles] says; one [metas] don't answer for (offline, an addon without last videos, the answer still on its
- * way) while its item rests as finishing it leaves it: watched, with no episode left to go on with.
+ * way) while its item rests as finishing it leaves it: watched, with no episode left to go on with nor one left out
+ * between those marked.
  */
 internal fun finishedSeries(items: List<LibraryItem>, metas: List<MetaItem>, now: Instant): Set<String> {
     val answers = Answers(metas)
@@ -53,10 +54,11 @@ internal fun finishedSeries(items: List<LibraryItem>, metas: List<MetaItem>, now
 
 /**
  * At no position, and on a watched episode with none out left after it ([com.edde746.tortuga.data.library.settled]), or
- * counted as watched without one.
+ * counted as watched without one; and no gap in its marks, as an episode unmarked since leaves one.
  */
 private val LibraryItem.restsFinished: Boolean
-    get() = state.timeOffset == 0L && if (state.videoId == null) isWatched else state.flaggedWatched == 1L
+    get() = state.timeOffset == 0L && (if (state.videoId == null) isWatched else state.flaggedWatched == 1L) &&
+        WatchedBitField.marksWithoutGap(state.watchedVideos)
 
 /** The first of [metas] with each id and videos. */
 private class Answers(metas: List<MetaItem>) {

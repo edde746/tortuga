@@ -169,6 +169,9 @@ class WatchedMarksTest {
         data.library.recordProgress(p, "tt9", "tt9:2:2", 40_000, 100_000, show)
         data.library.markVideoWatched(p, show, "tt9:2:2", watched = true)
         assertEquals(setOf("tt9"), finished(), "marked by hand; S2E3 isn't out")
+
+        data.library.markVideoWatched(p, show, "tt9:1:3", watched = false)
+        assertEquals(emptySet(), finished(), "S1E3 is left, though it rests on the last one out")
     }
 
     @Test
