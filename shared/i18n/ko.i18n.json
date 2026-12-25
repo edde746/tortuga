@@ -1858,7 +1858,7 @@
         "programHint": "mpv 또는 프로그램의 전체 경로",
         "arguments": "인수",
         "argumentsHint": "--fs {url}",
-        "programPlaceholders": "동영상 링크는 {url}, 제목은 {title}, 시작 위치(초)는 {start}, 첫 번째 자막의 링크는 {subtitle}입니다.",
+        "programPlaceholders": "동영상 링크는 {url}, 제목은 {title}, 시작 위치(초)는 {start}, 표시할 자막의 링크는 {subtitle}입니다. 자막이 없으면 해당 옵션과 함께 빠집니다.",
         "urlTemplate": "URL 템플릿",
         "urlTemplateHint": "myplayer://play?url={url}",
         "urlTemplatePlaceholders": "URL용으로 인코딩된 동영상 링크는 {url}, 원래 그대로의 링크는 {url_raw}입니다.",

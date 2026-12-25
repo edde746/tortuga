@@ -2087,7 +2087,7 @@
         "programHint": "mpv، أو المسار الكامل للبرنامج",
         "arguments": "وسيطات سطر الأوامر",
         "argumentsHint": "--fs {url}",
-        "programPlaceholders": "{url} هو رابط الفيديو، و{title} عنوانه، و{start} موضع بدئه بالثواني، و{subtitle} رابط أول ترجمة.",
+        "programPlaceholders": "{url} هو رابط الفيديو، و{title} عنوانه، و{start} موضع بدئه بالثواني، و{subtitle} رابط الترجمة المعروضة، ويُحذف مع خياره إن لم توجد.",
         "urlTemplate": "قالب URL",
         "urlTemplateHint": "myplayer://play?url={url}",
         "urlTemplatePlaceholders": "{url} هو رابط الفيديو مُرمَّزًا لعنوان URL، و{url_raw} هو الرابط كما هو.",

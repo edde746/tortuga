@@ -1858,7 +1858,7 @@
         "programHint": "mpv หรือพาธเต็มของโปรแกรม",
         "arguments": "อาร์กิวเมนต์",
         "argumentsHint": "--fs {url}",
-        "programPlaceholders": "{url} คือลิงก์ของวิดีโอ {title} คือชื่อเรื่อง {start} คือจุดเริ่มเล่นเป็นวินาที และ {subtitle} คือลิงก์ของคำบรรยายแรก",
+        "programPlaceholders": "{url} คือลิงก์ของวิดีโอ {title} คือชื่อเรื่อง {start} คือจุดเริ่มเล่นเป็นวินาที และ {subtitle} คือลิงก์ของคำบรรยายที่จะแสดง หากไม่มีจะถูกตัดออกพร้อมตัวเลือกของมัน",
         "urlTemplate": "เทมเพลต URL",
         "urlTemplateHint": "myplayer://play?url={url}",
         "urlTemplatePlaceholders": "{url} คือลิงก์ของวิดีโอที่เข้ารหัสสำหรับ URL และ {url_raw} คือลิงก์ตามเดิม",

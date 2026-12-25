@@ -1858,7 +1858,7 @@
         "programHint": "mpv、またはプログラムのフルパス",
         "arguments": "引数",
         "argumentsHint": "--fs {url}",
-        "programPlaceholders": "{url}は動画のリンク、{title}はタイトル、{start}は再生開始位置（秒）、{subtitle}は最初の字幕のリンクです。",
+        "programPlaceholders": "{url}は動画のリンク、{title}はタイトル、{start}は再生開始位置（秒）、{subtitle}は表示する字幕のリンクです。字幕がない場合は、そのオプションごと省かれます。",
         "urlTemplate": "URLテンプレート",
         "urlTemplateHint": "myplayer://play?url={url}",
         "urlTemplatePlaceholders": "{url}はURL用にエンコードされた動画のリンク、{url_raw}はエンコードされていないそのままのリンクです。",

@@ -1952,7 +1952,7 @@
         "programHint": "mpv nebo úplná cesta k programu",
         "arguments": "Argumenty",
         "argumentsHint": "--fs {url}",
-        "programPlaceholders": "{url} je odkaz na video, {title} jeho název, {start} místo začátku v sekundách a {subtitle} odkaz na první titulky.",
+        "programPlaceholders": "{url} je odkaz na video, {title} jeho název, {start} místo začátku v sekundách a {subtitle} odkaz na zobrazené titulky, bez nichž se vynechá i se svou volbou.",
         "urlTemplate": "Šablona URL",
         "urlTemplateHint": "myplayer://play?url={url}",
         "urlTemplatePlaceholders": "{url} je odkaz na video zakódovaný pro URL a {url_raw} odkaz v původní podobě.",

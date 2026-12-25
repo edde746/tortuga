@@ -1904,7 +1904,7 @@
         "programHint": "mpv, eller programmets fullständiga sökväg",
         "arguments": "Argument",
         "argumentsHint": "--fs {url}",
-        "programPlaceholders": "{url} är videons länk, {title} dess titel, {start} var den startar i sekunder och {subtitle} länken till den första undertexten.",
+        "programPlaceholders": "{url} är videons länk, {title} dess titel, {start} var den startar i sekunder och {subtitle} länken till undertexten som visas, som utelämnas med sitt alternativ när det inte finns någon.",
         "urlTemplate": "URL-mall",
         "urlTemplateHint": "myplayer://play?url={url}",
         "urlTemplatePlaceholders": "{url} är videons länk, kodad för en URL, och {url_raw} länken som den är.",

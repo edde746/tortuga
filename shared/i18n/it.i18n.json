@@ -1952,7 +1952,7 @@
         "programHint": "mpv o il percorso completo del programma",
         "arguments": "Argomenti",
         "argumentsHint": "--fs {url}",
-        "programPlaceholders": "{url} è il link del video, {title} il suo titolo, {start} il punto di inizio in secondi e {subtitle} il link del primo sottotitolo.",
+        "programPlaceholders": "{url} è il link del video, {title} il suo titolo, {start} il punto di inizio in secondi e {subtitle} il link del sottotitolo da mostrare, omesso con la sua opzione se non c'è.",
         "urlTemplate": "Modello URL",
         "urlTemplateHint": "myplayer://play?url={url}",
         "urlTemplatePlaceholders": "{url} è il link del video, codificato per un URL, e {url_raw} il link così com'è.",

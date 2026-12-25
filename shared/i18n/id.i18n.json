@@ -1858,7 +1858,7 @@
         "programHint": "mpv, atau jalur lengkap program",
         "arguments": "Argumen",
         "argumentsHint": "--fs {url}",
-        "programPlaceholders": "{url} adalah tautan video, {title} judulnya, {start} posisi mulainya dalam detik, dan {subtitle} tautan subtitel pertama.",
+        "programPlaceholders": "{url} adalah tautan video, {title} judulnya, {start} posisi mulainya dalam detik, dan {subtitle} tautan subtitel yang ditampilkan, dihilangkan bersama opsinya jika tidak ada.",
         "urlTemplate": "Template URL",
         "urlTemplateHint": "myplayer://play?url={url}",
         "urlTemplatePlaceholders": "{url} adalah tautan video yang dienkode untuk URL, dan {url_raw} adalah tautan apa adanya.",

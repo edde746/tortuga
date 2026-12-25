@@ -1904,7 +1904,7 @@
         "programHint": "mpv veya programın tam yolu",
         "arguments": "Argümanlar",
         "argumentsHint": "--fs {url}",
-        "programPlaceholders": "{url} videonun bağlantısı, {title} başlığı, {start} saniye cinsinden başlangıç noktası, {subtitle} ise ilk altyazının bağlantısıdır.",
+        "programPlaceholders": "{url} videonun bağlantısı, {title} başlığı, {start} saniye cinsinden başlangıç noktası, {subtitle} ise gösterilecek altyazının bağlantısıdır; altyazı yoksa seçeneğiyle birlikte atlanır.",
         "urlTemplate": "URL şablonu",
         "urlTemplateHint": "myplayer://play?url={url}",
         "urlTemplatePlaceholders": "{url} videonun URL için kodlanmış bağlantısı, {url_raw} ise bağlantının olduğu gibi hâlidir.",

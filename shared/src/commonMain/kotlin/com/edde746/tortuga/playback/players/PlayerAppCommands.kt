@@ -24,21 +24,32 @@ object PlayerAppTemplates {
     const val START: String = "{start}"
 
     /**
-     * The first subtitle's URL or path. Without a subtitle, an argument holding it is left out: `--sub-file={subtitle}`
-     * would hand the player an empty file name.
+     * The URL or path of the subtitle to show. Without one, an argument holding it is left out, since
+     * `--sub-file={subtitle}` would hand the player an empty file name, and with an argument that is the placeholder alone
+     * the option before it (`-sub {subtitle}`), which would take the next argument for its value.
      */
     const val SUBTITLE: String = "{subtitle}"
 
     /** The arguments of a [CustomPlayerKind.COMMAND] player for [media], from its argument [template]. */
     fun arguments(template: String, media: PlayerAppMedia): List<String> {
-        val subtitle = media.subtitles.firstOrNull()?.url
+        val subtitle = media.shownSubtitles.firstOrNull()?.url
         val values = mapOf(
             URL to media.url,
             TITLE to media.title,
             START to wholeSeconds(media.startSeconds),
             SUBTITLE to subtitle.orEmpty(),
         )
-        return splitArguments(template).filterNot { subtitle == null && SUBTITLE in it }.map { expand(it, values) }
+        val arguments = splitArguments(template)
+        val given = if (subtitle != null) arguments else arguments.filterIndexed { i, argument ->
+            SUBTITLE !in argument && !(arguments.getOrNull(i + 1) == SUBTITLE && takesAValue(argument))
+        }
+        return given.map { expand(it, values) }
+    }
+
+    /** [argument] is an option whose value is the next argument: `-sub`, `--sub-file`, Windows' `/sub`. */
+    private fun takesAValue(argument: String): Boolean {
+        val name = if (argument.startsWith('/')) argument.drop(1) else argument.trimStart('-').takeIf { argument.startsWith('-') }.orEmpty()
+        return name.isNotEmpty() && name.none { it == '=' || it == '{' || it == '/' }
     }
 
     /** The URL a [CustomPlayerKind.URL_TEMPLATE] player opens for [media]: [URL] percent-encoded, [URL_RAW] as it is. */
@@ -128,8 +139,9 @@ object PlayerAppTemplates {
 
 /**
  * The command lines of the players Tortuga knows (desktop and macOS), without the program itself, from each player's
- * own documentation of its command line. Each passes what its player takes of the start position, the title, the
- * subtitles and the request headers: mpv, IINA, Celluloid (mpv's options) and PotPlayer every header, VLC only
+ * own documentation of its command line. A player shows a subtitle it is handed, so with none to show
+ * ([PlayerAppMedia.shownSubtitles]) it gets none, but for mpv's, which keep theirs in the menu turned off. Each passes
+ * what its player takes of the start position, the title, the subtitles and the request headers: mpv, IINA, Celluloid (mpv's options) and PotPlayer every header, VLC only
  * `User-Agent` and `Referer`, MPC-HC and MPC-BE none.
  */
 object PlayerAppCommands {
@@ -180,8 +192,8 @@ object PlayerAppCommands {
         add("--play-and-exit")
         if (media.startSeconds > 0) add("--start-time=${PlayerAppTemplates.wholeSeconds(media.startSeconds)}")
         if (media.title.isNotBlank()) add("--meta-title=${media.title}")
-        // VLC shows the first slave: the subtitle the built-in player would show goes first.
-        val subtitles = media.subtitles.sortedByDescending { it.selected }.map { it.url }.filter(::vlcTakesSubtitle)
+        // VLC shows the first slave.
+        val subtitles = handed(media) { vlcTakesSubtitle(it.url) }.map { it.url }
         if (subtitles.isNotEmpty()) add("--input-slave=${subtitles.joinToString("#")}")
         add(media.url)
         header(media, StreamHeaders.USER_AGENT)?.let { add(":http-user-agent=$it") }
@@ -201,7 +213,7 @@ object PlayerAppCommands {
             add("/start")
             add((floor(media.startSeconds).toLong() * 1000).toString())
         }
-        for (subtitle in media.subtitles.filter { it.local }) {
+        for (subtitle in handed(media) { it.local }) {
             add("/sub")
             add(subtitle.url)
         }
@@ -209,7 +221,7 @@ object PlayerAppCommands {
 
     /**
      * PotPlayer's switches for [media] (its `CmdLine.txt`): a new window (`/new`), `/seek` in seconds, `/title`, one
-     * subtitle (`/sub`, a path or a URL: the one to show, else the first), `/user_agent`, `/referer`, and the other
+     * subtitle (`/sub`, a path or a URL: the one to show), `/user_agent`, `/referer`, and the other
      * headers in one `/headers`, a `Name: value` line each.
      */
     fun potPlayer(media: PlayerAppMedia): List<String> = buildList {
@@ -217,7 +229,7 @@ object PlayerAppCommands {
         add("/new")
         if (media.startSeconds > 0) add("/seek=${PlayerAppTemplates.wholeSeconds(media.startSeconds)}")
         if (media.title.isNotBlank()) add("/title=${media.title}")
-        (media.subtitles.firstOrNull { it.selected } ?: media.subtitles.firstOrNull())?.let { add("/sub=${it.url}") }
+        media.shownSubtitles.firstOrNull()?.let { add("/sub=${it.url}") }
         header(media, StreamHeaders.USER_AGENT)?.let { add("/user_agent=$it") }
         header(media, REFERER)?.let { add("/referer=$it") }
         val others = media.headers.filterKeys { !it.equals(StreamHeaders.USER_AGENT, ignoreCase = true) && !it.equals(REFERER, ignoreCase = true) }
@@ -236,7 +248,9 @@ object PlayerAppCommands {
         if (media.title.isNotBlank()) add("force-media-title=${media.title}")
         header(media, StreamHeaders.USER_AGENT)?.let { add("user-agent=$it") }
         val fields = media.headers.filterKeys { !it.equals(StreamHeaders.USER_AGENT, ignoreCase = true) }.map { (name, value) -> "$name: $value" }
-        val subtitles = media.subtitles.map { it.url }
+        // mpv shows the first added file; with none to show the files wait in its menu.
+        val subtitles = media.shownSubtitles.ifEmpty { media.subtitles }.map { it.url }
+        if (subtitles.isNotEmpty() && media.shownSubtitles.isEmpty()) add("sid=no")
         if (lists) {
             if (fields.isNotEmpty()) add("http-header-fields=" + fields.joinToString(",") { it.replace(",", "\\,") })
             if (subtitles.isNotEmpty()) add("sub-files=" + subtitles.joinToString(":") { it.replace(":", "\\:") })
@@ -247,6 +261,10 @@ object PlayerAppCommands {
     }
 
     /** An mpv option `name=value` with its value escaped for Celluloid's parser. */
+    /** The subtitles for a player that shows the first and [takes] only some: none where that wouldn't be the one to show. */
+    private fun handed(media: PlayerAppMedia, takes: (PlayerAppSubtitle) -> Boolean): List<PlayerAppSubtitle> =
+        media.shownSubtitles.filter(takes).takeIf { it.firstOrNull()?.selected == true }.orEmpty()
+
     private fun celluloidEscaped(option: String): String {
         val name = option.substringBefore('=')
         val value = option.substringAfter('=')

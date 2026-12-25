@@ -4,7 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class PlayerAppTemplatesTest {
-    private val subtitle = PlayerAppSubtitle("https://subs.example/eng.srt", local = false, title = "English", language = "eng")
+    private val subtitle = PlayerAppSubtitle("https://subs.example/eng.srt", local = false, title = "English", language = "eng", selected = true)
 
     private fun media(
         title: String = "Chernobyl S1E2",
@@ -47,6 +47,19 @@ class PlayerAppTemplatesTest {
             listOf("--fs", "https://cdn.example/v/file name.mkv?token=k&x=1"),
             PlayerAppTemplates.arguments("--fs --sub-file={subtitle} {subtitle} {url}", media(subtitles = emptyList())),
         )
+    }
+
+    @Test
+    fun anOptionWhoseValueIsTheSubtitleIsLeftOutWithIt() {
+        val none = media(subtitles = emptyList(), url = "u")
+        for (option in listOf("-sub", "--sub-file", "/sub")) {
+            assertEquals(listOf("--fs", "u"), PlayerAppTemplates.arguments("--fs $option {subtitle} {url}", none), option)
+        }
+        // What isn't an option waiting for its value stays.
+        for (argument in listOf("--", "-", "--fs=yes", "/usr/share/a.conf", "play")) {
+            assertEquals(listOf(argument, "u"), PlayerAppTemplates.arguments("$argument {subtitle} {url}", none), argument)
+        }
+        assertEquals(listOf("--title=Chernobyl S1E2", "u"), PlayerAppTemplates.arguments("--title={title} {subtitle} {url}", none))
     }
 
     @Test

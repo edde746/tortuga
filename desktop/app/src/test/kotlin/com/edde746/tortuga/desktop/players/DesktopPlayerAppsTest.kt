@@ -202,7 +202,7 @@ class DesktopPlayerAppsTest {
     fun otherPlayersStartAndReportNothing() {
         val runtime = FakeRuntime()
         val heard = Heard()
-        val media = playerMedia(subtitles = listOf(PlayerAppSubtitle("https://subs.example/eng.srt", local = false, title = null, language = "eng")))
+        val media = playerMedia(subtitles = listOf(PlayerAppSubtitle("https://subs.example/eng.srt", local = false, title = null, language = "eng", selected = true)))
         assertEquals(PlayerAppLaunch.Launched(PlayerAppProgress.NONE), launch(DesktopPlayerApps(windows, runtime), KnownPlayer.POTPLAYER.app(), media, heard))
         assertEquals(listOf(potExe) + PlayerAppCommands.potPlayer(media), runtime.commands.single())
         runtime.processes.single().quit()

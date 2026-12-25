@@ -1950,7 +1950,7 @@
         "programHint": "mpv ou o caminho completo do programa",
         "arguments": "Argumentos",
         "argumentsHint": "--fs {url}",
-        "programPlaceholders": "{url} é o link do vídeo, {title} o título, {start} onde ele começa em segundos e {subtitle} o link da primeira legenda.",
+        "programPlaceholders": "{url} é o link do vídeo, {title} o título, {start} onde ele começa em segundos e {subtitle} o link da legenda exibida, omitido com a opção dele quando não há nenhuma.",
         "urlTemplate": "Modelo de URL",
         "urlTemplateHint": "myplayer://play?url={url}",
         "urlTemplatePlaceholders": "{url} é o link do vídeo, codificado para URL, e {url_raw} o link sem alterações.",

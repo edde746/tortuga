@@ -1950,7 +1950,7 @@
         "programHint": "mpv sau calea completă a programului",
         "arguments": "Argumente",
         "argumentsHint": "--fs {url}",
-        "programPlaceholders": "{url} este linkul videoclipului, {title} titlul său, {start} momentul de început în secunde, iar {subtitle} linkul primei subtitrări.",
+        "programPlaceholders": "{url} este linkul videoclipului, {title} titlul său, {start} momentul de început în secunde, iar {subtitle} linkul subtitrării afișate, omis împreună cu opțiunea lui când nu există niciuna.",
         "urlTemplate": "Șablon URL",
         "urlTemplateHint": "myplayer://play?url={url}",
         "urlTemplatePlaceholders": "{url} este linkul videoclipului, codificat pentru URL, iar {url_raw} linkul neschimbat.",

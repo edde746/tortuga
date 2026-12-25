@@ -5,7 +5,7 @@ import kotlin.test.assertEquals
 
 class PlayerAppCommandsTest {
     private val url = "https://cdn.example/v/movie.mkv?token=k"
-    private val remote = PlayerAppSubtitle("https://subs.example/eng.srt", local = false, title = "English", language = "eng")
+    private val remote = PlayerAppSubtitle("https://subs.example/eng.srt", local = false, title = "English", language = "eng", selected = true)
     private val saved = PlayerAppSubtitle("/home/u/Downloads/movie.fre.srt", local = true, title = "Français", language = "fre")
     private val headers = linkedMapOf("Referer" to "https://site.example/", "User-Agent" to "Tortuga/1.0", "X-Token" to "a,b")
 
@@ -113,7 +113,32 @@ class PlayerAppCommandsTest {
         val shown = PlayerAppSubtitle("https://subs.example/por.ass?sig=1", local = false, title = null, language = "por", selected = true)
         assertEquals(
             "--input-slave=https://subs.example/por.ass?sig=1#https://subs.example/eng.srt",
-            PlayerAppCommands.vlc(media(subtitles = listOf(remote, shown)), null, null).single { it.startsWith("--input-slave=") },
+            PlayerAppCommands.vlc(media(subtitles = listOf(remote.copy(selected = false), shown)), null, null).single { it.startsWith("--input-slave=") },
+        )
+    }
+
+    @Test
+    fun withNoSubtitleToShowOnlyMpvsPlayersGetTheFilesTurnedOff() {
+        val media = media(startSeconds = 0.0, title = "", headers = emptyMap(), subtitles = listOf(remote.copy(selected = false), saved))
+        assertEquals(
+            listOf(
+                "--force-window=immediate", "--sid=no", "--sub-files-append=https://subs.example/eng.srt",
+                "--sub-files-append=/home/u/Downloads/movie.fre.srt", "--", url,
+            ),
+            PlayerAppCommands.mpv(media, null),
+        )
+        assertEquals(listOf("--no-one-instance", "--play-and-exit", url), PlayerAppCommands.vlc(media, null, null))
+        assertEquals(listOf(url, "/new"), PlayerAppCommands.potPlayer(media))
+        assertEquals(listOf(url, "/new", "/play"), PlayerAppCommands.mpc(media))
+        assertEquals(emptyList(), PlayerAppTemplates.arguments("--sub-file={subtitle}", media))
+    }
+
+    @Test
+    fun mpvGetsTheSubtitleToShowFirst() {
+        val media = media(startSeconds = 0.0, title = "", headers = emptyMap(), subtitles = listOf(remote.copy(selected = false), saved.copy(selected = true)))
+        assertEquals(
+            listOf("--sub-files-append=/home/u/Downloads/movie.fre.srt", "--sub-files-append=https://subs.example/eng.srt"),
+            PlayerAppCommands.mpv(media, null).filter { "sub" in it || "sid" in it },
         )
     }
 
@@ -121,7 +146,7 @@ class PlayerAppCommandsTest {
     fun mpcStartsInMillisecondsWithTheSavedSubtitlesOnly() {
         assertEquals(
             listOf(url, "/new", "/play", "/start", "90000", "/sub", "/home/u/Downloads/movie.fre.srt"),
-            PlayerAppCommands.mpc(media()),
+            PlayerAppCommands.mpc(media(subtitles = listOf(saved.copy(selected = true)))),
         )
         assertEquals(listOf(url, "/new", "/play"), PlayerAppCommands.mpc(media(startSeconds = 0.0, subtitles = listOf(remote))))
     }

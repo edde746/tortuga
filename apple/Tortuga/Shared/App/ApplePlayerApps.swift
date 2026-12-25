@@ -84,7 +84,7 @@ private struct Handoff {
 }
 
 /// A player app that plays a stream through the URL scheme it documents. Every value in the URL is percent-encoded,
-/// as the x-callback-url specification asks; a player that takes one subtitle gets the first.
+/// as the x-callback-url specification asks; a player that takes one subtitle gets the one to show.
 ///
 /// - VLC: `vlc-x-callback://x-callback-url/stream?url=…` (VideoLAN's wiki, Documentation:iOS, "x-callback-url",
 ///   on iPhone, iPad and Apple TV); `sub` is read by VLC's own handler (vlc-ios `URLHandler.swift`, `parseURL`).
@@ -168,8 +168,8 @@ struct SchemePlayer {
         return [("position", String(Int(media.startSeconds)))]
     }
 
-    /// The one subtitle these apps take: the one the built-in player would show, else the first.
+    /// The one subtitle these apps take, which they show: the one the built-in player would show, if any.
     private static func subtitle(_ media: PlayerAppMedia) -> [(String, String)] {
-        (media.subtitles.first(where: { $0.selected }) ?? media.subtitles.first).map { [("sub", $0.url)] } ?? []
+        media.shownSubtitles.first.map { [("sub", $0.url)] } ?? []
     }
 }

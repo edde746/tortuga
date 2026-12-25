@@ -1996,7 +1996,7 @@
         "programHint": "mpv или полный путь к программе",
         "arguments": "Аргументы",
         "argumentsHint": "--fs {url}",
-        "programPlaceholders": "{url} — ссылка на видео, {title} — его название, {start} — время начала в секундах, {subtitle} — ссылка на первые субтитры.",
+        "programPlaceholders": "{url} — ссылка на видео, {title} — его название, {start} — время начала в секундах, {subtitle} — ссылка на показываемые субтитры; если их нет, она убирается вместе со своим параметром.",
         "urlTemplate": "Шаблон URL",
         "urlTemplateHint": "myplayer://play?url={url}",
         "urlTemplatePlaceholders": "{url} — ссылка на видео, закодированная для URL, {url_raw} — ссылка как есть.",

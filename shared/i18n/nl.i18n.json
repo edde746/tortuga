@@ -1905,7 +1905,7 @@
         "programHint": "mpv, of het volledige pad van het programma",
         "arguments": "Argumenten",
         "argumentsHint": "--fs {url}",
-        "programPlaceholders": "{url} is de link van de video, {title} de titel, {start} het startpunt in seconden en {subtitle} de link van de eerste ondertitel.",
+        "programPlaceholders": "{url} is de link van de video, {title} de titel, {start} het startpunt in seconden en {subtitle} de link van de ondertitel die wordt getoond; zonder ondertitel vervalt die samen met de optie.",
         "urlTemplate": "URL-sjabloon",
         "urlTemplateHint": "myplayer://play?url={url}",
         "urlTemplatePlaceholders": "{url} is de link van de video, gecodeerd voor een URL, en {url_raw} de ongewijzigde link.",

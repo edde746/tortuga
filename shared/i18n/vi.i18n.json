@@ -1858,7 +1858,7 @@
         "programHint": "mpv, hoặc đường dẫn đầy đủ của chương trình",
         "arguments": "Tham số",
         "argumentsHint": "--fs {url}",
-        "programPlaceholders": "{url} là liên kết của video, {title} là tiêu đề, {start} là thời điểm bắt đầu tính bằng giây và {subtitle} là liên kết của phụ đề đầu tiên.",
+        "programPlaceholders": "{url} là liên kết của video, {title} là tiêu đề, {start} là thời điểm bắt đầu tính bằng giây và {subtitle} là liên kết của phụ đề sẽ hiện, được bỏ cùng tùy chọn của nó khi không có phụ đề nào.",
         "urlTemplate": "Mẫu URL",
         "urlTemplateHint": "myplayer://play?url={url}",
         "urlTemplatePlaceholders": "{url} là liên kết của video đã được mã hóa cho URL, còn {url_raw} là liên kết nguyên dạng.",

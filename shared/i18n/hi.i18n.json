@@ -1904,7 +1904,7 @@
         "programHint": "mpv, या प्रोग्राम का पूरा पाथ",
         "arguments": "आर्गुमेंट",
         "argumentsHint": "--fs {url}",
-        "programPlaceholders": "{url} वीडियो का लिंक है, {title} उसका टाइटल, {start} वह जगह जहाँ से वह शुरू होता है (सेकंड में), और {subtitle} पहले सबटाइटल का लिंक।",
+        "programPlaceholders": "{url} वीडियो का लिंक है, {title} उसका टाइटल, {start} वह जगह जहाँ से वह शुरू होता है (सेकंड में), और {subtitle} दिखाए जाने वाले सबटाइटल का लिंक; सबटाइटल न हो तो यह अपने विकल्प के साथ हटा दिया जाता है।",
         "urlTemplate": "URL टेम्पलेट",
         "urlTemplateHint": "myplayer://play?url={url}",
         "urlTemplatePlaceholders": "{url} वीडियो का लिंक है, जो URL के लिए एन्कोड किया गया है, और {url_raw} वही लिंक ज्यों का त्यों।",

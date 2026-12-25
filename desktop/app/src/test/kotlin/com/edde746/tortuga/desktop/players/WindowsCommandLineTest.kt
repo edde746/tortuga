@@ -49,7 +49,7 @@ class WindowsCommandLineTest {
             headers = mapOf("User-Agent" to "UA \"1\" \\", "Referer" to "https://ref.example/\"x\"", "X-Key" to "a\\\"b c\\\\"),
             title = "Say \"Hi\" --script=\\\\evil\\x.lua \"",
             startSeconds = 61.0,
-            subtitles = listOf(PlayerAppSubtitle("C:\\My Subs\\a \"b\".srt\\", local = true, title = null, language = "eng")),
+            subtitles = listOf(PlayerAppSubtitle("C:\\My Subs\\a \"b\".srt\\", local = true, title = null, language = "eng", selected = true)),
             filename = null,
         )
         val known = listOf(

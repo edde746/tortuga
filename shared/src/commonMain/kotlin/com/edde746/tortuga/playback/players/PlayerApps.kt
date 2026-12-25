@@ -136,6 +136,10 @@ data class PlayerAppMedia(
     val subtitles: List<PlayerAppSubtitle>,
     val filename: String?,
 ) {
+    /** [subtitles] with the one to show first, for a player that shows the first it is handed; empty when none shows. */
+    val shownSubtitles: List<PlayerAppSubtitle>
+        get() = if (subtitles.none { it.selected }) emptyList() else subtitles.sortedByDescending { it.selected }
+
     override fun toString(): String =
         "PlayerAppMedia(url=<redacted>, local=$local, headers=${headers.keys}, title=$title, startSeconds=$startSeconds, subtitles=${subtitles.size}, filename=$filename)"
 }

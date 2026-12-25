@@ -1905,7 +1905,7 @@
         "programHint": "mpv oder der vollständige Pfad des Programms",
         "arguments": "Argumente",
         "argumentsHint": "--fs {url}",
-        "programPlaceholders": "{url} ist der Link des Videos, {title} sein Titel, {start} die Startposition in Sekunden und {subtitle} der Link des ersten Untertitels.",
+        "programPlaceholders": "{url} ist der Link des Videos, {title} sein Titel, {start} die Startposition in Sekunden und {subtitle} der Link des angezeigten Untertitels; ohne einen entfällt er samt seiner Option.",
         "urlTemplate": "URL-Vorlage",
         "urlTemplateHint": "myplayer://play?url={url}",
         "urlTemplatePlaceholders": "{url} ist der Link des Videos, für eine URL codiert, und {url_raw} der unveränderte Link.",

@@ -1996,7 +1996,7 @@
         "programHint": "mpv lub pełna ścieżka do programu",
         "arguments": "Argumenty",
         "argumentsHint": "--fs {url}",
-        "programPlaceholders": "{url} to link do wideo, {title} jego tytuł, {start} miejsce rozpoczęcia w sekundach, a {subtitle} link do pierwszych napisów.",
+        "programPlaceholders": "{url} to link do wideo, {title} jego tytuł, {start} miejsce rozpoczęcia w sekundach, a {subtitle} link do wyświetlanych napisów, pomijany wraz z opcją, gdy ich nie ma.",
         "urlTemplate": "Szablon URL",
         "urlTemplateHint": "myplayer://play?url={url}",
         "urlTemplatePlaceholders": "{url} to link do wideo zakodowany do użycia w URL, a {url_raw} link w oryginalnej postaci.",
