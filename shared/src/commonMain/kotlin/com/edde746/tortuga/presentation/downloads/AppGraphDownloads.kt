@@ -11,7 +11,10 @@ import kotlinx.coroutines.flow.Flow
  */
 fun AppGraph.downloadsStore(profileId: String, host: DownloadsHost, playerApps: Flow<List<PlayerApp>>? = null): DownloadsStore? {
     val manager = downloads ?: return null
-    return DownloadsStore(profileId, manager, network, flavor.streamListPolicy.cacheBadge, host, scope, playerApps)
+    return DownloadsStore(
+        profileId, manager, network, flavor.streamListPolicy.cacheBadge, host, scope, playerApps,
+        data.settings.observe(profileId),
+    ) { metaId -> data.library.observeItem(profileId, metaId) }
 }
 
 /** The Keep synced screen of [profileId]; null where this device has no downloads (Apple TV). */

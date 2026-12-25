@@ -18,9 +18,16 @@ internal object DownloadRows {
      * title's only download without an episode number as a movie on its own; otherwise its episodes by season (specials
      * last) in episode order, then its downloads without an episode number. [online]: queued downloads wait for a
      * connection otherwise. [cacheWording]: failures may speak of instant streams (not on Apple). [playsWith]: this
-     * device has player apps that open the files, so a completed download offers "Play with…".
+     * device has player apps that open the files, so a completed download offers "Play with…". [blurs]: the profile
+     * hides the still of this download's episode.
      */
-    fun groups(downloads: List<Download>, online: Boolean, cacheWording: Boolean, playsWith: Boolean): List<DownloadGroup> =
+    fun groups(
+        downloads: List<Download>,
+        online: Boolean,
+        cacheWording: Boolean,
+        playsWith: Boolean,
+        blurs: (Download) -> Boolean = { false },
+    ): List<DownloadGroup> =
         downloads.groupBy { it.metaId }.map { (metaId, ofTitle) ->
             val first = ofTitle.first()
             val movie = ofTitle.singleOrNull()?.takeIf { it.episode == null }
@@ -34,7 +41,7 @@ internal object DownloadRows {
                     seasons = emptyList(),
                     videos = emptyList(),
                     videosTitle = T.downloads.otherVideos,
-                    movie = row(movie, online, cacheWording, playsWith),
+                    movie = row(movie, online, cacheWording, playsWith, blurs),
                     deleteText = T.downloads.action.deleteGroup,
                     moreLabel = T.detail.moreActionsNamed(isolate(first.title)),
                 )
@@ -55,10 +62,10 @@ internal object DownloadRows {
                             DownloadSeason(
                                 season = season,
                                 title = if (season == 0) T.detail.specials else T.detail.season(season.toString()),
-                                episodes = inSeason.sortedBy { it.episode }.map { row(it, online, cacheWording, playsWith) },
+                                episodes = inSeason.sortedBy { it.episode }.map { row(it, online, cacheWording, playsWith, blurs) },
                             )
                         },
-                    videos = videos.map { row(it, online, cacheWording, playsWith) },
+                    videos = videos.map { row(it, online, cacheWording, playsWith, blurs) },
                     videosTitle = T.downloads.otherVideos,
                     movie = null,
                     deleteText = T.downloads.action.deleteGroup,
@@ -77,8 +84,8 @@ internal object DownloadRows {
         return DownloadDeleteDialog(text.title(count(downloads), isolate(name)), text.message, text.confirm, text.cancel)
     }
 
-    /** One download's row; [playsWith] as [groups] takes it. */
-    fun row(download: Download, online: Boolean, cacheWording: Boolean, playsWith: Boolean): DownloadRow {
+    /** One download's row; [playsWith] and [blurs] as [groups] takes them. */
+    fun row(download: Download, online: Boolean, cacheWording: Boolean, playsWith: Boolean, blurs: (Download) -> Boolean = { false }): DownloadRow {
         val title = title(download)
         return DownloadRow(
             id = download.id,
@@ -99,6 +106,8 @@ internal object DownloadRows {
             failureText = download.failure?.takeIf { download.status == DownloadStatus.FAILED }?.let { DownloadText.failure(it, cacheWording) },
             actions = actions(download, playsWith),
             moreLabel = T.detail.moreActionsNamed(isolate(title)),
+            // The title's poster gives nothing away.
+            blurred = download.thumbnail != null && blurs(download),
         )
     }
 

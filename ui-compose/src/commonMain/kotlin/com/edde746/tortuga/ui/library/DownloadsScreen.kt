@@ -441,7 +441,7 @@ private fun DownloadRowItem(
             ArtworkRow(
                 stacked,
                 gap = RowInset,
-                artwork = { Artwork(artwork, poster) },
+                artwork = { Artwork(artwork, poster, row.blurred) },
                 modifier = Modifier.padding(RowInset),
                 trailing = { DownloadMark(row.status.icon, row.progress?.toFloat()?.takeIf { row.status == DownloadStatus.DOWNLOADING }) },
             ) {

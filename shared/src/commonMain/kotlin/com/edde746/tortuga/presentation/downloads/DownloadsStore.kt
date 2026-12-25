@@ -1,5 +1,8 @@
 package com.edde746.tortuga.presentation.downloads
 
+import com.edde746.tortuga.data.library.LibraryItem
+import com.edde746.tortuga.data.library.WatchedBitField
+import com.edde746.tortuga.data.settings.ProfileSettings
 import com.edde746.tortuga.downloads.Download
 import com.edde746.tortuga.downloads.DownloadManager
 import com.edde746.tortuga.downloads.DownloadStatus
@@ -7,11 +10,14 @@ import com.edde746.tortuga.downloads.DownloadStorage
 import com.edde746.tortuga.net.NetworkState
 import com.edde746.tortuga.playback.players.PlayerApp
 import com.edde746.tortuga.playback.session.localPlayRequest
+import com.edde746.tortuga.presentation.board.shownProgress
+import com.edde746.tortuga.presentation.detail.hidesSpoilers
 import com.edde746.tortuga.presentation.players.playWithMenu
 import com.edde746.tortuga.strings.T
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -19,6 +25,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -43,8 +54,12 @@ import kotlinx.coroutines.launch
  * - While the profile has Keep synced rules, a row leads to their screen ([DownloadsUiState.keepSynced],
  *   [openKeepSynced]).
  *
+ * With the profile's settings blurring unwatched episodes, a row that shows an episode's still blurs it while its
+ * title's library item has the episode neither watched nor started ([hidesSpoilers]), as Detail and the Calendar do.
+ *
  * Call everything on the main thread; [release] ends it.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class DownloadsStore internal constructor(
     private val profileId: String,
     private val downloads: DownloadManager,
@@ -54,6 +69,9 @@ class DownloadsStore internal constructor(
     parentScope: CoroutineScope,
     /** This device's player apps as they're found, where they can open the downloads' files; null otherwise. */
     private val playerApps: Flow<List<PlayerApp>>? = null,
+    settings: Flow<ProfileSettings>,
+    /** The profile's library item of a title, by its id. */
+    private val libraryItem: (metaId: String) -> Flow<LibraryItem?>,
 ) {
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
 
@@ -68,6 +86,9 @@ class DownloadsStore internal constructor(
 
     /** The queue stopped after failures in a row ([DownloadManager.stoppedByFailures]). */
     private var stopped = false
+
+    /** The downloads whose still the profile may see, watched or started, while it blurs the others; null while it blurs none. */
+    private var revealed: Set<Long>? = null
 
     /** How many Keep synced rules the profile has. */
     private var rules = 0
@@ -111,6 +132,18 @@ class DownloadsStore internal constructor(
                     publish()
                 }
             }
+        }
+        scope.launch {
+            val videos = downloads.downloads(profileId)
+                .map { list -> list.filter { it.thumbnail != null }.map { Episode(it.id, it.type, it.metaId, it.videoId) } }
+                .distinctUntilChanged()
+            settings.map { it.blurUnwatched }.distinctUntilChanged()
+                .flatMapLatest { on -> if (on) videos.flatMapLatest { seen(it) } else flowOf(null) }
+                .distinctUntilChanged()
+                .collect {
+                    revealed = it
+                    publish()
+                }
         }
         scope.launch {
             downloads.keepSyncedRules(profileId).collect {
@@ -242,6 +275,25 @@ class DownloadsStore internal constructor(
         }
     }
 
+    /** The video of the download [id], as [seen] looks for it in the library. */
+    private data class Episode(val id: Long, val type: String, val metaId: String, val videoId: String)
+
+    /** The ids of [episodes] the profile has watched or started. */
+    private fun seen(episodes: List<Episode>): Flow<Set<Long>> {
+        val titles = episodes.groupBy { it.metaId }.map { (metaId, ofTitle) ->
+            libraryItem(metaId).map { item -> if (item == null) emptyList() else seen(ofTitle, item) }
+        }
+        return if (titles.isEmpty()) flowOf(emptySet()) else combine(titles) { ids -> ids.flatMapTo(hashSetOf()) { it } }
+    }
+
+    private suspend fun seen(ofTitle: List<Episode>, item: LibraryItem): List<Long> {
+        val started = item.state.videoId?.takeIf { item.shownProgress() != null }
+        val first = ofTitle.first()
+        val meta = if (item.state.watchedVideos != null) downloads.savedMeta(first.type, first.metaId) else null
+        val watched = meta?.let { WatchedBitField.of(item.state.watchedVideos, it) }
+        return ofTitle.filter { it.videoId == started || watched?.isWatched(it.videoId) == true }.map { it.id }
+    }
+
     private fun publish() {
         mutableState.value = buildState()
     }
@@ -254,12 +306,14 @@ class DownloadsStore internal constructor(
         if (deleted?.isEmpty() == true) deleting = null
         // Downloads wait for the user: the queue stopped, and Resume all is what runs it again.
         val waiting = stopped && list.any { it.status == DownloadStatus.QUEUED }
+        val seen = revealed
+        val blurs = { download: Download -> hidesSpoilers(blurUnwatched = seen != null, watched = seen != null && download.id in seen, started = false) }
         return DownloadsUiState(
             title = text.title,
             body = when {
                 !listKnown -> DownloadsBody.Loading
                 list.isEmpty() -> DownloadsBody.Empty(text.empty)
-                else -> DownloadsBody.Groups(DownloadRows.groups(list, online, cacheWording, playsWith = playWith != null))
+                else -> DownloadsBody.Groups(DownloadRows.groups(list, online, cacheWording, playsWith = playWith != null, blurs))
             },
             offlineNote = if (online) null else text.offline,
             stoppedNote = text.stopped.takeIf { waiting },

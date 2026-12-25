@@ -121,6 +121,7 @@ data class DownloadSeason(val season: Int, val title: String, val episodes: List
  * @param actions what can be done with it (play, "Play with…", pause, resume, retry, pick a stream, cancel, delete, go
  *   to the title), in the order its menu lists them.
  * @param moreLabel the name of its menu button: "More actions for 3. Open Wide, O Earth", the title isolated.
+ * @param blurred [artwork] is the still of an episode neither watched nor started, and the profile blurs those.
  */
 data class DownloadRow(
     val id: Long,
@@ -137,6 +138,7 @@ data class DownloadRow(
     val failureText: String?,
     val actions: List<DownloadActionItem>,
     val moreLabel: String,
+    val blurred: Boolean = false,
 )
 
 /** What can be done with a download ([DownloadsStore.perform]). */

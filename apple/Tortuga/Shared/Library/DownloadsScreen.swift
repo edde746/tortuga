@@ -367,7 +367,9 @@ private struct DownloadRowView: View {
 
     private var label: some View {
         (stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))) {
-            DownloadArtwork(url: row.artwork, poster: poster, width: poster ? DownloadArtwork.posterWidth : DownloadArtwork.thumbnailWidth)
+            DownloadArtwork(
+                url: row.artwork, poster: poster, width: poster ? DownloadArtwork.posterWidth : DownloadArtwork.thumbnailWidth, blurred: row.blurred
+            )
             VStack(alignment: .leading, spacing: 2) {
                 if let subtitle = row.subtitle {
                     Text(subtitle)
@@ -442,11 +444,12 @@ private struct DownloadRowView: View {
 }
 
 /// A download's artwork, or a Keep synced rule's poster (`KeepSyncedScreen`): a poster (2:3) or an episode's still
-/// (16:9), a film symbol until it loads or without one.
+/// (16:9), `blurred` past recognition where the profile hides it, a film symbol until it loads or without one.
 struct DownloadArtwork: View {
     let url: String?
     let poster: Bool
     let width: CGFloat
+    var blurred = false
 
     /// A movie's or a series' poster, 78 pt tall: taller than a movie row's lines.
     static let posterWidth: CGFloat = 52
@@ -456,7 +459,7 @@ struct DownloadArtwork: View {
     var body: some View {
         ZStack {
             Palette.surfaceContainerHigh
-            RemoteImage(url: url) {
+            RemoteImage(url: url, blurred: blurred) {
                 Image(systemName: "film")
                     .foregroundStyle(Palette.onSurfaceVariant)
             }
