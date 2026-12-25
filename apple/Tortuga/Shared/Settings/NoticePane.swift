@@ -11,7 +11,7 @@ import TortugaKit
 ///
 /// On iOS the page is a settings form, whose rows are made as they scroll in. On Apple TV and the Mac a form makes every
 /// row up front, each an accessibility element, and mpv-build's texts are some 11,000 paragraphs: VoiceOver and UI
-/// tests waited on the page. There it is a lazy stack drawn as the settings form.
+/// tests waited on the page. There the texts are a lazy stack drawn as the settings form.
 ///
 /// Accessibility identifiers: `settings.notice.link`, `settings.notice.text` (the first licence file's header), then
 /// `settings.notice.text.<file>`.
@@ -21,6 +21,7 @@ struct NoticePane: View {
 
     #if os(tvOS)
     @State private var scroll = RemoteScroll()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     #endif
 
     var body: some View {
@@ -61,40 +62,31 @@ struct NoticePane: View {
         #else
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: 0) {
+                    // Not in the lazy stack, which lets go of rows out of sight, and with the heading of the focused link.
                     heading
                         .id("top")
-                    ForEach(Array((page.texts ?? []).enumerated()), id: \.offset) { file, text in
-                        Text(text.path)
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        ForEach(Array((page.texts ?? []).enumerated()), id: \.offset) { file, text in
                             #if os(tvOS)
-                            .textCase(.uppercase)
-                            .foregroundStyle(.tertiary)
-                            #else
-                            .font(.headline)
-                            #endif
-                            .padding(.horizontal, Self.rowInset)
-                            .padding(.top, Self.headerTop)
-                            .padding(.bottom, Self.headerBottom)
-                            .accessibilityAddTraits(.isHeader)
-                            .accessibilityIdentifier(file == 0 ? "settings.notice.text" : "settings.notice.text.\(file)")
-                        // Each row identified by its id for `scrollTo`: a lazy stack scrolls to its rows by their `ForEach` identity.
-                        ForEach(text.paragraphs.indices.map { (id: "\(file):\($0)", index: $0) }, id: \.id) { row in
-                            Text(text.paragraphs[row.index])
-                                .font(.body)
-                                .fixedSize(horizontal: false, vertical: true)
-                                #if os(macOS)
-                                .textSelection(.enabled)
-                                #endif
-                                .padding(Self.paragraphPadding)
-                                .frame(maxWidth: .infinity, minHeight: Self.paragraphHeight, alignment: .leading)
-                                #if os(tvOS)
-                                .modifier(scroll.tracking(row.id, order: [file, row.index]))
-                                #else
-                                .background(Self.groupFill, in: Self.rowShape(first: row.index == 0, last: row.index == text.paragraphs.count - 1))
-                                .overlay(alignment: .top) {
-                                    if row.index > 0 { hairline }
+                            // Each row identified by its place for `scrollTo`: a lazy stack scrolls to its rows by their
+                            // `ForEach` identity. The header is a row too, so a page never starts under it.
+                            ForEach((-1..<text.paragraphs.count).map { NoticeRow(file: file, index: $0) }, id: \.self) { row in
+                                Group {
+                                    if row.index < 0 { header(file, text) } else { paragraph(text.paragraphs[row.index]) }
                                 }
-                                #endif
+                                .modifier(scroll.tracking(row))
+                            }
+                            #else
+                            header(file, text)
+                            ForEach(text.paragraphs.indices, id: \.self) { index in
+                                paragraph(text.paragraphs[index])
+                                    .background(Self.groupFill, in: Self.rowShape(first: index == 0, last: index == text.paragraphs.count - 1))
+                                    .overlay(alignment: .top) {
+                                        if index > 0 { hairline }
+                                    }
+                            }
+                            #endif
                         }
                     }
                 }
@@ -107,13 +99,45 @@ struct NoticePane: View {
             .background(Palette.background)
             #if os(tvOS)
             .onMoveCommand { direction in
-                if let row = scroll.target(direction) { withAnimation { proxy.scrollTo(row, anchor: .top) } }
+                guard let target = scroll.target(direction, in: page.texts ?? []) else { return }
+                withAnimation(reduceMotion ? nil : .default) {
+                    if let row = target.row { proxy.scrollTo(row, anchor: target.anchor) } else { proxy.scrollTo("top", anchor: .top) }
+                }
             }
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { scroll.viewport = $0 }
             #endif
         }
         #endif
     }
+
+    #if !os(iOS)
+    /// A licence file's path, over its paragraphs.
+    private func header(_ file: Int, _ text: NoticeText) -> some View {
+        Text(text.path)
+            #if os(tvOS)
+            .textCase(.uppercase)
+            .foregroundStyle(.tertiary)
+            #else
+            .font(.headline)
+            #endif
+            .padding(.horizontal, Self.rowInset)
+            .padding(.top, Self.headerTop)
+            .padding(.bottom, Self.headerBottom)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier(file == 0 ? "settings.notice.text" : "settings.notice.text.\(file)")
+    }
+
+    private func paragraph(_ text: String) -> some View {
+        Text(text)
+            .font(.body)
+            .fixedSize(horizontal: false, vertical: true)
+            #if os(macOS)
+            .textSelection(.enabled)
+            #endif
+            .padding(Self.paragraphPadding)
+            .frame(maxWidth: .infinity, minHeight: Self.paragraphHeight, alignment: .leading)
+    }
+    #endif
 
     #if os(tvOS)
     /// The licence and the link as the form's rows: two platters, the focused link white.
@@ -222,54 +246,94 @@ struct NoticePane: View {
 }
 
 #if os(tvOS)
-/// Where the remote's Down and Up take a page whose text has nothing to focus: the row half a screen further down or
-/// up, from where each tracked row is on screen (`tracking`), the page's top (the row `top`) once Up reaches the start.
+/// A row of a notice's texts: a paragraph of a file, or the file's header (`index` -1).
+struct NoticeRow: Hashable, Comparable {
+    let file: Int
+    let index: Int
+
+    static func < (a: NoticeRow, b: NoticeRow) -> Bool { (a.file, a.index) < (b.file, b.index) }
+
+    /// The row after this one in `texts`; nil after the last.
+    func next(in texts: [NoticeText]) -> NoticeRow? {
+        if index + 1 < texts[file].paragraphs.count { return NoticeRow(file: file, index: index + 1) }
+        return file + 1 < texts.count ? NoticeRow(file: file + 1, index: -1) : nil
+    }
+}
+
+/// Where the remote's Down and Up take a page whose text has nothing to focus: half a screen further down or up, to the
+/// top of a row, from where each tracked row is on screen (`tracking`). No press passes text that hasn't shown: a row
+/// taller than the screen (FFmpeg's list of files is one paragraph of 45 lines) scrolls through by half screens too.
 @MainActor
 final class RemoteScroll {
-    /// The scrolling view's frame on screen.
-    var viewport: CGRect = .zero
-    /// Each tracked row's last top on screen. Kept for a row the lazy stack has let go of too: Up goes by its last top.
-    private var tops: [String: CGFloat] = [:]
-    /// The tracked rows, in their order. Each frame of a scroll moves every row on screen, and mpv-build's texts have
-    /// some 11,000: a row's top is found by its id, and a row first seen goes in its place, not the whole list sorted.
-    private var rows: [(id: String, order: [Int])] = []
-
-    /// Records the top of the row `id`, `order` its place among the rows, as it moves.
-    func tracking(_ id: String, order: [Int]) -> some ViewModifier {
-        Tracking(id: id, order: order, scroll: self)
+    /// Where a press scrolls to: `anchor` of the row on the same point of the view; the page's top without a row.
+    struct Target {
+        var row: NoticeRow?
+        var anchor: UnitPoint = .top
     }
 
-    /// The row to scroll to the top for a press towards `direction`; nil for Left and Right, past the end, or at the top.
-    func target(_ direction: MoveCommandDirection) -> String? {
+    /// The scrolling view's frame on screen.
+    var viewport: CGRect = .zero
+    /// Each tracked row's last frame on screen, across. Kept for a row the lazy stack has let go of too: Up goes by it.
+    private var frames: [NoticeRow: ClosedRange<CGFloat>] = [:]
+    /// The tracked rows, in their order. Each frame of a scroll moves every row on screen, and mpv-build's texts have
+    /// some 11,000: a row's frame is found by its id, and a row first seen goes in its place, not the whole list sorted.
+    private var rows: [NoticeRow] = []
+
+    /// Records where `row` is as it moves.
+    func tracking(_ row: NoticeRow) -> some ViewModifier {
+        Tracking(row: row, scroll: self)
+    }
+
+    /// Where a press towards `direction` scrolls `texts`; nil for Left and Right, at the end, or at the top.
+    func target(_ direction: MoveCommandDirection, in texts: [NoticeText]) -> Target? {
         let half = viewport.height / 2
         switch direction {
         case .down:
-            return rows.first { tops[$0.id]! >= viewport.minY + half }?.id
+            // The first row that starts in the lower half: everything above it has shown.
+            if let row = rows.first(where: { (viewport.midY...viewport.maxY).contains(top($0)) }) { return Target(row: row) }
+            // Else one row runs from the upper half to the bottom, or past it.
+            guard let row = rows.last(where: { top($0) < viewport.midY }) else { return nil }
+            let below = frames[row]!.upperBound - viewport.maxY
+            if below > 1 { return Target(row: row, anchor: anchor(of: row, at: top(row) - min(half, below))) }
+            return row.next(in: texts).map { Target(row: $0) }
         case .up:
-            guard let first = rows.first, tops[first.id]! < viewport.minY else { return nil }
-            return rows.last { tops[$0.id]! <= viewport.minY - half }?.id ?? "top"
+            guard let first = rows.first, top(first) < viewport.minY else { return nil }
+            guard let row = rows.last(where: { top($0) <= viewport.minY - half }) else { return Target() }
+            return Target(row: row, anchor: anchor(of: row, at: top(row) + half))
         default:
             return nil
         }
     }
 
-    fileprivate func record(_ id: String, _ order: [Int], _ y: CGFloat) {
-        guard tops.updateValue(y, forKey: id) == nil else { return }
+    private func top(_ row: NoticeRow) -> CGFloat { frames[row]!.lowerBound }
+
+    /// The anchor that puts the top of `row` at `y`, as near as keeps a row taller than the view filling it; a row that
+    /// fits goes to the view's top.
+    private func anchor(of row: NoticeRow, at y: CGFloat) -> UnitPoint {
+        let past = frames[row]!.upperBound - top(row) - viewport.height
+        guard past > 0 else { return .top }
+        return UnitPoint(x: 0, y: min(max((viewport.minY - y) / past, 0), 1))
+    }
+
+    fileprivate func record(_ row: NoticeRow, _ frame: ClosedRange<CGFloat>) {
+        guard frames.updateValue(frame, forKey: row) == nil else { return }
         var low = 0, high = rows.count
         while low < high {
             let middle = (low + high) / 2
-            if rows[middle].order.lexicographicallyPrecedes(order) { low = middle + 1 } else { high = middle }
+            if rows[middle] < row { low = middle + 1 } else { high = middle }
         }
-        rows.insert((id, order), at: low)
+        rows.insert(row, at: low)
     }
 
     private struct Tracking: ViewModifier {
-        let id: String
-        let order: [Int]
+        let row: NoticeRow
         let scroll: RemoteScroll
 
         func body(content: Content) -> some View {
-            content.onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { scroll.record(id, order, $0) }
+            content.onGeometryChange(for: ClosedRange<CGFloat>.self) {
+                let frame = $0.frame(in: .global)
+                return frame.minY...frame.maxY
+            } action: { scroll.record(row, $0) }
         }
     }
 }

@@ -218,6 +218,12 @@ final class SettingsTests: TortugaUITestCase {
         requireFocus("settings.notice.link", timeout: 10, "mpv-build's page opens with focus on its project page's link")
         requireText("settings.notice.text", contains: "ffmpeg/", timeout: 10, "mpv-build's page starts with FFmpeg's licence text")
         shot("mpv-build's page")
+        press(.down, count: 6)
+        requireFocus("settings.notice.link", "screens further down focus is still on the link")
+        shot("mpv-build's page scrolled")
+        let first = element("settings.notice.text")
+        for _ in 0..<8 where !(first.exists && app.frame.contains(first.frame)) { press(.up) }
+        if !first.exists || !app.frame.contains(first.frame) { fail("Up doesn't come back to the start of mpv-build's page") }
     }
 
     func testSectionTitlesShowAloneOverTheRowsScrolledUnderThem() throws {
