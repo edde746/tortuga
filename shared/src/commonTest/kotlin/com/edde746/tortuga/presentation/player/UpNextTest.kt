@@ -138,6 +138,22 @@ class UpNextTest {
         assertEquals(1, session.nextEpisodes)
     }
 
+    /** The next episode's stream still resolves while the engine has the old file: its end plays nothing further. */
+    @Test
+    fun theEpisodeLeftBringsNothingUpWhileTheNextResolves() = playerTest {
+        sessionInfo { it.copy(nextEpisode = next) }
+        playing(position = 580.0, duration = 600.0)
+        dispatch(PlayerCommand.NextEpisode)
+        sessionInfo { it.copy(resolving = true) }
+        position(300.0)
+        position(595.0)
+        assertNull(state.prompt)
+        engineState { it.copy(positionSeconds = 600.0, eof = true, paused = true) }
+        dispatch(PlayerCommand.Play)
+        assertEquals(1, session.nextEpisodes)
+        assertEquals(emptyList(), engine.seeks, "nor does Play start it over")
+    }
+
     @Test
     fun onTvFocusMovingCancelsIt() = playerTest(InputProfile.TV) {
         sessionInfo { it.copy(nextEpisode = next) }

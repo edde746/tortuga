@@ -679,7 +679,7 @@ class PlayerStore(
         }
         if (info.live && command.seeks && (rewindWindow() == null || !command.seeksLive)) return
         val pausing = command == PlayerCommand.Pause ||
-            command == PlayerCommand.TogglePause && !engineState.eof && !paused.resolve(engineState.paused)
+            command == PlayerCommand.TogglePause && !ended() && !paused.resolve(engineState.paused)
         if (pausing && !system) mutableUserPauses.tryEmit(Unit)
         // A stop on this device for one who doesn't control the room's playback is this device's alone, and so is the
         // Play that ends it.
@@ -691,14 +691,14 @@ class PlayerStore(
         if (room != null) {
             when (command) {
                 PlayerCommand.TogglePause ->
-                    return if (engineState.eof || paused.resolve(engineState.paused)) playInRoom(room) else room.pause()
+                    return if (ended() || paused.resolve(engineState.paused)) playInRoom(room) else room.pause()
                 PlayerCommand.Play -> return playInRoom(room)
                 PlayerCommand.Pause -> return room.pause()
                 else -> Unit
             }
         }
         when (command) {
-            PlayerCommand.TogglePause -> if (engineState.eof || paused.resolve(engineState.paused)) playOrStartOver() else setPaused(true)
+            PlayerCommand.TogglePause -> if (ended() || paused.resolve(engineState.paused)) playOrStartOver() else setPaused(true)
             PlayerCommand.Play -> playOrStartOver()
             PlayerCommand.Pause -> setPaused(true)
             // Whoever controls the room's playback, or anyone outside a room: the system's pause is Pause, its resume
@@ -937,6 +937,9 @@ class PlayerStore(
         if (paused && sleep.asking != null) sleep.cancel()
     }
 
+    /** The file playing is at its end; one left for the next video, whose stream still resolves, no longer counts. */
+    private fun ended(): Boolean = engineState.eof && !info.resolving
+
     /**
      * Plays; at the end of the file it starts over. There mpv keeps the last frame and pauses again at once (keep-open),
      * so a bare unpause would leave the request to play pending and the button reading Pause while nothing plays. A live
@@ -944,7 +947,7 @@ class PlayerStore(
      */
     private fun playOrStartOver() = update {
         // A live playback that ended has nothing to start over: its stream is gone.
-        if (engineState.loaded && engineState.eof && !info.live) {
+        if (engineState.loaded && ended() && !info.live) {
             val target = seekTo(0.0)
             watch?.onLocalSeek(target)
         }
@@ -958,7 +961,7 @@ class PlayerStore(
      * room played from its end at once, so a bare play would only show "Finished" again.
      */
     private fun playInRoom(room: PlayerWatch) {
-        if (engineState.loaded && engineState.eof && !info.live) room.onLocalSeek(0.0)
+        if (engineState.loaded && ended() && !info.live) room.onLocalSeek(0.0)
         room.play()
     }
 
@@ -1427,19 +1430,19 @@ class PlayerStore(
     // The prompt button: skipping and up next
 
     /**
-     * The intros, recaps and credits of the file playing; none until it's loaded, so no other file's chapters count, and
-     * none live.
+     * The intros, recaps and credits of the file playing; none until it's loaded, nor while another stream resolves, so
+     * no other file's chapters count, and none live.
      */
     private fun segments(): List<SkipSegment> =
-        if (engineState.loaded && !info.live) skipSegments(engineState.chapters to engineState.durationSeconds) else emptyList()
+        if (engineState.loaded && !info.resolving && !info.live) skipSegments(engineState.chapters to engineState.durationSeconds) else emptyList()
 
     /**
-     * Up next may come up: a next episode, a loaded file the session took as the video (not still [SessionInfo.judging])
-     * that didn't fail and isn't an error video's message or live, no sleep timer for the end of the video (it stops
-     * there), and in a room only for the host, whose next episode it is.
+     * Up next may come up: a next episode, a loaded file the session took as the video (not still [SessionInfo.judging],
+     * nor one left while another stream resolves) that didn't fail and isn't an error video's message or live, no sleep
+     * timer for the end of the video (it stops there), and in a room only for the host, whose next episode it is.
      */
     private fun upNextEligible(): Boolean = info.nextEpisode != null && !sleep.atEndOfVideo && engineState.loaded &&
-        !info.judging && info.failure == null && info.errorVideo == null && !info.live &&
+        !info.resolving && !info.judging && info.failure == null && info.errorVideo == null && !info.live &&
         watchUi?.canChangeEpisode != false
 
     /** Skipping [segment] plays the next episode: credits to the end, with up next in their place. */
