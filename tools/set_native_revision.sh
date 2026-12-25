@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Moves Tortuga's mpv dependency to commits of github.com/edde746/mpv-build.
 #
-# mpv-build publishes content-addressed binaries on every push to main, so a commit names the exact bytes for
-# every platform. Each platform records its own commit, and these sites carry the pins:
+# mpv-build builds content-addressed binaries for every push to main and records them in artifacts.json in a commit of
+# its own ("chore: binaries for <sha>"), which can come hours after the change it builds. That commit is the one to pin:
+# it names the exact bytes for every platform, while the change's own commit still names the build before it. Each
+# platform records its own commit, and these sites carry the pins:
 #   mpv-build.lock.json                 the Linux, Windows and Apple commits; the Linux and Windows tarballs (read by
 #                                       mpv-build's dev.edde746.mpv-artifacts plugin)
 #   apple/project.yml                   the MPVKit Swift package revision (the line tagged "# mpv-build pin"), which
@@ -46,8 +48,9 @@
 # published is omitted and reported; consumers then fail instead of falling back to an unpinned source.
 #
 # Usage: tools/set_native_revision.sh [--only <linux|windows|apple>] <40-char sha | latest>
-#   latest = the current head of mpv-build's main branch. Without --only every platform moves to the commit; with it
-#   only that platform's entry (and for apple apple/project.yml) does.
+#   latest = the newest commit on mpv-build's main branch that changed artifacts.json. The script says when main is
+#   ahead of it, and for a commit given by its sha, whose build's binaries it carries when they aren't its own. Without
+#   --only every platform moves to the commit; with it only that platform's entry (and for apple apple/project.yml) does.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo="edde746/mpv-build"
@@ -59,10 +62,23 @@ if [[ "${1:-}" == --only ]]; then
   [[ "$only" =~ ^(linux|windows|apple)$ ]] || { echo "unknown platform: $only" >&2; exit 1; }
 fi
 rev="${1:?$usage}"
+[[ "$rev" == latest || "$rev" =~ ^[0-9a-f]{40}$ ]] || { echo "not a full commit sha: $rev" >&2; exit 1; }
+
+# "<sha> <subject>" of the newest commit up to $1 (a branch or sha), of those that changed the file $2 when given.
+newest_commit() {
+  curl -fsSL "https://api.github.com/repos/$repo/commits?sha=$1&per_page=1${2:+&path=$2}" |
+    python3 -c 'import json,sys; c = json.load(sys.stdin)[0]; print(c["sha"], c["commit"]["message"].splitlines()[0])'
+}
+
 if [[ "$rev" == latest ]]; then
-  rev=$(curl -fsSL "https://api.github.com/repos/$repo/commits/main" | python3 -c 'import json,sys; print(json.load(sys.stdin)["sha"])')
+  read -r rev subject < <(newest_commit main artifacts.json)
+  read -r head head_subject < <(newest_commit main)
+  echo "latest binaries: ${rev:0:12} $subject"
+  [[ "$head" == "$rev" ]] || echo "note: main is ahead, at ${head:0:12} ($head_subject); these binaries hold none of the changes since"
+else
+  read -r binaries subject < <(newest_commit "$rev" artifacts.json)
+  [[ "$binaries" == "$rev" ]] || echo "note: ${rev:0:12} has no binaries of its own; it carries those of ${binaries:0:12} ($subject)"
 fi
-[[ "$rev" =~ ^[0-9a-f]{40}$ ]] || { echo "not a full commit sha: $rev" >&2; exit 1; }
 
 manifest=$(curl -fsSL "https://raw.githubusercontent.com/$repo/$rev/artifacts.json")
 REPO="$repo" REV="$rev" ONLY="$only" python3 - "$manifest" <<'EOF'
