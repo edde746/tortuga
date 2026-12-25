@@ -383,7 +383,7 @@ struct SettingsChoicePicker: View {
             Picker(row.title, selection: selection) { options }
                 .pickerStyle(.menu)
                 .labelsHidden()
-                .fixedSize()
+                // As wide as the row at most: a value longer than that wraps.
                 .accessibilityIdentifier(id)
         }
         .disabled(!row.enabled)
