@@ -85,6 +85,34 @@ class PinPadTest {
         assertTrue(lefts[0] < lefts[1] && lefts[1] < lefts[2], "1, 2 and 3 at $lefts")
     }
 
+    /** A window wider than high but too narrow for the pad beside its title keeps every key as large, one under the other. */
+    @Test
+    fun aNarrowShortWindowKeepsTheKeysWhole() = runComposeUiTest {
+        setContent {
+            TortugaTheme {
+                Box(Modifier.size(480.dp, 420.dp)) {
+                    AdaptiveLayout(FormFactor.DESKTOP) {
+                        PinPad(
+                            title = T.profiles.pin.title("Maximiliane-Charlotte von Hohenberg"),
+                            entered = 0,
+                            length = 4,
+                            enteredText = "0 of 4 digits entered",
+                            message = null,
+                            acceptsInput = true,
+                            onDigit = {},
+                            onBackspace = {},
+                            onCancel = {},
+                        )
+                    }
+                }
+            }
+        }
+        val keys = listOf("1", "2", "3").map { onNodeWithText(it).getUnclippedBoundsInRoot() }
+        for (key in keys) assertTrue(key.left >= 0.dp && key.right <= 480.dp, "$key is off the 480 dp window")
+        assertTrue(keys.zipWithNext().all { (left, right) -> left.right <= right.left }, "the keys overlap: $keys")
+        assertTrue(keys.maxOf { it.right - it.left } - keys.minOf { it.right - it.left } < 1.dp, "a key is squeezed: $keys")
+    }
+
     /**
      * TalkBack speaks a wrong PIN as it shows, wherever its focus is, and a lockout as it starts, but not the lockout's
      * countdown as it ticks to the next second.

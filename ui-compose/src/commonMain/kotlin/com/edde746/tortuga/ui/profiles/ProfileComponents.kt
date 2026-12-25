@@ -159,13 +159,13 @@ fun PinPad(
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Column(Modifier.focusEntry(first), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     for (row in DIGIT_ROWS) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(KEY_GAP)) {
                             for (digit in row) {
                                 DigitKey(digit, key, acceptsInput, onDigit, if (digit == 1) Modifier.focusRequester(first) else Modifier)
                             }
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(KEY_GAP)) {
                         Spacer(Modifier.size(key))
                         DigitKey(0, key, acceptsInput, onDigit)
                         TortugaIconButton(
@@ -183,11 +183,13 @@ fun PinPad(
         val cancel: @Composable () -> Unit = {
             TortugaButton(T.profiles.pin.cancel, onCancel, Modifier.layoutProbe("pin.cancel"), style = ButtonStyle.TEXT)
         }
-        if (maxWidth > maxHeight && maxHeight < STACKED_PAD_HEIGHT) {
-            // A wide, short window (a TV, a phone on its side) has no room for the pad under its title: side by side.
-            Row(page, horizontalArrangement = Arrangement.spacedBy(64.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+        val besideWidth = dimens.screenPadding * 2 + MIN_TITLE_WIDTH + BESIDE_GAP + key * 3 + KEY_GAP * 2
+        if (maxWidth > maxHeight && maxHeight < STACKED_PAD_HEIGHT && maxWidth >= besideWidth) {
+            // A wide, short window (a TV, a phone on its side) has no room for the pad under its title: side by side,
+            // the title in the width the keys leave.
+            Row(page, horizontalArrangement = Arrangement.spacedBy(BESIDE_GAP, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
                 Column(
-                    Modifier.widthIn(max = 360.dp),
+                    Modifier.weight(1f, fill = false).widthIn(max = 360.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
@@ -209,6 +211,13 @@ fun PinPad(
 
 /** The window height under which the pad goes beside its title rather than under it (the stacked pad needs about this). */
 private val STACKED_PAD_HEIGHT = 640.dp
+
+/** Between the pad's keys, and between the title and the keys beside it. */
+private val KEY_GAP = 16.dp
+private val BESIDE_GAP = 64.dp
+
+/** The least width the title needs to read well beside the keys; with less they stack, and the page scrolls. */
+private val MIN_TITLE_WIDTH = 200.dp
 
 /**
  * One digit of the pad. It stays focusable while input is paused (checking, locked out) so focus, and with it the
