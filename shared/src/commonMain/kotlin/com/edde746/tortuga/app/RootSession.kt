@@ -139,6 +139,12 @@ class RootSession(
         }
     }
 
+    /**
+     * The app left the screen on a platform that suspends it then ([AppSession.settleAway]): what the running app's
+     * paused playback owes goes out. Runs on the app's main thread whichever thread calls it.
+     */
+    suspend fun settleAway(): Unit = withContext(graph.scope.coroutineContext.minusKey(Job)) { app?.settleAway() }
+
     /** Ends the running app and the gate. Later calls do nothing. */
     fun close() {
         if (closed) return

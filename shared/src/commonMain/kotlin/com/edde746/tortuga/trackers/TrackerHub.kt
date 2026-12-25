@@ -145,11 +145,20 @@ class TrackerHub internal constructor(
      * out ([TrackerCoordinator.settle]), for at most [SETTLE_TIMEOUT]; what is still unsent then is dropped (a failed
      * write is queued for the next run as it fails).
      */
-    suspend fun settle() {
+    suspend fun settle() = settle("the quit") { it.settle() }
+
+    /**
+     * The app left the screen where the system suspends it then: every profile's open playback that counts as watched ends
+     * with its stop ([TrackerCoordinator.settleAway]), and what the services' channels hold goes out, for at most
+     * [SETTLE_TIMEOUT]; what is still unsent then goes out as the app comes back, if it does.
+     */
+    suspend fun settleAway() = settle("the app leaving the screen") { it.settleAway() }
+
+    private suspend fun settle(what: String, settle: suspend (TrackerCoordinator) -> Unit) {
         val settled = withTimeoutOrNull(SETTLE_TIMEOUT) {
-            coroutineScope { for (coordinator in coordinators.values) launch { coordinator.settle() } }
+            coroutineScope { for (coordinator in coordinators.values) launch { settle(coordinator) } }
         }
-        if (settled == null) Log.w(TAG) { "the trackers' last writes didn't go out within $SETTLE_TIMEOUT of the quit" }
+        if (settled == null) Log.w(TAG) { "the trackers' last writes didn't go out within $SETTLE_TIMEOUT of $what" }
     }
 
     private companion object {
@@ -161,7 +170,7 @@ class TrackerHub internal constructor(
          */
         val LISTING_MAX_AGE = 30.minutes
 
-        /** The longest a quit waits for the trackers ([settle]). */
+        /** The longest a quit, or the app leaving the screen, waits for the trackers ([settle], [settleAway]). */
         val SETTLE_TIMEOUT = 3.seconds
     }
 }

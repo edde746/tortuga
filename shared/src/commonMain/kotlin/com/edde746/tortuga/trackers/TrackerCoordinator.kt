@@ -273,9 +273,18 @@ class TrackerCoordinator internal constructor(
      * The app is quitting: ends the open playback with its stop (and the watch it recorded) and returns once every
      * service's channel has sent what it holds. Unbounded: [TrackerHub.settle] bounds it.
      */
-    internal suspend fun settle() {
+    internal suspend fun settle() = settle(quitting = true)
+
+    /**
+     * The app left the screen, where the system may end it unasked: [settle], but only a playback that counts as watched
+     * ends. Its stop is what records the watch, once, so what still plays of it afterwards (the credits) is reported no
+     * more; one short of that keeps its session, paused, and goes on from there.
+     */
+    internal suspend fun settleAway() = settle(quitting = false)
+
+    private suspend fun settle(quitting: Boolean) {
         val done = CompletableDeferred<Unit>()
-        events.trySend(Event.Settle(done))
+        events.trySend(Event.Settle(done, quitting))
         done.await()
     }
 
@@ -297,15 +306,15 @@ class TrackerCoordinator internal constructor(
         class Position(override val source: PlaybackObserver, val at: PlaybackPosition) : Event
         class Stopped(override val source: PlaybackObserver, val at: PlaybackPosition) : Event
 
-        /** [settle]'s: behind the playback events sent before it. */
-        class Settle(val done: CompletableDeferred<Unit>) : Event {
+        /** [settle]'s ([quitting]) and [settleAway]'s: behind the playback events sent before it. */
+        class Settle(val done: CompletableDeferred<Unit>, val quitting: Boolean) : Event {
             override val source: PlaybackObserver? get() = null
         }
     }
 
     private suspend fun handle(event: Event) {
         if (event is Event.Settle) {
-            playback?.let(::close)
+            playback?.takeIf { event.quitting || it.crossed || it.reachedThreshold }?.let(::close)
             for (channel in channels.values.toList()) channel.settle()
             event.done.complete(Unit)
             return

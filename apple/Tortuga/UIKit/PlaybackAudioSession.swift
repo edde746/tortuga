@@ -106,6 +106,14 @@ final class PlaybackAudioSession {
         }
     }
 
+    #if os(tvOS)
+    /// The app left the screen, which pauses the playback for good: the end of an interruption that paused it before
+    /// doesn't play it on.
+    func leftTheScreen() {
+        pausedByInterruption = false
+    }
+    #endif
+
     private func activate() {
         do {
             try AVAudioSession.sharedInstance().setActive(true)

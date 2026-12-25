@@ -698,6 +698,23 @@ final class PlayerTests: TortugaUITestCase {
         if !holds(for: 2, { nowPlayingHolds("state=playing") }) { fail("one Play/Pause plays the clip and pauses it again") }
     }
 
+    /// Leaving the app with the TV button pauses the playing 4:3 clip, which stays paused as the viewer comes back.
+    func testLeavingWithTheTVButtonPausesTheVideo() throws {
+        try launchDev(addon: true, open: ["streams:movie:tortuga-4x3:tortuga-4x3"])
+        requireFocus("streams.row.0", timeout: 60, "the 4:3 clip has focus once the Streams screen lists it")
+        press(.select)
+        require("player.video", "Select on the 4:3 clip opens the player")
+        requirePlayback(2, timeout: 90)
+        XCUIRemote.shared.press(.home)
+        _ = app.wait(for: .runningBackground, timeout: 5)
+        app.activate()
+        requireNowPlaying("state=paused", "the TV button pauses the playing clip")
+        if !holds(for: 3, { nowPlayingHolds("state=paused") }) { fail("back in the app the clip plays on by itself") }
+        shot("back in the player")
+        XCUIRemote.shared.press(.playPause)
+        requireNowPlaying("state=playing", "Play/Pause plays the clip on")
+    }
+
     /// The remux's audio menu (three tracks, the delay after a divider) is a card as tall as its rows: the card's
     /// height past the rows' is its title's and its padding's alone, not a 600 pt list mostly empty.
     func testTheAudioMenuIsAsTallAsItsRows() throws {

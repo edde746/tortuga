@@ -6,6 +6,10 @@ import os
 import OSLog
 import TortugaKit
 
+#if os(tvOS)
+import UIKit
+#endif
+
 private let log = Logger(subsystem: "com.edde746.tortuga", category: "app")
 
 /// The process's start (the composition root): builds the shared core off the main thread, then the product's account
@@ -47,6 +51,10 @@ final class AppLaunch {
     @ObservationIgnored private var pendingLink: String?
     /// Whether the scene is in the foreground, for the core that is still starting when the first phase arrives.
     @ObservationIgnored private var inForeground = false
+    #if os(tvOS)
+    /// The background task `settleAway` runs in.
+    @ObservationIgnored private var saving = UIBackgroundTaskIdentifier.invalid
+    #endif
     #if os(macOS)
     /// Whether the window can be seen, whichever app is frontmost, for the core that is still starting; nil before the
     /// first report.
@@ -160,8 +168,53 @@ final class AppLaunch {
         boot?.onBackground()
         #if os(iOS)
         DownloadHandOver.hold()
+        #elseif os(tvOS)
+        settleAway()
         #endif
     }
+
+    #if os(tvOS)
+    /// Off the screen the system suspends the app, and may end it unasked: what the playback owes as `ApplePlayback`
+    /// pauses it (its progress, sync's push, the trackers' reports) goes out first, in the time of a background task.
+    private func settleAway() {
+        if saving == .invalid {
+            saving = UIApplication.shared.beginBackgroundTask(withName: "Saving the playback") { [weak self] in self?.endSaving() }
+        }
+        Task {
+            do {
+                switch phase {
+                case .product(let root):
+                    try await Self.settleAway(UncheckedBox(root.root))
+                #if DEBUG
+                case .dev(let app):
+                    try await Self.settleAway(UncheckedBox(app.session))
+                #endif
+                case .starting, .startFailed, .failed:
+                    break
+                }
+            } catch {
+                log.error("Saving the playback off the screen failed: \(error.localizedDescription)")
+            }
+            endSaving()
+        }
+    }
+
+    private func endSaving() {
+        guard saving != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(saving)
+        saving = .invalid
+    }
+
+    nonisolated private static func settleAway(_ root: UncheckedBox<RootSession>) async throws {
+        try await root.value.settleAway()
+    }
+
+    #if DEBUG
+    nonisolated private static func settleAway(_ app: UncheckedBox<AppSession>) async throws {
+        try await app.value.settleAway()
+    }
+    #endif
+    #endif
 
     #if os(macOS)
     /// The window can be seen, or no longer can (minimized, hidden, covered whole), whichever app is frontmost and whether

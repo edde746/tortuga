@@ -163,8 +163,10 @@ final class ApplePlayback: @preconcurrency PlatformPlayback {
 
     /// The store hears the player go out of sight and come back (`PlayerStore.onVisibleChanged`) until the playback is
     /// released: on the Mac its window's occlusion (minimized, hidden, covered whole, the screen asleep), on iOS and
-    /// tvOS the app going to the background and coming back. On the Mac the video's display layer is recovered as it
-    /// comes back in sight and as the screens wake (`recoverDisplayLayer`).
+    /// tvOS the app going to the background and coming back. Apple TV suspends the app there, so its playback pauses
+    /// first, as the system's pause, and stays paused until the viewer plays it (`AppLaunch` sends what the pause owes).
+    /// On the Mac the video's display layer is recovered as it comes back in sight and as the screens wake
+    /// (`recoverDisplayLayer`).
     private func followVisibility() {
         let center = NotificationCenter.default
         #if os(macOS)
@@ -197,6 +199,11 @@ final class ApplePlayback: @preconcurrency PlatformPlayback {
                     #if os(iOS)
                     self.inBackground = !visible
                     self.decodeVideoWhileSeen()
+                    #elseif os(tvOS)
+                    if !visible {
+                        self.audio?.leftTheScreen()
+                        store.dispatch(command: PlayerCommandSystemPause.shared)
+                    }
                     #endif
                 }
             }

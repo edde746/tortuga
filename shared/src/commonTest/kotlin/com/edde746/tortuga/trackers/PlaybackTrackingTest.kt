@@ -187,6 +187,56 @@ class PlaybackTrackingTest {
         }
     }
 
+    /**
+     * Apple TV left with the TV button, which pauses the video, in a film's credits: the watch is recorded at once, since
+     * the system may end the app, and once, though the viewer comes back and plays the credits to their end.
+     */
+    @Test
+    fun leavingTheScreenPastTheWatchedMarkRecordsTheWatchOnce() = leavingAt(900.0) { h, f ->
+        assertEquals(listOf("scrobble START 0", "scrobble PAUSE 90", "scrobble STOP 90", "reconcile 90"), f.calls(TRAKT))
+        val left = f.calls(TRAKT)
+        h.engine.setPaused(false)
+        h.playTo(990.0)
+        h.session.close()
+        h.advance(30.seconds)
+        assertEquals(left, f.calls(TRAKT))
+    }
+
+    /** Left before the watched mark, the video keeps its one session, paused, and goes on in it. */
+    @Test
+    fun leavingTheScreenBeforeTheWatchedMarkPausesTheSession() = leavingAt(300.0) { h, f ->
+        assertEquals(listOf("scrobble START 0", "scrobble PAUSE 30"), f.calls(TRAKT))
+        h.engine.setPaused(false)
+        h.advance(40.seconds)
+        h.session.close()
+        h.advance(30.seconds)
+        assertEquals(listOf("scrobble START 0", "scrobble PAUSE 30", "scrobble START 30", "scrobble STOP 30"), f.calls(TRAKT))
+    }
+
+    /** A film played to [position] of 1000 s and paused as the app leaves the screen, once what it owes went out. */
+    private fun leavingAt(position: Double, then: suspend (SessionHarness, TrackerFixture) -> Unit) = runTest {
+        val h = SessionHarness(this)
+        h.hostedLinks()
+        val f = TrackerFixture(this)
+        try {
+            f.connect(TRAKT)
+            f.coordinator.follow(h.session)
+            h.start(PlayRequest(MOVIE, MOVIE.id, choice(urlStream("https://addon.example/movie"))))
+            h.engine.open(duration = 1000.0)
+            h.settle()
+            h.playTo(position)
+            h.advance(2.seconds)
+
+            h.engine.setPaused(true)
+            h.session.awaitPaused()
+            assertEquals((position * 1000).toLong(), h.item(MOVIE.id)?.state?.timeOffset)
+            f.hub.settleAway()
+            then(h, f)
+        } finally {
+            f.close()
+        }
+    }
+
     /** A service that doesn't answer holds a quit no longer than the trackers' bound. */
     @Test
     fun aHungServiceHoldsTheQuitThreeSecondsAtMost() = runTest {

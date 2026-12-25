@@ -7,6 +7,7 @@ import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.model.Video
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
@@ -66,6 +67,12 @@ internal class PlaybackRecorder(
     /** Runs [block] after the writes queued before it. */
     fun write(block: suspend () -> Unit) {
         writes.trySend(block)
+    }
+
+    /** Returns once the writes queued so far are made. */
+    suspend fun awaitWritten() {
+        val written = CompletableDeferred<Unit>()
+        if (writes.trySend { written.complete(Unit) }.isSuccess) written.await()
     }
 
     /** Tells [observer] about each video from now on. */

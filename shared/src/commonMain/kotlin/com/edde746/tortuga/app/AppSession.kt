@@ -853,6 +853,27 @@ class AppSession internal constructor(
         }
     }
 
+    /**
+     * The app left the screen on a platform that suspends it then and may end it unasked (Apple TV), the playback asked to
+     * pause ([com.edde746.tortuga.input.PlayerCommand.SystemPause]): returns once that pause is saved, synced and
+     * reported, as far as it goes within the bounds: the progress ([QUIT_PLAYBACK_TIMEOUT]), then the sync push
+     * ([AWAY_PUSH_TIMEOUT]), the trackers, for which a playback that counts as watched ends here
+     * ([com.edde746.tortuga.trackers.TrackerHub.settleAway]), and the addons that get the watch activity
+     * ([AppGraph.settleAddonEvents]). Runs on the app's main thread whichever thread calls it, as [shutdown].
+     */
+    suspend fun settleAway(): Unit = withContext(graph.scope.coroutineContext.minusKey(Job)) {
+        if (closed) return@withContext
+        val session = playback.active?.session
+        if (session != null && withTimeoutOrNull(QUIT_PLAYBACK_TIMEOUT) { session.awaitPaused() } == null) {
+            Log.w(TAG) { "the playback hadn't paused within $QUIT_PLAYBACK_TIMEOUT of the app leaving the screen" }
+        }
+        coroutineScope {
+            launch { profileAccount?.let { withTimeoutOrNull(AWAY_PUSH_TIMEOUT) { it.sync.pushNow() } } }
+            launch { graph.trackers?.settleAway() }
+            launch { graph.settleAddonEvents() }
+        }
+    }
+
     /** The room's hold on this session's playbacks. */
     private fun wireWatchTogether() {
         val room = watchTogether
@@ -1012,5 +1033,11 @@ private class PendingParentCheck(val check: ParentCheck, val cancelled: () -> Un
 
 private const val TAG = "AppSession"
 
-/** The longest a quit waits for the playback's last progress to be saved ([AppSession.shutdown]). */
+/**
+ * The longest a quit, or the app leaving the screen, waits for the playback's last progress to be saved
+ * ([AppSession.shutdown], [AppSession.settleAway]).
+ */
 private val QUIT_PLAYBACK_TIMEOUT = 3.seconds
+
+/** The longest the app leaving the screen waits for sync's push ([AppSession.settleAway]). */
+private val AWAY_PUSH_TIMEOUT = 5.seconds

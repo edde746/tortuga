@@ -63,6 +63,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToLong
@@ -634,6 +635,15 @@ class PlaybackSession internal constructor(
     internal suspend fun awaitClosed() {
         check(closed) { "the session is still open" }
         checkNotNull(scope.coroutineContext[Job]).join()
+    }
+
+    /**
+     * Returns once the engine has paused (as the pause just asked of it lands), ended or has nothing open, and the
+     * progress saved by then is written. Unbounded: its caller bounds it.
+     */
+    internal suspend fun awaitPaused() {
+        engineState.first { !it.loaded || it.paused || it.eof }
+        recorder.awaitWritten()
     }
 
     // Starting and switching
