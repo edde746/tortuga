@@ -11,7 +11,7 @@ internal fun skipMode(optionId: String): SkipMode? = SkipMode.entries.firstOrNul
 
 /**
  * Settings → Playback → Skipping, per profile and synced: what the player does with intros, recaps and credits found in
- * a video's chapters (Off, Show button, Skip automatically); under them, how they are found (chapter names) and how an
+ * a video's chapters (Off, Show button, Skip automatically); under them, how they are found (chapters) and how an
  * automatic skip behaves. Previews after the credits follow the credits' row, and have none of their own.
  */
 internal fun skipSettingsSection(values: ProfileSettings): PlaybackSettingsSection {
