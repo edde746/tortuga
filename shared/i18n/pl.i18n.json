@@ -1181,6 +1181,7 @@
       "profilesHeader": "Profile",
       "privateNote": "Plik zawiera linki do twoich dodatków i historię źródeł, a w nich mogą być klucze API. Zachowaj go dla siebie: każdy, kto ma ten plik, może ich użyć.",
       "exportNote": "Kody PIN, konta serwisów śledzenia, pobrane pliki i ustawienia tego urządzenia nigdy nie trafiają do pliku.",
+      "exportLocked": "Inne profile zablokowane kodem PIN nie trafiają do pliku. Aby wyeksportować taki profil, najpierw go otwórz.",
       "exportAction": "Eksportuj do pliku",
       "saved": "Zapisano ${name}.",
       "saveFailed": "Nie udało się zapisać pliku.",

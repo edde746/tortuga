@@ -1139,6 +1139,7 @@
       "profilesHeader": "Profielen",
       "privateNote": "Het bestand bevat de links van je add-ons en je streamgeschiedenis, waarin API-sleutels kunnen staan. Houd het privé: iedereen met het bestand kan ze gebruiken.",
       "exportNote": "Pincodes, trackeraccounts, downloads en de instellingen van dit apparaat komen nooit in het bestand.",
+      "exportLocked": "Andere profielen die met een pincode zijn vergrendeld, komen niet in het bestand. Open eerst het profiel zelf om het te exporteren.",
       "exportAction": "Exporteren naar bestand",
       "saved": "${name} opgeslagen.",
       "saveFailed": "Het bestand kon niet worden opgeslagen.",

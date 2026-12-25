@@ -1139,6 +1139,7 @@
       "profilesHeader": "Profile",
       "privateNote": "Die Datei enthält Ihre Add-on-Links und den Stream-Verlauf, die API-Schlüssel enthalten können. Behalten Sie die Datei für sich: Wer sie hat, kann diese Schlüssel verwenden.",
       "exportNote": "PINs, Tracker-Konten, Downloads und die Einstellungen dieses Geräts sind nie in der Datei enthalten.",
+      "exportLocked": "Andere mit einer PIN gesperrte Profile sind nicht in der Datei enthalten. Öffnen Sie ein solches Profil, um es zu exportieren.",
       "exportAction": "In Datei exportieren",
       "saved": "${name} wurde gespeichert.",
       "saveFailed": "Die Datei konnte nicht gespeichert werden.",

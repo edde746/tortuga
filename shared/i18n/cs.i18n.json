@@ -1160,6 +1160,7 @@
       "profilesHeader": "Profily",
       "privateNote": "Soubor obsahuje odkazy na vaše doplňky a historii streamů, které mohou obsahovat klíče API. Soubor nikomu nedávejte: kdokoli, kdo ho má, může tyto klíče použít.",
       "exportNote": "Soubor nikdy neobsahuje PINy, účty sledovacích služeb, stažená videa ani nastavení tohoto zařízení.",
+      "exportLocked": "Ostatní profily zamčené PINem v souboru nejsou. Chcete-li některý exportovat, nejprve ho otevřete.",
       "exportAction": "Exportovat do souboru",
       "saved": "Soubor ${name} byl uložen.",
       "saveFailed": "Soubor se nepodařilo uložit.",

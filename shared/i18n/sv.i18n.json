@@ -1139,6 +1139,7 @@
       "profilesHeader": "Profiler",
       "privateNote": "Filen innehåller dina tilläggslänkar och din strömhistorik, som kan innehålla API-nycklar. Håll den privat: alla som har filen kan använda dem.",
       "exportNote": "PIN-koder, spårningskonton, nedladdningar och den här enhetens inställningar finns aldrig med i filen.",
+      "exportLocked": "Andra profiler som är låsta med PIN-kod finns inte med i filen. Öppna profilen först om du vill exportera den.",
       "exportAction": "Exportera till en fil",
       "saved": "${name} har sparats.",
       "saveFailed": "Filen kunde inte sparas.",

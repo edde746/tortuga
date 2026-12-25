@@ -1118,6 +1118,7 @@
       "profilesHeader": "Hồ sơ",
       "privateNote": "Tệp này chứa liên kết tiện ích và lịch sử nguồn phát của bạn, có thể bao gồm khóa API. Hãy giữ kín tệp: bất kỳ ai có tệp này đều có thể sử dụng các khóa đó.",
       "exportNote": "Mã PIN, tài khoản dịch vụ theo dõi, nội dung tải xuống và cài đặt của thiết bị này không bao giờ có trong tệp.",
+      "exportLocked": "Các hồ sơ khác được khóa bằng mã PIN không có trong tệp. Để xuất một hồ sơ, hãy mở hồ sơ đó trước.",
       "exportAction": "Xuất ra tệp",
       "saved": "Đã lưu ${name}.",
       "saveFailed": "Không thể lưu tệp.",

@@ -167,6 +167,7 @@ class DataSettingsStoreTest {
 
         f.data.profiles.setPin(locked.id, "1234")
         runCurrent()
+        assertTrue(T.settings.data.exportLocked in f.store.state.value.exportNote)
         val text = exportText(f)
         assertFalse("Ben" in text)
         assertFalse(movie().name in text)

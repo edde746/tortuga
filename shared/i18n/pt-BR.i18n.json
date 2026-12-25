@@ -1160,6 +1160,7 @@
       "profilesHeader": "Perfis",
       "privateNote": "O arquivo contém os links dos seus addons e o histórico de streams, que podem incluir chaves de API. Mantenha-o privado: qualquer pessoa com o arquivo pode usá-las.",
       "exportNote": "PINs, contas de rastreadores, downloads e as configurações deste dispositivo nunca entram no arquivo.",
+      "exportLocked": "Os outros perfis bloqueados com PIN não entram no arquivo. Para exportar um deles, abra-o primeiro.",
       "exportAction": "Exportar para um arquivo",
       "saved": "${name} salvo.",
       "saveFailed": "Não foi possível salvar o arquivo.",

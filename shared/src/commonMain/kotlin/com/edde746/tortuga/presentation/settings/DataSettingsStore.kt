@@ -275,7 +275,7 @@ class DataSettingsStore internal constructor(
                 DataProfileRow(it.id, SettingToggleRow("export.profile.${it.id}", it.name, null, it.id in ticked))
             },
             privacyNote = text.privateNote.takeIf { DataCategory.ADDONS in exportCategories || DataCategory.STREAMS in exportCategories },
-            exportNote = text.exportNote,
+            exportNote = if (lockedIds().isEmpty()) text.exportNote else text.exportNote + "\n" + text.exportLocked,
             exportLabel = text.exportAction,
             canExport = !working && saveRequest == null && exportCategories.isNotEmpty() && ticked.isNotEmpty(),
             importHeader = text.importHeader,

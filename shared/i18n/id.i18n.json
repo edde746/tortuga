@@ -1118,6 +1118,7 @@
       "profilesHeader": "Profil",
       "privateNote": "File ini berisi tautan add-on dan riwayat stream Anda, yang dapat memuat kunci API. Jaga kerahasiaannya: siapa pun yang memiliki file ini dapat menggunakannya.",
       "exportNote": "PIN, akun pelacak, unduhan, dan pengaturan perangkat ini tidak pernah disertakan dalam file.",
+      "exportLocked": "Profil lain yang dikunci dengan PIN tidak disertakan dalam file. Untuk mengekspornya, buka profil itu terlebih dahulu.",
       "exportAction": "Ekspor ke file",
       "saved": "File ${name} disimpan.",
       "saveFailed": "File tidak dapat disimpan.",
