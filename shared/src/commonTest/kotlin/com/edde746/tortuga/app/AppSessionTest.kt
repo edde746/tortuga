@@ -223,6 +223,18 @@ class AppSessionTest {
     }
 
     @Test
+    fun aTitlesLinkFollowedDuringAPlaybackEndsIt() = runTest {
+        val (app, platform) = app()
+        app.playback.play(MOVIE_REQUEST)
+        runCurrent()
+        app.openLink(DeepLink.Detail("series", "tt1"))
+        runCurrent()
+        assertEquals(listOf(Route.Board, Route.Detail("series", "tt1")), app.navigator.backStack.value)
+        assertNull(app.state.value.playback)
+        assertTrue(platform.playbacks.single().scripted.released)
+    }
+
+    @Test
     fun theTrackPicksGoOnToTheTitlesLaterPlayersNotToAnotherTitle() = runTest {
         val (app, platform) = app()
         app.playback.play(downloaded("tt1:1:1"))

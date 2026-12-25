@@ -470,16 +470,20 @@ class AppSession internal constructor(
     /**
      * Follows a `stremio:` link inside the app. An addon's install link opens Settings' Addons section on its install
      * page ([openAddons]), or where the platform says so ([AppPlatform.installLinksOverScreen]) shows that page over the
-     * screen on top; on a kids profile ([kidsActive]) it opens nothing.
+     * screen on top; on a kids profile ([kidsActive]) it opens nothing. A link that opens a screen ends the playback, as
+     * Back does: nothing plays on under it.
      */
     fun openLink(link: DeepLink) {
         when (link) {
-            is DeepLink.Detail -> navigator.navigate(
-                Route.Detail(
-                    link.type, link.id, link.videoId,
-                    videoAction = if (link.autoPlay && link.videoId != null) DetailVideoAction.AUTO_PLAY_LINK else DetailVideoAction.STREAMS,
-                ),
-            )
+            is DeepLink.Detail -> {
+                navigator.pop(Route.Player)
+                navigator.navigate(
+                    Route.Detail(
+                        link.type, link.id, link.videoId,
+                        videoAction = if (link.autoPlay && link.videoId != null) DetailVideoAction.AUTO_PLAY_LINK else DetailVideoAction.STREAMS,
+                    ),
+                )
+            }
             is DeepLink.Discover -> navigator.openDiscover(link)
             DeepLink.DiscoverDefault -> navigator.select(TopLevelDestination.DISCOVER)
             is DeepLink.Search -> navigator.openSearch(link.query)
