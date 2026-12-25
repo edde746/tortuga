@@ -260,11 +260,15 @@ class DownloadsScreenTest {
         assertTrue(wrong.isEmpty(), wrong.joinToString("\n"))
     }
 
-    /** On TV focus goes from Pause all to the Resume all that takes its place, and back, never to the first download. */
+    /**
+     * On TV focus goes from Pause all to the Resume all that takes its place, and back, never to the first download; it
+     * stays on Resume all as Pause all shows again beside it.
+     */
     @Test
     fun onTvPauseAllHandsFocusToResumeAll() = runComposeUiTest {
         val probe = FocusedProbe()
         var paused by mutableStateOf(false)
+        var another by mutableStateOf(false)
         setContent {
             CompositionLocalProvider(LocalLayoutProbe provides probe) {
                 TortugaTheme {
@@ -274,7 +278,7 @@ class DownloadsScreenTest {
                                 val shown = remember { ScreenFocus { true } }
                                 Box(Modifier.fillMaxSize().then(shown.modifier)) {
                                     CompositionLocalProvider(LocalScreenFocus provides shown) {
-                                        screen(loaded.copy(pauseAllText = text.pauseAll.takeIf { !paused }, resumeAllText = text.resumeAll.takeIf { paused }))
+                                        screen(loaded.copy(pauseAllText = text.pauseAll.takeIf { !paused || another }, resumeAllText = text.resumeAll.takeIf { paused }))
                                     }
                                 }
                             }
@@ -290,6 +294,9 @@ class DownloadsScreenTest {
             waitForIdle()
             assertEquals(expected, probe.focused)
         }
+        another = true
+        waitForIdle()
+        assertEquals("downloads.resumeAll", probe.focused, "another download started")
     }
 
     /**
