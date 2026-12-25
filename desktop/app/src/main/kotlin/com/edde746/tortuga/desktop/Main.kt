@@ -474,6 +474,8 @@ private class DesktopApp(private val start: CoreStart, private val boot: AppBoot
         /** False while the window is minimized (followed in [show]). */
         override var windowVisible by mutableStateOf(true)
 
+        override val fullscreen get() = window.isFullscreen
+
         /** Windows: a screen reader runs (Narrator, NVDA, JAWS), read as the window comes to the front ([readAccessibility]). */
         override var assistiveTechnology by mutableStateOf(false)
 

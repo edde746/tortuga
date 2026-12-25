@@ -29,6 +29,12 @@ interface TortugaPlatform : AppPlatform {
     val windowVisible: Boolean get() = true
 
     /**
+     * The app's window is fullscreen, whoever asked: the player, the window's menu or the desktop's shortcut
+     * (`PlayerStore.onFullscreenChanged`). Desktop only; false elsewhere. Compose state.
+     */
+    val fullscreen: Boolean get() = false
+
+    /**
      * An assistive technology that moves through the controls one at a time runs (Android: TalkBack, Switch Access, Voice
      * Access): the player keeps its controls up meanwhile (`PlayerStore.onAssistiveTechnologyChanged`). Compose state.
      */

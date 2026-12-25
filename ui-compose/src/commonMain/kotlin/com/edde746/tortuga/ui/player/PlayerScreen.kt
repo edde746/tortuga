@@ -154,6 +154,8 @@ fun PlayerRoute(app: AppSession) {
         // Out of sight (a minimized window) the display may sleep. Followed outside composition: a minimized desktop
         // window draws no frames, so it doesn't recompose until it shows again.
         LaunchedEffect(platform, store) { snapshotFlow { platform.windowVisible }.collect(store::onVisibleChanged) }
+        // The window's own way in or out of fullscreen (its menu, the desktop's shortcut), which the player didn't ask.
+        LaunchedEffect(platform, store) { snapshotFlow { platform.fullscreen }.collect(store::onFullscreenChanged) }
         // TalkBack, Switch Access or Voice Access walking the controls one at a time: they stay up.
         LaunchedEffect(platform.assistiveTechnology) { store.onAssistiveTechnologyChanged(platform.assistiveTechnology) }
         // The user's time to act on controls that hide by themselves: they stay at least that long.
