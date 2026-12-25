@@ -2,12 +2,14 @@ package com.edde746.tortuga.ui.library
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -64,6 +66,8 @@ import com.edde746.tortuga.ui.probe.FocusedProbe
 import com.edde746.tortuga.ui.probe.LocalLayoutProbe
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.TortugaTheme
+import dev.edde746.focus.LocalScreenFocus
+import dev.edde746.focus.ScreenFocus
 import dev.edde746.focus.arrowKeyFocus
 import java.io.File
 import javax.imageio.ImageIO
@@ -254,6 +258,38 @@ class DownloadsScreenTest {
             if (probe.focused != "downloads.row.${movie.id}") wrong += "${listOfNotNull(pauseAll, resumeAll)}: Down from $from went to ${probe.focused}"
         }
         assertTrue(wrong.isEmpty(), wrong.joinToString("\n"))
+    }
+
+    /** On TV focus goes from Pause all to the Resume all that takes its place, and back, never to the first download. */
+    @Test
+    fun onTvPauseAllHandsFocusToResumeAll() = runComposeUiTest {
+        val probe = FocusedProbe()
+        var paused by mutableStateOf(false)
+        setContent {
+            CompositionLocalProvider(LocalLayoutProbe provides probe) {
+                TortugaTheme {
+                    Box(Modifier.size(960.dp, 540.dp)) {
+                        AdaptiveLayout(FormFactor.TV, Modifier.arrowKeyFocus()) {
+                            OverlayHostBox {
+                                val shown = remember { ScreenFocus { true } }
+                                Box(Modifier.fillMaxSize().then(shown.modifier)) {
+                                    CompositionLocalProvider(LocalScreenFocus provides shown) {
+                                        screen(loaded.copy(pauseAllText = text.pauseAll.takeIf { !paused }, resumeAllText = text.resumeAll.takeIf { paused }))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        waitForIdle()
+        onNode(hasClickAction() and hasText(text.pauseAll)).requestFocus()
+        for (expected in listOf("downloads.resumeAll", "downloads.pauseAll", "downloads.resumeAll")) {
+            paused = !paused
+            waitForIdle()
+            assertEquals(expected, probe.focused)
+        }
     }
 
     /**

@@ -165,11 +165,12 @@ fun DownloadsScreen(
             (group.movie ?: group.seasons.firstOrNull()?.episodes?.firstOrNull() ?: group.videos.firstOrNull())?.let(::rowKey)
         }
     }
-    val fallback = first ?: when {
+    // Pause all and Resume all take each other's place: the one that had focus leaves it to the other.
+    val pauses = listOfNotNull(FOCUS_PAUSE_ALL.takeIf { state.pauseAllText != null }, FOCUS_RESUME_ALL.takeIf { state.resumeAllText != null })
+    val pause = if (focus.lastFocused == FOCUS_PAUSE_ALL || focus.lastFocused == FOCUS_RESUME_ALL) pauses.firstOrNull() else null
+    val fallback = pause ?: first ?: when {
         state.keepSynced != null -> FOCUS_KEEP_SYNCED
-        state.pauseAllText != null -> FOCUS_PAUSE_ALL
-        state.resumeAllText != null -> FOCUS_RESUME_ALL
-        else -> null
+        else -> pauses.firstOrNull()
     }
     RestoreFocus(focus, ready = state.body != DownloadsBody.Loading && fallback != null, fallback = fallback)
 }
