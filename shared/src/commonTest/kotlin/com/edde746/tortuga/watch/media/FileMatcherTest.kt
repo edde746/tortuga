@@ -4,14 +4,22 @@ import com.edde746.tortuga.data.settings.AutoPlayMode
 import com.edde746.tortuga.data.settings.ProfileSetting
 import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.model.MetaItemPreview
+import com.edde746.tortuga.model.Stream
+import com.edde746.tortuga.model.StreamSource
+import com.edde746.tortuga.model.Video
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import party.openwatch.Media
 import party.openwatch.MediaKind
 import party.openwatch.Series
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 /** A guest's files of the room's media ([FileMatcher], the resolver's core) over fake addons. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class FileMatcherTest {
     private val streams = addon("streams")
 
@@ -89,6 +97,43 @@ class FileMatcherTest {
         f.http.requests.clear()
         assertEquals(listOf("imdb"), f.files(anime))
         assertEquals(listOf("kitsu stream/series/kitsu:1376:5", "streams stream/series/tt0434665:1:5"), f.requests)
+    }
+
+    @Test
+    fun theGuestsOwnEpisodeIsAskedForWithTheStreamsItsMetaCarries() = runTest {
+        val f = WatchMediaFixture(this, streams)
+        val anime = media.copy(metaId = "kitsu:1376", videoId = "kitsu:1376:5", imdbId = null, tmdbId = null)
+        val carried = Stream(StreamSource.Url("https://cdn.example/carried"))
+        val own = MetaItem(
+            MetaItemPreview(id = "own:1", type = "series", name = "Bleach"),
+            videos = listOf(Video(id = "own:1:5", streams = listOf(carried))),
+            addon = streams,
+        )
+
+        assertEquals(listOf("carried"), f.matcher.files(anime, RoomTitle(own, "own:1:5")).files.map { it.choice.path })
+    }
+
+    @Test
+    fun anAddonThatDoesntAnswerLeavesTheOthersStreamsAndCountsAsFailed() = runTest {
+        val f = WatchMediaFixture(this, addon("hanging"), streams)
+        f.latency["hanging"] = 60.seconds
+        f.streams("streams", media.videoId, streamJson("a"))
+
+        val found = f.matcher.files(media, title(media))
+        assertEquals(listOf("a"), found.files.map { it.choice.path })
+        assertTrue(found.searchFailed)
+        assertTrue(currentTime < 10_000, "$currentTime ms")
+    }
+
+    @Test
+    fun aSearchWithoutAnswersEndsWithinItsTimeAsFailed() = runTest {
+        val f = WatchMediaFixture(this, addon("hanging"))
+        f.latency["hanging"] = 60.seconds
+
+        val found = f.matcher.files(media, title(media))
+        assertEquals(emptyList(), found.files)
+        assertTrue(found.searchFailed)
+        assertTrue(currentTime <= 26_000, "$currentTime ms")
     }
 
     @Test

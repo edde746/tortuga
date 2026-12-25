@@ -134,6 +134,36 @@ class RoomTitleResolverTest {
     }
 
     @Test
+    fun aMetaThatDoesntListTheRoomsVideoPlaysItsOwnOfTheSeasonAndEpisode() = runTest {
+        val f = WatchMediaFixture(this, addon("tmdb", "meta", "tmdb:"))
+        f.meta("tmdb", "tmdb:87108", """{"id":"tmdb:87108","type":"series","name":"Chernobyl","videos":[{"id":"tmdb:87108:1:2","season":1,"episode":2}]}""")
+
+        assertEquals("tmdb:87108:1:2", f.titles.resolve(chernobyl.copy(metaId = "tmdb:87108")).videoId)
+    }
+
+    @Test
+    fun aTmdbMovieWhoseVideoIsItsImdbIdIsFoundUnderThatId() = runTest {
+        val f = WatchMediaFixture(this, addon("cinemeta", "meta", "tt"))
+        f.meta("cinemeta", "tt0111161", """{"id":"tt0111161","type":"movie","name":"The Shawshank Redemption"}""")
+        val movie = RoomMedia(type = "movie", metaId = "tmdb:278", videoId = "tt0111161", imdbId = "tt0111161", tmdbId = "278", title = "The Shawshank Redemption")
+
+        val title = f.titles.resolve(movie)
+
+        assertEquals("tt0111161" to "tt0111161", title.meta.id to title.videoId)
+        assertFalse(title.minimal)
+    }
+
+    @Test
+    fun anAddonThatDoesntAnswerHoldsTheLookupForSecondsOnly() = runTest {
+        val f = WatchMediaFixture(this, addon("hanging", "meta"), addon("fast", "meta"))
+        f.meta("fast", "tt7366338", """{"id":"tt7366338","type":"series","name":"Chernobyl (fast)"}""")
+        f.latency["hanging"] = 60.seconds
+
+        assertEquals("Chernobyl (fast)", f.titles.resolve(chernobyl).meta.name)
+        assertTrue(currentTime <= 5_000, "$currentTime ms")
+    }
+
+    @Test
     fun theMinimalMetaOfAMovieHasNoVideosAndIgnoresMalformedIds() = runTest {
         val f = WatchMediaFixture(this)
         val movie = RoomMedia(type = "movie", metaId = "local:1", videoId = "local:1", imdbId = "../etc", tmdbId = "1:2", title = "Home video")

@@ -71,7 +71,7 @@ internal class WatchMediaFixture(scope: TestScope, vararg installed: Descriptor)
         if (body == null) respond("", HttpStatusCode.NotFound) else json(body)
     }
     val aggregator = AddonAggregator(AddonTransport(http.client, parseDispatcher = StandardTestDispatcher(scope.testScheduler)))
-    val matcher = FileMatcher(PROFILE, aggregator, { addons.toList() }, data.streamHistory, data.settings)
+    val matcher = FileMatcher(PROFILE, aggregator, { addons.toList() }, data.streamHistory, data.settings, timeSource = scope.testScheduler.timeSource)
     val titles = RoomTitleResolver(aggregator) { addons.toList() }
 
     /** `<addon> <resource>/<type>/<id>` of every request, in order. */

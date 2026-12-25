@@ -1,17 +1,27 @@
 package com.edde746.tortuga.watch.media
 
 import com.edde746.tortuga.addons.AddonAggregator
+import com.edde746.tortuga.addons.AddonLoadable
 import com.edde746.tortuga.addons.Loadable
 import com.edde746.tortuga.data.settings.SettingsRepository
 import com.edde746.tortuga.data.streams.StreamHistoryRepository
 import com.edde746.tortuga.downloads.LocalVideo
 import com.edde746.tortuga.model.Descriptor
+import com.edde746.tortuga.model.Stream
 import com.edde746.tortuga.playback.session.LocalVideos
 import com.edde746.tortuga.playback.session.StreamChoice
 import com.edde746.tortuga.playback.streams.StreamFilter
 import com.edde746.tortuga.playback.streams.StreamSort
-import kotlinx.coroutines.flow.last
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 /**
  * A file of the room's media on this device: [choice] for [title], or the download [local] (from its [choice]). The
@@ -28,8 +38,8 @@ class RoomFile internal constructor(val title: RoomTitle, val choice: StreamChoi
 }
 
 /**
- * A guest's [files] of the room's media, and whether some addon failed while it was asked ([searchFailed]): no files then
- * doesn't mean the addons have none.
+ * A guest's [files] of the room's media, and whether some addon failed, or didn't answer in time, while it was asked
+ * ([searchFailed]): no files then doesn't mean the addons have none.
  */
 class RoomFiles internal constructor(val files: List<RoomFile>, val searchFailed: Boolean)
 
@@ -39,14 +49,17 @@ class RoomFiles internal constructor(val files: List<RoomFile>, val searchFailed
  *
  * 1. The guest's own download of the room's video ([localVideos]), under the room's ids or its mapped ones.
  * 2. The streams the profile's installed addons offer for the room's type and video id (the download's own stream left
- *    out); when none of them is a candidate, the same request under the room's mapped ids ([RoomMedia.imdbId],
- *    [RoomMedia.tmdbId]), the IMDb form first.
+ *    out); when none of them is a candidate, the same request for the guest's own video of its title, then under the
+ *    room's mapped ids ([RoomMedia.imdbId], [RoomMedia.tmdbId]), the IMDb form first. The guest's own video comes with
+ *    the streams its meta carries, as in the Streams list.
  * 3. The streams are ranked ([CandidateRanking]): the host's video hash, file name or size first, then the closest
  *    size, then the profile's own order (auto-play's pick, the last link, the filters). Streams an addon marks not
  *    ready are left out, so an answer of only those asks the mapped ids too.
  *
- * Only stream lists are fetched; nothing is opened here. An addon that fails is reported ([RoomFiles.searchFailed]), so
- * the guest is told the search failed rather than that it has no stream.
+ * Only stream lists are fetched; nothing is opened here. Once some addon sent streams, the others have [SETTLE_TIME] from
+ * the start of the request; without any, each request takes its share of the time there is. An addon that fails or
+ * doesn't answer by then is reported ([RoomFiles.searchFailed]), so the guest is told the search failed rather than that
+ * it has no stream.
  */
 class FileMatcher internal constructor(
     private val profileId: String,
@@ -56,34 +69,47 @@ class FileMatcher internal constructor(
     private val settings: SettingsRepository,
     /** The profile's downloads on this device; null without downloads. */
     private val localVideos: LocalVideos? = null,
+    private val timeSource: TimeSource = TimeSource.Monotonic,
 ) {
-    /** This profile's files of [media], played as [title], in the order the guest prefers them. */
-    suspend fun files(media: RoomMedia, title: RoomTitle): RoomFiles {
+    /** This profile's files of [media], played as [title], in the order the guest prefers them, found [within] that time. */
+    suspend fun files(media: RoomMedia, title: RoomTitle, within: Duration = SEARCH_TIME): RoomFiles {
         if (media.metaId.isEmpty()) return RoomFiles(emptyList(), searchFailed = false)
-        val local = download(media)
+        val videos = videos(media, title)
+        val local = download(videos)
         val own = listOfNotNull(local?.let { RoomFile(title, it.stream, it) })
         val host = media.fingerprint ?: return RoomFiles(own, searchFailed = false)
-        val search = streams(media, host)
+        val search = streams(videos, title, host, within)
         val streams = search.choices.filterNot { local != null && it.sameRelease(local.stream) }
         return RoomFiles(own + streams.map { RoomFile(title, it, local = null) }, search.failed)
     }
 
-    /** The guest's download of the room's video, under the room's ids or its mapped ones; null when it has none. */
-    private suspend fun download(media: RoomMedia): LocalVideo? {
+    /** The room's video under every id it goes by here: the room's own, the guest's own ([title]), its mapped ones. */
+    private fun videos(media: RoomMedia, title: RoomTitle): List<AddonVideo> =
+        (listOf(media.ownVideo) + listOfNotNull(title.video) + media.mappedVideos()).distinct()
+
+    /** This title's video as its own addon names it; null for the room's own title ([RoomTitle.minimal]). */
+    private val RoomTitle.video: AddonVideo? get() = AddonVideo(meta.type, meta.id, videoId).takeUnless { minimal }
+
+    /** The guest's download of the room's video, under any of its ids ([videos]); null when it has none. */
+    private suspend fun download(videos: List<AddonVideo>): LocalVideo? {
         val downloads = localVideos ?: return null
-        for (video in listOf(media.ownVideo) + media.mappedVideos()) {
-            downloads.localVideo(video.metaId, video.videoId)?.let { return it }
-        }
+        for (video in videos) downloads.localVideo(video.metaId, video.videoId)?.let { return it }
         return null
     }
 
-    private suspend fun streams(media: RoomMedia, host: FileFingerprint): StreamSearch {
+    private suspend fun streams(videos: List<AddonVideo>, title: RoomTitle, host: FileFingerprint, within: Duration): StreamSearch {
+        val began = timeSource.markNow()
         val addons = installedAddons()
         val loaded = settings.settings(profileId)
+        val own = title.video
+        // Streams are asked for by type and video id alone: one request where only the title's id differs, the guest's own
+        // title's.
+        val asked = videos.map { if (own != null && it.type == own.type && it.videoId == own.videoId) own else it }.distinctBy { it.type to it.videoId }
         var failed = false
-        for (video in listOf(media.ownVideo) + media.mappedVideos()) {
-            val states = aggregator.streams(addons, video.type, video.videoId).last()
-            failed = failed || states.any { it.state is Loadable.Error }
+        for ((index, video) in asked.withIndex()) {
+            val found = if (video == own) aggregator.streams(addons, title.meta, title.videoId) else aggregator.streams(addons, video.type, video.videoId)
+            val states = answers(found, (within - began.elapsedNow()) / (asked.size - index))
+            failed = failed || states.any { it.state is Loadable.Error || it.state == Loadable.Loading }
             val remembered = streamHistory.lastStream(profileId, video.metaId, video.videoId)
                 ?.let { StreamChoice.fromHistory(it, addonName = "") }
             val ranked = withContext(aggregator.parseDispatcher) {
@@ -94,6 +120,34 @@ class FileMatcher internal constructor(
         return StreamSearch(emptyList(), failed)
     }
 
+    /** What the addons sent for one request: every answer, or those there are after [SETTLE_TIME] (streams among them) or [within]. */
+    private suspend fun answers(found: Flow<List<AddonLoadable<List<Stream>>>>, within: Duration): List<AddonLoadable<List<Stream>>> {
+        var latest = emptyList<AddonLoadable<List<Stream>>>()
+        val settled = flow {
+            emit(false)
+            delay(SETTLE_TIME)
+            emit(true)
+        }
+        withTimeoutOrNull(within) {
+            combine(found, settled) { states, enough ->
+                latest = states
+                states.none { it.state == Loadable.Loading } || enough && states.any { (it.state as? Loadable.Ready)?.content?.isNotEmpty() == true }
+            }.first { it }
+        }
+        return latest
+    }
+
     /** The ranked [choices] of a search, and whether an addon failed in it. */
     private class StreamSearch(val choices: List<StreamChoice>, val failed: Boolean)
+
+    internal companion object {
+        /**
+         * How long a guest's search may take, its title's lookup ([RoomTitleResolver]) included: inside the 30 s after which
+         * the Open Watch Party SDK takes it as having found nothing.
+         */
+        val SEARCH_TIME: Duration = 26.seconds
+
+        /** How long the addons have once one of them sent streams. */
+        val SETTLE_TIME: Duration = 8.seconds
+    }
 }

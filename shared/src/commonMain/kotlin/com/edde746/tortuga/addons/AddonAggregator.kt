@@ -75,12 +75,19 @@ class AddonAggregator(
     /**
      * The title's meta from [addons]: the first answer in the installed order, taken once every addon before it has
      * answered (one still loading may have the title); null when none has it. It is the one Detail shows once the
-     * answers are in, Detail showing the first ready answer in that order. The addons after it aren't waited for.
+     * answers are in, Detail showing the first ready answer in that order. The addons after it aren't waited for, and
+     * after [within] none is: the first answer there is by then.
      */
-    suspend fun firstMeta(addons: List<Descriptor>, type: String, id: String): MetaItem? =
-        meta(addons, type, id)
-            .firstOrNull { states -> states.takeWhile { it.state !is Loadable.Ready }.none { it.state == Loadable.Loading } }
-            ?.firstNotNullOfOrNull { (it.state as? Loadable.Ready)?.content }
+    suspend fun firstMeta(addons: List<Descriptor>, type: String, id: String, within: Duration = Duration.INFINITE): MetaItem? {
+        var latest = emptyList<AddonLoadable<MetaItem>>()
+        withTimeoutOrNull(within) {
+            meta(addons, type, id).firstOrNull { states ->
+                latest = states
+                states.takeWhile { it.state !is Loadable.Ready }.none { it.state == Loadable.Loading }
+            }
+        }
+        return latest.firstNotNullOfOrNull { (it.state as? Loadable.Ready)?.content }
+    }
 
     /** Each addon's streams; [uncached] as in [meta]. */
     fun streams(addons: List<Descriptor>, type: String, id: String, uncached: Boolean = false): Flow<List<AddonLoadable<List<Stream>>>> = load(
