@@ -280,6 +280,22 @@ class DataTransferTest {
         assertEquals(2, b.profiles.profiles().size)
     }
 
+    /** Also behind a profile whose device had its clock ahead as it was created. */
+    @Test
+    fun newProfilesListAfterTheOnesHereInTheFilesOrder() = runTest {
+        val names = listOf("Eli", "Ana", "Dee", "Cal", "Ben")
+        for (name in names) {
+            a.profiles.create(name, null)
+            clockA.now += 1_000
+        }
+        clockB.now += 60_000
+        b.profiles.create("Here", null)
+        clockB.now -= 60_000
+        val file = export(a)
+        b.transfer.import(file, DataCategory.entries.toSet(), newProfiles(file))
+        assertEquals(listOf("Here") + names, b.profiles.profiles().map { it.name })
+    }
+
     @Test
     fun syncPushesAnImportLikeAnyLocalChange() = runTest {
         seed(a)

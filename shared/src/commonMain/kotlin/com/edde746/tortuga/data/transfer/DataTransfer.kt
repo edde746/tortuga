@@ -144,6 +144,8 @@ internal class DataTransfer(private val db: Db) {
             var profiles = 0
             val counts = IntArray(DataCategory.entries.size)
             val profileOf = mutableMapOf<String, String>()
+            // New profiles list after the ones here, in the file's order: profiles list by when they were created.
+            var createdAt = maxOf(now(), q.profileQueries.selectAllLive().executeAsList().maxOfOrNull { it.created_at + 1 } ?: 0)
             for ((fileId, body) in file.profiles) {
                 val target = targets[fileId] ?: continue
                 val local = q.profileQueries.selectLive(fileId).executeAsOneOrNull()
@@ -154,7 +156,7 @@ internal class DataTransfer(private val db: Db) {
                         fileId
                     }
                     target is ImportTarget.Existing && q.profileQueries.selectLive(target.profileId).executeAsOneOrNull() != null -> target.profileId
-                    else -> createProfile(body).also {
+                    else -> createProfile(body, createdAt++).also {
                         created += it
                         profiles++
                     }
@@ -198,7 +200,7 @@ internal class DataTransfer(private val db: Db) {
         return true
     }
 
-    private fun Tx.createProfile(body: ProfileBody): String {
+    private fun Tx.createProfile(body: ProfileBody, createdAt: Long): String {
         val id = Uuid.random().toString()
         q.profileQueries.upsert(
             ProfileRow(
@@ -206,7 +208,7 @@ internal class DataTransfer(private val db: Db) {
                 name = body.name,
                 avatar = body.avatar,
                 pin_hash = null,
-                created_at = now(),
+                created_at = createdAt,
                 kids = false,
                 home_catalogs = encodeHomeCatalogs(emptyList()),
                 record_id = RecordKey.Profile(id).recordId(),
