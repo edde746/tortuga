@@ -1171,7 +1171,7 @@
       "saveFailed": "Soubor se nepodařilo uložit.",
       "exportFailed": "Export se nezdařil.",
       "importHeader": "Import",
-      "importNote": "Otevře soubor exportovaný z aplikace Tortuga. U každé položky zvítězí novější data a z tohoto zařízení se nic nesmaže.",
+      "importNote": "Otevře soubor exportovaný z aplikace Tortuga. U každé položky zvítězí novější data a z tohoto zařízení se nic nesmaže. Data z dřívějšího importu se považují za novější.",
       "importLocked": "Ostatní profily zamčené PINem zde nejsou uvedené. Chcete-li některý importovat, otevřete ho a soubor importujte v něm.",
       "importAction": "Importovat ze souboru",
       "reviewTitle": "Import",

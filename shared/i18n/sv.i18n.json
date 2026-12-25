@@ -1150,7 +1150,7 @@
       "saveFailed": "Filen kunde inte sparas.",
       "exportFailed": "Exporten misslyckades.",
       "importHeader": "Import",
-      "importNote": "Öppnar en fil som har exporterats från Tortuga. Nyare data går före, objekt för objekt, och inget på den här enheten raderas.",
+      "importNote": "Öppnar en fil som har exporterats från Tortuga. Nyare data går före, objekt för objekt, och inget på den här enheten raderas. Data från en tidigare import räknas som nyare.",
       "importLocked": "Andra profiler som är låsta med PIN-kod visas inte här. Öppna profilen och importera filen därifrån om du vill importera den.",
       "importAction": "Importera från en fil",
       "reviewTitle": "Import",

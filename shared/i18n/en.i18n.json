@@ -1150,7 +1150,7 @@
       "saveFailed": "The file couldn't be saved.",
       "exportFailed": "The export failed.",
       "importHeader": "Import",
-      "importNote": "Opens a file exported from Tortuga. Newer data wins item by item, and nothing on this device is deleted.",
+      "importNote": "Opens a file exported from Tortuga. Newer data wins item by item, and nothing on this device is deleted. Data from an earlier import counts as newer.",
       "importLocked": "Other profiles locked with a PIN aren't listed here. To import one, open that profile and import the file from there.",
       "importAction": "Import from a file",
       "reviewTitle": "Import",

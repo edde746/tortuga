@@ -157,6 +157,74 @@ class DataTransferTest {
     }
 
     @Test
+    fun aTitleTakenOutOfTheLibraryStaysOutOfContinueWatching() = runTest {
+        val (ana, _) = seed(a)
+        a.library.removeFromLibrary(ana, MOVIE)
+        // With the library and as progress alone: the series is in Continue Watching, the film isn't.
+        for (categories in listOf(DataCategory.entries.toSet(), setOf(DataCategory.PROGRESS))) {
+            val file = export(a, categories, setOf(ana))
+            val id = b.transfer.import(file, categories, newProfiles(file)).createdProfileIds.single()
+            assertEquals(listOf(SERIES), b.library.observeContinueWatching(id, 10).first().map { it.id }, "$categories")
+            assertEquals(600_000, b.library.item(id, MOVIE)?.state?.timeOffset, "its position is kept")
+        }
+    }
+
+    @Test
+    fun aTitlePlayedHereBeforeTheImportJoinsTheLibraryAsInTheFile() = runTest {
+        val (ana, _) = seed(a)
+        val here = b.profiles.create("Ana", null).id
+        clockB.now = clockA.now + 60_000
+        b.library.upsertFromMeta(here, movie())
+        b.library.recordProgress(here, MOVIE, MOVIE, 30_000, 8_520_000)
+
+        val file = export(a, profiles = setOf(ana))
+        b.transfer.import(file, DataCategory.entries.toSet(), mapOf(ana to ImportTarget.Existing(here)))
+        assertEquals(listOf(MOVIE), b.library.observeLibrary(here).first().map { it.id })
+        assertEquals(30_000, b.library.item(here, MOVIE)?.state?.timeOffset, "the newer position stays")
+    }
+
+    @Test
+    fun aTitleAddedHereWithoutPlayingItTakesTheFilesPosition() = runTest {
+        val (ana, _) = seed(a)
+        val here = b.profiles.create("Ana", null).id
+        clockB.now = clockA.now + 60_000
+        b.library.addToLibrary(here, movie())
+
+        val file = export(a, profiles = setOf(ana))
+        b.transfer.import(file, DataCategory.entries.toSet(), mapOf(ana to ImportTarget.Existing(here)))
+        val state = assertNotNull(b.library.item(here, MOVIE)).state
+        assertEquals(MOVIE to 600_000L, state.videoId to state.timeOffset)
+    }
+
+    /** The older profile comes first in the file: what the newer one says of the same things still wins. */
+    @Test
+    fun twoProfilesOfAFileIntoOneKeepTheNewerOfEach() = runTest {
+        a.profiles.create("Ana", null)
+        a.profiles.create("Ben", null)
+        val (older, newer) = export(a).profiles.map { it.first }
+        suspend fun play(profileId: String, timeOffset: Long, threshold: Int, stream: String) {
+            clockA.now += 60_000
+            a.library.upsertFromMeta(profileId, movie())
+            a.library.recordProgress(profileId, MOVIE, MOVIE, timeOffset, 8_520_000)
+            a.settings.set(profileId, ProfileSetting.WatchedThresholdPercent, threshold)
+            a.streamHistory.record(profileId, MOVIE, MOVIE, "{\"url\":\"https://media.example/$stream.mkv\"}", STREAMS.transportUrl)
+        }
+        play(older, 600_000, 90, "older")
+        play(newer, 1_200_000, 80, "newer")
+        val file = export(a)
+        assertEquals(listOf(older, newer), file.profiles.map { it.first })
+
+        val here = b.profiles.create("Both", null).id
+        clockB.now = clockA.now + 60_000
+        b.settings.set(here, ProfileSetting.SeekShortSeconds, 5)
+        b.transfer.import(file, DataCategory.entries.toSet(), file.profiles.associate { it.first to ImportTarget.Existing(here) })
+        assertEquals(1_200_000, b.library.item(here, MOVIE)?.state?.timeOffset)
+        assertEquals(80, b.settings.settings(here).watchedThresholdPercent)
+        assertEquals(StreamSource.Url("https://media.example/newer.mkv"), b.streamHistory.lastStream(here, MOVIE, MOVIE)?.stream?.source)
+        assertEquals(5, b.settings.settings(here).seekShortSeconds)
+    }
+
+    @Test
     fun aFileCarriesEachAddonsSwitchButNotTheAgreementToSendItWatchActivity() = runTest {
         val ana = a.profiles.create("Ana", null).id
         a.addons.replaceAll(ana, listOf(CINEMETA, STREAMS.copy(enabled = false, watchActivity = true), OPENSUBTITLES.copy(watchActivity = true)))

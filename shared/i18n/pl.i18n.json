@@ -1192,7 +1192,7 @@
       "saveFailed": "Nie udało się zapisać pliku.",
       "exportFailed": "Eksport nie powiódł się.",
       "importHeader": "Import",
-      "importNote": "Otwiera plik wyeksportowany z aplikacji Tortuga. Nowsze dane mają pierwszeństwo, element po elemencie, a na tym urządzeniu nic nie zostanie usunięte.",
+      "importNote": "Otwiera plik wyeksportowany z aplikacji Tortuga. Nowsze dane mają pierwszeństwo, element po elemencie, a na tym urządzeniu nic nie zostanie usunięte. Dane z wcześniejszego importu są traktowane jako nowsze.",
       "importLocked": "Inne profile zablokowane kodem PIN nie są tu wyświetlane. Aby zaimportować taki profil, otwórz go i zaimportuj plik z jego poziomu.",
       "importAction": "Importuj z pliku",
       "reviewTitle": "Import",

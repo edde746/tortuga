@@ -1150,7 +1150,7 @@
       "saveFailed": "Dosya kaydedilemedi.",
       "exportFailed": "Dışa aktarma başarısız oldu.",
       "importHeader": "İçe aktarma",
-      "importNote": "Tortuga'dan dışa aktarılmış bir dosyayı açar. Her öğede daha yeni olan veri geçerli olur ve bu cihazdaki hiçbir şey silinmez.",
+      "importNote": "Tortuga'dan dışa aktarılmış bir dosyayı açar. Her öğede daha yeni olan veri geçerli olur ve bu cihazdaki hiçbir şey silinmez. Daha önce içe aktarılmış veriler daha yeni sayılır.",
       "importLocked": "PIN ile kilitli diğer profiller burada gösterilmez. Birini içe aktarmak için o profili açıp dosyayı oradan içe aktarın.",
       "importAction": "Dosyadan içe aktar",
       "reviewTitle": "İçe aktarma",

@@ -1129,7 +1129,7 @@
       "saveFailed": "File tidak dapat disimpan.",
       "exportFailed": "Ekspor gagal.",
       "importHeader": "Impor",
-      "importNote": "Membuka file yang diekspor dari Tortuga. Data yang lebih baru diutamakan untuk setiap item, dan tidak ada yang dihapus dari perangkat ini.",
+      "importNote": "Membuka file yang diekspor dari Tortuga. Data yang lebih baru diutamakan untuk setiap item, dan tidak ada yang dihapus dari perangkat ini. Data dari impor sebelumnya dianggap lebih baru.",
       "importLocked": "Profil lain yang dikunci dengan PIN tidak ditampilkan di sini. Untuk mengimpornya, buka profil itu, lalu impor file dari sana.",
       "importAction": "Impor dari file",
       "reviewTitle": "Impor",

@@ -1129,7 +1129,7 @@
       "saveFailed": "Không thể lưu tệp.",
       "exportFailed": "Không thể xuất.",
       "importHeader": "Nhập dữ liệu",
-      "importNote": "Mở một tệp đã xuất từ Tortuga. Với từng mục, dữ liệu mới hơn sẽ được giữ lại, và không có gì trên thiết bị này bị xóa.",
+      "importNote": "Mở một tệp đã xuất từ Tortuga. Với từng mục, dữ liệu mới hơn sẽ được giữ lại, và không có gì trên thiết bị này bị xóa. Dữ liệu từ lần nhập trước được coi là mới hơn.",
       "importLocked": "Các hồ sơ khác được khóa bằng mã PIN không hiển thị ở đây. Để nhập một hồ sơ, hãy mở hồ sơ đó rồi nhập tệp từ đó.",
       "importAction": "Nhập từ tệp",
       "reviewTitle": "Nhập dữ liệu",

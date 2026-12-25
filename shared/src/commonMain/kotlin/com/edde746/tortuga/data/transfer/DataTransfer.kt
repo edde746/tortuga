@@ -89,8 +89,7 @@ internal class DataTransfer(private val db: Db) {
                         val carried = when {
                             library && progress -> body
                             library -> body.copy(state = LibraryStateBody())
-                            // Without the library, an item is carried as Continue Watching keeps one outside it.
-                            else -> body.copy(removed = true, temp = true)
+                            else -> body.outsideLibrary()
                         }
                         if ((library && body.inLibrary) || (progress && body.hasProgress)) {
                             add(record(RecordKey.LibraryItem(id, row.item_id), row.hlc, carried))
@@ -131,7 +130,9 @@ internal class DataTransfer(private val db: Db) {
      * one transaction. A file profile whose id is a live profile here always goes to it, whatever [targets] says.
      *
      * First this device's clock takes in the file's timestamps, as a pull does: the import's writes then come after
-     * every record they merged, so a merged record outlives the copies it merged (the server's included).
+     * every record they merged, so a merged record outlives the copies it merged (the server's included). Where two of
+     * the file's profiles go into one, what the first wrote still counts as of its time in the file, not as of now
+     * ([FileTimes]).
      *
      * @throws ClockDriftException when the file's newest timestamp is past the clock-skew guard (sync refuses such a
      *   record the same way); nothing is written.
@@ -146,6 +147,7 @@ internal class DataTransfer(private val db: Db) {
             val profileOf = mutableMapOf<String, String>()
             // New profiles list after the ones here, in the file's order: profiles list by when they were created.
             var createdAt = maxOf(now(), q.profileQueries.selectAllLive().executeAsList().maxOfOrNull { it.created_at + 1 } ?: 0)
+            val times = FileTimes()
             for ((fileId, body) in file.profiles) {
                 val target = targets[fileId] ?: continue
                 val local = q.profileQueries.selectLive(fileId).executeAsOneOrNull()
@@ -175,16 +177,18 @@ internal class DataTransfer(private val db: Db) {
                         library = DataCategory.LIBRARY in applied,
                         progress = DataCategory.PROGRESS in applied,
                         counts,
+                        times,
                     )
                     is SettingBody -> if (
                         DataCategory.SETTINGS in applied &&
                         (record.key as RecordKey.Setting).key !in kidsSettingKeys &&
-                        importSetting(profileId, record.key, body, record.hlc)
+                        importSetting(RecordKey.Setting(profileId, record.key.key), body, record.hlc, times)
                     ) {
                         counts[DataCategory.SETTINGS.ordinal]++
                     }
-                    is StreamHistoryBody -> if (DataCategory.STREAMS in applied && importStream(profileId, record.key as RecordKey.StreamHistory, body, record.hlc)) {
-                        counts[DataCategory.STREAMS.ordinal]++
+                    is StreamHistoryBody -> if (DataCategory.STREAMS in applied) {
+                        val key = record.key as RecordKey.StreamHistory
+                        if (importStream(RecordKey.StreamHistory(profileId, key.metaId, key.videoId), body, record.hlc, times)) counts[DataCategory.STREAMS.ordinal]++
                     }
                     // A pick never gets here: TransferFile.decode refuses a file that holds one.
                     is ProfileBody, is StreamPickBody -> Unit
@@ -192,6 +196,22 @@ internal class DataTransfer(private val db: Db) {
             }
             ImportOutcome(DataCategory.entries.filter { counts[it.ordinal] > 0 }.associateWith { counts[it.ordinal] }, profiles, created)
         }
+
+    /**
+     * The times in the file of what one import wrote here, by the record as it is here: a stored record's own time is
+     * that of its write, which would win over everything the file still holds for it.
+     */
+    private class FileTimes {
+        private val times = HashMap<RecordKey, Hlc>()
+
+        /** When the record [key], stored as of [hlc], was changed. */
+        fun of(key: RecordKey, hlc: String): Hlc = times[key] ?: Hlc.parse(hlc)
+
+        /** [key] holds the file's change of [time] now, whatever was in it older. */
+        fun wrote(key: RecordKey, time: Hlc) {
+            times[key] = time
+        }
+    }
 
     /** The file's name and avatar when its profile record is newer. The PIN and creation time stay. */
     private fun Tx.mergeProfile(local: ProfileRow, body: ProfileBody, hlc: Hlc): Boolean {
@@ -245,23 +265,28 @@ internal class DataTransfer(private val db: Db) {
         library: Boolean,
         progress: Boolean,
         counts: IntArray,
+        times: FileTimes,
     ) {
         val takeLibrary = library && file.inLibrary
         val takeProgress = progress && file.hasProgress
         if (!takeLibrary && !takeProgress) return
+        val key = RecordKey.LibraryItem(profileId, itemId)
         val row = q.libraryItemQueries.select(profileId, itemId).executeAsOneOrNull()
         // Deleted here after the file's write: the delete is newer.
-        if (row != null && row.deleted && Hlc.parse(row.hlc) >= hlc) return
-        val local = row?.takeIf { !it.deleted }?.toBody()
-        val merged = if (local == null) {
+        if (row != null && row.deleted && times.of(key, row.hlc) >= hlc) return
+        val live = row?.takeIf { !it.deleted }
+        val changed = live?.let { times.of(key, it.hlc) }
+        val local = live?.toBody()
+        val merged = if (local == null || changed == null) {
             // New here: the file's item as it is, less the categories not imported.
-            val base = if (takeLibrary) file else file.copy(removed = true, temp = true)
+            val base = if (takeLibrary) file else file.outsideLibrary()
             base.copy(state = if (progress) file.state else LibraryStateBody())
         } else {
-            mergeItem(local, file, fileNewer = hlc > Hlc.parse(row.hlc), takeLibrary, takeProgress)
+            mergeItem(local, file, fileNewer = hlc > changed, takeLibrary, takeProgress)
         }
+        times.wrote(key, if (changed == null) hlc else maxOf(changed, hlc))
         if (merged == local) return
-        val recordId = row?.record_id ?: RecordKey.LibraryItem(profileId, itemId).recordId()
+        val recordId = row?.record_id ?: key.recordId()
         q.libraryItemQueries.upsert(merged.toRow(profileId, itemId, recordId, tick().toString(), row?.server_version, dirty = true))
         val libraryChanged = if (local == null) takeLibrary else merged.copy(state = local.state, mtime = local.mtime) != local
         val progressChanged = if (local == null) takeProgress else merged.state != local.state
@@ -269,15 +294,17 @@ internal class DataTransfer(private val db: Db) {
         if (progressChanged) counts[DataCategory.PROGRESS.ordinal]++
     }
 
-    private fun Tx.importSetting(profileId: String, key: RecordKey.Setting, body: SettingBody, hlc: Hlc): Boolean {
-        val row = q.settingQueries.select(profileId, key.key).executeAsOneOrNull()
-        if (row != null && (Hlc.parse(row.hlc) >= hlc || (!row.deleted && row.value_json == body.value))) return false
+    private fun Tx.importSetting(key: RecordKey.Setting, body: SettingBody, hlc: Hlc, times: FileTimes): Boolean {
+        val row = q.settingQueries.select(key.profileId, key.key).executeAsOneOrNull()
+        if (row != null && times.of(key, row.hlc) >= hlc) return false
+        times.wrote(key, hlc)
+        if (row != null && !row.deleted && row.value_json == body.value) return false
         q.settingQueries.upsert(
             Setting(
-                profile_id = profileId,
+                profile_id = key.profileId,
                 setting_key = key.key,
                 value_json = body.value,
-                record_id = row?.record_id ?: RecordKey.Setting(profileId, key.key).recordId(),
+                record_id = row?.record_id ?: key.recordId(),
                 hlc = tick().toString(),
                 server_version = row?.server_version,
                 dirty = true,
@@ -287,19 +314,20 @@ internal class DataTransfer(private val db: Db) {
         return true
     }
 
-    private fun Tx.importStream(profileId: String, key: RecordKey.StreamHistory, body: StreamHistoryBody, hlc: Hlc): Boolean {
-        val row = q.streamHistoryQueries.select(profileId, key.metaId, key.videoId).executeAsOneOrNull()
-        val same = row != null && !row.deleted && row.stream_json == body.stream && row.transport_url == body.transportUrl
-        if (row != null && (Hlc.parse(row.hlc) >= hlc || same)) return false
+    private fun Tx.importStream(key: RecordKey.StreamHistory, body: StreamHistoryBody, hlc: Hlc, times: FileTimes): Boolean {
+        val row = q.streamHistoryQueries.select(key.profileId, key.metaId, key.videoId).executeAsOneOrNull()
+        if (row != null && times.of(key, row.hlc) >= hlc) return false
+        times.wrote(key, hlc)
+        if (row != null && !row.deleted && row.stream_json == body.stream && row.transport_url == body.transportUrl) return false
         q.streamHistoryQueries.upsert(
             Stream_history(
-                profile_id = profileId,
+                profile_id = key.profileId,
                 meta_id = key.metaId,
                 video_id = key.videoId,
                 stream_json = body.stream,
                 transport_url = body.transportUrl,
                 updated_at = body.updatedAt,
-                record_id = row?.record_id ?: RecordKey.StreamHistory(profileId, key.metaId, key.videoId).recordId(),
+                record_id = row?.record_id ?: key.recordId(),
                 hlc = tick().toString(),
                 server_version = row?.server_version,
                 dirty = true,
@@ -311,8 +339,17 @@ internal class DataTransfer(private val db: Db) {
 }
 
 /**
+ * This item without its place in the library, as one outside it is kept: Continue Watching shows it, unless it was taken
+ * out of the library, which took it out of there too.
+ */
+private fun LibraryItemBody.outsideLibrary() = copy(removed = true, temp = !removed || temp)
+
+/**
  * One library item from here and from a file: the newer side's library fields (a title in the library here stays
  * there) when [takeLibrary], and when [takeProgress] the watch state of both ([joinLibraryItem]).
+ *
+ * What only playing or adding a title here made isn't newer than what the file says: a title that is just in Continue
+ * Watching here joins the library as in the file, and one without any watch state here takes the file's.
  */
 internal fun mergeItem(local: LibraryItemBody, file: LibraryItemBody, fileNewer: Boolean, takeLibrary: Boolean, takeProgress: Boolean): LibraryItemBody {
     var merged = local
@@ -327,9 +364,11 @@ internal fun mergeItem(local: LibraryItemBody, file: LibraryItemBody, fileNewer:
             temp = if (local.inLibrary) local.temp else file.temp,
             certifications = file.certifications ?: local.certifications,
         )
+    } else if (takeLibrary && local.removed && local.temp) {
+        merged = merged.copy(ctime = file.ctime ?: local.ctime, removed = file.removed, temp = file.temp)
     }
     if (takeProgress) {
-        val (winner, loser) = if (fileNewer) file to local else local to file
+        val (winner, loser) = if (fileNewer || !local.hasProgress) file to local else local to file
         merged = merged.copy(state = joinLibraryItem(winner, loser).state)
     }
     return if (fileNewer && merged != local) merged.copy(mtime = maxOf(local.mtime, file.mtime)) else merged

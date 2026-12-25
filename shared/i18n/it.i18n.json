@@ -1171,7 +1171,7 @@
       "saveFailed": "Impossibile salvare il file.",
       "exportFailed": "Esportazione non riuscita.",
       "importHeader": "Importazione",
-      "importNote": "Apre un file esportato da Tortuga. Per ogni elemento prevalgono i dati più recenti e non viene eliminato nulla da questo dispositivo.",
+      "importNote": "Apre un file esportato da Tortuga. Per ogni elemento prevalgono i dati più recenti e non viene eliminato nulla da questo dispositivo. I dati di un'importazione precedente sono considerati più recenti.",
       "importLocked": "Gli altri profili protetti da PIN non sono elencati qui. Per importarne uno, aprilo e importa il file da lì.",
       "importAction": "Importa da un file",
       "reviewTitle": "Importazione",

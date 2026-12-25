@@ -1171,7 +1171,7 @@
       "saveFailed": "Impossible d’enregistrer le fichier.",
       "exportFailed": "L’exportation a échoué.",
       "importHeader": "Import",
-      "importNote": "Ouvre un fichier exporté depuis Tortuga. Les données les plus récentes l’emportent, élément par élément, et rien n’est supprimé sur cet appareil.",
+      "importNote": "Ouvre un fichier exporté depuis Tortuga. Les données les plus récentes l’emportent, élément par élément, et rien n’est supprimé sur cet appareil. Les données d’une importation précédente sont considérées comme plus récentes.",
       "importLocked": "Les autres profils verrouillés par un code PIN ne sont pas affichés ici. Pour en importer un, ouvrez-le et importez le fichier depuis ce profil.",
       "importAction": "Importer depuis un fichier",
       "reviewTitle": "Import",
