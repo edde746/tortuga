@@ -186,7 +186,7 @@ class AccountSettingsStore internal constructor(
                     // Signing out closes the app and releases this store, and a session the server ends meanwhile
                     // (the sync engine's next request) would too: the deletion, its local wipe and its notice still
                     // run to their end.
-                    val googleLinked = info?.identities.orEmpty().any { it.provider == IdentityProvider.GOOGLE }
+                    val googleLinked = hasGoogleSignIn()
                     val text = account.deleteAccount().text(googleLinked)
                     notice = text
                     host.accountDeleted(text)
@@ -212,6 +212,17 @@ class AccountSettingsStore internal constructor(
                 }
             }
         }
+    }
+
+    /** Whether the account has a Google sign-in, asking the server when the page couldn't read it; false if that fails too. */
+    private suspend fun hasGoogleSignIn(): Boolean {
+        val known = info ?: try {
+            account.accountInfo()
+        } catch (e: AccountException) {
+            Log.i(TAG) { "Reading the sign-ins before the deletion failed: ${e.error}" }
+            null
+        }
+        return known?.identities.orEmpty().any { it.provider == IdentityProvider.GOOGLE }
     }
 
     /**

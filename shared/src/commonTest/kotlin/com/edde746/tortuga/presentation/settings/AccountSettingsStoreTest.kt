@@ -258,6 +258,22 @@ class AccountSettingsStoreTest {
         }
     }
 
+    @Test
+    fun deletingAnAccountThePageCouldNotReadStillSaysWhereToRemoveTortugaAtGoogle() = runTest {
+        device("Phone").use { phone ->
+            phone.signUp()
+            phone.account.linkIdentity(ProviderCredential(IdentityProvider.GOOGLE, "alice-google", nonce = null))
+            server.infoUnreachable = true
+            val host = Host()
+            val store = settings(phone, host)
+            assertEquals(emptyList(), store.state.value.identities)
+            store.deleteAccount()
+            store.confirmDialog()
+            runCurrent()
+            assertEquals(listOf(T.account.deletion.done + "\n" + removeAtGoogle), host.deleted)
+        }
+    }
+
     /** Google keeps Tortuga among the account's connections, and the server has no token to end that with. */
     private val removeAtGoogle = T.account.deletion.googleManual(isolate("myaccount.google.com/connections"))
 
