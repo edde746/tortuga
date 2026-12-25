@@ -327,15 +327,15 @@ internal fun KeyEvent.isDown(): Boolean =
  * rows can arrive after the catalogs are on screen (the library's and the trackers' answers may come after the
  * installed addons'). A list scrolled away from the top keeps its place.
  *
- * Focus the Board placed on its first card itself ([FocusMemory.placedKey]: a remote's, a keyboard's first focus as the
- * Board shows, before the user moved it or pressed, touched or scrolled the Board) follows to a new [firstCard] (new
- * rows above, or a shelf above getting its cards: the catalogs load in any order; [RestoreFocus] moves it), and the
- * list goes back to its top, on every layout, so the screen opens at its top with its first card focused, as when the
- * rows were there from the start, wherever the placed focus had scrolled it; left on the old first card, focus would
- * sit below the new rows and the first press would scroll the Board past them. Focus on any other card stays on it, in
- * view: a card the user moved to, and the card focus came back to (the one the user opened, whose playback can bring
- * Continue Watching in after the Board shows again); the list scrolls to its shelf ([indexOf] gives a key's place in
- * the list), the new rows above it.
+ * Focus the Board placed itself ([FocusMemory.focusPlaced]: a remote's, a keyboard's first focus as the Board shows, on
+ * its first card, or without any on a shortcut or a Retry, before the user moved it or pressed, touched or scrolled the
+ * Board) follows to a new [firstCard] (new rows above, or a shelf above getting its cards: the catalogs load in any
+ * order; [RestoreFocus] moves it), and the list goes back to its top, on every layout, so the screen opens at its top
+ * with its first card focused, as when the rows were there from the start, wherever the placed focus had scrolled it;
+ * left where it was, focus would sit below the new rows and the first press would scroll the Board past them. Focus the
+ * user moved stays where it is, in view, and so does the card focus came back to (the one the user opened, whose
+ * playback can bring Continue Watching in after the Board shows again); the list scrolls to its shelf ([indexOf] gives
+ * a key's place in the list), the new rows above it.
  */
 @Composable
 private fun KeepAtTop(
@@ -345,12 +345,12 @@ private fun KeepAtTop(
     firstCard: String?,
     indexOf: (Any) -> Int?,
 ) {
-    val shown = remember(state) { FirstKey(firstKey, firstCard) }
+    val shown = remember(state) { FirstKey(firstKey) }
     // After the composition that changed the items and before their measure: the state still describes the list as
     // it was laid out.
     SideEffect {
         val focused = focus.focusedKey
-        val placed = focus.focusPlaced && focused == shown.card
+        val placed = focus.focusPlaced
         val atTop = state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0
         if (placed && firstCard != null && firstCard != focused) {
             state.requestScrollToItem(0)
@@ -362,11 +362,10 @@ private fun KeepAtTop(
             }
         }
         shown.key = firstKey
-        shown.card = firstCard
     }
 }
 
-private class FirstKey(var key: Any?, var card: String?)
+private class FirstKey(var key: Any?)
 
 /** Whether the item under [key] is on screen whole, its top and its bottom inside the list's viewport. */
 private fun LazyListLayoutInfo.showsWhole(key: Any): Boolean =

@@ -282,24 +282,34 @@ class BoardScreenTest {
 
     /**
      * On TV a Home none of whose rows could load opens on its first shortcut, else on the first Retry, once the rows have
-     * answered; cards that come after all take the focus from there.
+     * answered; cards that come after all take the focus from there, Continue Watching's with the page at its top.
      */
     @Test
     fun onTvAHomeWithoutCardsOpensOnAShortcutOrOnRetry() {
         val failed = catalogs.map { it.copy(status = RowStatus.Failed("Offline"), items = emptyList()) }
-        for ((chips, expected) in listOf(shortcuts to "board.shortcut.${shortcuts.first().key}", emptyList<BoardShortcut>() to "board.row.0.retry")) runComposeUiTest {
-            val probe = FocusedProbe()
-            var state by mutableStateOf(loaded.withRows(listOf(failed[0], failed[1].copy(status = RowStatus.Loading)), chips))
-            screenOnTv(probe) { state }
-            assertEquals(null, probe.focused, "a row still loads")
+        for ((chips, expected) in listOf(shortcuts to "board.shortcut.${shortcuts.first().key}", emptyList<BoardShortcut>() to "board.row.0.retry")) {
+            for (continueWatchingComes in listOf(false, true)) runComposeUiTest {
+                val probe = FocusedProbe()
+                var state by mutableStateOf(loaded.withRows(listOf(failed[0], failed[1].copy(status = RowStatus.Loading)), chips))
+                screenOnTv(probe) { state }
+                assertEquals(null, probe.focused, "a row still loads")
 
-            state = state.withRows(failed)
-            waitForIdle()
-            assertEquals(expected, probe.focused)
+                state = state.withRows(failed)
+                waitForIdle()
+                assertEquals(expected, probe.focused)
 
-            state = state.withRows(listOf(failed[0]) + catalogs.drop(1))
-            waitForIdle()
-            assertEquals("board.row.1.item.0", probe.focused, "a row's cards came")
+                if (continueWatchingComes) {
+                    state = state.copy(continueWatching = state.withHead().continueWatching)
+                    waitForIdle()
+                    assertEquals("board.cw.0", probe.focused, "Continue Watching came")
+                    val heading = onNodeWithText(T.browse.continueWatching.title).getUnclippedBoundsInRoot()
+                    assertTrue(heading.top >= 0.dp, "Continue Watching's heading is above the page's top: $heading")
+                } else {
+                    state = state.withRows(listOf(failed[0]) + catalogs.drop(1))
+                    waitForIdle()
+                    assertEquals("board.row.1.item.0", probe.focused, "a row's cards came")
+                }
+            }
         }
     }
 
