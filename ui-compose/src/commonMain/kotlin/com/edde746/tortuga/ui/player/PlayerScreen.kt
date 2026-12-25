@@ -53,6 +53,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
@@ -292,12 +293,16 @@ fun PlayerScreen(
             // move to somewhere else than where the mouse was is the viewer's (any input stops an automatic skip's
             // countdown). A hover's previousPosition is no help: Compose keeps none for a pointer that isn't down. A press
             // (any pointer) that goes down on the controls holds them up until it lifts, a slider's drag out of the
-            // window too, or the system takes the touch away (a back swipe, a screenshot), a lift Compose has consumed.
+            // window too, or the system takes the touch away (a back swipe, a screenshot), a lift Compose has consumed. A
+            // finger or pen going down on a desktop's screen takes the hover from a mouse resting in the window and gives
+            // it back where it was as it lifts: the mouse went nowhere.
             .pointerInput(Unit) {
                 awaitPointerEventScope {
                     val pressed = HashSet<Long>()
+                    var next: PointerEvent? = null
                     while (true) {
-                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val event = next ?: awaitPointerEvent(PointerEventPass.Initial)
+                        next = null
                         for (pointer in event.changes) {
                             if (pointer.changedToDown() && regions.contains(pointer.position) && pressed.add(pointer.id.value)) {
                                 input(InputEvent.PointerDown(pointer.id.value))
@@ -313,9 +318,12 @@ fun PlayerScreen(
                                 input(InputEvent.PointerMove(regions.holding))
                             }
                             PointerEventType.Exit -> {
-                                regions.mouse = Offset.Unspecified
-                                regions.holding = false
-                                input(InputEvent.PointerExit)
+                                next = withTimeoutOrNull(TOUCH_TAKES_HOVER_MS) { awaitPointerEvent(PointerEventPass.Initial) }
+                                if (next?.changes?.firstOrNull()?.let { it.type != PointerType.Mouse } != true) {
+                                    regions.mouse = Offset.Unspecified
+                                    regions.holding = false
+                                    input(InputEvent.PointerExit)
+                                }
                             }
                         }
                     }
@@ -423,6 +431,9 @@ fun PlayerScreen(
 
 /** How long a closing menu sheet may take to slide away and give focus back: about half a second. */
 private const val SHEET_EXIT_FRAMES = 30
+
+/** The mouse's exit this long before a finger or pen goes down is that touch's doing: the two come together. */
+private const val TOUCH_TAKES_HOVER_MS = 50L
 
 /**
  * Lays the content out beyond its place by [insets] on every side, drawn there (not clipped): the video, out to the
@@ -932,7 +943,7 @@ private suspend fun PointerInputScope.detectVideoTouch(edges: () -> SystemEdges,
         when (outcome) {
             VideoTouch.TAP -> {
                 val x = if (size.width > 0) (last.position.x / size.width).coerceIn(0f, 1f) else 0.5f
-                if (onInput(InputEvent.Click(x, count))) last.consume()
+                if (onInput(InputEvent.Click(x, count, touch = down.type != PointerType.Mouse))) last.consume()
             }
             VideoTouch.DRAG -> swipe(down, last, edges(), onInput)
             VideoTouch.NONE -> Unit

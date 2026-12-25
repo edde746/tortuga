@@ -49,7 +49,7 @@ internal class TvKeymap(private val steps: InputSteps) : Keymap {
         else -> null
     }
 
-    override fun click(x: Float, context: InputContext): PlayerCommand? = null
+    override fun click(x: Float, touch: Boolean, context: InputContext): PlayerCommand? = null
 
     override fun doubleClick(x: Float, context: InputContext): PlayerCommand? = null
 

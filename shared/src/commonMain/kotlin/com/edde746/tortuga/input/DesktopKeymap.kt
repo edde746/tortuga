@@ -10,9 +10,10 @@ package com.edde746.tortuga.input
  * focus, step the volume slider and press the button; on the seek bar, which has no keys of its own, Left and Right
  * still seek.
  *
- * A click toggles pause, or shows and hides the controls as the profile has it ([InputContext.videoClick]), and a
- * double click toggles fullscreen; the store holds the click back until it knows the click isn't the first half of a
- * double click, so a double click never pauses or flashes the controls.
+ * A click toggles pause, or shows and hides the controls as the profile has it ([InputContext.videoClick]); a tap on a
+ * touch screen always shows and hides them, as nothing else by touch does. A double click toggles fullscreen; the store
+ * holds the click back until it knows the click isn't the first half of a double click, so a double click never pauses
+ * or flashes the controls.
  */
 internal class DesktopKeymap(private val steps: InputSteps) : Keymap {
     override fun key(key: InputKey, modifiers: KeyModifiers, context: InputContext): PlayerCommand? {
@@ -71,10 +72,10 @@ internal class DesktopKeymap(private val steps: InputSteps) : Keymap {
         }
     }
 
-    override fun click(x: Float, context: InputContext): PlayerCommand? = when {
+    override fun click(x: Float, touch: Boolean, context: InputContext): PlayerCommand? = when {
         context.menuOpen -> PlayerCommand.CloseMenu
         context.errorShown -> null
-        context.videoClick == VideoClickAction.CONTROLS -> PlayerCommand.ToggleControls
+        touch || context.videoClick == VideoClickAction.CONTROLS -> PlayerCommand.ToggleControls
         else -> PlayerCommand.TogglePause
     }
 

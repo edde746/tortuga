@@ -44,7 +44,7 @@ internal class ClickArbiter(
             // No double click here, or another one than the first click's: the first click acts now, this one on its own.
             firePending()
         }
-        val single = keymap.click(event.x, context) ?: return false
+        val single = keymap.click(event.x, event.touch, context) ?: return false
         if (double == null) {
             run(single)
             return true

@@ -537,7 +537,7 @@ final class LockShieldView: UIView {
         letGo()
         guard !onButton, !multiTouch, !moved, let touch = touches.first else { return }
         let x = bounds.width > 0 ? Float(min(max(touch.location(in: self).x / bounds.width, 0), 1)) : 0.5
-        _ = store?.onInput(event: InputEventClick(x: x, clickCount: 1))
+        _ = store?.onInput(event: InputEventClick(x: x, clickCount: 1, touch: true))
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {

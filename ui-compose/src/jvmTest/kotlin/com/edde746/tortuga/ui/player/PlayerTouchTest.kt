@@ -6,6 +6,8 @@ import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performMultiModalInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeUp
@@ -38,7 +40,7 @@ class PlayerTouchTest {
     @Test
     fun aTapIsAClick() {
         val events = touches { click(Offset(width * 0.8f, height * 0.5f)) }
-        assertEquals(listOf<InputEvent>(InputEvent.Click(0.8f)), events)
+        assertEquals(listOf<InputEvent>(InputEvent.Click(0.8f, touch = true)), events)
     }
 
     @Test
@@ -58,7 +60,7 @@ class PlayerTouchTest {
             advanceEventTime(1500)
             up()
         }
-        assertEquals(listOf(InputEvent.Hold(true), InputEvent.Click(0.5f)), events)
+        assertEquals(listOf(InputEvent.Hold(true), InputEvent.Click(0.5f, touch = true)), events)
     }
 
     @Test
@@ -74,6 +76,29 @@ class PlayerTouchTest {
     fun aDragSidewaysIsNothing() {
         val events = touches { swipeLeft(startX = width * 0.8f, endX = width * 0.2f, durationMillis = 300) }
         assertEquals(emptyList(), events)
+    }
+
+    /** On a desktop's touch screen the finger takes the hover from a mouse resting in the window and gives it back. */
+    @Test
+    fun aTapWithAMouseRestingInTheWindowIsOnlyAClick() {
+        val events = mutableListOf<InputEvent>()
+        runComposeUiTest {
+            player(FormFactor.DESKTOP, onInput = { events += it; true }) { testPlayerState().copy(controlsVisible = false) }
+            onRoot().performMouseInput { moveTo(center) }
+            waitForIdle()
+            events.clear()
+            onRoot().performMultiModalInput {
+                mouse { exit() }
+                touch { click(Offset(width * 0.8f, height * 0.5f)) }
+                mouse { enter() }
+            }
+            waitForIdle()
+            assertEquals(listOf<InputEvent>(InputEvent.Click(0.8f, touch = true)), events)
+            events.clear()
+            onRoot().performMouseInput { exit() }
+            mainClock.advanceTimeBy(100)
+            assertEquals(listOf<InputEvent>(InputEvent.PointerExit), events, "the mouse leaving the window")
+        }
     }
 
     /**

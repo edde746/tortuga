@@ -17,7 +17,7 @@ internal class TouchKeymap(private val steps: InputSteps) : Keymap {
             else -> command
         }
 
-    override fun click(x: Float, context: InputContext): PlayerCommand? = when {
+    override fun click(x: Float, touch: Boolean, context: InputContext): PlayerCommand? = when {
         context.menuOpen -> PlayerCommand.CloseMenu
         context.errorShown -> null
         else -> PlayerCommand.ToggleControls

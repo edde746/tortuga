@@ -14,7 +14,8 @@ enum class InputProfile {
 
     /**
      * A click on the video follows the profile's [VideoClickAction] setting: with a mouse. A tap always shows or hides
-     * the controls (a mouse on a phone or tablet clicks as a tap), and a remote has no clicks.
+     * the controls, on a desktop's touch screen too (a mouse on a phone or tablet clicks as a tap), and a remote has no
+     * clicks.
      */
     val followsVideoClick: Boolean get() = this == DESKTOP
 }
@@ -70,8 +71,8 @@ data class InputContext(
 interface Keymap {
     fun key(key: InputKey, modifiers: KeyModifiers, context: InputContext): PlayerCommand?
 
-    /** A single click or tap on the video at [x] (0 = left edge, 1 = right edge). */
-    fun click(x: Float, context: InputContext): PlayerCommand?
+    /** A single click or tap ([touch]) on the video at [x] (0 = left edge, 1 = right edge). */
+    fun click(x: Float, touch: Boolean, context: InputContext): PlayerCommand?
 
     /** A double click or double tap. When this is non-null, the store holds back [click] until it knows which one. */
     fun doubleClick(x: Float, context: InputContext): PlayerCommand?

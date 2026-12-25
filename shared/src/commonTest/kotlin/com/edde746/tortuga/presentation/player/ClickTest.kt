@@ -116,6 +116,20 @@ class ClickTest {
         assertFalse(state.paused)
     }
 
+    /** A finger on a desktop's touch screen has no hover: its tap shows and hides the controls, whatever a click does. */
+    @Test
+    fun aTapOnADesktopsTouchScreenShowsAndHidesTheControlsAndNeverPauses() = playerTest {
+        playing()
+        assertTrue(state.controlsVisible)
+        input(InputEvent.Click(x = 0.5f, touch = true))
+        advance(500.milliseconds)
+        assertFalse(state.controlsVisible)
+        input(InputEvent.Click(x = 0.5f, touch = true))
+        advance(500.milliseconds)
+        assertTrue(state.controlsVisible)
+        assertTrue(engine.paused.isEmpty())
+    }
+
     @Test
     fun withTheControlsChosenADoubleClickOnlyTogglesFullscreen() = playerTest {
         playing()

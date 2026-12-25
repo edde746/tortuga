@@ -404,7 +404,7 @@ private struct PlayerInputLayer: View {
                 .contentShape(Rectangle())
                 .onTapGesture(coordinateSpace: .local) { location in
                     let x = Float(location.x / max(proxy.size.width, 1))
-                    _ = store.onInput(event: InputEventClick(x: x, clickCount: Int32(Self.clickCount)))
+                    _ = store.onInput(event: InputEventClick(x: x, clickCount: Int32(Self.clickCount), touch: Self.taps))
                 }
                 #if os(iOS)
                 // A finger held down, below the tap in precedence: a short touch is a tap, a long one a hold, never both.
@@ -471,6 +471,15 @@ private struct PlayerInputLayer: View {
     }
 
     #if !os(tvOS)
+    /// A tap rather than a mouse's click.
+    private static var taps: Bool {
+        #if os(macOS)
+        false
+        #else
+        true
+        #endif
+    }
+
     /// The platform's click count (a Mac's double click); touch counts in the store.
     private static var clickCount: Int {
         #if os(macOS)

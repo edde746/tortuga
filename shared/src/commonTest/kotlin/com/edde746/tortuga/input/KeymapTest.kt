@@ -77,9 +77,9 @@ class KeymapTest {
 
     @Test
     fun desktopPointer() {
-        assertEquals(PlayerCommand.TogglePause, desktop.click(0.2f, playing))
-        assertEquals(PlayerCommand.CloseMenu, desktop.click(0.2f, InputContext(menuOpen = true)))
-        assertNull(desktop.click(0.2f, InputContext(errorShown = true)))
+        assertEquals(PlayerCommand.TogglePause, desktop.click(0.2f, touch = false, playing))
+        assertEquals(PlayerCommand.CloseMenu, desktop.click(0.2f, touch = false, InputContext(menuOpen = true)))
+        assertNull(desktop.click(0.2f, touch = false, InputContext(errorShown = true)))
         assertEquals(PlayerCommand.ToggleFullscreen, desktop.doubleClick(0.9f, playing))
         assertEquals(AdjustVolume(5.0), desktop.wheel(1.0, playing))
         assertEquals(AdjustVolume(-2.5), desktop.wheel(-0.5, playing))
@@ -178,15 +178,15 @@ class KeymapTest {
     fun tvRemoteKeys() {
         assertEquals(PlayerCommand.ToggleInfo, tv.key(InputKey.INFO, KeyModifiers.NONE, playing))
         assertEquals(PlayerCommand.OpenMenu(PlayerMenu.SUBTITLES), tv.key(InputKey.MENU, KeyModifiers.NONE, playing))
-        assertNull(tv.click(0.5f, playing))
+        assertNull(tv.click(0.5f, touch = false, playing))
         assertNull(tv.doubleClick(0.5f, playing))
         assertNull(tv.wheel(1.0, playing))
     }
 
     @Test
     fun touchTapsAndDoubleTaps() {
-        assertEquals(PlayerCommand.ToggleControls, touch.click(0.5f, playing))
-        assertEquals(PlayerCommand.CloseMenu, touch.click(0.5f, InputContext(menuOpen = true)))
+        assertEquals(PlayerCommand.ToggleControls, touch.click(0.5f, touch = true, playing))
+        assertEquals(PlayerCommand.CloseMenu, touch.click(0.5f, touch = true, InputContext(menuOpen = true)))
         assertEquals(SeekBy(-10.0), touch.doubleClick(0.2f, playing))
         assertEquals(PlayerCommand.TogglePause, touch.doubleClick(0.5f, playing))
         assertEquals(SeekBy(10.0), touch.doubleClick(0.8f, playing))

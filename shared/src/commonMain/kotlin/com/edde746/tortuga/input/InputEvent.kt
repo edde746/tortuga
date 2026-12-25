@@ -41,8 +41,9 @@ sealed interface InputEvent {
      * @param clickCount the platform's click count (2 for the second click of a double click). Platforms that don't
      *   count send 1 each time; the store then pairs clicks itself within [PlayerConfig][com.edde746.tortuga.presentation.player.PlayerConfig]'s
      *   double-click interval.
+     * @param touch a finger or a pen, which has no hover to bring the controls up with; false for a mouse.
      */
-    data class Click(val x: Float, val clickCount: Int = 1) : InputEvent
+    data class Click(val x: Float, val clickCount: Int = 1, val touch: Boolean = false) : InputEvent
 
     /**
      * The mouse moved over the player (hover). [overControls] while it rests on the control bar or a menu: the
