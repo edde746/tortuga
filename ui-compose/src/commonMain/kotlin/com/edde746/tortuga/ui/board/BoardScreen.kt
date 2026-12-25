@@ -307,7 +307,13 @@ fun BoardScreen(
     val firstShelf = firstRow?.key?.takeIf { state.continueWatching.isEmpty() }
     val firstShelfWhole by remember(listState, firstShelf) { derivedStateOf { firstShelf == null || listState.layoutInfo.showsWhole(firstShelf) } }
     val focusCard = firstCard?.takeIf { LocalInputModeManager.current.inputMode != InputMode.Touch || firstShelfWhole }
-    val fallback = focusCard ?: FOCUS_OFFLINE.takeIf { body is BoardBody.Offline && body.offline.actionText != null }
+    // With no card at all, once the rows asked for have answered and one failed: the first shortcut, else that row's Retry.
+    val cardless = if (firstCard == null && rows.none { it.status == RowStatus.Loading }) {
+        rows.firstOrNull { it.status is RowStatus.Failed }?.let { failed -> state.shortcuts.firstOrNull()?.let(::shortcutKey) ?: retryKey(failed) }
+    } else {
+        null
+    }
+    val fallback = focusCard ?: cardless ?: FOCUS_OFFLINE.takeIf { body is BoardBody.Offline && body.offline.actionText != null }
     RestoreFocus(focus, ready = fallback != null, fallback = fallback)
 }
 

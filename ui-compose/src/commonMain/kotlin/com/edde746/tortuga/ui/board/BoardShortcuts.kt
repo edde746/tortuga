@@ -97,7 +97,7 @@ internal fun BoardShortcuts(
 }
 
 /** A shortcut in the Board's focus memory. */
-private fun shortcutKey(shortcut: BoardShortcut) = "shortcut:${shortcut.key}"
+internal fun shortcutKey(shortcut: BoardShortcut) = "shortcut:${shortcut.key}"
 
 /**
  * A shortcut's icon: its feature's everywhere in the app (Watch together's people, the download arrow, Library's

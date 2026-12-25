@@ -126,8 +126,8 @@ class FolderIntents(
  *
  * A source that can't show (an addon not installed, a tracker not connected) shows its note ([FolderNote]) in place of
  * its cards, with the note's action where it has one (Connect, Open addons). A card's menu is the media menu, as on
- * Home. Focus: the first card, else the selected tab; Up from the grid reaches the tabs, and Back leaves the screen,
- * focus going back to the tile that opened it.
+ * Home. Focus: the first card, else the selected tab or the first Retry; Up from the grid reaches the tabs, and Back
+ * leaves the screen, focus going back to the tile that opened it.
  *
  * Harness names: `folder.header`, `folder.tab.<i>`, `folder.grid.item.<i>`, `folder.grid.note` (with `.action`),
  * `folder.grid.failed`, `folder.grid.retry` (a later page's), `folder.row.<r>.item.<i>`, `folder.row.<r>.source`,
@@ -154,7 +154,9 @@ fun FolderScreen(state: FolderUiState, intents: FolderIntents, onBack: (() -> Un
     }
     val fallback = when (state.layout) {
         FolderLayout.TABS -> state.grid?.items?.firstOrNull()?.let(::gridKey) ?: tabKey(state.selectedTab).takeIf { state.tabs.size > 1 }
+        // With no card at all, once the rows asked for have answered: the first Retry, as Home's.
         FolderLayout.ROWS -> state.rows.firstNotNullOfOrNull { row -> row.items.firstOrNull()?.let { rowItemKey(row, it) } }
+            ?: state.rows.firstOrNull { it.status is RowStatus.Failed }?.takeIf { state.rows.none { it.status == RowStatus.Loading } }?.let(::rowRetryKey)
     }
     RestoreFocus(focus, ready = fallback != null, fallback = fallback)
 }
