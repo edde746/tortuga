@@ -49,15 +49,23 @@ class ClientAddressTest {
         startLinkVia("203.0.113.3, 198.51.100.10").assertStarted()
     }
 
+    @Test
+    fun aProxyThatAddsALineOfItsOwnCountsTheAddressItSaw() = behindAProxy {
+        startLinkVia("203.0.113.1", "198.51.100.9").assertStarted()
+        startLinkVia("203.0.113.2", "198.51.100.9").assertStarted()
+        startLinkVia("203.0.113.3", "198.51.100.9").assertError(HttpStatusCode.TooManyRequests, ApiErrorCode.RATE_LIMITED)
+        startLinkVia("203.0.113.3", "198.51.100.10").assertStarted()
+    }
+
     /** [block] against a server that trusts its proxy's `X-Forwarded-For`, allowing 2 link starts per client a minute. */
     private fun behindAProxy(block: suspend ServerTestContext.() -> Unit) = serverTest(
         configure = { config, _ -> config.copy(trustForwardedHeaders = true, rateLimits = config.rateLimits.copy(linkStart = 2)) },
         block = block,
     )
 
-    /** A link start whose request reached the server with [forwardedFor] as its `X-Forwarded-For`. */
-    private suspend fun ServerTestContext.startLinkVia(forwardedFor: String): HttpResponse = client.post(SyncPaths.LINK_START) {
-        header(HttpHeaders.XForwardedFor, forwardedFor)
+    /** A link start whose request reached the server with [forwardedFor] as its `X-Forwarded-For` lines. */
+    private suspend fun ServerTestContext.startLinkVia(vararg forwardedFor: String): HttpResponse = client.post(SyncPaths.LINK_START) {
+        forwardedFor.forEach { header(HttpHeaders.XForwardedFor, it) }
         contentType(ContentType.Application.Json)
         setBody(LinkStartRequest(LinkSecret().hash, DeviceDescriptor("Living room TV", "android_tv")))
     }

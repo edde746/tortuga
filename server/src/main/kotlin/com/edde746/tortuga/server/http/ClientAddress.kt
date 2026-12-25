@@ -1,6 +1,11 @@
 package com.edde746.tortuga.server.http
 
+import io.ktor.http.HttpHeaders
+import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationCall
+import io.ktor.server.application.ApplicationCallPipeline
+import io.ktor.server.application.call
+import io.ktor.server.plugins.mutableOriginConnectionPoint
 import io.ktor.server.plugins.origin
 import java.net.Inet6Address
 import java.net.InetAddress
@@ -12,6 +17,18 @@ import java.net.UnknownHostException
  * ([com.edde746.tortuga.server.ServerConfig.trustForwardedHeaders]), as [addressKey] counts it.
  */
 val ApplicationCall.clientAddress: String get() = addressKey(request.origin.remoteAddress)
+
+/**
+ * Takes each call's client address from the proxy in front: the last entry of the last `X-Forwarded-For` line, which is
+ * the address the proxy itself saw. What comes before it is what the client sent, on the same line (Caddy, nginx) or on
+ * a line of its own (HAProxy).
+ */
+fun Application.installForwardedAddress() {
+    intercept(ApplicationCallPipeline.Setup) {
+        val seen = call.request.headers.getAll(HttpHeaders.XForwardedFor)?.lastOrNull()?.substringAfterLast(',')?.trim()
+        if (!seen.isNullOrEmpty()) call.mutableOriginConnectionPoint.remoteAddress = seen
+    }
+}
 
 /**
  * What a client address ([remoteAddress]) is counted as: an IPv6 address by its /64, one subscriber's prefix (an

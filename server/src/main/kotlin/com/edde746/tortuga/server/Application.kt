@@ -13,6 +13,7 @@ import com.edde746.tortuga.server.http.bearerToken
 import com.edde746.tortuga.server.http.clientAddress
 import com.edde746.tortuga.server.http.installByteBudget
 import com.edde746.tortuga.server.http.installErrorHandling
+import com.edde746.tortuga.server.http.installForwardedAddress
 import com.edde746.tortuga.server.routes.accountRoutes
 import com.edde746.tortuga.server.routes.appleWebRoutes
 import com.edde746.tortuga.server.routes.authRoutes
@@ -54,7 +55,6 @@ import io.ktor.server.plugins.callid.callIdMdc
 import io.ktor.server.plugins.calllogging.CallLogging
 import io.ktor.server.plugins.calllogging.processingTimeMillis
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
-import io.ktor.server.plugins.forwardedheaders.XForwardedHeaders
 import io.ktor.server.plugins.ratelimit.RateLimit
 import io.ktor.server.plugins.ratelimit.RateLimitName
 import io.ktor.server.plugins.ratelimit.rateLimit
@@ -207,8 +207,7 @@ fun Application.tortugaServer(services: Services) {
  */
 fun Application.installServerPlugins(config: ServerConfig, bytes: ByteBudget = ByteBudget(config.requestBytes)) {
     install(ContentNegotiation) { json(SyncProtocol.json) }
-    // The last X-Forwarded-For entry is the address the proxy in front saw; the ones before it are what the client sent.
-    if (config.trustForwardedHeaders) install(XForwardedHeaders) { useLastProxy() }
+    if (config.trustForwardedHeaders) installForwardedAddress()
     install(RequestBodyLimit) { bodyLimit(::largestBody) }
     installByteBudget(bytes, ::largestBody)
     install(CallId) {

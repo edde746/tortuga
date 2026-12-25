@@ -45,7 +45,6 @@ dependencies {
     }
     implementation(libs.ktor.server.call.id)
     implementation(libs.ktor.server.rate.limit)
-    implementation(libs.ktor.server.forwarded.header)
     implementation(libs.ktor.server.body.limit)
     // The account change notice streams (server-sent events).
     implementation(libs.ktor.server.sse)
