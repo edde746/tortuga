@@ -467,7 +467,7 @@ internal fun DownloadButton(download: DetailDownload, focus: FocusMemory, intent
             modifier = Modifier.size(size).rememberFocus(focus, FOCUS_DOWNLOAD).menuGestures { menu = true }.layoutProbe("detail.download"),
             shape = CircleShape,
             color = TortugaColors.PictureButton,
-            selected = download.state == DetailDownloadState.DOWNLOADED,
+            selected = if (download.state == DetailDownloadState.DOWNLOADED) true else null,
             contentAlignment = Alignment.Center,
             hitTarget = true,
         ) {

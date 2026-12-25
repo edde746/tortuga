@@ -443,7 +443,8 @@ enum class IconButtonStyle {
  * A round icon button, [LocalTortugaDimens]' `iconButtonSize` wide ([size] to override), with [contentDescription] for
  * screen readers. Focus turns it the primary fill (and on TV grows it), as every control; with [focusInset] (a round
  * button in a row of chips, as tall as they are) it keeps its size and marks focus with a ring inside its edge, as the
- * chips do. On a touch screen it takes taps in a square of at least 48 dp ([TortugaSurface]'s `hitTarget`).
+ * chips do. On a touch screen it takes taps in a square of at least 48 dp ([TortugaSurface]'s `hitTarget`). A screen
+ * reader hears that it is [selected], and nothing while it isn't: it acts rather than picks.
  */
 @Composable
 fun TortugaIconButton(
@@ -454,7 +455,7 @@ fun TortugaIconButton(
     style: IconButtonStyle = IconButtonStyle.FILLED,
     enabled: Boolean = true,
     size: Dp = LocalTortugaDimens.current.iconButtonSize,
-    selected: Boolean? = null,
+    selected: Boolean = false,
     focusInset: Boolean = false,
 ) {
     val (color, content) = when (style) {
@@ -471,7 +472,7 @@ fun TortugaIconButton(
         color = color,
         contentColor = content,
         enabled = enabled,
-        selected = selected,
+        selected = if (selected) true else null,
         focusInset = focusInset,
         contentAlignment = Alignment.Center,
         hitTarget = true,

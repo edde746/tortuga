@@ -232,6 +232,15 @@ class DetailActionRowTest {
         assertTrue(!exists(more), "the tablet's row has ⋯")
     }
 
+    /** The row's buttons act: one whose state is off isn't "not selected" to a screen reader. */
+    @Test
+    fun anActionThatIsOffHasNoSelectedState() = runComposeUiTest {
+        detail(1024, mutableListOf())
+        for (label in listOf(T.detail.markWatched, "Downloading 45%")) {
+            onNode(hasClickAction() and hasContentDescription(label)).assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Selected))
+        }
+    }
+
     /**
      * The user's rating, where a tracker rates the title, is an entry of ⋯'s menu ("Your rating: 8"), last, also on a
      * tablet whose row has room for every button; it opens the rating picker. The score also ends the ratings row,
