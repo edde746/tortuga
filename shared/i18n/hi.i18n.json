@@ -1950,7 +1950,8 @@
     "queued": "अभी नहीं भेजा गया, फिर कोशिश होगी",
     "failed": "सेव नहीं हुआ",
     "addFailed": "${title} को ${list} में नहीं जोड़ा जा सका।",
-    "removeFailed": "${title} को ${list} से नहीं हटाया जा सका।"
+    "removeFailed": "${title} को ${list} से नहीं हटाया जा सका।",
+    "traktFull": "आपकी Trakt वॉचलिस्ट भर गई है।"
   },
   "collections": {
     "needsAddon": "ऐडऑन ${name} चाहिए",

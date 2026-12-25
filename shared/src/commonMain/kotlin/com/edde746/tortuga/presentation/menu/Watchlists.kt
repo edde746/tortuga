@@ -37,7 +37,7 @@ data class WatchlistSheet(val title: String, val hint: String, val rows: List<Wa
 /**
  * One tracker's row of the [WatchlistSheet]: its list's [name] ("Trakt watchlist", "Simkl plan to watch") with a check
  * while the title is [listed] (never while that is unknown), and [status] while a change isn't through: "Saving…",
- * "Not sent yet, will retry", "Not saved". [busy]: a write is on its way; [attention]: a change isn't saved yet.
+ * "Not sent yet, will retry", "Not saved", "Your Trakt watchlist is full." [busy]: a write is on its way; [attention]: a change isn't saved yet.
  */
 data class WatchlistRow(
     val service: TrackerService,
@@ -79,9 +79,10 @@ internal fun watchlistSheet(lines: List<WatchlistLine>): WatchlistSheet = Watchl
                 WatchlistState.SAVING -> T.watchlist.saving
                 WatchlistState.QUEUED -> T.watchlist.queued
                 WatchlistState.FAILED -> T.watchlist.failed
+                WatchlistState.FULL -> T.watchlist.traktFull
             },
             busy = line.state == WatchlistState.SAVING,
-            attention = line.state == WatchlistState.QUEUED || line.state == WatchlistState.FAILED,
+            attention = line.state == WatchlistState.QUEUED || line.state == WatchlistState.FAILED || line.state == WatchlistState.FULL,
         )
     },
 )

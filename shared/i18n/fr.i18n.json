@@ -1998,7 +1998,8 @@
     "queued": "Pas encore envoyé, nouvel essai plus tard",
     "failed": "Non enregistré",
     "addFailed": "Impossible d’ajouter ${title} à « ${list} ».",
-    "removeFailed": "Impossible de retirer ${title} de « ${list} »."
+    "removeFailed": "Impossible de retirer ${title} de « ${list} ».",
+    "traktFull": "Votre liste de suivi Trakt est pleine."
   },
   "collections": {
     "needsAddon": "Nécessite l’add-on ${name}",

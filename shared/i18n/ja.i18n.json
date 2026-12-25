@@ -1904,7 +1904,8 @@
     "queued": "未送信、あとで再試行します",
     "failed": "保存できませんでした",
     "addFailed": "${title}を${list}に追加できませんでした。",
-    "removeFailed": "${title}を${list}から削除できませんでした。"
+    "removeFailed": "${title}を${list}から削除できませんでした。",
+    "traktFull": "Traktのウォッチリストがいっぱいです。"
   },
   "collections": {
     "needsAddon": "アドオン「${name}」が必要です",

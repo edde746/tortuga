@@ -1998,7 +1998,8 @@
     "queued": "Zatím neodesláno, zkusí se znovu",
     "failed": "Neuloženo",
     "addFailed": "${title} se nepodařilo přidat do seznamu ${list}.",
-    "removeFailed": "${title} se nepodařilo odebrat ze seznamu ${list}."
+    "removeFailed": "${title} se nepodařilo odebrat ze seznamu ${list}.",
+    "traktFull": "Seznam „Ke zhlédnutí“ na Traktu je plný."
   },
   "collections": {
     "needsAddon": "Vyžaduje doplněk ${name}",

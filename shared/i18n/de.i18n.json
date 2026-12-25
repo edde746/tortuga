@@ -1951,7 +1951,8 @@
     "queued": "Noch nicht gesendet, wird wiederholt",
     "failed": "Nicht gespeichert",
     "addFailed": "${title} konnte nicht zu „${list}“ hinzugefügt werden.",
-    "removeFailed": "${title} konnte nicht aus „${list}“ entfernt werden."
+    "removeFailed": "${title} konnte nicht aus „${list}“ entfernt werden.",
+    "traktFull": "Ihre Trakt-Merkliste ist voll."
   },
   "collections": {
     "needsAddon": "Benötigt das Add-on ${name}",

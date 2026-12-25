@@ -1950,7 +1950,8 @@
     "queued": "Not sent yet, will retry",
     "failed": "Not saved",
     "addFailed": "Couldn’t add ${title} to ${list}.",
-    "removeFailed": "Couldn’t remove ${title} from ${list}."
+    "removeFailed": "Couldn’t remove ${title} from ${list}.",
+    "traktFull": "Your Trakt watchlist is full."
   },
   "collections": {
     "needsAddon": "Needs the addon ${name}",

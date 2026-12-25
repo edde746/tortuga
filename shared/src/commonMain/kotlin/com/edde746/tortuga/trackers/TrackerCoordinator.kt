@@ -774,9 +774,9 @@ class TrackerCoordinator internal constructor(
      * coordinator, in the service's channel after the profile's earlier writes there, whether or not anyone waits for
      * it; until it is through, the title's line shows what it writes. A failure, or the service waiting out a rate
      * limit, queues it for a retry as a watched write is; a write that can't be queued, or whose retries are given up
-     * on, goes back. Answers what the write came to: [WatchlistState.IDLE] through, [WatchlistState.QUEUED] or
-     * [WatchlistState.FAILED]; `null` when nothing was written (the tracker doesn't take the title, or its account
-     * signed out meanwhile).
+     * on, goes back, and so does an add to a list that is full. Answers what the write came to: [WatchlistState.IDLE]
+     * through, [WatchlistState.QUEUED], [WatchlistState.FULL] or [WatchlistState.FAILED]; `null` when nothing was
+     * written (the tracker doesn't take the title, or its account signed out meanwhile).
      */
     fun setWatchlisted(type: String, id: String, meta: MetaItem?, service: TrackerService, listed: Boolean): Deferred<WatchlistState?> {
         val done = CompletableDeferred<WatchlistState?>()
@@ -829,11 +829,17 @@ class TrackerCoordinator internal constructor(
             throw e
         } catch (e: TrackerException.Unsupported) {
             Log.d(TAG) { "${b.service.id}: ${e.message}" }
-            send.state = watchlistFailed(list, title.factKeys, key)
+            send.state = watchlistFailed(tracker, list, title.factKeys, key)
             return false
         } catch (e: Exception) {
             failed(b.service, "watchlist write", e)
-            send.state = retryWatchlist(b, list, title, key, listed)
+            send.state = if (listed && listFull(e)) {
+                // It replaces what was queued for the title, as a queued write would.
+                invalidate(b.service, key, appliedProgress = null)
+                watchlistFailed(tracker, list, title.factKeys, key, WatchlistState.FULL)
+            } else {
+                retryWatchlist(b, list, title, key, listed)
+            }
             return true
         }
         invalidate(b.service, key, appliedProgress = null)
@@ -851,21 +857,29 @@ class TrackerCoordinator internal constructor(
                 watchlistSends.update { it + (key to WatchlistState.QUEUED) }
                 WatchlistState.QUEUED
             }
-            current(b.tracker) == null -> {
-                list.membership.forget(title.factKeys)
-                watchlistSends.update { it - key }
-                null
-            }
-            else -> watchlistFailed(list, title.factKeys, key)
+            else -> watchlistFailed(b.tracker, list, title.factKeys, key)
         }
     }
 
-    /** A watchlist write that won't go through: the title's line goes back to what the app knew before it. */
-    private fun watchlistFailed(list: BoundWatchlist, keys: Set<String>, key: String): WatchlistState {
+    /**
+     * A watchlist write that won't go through: the title's line goes back to what the app knew before it, and says so
+     * with [state], unless [tracker]'s account is gone (`null`).
+     */
+    private fun watchlistFailed(
+        tracker: Tracker,
+        list: BoundWatchlist,
+        keys: Set<String>,
+        key: String,
+        state: WatchlistState = WatchlistState.FAILED,
+    ): WatchlistState? {
         list.membership.forget(keys)
-        watchlistSends.update { it + (key to WatchlistState.FAILED) }
-        return WatchlistState.FAILED
+        val connected = current(tracker) != null
+        watchlistSends.update { if (connected) it + (key to state) else it - key }
+        return state.takeIf { connected }
     }
+
+    /** Whether [e] is Trakt's answer that the account's list holds all it may (docs.trakt.tv: HTTP 420). */
+    private fun listFull(e: Exception): Boolean = e is TrackerException.Api && e.service == TrackerService.TRAKT && e.status == 420
 
     /**
      * Replays a queued watchlist write. Through, the title's line keeps it; dropped or given up on, the line goes back,
@@ -881,9 +895,16 @@ class TrackerCoordinator internal constructor(
         if (!replaying(tracker, deferred) || !queue.isQueued(row.id)) return false
         val target = write.watchlist.target
         var through = false
+        var full = false
         val asked = replay(tracker, listOf(row), deferred) {
-            if (write.listed) list.list.addToWatchlist(target) else list.list.removeFromWatchlist(target)
-            through = true
+            try {
+                if (write.listed) list.list.addToWatchlist(target) else list.list.removeFromWatchlist(target)
+                through = true
+            } catch (e: TrackerException.Api) {
+                if (!write.listed || !listFull(e)) throw e
+                // An answer that stands until the user makes room: no retry.
+                full = true
+            }
         }
         val keys = WatchlistMembership.titleKeys(target)
         when {
@@ -891,7 +912,8 @@ class TrackerCoordinator internal constructor(
                 list.membership.wrote(keys, write.listed, pending = false)
                 watchlistSends.update { it - row.coalesceKey }
             }
-            !queue.isQueued(row.id) && watchlistSends.value[row.coalesceKey] != WatchlistState.SAVING -> watchlistFailed(list, keys, row.coalesceKey)
+            !queue.isQueued(row.id) && watchlistSends.value[row.coalesceKey] != WatchlistState.SAVING ->
+                watchlistFailed(tracker, list, keys, row.coalesceKey, if (full) WatchlistState.FULL else WatchlistState.FAILED)
         }
         return asked
     }
@@ -1117,7 +1139,7 @@ class TrackerCoordinator internal constructor(
                         continue
                     }
                     if (!stillTakes(b, row, content.watchlist.contentType)) {
-                        watchlistFailed(list, WatchlistMembership.titleKeys(content.watchlist.target), row.coalesceKey)
+                        watchlistFailed(b.tracker, list, WatchlistMembership.titleKeys(content.watchlist.target), row.coalesceKey)
                         continue
                     }
                     sends += channel(b.service).submitSend(null, b.tracker.writeSpacing) { replayWatchlist(b.tracker, list, row, content, deferred) }

@@ -1996,7 +1996,8 @@
     "queued": "Aún no enviado, se reintentará",
     "failed": "No guardado",
     "addFailed": "No se pudo agregar ${title} a ${list}.",
-    "removeFailed": "No se pudo quitar ${title} de ${list}."
+    "removeFailed": "No se pudo quitar ${title} de ${list}.",
+    "traktFull": "Tu lista de Trakt está llena."
   },
   "collections": {
     "needsAddon": "Necesita el complemento ${name}",

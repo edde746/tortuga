@@ -1904,7 +1904,8 @@
     "queued": "Belum terkirim, akan dicoba lagi",
     "failed": "Tidak tersimpan",
     "addFailed": "Tidak dapat menambahkan ${title} ke ${list}.",
-    "removeFailed": "Tidak dapat menghapus ${title} dari ${list}."
+    "removeFailed": "Tidak dapat menghapus ${title} dari ${list}.",
+    "traktFull": "Daftar Tontonan Trakt Anda sudah penuh."
   },
   "collections": {
     "needsAddon": "Memerlukan add-on ${name}",

@@ -1904,7 +1904,8 @@
     "queued": "Chưa gửi, sẽ thử lại",
     "failed": "Chưa lưu",
     "addFailed": "Không thể thêm ${title} vào ${list}.",
-    "removeFailed": "Không thể xóa ${title} khỏi ${list}."
+    "removeFailed": "Không thể xóa ${title} khỏi ${list}.",
+    "traktFull": "Danh sách xem Trakt của bạn đã đầy."
   },
   "collections": {
     "needsAddon": "Cần tiện ích ${name}",

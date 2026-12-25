@@ -2133,7 +2133,8 @@
     "queued": "لم يُرسَل بعد، ستُعاد المحاولة",
     "failed": "لم يُحفَظ",
     "addFailed": "تعذّرت إضافة ${title} إلى ${list}.",
-    "removeFailed": "تعذّرت إزالة ${title} من ${list}."
+    "removeFailed": "تعذّرت إزالة ${title} من ${list}.",
+    "traktFull": "قائمة المشاهدة في Trakt ممتلئة."
   },
   "collections": {
     "needsAddon": "تحتاج إلى الإضافة ${name}",

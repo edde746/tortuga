@@ -102,6 +102,15 @@ class WatchlistMenuTest {
     }
 
     @Test
+    fun aFullTraktListSaysSo() = runTest {
+        val f = trackers(TRAKT)
+        f.watchlist(TRAKT).failNext("add", TrackerException.Api(TRAKT, 420))
+        actions(f).perform(SNAPSHOT, null, MediaAction.ADD_TO_WATCHLIST, Host)
+        f.drain()
+        assertEquals(listOf("Your Trakt watchlist is full."), notices)
+    }
+
+    @Test
     fun severalTrackersListsOpenTheSheetWithARowEach() = runTest {
         val f = trackers(TRAKT, SIMKL, MYANIMELIST)
         val actions = actions(f)

@@ -341,9 +341,13 @@ internal class MediaActions(
         service: TrackerService,
         listed: Boolean,
     ): String? {
-        if (coordinator.setWatchlisted(type, id, meta, service, listed).await() != WatchlistState.FAILED) return null
         val list = watchlistName(service)
-        return if (listed) T.watchlist.addFailed(title = isolate(name), list = list) else T.watchlist.removeFailed(title = isolate(name), list = list)
+        return when (coordinator.setWatchlisted(type, id, meta, service, listed).await()) {
+            WatchlistState.FAILED ->
+                if (listed) T.watchlist.addFailed(title = isolate(name), list = list) else T.watchlist.removeFailed(title = isolate(name), list = list)
+            WatchlistState.FULL -> T.watchlist.traktFull
+            WatchlistState.IDLE, WatchlistState.SAVING, WatchlistState.QUEUED, null -> null
+        }
     }
 
     /**

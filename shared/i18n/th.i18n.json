@@ -1904,7 +1904,8 @@
     "queued": "ยังไม่ได้ส่ง จะลองใหม่",
     "failed": "ไม่ได้บันทึก",
     "addFailed": "เพิ่ม ${title} ลงใน${list}ไม่ได้",
-    "removeFailed": "นำ ${title} ออกจาก${list}ไม่ได้"
+    "removeFailed": "นำ ${title} ออกจาก${list}ไม่ได้",
+    "traktFull": "รายการรอดูของ Trakt เต็มแล้ว"
   },
   "collections": {
     "needsAddon": "ต้องใช้ส่วนเสริม ${name}",

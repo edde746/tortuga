@@ -1950,7 +1950,8 @@
     "queued": "Henüz gönderilmedi, yeniden denenecek",
     "failed": "Kaydedilmedi",
     "addFailed": "${title} eklenemedi: ${list}.",
-    "removeFailed": "${title} kaldırılamadı: ${list}."
+    "removeFailed": "${title} kaldırılamadı: ${list}.",
+    "traktFull": "Trakt izleme listeniz dolu."
   },
   "collections": {
     "needsAddon": "${name} eklentisi gerekli",

@@ -2042,7 +2042,8 @@
     "queued": "Ещё не отправлено, будет повторено",
     "failed": "Не сохранено",
     "addFailed": "Не удалось добавить ${title} в «${list}».",
-    "removeFailed": "Не удалось удалить ${title} из «${list}»."
+    "removeFailed": "Не удалось удалить ${title} из «${list}».",
+    "traktFull": "Список «Буду смотреть» в Trakt заполнен."
   },
   "collections": {
     "needsAddon": "Нужно дополнение ${name}",

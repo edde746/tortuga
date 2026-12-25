@@ -1950,7 +1950,8 @@
     "queued": "Inte skickat än, försöker igen",
     "failed": "Inte sparat",
     "addFailed": "Det gick inte att lägga till ${title} i ${list}.",
-    "removeFailed": "Det gick inte att ta bort ${title} från ${list}."
+    "removeFailed": "Det gick inte att ta bort ${title} från ${list}.",
+    "traktFull": "Din Trakt-bevakningslista är full."
   },
   "collections": {
     "needsAddon": "Kräver tillägget ${name}",

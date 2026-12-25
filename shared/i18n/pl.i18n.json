@@ -2042,7 +2042,8 @@
     "queued": "Jeszcze nie wysłano, zostanie ponowione",
     "failed": "Nie zapisano",
     "addFailed": "Nie udało się dodać ${title} do listy ${list}.",
-    "removeFailed": "Nie udało się usunąć ${title} z listy ${list}."
+    "removeFailed": "Nie udało się usunąć ${title} z listy ${list}.",
+    "traktFull": "Lista „Do obejrzenia” w Trakt jest pełna."
   },
   "collections": {
     "needsAddon": "Wymaga dodatku ${name}",

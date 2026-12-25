@@ -1998,7 +1998,8 @@
     "queued": "Non ancora inviato, verrà ritentato",
     "failed": "Non salvato",
     "addFailed": "Impossibile aggiungere ${title} a «${list}».",
-    "removeFailed": "Impossibile rimuovere ${title} da «${list}»."
+    "removeFailed": "Impossibile rimuovere ${title} da «${list}».",
+    "traktFull": "La tua watchlist di Trakt è piena."
   },
   "collections": {
     "needsAddon": "Richiede l'add-on ${name}",

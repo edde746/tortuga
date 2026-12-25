@@ -1996,7 +1996,8 @@
     "queued": "Netrimis încă, se va reîncerca",
     "failed": "Nesalvat",
     "addFailed": "${title} nu a putut fi adăugat în ${list}.",
-    "removeFailed": "${title} nu a putut fi eliminat din ${list}."
+    "removeFailed": "${title} nu a putut fi eliminat din ${list}.",
+    "traktFull": "Lista ta de vizionare Trakt este plină."
   },
   "collections": {
     "needsAddon": "Necesită extensia ${name}",

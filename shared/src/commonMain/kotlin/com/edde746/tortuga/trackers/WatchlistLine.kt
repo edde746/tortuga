@@ -23,4 +23,7 @@ enum class WatchlistState {
 
     /** The write failed and couldn't be queued, or its retries were given up on: [WatchlistLine.listed] went back. */
     FAILED,
+
+    /** The service has no room for another title on the list: nothing is retried, and [WatchlistLine.listed] went back. */
+    FULL,
 }

@@ -1951,7 +1951,8 @@
     "queued": "Nog niet verzonden, wordt opnieuw geprobeerd",
     "failed": "Niet opgeslagen",
     "addFailed": "Kon ${title} niet toevoegen aan ${list}.",
-    "removeFailed": "Kon ${title} niet verwijderen uit ${list}."
+    "removeFailed": "Kon ${title} niet verwijderen uit ${list}.",
+    "traktFull": "Je Trakt-kijklijst is vol."
   },
   "collections": {
     "needsAddon": "Vereist de add-on ${name}",

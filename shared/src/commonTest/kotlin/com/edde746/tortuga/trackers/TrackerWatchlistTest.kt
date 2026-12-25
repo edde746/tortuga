@@ -159,6 +159,24 @@ class TrackerWatchlistTest {
     }
 
     @Test
+    fun aFullTraktListTakesNoRetry() = runTest {
+        val f = fixture(TRAKT)
+        val lines = f.lines()
+        f.watchlist(TRAKT).failNext("add", TrackerException.Api(TRAKT, 420))
+        assertEquals(WatchlistState.FULL, f.set(TRAKT, listed = true))
+        assertEquals(listOf("trakt null FULL"), lines.last())
+        assertEquals(emptyList(), f.queuedWatchlist())
+
+        // The same answer to a write that was waiting for a retry.
+        f.watchlist(TRAKT).failNext("add", TrackerException.Api(TRAKT, 503), TrackerException.Api(TRAKT, 420))
+        assertEquals(WatchlistState.QUEUED, f.set(TRAKT, listed = true))
+        f.coordinator.replayQueuedWrites()
+        f.drain()
+        assertEquals(listOf("trakt null FULL"), lines.last())
+        assertEquals(emptyList(), f.queuedWatchlist())
+    }
+
+    @Test
     fun aWriteThatCantBeQueuedGoesBackAtOnce() = runTest {
         val f = fixture(TRAKT)
         val lines = f.lines()
