@@ -10,6 +10,7 @@ import com.edde746.tortuga.model.transportUrl
 import com.edde746.tortuga.playback.session.MOVIE
 import com.edde746.tortuga.presentation.account.await
 import com.edde746.tortuga.presentation.account.remainingText
+import com.edde746.tortuga.presentation.homescreen.HomeScreenLink
 import com.edde746.tortuga.presentation.navigation.NavigationStacks
 import com.edde746.tortuga.presentation.navigation.Route
 import com.edde746.tortuga.presentation.navigation.SavedNavigation
@@ -109,6 +110,45 @@ class KidsShellTest {
             assertNull(app.state.value.overlay)
             assertEquals(RootScreen.Profiles, root.screen.value)
             pad.release()
+            root.close()
+        }
+    }
+
+    /** No PIN could unlock the pad: without a parent's PIN on the account the kids profile isn't locked in. */
+    @Test
+    fun withoutAParentsPinAKidsProfileIsLeftAtOnce() = runTest {
+        TestDevice("Tablet", server, this, backgroundScope).use { device ->
+            val root = kidsShell(device, miaPin = null)
+            val parent = device.data.profiles.profiles().single { !it.kids }
+            device.data.profiles.setPin(parent.id, null)
+            runCurrent()
+            root.running.switchProfile()
+            runCurrent()
+            assertEquals(RootScreen.Profiles, root.screen.value)
+            root.close()
+        }
+    }
+
+    /** A card of the TV's home screen of another profile asks for the way out once, and giving that up drops it. */
+    @Test
+    fun anotherProfilesHomeScreenCardAsksAParentOnceAndIsDroppedWhenGivenUp() = runTest {
+        TestDevice("Living room TV", server, this, backgroundScope).use { device ->
+            val root = kidsShell(device, miaPin = null)
+            val app = root.running
+            val parent = device.data.profiles.profiles().single { !it.kids }
+            root.openUrl(HomeScreenLink.Detail(parent.id, "series", "tt0903747").toUrl())
+            runCurrent()
+            assertEquals(AppOverlay.ParentPin, app.state.value.overlay)
+            app.parentPinStore().cancel()
+            assertNull(app.state.value.overlay)
+
+            // Left later for another reason: the card is forgotten.
+            app.switchProfile()
+            app.parentPinStore().type("1234")
+            runCurrent()
+            root.gate.enterProfile(parent.id)
+            runCurrent()
+            assertEquals(listOf<Route>(Route.Board), root.running.navigator.backStack.value)
             root.close()
         }
     }

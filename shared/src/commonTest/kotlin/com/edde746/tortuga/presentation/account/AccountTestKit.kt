@@ -72,6 +72,7 @@ internal class AccountTestApp(
         },
         clock = clock,
         parentScope = test.backgroundScope,
+        syncNow = device.engine::syncNow,
     )
 
     fun flows(providerHttp: HttpClient = noProviderCalls, appleHttp: HttpClient = noProviderCalls, githubHttp: HttpClient = noProviderCalls) = ProviderFlows(

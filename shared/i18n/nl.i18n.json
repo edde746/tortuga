@@ -1330,6 +1330,7 @@
     "empty": "Maak een profiel aan om te beginnen.",
     "loading": "Je profielen laden…",
     "current": "Huidig profiel",
+    "loadFailed": "Je profielen konden niet worden geladen.",
     "switchProfile": "Profiel wisselen",
     "pin": {
       "title": "Voer de pincode voor ${name} in",

@@ -197,7 +197,7 @@ class ProfilesFocusTest {
         syncStatus = "Synced just now",
     )
 
-    private val pickerIntents = ProfilePickerIntents({}, {}, {}, {}, {}, {}, {}, {})
+    private val pickerIntents = ProfilePickerIntents({}, {}, {}, {}, {}, {}, {}, {}, {})
 
     /** Editing a profile whose avatar is the [chosen]th of the set. */
     private fun editor(chosen: Int, hasPin: Boolean) = ProfileEditorUiState(

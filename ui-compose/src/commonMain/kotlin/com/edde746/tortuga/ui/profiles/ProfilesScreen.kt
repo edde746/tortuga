@@ -56,6 +56,7 @@ import com.edde746.tortuga.presentation.profiles.profilePickerStore
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.ui.adaptive.largeFontScale
 import com.edde746.tortuga.ui.components.ButtonStyle
+import com.edde746.tortuga.ui.components.ErrorState
 import com.edde746.tortuga.ui.components.LoadingState
 import com.edde746.tortuga.ui.components.SystemBackHandler
 import com.edde746.tortuga.ui.components.TortugaButton
@@ -108,6 +109,7 @@ fun ProfilesRoute(root: RootSession) {
             select = store::select,
             add = store::addProfile,
             manage = store::manage,
+            retry = store::retry,
             doneManaging = store::doneManaging,
             close = store::close,
             pinDigit = store::pinDigit,
@@ -125,6 +127,7 @@ class ProfilePickerIntents(
     val select: (profileId: String) -> Unit,
     val add: () -> Unit,
     val manage: () -> Unit,
+    val retry: () -> Unit,
     val doneManaging: () -> Unit,
     val close: () -> Unit,
     val pinDigit: (Int) -> Unit,
@@ -155,6 +158,10 @@ fun ProfilePickerScreen(state: ProfilePickerUiState, intents: ProfilePickerInten
         val (profiles, emptyText) = when (val body = state.body) {
             ProfilePickerBody.Loading -> {
                 LoadingState(text = T.profiles.loading)
+                return@BoxWithConstraints
+            }
+            is ProfilePickerBody.Failed -> {
+                ErrorState(body.text, Modifier.fillMaxSize(), onRetry = intents.retry)
                 return@BoxWithConstraints
             }
             is ProfilePickerBody.Empty -> emptyList<ProfileTile>() to body.text
@@ -210,7 +217,7 @@ fun ProfilePickerScreen(state: ProfilePickerUiState, intents: ProfilePickerInten
     }
     // Keyboards and remotes start on the first tile once the tiles are there.
     val tileCount = when (val body = state.body) {
-        ProfilePickerBody.Loading -> null
+        ProfilePickerBody.Loading, is ProfilePickerBody.Failed -> null
         is ProfilePickerBody.Empty -> 0
         is ProfilePickerBody.Tiles -> body.profiles.size
     }
@@ -230,7 +237,11 @@ private fun PinPrompt(prompt: PinPromptUiState, intents: ProfilePickerIntents, m
         onBackspace = intents.pinBackspace,
         onCancel = intents.cancelPin,
         modifier = modifier,
-        header = { ProfileAvatarTile(prompt.initial, prompt.avatar, 72.dp) },
+        header = {
+            val initial = prompt.initial
+            val avatar = prompt.avatar
+            if (initial != null && avatar != null) ProfileAvatarTile(initial, avatar, 72.dp) else ParentPinHeader()
+        },
     )
 }
 

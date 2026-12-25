@@ -1330,6 +1330,7 @@
     "empty": "Erstellen Sie ein Profil, um loszulegen.",
     "loading": "Ihre Profile werden geladen …",
     "current": "Aktuelles Profil",
+    "loadFailed": "Ihre Profile konnten nicht geladen werden.",
     "switchProfile": "Profil wechseln",
     "pin": {
       "title": "PIN für ${name} eingeben",

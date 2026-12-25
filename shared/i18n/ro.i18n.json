@@ -1360,6 +1360,7 @@
     "empty": "Creează un profil pentru a începe.",
     "loading": "Se încarcă profilurile…",
     "current": "Profilul curent",
+    "loadFailed": "Profilurile nu au putut fi încărcate.",
     "switchProfile": "Schimbă profilul",
     "pin": {
       "title": "Introdu PIN-ul pentru ${name}",

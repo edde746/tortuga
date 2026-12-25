@@ -1390,6 +1390,7 @@
     "empty": "Utwórz profil, aby zacząć.",
     "loading": "Wczytywanie profili…",
     "current": "Bieżący profil",
+    "loadFailed": "Nie udało się wczytać profili.",
     "switchProfile": "Zmień profil",
     "pin": {
       "title": "Wpisz PIN profilu ${name}",

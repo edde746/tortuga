@@ -52,19 +52,20 @@ enum class ProfileBadge {
 }
 
 /**
- * The PIN pad over the picker.
+ * The PIN pad over the picker: a profile's, or a parent's.
  *
- * @param title "Enter the PIN for Alice".
+ * @param profileId the profile whose PIN is asked; null for a parent's, with no [initial] and [avatar] then.
+ * @param title "Enter the PIN for Alice", or "Enter a parent's PIN".
  * @param entered how many digits are in (the pad shows that many dots of [length]).
  * @param error "Wrong PIN. Try again." after a wrong PIN.
  * @param lockedOutText "Too many attempts. Try again in 0:30.", counting down while entry is locked.
  * @param acceptsInput digits can be entered: not locked out and not checking.
  */
 data class PinPromptUiState(
-    val profileId: String,
+    val profileId: String?,
     val title: String,
-    val initial: String,
-    val avatar: ProfileAvatar,
+    val initial: String?,
+    val avatar: ProfileAvatar?,
     val entered: Int,
     val length: Int,
     val error: String?,
@@ -87,7 +88,7 @@ internal fun pinEnteredText(entered: Int, length: Int): String = T.profiles.pin.
  * @param body the profiles, or why there are none ([ProfilePickerBody]).
  * @param managing choosing a profile opens it for editing instead of entering it.
  * @param canClose the picker was opened from the app and can go back to the running profile.
- * @param pinPrompt the PIN pad, while a locked profile is being opened.
+ * @param pinPrompt the PIN pad, while a locked profile is being opened, or a parent's PIN is asked to manage profiles.
  * @param syncStatus the sync status line.
  */
 data class ProfilePickerUiState(
@@ -101,11 +102,14 @@ data class ProfilePickerUiState(
 
 /**
  * The picker under its title, the first that applies: a spinner while the account's profiles are still arriving (the
- * first sync after linking a device) ([Loading]); the prompt to create one while there is none ([Empty]); else the
- * profiles' tiles ([Tiles]). Add profile shows with [Empty] and [Tiles].
+ * first sync after linking a device) ([Loading]), or that they couldn't be loaded ([Failed]); the prompt to create one
+ * while the account has none ([Empty]); else the profiles' tiles ([Tiles]). Add profile shows with [Empty] and [Tiles].
  */
 sealed interface ProfilePickerBody {
     data object Loading : ProfilePickerBody
+
+    /** [text]: the profiles couldn't be loaded; [ProfilePickerStore.retry] tries again. */
+    data class Failed(val text: String) : ProfilePickerBody
 
     /** [text]: the prompt to create a profile. */
     data class Empty(val text: String) : ProfilePickerBody
@@ -119,14 +123,16 @@ interface ProfilePickerHost {
     /** Open the editor for a new profile ([ProfileEditorStore] with no profile id). */
     fun createProfile()
 
-    /** Open the editor for [profileId] (its PIN, if it has one, was entered). */
+    /** Open the editor for [profileId] (its PIN, or a parent's, was entered where one is asked). */
     fun editProfile(profileId: String)
 }
 
 /**
  * The profile picker's store: the account's profiles with their avatars, entering one (its PIN first if it has one,
  * with wrong attempts throttled: [PinThrottle]), and managing them (a locked profile asks for its PIN before its
- * editor opens). Entering a profile makes it the device's profile at the next launch
+ * editor opens). Once the account has a kids profile and a profile that isn't one has a PIN, managing is a parent's:
+ * adding a profile, and editing a kids profile or one without a PIN, take a parent's PIN ([ParentPins]), or a child could
+ * lift its own limits here. Entering a profile makes it the device's profile at the next launch
  * ([com.edde746.tortuga.data.settings.DeviceSetting.ActiveProfileId]); the [AccountGate] then shows the app.
  *
  * Call everything on the main thread; [release] ends it.
@@ -142,10 +148,16 @@ class ProfilePickerStore internal constructor(
     private var list: List<Profile>? = null
     private var managing = false
 
-    /** Counts pads opened and closed: a check finishing for an earlier pad leaves the current one alone. */
-    private var prompt = 0
-    private var promptProfileId: String? = null
-    private var promptForEdit = false
+    /** The first sync failed and wasn't retried by the user since: the picker says so while the engine goes on trying. */
+    private var loadFailed = false
+
+    /** An open pad: for [profileId]'s PIN, a parent's when null; a right one runs [unlocked]. */
+    private class PinPrompt(val profileId: String?, val unlocked: () -> Unit)
+
+    private val parentPins = ParentPins(profiles, gate.pinThrottle)
+
+    /** The open pad: a check finishing for an earlier one leaves it alone. */
+    private var prompt: PinPrompt? = null
     private var digits = ""
     private var pinError: String? = null
     private var checking = false
@@ -158,33 +170,46 @@ class ProfilePickerStore internal constructor(
     val state: StateFlow<ProfilePickerUiState> = mutableState.asStateFlow()
 
     init {
-        gate.takeLockedProfile()?.let { openPrompt(it, forEdit = false) }
+        gate.takeLockedProfile()?.let { id -> openPrompt(id) { gate.enterProfile(id) } }
         scope.launch {
             profiles.observeProfiles().collect { profiles ->
                 list = profiles
-                if (promptProfileId != null && profiles.none { it.id == promptProfileId }) closePrompt()
+                prompt?.let { if (!stands(it)) closePrompt() }
                 publish()
                 // A brand-new account has no profiles to choose from: straight to creating the first.
                 if (profiles.isEmpty() && gate.takeNewAccount()) host.createProfile()
             }
         }
-        scope.launch { gate.syncStatus.collect { publish() } }
+        scope.launch { gate.syncStatus.collect(::onStatus) }
     }
 
-    /** A profile tile was chosen: enter it, or edit it while managing (after its PIN, if it has one). */
+    private fun onStatus(status: SyncStatus) {
+        if (status.kind.needsAttention) loadFailed = true
+        publish()
+    }
+
+    /** A profile tile was chosen: enter it, or edit it while managing, after its PIN or a parent's where one is asked. */
     fun select(profileId: String) {
-        if (promptProfileId != null) return
+        if (prompt != null) return
         val profile = list?.firstOrNull { it.id == profileId } ?: return
+        val open: () -> Unit = if (managing) ({ host.editProfile(profileId) }) else ({ gate.enterProfile(profileId) })
         when {
-            profile.hasPin -> openPrompt(profileId, forEdit = managing)
-            managing -> host.editProfile(profileId)
-            else -> gate.enterProfile(profileId)
+            managing && guarded() && (profile.kids || !profile.hasPin) -> openPrompt(null, open)
+            profile.hasPin -> openPrompt(profileId, open)
+            else -> open()
         }
     }
 
     fun addProfile() {
-        if (promptProfileId != null) return
-        host.createProfile()
+        if (prompt != null) return
+        if (guarded()) openPrompt(null, host::createProfile) else host.createProfile()
+    }
+
+    /** Tries again to load the account's profiles ([ProfilePickerBody.Failed]). */
+    fun retry() {
+        loadFailed = false
+        publish()
+        scope.launch { onStatus(gate.syncNow()) }
     }
 
     fun manage() {
@@ -231,21 +256,28 @@ class ProfilePickerStore internal constructor(
 
     // ---- Internals --------------------------------------------------------------------------------------------------
 
-    private fun openPrompt(profileId: String, forEdit: Boolean) {
-        prompt++
-        promptProfileId = profileId
-        promptForEdit = forEdit
+    /** Managing profiles takes a parent's PIN: there is a kids profile to guard, and a profile with such a PIN. */
+    private fun guarded(): Boolean = list.orEmpty().let { all -> all.any { it.kids } && all.any { !it.kids && it.hasPin } }
+
+    /** Whether what [prompt] asks for is still there: its profile, or for a parent's PIN something to guard. */
+    private fun stands(prompt: PinPrompt): Boolean =
+        if (prompt.profileId == null) guarded() else list.orEmpty().any { it.id == prompt.profileId }
+
+    private fun openPrompt(profileId: String?, unlocked: () -> Unit) {
+        val opened = PinPrompt(profileId, unlocked)
+        prompt = opened
         digits = ""
         pinError = null
         checking = false
-        val opened = prompt
-        scope.launch { gate.pinThrottle.lockedUntil(profileId)?.let { if (prompt == opened) startLockout(it) } }
+        scope.launch {
+            val locked = if (profileId == null) parentPins.lockedUntil() else gate.pinThrottle.lockedUntil(profileId)
+            if (locked != null && prompt === opened) startLockout(locked)
+        }
         publish()
     }
 
     private fun closePrompt() {
-        prompt++
-        promptProfileId = null
+        prompt = null
         digits = ""
         pinError = null
         checking = false
@@ -254,7 +286,7 @@ class ProfilePickerStore internal constructor(
         lockedUntil = null
     }
 
-    private fun acceptsInput(): Boolean = promptProfileId != null && !checking && lockoutJob?.isActive != true
+    private fun acceptsInput(): Boolean = prompt != null && !checking && lockoutJob?.isActive != true
 
     /**
      * Checks the entered PIN. The throttle counts the outcome even if the pad was closed meanwhile (closing it is no
@@ -262,41 +294,37 @@ class ProfilePickerStore internal constructor(
      * pad opened before the lockout was read) isn't checked.
      */
     private fun check() {
-        val profileId = promptProfileId ?: return
+        val checked = prompt ?: return
         val pin = digits
-        val checked = prompt
         checking = true
         publish()
         scope.launch {
-            val locked = gate.pinThrottle.lockedUntil(profileId)
-            if (locked != null) {
-                if (prompt != checked) return@launch
-                checking = false
-                digits = ""
-                startLockout(locked)
-                return@launch
-            }
-            val right = profiles.verifyPin(profileId, pin)
-            val lockout = if (right) {
-                gate.pinThrottle.succeeded(profileId)
-                null
-            } else {
-                gate.pinThrottle.failed(profileId)
-            }
-            if (prompt != checked) return@launch
+            val outcome = if (checked.profileId == null) parentPins.check(pin) else checkProfile(checked.profileId, pin)
+            if (prompt !== checked) return@launch
             checking = false
-            if (right) {
-                val forEdit = promptForEdit
-                closePrompt()
-                publish()
-                if (forEdit) host.editProfile(profileId) else gate.enterProfile(profileId)
-            } else {
-                digits = ""
-                pinError = T.profiles.pin.wrong
-                lockout?.let(::startLockout)
-                publish()
+            digits = ""
+            when (outcome) {
+                PinCheck.Right -> {
+                    closePrompt()
+                    publish()
+                    checked.unlocked()
+                }
+                is PinCheck.Wrong -> {
+                    pinError = T.profiles.pin.wrong
+                    outcome.lockedUntil?.let(::startLockout)
+                    publish()
+                }
+                is PinCheck.Locked -> startLockout(outcome.until)
             }
         }
+    }
+
+    private suspend fun checkProfile(profileId: String, pin: String): PinCheck {
+        val throttle = gate.pinThrottle
+        throttle.lockedUntil(profileId)?.let { return PinCheck.Locked(it) }
+        if (!profiles.verifyPin(profileId, pin)) return PinCheck.Wrong(throttle.failed(profileId))
+        throttle.succeeded(profileId)
+        return PinCheck.Right
     }
 
     private fun startLockout(until: Long) {
@@ -347,30 +375,32 @@ class ProfilePickerStore internal constructor(
                 ).takeIf { it.isNotEmpty() }?.joinToString(T.detail.listSeparator),
             )
         }
-        val loading = profiles == null || (profiles.isEmpty() && status.lastSyncedAtMillis == null &&
-            (status.kind == SyncStatus.Kind.Syncing || status.kind == SyncStatus.Kind.Idle))
+        // Without profiles here, whether the account has any isn't known until its first sync on this device completes.
+        val known = status.lastSyncedAtMillis != null || gate.accountIsNew
         return ProfilePickerUiState(
             title = if (managing) T.profiles.manageTitle else T.profiles.title,
             body = when {
-                loading -> ProfilePickerBody.Loading
+                profiles == null -> ProfilePickerBody.Loading
+                tiles.isEmpty() && !known -> if (loadFailed) ProfilePickerBody.Failed(T.profiles.loadFailed) else ProfilePickerBody.Loading
                 tiles.isEmpty() -> ProfilePickerBody.Empty(T.profiles.empty)
                 else -> ProfilePickerBody.Tiles(tiles)
             },
             managing = managing,
             canClose = gate.switching,
-            pinPrompt = promptProfileId?.let { id -> prompt(tiles.firstOrNull { it.id == id }) },
+            pinPrompt = prompt?.let { open -> pad(open, tiles.firstOrNull { it.id == open.profileId }) },
             syncStatus = status.text,
         )
     }
 
-    private fun prompt(tile: ProfileTile?): PinPromptUiState? {
-        tile ?: return null
+    /** The pad of [prompt], [tile] its profile's; null until that is read. */
+    private fun pad(prompt: PinPrompt, tile: ProfileTile?): PinPromptUiState? {
+        if (prompt.profileId != null && tile == null) return null
         val lockedUntil = lockedUntil?.takeIf { it > gate.clock() }
         return PinPromptUiState(
-            profileId = tile.id,
-            title = T.profiles.pin.title(isolate(tile.name)),
-            initial = tile.initial,
-            avatar = tile.avatar,
+            profileId = prompt.profileId,
+            title = tile?.let { T.profiles.pin.title(isolate(it.name)) } ?: T.kids.pin.title,
+            initial = tile?.initial,
+            avatar = tile?.avatar,
             entered = digits.length,
             length = PIN_LENGTH,
             error = pinError.takeIf { lockedUntil == null },

@@ -4,6 +4,7 @@ package com.edde746.tortuga.presentation.profiles
 
 import com.edde746.tortuga.data.LocalData
 import com.edde746.tortuga.data.inMemoryDatabase
+import com.edde746.tortuga.data.settings.DeviceSetting
 import com.edde746.tortuga.data.sync.HybridClock
 import com.edde746.tortuga.strings.T
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -33,7 +34,7 @@ class ParentPinStoreTest {
     }
 
     private fun TestScope.open(pad: Pad) =
-        ParentPinStore(ParentCheck.Leave, pad.data.profiles, pad.throttle, { 1_790_000_000_000L + testScheduler.currentTime }, {}, {}, backgroundScope)
+        ParentPinStore(ParentCheck.Leave, ParentPins(pad.data.profiles, pad.throttle), { 1_790_000_000_000L + testScheduler.currentTime }, {}, {}, backgroundScope)
             .also { runCurrent() }
 
     private fun ParentPinStore.type(pin: String) = pin.forEach { digit(it.digitToInt()) }
@@ -53,6 +54,28 @@ class ParentPinStoreTest {
             runCurrent()
             assertTrue(store.state.value.acceptsInput)
             store.release()
+        }
+    }
+
+    /** One parent's typos are no guesses at the other's PIN once they got their own right. */
+    @Test
+    fun aRightPinTakesBackTheWrongOnesFromTheOtherParents() = runTest {
+        pad {
+            val other = data.profiles.create("Other parent", null)
+            data.profiles.setPin(other.id, "5678")
+            throttle.failed(other.id)
+            repeat(3) {
+                val store = open(this)
+                repeat(2) {
+                    store.type("0000")
+                    runCurrent()
+                }
+                store.type("1234")
+                runCurrent()
+                store.release()
+            }
+            val counted = data.deviceSettings.value(DeviceSetting.PinLockouts)
+            assertEquals(mapOf(other.id to 1), counted.mapValues { it.value.failures }, "only the wrong PIN on the other parent's own pad")
         }
     }
 

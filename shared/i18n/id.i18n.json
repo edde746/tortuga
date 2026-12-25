@@ -1300,6 +1300,7 @@
     "empty": "Buat profil untuk memulai.",
     "loading": "Memuat profil Anda…",
     "current": "Profil saat ini",
+    "loadFailed": "Tidak dapat memuat profil Anda.",
     "switchProfile": "Ganti profil",
     "pin": {
       "title": "Masukkan PIN untuk ${name}",

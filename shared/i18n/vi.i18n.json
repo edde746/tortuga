@@ -1300,6 +1300,7 @@
     "empty": "Tạo một hồ sơ để bắt đầu.",
     "loading": "Đang tải hồ sơ của bạn…",
     "current": "Hồ sơ hiện tại",
+    "loadFailed": "Không thể tải hồ sơ của bạn.",
     "switchProfile": "Chuyển hồ sơ",
     "pin": {
       "title": "Nhập mã PIN của ${name}",

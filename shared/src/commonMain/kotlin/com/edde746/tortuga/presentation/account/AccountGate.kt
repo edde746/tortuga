@@ -68,6 +68,7 @@ data class AccountGateUiState(
  * @param startup what runs before the first screen ([AccountDestination.Starting] until it returns); a
  *   [StartupFailedException] it throws leads to [AccountDestination.Failed], anything else ends the gate's start
  *   unhandled.
+ * @param syncNow runs one sync now and returns what came of it (the picker's Retry).
  */
 class AccountGate internal constructor(
     internal val account: SyncAccount,
@@ -77,6 +78,7 @@ class AccountGate internal constructor(
     startup: suspend () -> Unit,
     internal val clock: () -> Long,
     parentScope: CoroutineScope,
+    internal val syncNow: suspend () -> SyncStatus = { syncStatus.value },
 ) {
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
 
@@ -101,6 +103,10 @@ class AccountGate internal constructor(
 
     /** The sign-in just created the account; the picker hasn't taken it yet. */
     private var newAccount = false
+
+    /** This process created the account signed in to: it has no profiles but those made here. */
+    internal var accountIsNew = false
+        private set
     private var notice: String? = null
     private var deletionNotice: String? = null
 
@@ -178,6 +184,7 @@ class AccountGate internal constructor(
     /** The sign-in created the account: the picker starts with its first profile ([takeNewAccount]). */
     internal fun accountCreated() {
         newAccount = true
+        accountIsNew = true
     }
 
     /** Whether the account was just created; true once, for the picker to open the first profile's editor. */
@@ -223,6 +230,7 @@ class AccountGate internal constructor(
             decided = false
             choosing = false
             newAccount = false
+            accountIsNew = false
         }
         when (state) {
             is AccountState.SignedOut -> {

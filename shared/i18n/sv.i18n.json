@@ -1330,6 +1330,7 @@
     "empty": "Skapa en profil för att komma igång.",
     "loading": "Läser in dina profiler…",
     "current": "Aktuell profil",
+    "loadFailed": "Det gick inte att läsa in dina profiler.",
     "switchProfile": "Byt profil",
     "pin": {
       "title": "Ange PIN-koden för ${name}",

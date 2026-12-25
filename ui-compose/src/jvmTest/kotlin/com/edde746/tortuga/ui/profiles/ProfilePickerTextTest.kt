@@ -28,7 +28,7 @@ class ProfilePickerTextTest {
     @Test
     fun onAPhoneAddProfileShowsWholeInEveryLanguage() {
         val wrong = mutableListOf<String>()
-        val intents = ProfilePickerIntents({}, {}, {}, {}, {}, {}, {}, {})
+        val intents = ProfilePickerIntents({}, {}, {}, {}, {}, {}, {}, {}, {})
         try {
             for (language in languages) {
                 T.locale = language

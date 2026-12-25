@@ -264,6 +264,45 @@ class ProfilePickerStoreTest {
         }
     }
 
+    /** With a kids profile on the account and a parent's PIN set, a child can't lift its limits from the picker. */
+    @Test
+    fun managingAKidsAccountsProfilesTakesAParentsPin() = runTest {
+        withProfiles { app, open, parents ->
+            val mia = app.data.profiles.create("Mia", null, kids = true)
+            app.data.profiles.setPin(mia.id, "5555")
+            val host = RecordingHost()
+            val picker = ProfilePickerStore(app.data.profiles, app.gate, host, backgroundScope)
+            picker.state.await { it.profiles.size == 3 }
+            picker.manage()
+
+            picker.select(mia.id)
+            runCurrent()
+            assertEquals(T.kids.pin.title, picker.state.value.pinPrompt?.title)
+            picker.type("5555")
+            runCurrent()
+            assertEquals(T.profiles.pin.wrong, picker.state.value.pinPrompt?.error, "the kids profile's own PIN")
+            picker.type("1234")
+            runCurrent()
+            assertEquals(listOf(mia.id), host.edited)
+
+            // A profile without a PIN, and a new one, would let the child out just as well.
+            picker.select(open.id)
+            assertEquals(listOf(mia.id), host.edited)
+            picker.type("1234")
+            runCurrent()
+            assertEquals(listOf(mia.id, open.id), host.edited)
+            picker.addProfile()
+            assertEquals(0, host.creates)
+            picker.type("1234")
+            runCurrent()
+            assertEquals(1, host.creates)
+
+            // A parent's own profile still asks for its own PIN.
+            picker.select(parents.id)
+            assertEquals(T.profiles.pin.title(isolate("Parents")), picker.state.value.pinPrompt?.title)
+        }
+    }
+
     @Test
     fun aTileIsMarkedForEditingWhileManagingElseLockedElseCurrentAndSaysEachThatHolds() = runTest {
         withProfiles { app, kids, parents ->
@@ -299,6 +338,32 @@ class ProfilePickerStoreTest {
             val picker = ProfilePickerStore(app.data.profiles, app.gate, RecordingHost(), backgroundScope)
             val empty = picker.state.await { it.body != ProfilePickerBody.Loading }
             assertEquals(ProfilePickerBody.Empty(T.profiles.empty), empty.body)
+        }
+    }
+
+    /** Signing in to another account says nothing of its profiles until its own first sync here completes. */
+    @Test
+    fun anAccountWhoseFirstSyncFailsSaysSoInsteadOfAskingForAProfile() = runTest {
+        AccountTestApp(server, this, name = "Phone").use { phone ->
+            phone.gate.awaitDestination(AccountDestination.SignIn)
+            phone.account.signIn(server.serverUrl) { TestDevice.credential("bob") }
+            phone.data.profiles.create("Bob", null)
+            phone.device.engine.syncNow()
+        }
+        AccountTestApp(server, this).use { app ->
+            app.gate.awaitDestination(AccountDestination.SignIn)
+            app.account.signIn(server.serverUrl) { TestDevice.credential("alice") }
+            app.device.engine.syncNow()
+            app.account.signOut()
+            app.account.signIn(server.serverUrl) { TestDevice.credential("bob") }
+            server.down = true
+            val picker = ProfilePickerStore(app.data.profiles, app.gate, RecordingHost(), backgroundScope)
+            val failed = picker.state.await { it.body != ProfilePickerBody.Loading }
+            assertEquals(ProfilePickerBody.Failed(T.profiles.loadFailed), failed.body)
+
+            server.down = false
+            picker.retry()
+            assertEquals(listOf("Bob"), picker.state.await { it.body is ProfilePickerBody.Tiles }.profiles.map { it.name })
         }
     }
 }

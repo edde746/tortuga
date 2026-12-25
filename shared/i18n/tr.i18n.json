@@ -1330,6 +1330,7 @@
     "empty": "Başlamak için bir profil oluşturun.",
     "loading": "Profilleriniz yükleniyor…",
     "current": "Mevcut profil",
+    "loadFailed": "Profilleriniz yüklenemedi.",
     "switchProfile": "Profil değiştir",
     "pin": {
       "title": "${name} için PIN'i girin",

@@ -1360,6 +1360,7 @@
     "empty": "Začněte vytvořením profilu.",
     "loading": "Načítání profilů…",
     "current": "Aktuální profil",
+    "loadFailed": "Profily se nepodařilo načíst.",
     "switchProfile": "Přepnout profil",
     "pin": {
       "title": "Zadejte PIN pro profil ${name}",

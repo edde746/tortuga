@@ -6,7 +6,8 @@ import com.edde746.tortuga.strings.T
  * What the sync engine is doing, for a settings row or a status badge: [kind] to branch on, [text] preformatted in
  * the user's language.
  *
- * @property lastSyncedAtMillis when a sync last completed on this device (this process), or null.
+ * @property lastSyncedAtMillis when a sync last completed on this device (this process) for the account signed in to and
+ *   the data it has here, or null: a sign-out that drops the data starts over.
  */
 data class SyncStatus(val kind: Kind, val text: String, val lastSyncedAtMillis: Long?) {
     /** The engine's state; only [Error] has a reason ([Failure]). */

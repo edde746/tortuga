@@ -70,6 +70,7 @@ import com.edde746.tortuga.presentation.navigation.TopLevelDestination
 import com.edde746.tortuga.presentation.navigation.TortugaNavigator
 import com.edde746.tortuga.presentation.profiles.ParentCheck
 import com.edde746.tortuga.presentation.profiles.ParentPinStore
+import com.edde746.tortuga.presentation.profiles.ParentPins
 import com.edde746.tortuga.presentation.profiles.PinThrottle
 import com.edde746.tortuga.presentation.profiles.ProfileAvatar
 import com.edde746.tortuga.presentation.profiles.ProfileAvatars
@@ -313,8 +314,11 @@ class AppSession internal constructor(
     /** The wall clock PIN lockouts count in: the account gate's (a development session, which has none: the graph's). */
     private val pinClock: () -> Long = profileAccount?.gate?.clock ?: { graph.clock.now().toEpochMilliseconds() }
 
-    /** The PIN pads' wrong PINs on this device, kept across launches: the gate's, which the profile picker counts in too. */
-    private val parentPins = profileAccount?.gate?.pinThrottle ?: PinThrottle(graph.data.deviceSettings, pinClock)
+    /** A parent's PIN, its wrong ones counted on this device across launches: in the gate's throttle, as the profile picker's. */
+    private val parentPins = ParentPins(graph.data.profiles, profileAccount?.gate?.pinThrottle ?: PinThrottle(graph.data.deviceSettings, pinClock))
+
+    /** A profile on the account that isn't a kids profile has a PIN ([askParent]); true until the profiles are read. */
+    private var parentHasPin = true
 
     /**
      * This device's player apps, where the platform has them ([AppPlatform.playerApps]) and the build opens video in
@@ -348,6 +352,7 @@ class AppSession internal constructor(
         platform.homeScreen?.let { home ->
             scope.launch { graph.homeScreenItems(profileId).passing(graph.kidsGate(profileId)).collect(home::publish) }
         }
+        scope.launch { graph.data.profiles.observeProfiles().collect { all -> parentHasPin = all.any { !it.kids && it.hasPin } } }
         // Leaving the player (Back, Close, another screen replacing it) ends the playback.
         navigator.addRemovalListener { if (it == Route.Player) playback.stop() }
         // The stacks, kept on this device as they change for the profile's next session.
@@ -381,14 +386,17 @@ class AppSession internal constructor(
      * Back to the profile picker, to switch or manage profiles; this session is closed once another profile runs. On a
      * kids profile a parent's PIN comes first ([ParentCheck.Leave]).
      */
-    fun switchProfile() = toPicker(ParentCheck.Leave)
+    fun switchProfile() = switchProfile(cancelled = {})
+
+    /** [switchProfile]; [cancelled] when the parent's PIN is asked and given up. */
+    internal fun switchProfile(cancelled: () -> Unit) = toPicker(ParentCheck.Leave, cancelled)
 
     /** Settings' "Switch or manage profiles": the picker, after a parent's PIN on a kids profile ([ParentCheck.Settings]). */
-    internal fun manageProfiles() = toPicker(ParentCheck.Settings)
+    internal fun manageProfiles() = toPicker(ParentCheck.Settings) {}
 
-    private fun toPicker(check: ParentCheck) {
+    private fun toPicker(check: ParentCheck, cancelled: () -> Unit) {
         val gate = profileAccount?.gate ?: return
-        if (kidsActive) askParent(check) { gate.switchProfile() } else gate.switchProfile()
+        if (kidsActive) askParent(check, cancelled) { gate.switchProfile() } else gate.switchProfile()
     }
 
     /**
@@ -443,17 +451,26 @@ class AppSession internal constructor(
 
     /** Closes the overlay; a parent's PIN that was asked ([AppOverlay.ParentPin]) is given up. */
     fun closeOverlay() {
+        val givenUp = parentCheck
         parentCheck = null
         mutableState.update { it.copy(overlay = null) }
+        givenUp?.cancelled?.invoke()
     }
 
     /**
      * Asks a parent's PIN ([AppOverlay.ParentPin], [parentPinStore]) before [onUnlocked] runs; the PIN of any profile
-     * on the account that isn't a kids profile unlocks it. Cancelled, nothing runs. A later ask replaces this one.
+     * on the account that isn't a kids profile unlocks it. Cancelled, only [cancelled] runs. A later ask replaces this
+     * one. While no such profile has a PIN ([parentHasPin]), none could unlock it: [onUnlocked] runs at once.
      */
-    internal fun askParent(check: ParentCheck, onUnlocked: suspend () -> Unit) {
-        parentCheck = PendingParentCheck(check, onUnlocked)
-        mutableState.update { it.copy(overlay = AppOverlay.ParentPin) }
+    internal fun askParent(check: ParentCheck, cancelled: () -> Unit = {}, onUnlocked: suspend () -> Unit) {
+        val replaced = parentCheck
+        if (parentHasPin) {
+            parentCheck = PendingParentCheck(check, cancelled, onUnlocked)
+            mutableState.update { it.copy(overlay = AppOverlay.ParentPin) }
+        } else {
+            scope.launch { onUnlocked() }
+        }
+        replaced?.cancelled?.invoke()
     }
 
     /** The parent's PIN pad while [AppOverlay.ParentPin] shows; the UI releases it when the overlay goes. */
@@ -461,11 +478,11 @@ class AppSession internal constructor(
         val pending = checkNotNull(parentCheck) { "no parent's PIN is asked (AppOverlay.ParentPin isn't shown)" }
         return ParentPinStore(
             check = pending.check,
-            profiles = graph.data.profiles,
-            throttle = parentPins,
+            pins = parentPins,
             clock = pinClock,
             unlocked = {
                 if (parentCheck === pending) {
+                    parentCheck = null
                     closeOverlay()
                     scope.launch { pending.onUnlocked() }
                 }
@@ -968,7 +985,7 @@ class AppSession internal constructor(
             if ((navigator.current as? Route.Detail)?.id == entryId) navigator.replaceDetail(Route.Detail(type, id, shownVideoId = shownVideoId), preview)
         }
 
-        override fun askParent(check: ParentCheck, onUnlocked: suspend () -> Unit) = this@AppSession.askParent(check, onUnlocked)
+        override fun askParent(check: ParentCheck, onUnlocked: suspend () -> Unit) = this@AppSession.askParent(check, onUnlocked = onUnlocked)
 
         override fun identityLinked() = closeOverlay()
 
@@ -985,8 +1002,8 @@ class AppSession internal constructor(
     }
 }
 
-/** A parent's PIN asked for [check], then [onUnlocked] ([AppSession.askParent]). */
-private class PendingParentCheck(val check: ParentCheck, val onUnlocked: suspend () -> Unit)
+/** A parent's PIN asked for [check], then [onUnlocked], or [cancelled] once given up ([AppSession.askParent]). */
+private class PendingParentCheck(val check: ParentCheck, val cancelled: () -> Unit, val onUnlocked: suspend () -> Unit)
 
 private const val TAG = "AppSession"
 

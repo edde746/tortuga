@@ -1330,6 +1330,7 @@
     "empty": "Create a profile to get started.",
     "loading": "Loading your profiles…",
     "current": "Current profile",
+    "loadFailed": "Couldn't load your profiles.",
     "switchProfile": "Switch profile",
     "pin": {
       "title": "Enter the PIN for ${name}",

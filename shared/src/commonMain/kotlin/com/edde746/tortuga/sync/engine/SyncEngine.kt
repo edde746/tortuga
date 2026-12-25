@@ -160,7 +160,10 @@ class SyncEngine internal constructor(
     /** The server that answered the notice stream with 404 (it predates it): this process only polls it. */
     @Volatile private var noNotices: String? = null
 
-    @Volatile private var lastSyncedAt: Long? = null
+    /** A sync completed at [at] for the account and data generation it ran for. */
+    private class Synced(val accountId: String, val generation: Long, val at: Long)
+
+    @Volatile private var lastSynced: Synced? = null
     @Volatile private var lastPulledAt: Long? = null
 
     /** When the last pull started, so a second foreground report while it runs doesn't ask for another. */
@@ -294,7 +297,8 @@ class SyncEngine internal constructor(
 
     private fun statusOf(state: AccountState, engine: SyncStatus.Kind): SyncStatus = when (state) {
         is AccountState.SignedOut -> SyncStatus.of(SyncStatus.Kind.SignedOut, null)
-        is AccountState.SignedIn -> SyncStatus.of(engine, lastSyncedAt)
+        is AccountState.SignedIn ->
+            SyncStatus.of(engine, lastSynced?.takeIf { it.accountId == state.accountId && it.generation == account.dataGeneration }?.at)
     }
 
     // ---- Scheduling ---------------------------------------------------------------------------------------------
@@ -427,7 +431,7 @@ class SyncEngine internal constructor(
             engine.value = SyncStatus.Kind.Syncing
             sync(target, pull, pushing = refusal == null)
             failures = 0
-            lastSyncedAt = clock()
+            lastSynced = Synced(target.accountId, target.generation, clock())
             val clockWrong = drift?.takeIf { it.accountId == target.accountId && it.generation == target.generation }
             engine.value = (refusal ?: clockWrong)?.let { SyncStatus.Kind.Error(it.failure) } ?: SyncStatus.Kind.Idle
             true
@@ -440,7 +444,7 @@ class SyncEngine internal constructor(
             null
         } catch (e: RecordsTooLarge) {
             failures = 0
-            lastSyncedAt = clock()
+            lastSynced = Synced(target.accountId, target.generation, clock())
             engine.value = SyncStatus.Kind.Error(e.failure)
             true
         } catch (e: AccountException) {

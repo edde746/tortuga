@@ -1300,6 +1300,7 @@
     "empty": "시작하려면 프로필을 만드세요.",
     "loading": "프로필 불러오는 중…",
     "current": "현재 프로필",
+    "loadFailed": "프로필을 불러올 수 없습니다.",
     "switchProfile": "프로필 전환",
     "pin": {
       "title": "${name} 프로필의 PIN을 입력하세요",

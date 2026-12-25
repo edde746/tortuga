@@ -1360,6 +1360,7 @@
     "empty": "Crea un perfil para empezar.",
     "loading": "Cargando tus perfiles…",
     "current": "Perfil actual",
+    "loadFailed": "No se pudieron cargar tus perfiles.",
     "switchProfile": "Cambiar de perfil",
     "pin": {
       "title": "Escribe el PIN de ${name}",

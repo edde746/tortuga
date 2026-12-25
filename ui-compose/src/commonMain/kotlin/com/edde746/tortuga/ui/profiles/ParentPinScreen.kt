@@ -50,6 +50,12 @@ fun ParentPinScreen(
         onCancel = onCancel,
         modifier = modifier,
         subtitle = state.subtitle,
-        header = { Icon(TortugaIcons.Lock, contentDescription = null, Modifier.size(48.dp), tint = TortugaColors.TextMuted) },
+        header = { ParentPinHeader() },
     )
+}
+
+/** A parent's PIN pad's mark, in a profile's avatar's place: a lock. */
+@Composable
+internal fun ParentPinHeader() {
+    Icon(TortugaIcons.Lock, contentDescription = null, Modifier.size(48.dp), tint = TortugaColors.TextMuted)
 }

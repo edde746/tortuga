@@ -100,8 +100,8 @@ class RootSession(
      * ([AppSession.openIncomingLink]); before a profile runs (sign-in, the picker), once one does; a link this app doesn't
      * open is logged and dropped. An item of the TV's home screen ([IncomingLink.HomeScreen]) opens only in its own
      * profile: for any other, the picker opens (and asks for its PIN, if it has one; from a kids profile a parent's PIN
-     * comes first, [AppSession.switchProfile]), and the link waits for the profile entered next, which drops it if it
-     * isn't the item's.
+     * comes first, [AppSession.switchProfile], once: giving that up drops the link), and the link waits for the profile
+     * entered next, which drops it if it isn't the item's.
      */
     fun openUrl(url: String) {
         val link = IncomingLink.parse(url) ?: return Log.w(TAG) { "No link this app opens: $url" }
@@ -113,9 +113,16 @@ class RootSession(
             pending.opensIn(running.profileId) -> running.openIncomingLink(link)
             else -> {
                 pendingLink = pending
-                running.switchProfile()
+                askForProfile(pending, running)
             }
         }
+    }
+
+    /** Leads [running], which isn't the profile [pending] opens in, to the picker, once for the link. */
+    private fun askForProfile(pending: PendingLink, running: AppSession) {
+        if (pending.asked) return
+        pending.asked = true
+        running.switchProfile { if (pendingLink === pending) pendingLink = null }
     }
 
     /**
@@ -168,7 +175,7 @@ class RootSession(
                     // Another profile was entered in the picker: the item isn't opened in it.
                     pending.pickerShown -> pendingLink = null
                     // The launch went straight to the device's last profile, which isn't the item's.
-                    else -> app?.switchProfile()
+                    else -> app?.let { askForProfile(pending, it) }
                 }
             }
             AccountDestination.Starting, AccountDestination.SignIn, is AccountDestination.Failed -> Unit
@@ -204,6 +211,9 @@ class RootSession(
  * @param pickerShown the picker showed since the link arrived: the profile entered next decides it.
  */
 private class PendingLink(val url: String, val link: IncomingLink, var pickerShown: Boolean) {
+    /** The running profile's app was asked to lead to the picker ([RootSession.askForProfile]). */
+    var asked = false
+
     /** Whether it opens in [running]'s app: an item of the TV's home screen only in its own profile's. */
     fun opensIn(running: String): Boolean = link !is IncomingLink.HomeScreen || link.item.profileId == running
 }

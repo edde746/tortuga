@@ -67,12 +67,16 @@ struct ProfilePickerScreen: View {
                 onBackspace: store.pinBackspace,
                 onCancel: store.cancelPin
             ) {
-                ProfileAvatarTile(initial: prompt.initial, avatar: prompt.avatar, size: 72)
+                if let initial = prompt.initial, let avatar = prompt.avatar {
+                    ProfileAvatarTile(initial: initial, avatar: avatar, size: 72)
+                }
             }
         } else {
             switch onEnum(of: state.body) {
             case .loading:
                 LoadingStateView(text: T.shared.profiles.loading)
+            case .failed(let failed):
+                ErrorStateView(message: failed.text, onRetry: store.retry)
             case .empty(let empty):
                 picker(profiles: [], emptyText: empty.text)
             case .tiles(let tiles):
