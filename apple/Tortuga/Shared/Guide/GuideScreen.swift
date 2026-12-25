@@ -739,6 +739,8 @@ private struct GuideGrid: View {
                 guard time.measured, time != opened else { return }
                 let sameList = time.day == opened?.day && time.catalog == opened?.catalog
                 opened = time
+                // Said here too: a grid already there doesn't scroll, and `opening` moves on with the time.
+                place.from = opening
                 guard dayWidth > visible.width else { return }
                 let x = opening / (dayWidth - visible.width)
                 let row = Int(place.top / metrics.row)
@@ -773,8 +775,8 @@ private struct GuideGrid: View {
 /// Where the grid is scrolled to.
 @Observable
 private final class GuidePlace {
-    /// Points past the day's start where the time shown begins, once the grid has scrolled from its opening time. The
-    /// rows alone read it, so a sideways scroll evaluates them and not the grid.
+    /// Points past the day's start where the time shown begins, once the grid has gone to its opening time. The rows
+    /// alone read it, so a sideways scroll evaluates them and not the grid.
     var from: CGFloat?
     /// Points past the first channel's top where the channels shown begin.
     @ObservationIgnored var top: CGFloat = 0
@@ -818,7 +820,7 @@ private struct GuideRow: View {
     let channel: GuideChannel
     let metrics: GuideMetrics
     let place: GuidePlace
-    /// The time shown until the grid has scrolled, and how wide it shows, in points.
+    /// The time shown until the grid has gone there, and how wide it shows, in points.
     let opening: CGFloat
     let visible: CGFloat
     let picked: GuideCell?
