@@ -206,7 +206,7 @@ struct StreamRowLabel: View {
             if let description = row.descriptionText, let runs = row.descriptionRuns {
                 StreamDescriptionText(text: description, runs: runs)
                     .opacity(0.72)
-                    .lineLimit(6)
+                    .lineLimit(20)
             }
             if !row.badges.isEmpty { StreamBadgeRow(badges: row.badges) }
             if let suggestion = row.suggestion {

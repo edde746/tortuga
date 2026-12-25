@@ -799,7 +799,7 @@ private fun StreamRowItem(row: StreamRow, onClick: () -> Unit, onMenu: (() -> Un
                 }
             }
             row.description?.let {
-                StreamDescription(it, row.descriptionRuns.orEmpty(), MaterialTheme.typography.bodySmall.contentDirection(), muted, maxLines = 6)
+                StreamDescription(it, row.descriptionRuns.orEmpty(), MaterialTheme.typography.bodySmall.contentDirection(), muted, maxLines = 20)
             }
             row.suggestion?.let {
                 Text(it.reason, style = MaterialTheme.typography.labelMedium, color = muted, modifier = Modifier.padding(top = 2.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
