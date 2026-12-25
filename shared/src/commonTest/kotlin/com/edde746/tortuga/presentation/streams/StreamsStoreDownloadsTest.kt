@@ -108,4 +108,16 @@ class StreamsStoreDownloadsTest {
         assertEquals(StreamSource.Url("https://cdn.example/720.mkv"), played.stream.stream.source)
         assertNull(played.local, "a pick streams")
     }
+
+    @Test
+    fun aLiveTitlesStreamsOfferNoDownload() = downloadsTest(fake = true) { h ->
+        h.serveStreams { streams }
+        h.install()
+        val channel = FILM.copy(preview = FILM.preview.copy(behaviorHints = FILM.preview.behaviorHints.copy(isLive = true)))
+        val store = h.graph.streamsStore(h.profileId, channel, channel.id, Host(), notice = null)
+        h.settle()
+
+        val rows = store.state.value.groups.single().streams
+        assertEquals(listOf(null, null, null), rows.map { it.downloadActionText })
+    }
 }

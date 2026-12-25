@@ -854,6 +854,8 @@ class DetailStore internal constructor(
         val download = DetailDownloads.of(titleDownloads, videoId) ?: titleDownloads.firstOrNull().takeIf { !DetailDownloads.isSeries(meta) }
         when (id) {
             DetailDownloads.DOWNLOAD, DetailDownloads.PICK_STREAM -> {
+                // A card's menu can't tell a live title of the type movie.
+                if (!DetailDownloads.downloadable(meta)) return
                 videoActionDone = true
                 cancelPick()
                 spendAnswers(meta, videoId)

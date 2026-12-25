@@ -82,8 +82,8 @@ import kotlin.coroutines.cancellation.CancellationException
  *   from 0 ([PlayRequest.startPositionSeconds]).
  * - [notice], when the list opened in auto-play's place (it found nothing, or its pick didn't start), heads the list.
  * - When the installed addons can't be read, the list says so ([StreamsBody.Empty]).
- * - Downloads (where this device has them, [downloads]): every playable row offers a Download action ([download]),
- *   which queues the stream's download and says so. In [downloadMode] (Detail's Download button, an episode's
+ * - Downloads (where this device has them, [downloads]; not for a live title): every playable row offers a Download
+ *   action ([download]), which queues the stream's download and says so. In [downloadMode] (Detail's Download button, an episode's
  *   "Download episode", a download without a stream) the list is for downloading: only playable streams are listed and
  *   [pick] queues the download and closes the list.
  * - Player apps ([playerApps], where this device has any): every row that plays offers "Play with…" Tortuga or one of
@@ -113,7 +113,7 @@ class StreamsStore internal constructor(
     private val host: StreamsHost,
     parentScope: CoroutineScope,
     private val notice: String?,
-    private val downloads: DownloadManager? = null,
+    downloads: DownloadManager? = null,
     private val downloadMode: Boolean = false,
     /** This device's player apps as they're found; null where the platform has none. */
     private val playerApps: Flow<List<PlayerApp>>? = null,
@@ -147,6 +147,7 @@ class StreamsStore internal constructor(
     private var entries: Map<String, ParsedEntry> = emptyMap()
     private var playableOrder: List<String> = emptyList()
     private val parsedGroups = mutableMapOf<Int, ParsedGroup>()
+    private val downloads = downloads?.takeUnless { meta.preview.isLive }
     private var downloadMessage: String? = null
 
     /** What the profile's picks taught; null until learnt, while they suggest nothing and while suggestions are off. */

@@ -201,9 +201,10 @@ class DownloadManager internal constructor(
     /**
      * Queues [videoId] of [meta] from [choice] for [profileId] (the Streams sheet's pick in download mode, or its
      * Download action). A video already downloaded or queued gets [profileId] as an owner instead (and a failed or
-     * cancelled one is queued again from [choice]). Returns the download.
+     * cancelled one is queued again from [choice]). Returns the download. A live title's stream has no end: refused.
      */
     suspend fun enqueue(profileId: String, meta: MetaItem, videoId: String, choice: StreamChoice): Download {
+        require(!meta.preview.isLive) { "a live title can't be downloaded" }
         started.await()
         userActed()
         val id = insert(profileId, meta, videoId, choice, keepSynced = false).id

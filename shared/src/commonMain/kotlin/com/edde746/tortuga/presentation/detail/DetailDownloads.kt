@@ -40,8 +40,8 @@ internal object DetailDownloads {
     /** The button as shown, and the entry id a press runs at once (null when the press opens the menu). */
     class Title(val download: DetailDownload, val press: String?)
 
-    /** [meta] can be downloaded: a movie (a title without videos) or a series; not a channel's videos. */
-    fun downloadable(meta: MetaItem): Boolean = meta.videos.isEmpty() || isSeries(meta)
+    /** [meta] can be downloaded: a movie (a title without videos) or a series; not a channel's videos, nor a live title. */
+    fun downloadable(meta: MetaItem): Boolean = !meta.preview.isLive && (meta.videos.isEmpty() || isSeries(meta))
 
     fun isSeries(meta: MetaItem): Boolean = meta.videos.any { it.seriesInfo != null }
 
@@ -174,7 +174,7 @@ internal object DetailDownloads {
     private fun entries(download: Download?): List<DetailDownloadEntry> {
         val text = T.detail.download.episode
         return when (download?.status) {
-            null, DownloadStatus.CANCELLED -> listOf(DetailDownloadEntry(DOWNLOAD, text.download))
+            null, DownloadStatus.CANCELLED -> listOf(DetailDownloadEntry(DOWNLOAD, T.detail.download.download))
             DownloadStatus.QUEUED, DownloadStatus.RESOLVING, DownloadStatus.DOWNLOADING ->
                 listOf(DetailDownloadEntry(PAUSE, text.pause), DetailDownloadEntry(CANCEL, text.cancel, destructive = true))
             DownloadStatus.PAUSED -> listOf(DetailDownloadEntry(RESUME, text.resume), DetailDownloadEntry(CANCEL, text.cancel, destructive = true))

@@ -36,6 +36,7 @@ class DetailDownloadsTest {
         assertEquals(T.detail.download.download, title.download.label)
         assertEquals(DetailDownloads.DOWNLOAD, title.press, "Download picks the stream at once")
         assertFalse(title.download.opensMenu)
+        assertEquals(T.detail.download.download, title.download.menu.single().entries.single().label, "a film's entry isn't an episode's")
 
         title = movieButton(DownloadStatus.DOWNLOADING, bytes = 450, total = 1000)
         assertEquals(T.detail.download.downloading("45"), title.download.label)
@@ -52,6 +53,12 @@ class DetailDownloadsTest {
         assertNull(title.press)
         assertEquals(listOf(DetailDownloadEntry(DetailDownloads.DELETE, T.detail.download.episode.delete, destructive = true)), title.download.menu.single().entries)
         assertEquals(DetailDownloadState.AVAILABLE, movieButton(DownloadStatus.CANCELLED).download.state)
+    }
+
+    @Test
+    fun aLiveTitleOffersNoDownload() {
+        assertTrue(DetailDownloads.downloadable(movie))
+        assertFalse(DetailDownloads.downloadable(movie.copy(preview = movie.preview.copy(type = "tv"))))
     }
 
     @Test
