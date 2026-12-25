@@ -1890,6 +1890,7 @@ class PlayerStore(
             subtitleTracks = subtitleItems(TrackKey(engineState.tracks, selectedTrack(TrackKind.SUBTITLE), selectedSecondSubtitle(), locale)),
             moreSubtitles = more,
             subtitleLanguage = if (menu == PlayerMenu.SUBTITLE_LANGUAGE) more.firstOrNull { it.key == subtitleLanguage } else null,
+            speed = currentSpeed,
             speeds = speedItems(currentSpeed to locale),
             speedLabel = PlayerText.speed(currentSpeed),
             subtitleDelay = PlayerStates.delay(TrackKind.SUBTITLE, subtitleDelay.resolve(engineState.subtitleDelaySeconds), config),

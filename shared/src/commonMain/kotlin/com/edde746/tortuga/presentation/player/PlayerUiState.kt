@@ -36,7 +36,8 @@ import kotlin.time.TimeMark
  *   the languages the subtitle menu already has first, then the others by name, subtitles without a language code
  *   last. The subtitle menu offers them after its tracks while there are any.
  * @param subtitleLanguage the language whose page is open ([PlayerMenu.SUBTITLE_LANGUAGE]); null on any other menu.
- * @param speedLabel the current speed ("Normal", "1.5×").
+ * @param speed the current speed, [speedLabel] its name ("Normal", "1.5×"): in a watch-together room the room's, also
+ *   while the player plays a little off it to catch up.
  * @param episodes the controls' previous and next episode buttons, for an episode of a series; null for a movie.
  * @param info the playback info's sections, while [infoVisible]: Stream, Video, Audio, Subtitles, Network, each with
  *   what is known of it ([InfoSection]); live values (bitrates, frame counts, the cache) change about once a second.
@@ -81,6 +82,7 @@ data class PlayerUiState(
     val subtitleTracks: List<TrackItem>,
     val moreSubtitles: List<SubtitleLanguage> = emptyList(),
     val subtitleLanguage: SubtitleLanguage? = null,
+    val speed: Double,
     val speeds: List<SpeedOption>,
     val speedLabel: String,
     val subtitleDelay: DelayState,

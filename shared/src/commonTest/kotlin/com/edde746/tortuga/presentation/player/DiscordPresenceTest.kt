@@ -105,6 +105,20 @@ class DiscordPresenceTest {
         assertEquals(nowSeconds - 50, last?.startSeconds, "the video's 300 s at double speed end then")
     }
 
+    /** A room's player catching up plays a little off the room's speed for a while: the times stay the room's. */
+    @Test
+    fun aRoomsPlayerCatchingUpLeavesTheTimes() = presenceTest {
+        player.playing(position = 1200.0, duration = 7200.0)
+        val watch = FakeWatch(canControl = true, canChangeEpisode = false)
+        player.store.attachWatch(watch)
+        watch.roomRate = 1.0
+        val published = host.published.size
+        player.start { player.store.watchPlayer.setRate(1.04) }
+        assertEquals(listOf(1.04), player.engine.speeds)
+        assertEquals(published, host.published.size)
+        assertEquals(nowSeconds + 6000, last?.endSeconds)
+    }
+
     @Test
     fun anUnknownLengthCountsTheElapsedTimeAndALiveStreamNone() = presenceTest {
         player.playing(position = 42.0, duration = 0.0)

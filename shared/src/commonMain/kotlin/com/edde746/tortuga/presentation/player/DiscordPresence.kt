@@ -269,7 +269,9 @@ class DiscordPresence internal constructor(
 
     init {
         val wanted = combine(store.state, store.timeline, session.info, session.engineState, enabled) { ui, timeline, info, engine, on ->
-            if (on) DiscordActivity.of(NowPlaying.of(ui, timeline, info, engine), clock.now().toEpochMilliseconds()) else null
+            // At the speed the player shows: the engine's is a little off it while a room's player catches up, which
+            // would move the end of a film by minutes and back.
+            if (on) DiscordActivity.of(NowPlaying.of(ui, timeline, info, engine).copy(rate = ui.speed), clock.now().toEpochMilliseconds()) else null
         }.stateIn(scope, SharingStarted.Eagerly, null)
         scope.launch {
             wanted.collectLatest { next ->
