@@ -45,6 +45,25 @@ class DownloadOwnersTest {
     }
 
     @Test
+    fun aDownloadAnotherProfileWantsGoesOnWhenOneCancelsIt() = downloadsTest(fake = true) { h ->
+        h.serveCdn(bytes)
+        val other = h.createProfile("Sam")
+        val manager = h.install()
+        val id = manager.enqueue(h.profileId, FILM, FILM.id, cdnChoice()).id
+        manager.enqueue(other, FILM, FILM.id, cdnChoice())
+        h.settle()
+
+        manager.cancel(h.profileId, id)
+        h.settle()
+        assertEquals(setOf(other), h.download(id)?.owners)
+        assertEquals(DownloadStatus.DOWNLOADING, h.download(id)?.status)
+
+        manager.cancel(other, id)
+        h.settle()
+        assertEquals(DownloadStatus.CANCELLED, h.download(id)?.status)
+    }
+
+    @Test
     fun aDeleteThatThrowsIsTriedAgainWithTheNextChangeAndTheListIsStillFollowed() = downloadsTest { h ->
         h.serveCdn(bytes)
         val other = h.createProfile("Sam")

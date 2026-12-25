@@ -864,7 +864,7 @@ class DetailStore internal constructor(
             DetailDownloads.PAUSE -> download?.let { downloads.pause(it.id) }
             DetailDownloads.RESUME -> download?.let { downloads.resume(it.id) }
             DetailDownloads.RETRY -> download?.let { downloads.retry(it.id) }
-            DetailDownloads.CANCEL -> download?.let { downloads.cancel(it.id) }
+            DetailDownloads.CANCEL -> download?.let { downloads.cancel(profileId, it.id) }
             DetailDownloads.DELETE -> download?.let { downloads.delete(profileId, it.id) }
         }
     }

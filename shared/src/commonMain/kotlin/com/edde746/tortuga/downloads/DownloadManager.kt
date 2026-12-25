@@ -314,17 +314,13 @@ class DownloadManager internal constructor(
         wake()
     }
 
-    /** Cancels [id]: its transfer stops and its partial file goes (one whose file is already in place completes). */
-    fun cancel(id: Long): Deferred<Unit> = act("cancelling download $id") {
-        runOf(id)?.let {
-            it.stop(StopReason.CANCEL)
-            return@act
-        }
-        val row = repo.download(id) ?: return@act
-        if (row.status == DownloadStatus.COMPLETED || row.status == DownloadStatus.CANCELLED) return@act
-        discardPart(row)
-        repo.setStatus(id, DownloadStatus.CANCELLED)
+    /** Cancels [id] for [profileId]: while other profiles want it too, it goes on for them and leaves this one's list. */
+    fun cancel(profileId: String, id: Long): Deferred<Unit> = act("cancelling download $id for a profile") {
+        if (repo.owners(id).any { it != profileId }) disown(profileId, id) else cancelNow(id)
     }
+
+    /** Cancels [id] for every profile: its transfer stops and its partial file goes (one whose file is already in place completes). */
+    fun cancel(id: Long): Deferred<Unit> = act("cancelling download $id") { cancelNow(id) }
 
     /** Removes [profileId] from [id]'s owners; with none left, the download and its files go. */
     fun delete(profileId: String, id: Long): Deferred<Unit> = act("deleting download $id") { disown(profileId, id) }
@@ -825,6 +821,17 @@ class DownloadManager internal constructor(
         }
         val row = repo.download(id) ?: return
         if (row.status == DownloadStatus.QUEUED) repo.setStatus(id, DownloadStatus.PAUSED)
+    }
+
+    private suspend fun cancelNow(id: Long) {
+        runOf(id)?.let {
+            it.stop(StopReason.CANCEL)
+            return
+        }
+        val row = repo.download(id) ?: return
+        if (row.status == DownloadStatus.COMPLETED || row.status == DownloadStatus.CANCELLED) return
+        discardPart(row)
+        repo.setStatus(id, DownloadStatus.CANCELLED)
     }
 
     /** Queues a paused [id] again, or one whose pause is still being written; its failed attempts start over. */

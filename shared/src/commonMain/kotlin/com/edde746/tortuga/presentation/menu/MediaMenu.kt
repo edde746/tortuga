@@ -371,7 +371,7 @@ internal class MediaActions(
             MediaAction.PAUSE_DOWNLOAD -> download(title, videoId)?.let { checkNotNull(downloads).pause(it.id) }
             MediaAction.RESUME_DOWNLOAD -> download(title, videoId)?.let { checkNotNull(downloads).resume(it.id) }
             MediaAction.RETRY_DOWNLOAD -> download(title, videoId)?.let { checkNotNull(downloads).retry(it.id) }
-            MediaAction.CANCEL_DOWNLOAD -> download(title, videoId)?.let { checkNotNull(downloads).cancel(it.id) }
+            MediaAction.CANCEL_DOWNLOAD -> download(title, videoId)?.let { checkNotNull(downloads).cancel(profileId, it.id) }
             MediaAction.DELETE_DOWNLOAD -> download(title, videoId)?.let { checkNotNull(downloads).delete(profileId, it.id) }
             MediaAction.DETAILS, MediaAction.PLAY_FROM_START, MediaAction.CHOOSE_STREAM, MediaAction.DOWNLOAD, MediaAction.TRAILER,
             MediaAction.WATCHLISTS,

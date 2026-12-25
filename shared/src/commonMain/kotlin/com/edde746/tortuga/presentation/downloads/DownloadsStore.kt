@@ -134,7 +134,7 @@ class DownloadsStore internal constructor(
             DownloadAction.RESUME -> showFailure(downloads.resume(id), T.downloads.actionFailed)
             DownloadAction.RETRY -> showFailure(downloads.retry(id), T.downloads.actionFailed)
             DownloadAction.PICK_STREAM -> pickStream(download)
-            DownloadAction.CANCEL -> showFailure(downloads.cancel(id), T.downloads.actionFailed)
+            DownloadAction.CANCEL -> showFailure(downloads.cancel(profileId, id), T.downloads.actionFailed)
             DownloadAction.DELETE -> showFailure(downloads.delete(profileId, id), T.downloads.actionFailed)
             DownloadAction.OPEN_DETAIL -> host.openMeta(download.type, download.metaId)
         }
