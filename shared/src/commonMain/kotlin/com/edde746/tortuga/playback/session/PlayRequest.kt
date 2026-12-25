@@ -18,8 +18,7 @@ import com.edde746.tortuga.playback.resolve.StreamRequest
  *   ([SessionEvent.ChooseStream]) instead of only showing the failure.
  * @param startPositionSeconds where the video starts instead of the library's resume point (a watch-together room's
  *   position); null resumes as usual.
- * @param startPaused the file opens paused on its first frame (a watch-together room starts everyone together), and
- *   so does the next episode the session moves on to.
+ * @param startPaused the file opens paused on its first frame (a watch-together room starts everyone together).
  * @param local the video's completed download: it plays from the device's file with its saved subtitles, without
  *   resolving [stream] (the stream it was downloaded from, which the stream history keeps) or asking the addons for
  *   subtitles; null streams [stream].

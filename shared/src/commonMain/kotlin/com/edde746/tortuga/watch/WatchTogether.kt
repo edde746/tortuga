@@ -283,7 +283,7 @@ internal class WatchTogether(
             old.close()
         }
         partyJobs.forEach(Job::cancel)
-        playback.onRoomEnded()
+        playback.forgetRoom()
         endingByMe = false
         // The old party's state stops here: nothing shows it while the new one can't be made.
         mutableState.update { it.copy(party = PartyState(), media = null) }
@@ -340,6 +340,7 @@ internal class WatchTogether(
         Log.w(TAG, error) { "the room operation failed" }
         val failure = if (error.code == PartyException.CANCELLED) null else failureOf(error, fallback)
         mutableState.update { it.copy(activity = null, failure = failure) }
+        playback.closeEmptyPlayer()
     }
 
     private inline fun command(block: (WatchParty<RoomFile>) -> Unit) {

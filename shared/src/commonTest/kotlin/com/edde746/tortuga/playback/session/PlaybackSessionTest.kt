@@ -662,6 +662,30 @@ class PlaybackSessionTest {
         assertEquals("tt1:1:2", h.item(SERIES.id)!!.state.videoId)
     }
 
+    /** A room's host: the next episode waits paused for the room, which hears of the change before the video is left. */
+    @Test
+    fun theNextEpisodeOpensPausedForARoomAndPlayingOutsideOne() = runTest {
+        for (inRoom in listOf(true, false)) {
+            val h = SessionHarness(this)
+            h.redirectLinks()
+            h.routes["streams.example.com"] = { json("""{"streams":[{"url":"https://addon.example/e2","behaviorHints":{"bingeGroup":"hq-1080"}}]}""") }
+            h.start(firstEpisode(urlStream("https://addon.example/e1", bingeGroup = "hq-1080")).copy(startPaused = true))
+            h.engine.open(duration = 3000.0)
+            h.settle()
+            h.session.playerEngine.setPaused(false)
+            val left = mutableListOf<Boolean>()
+            if (inRoom) h.session.onEpisodeChange = { left += h.engine.holdsFile }
+
+            h.session.playNextEpisode()
+            h.settle()
+            assertEquals("https://cdn.example/e2.mkv", h.engine.loads.last().url)
+            assertEquals(inRoom, h.engine.state.paused)
+            assertEquals(if (inRoom) listOf(true) else emptyList(), left)
+            h.session.close()
+            h.settle()
+        }
+    }
+
     @Test
     fun theBingePicksFallbacksPassTheFiltersOnceEach() = runTest {
         val h = SessionHarness(this)

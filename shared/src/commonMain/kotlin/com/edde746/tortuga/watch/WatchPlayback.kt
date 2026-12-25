@@ -12,6 +12,7 @@ import com.edde746.tortuga.watch.media.RoomMedia
 import com.edde746.tortuga.watch.media.RoomMediaBuilder
 import com.edde746.tortuga.watch.media.RoomTitle
 import com.edde746.tortuga.watch.media.RoomTitleResolver
+import com.edde746.tortuga.watch.media.minimalMeta
 import com.edde746.tortuga.watch.media.roomMedia
 import com.edde746.tortuga.watch.media.toMedia
 import kotlinx.coroutines.CancellationException
@@ -27,13 +28,16 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import party.openwatch.Candidate
+import party.openwatch.Connection
 import party.openwatch.Media
 import party.openwatch.PartyException
 import party.openwatch.PartyState
 import party.openwatch.PlayerAdapter
+import party.openwatch.WatchParty
 import kotlin.math.roundToLong
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 /** What the room asks of the app's playbacks ([com.edde746.tortuga.app.PlaybackController]). */
 internal interface WatchPlaybackHost {
@@ -80,9 +84,16 @@ internal interface RoomPlayer : PlayerAdapter {
  *   with the file it actually has open. A file the player opens that isn't the choice (a stream picked by hand, or the
  *   session's next stream after a failure) is offered to the SDK as a candidate of its own ([WatchParty.choose]).
  *   Leaving the player detaches it; [joinPlayback] comes back. A search the SDK goes on with meanwhile opens nothing.
- * - **Host changes.** A promoted guest keeps its attached file (the room's media doesn't change); an open file that
- *   isn't attached becomes the room's, and with none open the media is cleared. A former host keeps playing its own
- *   file as the room's media (the SDK's own media), and comes back to it through [joinPlayback].
+ *   A file that doesn't open leaves the player waiting again ([showSearch]), so the room's question shows, not an error.
+ * - **Host changes.** They change neither the room's media nor what plays. A promoted guest goes on as it was: with its
+ *   file attached, looking for one, or out of the player. It plays the room's media as a guest does ([findsFile]) until
+ *   it opens something of its own; a playback of its own beside the room's stays its own. A former host keeps playing
+ *   its own file as the room's media (the SDK's own media), and comes back to it through [joinPlayback].
+ * - **Next episode.** It opens in the same playback, so the player is detached as the session leaves the video
+ *   ([PlaybackSession.onEpisodeChange]), before the room can move the next one to where the last was; its file is
+ *   shared, and attached, once open.
+ * - **Reconnecting.** The relay takes nothing meanwhile: a file opened, or the player left, is told it once the
+ *   connection is back.
  * - **Out of sight.** While the app can't be seen ([setAppVisible]) and the room's player isn't in picture in picture,
  *   the player is detached, so the room doesn't wait for it; in sight again, it is attached again.
  * - **Stopped here.** A stop of the playback on this device (a call, its audio output gone, its sleep timer), of a guest
@@ -142,6 +153,9 @@ internal class WatchPlayback(
     private var holdStart = false
     private var pauseShared: Media? = null
 
+    /** The host ended the room's media while the connection was down: cleared once it is back ([clearMedia]). */
+    private var clearOnReturn = false
+
     /** The app can't be seen ([setAppVisible]). */
     private var appHidden = false
 
@@ -191,9 +205,12 @@ internal class WatchPlayback(
         val roomMedia = roomMedia(media)
         if (roomMedia.metaId.isEmpty()) return emptyList()
         mutableSearchFailed.value = false
+        val began = TimeSource.Monotonic.markNow()
+        // The room's own title until the guest's is found, so there is always one to choose a stream for.
+        if (guestTitle == null) guestTitle = RoomTitle(roomMedia.minimalMeta(), roomMedia.videoId, minimal = true)
         val title = titles.resolve(roomMedia)
         guestTitle = title
-        val found = matcher.files(roomMedia, title)
+        val found = matcher.files(roomMedia, title, FileMatcher.SEARCH_TIME - began.elapsedNow())
         mutableSearchFailed.value = found.searchFailed
         return found.files.mapIndexed { index, file ->
             val hints = file.choice.stream.behaviorHints
@@ -209,15 +226,18 @@ internal class WatchPlayback(
     }
 
     /**
-     * Opens [file] paused at the room's position as a probe; its duration once open, or null when it fails or the viewer
-     * left the room's player (the search goes on without opening it again; [joinPlayback] starts it over).
+     * Opens [file] paused at the room's position as a probe; its duration once open, or null when it fails (the player
+     * then waits for the next one, [showSearch]) or the viewer left the room's player (the search goes on without opening
+     * it again; [joinPlayback] starts it over).
      */
     private suspend fun probe(file: RoomFile): Long? {
         val active = roomPlayback ?: return null
         probing = file
         try {
             start(active, file)
-            return awaitDuration(active, file)
+            val duration = awaitDuration(active, file)
+            if (duration == null && roomPlayback === active && !picking) showSearch(active)
+            return duration
         } finally {
             if (probing == file) probing = null
         }
@@ -233,6 +253,12 @@ internal class WatchPlayback(
         return (opened.second.durationSeconds * 1000).roundToLong()
     }
 
+    /** [active]'s player with the room's title and nothing open, while a file for it is sought or asked about. */
+    private fun showSearch(active: RoomPlayback) {
+        val media = room.state.value.media ?: return
+        active.session.prepare(media.title, media.episodeLine, artworkUrl = null, resolving = true)
+    }
+
     private fun start(active: RoomPlayback, file: RoomFile) {
         val position = room.party?.roomPositionMs()?.let { it / 1000.0 }
         active.session.start(
@@ -244,25 +270,34 @@ internal class WatchPlayback(
 
     /**
      * [request] as it plays in a room: the host's opens paused (not a trailer or a live stream, which aren't the room's).
-     * Null when the room plays it in the current playback instead (a guest's stream picked by hand for the room's
-     * video).
+     * Null when the room plays it in the current playback instead (a stream picked by hand for the room's video by one who
+     * finds its own file of it, [findsFile]).
      */
     fun beforePlay(request: PlayRequest): PlayRequest? {
         val state = room.state.value
         if (!state.inRoom) return request
         endStop()
-        if (state.party.isHost) return if (request.purpose == PlayPurpose.TRAILER || request.meta.preview.isLive) request else request.copy(startPaused = true)
+        val party = state.party
+        val hostsOwn = party.isHost && request.purpose == PlayPurpose.TRAILER
         val title = title()
         val active = roomPlayback ?: host.active
-        if (title != null && active != null && request.meta.id == title.meta.id && request.videoId == title.videoId) {
+        if (findsFile(party) && !hostsOwn && title != null && active != null && request.meta.id == title.meta.id && request.videoId == title.videoId) {
             mutablePickFailed.value = false
-            picking = true
             val position = room.party?.roomPositionMs()?.let { it / 1000.0 }
             active.session.start(request.copy(startPositionSeconds = position, startPaused = true, purpose = if (request.purpose == PlayPurpose.TRAILER) PlayPurpose.TRAILER else PlayPurpose.PROBE))
+            followRoom(active)
+            picking = true
             return null
         }
-        return request
+        return if (!party.isHost || hostsOwn || request.meta.preview.isLive) request else request.copy(startPaused = true)
     }
+
+    /**
+     * The room's media is another participant's, so this device finds a file of its own for it: a guest's, and a host's
+     * that became host while another's media was the room's. The host's own has the choice without an id (the SDK's).
+     */
+    private fun findsFile(party: PartyState<RoomFile>): Boolean =
+        !party.isHost || party.media != null && party.media != sentMedia && party.choice?.id?.isEmpty() != true
 
     /** A playback started: a host's file becomes the room's. */
     fun onStarted(active: RoomPlayback) {
@@ -272,7 +307,8 @@ internal class WatchPlayback(
 
     /**
      * A playback ended. The host's leaving the player clears the room's media (not when another of its playbacks takes
-     * over at once, which shares its file next); a guest's player is detached.
+     * over at once, which shares its file next, nor while it had no file of another's media); a guest's player is
+     * detached.
      */
     fun onStopped(active: RoomPlayback, replaced: Boolean) {
         if (roomPlayback !== active) return
@@ -281,29 +317,51 @@ internal class WatchPlayback(
         unfollow()
         if (party != null && state.inRoom) {
             party.detachPlayer(active.player)
-            if (state.party.isHost && !replaced) call { party.clearMedia() }
+            if (state.party.isHost && !replaced && (state.party.choice != null || !findsFile(state.party))) clearMedia(party)
         }
+    }
+
+    /** The host ends the room's media, now or once the connection is back. */
+    private fun clearMedia(party: WatchParty<RoomFile>) {
+        if (party.state.value.connection == Connection.RECONNECTING) clearOnReturn = true else call { party.clearMedia() }
     }
 
     // From the room
 
     /** A room started with this device as host: the file open, if any, becomes the room's, paused if its player is. */
     fun onRoomStarted() {
+        closeEmptyPlayer()
         wasHost = true
         holdStart = host.active?.let { it.session.engineState.value.paused } == true
         host.active?.let(::followRoom)
     }
 
-    /** The room ended for this device (the SDK released the player). */
+    /** The room ended for this device (the SDK released the player), and a player that had no file of its media closes. */
     fun onRoomEnded() {
+        forgetRoom()
+        closeEmptyPlayer()
+    }
+
+    /**
+     * Closes a player opened only for a room's media that nothing plays in: the room is over, or has none now. Not one
+     * that follows the room, nor one with a playback of the viewer's.
+     */
+    fun closeEmptyPlayer() {
+        if (roomPlayback == null && host.active?.session?.onlyProbes == true) host.closePlayer()
+    }
+
+    /** Lets go of the room; its player stays as it is, for the room that takes its place. */
+    fun forgetRoom() {
         unfollow()
         sentMedia = null
         sentRef = null
+        sharedSerial = null
         lastEpoch = null
         hadMedia = false
         wasHost = false
         holdStart = false
         pauseShared = null
+        clearOnReturn = false
         guestTitle = null
         liveSerial = null
         mutablePickFailed.value = false
@@ -313,9 +371,11 @@ internal class WatchPlayback(
     /** The party's state changed. */
     fun onState(state: PartyState<RoomFile>) {
         val room = state.room ?: return
-        if (state.isHost != wasHost) {
-            wasHost = state.isHost
-            if (state.isHost) onPromoted() else sharedSerial = null
+        if (wasHost && !state.isHost) sharedSerial = null
+        wasHost = state.isHost
+        if (clearOnReturn && state.connection == Connection.CONNECTED) {
+            clearOnReturn = false
+            if (state.isHost) call { this.room.party?.clearMedia() }
         }
         val media = state.media
         val epoch = room.epoch
@@ -323,6 +383,8 @@ internal class WatchPlayback(
             if (hadMedia && !state.isHost && (attachedTo != null || roomPlayback != null)) {
                 unfollow()
                 host.closePlayer()
+            } else if (!state.isHost) {
+                closeEmptyPlayer()
             }
             hadMedia = false
             lastEpoch = null
@@ -337,6 +399,7 @@ internal class WatchPlayback(
             lastEpoch = epoch
             mutablePickFailed.value = false
             mutableSearchFailed.value = false
+            mutableAway.value -= Away.FAILED
             if (media != sentMedia) {
                 guestTitle = null
                 pullIn(roomMedia(media))
@@ -345,40 +408,31 @@ internal class WatchPlayback(
         syncChoice()
     }
 
-    /** This device became the host: what its player has open stays, or becomes, the room's; with nothing open the media ends. */
-    private fun onPromoted() {
-        val active = roomPlayback ?: host.active
-        val file = active?.session?.openedFile?.value
-        if (file == null) {
-            call { room.party?.clearMedia() }
-            return
-        }
-        active.session.keepProbe()
-        sharedSerial = if (mutableAttached.value == file.ref()) file.serial else null
-        followRoom(active)
-    }
-
     /** A guest's player shows the room's new media while the SDK resolves it. */
     private fun pullIn(media: RoomMedia) {
         if (room.state.value.party.isHost) return
         val active = roomPlayback ?: host.active ?: host.openRoomPlayer() ?: return
         followRoom(active)
-        if (active.session.openedFile.value?.let { file -> room.state.value.party.choice?.ref == file.ref() } != true) {
-            active.session.prepare(media.title, media.episodeLine, artworkUrl = null, resolving = true)
-        }
+        if (active.session.openedFile.value?.let { file -> room.state.value.party.choice?.ref == file.ref() } != true) showSearch(active)
     }
 
-    /** The guest back in the room's playback after leaving the player: its file again, or a new search. */
+    /**
+     * Back in the room's playback after leaving the player, or after the player stopped on this device ([stopHere]): its
+     * file again, or a new search.
+     */
     fun joinPlayback() {
         val party = room.party ?: return
         val state = room.state.value
         if (!state.inRoom || state.media == null) return
         val active = roomPlayback ?: host.active ?: host.openRoomPlayer() ?: return
+        val choice = state.party.choice
+        val open = choice != null && active.session.openedFile.value?.ref() == choice.ref
+        // Whatever else is in the player goes before it follows the room: a host's would be shared.
+        if (!open) showSearch(active)
         followRoom(active)
         endStop()
-        val choice = state.party.choice
         when {
-            choice != null -> if (active.session.openedFile.value?.ref() == choice.ref) attach(active, choice.ref) else open(active, choice.ref)
+            choice != null -> if (open) attach(active, choice.ref) else open(active, choice.ref)
             state.party.mismatch == null -> call { party.resolveAgain() }
         }
     }
@@ -417,9 +471,10 @@ internal class WatchPlayback(
     private fun followSight() = setAway(Away.OUT_OF_SIGHT, appHidden && !pictureInPicture)
 
     /**
-     * [active]'s playback stopped on this device alone (a call, the audio output gone, the sleep timer; the player store
-     * pauses it), for one who doesn't control the room's playback or whose player the room already plays on without: the
-     * player leaves the room's playback, which plays on without it, until [resumeHere].
+     * [active]'s playback stopped on this device alone (a call, the audio output gone, the sleep timer, for one who
+     * doesn't control the room's playback or whose player the room already plays on without; any pause while the
+     * connection to the room is down; the player store pauses it): the player leaves the room's playback, which plays on
+     * without it, until [resumeHere].
      */
     fun stopHere(active: RoomPlayback) {
         if (roomPlayback === active) setAway(Away.STOPPED, true)
@@ -447,20 +502,20 @@ internal class WatchPlayback(
         if (was.isEmpty() == now.isEmpty()) return
         val party = room.party ?: return
         val active = roomPlayback ?: return
-        if (now.isNotEmpty()) {
-            if (attachedTo != null) party.detachPlayer(active.player)
-            attachedTo = null
-            mutableAttached.value = null
-            return
-        }
+        if (now.isNotEmpty()) return detach(active)
         val state = room.state.value
         if (!state.inRoom) return
-        if (state.party.isHost) {
-            val file = active.session.openedFile.value ?: return
-            if (file.serial == sharedSerial) attach(active, file.ref())
-        } else {
-            syncChoice()
-        }
+        // The host's own file may not be the choice yet: the relay hasn't answered.
+        val file = active.session.openedFile.value
+        if (state.party.isHost && file != null && file.serial == sharedSerial) attach(active, file.ref()) else syncChoice()
+    }
+
+    /** [active]'s player leaves the room's playback, if it is in it. */
+    private fun detach(active: RoomPlayback) {
+        if (attachedTo !== active) return
+        room.party?.detachPlayer(active.player)
+        attachedTo = null
+        mutableAttached.value = null
     }
 
     // The viewer's controls, while attached
@@ -473,28 +528,30 @@ internal class WatchPlayback(
 
     fun setRate(rate: Double) = call { room.party?.setRate(rate.coerceIn(MIN_RATE, MAX_RATE)) }
 
-    fun close() {
-        onRoomEnded()
-    }
+    fun close() = forgetRoom()
 
     // Following the room in one playback
 
     private fun followRoom(active: RoomPlayback) {
         if (roomPlayback === active && follow?.isActive == true) return
         unfollow()
+        clearOnReturn = false
         roomPlayback = active
         active.player.onChanged = { room.party?.playerChanged() }
         val session = active.session
+        session.onEpisodeChange = { detach(active) }
         follow = scope.launch {
             launch {
                 session.info.map { it.failure != null }.distinctUntilChanged().collect { failed ->
                     if (!failed) return@collect
+                    // Failed for good once in the room's playback: the room plays on without it. Not a file tried for new
+                    // media, whose player is still attached with the last one's.
+                    if (attachedTo === active && (picking || !session.onlyProbes)) setAway(Away.FAILED, true)
                     if (picking) {
                         picking = false
                         mutablePickFailed.value = true
+                        showSearch(active)
                     }
-                    // Failed for good once in the room's playback: the room plays on without it.
-                    if (attachedTo === active) setAway(Away.FAILED, true)
                 }
             }
             launch {
@@ -517,7 +574,10 @@ internal class WatchPlayback(
     private fun unfollow() {
         follow?.cancel()
         follow = null
-        roomPlayback?.player?.onChanged = null
+        roomPlayback?.let {
+            it.player.onChanged = null
+            it.session.onEpisodeChange = null
+        }
         roomPlayback = null
         attachedTo = null
         mutableAttached.value = null
@@ -531,20 +591,16 @@ internal class WatchPlayback(
 
     /**
      * [active] plays a live stream ([file]), which can't be the room's: a host's is detached, the room's media (a file
-     * shared before it showed live, or the one before it) is cleared, and the host is told once per file. A guest's own
-     * live stream isn't offered to the SDK.
+     * shared before it showed live, or the one before it) is cleared, and the host is told once per file. A live stream
+     * a guest opened, or one tried for another's media, isn't offered to the SDK.
      */
     private fun onLive(active: RoomPlayback, file: OpenedFile) {
         val party = room.party ?: return
         val state = room.state.value
-        if (!state.inRoom || !state.party.isHost) return
-        if (attachedTo === active) {
-            party.detachPlayer(active.player)
-            attachedTo = null
-            mutableAttached.value = null
-        }
+        if (!state.inRoom || !state.party.isHost || active.session.onlyProbes) return
+        detach(active)
         sharedSerial = null
-        if (state.party.media != null) call { party.clearMedia() }
+        if (state.party.media != null) clearMedia(party)
         if (liveSerial != file.serial) {
             liveSerial = file.serial
             room.showFailure(WatchFailure.LIVE)
@@ -554,18 +610,25 @@ internal class WatchPlayback(
     private suspend fun onOpened(active: RoomPlayback, file: OpenedFile, durationMs: Long) {
         val state = room.state.value
         if (!state.inRoom) return
-        // A file open again after a failure (a retry, [joinPlayback]): back in the room's playback.
-        setAway(Away.FAILED, false)
-        if (state.party.isHost) return share(active, file, durationMs)
+        // A file open again after a failure (a retry, [joinPlayback]): no longer out for it. One picked by hand in its
+        // place first becomes the choice.
+        if (!picking) mutableAway.value -= Away.FAILED
         val ref = file.ref()
         if (opening == ref) opening = null
-        if (state.party.choice?.ref == ref) return syncChoice()
+        val chosen = findsFile(state.party) && state.party.choice?.ref == ref
+        // A host's own playback; not a file found for another's media.
+        if (state.party.isHost && !chosen && !active.session.onlyProbes) return share(active, file, durationMs)
+        if (chosen) {
+            picking = false
+            mutableAway.value -= Away.FAILED
+            return syncChoice()
+        }
         if (probing != null || state.media == null) return
         val title = title() ?: return
         if (file.meta.id != title.meta.id || file.videoId != title.videoId) return
         val party = room.party ?: return
         picking = false
-        val chosen = try {
+        val taken = try {
             party.choose(Candidate(id = "pick-${++picks}", ref = ref, durationMs = durationMs))
         } catch (e: CancellationException) {
             throw e
@@ -573,7 +636,10 @@ internal class WatchPlayback(
             Log.w(TAG, e) { "choosing the file picked by hand failed" }
             false
         }
-        mutablePickFailed.value = !chosen
+        mutablePickFailed.value = !taken
+        if (!taken) return
+        mutableAway.value -= Away.FAILED
+        attach(active, ref)
     }
 
     private suspend fun share(active: RoomPlayback, file: OpenedFile, durationMs: Long) {
@@ -595,7 +661,9 @@ internal class WatchPlayback(
             room.showFailure(WatchFailure.SHARE)
             return
         }
-        if (active.session.openedFile.value?.serial != file.serial || !room.state.value.party.isHost) return
+        // The relay takes nothing while the connection is down: shared once it is back.
+        val connected = party.state.first { it.connection != Connection.RECONNECTING }
+        if (active.session.openedFile.value?.serial != file.serial || !connected.isHost) return
         val position = (active.session.engineState.value.positionSeconds * 1000).roundToLong().coerceAtLeast(0)
         try {
             party.setMedia(described, ref, position)
@@ -615,8 +683,8 @@ internal class WatchPlayback(
     }
 
     /**
-     * The choice the SDK published: attached when the player has it open, else opened (never the host's own, nor again
-     * after it failed here: [joinPlayback] does that).
+     * The choice the SDK published: attached when the player has it open, else opened (never the host's own, nor over what
+     * a host plays, nor again after it failed here: [joinPlayback] does that).
      */
     private fun syncChoice() {
         val state = room.state.value
@@ -628,7 +696,8 @@ internal class WatchPlayback(
             if (mutableAttached.value != choice.ref || attachedTo !== active) attach(active, choice.ref)
             return
         }
-        if (choice.id.isEmpty() || state.party.isHost || probing != null || opening == choice.ref) return
+        if (choice.id.isEmpty() || probing != null || opening == choice.ref) return
+        if (state.party.isHost && !active.session.onlyProbes) return
         if (active.session.info.value.failure != null) return
         open(active, choice.ref)
     }

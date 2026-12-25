@@ -236,6 +236,16 @@ class PlaybackSession internal constructor(
      */
     internal var trackCarries: MutableMap<String, TrackCarry> = mutableMapOf()
 
+    /**
+     * Set while a watch-together room follows this session: called as the session leaves its video for the next or
+     * previous episode, before anything of that one loads; the episode then opens paused, as every file a host opens in a
+     * room does. Null outside a room, where the episode plays by itself, whatever the video before it was opened for.
+     */
+    internal var onEpisodeChange: (() -> Unit)? = null
+
+    /** Nothing here is the viewer's own: no video yet ([prepare]), or a probe not kept ([keepProbe]). */
+    internal val onlyProbes: Boolean get() = request.let { it == null || it.purpose == PlayPurpose.PROBE }
+
     private val states = Channel<EngineState>(Channel.UNLIMITED)
     private val recorder: PlaybackRecorder
 
@@ -469,14 +479,14 @@ class PlaybackSession internal constructor(
         saveProgress()
         stopObserved()
         if (advance != null && !probing) recorder.write(advance)
-        leaveFile(request.startPaused)
+        onEpisodeChange?.invoke()
+        leaveFile(startPaused = onEpisodeChange != null)
         updateInfo { it.copy(resolving = true, failure = null) }
         restart {
             val picked = pick()
             val nextRequest = picked.request
             if (nextRequest != null) {
-                // A room's session opens every episode paused, as it opened the first.
-                begin(nextRequest.copy(startPaused = request.startPaused))
+                begin(nextRequest.copy(startPaused = onEpisodeChange != null))
             } else {
                 updateInfo { it.copy(resolving = false) }
                 engine.setPaused(true)
