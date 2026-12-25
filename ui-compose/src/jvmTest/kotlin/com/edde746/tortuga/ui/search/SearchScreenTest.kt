@@ -25,6 +25,7 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -33,6 +34,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
@@ -227,6 +229,30 @@ class SearchScreenTest {
         onNode(field).assertIsFocused()
     }
 
+    /** The results stay where they are as the user types on; another search's open at their top. */
+    @Test
+    fun anotherSearchsResultsOpenAtTheirTop() = runComposeUiTest {
+        val groups = List(12) { group ->
+            SearchGroup(
+                "g$group", "Group $group", "Cinemeta", SearchGroupStatus.Ready(loadingMore = false),
+                listOf(MetaCard("tt$group", "movie", "Title $group", null, null, null, PosterShape.POSTER, null)),
+            )
+        }
+        var shown by mutableStateOf(SearchUiState("dune", searching = false, SearchBody.Results(groups), searched = "dune"))
+        search(formFactor = FormFactor.HANDHELD) { shown }
+        onNode(hasScrollToIndexAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).performScrollToIndex(8)
+        onNodeWithText("Title 8").assertExists()
+
+        shown = shown.copy(query = "dune part")
+        waitForIdle()
+        onNodeWithText("Title 8").assertExists()
+
+        shown = shown.copy(searched = "dune part")
+        waitForIdle()
+        onNodeWithText("Title 0").assertExists()
+        onNodeWithText("Title 8").assertDoesNotExist()
+    }
+
     /** A press on [destination] in the navigation bar. */
     private fun ComposeUiTest.pick(destination: TopLevelDestination) {
         onNode(hasText(destination.shortLabel) and hasClickAction()).performMouseInput { click() }
@@ -244,6 +270,17 @@ class SearchScreenTest {
         probe: FocusedProbe = FocusedProbe(),
         groups: List<SearchGroup> = emptyList(),
         keyboard: SoftwareKeyboardController? = null,
+        state: () -> SearchUiState = {
+            SearchUiState(
+                query = "",
+                searching = false,
+                body = when {
+                    groups.isNotEmpty() -> SearchBody.Results(groups)
+                    recent.isNotEmpty() -> SearchBody.Recent(recent.map(::recentSearch))
+                    else -> SearchBody.Hint
+                },
+            )
+        },
     ) = setContent {
         val text = remember { TextFieldState(query) }
         OnTextChange(text) { typed += it }
@@ -252,15 +289,7 @@ class SearchScreenTest {
                 Box(Modifier.size(960.dp, 540.dp)) {
                     AdaptiveLayout(formFactor, Modifier.arrowKeyFocus()) {
                         SearchScreen(
-                            state = SearchUiState(
-                                query = "",
-                                searching = false,
-                                body = when {
-                                    groups.isNotEmpty() -> SearchBody.Results(groups)
-                                    recent.isNotEmpty() -> SearchBody.Recent(recent.map(::recentSearch))
-                                    else -> SearchBody.Hint
-                                },
-                            ),
+                            state = state(),
                             field = text,
                             fieldFocusAsked = false,
                             onFieldFocusTaken = {},
