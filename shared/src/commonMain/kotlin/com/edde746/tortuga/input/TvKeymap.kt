@@ -3,7 +3,7 @@ package com.edde746.tortuga.input
 /**
  * D-pad remotes (Android TV, Fire TV, tvOS). With the controls down the D-pad drives playback: Select pauses (which
  * brings the controls up), up/down bring the controls up, left/right scrub. With the controls up, the D-pad belongs to
- * the platform's focus navigation, except left/right on a focused seek bar, which scrub.
+ * the platform's focus navigation, except on a focused seek bar: left/right scrub, and Select plays or pauses.
  *
  * While scrubbing, Select commits the preview and Back drops it. The sleep timer's question and the error screen hold
  * focusable buttons of their own, so the D-pad is left to them. The prompt button (the skip button, up next) takes
@@ -45,7 +45,7 @@ internal class TvKeymap(private val steps: InputSteps) : Keymap {
             if (!context.controlsVisible || context.timelineFocused) PlayerCommand.DpadScrub(forward = key == InputKey.RIGHT)
             else null
         InputKey.UP, InputKey.DOWN -> if (context.controlsVisible) null else PlayerCommand.ShowControls
-        InputKey.SELECT -> if (context.controlsVisible) null else PlayerCommand.TogglePause
+        InputKey.SELECT -> if (!context.controlsVisible || context.timelineFocused) PlayerCommand.TogglePause else null
         else -> null
     }
 

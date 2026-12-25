@@ -101,6 +101,7 @@ class KeymapTest {
             assertNull(tv.key(key, KeyModifiers.NONE, visible), "$key")
         }
         assertEquals(DpadScrub(forward = true), tv.key(InputKey.RIGHT, KeyModifiers.NONE, visible.copy(timelineFocused = true)))
+        assertEquals(PlayerCommand.TogglePause, tv.key(InputKey.SELECT, KeyModifiers.NONE, visible.copy(timelineFocused = true)))
         assertNull(tv.key(InputKey.UP, KeyModifiers.NONE, visible.copy(timelineFocused = true)))
     }
 
