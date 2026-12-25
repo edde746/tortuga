@@ -20,6 +20,8 @@ struct TortugaApp: App {
     @State private var launch = AppLaunch()
 
     init() {
+        // Version 1.0.0 left the answers of addons and the sync server there, on disk.
+        URLCache.shared.removeAllCachedResponses()
         #if os(iOS) || os(tvOS)
         PlaybackAudioSession.setUpForTheApp()
         #endif
