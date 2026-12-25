@@ -1353,6 +1353,9 @@ class PlaybackSession internal constructor(
             recorder.notifyObservers { onPlayingChanged(false, at) }
         }
         closeFile()
+        // A file whose picture or sound can't be decoded would play the other on behind the error. An error video stays
+        // paused where it is.
+        if (failure !is PlaybackFailure.ErrorVideo) engine.stop()
         updateInfo { it.copy(resolving = false, failure = failure, alternativeStreams = alternatives.size, judging = false) }
         val request = request ?: return
         if (streamsFault && request.autoPlay != null && !opened && !askedForStream && current == request.stream) {

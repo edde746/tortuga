@@ -701,6 +701,18 @@ class PlaybackSessionTest {
         }
     }
 
+    /** The film's sound plays on behind a picture that can't be decoded: the error is silent. */
+    @Test
+    fun aFileThatCantBeDecodedIsLetGoAsItsErrorShows() = runTest {
+        val h = SessionHarness(this)
+        h.redirectLinks()
+        h.start(movie())
+        h.engine.report { it.copy(error = EngineError("Failed to initialize a decoder for codec 'av1'.", kind = EngineErrorKind.DECODE)) }
+        h.settle()
+        assertIs<PlaybackFailure.Engine>(h.session.info.value.failure)
+        assertFalse(h.engine.holdsFile)
+    }
+
     @Test
     fun withoutABingeMatchTheNextEpisodePlaysItsRememberedFileWithTheLinkItsAddonGivesNow() = runTest {
         val h = SessionHarness(this)
