@@ -312,9 +312,10 @@ internal const val DEV_PARENT_NAME = "Parent"
 
 /**
  * Starts the development session [launch] asks for on this graph (built by [AppBootstrap.dev] with its
- * [DevLaunch.trackers]): a local profile with the default addons (the one already there when the database is kept
- * from an earlier session, `--dev-data`), named, given its avatar and locked with its PIN by its [DevLaunch.profile],
- * made a kids profile with a parent profile beside it by its [DevLaunch.kids], its interface language set to its
+ * [DevLaunch.trackers]): a local profile with the default addons (one already there when the database is kept from an
+ * earlier session, `--dev-data`: the one of the name asked for, else the oldest but a kids session's parent), named,
+ * given its avatar and locked with its PIN by its [DevLaunch.profile], made a kids profile with a parent profile beside
+ * it by its [DevLaunch.kids], its interface language set to its
  * [DevLaunch.language] (which the session's [AppSession] shows the app in, as the profile's setting does in the
  * product: the store screenshots in each of the app's languages), its [DevLaunch.picks] seeded, its stream
  * suggestions switched by its [DevLaunch.suggestions] and the blur of unwatched episodes by its
@@ -341,7 +342,8 @@ suspend fun AppGraph.startDevSession(launch: DevLaunch, signIn: SignInPlatform?)
     val open = launch.open
     val sessionSignIn = signIn.takeIf { trackers?.relay != null }
     val name = profile?.name ?: DEV_PROFILE_NAME
-    val kept = data.profiles.profiles().firstOrNull { it.name == DEV_PROFILE_NAME || it.name == name }
+    val profiles = data.profiles.profiles()
+    val kept = profiles.firstOrNull { it.name == name } ?: profiles.firstOrNull { launch.kids == null || it.name != DEV_PARENT_NAME }
     if (kept != null && profile != null) {
         if (kept.name != name) data.profiles.rename(kept.id, name)
         if (profile.avatar != null && kept.avatar != profile.avatar) data.profiles.setAvatar(kept.id, profile.avatar)

@@ -163,6 +163,30 @@ class DevStartTest {
     }
 
     /**
+     * A kept database (`--dev-data`) goes on with the profile of the name asked for, else with its own whatever its
+     * name, which in a kids session isn't the parent.
+     */
+    @Test
+    fun aKeptSessionGoesOnWithItsOwnProfile() {
+        suspend fun AppGraph.names() = data.profiles.profiles().map { it.name }
+        session { graph ->
+            val mara = graph.start("--dev-profile", "Mara")
+            assertEquals(mara.profile.id, graph.start().profile.id)
+            assertEquals(listOf("Mara"), graph.names())
+        }
+        session { graph ->
+            graph.start("--dev-kids", "2468")
+            assertEquals("Parent", graph.start("--dev-profile", "Parent::2468").profile.name)
+            assertEquals(listOf("Developer", "Parent"), graph.names())
+        }
+        session { graph ->
+            val mia = graph.start("--dev-profile", "Mia", "--dev-kids", "2468")
+            assertEquals(mia.profile.id, graph.start("--dev-kids", "2468").profile.id)
+            assertEquals(listOf("Mia", "Parent"), graph.names())
+        }
+    }
+
+    /**
      * The session's first screens open as its profile allows from the start: `--dev-open profile` opens a new
      * profile's editor at once on a profile that isn't a kids profile, and none on a kids profile.
      */
