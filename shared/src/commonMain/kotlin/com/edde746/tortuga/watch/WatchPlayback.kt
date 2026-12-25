@@ -91,7 +91,8 @@ internal interface RoomPlayer : PlayerAdapter {
  *   it opens something of its own, which a search still running leaves alone ([PlaybackSession.onlyProbes]); a playback
  *   of its own beside the room's stays its own. A former host keeps playing its own file as the room's media (the SDK's
  *   own media), and comes back to it through [joinPlayback]; what it opened but couldn't share before another took over
- *   gives way to the room's media ([leaveUnshared]).
+ *   gives way to the room's media ([leaveUnshared]), but a trailer or a live stream stays its own. Made host again out of
+ *   the room's playback, it leaves the media it once shared to the others too ([hostOutside]).
  * - **Next episode.** It opens in the same playback, so the player is detached as the session leaves the video
  *   ([PlaybackSession.onEpisodeChange]), before the room can move the next one to where the last was; its file is
  *   shared, and attached, once open.
@@ -143,6 +144,15 @@ internal class WatchPlayback(
     private var lastEpoch: Long? = null
     private var hadMedia = false
     private var wasHost = false
+
+    /**
+     * This device became host while its player was out of the room's playback, and hasn't joined it or shared a file since:
+     * the others play the room's media without it, also media it shared as an earlier host.
+     */
+    private var hostOutside = false
+
+    /** The file last in the room's playback here, as [sharedSerial] counts it ([holdsOwn]). */
+    private var roomsSerial: Int? = null
     private var picks = 0
 
     /** A stream picked by hand in the Streams sheet is opening (its failure shows as [pickFailed]). */
@@ -314,8 +324,9 @@ internal class WatchPlayback(
 
     /**
      * A playback ended. The host's leaving the player clears the room's media (not when another of its playbacks takes
-     * over at once, which shares its file next, nor another's media when this playback wasn't in it: a trailer or a film
-     * of its own, or one without a file yet); a guest's player is detached.
+     * over at once, which shares its file next, nor media the others play without it, another's or its own from before it
+     * was made host again ([hostOutside]), when this playback wasn't in it: a trailer or a film of its own, or one without
+     * a file yet); a guest's player is detached.
      */
     fun onStopped(active: RoomPlayback, replaced: Boolean) {
         if (roomPlayback !== active) return
@@ -326,7 +337,7 @@ internal class WatchPlayback(
         unfollow()
         if (party != null && state.inRoom) {
             party.detachPlayer(active.player)
-            if (state.party.isHost && !replaced && (inRoomsPlayback || !findsFile(state.party))) clearMedia(party)
+            if (state.party.isHost && !replaced && (inRoomsPlayback || !hostOutside && !findsFile(state.party))) clearMedia(party)
         }
     }
 
@@ -367,6 +378,7 @@ internal class WatchPlayback(
         lastEpoch = null
         hadMedia = false
         wasHost = false
+        hostOutside = false
         holdStart = false
         pauseShared = null
         clearOnReturn = false
@@ -378,7 +390,15 @@ internal class WatchPlayback(
     /** The party's state changed. */
     fun onState(state: PartyState<RoomFile>) {
         val room = state.room ?: return
-        if (wasHost && !state.isHost) sharedSerial = null
+        var keepsOwn = false
+        if (wasHost && !state.isHost) {
+            keepsOwn = roomPlayback?.let(::holdsOwn) == true
+            sharedSerial = null
+            // A trailer or a live stream was never the room's: the room's file doesn't take its place.
+            if (keepsOwn && roomPlayback?.session?.info?.value?.let { it.trailer || it.live } == true) unfollow()
+        } else if (!wasHost && state.isHost) {
+            hostOutside = attachedTo == null
+        }
         wasHost = state.isHost
         if (clearOnReturn && state.connection == Connection.CONNECTED) {
             clearOnReturn = false
@@ -389,7 +409,7 @@ internal class WatchPlayback(
         if (media == null) {
             if (hadMedia && !state.isHost && (attachedTo != null || roomPlayback != null)) {
                 unfollow()
-                host.closePlayer()
+                if (!keepsOwn) host.closePlayer()
             } else if (!state.isHost) {
                 closeEmptyPlayer()
             }
@@ -413,9 +433,13 @@ internal class WatchPlayback(
         syncChoice()
     }
 
-    /** A guest's player shows the room's new media while the SDK resolves it. */
+    /**
+     * The player of one who finds its own file of it ([findsFile]) shows the room's new media while the SDK resolves it. Not
+     * a host's that holds something it opened as host, which is shared next.
+     */
     private fun pullIn(media: RoomMedia) {
-        if (room.state.value.party.isHost) return
+        val party = room.state.value.party
+        if (party.isHost && (!findsFile(party) || roomPlayback?.let(::holdsOwn) == true)) return
         val active = roomPlayback ?: host.active ?: host.openRoomPlayer() ?: return
         // Before the player follows the room: what else is in it was never the room's ([leaveUnshared]).
         if (active.session.openedFile.value?.let { file -> room.state.value.party.choice?.ref == file.ref() } != true) showSearch(active)
@@ -439,6 +463,10 @@ internal class WatchPlayback(
     private fun leaveUnshared() {
         if (room.state.value.media == null) unfollow() else openRoomsFile()
     }
+
+    /** [active], which follows the room, holds something of the viewer's own, open or opening, that never was the room's. */
+    private fun holdsOwn(active: RoomPlayback): Boolean =
+        !active.session.onlyProbes.value && active.session.openedFile.value.let { it == null || it.serial != roomsSerial }
 
     /** The player follows the room with its file of the room's media: the choice, or a new search. */
     private fun openRoomsFile() {
@@ -606,6 +634,7 @@ internal class WatchPlayback(
         picking = false
         // Each playback counts its files from 1.
         sharedSerial = null
+        roomsSerial = null
         liveSerial = null
         // No player follows: what was in picture in picture, or stopped here, no longer counts.
         pictureInPicture = false
@@ -623,6 +652,7 @@ internal class WatchPlayback(
         if (!state.inRoom || !state.party.isHost || active.session.onlyProbes.value) return
         detach(active)
         sharedSerial = null
+        roomsSerial = null
         if (state.party.media != null) clearMedia(party)
         if (liveSerial != file.serial) {
             liveSerial = file.serial
@@ -704,6 +734,7 @@ internal class WatchPlayback(
         sentMedia = described
         sentRef = ref
         sharedSerial = file.serial
+        hostOutside = false
         if (holdStart) {
             holdStart = false
             pauseShared = described
@@ -737,12 +768,14 @@ internal class WatchPlayback(
     }
 
     private fun attach(active: RoomPlayback, ref: RoomFile) {
+        roomsSerial = active.session.openedFile.value?.serial
         if (mutableAway.value.isNotEmpty()) return
         val party = room.party ?: return
         // The file this device plays now: recorded from here on (stream history, library, trackers).
         active.session.keepProbe()
         party.attachPlayer(active.player, ref)
         attachedTo = active
+        hostOutside = false
         mutableAttached.value = ref
     }
 

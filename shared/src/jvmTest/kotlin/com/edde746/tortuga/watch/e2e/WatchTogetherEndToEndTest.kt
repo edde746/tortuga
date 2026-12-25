@@ -31,6 +31,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -1010,6 +1011,94 @@ class WatchTogetherEndToEndTest {
         samPlaysOn("her film that never opened")
     }
 
+    /**
+     * A new host's trailer beside the room's film, stopped by the system out of sight, is only paused: there is no room to
+     * catch up with, and its seek and Play are its own.
+     */
+    @Test
+    fun aNewHostsTrailerStoppedOutOfSightIsOnlyPaused() = world {
+        val host = host()
+        val anna = anna()
+        openRoom(host, WatchControlMode.HOST_ONLY, anna)
+        playMovieTogether(host, anna)
+        anna.leavePlayer()
+        handOver(host, anna)
+        anna.playTrailer()
+        until("Anna's trailer playing") { anna.playing() }
+        anna.on { anna.graph.setWindowVisible(true) }
+        anna.on { anna.graph.setWindowVisible(false) }
+        until("Anna out of sight") { WatchPlayback.Away.OUT_OF_SIGHT in anna.watch.playback.away.value }
+
+        anna.dispatch(PlayerCommand.SystemPause)
+        until("the trailer paused") { anna.paused() }
+        anna.on { anna.graph.setWindowVisible(true) }
+        until("Anna in sight again") { anna.watch.playback.away.value.isEmpty() }
+        assertNull(anna.store.state.value.watch?.pausedHere)
+        anna.dispatch(PlayerCommand.SeekTo(600.0))
+        until("the trailer ten minutes in") { anna.position() >= 600 }
+        anna.dispatch(PlayerCommand.Play)
+        until("the trailer playing again") { anna.playing() }
+        assertTrue(host.playing(), "Sam plays on")
+    }
+
+    /**
+     * The host who shared the film gives the role away, leaves the player and is made host again: what it opens and closes
+     * out of the room's playback doesn't end its film for the others, and leaving the room's player does.
+     */
+    @Test
+    fun aHostBackInItsRoleOutsideThePlayerLeavesItsFilmToTheOthers() = world {
+        val host = host()
+        val anna = anna()
+        val ada = anna("Ada")
+        openRoom(host, WatchControlMode.HOST_ONLY, anna, ada)
+        playMovieTogether(host, anna, ada)
+        val epoch = host.room!!.epoch
+        handOver(host, anna)
+        host.leavePlayer()
+        handOver(anna, host)
+
+        suspend fun theOthersPlayOn(what: String) {
+            val from = ada.position()
+            until("Anna and Ada playing on after $what") { listOf(anna, ada).all { it.playing() } && ada.position() > from + 3 }
+            assertEquals(epoch, ada.room!!.epoch)
+        }
+        host.playTrailer()
+        until("Sam's trailer playing") { host.playing() }
+        host.leavePlayer()
+        theOthersPlayOn("his trailer")
+
+        host.openDelay = 30.seconds
+        host.play("series", SHOW, "$SHOW:1:1")
+        until("Sam's episode loading") { host.plays(hostEpisodes[0]) }
+        host.leavePlayer()
+        theOthersPlayOn("his episode that never opened")
+
+        host.openDelay = 300.milliseconds
+        host.on { host.watch.playback.joinPlayback() }
+        until("Sam back with the others") { host.attached() && host.playing() && inSync(listOf(host, anna, ada)) }
+        host.leavePlayer()
+        until("the film over for everyone") { listOf(anna, ada).all { it.party.media == null && it.active == null } }
+    }
+
+    /** The trailer a new host plays beside the room stays when she gives the role back. */
+    @Test
+    fun aNewHostsTrailerStaysWhenTheRoleGoesBack() = world {
+        val host = host()
+        val anna = anna()
+        openRoom(host, WatchControlMode.HOST_ONLY, anna)
+        playMovieTogether(host, anna)
+        anna.leavePlayer()
+        handOver(host, anna)
+        anna.playTrailer()
+        until("Anna's trailer playing") { anna.playing() }
+
+        handOver(anna, host)
+        val from = anna.position()
+        until("her trailer playing on") { anna.playing() && anna.position() > from + 3 }
+        assertEquals(1, anna.engine.loads.size)
+        assertFalse(anna.attached())
+    }
+
     /** A new host with a file of the last episode but none of this one closes its empty player: the others play on. */
     @Test
     fun aNewHostWithoutAFileOfTheNextEpisodeLeavesItToTheOthers() = world {
@@ -1251,6 +1340,54 @@ class WatchTogetherEndToEndTest {
         sid.dispatch(PlayerCommand.Play)
         until("Sid caught up with Ada") { sid.attached() && sid.playing() && ada.playing() && inSync(listOf(sid, ada)) }
         assertTrue(anna.plays(annaEpisodes[0]) && ada.plays(annaEpisodes[0]))
+    }
+
+    /** The episode a host opened while its connection was down stays its own when another became host and the room plays nothing. */
+    @Test
+    fun aReplacedHostsUnsharedEpisodeStaysOnceTheRoomPlaysNothing() = world {
+        val link = link()
+        val host = host(link)
+        val anna = anna()
+        openRoom(host, WatchControlMode.HOST_ONLY, anna)
+        val both = listOf(host, anna)
+        host.play("series", SHOW, "$SHOW:1:1")
+        until("both on the first episode", 40.seconds) { both.all { it.playing() && it.attached() } && inSync(both) }
+
+        drop(link, host)
+        host.dispatch(PlayerCommand.NextEpisode)
+        until("Sam's next episode open") { host.plays(hostEpisodes[1]) && host.engine.state.loaded }
+        until("Anna hosts", 60.seconds) { anna.party.isHost }
+        anna.leavePlayer()
+        until("the room playing nothing") { anna.party.media == null }
+        restore(link, host)
+        until("Sam a guest of a room that plays nothing") { !host.party.isHost && host.party.media == null }
+
+        host.dispatch(PlayerCommand.Play)
+        until("Sam's episode playing by itself") { host.plays(hostEpisodes[1]) && host.playing() && host.position() > 3 }
+        assertFalse(host.attached())
+    }
+
+    /** A guest whose connection comes back once the host shared the next episode and left is host, and on that episode. */
+    @Test
+    fun aGuestBackAsHostOfTheNextEpisodeFindsItsFile() = world {
+        val link = link()
+        val host = host()
+        val anna = app("Anna", listOf("anna"), link = link)
+        openRoom(host, WatchControlMode.HOST_ONLY, anna)
+        val both = listOf(host, anna)
+        host.play("series", SHOW, "$SHOW:1:1")
+        until("both on the first episode", 40.seconds) { both.all { it.playing() && it.attached() } && inSync(both) }
+
+        drop(link, anna)
+        host.dispatch(PlayerCommand.NextEpisode)
+        until("Sam's next episode shared") { host.plays(hostEpisodes[1]) && host.attached() && host.state.media?.videoId == "$SHOW:1:2" }
+        val lobby = host.lobby()
+        host.on { lobby.leave() }
+        until("Sam out of the room") { host.room == null }
+        restore(link, anna)
+        until("Anna hosts") { anna.party.isHost }
+        until("Anna on the room's episode", 40.seconds) { anna.plays(annaEpisodes[1]) && anna.attached() }
+        assertEquals("$SHOW:1:2", anna.state.media?.videoId)
     }
 
     /** A trailer is never the room's: its controls work while the host's connection is down. */
