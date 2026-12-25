@@ -12,6 +12,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.edde746.tortuga.presentation.settings.AboutUiState
 import com.edde746.tortuga.ui.components.ButtonStyle
@@ -55,7 +57,7 @@ internal fun AboutPane(
                 Modifier.fillMaxWidth().background(TortugaColors.SurfaceHigh, MaterialTheme.shapes.large).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text(about.appName, style = MaterialTheme.typography.headlineSmall)
+                Text(about.appName, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
                 Text(about.version, style = MaterialTheme.typography.titleSmall, color = TortugaColors.TextMuted)
                 Text(about.license, style = MaterialTheme.typography.bodyMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

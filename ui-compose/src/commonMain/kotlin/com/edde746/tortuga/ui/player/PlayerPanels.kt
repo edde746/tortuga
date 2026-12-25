@@ -148,7 +148,7 @@ internal fun InfoPanel(sections: List<InfoSection>, modifier: Modifier = Modifie
             contentColor = TortugaColors.OnVideo,
         ) {
             Column(Modifier.verticalScroll(scroll).padding(InfoPanelPadding), verticalArrangement = Arrangement.spacedBy(metrics.sectionGap)) {
-                Text(T.player.info.title, style = if (tv) typography.titleMedium else typography.titleSmall)
+                Text(T.player.info.title, Modifier.semantics { heading() }, style = if (tv) typography.titleMedium else typography.titleSmall)
                 Row(Modifier.width(width), horizontalArrangement = Arrangement.spacedBy(metrics.gap)) {
                     columns.forEachIndexed { index, column ->
                         val label = labels[index]

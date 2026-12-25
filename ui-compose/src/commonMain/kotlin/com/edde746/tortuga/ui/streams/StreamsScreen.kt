@@ -52,6 +52,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -289,7 +290,13 @@ internal fun ColumnScope.StreamsSheetContent(state: StreamsUiState, intents: Str
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column(Modifier.weight(1f)) {
-                Text(state.title, style = MaterialTheme.typography.titleMedium.contentDirection(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    state.title,
+                    Modifier.semantics { heading() },
+                    style = MaterialTheme.typography.titleMedium.contentDirection(),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 state.subtitle?.let {
                     Text(it, style = MaterialTheme.typography.bodyMedium, color = TortugaColors.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -716,7 +723,7 @@ private fun StreamGroupHeader(group: StreamGroup, index: Int, named: Boolean, on
                         group.addonName,
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold).contentDirection(),
                         color = TortugaColors.TextMuted,
-                        modifier = Modifier.weight(1f, fill = false),
+                        modifier = Modifier.weight(1f, fill = false).semantics { heading() },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

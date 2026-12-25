@@ -56,6 +56,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -288,6 +289,7 @@ internal fun TitleArt(header: DetailHeader, centred: Boolean, box: DpSize, onNam
             val density = LocalDensity.current
             Text(
                 header.title,
+                Modifier.semantics { heading() },
                 style = style.copy(textAlign = if (centred) TextAlign.Center else TextAlign.Start).contentDirection(),
                 // At the box's bottom; a name taller than the box grows it down from its top.
                 onTextLayout = { name ->
@@ -307,7 +309,7 @@ internal fun TitleArt(header: DetailHeader, centred: Boolean, box: DpSize, onNam
                 // Named once it shows: until then the name above is the title a screen reader hears.
                 contentDescription = if (size != null) header.title else null,
                 // Loaded at the largest size, unseen; then sized to the logo's own shape.
-                modifier = if (size != null) Modifier.size(size).layoutProbe("detail.logo") else Modifier.size(box).alpha(0f),
+                modifier = if (size != null) Modifier.size(size).semantics { heading() }.layoutProbe("detail.logo") else Modifier.size(box).alpha(0f),
                 alignment = alignment,
                 contentScale = ContentScale.Fit,
                 onState = {
@@ -514,7 +516,7 @@ internal fun Information(header: DetailHeader, focus: FocusMemory, onOpenLink: (
         Text(
             header.factsTitle,
             style = MaterialTheme.typography.titleMedium.copy(fontSize = dimens.sectionTitleSize, fontWeight = FontWeight.SemiBold),
-            modifier = Modifier.padding(bottom = 2.dp),
+            modifier = Modifier.padding(bottom = 2.dp).semantics { heading() },
         )
         // Released and Runtime can be our own wording ("May 6, 2019", "2 h 22 min"); the other facts are the addon's.
         val ours = T.detail.facts.let { setOf(it.released, it.runtime) }

@@ -60,6 +60,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -870,7 +871,7 @@ private fun PreviewSummary(preview: AddonPreviewUiState) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             AddonLogo(preview.logo, 56.dp)
             Column(Modifier.weight(1f)) {
-                Text(preview.name, style = MaterialTheme.typography.titleLarge.contentDirection())
+                Text(preview.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge.contentDirection())
                 Text(preview.version, style = MaterialTheme.typography.titleSmall, color = TortugaColors.TextMuted)
             }
         }
@@ -902,7 +903,7 @@ private fun DetailsHeader(details: AddonDetailsUiState) {
         ) {
             AddonLogo(details.logo, 56.dp)
             Column(Modifier.weight(1f)) {
-                Text(details.name, style = MaterialTheme.typography.headlineSmall.contentDirection())
+                Text(details.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall.contentDirection())
                 Text(details.version, style = MaterialTheme.typography.titleSmall, color = TortugaColors.TextMuted)
             }
         }

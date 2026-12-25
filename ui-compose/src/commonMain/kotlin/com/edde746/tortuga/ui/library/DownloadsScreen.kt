@@ -35,6 +35,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -373,6 +375,7 @@ private fun GroupHeading(group: DownloadGroup, intents: DownloadsIntents) {
     ) {
         Text(
             group.title,
+            Modifier.semantics { heading() },
             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold).contentDirection(),
             maxLines = if (stacked) Int.MAX_VALUE else 2,
             overflow = TextOverflow.Ellipsis,

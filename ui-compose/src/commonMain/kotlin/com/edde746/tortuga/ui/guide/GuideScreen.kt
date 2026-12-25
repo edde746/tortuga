@@ -57,6 +57,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -340,7 +341,13 @@ private fun DetailsText(shown: Shown, synopsisLines: Int, modifier: Modifier = M
         val muted = TortugaColors.TextMuted
         val line = programme?.headline ?: channel.name
         Text(line, style = MaterialTheme.typography.labelLarge, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(programme?.title ?: channel.name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            programme?.title ?: channel.name,
+            Modifier.semantics { heading() },
+            style = MaterialTheme.typography.titleLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
         if (programme == null) {
             Text(T.guide.noProgrammes, style = MaterialTheme.typography.bodyMedium, color = muted)
             return@Column

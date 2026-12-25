@@ -74,6 +74,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextLayoutResult
@@ -222,7 +223,7 @@ internal fun TvDetailPage(state: DetailUiState, header: DetailHeader, focus: Foc
             smallTitle = {
                 if (stop != 0) Text(
                     header.title,
-                    Modifier.padding(horizontal = dimens.screenPadding).widthIn(max = TvTextWidth),
+                    Modifier.padding(horizontal = dimens.screenPadding).widthIn(max = TvTextWidth).semantics { heading() },
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold).contentDirection(),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -945,7 +946,7 @@ private fun TvCastRow(header: DetailHeader, focus: FocusMemory, intents: DetailI
             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = dimens.screenPadding).widthIn(max = TvTextWidth),
+            modifier = Modifier.padding(horizontal = dimens.screenPadding).widthIn(max = TvTextWidth).semantics { heading() },
         )
         val padding = PaddingValues(horizontal = dimens.screenPadding, vertical = CardGrowthRoom)
         // A name focus comes to stops clear of the padding, never under the TV column.

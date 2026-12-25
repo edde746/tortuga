@@ -24,6 +24,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
@@ -182,6 +183,31 @@ class DetailTitleTest {
             detail(state, formFactor, size, 1f)
             val read = onAllNodes(hasText(title) or hasContentDescription(title)).fetchSemanticsNodes()
             assertEquals(1, read.size, "the title is read ${read.size} times on $formFactor")
+        }
+    }
+
+    /** The page's title is a heading, which a screen reader can move to: the name, and the logo that stands for it. */
+    @Test
+    fun theTitleIsAHeadingAsNameAndAsLogo() {
+        val art = ImageBitmap(160, 90).also {
+            CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(it), Size(160f, 90f)) { drawRect(Color.White) }
+        }.toCoilBitmap().asImage()
+        val fetcher = object : Fetcher.Factory<Uri> {
+            override fun create(data: Uri, options: Options, imageLoader: ImageLoader) = object : Fetcher {
+                override suspend fun fetch() = ImageFetchResult(art, isSampled = false, dataSource = DataSource.MEMORY_CACHE)
+            }
+        }
+        SingletonImageLoader.setUnsafe(ImageLoader.Builder(PlatformContext.INSTANCE).components { add(fetcher) }.build())
+        val title = "Tortuga Hero Plain Test"
+        runComposeUiTest {
+            detail(movie.copy(body = DetailBody.Loaded(header.copy(title = title))), FormFactor.HANDHELD, phone, 1f)
+            onNodeWithText(title).assert(isHeading())
+        }
+        runComposeUiTest {
+            val state = movie.copy(body = DetailBody.Loaded(header.copy(title = title, logo = "https://logos.test/logo.png")))
+            detail(state, FormFactor.HANDHELD, phone, 1f)
+            waitUntil("the logo", timeoutMillis = 5_000) { onAllNodes(hasContentDescription(title)).fetchSemanticsNodes().isNotEmpty() }
+            onNode(hasContentDescription(title)).assert(isHeading())
         }
     }
 

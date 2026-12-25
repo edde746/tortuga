@@ -17,6 +17,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
@@ -119,6 +120,7 @@ class GuideScreenTest {
                 }
             }
         }
+        onNode(isHeading() and hasText("first 0")).assertExists()
         onNode(hasClickAction() and hasText("first 0"))
             .assert(hasContentDescription(T.guide.onNow, substring = true))
             .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))

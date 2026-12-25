@@ -27,6 +27,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -195,6 +196,7 @@ class AddonsScreenTest {
         )
         install = AddonInstallUiState(AddonInstallStep.Preview(preview, null), "Install addon", "", "")
         addons(FormFactor.HANDHELD)
+        onNode(hasText("Example Streams") and isHeading()).assertExists()
         onNodeWithText("Configure").performClick()
         onNodeWithText("Install").performClick()
         assertEquals(listOf("configurePreview", "confirmInstall"), calls)
@@ -238,7 +240,7 @@ class AddonsScreenTest {
             addons(formFactor)
             val shot = File("build/screenshots/addon-details-${formFactor.name.lowercase()}.png").also { it.parentFile.mkdirs() }
             assertTrue(ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", shot), "no PNG writer")
-            val name = onNodeWithText("Cinemeta").getUnclippedBoundsInRoot()
+            val name = onNodeWithText("Cinemeta").assert(isHeading()).getUnclippedBoundsInRoot()
             val note = onNodeWithText(BUILT_IN_NOTE).getUnclippedBoundsInRoot()
             val lines = mutableListOf<TextLayoutResult>().also { onNodeWithText("Cinemeta").fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(it) }
             assertEquals(1, lines.single().lineCount, "$formFactor: the name takes ${lines.single().lineCount} lines")
