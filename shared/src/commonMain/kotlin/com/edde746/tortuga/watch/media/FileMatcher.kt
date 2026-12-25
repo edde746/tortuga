@@ -2,6 +2,7 @@ package com.edde746.tortuga.watch.media
 
 import com.edde746.tortuga.addons.AddonAggregator
 import com.edde746.tortuga.addons.AddonLoadable
+import com.edde746.tortuga.addons.AggrRequest
 import com.edde746.tortuga.addons.Loadable
 import com.edde746.tortuga.data.settings.SettingsRepository
 import com.edde746.tortuga.data.streams.StreamHistoryRepository
@@ -57,9 +58,9 @@ class RoomFiles internal constructor(val files: List<RoomFile>, val searchFailed
  *    ready are left out, so an answer of only those asks the mapped ids too.
  *
  * Only stream lists are fetched; nothing is opened here. Once some addon sent streams, the others have [SETTLE_TIME] from
- * the start of the request; without any, each request takes its share of the time there is. An addon that fails or
- * doesn't answer by then is reported ([RoomFiles.searchFailed]), so the guest is told the search failed rather than that
- * it has no stream.
+ * the start of the request; without any, the request has all the time there is but [LATER_TIME] for each later id some
+ * addon takes. An addon that fails or doesn't answer by then is reported ([RoomFiles.searchFailed]), so the guest is told
+ * the search failed rather than that it has no stream.
  */
 class FileMatcher internal constructor(
     private val profileId: String,
@@ -105,10 +106,12 @@ class FileMatcher internal constructor(
         // Streams are asked for by type and video id alone: one request where only the title's id differs, the guest's own
         // title's.
         val asked = videos.map { if (own != null && it.type == own.type && it.videoId == own.videoId) own else it }.distinctBy { it.type to it.videoId }
+        val taken = asked.map { AggrRequest.streams(it.type, it.videoId).plan(addons).isNotEmpty() }
         var failed = false
         for ((index, video) in asked.withIndex()) {
             val found = if (video == own) aggregator.streams(addons, title.meta, title.videoId) else aggregator.streams(addons, video.type, video.videoId)
-            val states = answers(found, (within - began.elapsedNow()) / (asked.size - index))
+            val later = taken.drop(index + 1).count { it }
+            val states = answers(found, within - began.elapsedNow() - LATER_TIME * later)
             failed = failed || states.any { it.state is Loadable.Error || it.state == Loadable.Loading }
             val remembered = streamHistory.lastStream(profileId, video.metaId, video.videoId)
                 ?.let { StreamChoice.fromHistory(it, addonName = "") }
@@ -149,5 +152,8 @@ class FileMatcher internal constructor(
 
         /** How long the addons have once one of them sent streams. */
         val SETTLE_TIME: Duration = 8.seconds
+
+        /** What a request leaves of the search's time for each id asked after it. */
+        val LATER_TIME: Duration = 4.seconds
     }
 }

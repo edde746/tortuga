@@ -136,6 +136,22 @@ class FileMatcherTest {
         assertTrue(currentTime <= 26_000, "$currentTime ms")
     }
 
+    /** The only addon there is may take most of the search's time, whatever other ids the video goes by. */
+    @Test
+    fun aSlowOnlyAddonIsWaitedFor() = runTest {
+        val f = WatchMediaFixture(this, addon("slow", "stream", "tt", "kitsu:"))
+        f.latency["slow"] = 10.seconds
+        val episode = media.copy(metaId = "kitsu:1376", videoId = "kitsu:1376:5", imdbId = "tt0434665", season = 1, episode = 5, tmdbId = "30984")
+        f.streams("slow", episode.videoId, streamJson("a"))
+        assertEquals(listOf("a"), f.files(episode))
+
+        // Nobody takes the TMDB id of a film: no time is kept for it.
+        val film = media.copy(type = "movie", metaId = "tmdb:278", videoId = "tt0111161", imdbId = "tt0111161", season = null, episode = null, tmdbId = "278")
+        f.latency["slow"] = 14.seconds
+        f.streams("slow", film.videoId, streamJson("b"))
+        assertEquals(listOf("b"), f.files(film))
+    }
+
     @Test
     fun theMappedIdsAreAskedWhenTheRoomsOwnOffersOnlyStreamsThatAreNotReady() = runTest {
         val anime = media.copy(metaId = "kitsu:1376", videoId = "kitsu:1376:5", imdbId = "tt0434665", season = 1, episode = 5, tmdbId = null)
