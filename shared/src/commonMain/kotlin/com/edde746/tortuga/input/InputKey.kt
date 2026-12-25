@@ -5,10 +5,11 @@ package com.edde746.tortuga.input
  * `Key`, `UIPress`/`NSEvent`) into one of these and hands them to the player store, and the shared keymaps decide
  * what they mean. A key the platform can't translate is simply not passed on.
  *
- * Letters, digits and punctuation are logical keys: the character the key types without modifiers, so shortcuts
- * follow the keyboard layout (`M` mutes on an AZERTY keyboard too). A key typing a letter or digit of another script
- * than Latin (a Russian, Greek or Arabic layout) is the key in its place on a US keyboard, so the player's keys work on
- * every layout. Arrow keys and a remote's D-pad are the same keys.
+ * Letters and punctuation are logical keys: the character the key types without modifiers, so shortcuts follow the
+ * keyboard layout (`M` mutes on an AZERTY keyboard too). The number row types its digits by place, whatever the layout
+ * has there (AZERTY's signs and accented letters). A key typing a letter of another script than Latin (a Russian, Greek
+ * or Arabic layout) is the key in its place on a US keyboard, so the player's keys work on every layout. Arrow keys and
+ * a remote's D-pad are the same keys.
  */
 enum class InputKey {
     UP, DOWN, LEFT, RIGHT,
