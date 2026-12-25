@@ -119,8 +119,9 @@ data class MetaItem(
      */
     val askedId: String? = null,
     /**
-     * This is the item kept with the title's downloads on this device: its [videos] are those of when it was saved, and
-     * an addon can list later ones by now. What the library keeps of a video it doesn't list isn't gone
+     * This isn't an addon's list of now, and its [videos] may be fewer than the title has: the item kept with the
+     * title's downloads on this device (an addon can list later ones by now), or one made from what is known of a single
+     * video (a download's, a room's). What the library keeps of a video it doesn't list isn't gone
      * ([com.edde746.tortuga.data.library.LibraryRepository]). It isn't written with the item.
      */
     val saved: Boolean = false,

@@ -6,6 +6,8 @@ import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.model.MetaItemPreview
 import com.edde746.tortuga.model.SeriesInfo
 import com.edde746.tortuga.model.Video
+import com.edde746.tortuga.watch.media.RoomMedia
+import com.edde746.tortuga.watch.media.minimalMeta
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -200,6 +202,34 @@ class WatchedMarksTest {
         // The addon's list of now without the anchor starts over: the series' episode ids changed.
         assertTrue(data.library.markVideoWatched(p, saved.copy(saved = false), "tt9:1:2", watched = true))
         assertEquals(listOf("tt9:1:2"), watched())
+    }
+
+    /** A special listed after the title was saved with a download: a mark over the saved list keeps the special's. */
+    @Test
+    fun aMarkOverASavedListKeepsTheMarksOfVideosItLacks() = runTest {
+        val saved = show.copy(videos = show.videos.filter { it.id != "tt9:0:1" }, saved = true)
+        data.library.markSeasonWatched(p, show, 1, watched = true)
+        data.library.markVideoWatched(p, show, "tt9:0:1", watched = true)
+
+        assertTrue(data.library.markVideoWatched(p, saved, "tt9:2:1", watched = true))
+        assertEquals(listOf("tt9:1:1", "tt9:1:2", "tt9:1:3", "tt9:2:1", "tt9:0:1"), watched())
+        for (season in 1..2) data.library.markSeasonWatched(p, saved, season, watched = false)
+        assertEquals(listOf("tt9:0:1"), watched())
+        data.library.markAllWatched(p, saved, watched = false)
+        assertEquals(emptyList(), watched())
+    }
+
+    /** A room's title that no addon of the guest's has lists the room's episode alone. */
+    @Test
+    fun anEpisodePlayedOverTheRoomsOwnTitleKeepsTheOtherMarks() = runTest {
+        data.library.upsertFromMeta(p, MetaSnapshot("tt9", "series", "Show", null, "poster"))
+        data.library.markSeasonWatched(p, show, 1, watched = true)
+        data.library.markVideoWatched(p, show, "tt9:2:1", watched = true)
+        val before = watched()
+
+        val room = RoomMedia(type = "series", metaId = "tt9", videoId = "tt9:1:2", title = "Show", season = 1, episode = 2).minimalMeta()
+        data.library.recordProgress(p, "tt9", "tt9:1:2", 90_000, 100_000, room, watched = true)
+        assertEquals(before, watched())
     }
 
     /** A stored field that can't be read reads as no marks, and no mark replaces it: what it holds would be gone everywhere. */

@@ -115,6 +115,7 @@ class RoomTitleResolverTest {
             MetaItem(
                 MetaItemPreview(id = "kitsu:6686", type = "series", name = "Bleach: Sennen Kessen-hen - Ketsubetsu-tan", imdbId = "tt0434665"),
                 listOf(Video(id = "kitsu:6686:5", title = "S1E5 · The Blade Is Me", imdb = ImdbEpisode("tt0434665", 2, 5))),
+                saved = true,
             ),
             title.meta,
         )
@@ -139,7 +140,7 @@ class RoomTitleResolverTest {
 
         val title = f.titles.resolve(movie)
 
-        assertEquals(MetaItem(MetaItemPreview(id = "local:1", type = "movie", name = "Home video")), title.meta)
+        assertEquals(MetaItem(MetaItemPreview(id = "local:1", type = "movie", name = "Home video"), saved = true), title.meta)
         assertEquals("local:1", title.videoId)
         assertEquals(emptyList(), movie.mappedVideos())
     }

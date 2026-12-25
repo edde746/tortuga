@@ -37,9 +37,10 @@ import kotlin.time.Instant
  * what it finds under the meta's id.)
  *
  * Its marks are read over the videos of the meta at hand: where two addons list a title's videos differently before the
- * anchor, they shift as they do when one addon's list changes ([WatchedBitField]). Over the title as it was saved with
- * downloads, whose list ends before the anchor ([WatchedBitField.isPast]), they can't be read: a write then leaves the
- * marks and the video the item rests on as they are.
+ * anchor, they shift as they do when one addon's list changes ([WatchedBitField]). Over an older or partial list
+ * ([MetaItem.saved]) a write keeps the marks of the videos it lacks; where it lacks the anchor
+ * ([WatchedBitField.isPast]) they can't be read: a write then leaves the marks and the video the item rests on as they
+ * are.
  */
 class LibraryRepository internal constructor(private val db: Db) {
     fun observeItem(profileId: String, itemId: String): Flow<LibraryItem?> =
@@ -310,7 +311,8 @@ class LibraryRepository internal constructor(private val db: Db) {
         val marks = marksToChange(row, meta) ?: return next to emptyList()
         val videos = meta.videos.filter { !watched || isReleased(it) }
         val changed = videos.filter { marks.isWatched(it.id) != watched }.map { it.id }
-        videos.forEach { marks.set(it.id, watched) }
+        if (!watched) return next.copy(watched = WatchedBitField.empty(meta.watchedOrder).serialize()) to changed
+        videos.forEach { marks.set(it.id, true) }
         return next.copy(watched = marks.serialize()) to changed
     }
 

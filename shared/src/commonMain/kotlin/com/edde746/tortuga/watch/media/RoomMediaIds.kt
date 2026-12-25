@@ -59,7 +59,7 @@ internal fun RoomMedia.minimalMeta(): MetaItem {
             imdb = if (imdb != null && season != null && episode != null) ImdbEpisode(imdb, season, episode) else null,
         )
     }
-    return MetaItem(MetaItemPreview(id = metaId, type = type, name = title, imdbId = imdb), listOfNotNull(video))
+    return MetaItem(MetaItemPreview(id = metaId, type = type, name = title, imdbId = imdb), listOfNotNull(video), saved = true)
 }
 
 /** [RoomMedia.imdbId] when it is an IMDb title id. */

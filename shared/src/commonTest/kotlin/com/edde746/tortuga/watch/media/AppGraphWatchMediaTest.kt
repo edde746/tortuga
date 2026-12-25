@@ -26,7 +26,7 @@ class AppGraphWatchMediaTest {
 
         assertEquals("tt0111161", media.imdbId)
         assertTrue(title.minimal)
-        assertEquals(MetaItem(movie.preview.copy(imdbId = "tt0111161")), title.meta)
+        assertEquals(MetaItem(movie.preview.copy(imdbId = "tt0111161"), saved = true), title.meta)
         assertEquals(emptyList(), files)
     }
 }

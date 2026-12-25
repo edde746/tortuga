@@ -15,7 +15,12 @@ import kotlin.io.encoding.Base64
  * refuse a field that isn't one ([WatchedField.parse]); one stored before that reads as no marks and is never replaced
  * by a mark ([readable]).
  */
-internal class WatchedBitField private constructor(private val bits: BitField8, val videoIds: List<String>) {
+internal class WatchedBitField private constructor(
+    private val bits: BitField8,
+    val videoIds: List<String>,
+    /** How many of the first [bits] are of videos that [videoIds] lacks, kept as they are ([readable]). */
+    private val unlisted: Int = 0,
+) {
     /** Each video's bit, by id (the first of an id listed twice, as `indexOf` finds it). */
     private val positions: Map<String, Int> by lazy {
         HashMap<String, Int>(videoIds.size * 2).also { map -> videoIds.forEachIndexed { index, id -> map.getOrPut(id) { index } } }
@@ -23,19 +28,20 @@ internal class WatchedBitField private constructor(private val bits: BitField8, 
 
     fun isWatched(videoId: String): Boolean {
         val index = positions[videoId] ?: return false
-        return bits[index]
+        return bits[unlisted + index]
     }
 
     /** Sets the mark of [videoId]; a video not in [videoIds] is ignored. */
     fun set(videoId: String, watched: Boolean) {
         val index = positions[videoId] ?: return
-        bits[index] = watched
+        bits[unlisted + index] = watched
     }
 
     /** The stored form (stremio-core `WatchedField::from(WatchedBitField)`). */
     fun serialize(): String {
-        val last = bits.lastIndexOf(true) ?: 0
-        return WatchedField(videoIds.getOrNull(last) ?: "undefined", last + 1, bits).serialize()
+        // With no mark but the unlisted videos', the first listed one places them.
+        val last = maxOf(bits.lastIndexOf(true) ?: 0, unlisted)
+        return WatchedField(videoIds.getOrNull(last - unlisted) ?: "undefined", last + 1, bits).serialize()
     }
 
     companion object {
@@ -48,12 +54,13 @@ internal class WatchedBitField private constructor(private val bits: BitField8, 
         /**
          * The marks of [meta]'s videos in [serialized] to change: none when it is absent, null when it is unreadable
          * (logged). A write leaves an unreadable field as it is: marks set over none would replace every mark it holds.
+         * The marks of videos that a saved [meta] ([MetaItem.saved]) lacks before the anchor stay in the field.
          */
         fun readable(serialized: String?, meta: MetaItem): WatchedBitField? {
             val ids = meta.watchedOrder
             if (serialized == null) return empty(ids)
             return try {
-                parse(serialized, ids)
+                parse(serialized, ids, keepUnlisted = meta.saved)
             } catch (e: IllegalArgumentException) {
                 Log.w(TAG, e) { "a stored watched field doesn't read: its marks read as none" }
                 null
@@ -72,7 +79,7 @@ internal class WatchedBitField private constructor(private val bits: BitField8, 
         }
 
         /**
-         * [serialized] marks videos later than the ones [meta] lists: [meta] is the title as it was saved with downloads
+         * [serialized] marks videos later than the ones [meta] lists: [meta] is an older or partial list of the title's
          * ([MetaItem.saved]), and the anchor isn't in it. Read over it they'd be none, and a mark would replace them all.
          */
         fun isPast(serialized: String?, meta: MetaItem): Boolean =
@@ -92,16 +99,19 @@ internal class WatchedBitField private constructor(private val bits: BitField8, 
         /**
          * `WatchedBitField::construct_and_resize`: reads [serialized] against [videoIds], shifting the bits to where
          * the anchor video is now. Unlike stremio-core, the shift reads every stored bit, not only as many as
-         * [videoIds] has: with videos gone before the anchor, the marks up to the anchor move down and stay.
+         * [videoIds] has: with videos gone before the anchor, the marks up to the anchor move down and stay. The first
+         * marks, which that leaves without a video, go; with [keepUnlisted] they stay in the field.
          *
          * @throws IllegalArgumentException when [serialized] isn't a watched field.
          */
-        fun parse(serialized: String, videoIds: List<String>): WatchedBitField {
+        fun parse(serialized: String, videoIds: List<String>, keepUnlisted: Boolean = false): WatchedBitField {
             val field = WatchedField.parse(serialized)
             val anchorIndex = videoIds.indexOf(field.anchor)
             if (anchorIndex < 0) return empty(videoIds)
             val offset = field.anchorLength - anchorIndex - 1
-            if (offset == 0) return WatchedBitField(BitField8.withValues(field.bits.values, videoIds.size), videoIds)
+            if (offset == 0 || offset > 0 && keepUnlisted) {
+                return WatchedBitField(BitField8.withValues(field.bits.values, offset + videoIds.size), videoIds, unlisted = offset)
+            }
             val resized = BitField8(videoIds.size)
             for (i in videoIds.indices) {
                 val previous = i + offset
