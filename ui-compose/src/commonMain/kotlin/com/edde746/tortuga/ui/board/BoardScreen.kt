@@ -259,16 +259,21 @@ fun BoardScreen(
                     contentPadding = PaddingValues(top = (if (dimens.focus.grows) 24.dp else 12.dp) + statusBarOverlap, bottom = dimens.sectionSpacing),
                     verticalArrangement = Arrangement.spacedBy(dimens.shelfSpacing),
                 ) {
+                    // What has no picture of its own shows none, not the one of the card focused before.
+                    val noBackdrop = Modifier.onFocusChanged { if (it.hasFocus) focusedBackdrop = null }
                     if (state.continueWatching.isNotEmpty()) {
                         item(key = CONTINUE_WATCHING, contentType = SHELF) {
-                            ContinueWatchingShelf(state.continueWatching, focus, onOpenContinueWatching, onContinueWatchingMenu, navigation.item(keys.indexOf(CONTINUE_WATCHING)))
+                            ContinueWatchingShelf(
+                                state.continueWatching, focus, onOpenContinueWatching, onContinueWatchingMenu,
+                                navigation.item(keys.indexOf(CONTINUE_WATCHING)).then(noBackdrop),
+                            )
                         }
                     }
                     if (shortcutsShown) {
                         item(key = SHORTCUTS, contentType = SHORTCUTS) {
                             // Down from the row: the next shelf's first card.
                             val below = rows.firstOrNull()?.let(::firstKey)
-                            BoardShortcuts(state.shortcuts, focus, onOpenShortcut, below, navigation.item(rowsFrom - 1))
+                            BoardShortcuts(state.shortcuts, focus, onOpenShortcut, below, navigation.item(rowsFrom - 1).then(noBackdrop))
                         }
                     }
                     itemsIndexed(rows, key = { _, row -> row.key }, contentType = { _, _ -> SHELF }) { index, row ->
@@ -289,7 +294,7 @@ fun BoardScreen(
                             onOpenFolder = { folderId -> onOpenFolder(currentIndex, folderId) },
                             onItemMenu = onItemMenu,
                             onFocusItem = { focusedBackdrop = it.backgroundUrl },
-                            modifier = navigation.item(rowsFrom + index),
+                            modifier = navigation.item(rowsFrom + index).then(if (row.items.isEmpty()) noBackdrop else Modifier),
                         )
                     }
                 }

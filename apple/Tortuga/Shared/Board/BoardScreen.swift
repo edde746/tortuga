@@ -201,7 +201,8 @@ struct BoardScreen: View {
         .onChange(of: focus) { _, key in
             guard let key else { return }
             memory.last = key
-            if let card = card(key) { backdrop = card.backgroundUrl }
+            // What has no picture of its own shows none, not the last card's; See all keeps its row's.
+            if !key.hasPrefix(Self.seeAllPrefix) { backdrop = card(key)?.backgroundUrl }
         }
         #if os(tvOS)
         .onChange(of: isTop) { wasTop, top in
@@ -309,7 +310,9 @@ struct BoardScreen: View {
 
     fileprivate static func key(_ row: BoardRow, _ tile: FolderTile) -> String { "\(row.key)|folder:\(tile.id)" }
 
-    fileprivate static func seeAllKey(_ row: BoardRow) -> String { "seeAll:\(row.key)" }
+    private static let seeAllPrefix = "seeAll:"
+
+    fileprivate static func seeAllKey(_ row: BoardRow) -> String { "\(seeAllPrefix)\(row.key)" }
 }
 
 /// A collection's row: its title and "Collection" (`sourceName`, beside it where a catalog row's addon is), then a tile
