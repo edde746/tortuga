@@ -145,10 +145,10 @@ class TrackerCoordinator internal constructor(
     private val loaded = CompletableDeferred<Unit>()
     private val boundFlow = MutableStateFlow<List<BoundTracker>>(emptyList())
     private val bound: List<BoundTracker> get() = boundFlow.value
-    private val connectedFlow = MutableStateFlow(false)
+    private val connectedFlow = MutableStateFlow<Set<TrackerService>?>(null)
 
-    /** Whether the profile has a tracker connected: false until its connections are read, then as they change. */
-    internal val connected: StateFlow<Boolean> = connectedFlow
+    /** The services the profile has a tracker connected to: null until its connections are read, then as they change. */
+    internal val connected: StateFlow<Set<TrackerService>?> = connectedFlow
     private val channels = mutableMapOf<TrackerService, ServiceChannel>()
     private var playback: Playback? = null
 
@@ -212,7 +212,7 @@ class TrackerCoordinator internal constructor(
                 boundFlow.value = it
                 // An ended sign-in's writes went with it: nothing of them shows on the account that comes next.
                 if (ended.isNotEmpty()) watchlistSends.update { sends -> sends.filterKeys { key -> ended.none { b -> key.startsWith("${b.service.id}|") } } }
-                connectedFlow.value = it.isNotEmpty()
+                connectedFlow.value = it.mapTo(HashSet()) { b -> b.service }
                 loaded.complete(Unit)
             }
         }

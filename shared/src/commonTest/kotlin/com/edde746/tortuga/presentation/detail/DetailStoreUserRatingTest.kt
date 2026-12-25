@@ -173,6 +173,21 @@ class DetailStoreUserRatingTest {
         assertEquals("Rate this title", none.label)
     }
 
+    /** A tracker connected or signed out from the page's settings, Detail still open under them. */
+    @Test
+    fun theScoresFollowTheTrackersConnectedWhileThePageIsOpen() = runTest {
+        val f = trackers(TRAKT)
+        f.tracker(TRAKT).scores[TITLE] = 8
+        val store = detail(f)
+        assertEquals(listOf("Trakt 8"), store.state.value.userRating?.lines())
+        f.connect(SIMKL)
+        f.drain()
+        assertEquals(listOf("Trakt 8", "Simkl Not rated"), store.state.value.userRating?.lines())
+        f.hub.accounts.disconnect(f.profileId, TRAKT)
+        f.drain()
+        assertEquals(listOf("Simkl Not rated"), store.state.value.userRating?.lines())
+    }
+
     @Test
     fun aScoreShowsAtOnceThenWhatEachTrackerDidWithIt() = runTest {
         val f = trackers(TRAKT, SIMKL)

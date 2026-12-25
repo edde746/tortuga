@@ -81,6 +81,7 @@ import com.edde746.tortuga.trackers.WatchlistLine
 import com.edde746.tortuga.trackers.ids.AnimeEntryTitles
 import com.edde746.tortuga.trackers.ids.EntryTitle
 import com.edde746.tortuga.trackers.ratings.TitleRatings
+import dev.edde746.trackers.TrackerService
 import dev.edde746.trackers.ratings.TitleRating
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -172,7 +173,8 @@ import kotlin.time.Instant
  *   kids profile ([kids]) its cards pass the gate in order, as a Board row's do ([KidsGate.walk]): the row shows only
  *   what the profile may see, loading while it waits for the first verdicts.
  * - The user's own score ([DetailUiState.userRating], [coordinator]) is read from each tracker that rates the title once
- *   it is known, again once the network is back; [rate] sends one score, or its removal, to them all, each line showing
+ *   it is known, again once the network is back and, as the trackers' public scores, as another tracker is connected or
+ *   one is signed out; [rate] sends one score, or its removal, to them all, each line showing
  *   the score at once and then what its write came to; a write waiting to retry is read again once it has gone.
  * - The title's Watchlist action ([DetailUiState.watchlist], [coordinator]) follows its place on each tracker list that
  *   takes it once it is known, not on a kids profile; [watchlist] toggles the one list ([actions], whose notice says
@@ -456,8 +458,11 @@ class DetailStore internal constructor(
     private var watchlistFor: String? = null
     private var watchlistJob: Job? = null
 
-    /** The profile has a tracker connected ([coordinator]): its scores and actions keep their places on the page. */
-    private var trackersConnected = coordinator?.connected?.value == true
+    /** The services the profile has connected ([coordinator]); null until read. */
+    private var connectedTo: Set<TrackerService>? = coordinator?.connected?.value
+
+    /** The profile has a tracker connected: its scores and actions keep their places on the page. */
+    private val trackersConnected: Boolean get() = !connectedTo.isNullOrEmpty()
 
     /** "More like this" for [relatedFor] (the id of the title it was asked for), its titles as cards; null until asked. */
     private var related: RelatedTitles.Result? = null
@@ -693,7 +698,15 @@ class DetailStore internal constructor(
         coordinator?.let { trackers ->
             scope.launch {
                 trackers.connected.collect {
-                    trackersConnected = it
+                    val before = connectedTo
+                    if (it == before) return@collect
+                    connectedTo = it
+                    // The scores read for the page are of the trackers connected then.
+                    if (before != null) {
+                        scoresFor = null
+                        ratingsMeta = null
+                        trackerScores = emptyList()
+                    }
                     publish()
                 }
             }
@@ -1642,8 +1655,8 @@ class DetailStore internal constructor(
     }
 
     /**
-     * Reads the user's own score of [meta] on the profile's trackers: once per title, and again once the device is
-     * back online when a tracker couldn't be read. Not while a rating is being saved: its lines are newer.
+     * Reads the user's own score of [meta] on the profile's trackers: once per title, again as they change, and again
+     * once the device is back online when a tracker couldn't be read. Not while a rating is being saved: its lines are newer.
      */
     private fun loadUserScores(meta: MetaItem) {
         val trackers = coordinator ?: return
