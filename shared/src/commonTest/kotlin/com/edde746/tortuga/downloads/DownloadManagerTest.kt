@@ -2,6 +2,7 @@ package com.edde746.tortuga.downloads
 
 import com.edde746.tortuga.addons.Loadable
 import com.edde746.tortuga.data.downloads.DownloadStream
+import com.edde746.tortuga.data.downloads.SavedSubtitle
 import com.edde746.tortuga.data.library.librarySnapshot
 import com.edde746.tortuga.data.settings.DeviceSetting
 import com.edde746.tortuga.data.settings.ProfileSetting
@@ -16,6 +17,7 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.utils.io.ByteReadChannel
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.last
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
@@ -517,7 +519,7 @@ class DownloadManagerTest {
         val local = assertNotNull(manager.localVideo(h.profileId, FILM.id, FILM.id))
         val subtitle = local.subtitles.single()
         assertEquals("en", subtitle.language)
-        assertTrue(subtitle.path.endsWith("_subs${pathSeparator(subtitle.path)}1.en.srt"), subtitle.path)
+        assertTrue("_subs${pathSeparator(subtitle.path)}" in subtitle.path && subtitle.path.endsWith(".en.srt"), subtitle.path)
         assertTrue(SystemFileSystem.exists(Path(subtitle.path)))
         val sentHash = h.http.requests.first { it.url.host == "subs.example.com" && it.url.segments.firstOrNull() == "subtitles" }
         assertTrue(sentHash.url.toString().contains("videoSize=${bytes.size}"), "looked up by the file's size")
@@ -573,6 +575,155 @@ class DownloadManagerTest {
         h.network(online = true)
 
         assertEquals("en", assertNotNull(manager.localVideo(h.profileId, FILM.id, FILM.id)).subtitles.single().language)
+    }
+
+    /** The addon that couldn't answer is the first of the two, so its answer moves the other's subtitle down. */
+    @Test
+    fun anAddonThatAnswersLaterAddsItsSubtitleToTheOthers() = downloadsTest { h ->
+        h.serveCdn(bytes)
+        var down = true
+        fun serveSubtitles(host: String) {
+            h.routes[host] = { request ->
+                when {
+                    request.url.segments.firstOrNull() != "subtitles" -> respond("from $host", HttpStatusCode.OK)
+                    down && host == "subs.example.com" -> respond("", HttpStatusCode.ServiceUnavailable)
+                    else -> json("""{"subtitles":[{"id":"1","lang":"eng","url":"https://$host/files/1.srt"}]}""")
+                }
+            }
+        }
+        serveSubtitles("subs.example.com")
+        serveSubtitles("subs2.example.com")
+        h.data.addons.install(
+            h.profileId, "https://subs2.example.com/manifest.json",
+            """{"id":"org.example.subs2","version":"1.0.0","name":"Subs 2","types":["movie"],"resources":["subtitles"]}""",
+        )
+        h.data.settings.set(h.profileId, ProfileSetting.SubtitleLanguages, listOf("en"))
+        val manager = h.install()
+        suspend fun saved() = assertNotNull(manager.localVideo(h.profileId, FILM.id, FILM.id)).subtitles.map { read(Path(it.path)).decodeToString() }
+        manager.enqueue(h.profileId, FILM, FILM.id, cdnChoice())
+        h.settle()
+        assertEquals(listOf("from subs2.example.com"), saved())
+
+        down = false
+        h.network(online = false)
+        h.network(online = true)
+
+        assertEquals(listOf("from subs2.example.com", "from subs.example.com"), saved())
+    }
+
+    @Test
+    fun aSubtitleVersion1SavedByItsPlaceIsNotSavedTwice() = downloadsTest { h ->
+        h.serveCdn(bytes)
+        h.routes["subs.example.com"] = { request ->
+            if (request.url.segments.firstOrNull() == "subtitles") {
+                json("""{"subtitles":[{"id":"1","lang":"eng","url":"https://subs.example.com/files/1.srt"}]}""")
+            } else {
+                respond("Hello", HttpStatusCode.OK)
+            }
+        }
+        val manager = h.install()
+        val id = manager.enqueue(h.profileId, FILM, FILM.id, cdnChoice()).id
+        h.settle()
+        h.data.settings.set(h.profileId, ProfileSetting.SubtitleLanguages, listOf("en"))
+        val row = assertNotNull(h.data.downloads.download(id))
+        val folder = DownloadNames.subtitlesDirectory(assertNotNull(row.relativePath))
+        h.data.downloads.addSubtitle(id, SavedSubtitle("$folder/1.en.srt", "Subs", "en"))
+        h.data.downloads.setSubtitlesSaved(id, false)
+
+        h.network(online = false)
+        h.network(online = true)
+
+        assertEquals(listOf("$folder/1.en.srt"), h.data.downloads.subtitles(id).map { it.relativePath })
+        assertTrue(assertNotNull(h.data.downloads.download(id)).subtitlesSaved)
+    }
+
+    @Test
+    fun aDownloadDeletedWhileItsSubtitleArrivesLeavesNoFile() = downloadsTest { h ->
+        h.serveCdn(bytes)
+        val arrived = CompletableDeferred<Unit>()
+        h.routes["subs.example.com"] = { request ->
+            if (request.url.segments.firstOrNull() == "subtitles") {
+                json("""{"subtitles":[{"id":"1","lang":"eng","url":"https://subs.example.com/files/1.srt"}]}""")
+            } else {
+                arrived.await()
+                respond("Hello", HttpStatusCode.OK)
+            }
+        }
+        h.data.settings.set(h.profileId, ProfileSetting.SubtitleLanguages, listOf("en"))
+        val manager = h.install()
+        val id = manager.enqueue(h.profileId, FILM, FILM.id, cdnChoice()).id
+        h.settle()
+        assertEquals(DownloadStatus.COMPLETED, h.download(id)?.status)
+
+        manager.delete(h.profileId, id)
+        h.settle()
+        arrived.complete(Unit)
+        h.settle()
+
+        assertNull(h.download(id))
+        assertFalse(h.exists("Movies"))
+    }
+
+    @Test
+    fun aPictureTwoTitlesShareStaysUntilBothAreDeleted() = downloadsTest { h ->
+        h.serveCdn(bytes)
+        h.routes["img.example"] = { respond(ByteArray(10), HttpStatusCode.OK, headers(HttpHeaders.ContentType to "image/jpeg")) }
+        val sequel = FILM.copy(preview = FILM.preview.copy(id = "tt0000002", name = "The sequel"))
+        val manager = h.install()
+        val first = manager.enqueue(h.profileId, FILM, FILM.id, cdnChoice()).id
+        val second = manager.enqueue(h.profileId, sequel, sequel.id, cdnChoice("sequel.mkv")).id
+        h.settle()
+        val picture = DownloadNames.artworkPath("https://img.example/poster.jpg")
+
+        manager.delete(h.profileId, first)
+        h.settle()
+        assertTrue(h.exists(picture))
+
+        manager.delete(h.profileId, second)
+        h.settle()
+        assertFalse(h.exists(picture))
+    }
+
+    @Test
+    fun artworkFollowsTheAddressesTheAddonGivesNow() = downloadsTest { h ->
+        h.serveCdn(bytes)
+        h.serveStreams { videoId -> listOf(urlStream("https://cdn.example/$videoId.mkv")) }
+        h.routes["img.example"] = { respond(ByteArray(10), HttpStatusCode.OK, headers(HttpHeaders.ContentType to "image/jpeg")) }
+        h.data.addons.install(h.profileId, META_ADDON.transportUrl, """{"id":"org.example.meta","version":"1.0.0","name":"Meta","types":["series"],"resources":["meta"]}""")
+        h.serveMeta(listOf(SHOW))
+        val manager = h.install()
+        manager.keepSynced(h.profileId, SHOW, KeepSynced(1))
+        h.settle()
+        val before = DownloadNames.artworkPath("https://img.example/bb.jpg")
+        assertTrue(h.exists(before))
+
+        val now = "https://img.example/bb-2.jpg"
+        h.serveMeta(listOf(SHOW.copy(preview = SHOW.preview.copy(poster = now))))
+        manager.keepSynced(h.profileId, assertNotNull(manager.savedMeta("series", SHOW.id)), KeepSynced(1))
+        h.settle()
+
+        val file = fileUrl(h.file(DownloadNames.artworkPath(now)).toString())
+        assertEquals(file, manager.savedMeta("series", SHOW.id)?.preview?.poster)
+        assertEquals(file, manager.all.value.single().poster)
+        assertTrue(h.exists(DownloadNames.artworkPath(now)))
+        assertFalse(h.exists(before), "the one before goes")
+        assertEquals("https://img.example/bb-2.jpg", h.data.downloads.rule(h.profileId, SHOW.id)?.poster)
+    }
+
+    /** Offline, Detail shows the saved title, whose pictures are files; a stream picked from there queues with it. */
+    @Test
+    fun aDownloadQueuedFromTheSavedTitleKeepsTheAddonsPictures() = downloadsTest { h ->
+        h.serveCdn(bytes)
+        h.routes["img.example"] = { respond(ByteArray(10), HttpStatusCode.OK, headers(HttpHeaders.ContentType to "image/jpeg")) }
+        val manager = h.install()
+        manager.enqueue(h.profileId, SHOW, "tt0903747:1:1", cdnChoice("1.mkv"))
+        h.settle()
+
+        val id = manager.enqueue(h.profileId, assertNotNull(manager.savedMeta("series", SHOW.id)), "tt0903747:1:2", cdnChoice("2.mkv")).id
+        h.settle()
+
+        assertEquals("https://img.example/bb.jpg", h.data.downloads.savedMeta(SHOW.id)?.meta?.preview?.poster)
+        assertEquals("https://img.example/bb.jpg", h.data.downloads.download(id)?.poster)
     }
 
     @Test

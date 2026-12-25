@@ -204,6 +204,10 @@ WHERE id = :id;
 setArtworkSaved:
 UPDATE download SET artwork_saved = :saved WHERE id = :id;
 
+-- The addresses a download shows its pictures from.
+setPictures:
+UPDATE download SET poster = :poster, thumbnail = :thumbnail WHERE id = :id;
+
 setSubtitlesSaved:
 UPDATE download SET subtitles_saved = :saved WHERE id = :id;
 
@@ -243,6 +247,10 @@ SELECT * FROM download_meta WHERE meta_id = ?;
 -- Whether a meta is saved, without reading its JSON.
 countMeta:
 SELECT count(*) FROM download_meta WHERE meta_id = ?;
+
+-- Every title's saved artwork, without its meta.
+selectArtwork:
+SELECT meta_id, location_id, artwork_json FROM download_meta;
 
 upsertMeta:
 INSERT OR REPLACE INTO download_meta VALUES ?;

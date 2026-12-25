@@ -93,6 +93,15 @@ internal data class SavedMeta(
     val artwork: Map<String, String>,
 )
 
+/** The artwork files a title saved under [locationId] (addon URL → path). */
+internal data class SavedArtwork(val metaId: String, val locationId: String, val artwork: Map<String, String>)
+
+/** The pictures a download of [videoId] saves as files: the title's poster, background and logo, and the video's thumbnail. */
+internal fun MetaItem.pictureUrls(videoId: String): List<String> =
+    listOfNotNull(preview.poster, preview.background, preview.logo, video(videoId)?.thumbnail)
+        .filter { it.startsWith("http://") || it.startsWith("https://") }
+        .distinct()
+
 /**
  * A Keep synced rule of a profile, with its series' [title] and [poster] URL as last fetched (null for a rule older than
  * them whose series had no download, until its next run).
@@ -179,6 +188,8 @@ internal class DownloadRepository(private val db: Db) {
     suspend fun transferring(): List<DownloadRow> = db.read { downloadQueries.selectTransferring().executeAsList().map { it.toModel() } }
 
     suspend fun missingExtras(): List<DownloadRow> = db.read { downloadQueries.selectMissingExtras().executeAsList().map { it.toModel() } }
+
+    suspend fun forMeta(metaId: String): List<DownloadRow> = db.read { downloadQueries.selectForMeta(metaId).executeAsList().map { it.toModel() } }
 
     /** The most recently added download of [metaId] that has a stream (the season picker's reference). */
     suspend fun lastWithStream(metaId: String): DownloadRow? =
@@ -308,6 +319,10 @@ internal class DownloadRepository(private val db: Db) {
         db.write { q.downloadQueries.setArtworkSaved(saved, id) }
     }
 
+    suspend fun setPictures(id: Long, poster: String?, thumbnail: String?) {
+        db.write { q.downloadQueries.setPictures(poster, thumbnail, id) }
+    }
+
     suspend fun setSubtitlesSaved(id: Long, saved: Boolean) {
         db.write { q.downloadQueries.setSubtitlesSaved(saved, id) }
     }
@@ -342,12 +357,13 @@ internal class DownloadRepository(private val db: Db) {
     /** Whether [metaId] has a saved meta, without reading it. */
     suspend fun hasSavedMeta(metaId: String): Boolean = db.read { downloadQueries.countMeta(metaId).executeAsOne() > 0 }
 
-    /** Stores [meta] as [metaId]'s saved meta, keeping the artwork already saved for it. */
-    suspend fun saveMeta(metaId: String, meta: MetaItem, locationId: String) {
-        db.write { storeMeta(metaId, meta, locationId) }
-    }
+    /**
+     * Stores [meta] as [metaId]'s saved meta, keeping the artwork already saved for it. Returns whether downloads of it
+     * miss artwork now, its pictures having other addresses.
+     */
+    suspend fun saveMeta(metaId: String, meta: MetaItem, locationId: String): Boolean = db.write { storeMeta(metaId, meta, locationId) }
 
-    private fun Tx.storeMeta(metaId: String, meta: MetaItem, locationId: String) {
+    private fun Tx.storeMeta(metaId: String, meta: MetaItem, locationId: String): Boolean {
         val existing = q.downloadQueries.selectMeta(metaId).executeAsOneOrNull()
         q.downloadQueries.upsertMeta(
             Download_meta(
@@ -359,6 +375,17 @@ internal class DownloadRepository(private val db: Db) {
                 saved_at = now(),
             ),
         )
+        existing ?: return false
+        val saved = ArtworkJson.decode(metaId, existing.artwork_json)
+        val without = q.downloadQueries.selectForMeta(metaId).executeAsList()
+            .filter { row -> row.artwork_saved && meta.pictureUrls(row.video_id).any { it !in saved } }
+        without.forEach { q.downloadQueries.setArtworkSaved(false, it.id) }
+        return without.isNotEmpty()
+    }
+
+    /** Every title's saved artwork, without reading its meta. */
+    suspend fun savedArtwork(): List<SavedArtwork> = db.read {
+        downloadQueries.selectArtwork().executeAsList().map { SavedArtwork(it.meta_id, it.location_id, ArtworkJson.decode(it.meta_id, it.artwork_json)) }
     }
 
     /** Adds [saved] (addon URL → path) to [metaId]'s saved artwork. */
@@ -367,6 +394,14 @@ internal class DownloadRepository(private val db: Db) {
         db.write {
             val existing = q.downloadQueries.selectMeta(metaId).executeAsOneOrNull() ?: return@write
             q.downloadQueries.setArtwork(ArtworkJson.encode(ArtworkJson.decode(metaId, existing.artwork_json) + saved), metaId)
+        }
+    }
+
+    /** Takes [urls] out of [metaId]'s saved artwork. */
+    suspend fun removeArtwork(metaId: String, urls: Set<String>) {
+        db.write {
+            val existing = q.downloadQueries.selectMeta(metaId).executeAsOneOrNull() ?: return@write
+            q.downloadQueries.setArtwork(ArtworkJson.encode(ArtworkJson.decode(metaId, existing.artwork_json) - urls), metaId)
         }
     }
 

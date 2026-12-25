@@ -4,10 +4,12 @@ import com.edde746.tortuga.data.downloads.DownloadRow
 import com.edde746.tortuga.data.downloads.DownloadStream
 import com.edde746.tortuga.data.downloads.SavedMeta
 import com.edde746.tortuga.data.downloads.SavedSubtitle
+import com.edde746.tortuga.data.downloads.pictureUrls
 import com.edde746.tortuga.lang.LanguageTags
 import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.net.readBody
 import com.edde746.tortuga.playback.subtitles.SubtitleRequest
+import com.edde746.tortuga.playback.subtitles.SubtitleResolver
 import com.edde746.tortuga.playback.subtitles.subtitleExtension
 import io.ktor.client.plugins.expectSuccess
 import io.ktor.client.plugins.timeout
@@ -17,6 +19,7 @@ import io.ktor.http.isSuccess
 import io.ktor.utils.io.exhausted
 import io.ktor.utils.io.readBuffer
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.io.files.Path
 import kotlin.time.Duration.Companion.seconds
@@ -34,20 +37,36 @@ import kotlin.time.Duration.Companion.seconds
  */
 internal class DownloadExtras(private val env: DownloadEnv) {
     /**
-     * Saves what [rows] miss, each read again first, while the network is up. A title's saved meta (a long series' is
-     * megabytes) is read once for all of its rows.
+     * Saves what [id] misses. [metas]: the saved metas read so far, by meta id (null when there is none), with the
+     * artwork saved since: a title's (a long series' is megabytes) is read once for all of its downloads.
      */
-    suspend fun save(rows: List<DownloadRow>) {
-        val metas = mutableMapOf<String, SavedMeta?>()
-        for (listed in rows) {
-            if (!env.network.value.online) return
-            val row = env.repo.download(listed.id) ?: continue
-            if (!row.artworkSaved) env.repo.setArtworkSaved(row.id, saveArtwork(row, metas))
-            if (!row.subtitlesSaved) env.repo.setSubtitlesSaved(row.id, saveSubtitles(row))
+    suspend fun save(id: Long, metas: MutableMap<String, SavedMeta?>) {
+        val row = env.repo.download(id) ?: return
+        if (!row.artworkSaved) env.repo.setArtworkSaved(row.id, saveArtwork(row, metas))
+        if (!row.subtitlesSaved) env.repo.setSubtitlesSaved(row.id, saveSubtitles(row))
+    }
+
+    /** Deletes the artwork of [metas] that neither the title nor a download of it shows any more: its addon gave other addresses since. */
+    suspend fun deleteReplacedArtwork(metas: Collection<SavedMeta>) {
+        for (saved in metas) {
+            val meta = saved.meta ?: continue
+            val named = meta.videos.mapTo(hashSetOf(meta.preview.poster, meta.preview.background, meta.preview.logo)) { it.thumbnail }
+            if (named.containsAll(saved.artwork.keys)) continue
+            env.repo.forMeta(saved.metaId).flatMapTo(named) { listOf(it.poster, it.thumbnail) }
+            val replaced = saved.artwork.filterKeys { it !in named }
+            env.repo.removeArtwork(saved.metaId, replaced.keys)
+            deleteArtwork(saved.locationId, replaced.values)
         }
     }
 
-    /** [metas]: the saved metas read so far, by meta id (null when there is none), with the artwork saved since. */
+    /** Deletes the artwork files [paths] at [locationId], but those another saved title there names too (one address, one file). */
+    suspend fun deleteArtwork(locationId: String, paths: Collection<String>) {
+        if (paths.isEmpty()) return
+        val directory = env.locationPath(locationId) ?: return
+        val used = env.repo.savedArtwork().filter { it.locationId == locationId }.flatMapTo(hashSetOf()) { it.artwork.values }
+        env.io { paths.filter { it !in used }.forEach { delete(child(directory, it)) } }
+    }
+
     private suspend fun saveArtwork(row: DownloadRow, metas: MutableMap<String, SavedMeta?>): Boolean {
         if (row.metaId !in metas) metas[row.metaId] = env.repo.savedMeta(row.metaId)
         val saved = metas[row.metaId] ?: return true
@@ -55,21 +74,32 @@ internal class DownloadExtras(private val env: DownloadEnv) {
         // download of the title, a Keep synced run) and is fetched then.
         val meta = saved.meta ?: return false
         val directory = env.locationPath(saved.locationId) ?: return false
-        val video = meta.video(row.videoId)
-        val urls = listOfNotNull(meta.preview.poster, meta.preview.background, meta.preview.logo, video?.thumbnail)
-            .filter { it.startsWith("http://") || it.startsWith("https://") }
-            .distinct()
         var complete = true
         val added = mutableMapOf<String, String>()
-        for (url in urls) {
-            val known = saved.artwork[url]
-            if (known != null && env.io { exists(child(directory, known)) }) continue
+        for (url in meta.pictureUrls(row.videoId)) {
             val path = DownloadNames.artworkPath(url)
-            if (fetch(url, directory, path, MAX_ARTWORK_BYTES)) added[url] = path else complete = false
+            if (saved.artwork[url] == path && env.io { exists(child(directory, path)) }) continue
+            if (saveArtwork(row.metaId, url, directory, path)) added[url] = path else complete = false
         }
-        env.repo.addArtwork(row.metaId, added)
         metas[row.metaId] = saved.copy(artwork = saved.artwork + added)
+        // From here on the download shows the title's pictures of now, saved, in place of the ones it was queued with.
+        if (complete) env.repo.setPictures(row.id, meta.preview.poster ?: row.poster, meta.video(row.videoId)?.thumbnail ?: row.thumbnail)
         return complete
+    }
+
+    /**
+     * Saves [url] at [path] (another title's file there is the same picture) and names it in the title's artwork: also
+     * when stopped as the file came into place, so that whoever deletes the title finds it.
+     */
+    private suspend fun saveArtwork(metaId: String, url: String, directory: String, path: String): Boolean {
+        val file = child(directory, path)
+        var there = env.io { exists(file) }
+        try {
+            if (!there) there = fetch(url, directory, path, MAX_ARTWORK_BYTES)
+        } finally {
+            withContext(NonCancellable) { if (there || env.io { exists(file) }) env.repo.addArtwork(metaId, mapOf(url to path)) }
+        }
+        return there
     }
 
     private suspend fun saveSubtitles(row: DownloadRow): Boolean {
@@ -94,13 +124,26 @@ internal class DownloadExtras(private val env: DownloadEnv) {
         // What the player would add as the file opens; the rest stay with the addons.
         val found = env.subtitles.resolve(request, env.addons(owner), wanted)
         val folder = DownloadNames.subtitlesDirectory(videoPath)
-        val existing = env.repo.subtitles(row.id).map { it.relativePath }.toSet()
+        val saved = env.repo.subtitles(row.id).toMutableList()
+        // Version 1.0 named the files by their place in the answer ("1.en.srt"): known by their title and language.
+        val numbered = saved.filterTo(mutableListOf()) { NUMBERED.containsMatchIn(it.relativePath.substringAfterLast('/')) }
+        val streams = request.streamSubtitles.mapTo(hashSetOf()) { it.url.trim() }
         var complete = found.complete
-        found.added.forEachIndexed { index, subtitle ->
-            val path = "$folder/${index + 1}.${subtitle.language ?: "und"}.${subtitleExtension(subtitle.url)}"
-            if (path in existing) return@forEachIndexed
+        for (subtitle in found.added) {
+            val path = DownloadNames.subtitlePath(folder, subtitle.url, subtitle.language, subtitleExtension(subtitle.url))
+            if (saved.any { it.relativePath == path }) continue
+            val title = subtitle.title ?: subtitle.language.orEmpty()
+            val before = numbered.firstOrNull { it.title == title && it.language == subtitle.language }
+            if (before != null) {
+                numbered -= before
+                continue
+            }
+            // An addon that answers later adds to what is there, up to what one lookup keeps of a language.
+            if (subtitle.url !in streams && saved.count { it.language == subtitle.language } >= SubtitleResolver.DEFAULT_MAX_PER_LANGUAGE) continue
             if (fetch(subtitle.url, directory, path, MAX_SUBTITLE_BYTES)) {
-                env.repo.addSubtitle(row.id, SavedSubtitle(path, subtitle.title ?: subtitle.language.orEmpty(), subtitle.language))
+                val file = SavedSubtitle(path, title, subtitle.language)
+                env.repo.addSubtitle(row.id, file)
+                saved += file
             } else {
                 complete = false
             }
@@ -143,6 +186,7 @@ internal class DownloadExtras(private val env: DownloadEnv) {
                 }
             }
         } catch (e: CancellationException) {
+            withContext(NonCancellable) { env.io { delete(part) } }
             throw e
         } catch (e: Exception) {
             Log.d(TAG) { "an extra failed (${e::class.simpleName})" }
@@ -154,6 +198,7 @@ internal class DownloadExtras(private val env: DownloadEnv) {
     private companion object {
         const val TAG = "downloads"
         const val CHUNK_BYTES = 64L * 1024
+        val NUMBERED = Regex("""^\d{1,3}\.""")
 
         /** Far past a poster's, a background's or a logo's size, even a 4K PNG's. */
         const val MAX_ARTWORK_BYTES = 32L * 1024 * 1024

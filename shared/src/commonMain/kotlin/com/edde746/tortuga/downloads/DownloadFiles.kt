@@ -48,6 +48,10 @@ internal object DownloadNames {
     /** The subtitles' directory of the video at [videoPath]. */
     fun subtitlesDirectory(videoPath: String): String = videoPath.substringBeforeLast('.') + "_subs"
 
+    /** Where a subtitle saved from [url] goes in its video's [directory] ([subtitlesDirectory]). */
+    fun subtitlePath(directory: String, url: String, language: String?, extension: String): String =
+        "$directory/${hex64(fnv64(url))}.${language ?: "und"}.$extension"
+
     /** Where an image saved from [url] goes. */
     fun artworkPath(url: String): String {
         val segment = url.substringBefore('?').substringBefore('#').substringAfterLast('/')

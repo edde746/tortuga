@@ -6,6 +6,7 @@ import com.edde746.tortuga.data.downloads.DownloadRow
 import com.edde746.tortuga.data.downloads.DownloadStream
 import com.edde746.tortuga.data.downloads.Enqueued
 import com.edde746.tortuga.data.downloads.NewDownload
+import com.edde746.tortuga.data.downloads.SavedMeta
 import com.edde746.tortuga.data.downloads.SyncRule
 import com.edde746.tortuga.data.downloads.WatchState
 import com.edde746.tortuga.data.library.WatchedBitField
@@ -29,7 +30,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -104,6 +107,9 @@ class DownloadManager internal constructor(
     )
     private val worker = DownloadWorker(env, transfers, timeSource)
     private val extras = DownloadExtras(env)
+
+    /** The download whose extras are being saved, and the job that does it ([saveExtras]). */
+    private var savingExtras: Pair<Long, Job>? = null
     private val picker = EpisodePicker(env)
 
     private val rows = MutableStateFlow<List<DownloadRow>?>(null)
@@ -230,7 +236,7 @@ class DownloadManager internal constructor(
         require(!meta.preview.isLive) { "a live title can't be downloaded" }
         started.await()
         userActed()
-        val id = insert(profileId, meta, videoId, choice, keepSynced = false).id
+        val id = insert(profileId, withAddonPictures(meta), videoId, choice, keepSynced = false).id
         wake()
         return download(id) ?: error("download $id vanished")
     }
@@ -247,7 +253,7 @@ class DownloadManager internal constructor(
         userActed()
         val item = env.library.item(profileId, meta)
         val videos = picker.episodes(meta, season, pick, item, env.clock.now())
-        val queued = queueEpisodes(profileId, meta, videos, reference, keepSynced = false)
+        val queued = queueEpisodes(profileId, withAddonPictures(meta), videos, reference, keepSynced = false)
         wake()
         return queued
     }
@@ -259,8 +265,9 @@ class DownloadManager internal constructor(
     suspend fun keepSynced(profileId: String, meta: MetaItem, rule: KeepSynced, metaId: String = meta.id) {
         started.await()
         userActed()
-        repo.setRule(profileId, metaId, meta.type, rule.episodes, meta.name, meta.preview.poster)
-        runRule(profileId, metaId, force = true, known = meta)
+        val known = withAddonPictures(meta)
+        repo.setRule(profileId, metaId, meta.type, rule.episodes, meta.name, known.preview.poster)
+        runRule(profileId, metaId, force = true, known = known)
     }
 
     /**
@@ -459,6 +466,19 @@ class DownloadManager internal constructor(
                 logo = local(meta.preview.logo),
             ),
             videos = meta.videos.map { it.copy(thumbnail = local(it.thumbnail)) },
+        )
+    }
+
+    /** [meta] with the addon's address of each picture a screen had from the file saved for it ([savedMeta]). */
+    private suspend fun withAddonPictures(meta: MetaItem): MetaItem {
+        fun file(url: String?) = url?.startsWith("file:") == true
+        val preview = meta.preview
+        if (!file(preview.poster) && !file(preview.background) && !file(preview.logo) && meta.videos.none { file(it.thumbnail) }) return meta
+        val urls = repo.savedMeta(meta.id)?.artwork.orEmpty().entries.associate { (url, path) -> path.substringAfterLast('/') to url }
+        fun addons(url: String?) = if (file(url)) urls[url?.substringAfterLast('/')] else url
+        return meta.copy(
+            preview = preview.copy(poster = addons(preview.poster), background = addons(preview.background), logo = addons(preview.logo)),
+            videos = meta.videos.map { it.copy(thumbnail = addons(it.thumbnail)) },
         )
     }
 
@@ -927,11 +947,13 @@ class DownloadManager internal constructor(
      * download with files whose location isn't there (a card taken out, a picked folder's drive gone), or whose files
      * can't all be deleted (no permission, a volume gone read-only, a file another process holds), keeps its row,
      * without owners and so on no screen, until a later purge deletes them (the next change to the downloads, the next
-     * launch): its files are never left on the volume with nothing that knows them. The purge ends either way: one that
-     * throws leaves the row, which the next change to the downloads purges again.
+     * launch): its files are never left on the volume with nothing that knows them. Its extras still being saved are
+     * stopped first, or they would come after. The purge ends either way: one that throws leaves the row, which the next
+     * change to the downloads purges again.
      */
     private suspend fun deleteFiles(id: Long) {
         try {
+            savingExtras?.takeIf { it.first == id }?.second?.cancelAndJoin()
             val row = repo.download(id) ?: return
             val path = row.relativePath
             if (path != null) {
@@ -955,11 +977,7 @@ class DownloadManager internal constructor(
                     return
                 }
             }
-            val meta = repo.delete(id)
-            val artworkDirectory = meta?.let { env.locationPath(it.locationId) }
-            if (meta != null && artworkDirectory != null) {
-                withContext(env.io) { meta.artwork.values.forEach { env.files.delete(child(artworkDirectory, it)) } }
-            }
+            repo.delete(id)?.let { extras.deleteArtwork(it.locationId, it.artwork.values) }
         } finally {
             purging -= id
         }
@@ -1072,8 +1090,20 @@ class DownloadManager internal constructor(
 
     // ---- Extras -------------------------------------------------------------------------------------------------------
 
+    /** Saves what [rows] miss, one after the other, each in a job of its own that a delete stops ([deleteFiles]). */
     private suspend fun saveExtras(rows: List<DownloadRow>) {
-        extrasLock.withLock { extras.save(rows) }
+        extrasLock.withLock {
+            val metas = mutableMapOf<String, SavedMeta?>()
+            for (row in rows) {
+                if (!env.network.value.online) return
+                if (row.id in purging) continue
+                coroutineScope {
+                    savingExtras = row.id to launch { logFailures("saving download ${row.id}'s extras") { extras.save(row.id, metas) } }
+                }
+                savingExtras = null
+            }
+            extras.deleteReplacedArtwork(metas.values.filterNotNull())
+        }
     }
 
     /** Saves what downloads miss of their extras (the network came back, the launch); a failure waits for the next time. */
@@ -1195,7 +1225,7 @@ class DownloadManager internal constructor(
         if (repo.rule(profileId, metaId)?.paused != false) return null
         if (rulesOwn) {
             repo.setRuleTitle(metaId, meta.name, meta.preview.poster)
-            if (repo.hasSavedMeta(metaId)) repo.saveMeta(metaId, meta, mutableLocations.value.selected)
+            if (repo.hasSavedMeta(metaId) && repo.saveMeta(metaId, meta, mutableLocations.value.selected)) scope.launch { saveMissingExtras() }
         }
         val item = env.library.item(profileId, answered)
         val marks = WatchedBitField.of(item?.state?.watchedVideos, meta)
