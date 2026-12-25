@@ -11,10 +11,12 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -36,9 +38,9 @@ import kotlin.test.assertTrue
 /** Settings → Trackers. */
 @OptIn(ExperimentalTestApi::class)
 class TrackersSettingsPaneTest {
-    /** A notice that comes after the pane is shown (an action's outcome) is in view at the top of a list that scrolls. */
+    /** A notice that comes after the pane is shown (an action's outcome) is in view, the action being far down the list. */
     @Test
-    fun aNoticeShowsAtTheTop() = runComposeUiTest {
+    fun aNoticeShowsHoweverFarThePageIsScrolled() = runComposeUiTest {
         var state by mutableStateOf(trackers(TrackerService.entries.map { connected(it) }))
         setContent {
             TortugaTheme {
@@ -47,7 +49,7 @@ class TrackersSettingsPaneTest {
                 }
             }
         }
-        waitForIdle()
+        onNode(hasScrollToIndexAction()).performScrollToIndex(15)
         state = state.copy(notice = "Trakt is disconnected.")
         onNodeWithText("Trakt is disconnected.").assertIsDisplayed()
     }

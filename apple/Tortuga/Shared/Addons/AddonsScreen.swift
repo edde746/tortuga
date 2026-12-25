@@ -73,7 +73,7 @@ struct AddonsScreen: View {
             .padding(.vertical, 16)
             .focusSectionIfAvailable()
             #endif
-            if let notice = state.notice { noticeCard(notice) }
+            if let notice = state.notice { ColumnNotice(text: notice, onDismiss: store.dismissNotice) }
             content
         }
         #if os(tvOS)
@@ -136,16 +136,6 @@ struct AddonsScreen: View {
                 id: "addons.filter"
             ) { store.filterType(filterId: state.typeFilters[$0].id) }
         }
-    }
-
-    /// A notice (why an install or a removal failed), until dismissed, in the list's column.
-    private func noticeCard(_ notice: String) -> some View {
-        ScreenSidesReader { sides in
-            NoticeCard(text: notice, onDismiss: store.dismissNotice)
-                .padding(sides.insets)
-                .padding(.vertical, 8)
-        }
-        .readableColumn()
     }
 
     @ViewBuilder

@@ -69,6 +69,7 @@ import androidx.compose.ui.zIndex
 import com.edde746.tortuga.presentation.settings.SettingChoiceRow
 import com.edde746.tortuga.presentation.settings.SettingStepperRow
 import com.edde746.tortuga.presentation.settings.SettingToggleRow
+import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.ui.components.Chevron
 import com.edde746.tortuga.ui.components.ChoiceMenu
 import com.edde746.tortuga.ui.components.GroupGap
@@ -155,6 +156,30 @@ internal fun SettingsList(modifier: Modifier = Modifier, state: LazyListState = 
         verticalArrangement = Arrangement.spacedBy(GroupGap),
         content = content,
     )
+}
+
+/**
+ * A [SettingsList] under its store's [notice] while there is one ([NoticeBanner], placed by [banner], its harness name;
+ * an [error] has the error symbol): over the list rather than in it, so it shows however far the list is scrolled.
+ */
+@Composable
+internal fun NoticedSettingsList(
+    notice: String?,
+    onDismissNotice: () -> Unit,
+    modifier: Modifier = Modifier,
+    banner: Modifier = Modifier,
+    error: Boolean = false,
+    content: LazyListScope.() -> Unit,
+) {
+    val dimens = LocalTortugaDimens.current
+    Column(modifier.fillMaxSize()) {
+        if (notice != null) {
+            Box(Modifier.contentColumn().padding(start = dimens.screenPadding, end = dimens.screenPadding, top = dimens.focus.reach)) {
+                NoticeBanner(notice, T.settings.close, onDismissNotice, banner, error)
+            }
+        }
+        SettingsList(Modifier.weight(1f), content = content)
+    }
 }
 
 /** A row that opens something (a list, a page): [title], an optional [subtitle] and [value], and a chevron. */

@@ -267,6 +267,7 @@ class HomeSettingsStore internal constructor(
      */
     fun export(): CollectionExport? {
         val entries = collectionEntries?.takeIf { it.isNotEmpty() } ?: return null
+        dismissNotice()
         val layout = layout ?: HomeLayout()
         val byKey = entries.associateBy { it.key }
         val ordered = layout.arrange(byKey.keys.toList()).mapNotNull { byKey.getValue(it).collection }

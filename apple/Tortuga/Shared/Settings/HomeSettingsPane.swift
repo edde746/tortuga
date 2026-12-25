@@ -96,13 +96,6 @@ struct HomeSettingsPane: View {
 
     var body: some View {
         Form {
-            if let notice = state.notice {
-                Section {
-                    SettingsNotice(text: notice, error: true, onDismiss: store.dismissNotice)
-                        .accessibilityElement(children: .contain)
-                        .accessibilityIdentifier("settings.home.notice")
-                }
-            }
             #if os(tvOS)
             Section {
                 Button(action: store.doNewCollection) {
@@ -147,6 +140,7 @@ struct HomeSettingsPane: View {
         }
         // Continue Watching takes changes once the layout is read; until then the page has nothing to focus.
         .settingsForm(idle: !state.continueWatching.enabled)
+        .settingsNotice(state.notice, id: "settings.home.notice", error: true, onDismiss: store.dismissNotice)
         #if os(tvOS)
         .onChange(of: state) { _, state in
             guard let moved else { return }

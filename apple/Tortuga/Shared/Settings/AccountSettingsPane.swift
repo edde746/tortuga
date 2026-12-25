@@ -39,7 +39,7 @@ struct AccountSettingsRoute: View {
 ///
 /// Accessibility identifiers: `settings.account.<syncNow|linkIdentity|approveLink|signOut|delete>`,
 /// `settings.account.identity.<i>.unlink`, `settings.account.device.<i>.revoke`,
-/// `settings.account.dialog.<confirm|cancel>`, `settings.account.link.<code|submit|approve|reject|done|cancel>`.
+/// `settings.account.notice`, `settings.account.dialog.<confirm|cancel>`, `settings.account.link.<code|submit|approve|reject|done|cancel>`.
 struct AccountSettingsPane: View {
     let state: AccountSettingsUiState
     let store: AccountSettingsStore
@@ -47,9 +47,6 @@ struct AccountSettingsPane: View {
     var body: some View {
         let enabled = !state.working
         Form {
-            if let notice = state.notice {
-                Section { SettingsNotice(text: notice, onDismiss: store.dismissNotice) }
-            }
             Section {
                 LabeledContent(state.statusLabel) {
                     VStack(alignment: .trailing, spacing: 2) {
@@ -123,6 +120,7 @@ struct AccountSettingsPane: View {
             }
         }
         .settingsForm(idle: !hasControl(enabled: enabled))
+        .settingsNotice(state.notice, id: "settings.account.notice", onDismiss: store.dismissNotice)
     }
 
     /// A form row that is one button: its label and icon, in red for `role` destructive.

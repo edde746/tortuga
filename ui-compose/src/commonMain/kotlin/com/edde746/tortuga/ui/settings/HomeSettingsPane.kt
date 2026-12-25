@@ -144,13 +144,8 @@ internal fun HomeSettingsPane(
 ) {
     val tv = LocalWindowLayout.current.formFactor == FormFactor.TV
     val reorder = rememberReorderState(GroupGap)
-    SettingsList(modifier) {
+    NoticedSettingsList(state.notice, onDismissNotice, modifier, Modifier.layoutProbe("settings.home.notice", reportsFocus = false), error = true) {
         item(key = "note") { SettingsNote(state.note) }
-        state.notice?.let { notice ->
-            item(key = "notice") {
-                NoticeBanner(notice, T.settings.close, onDismissNotice, Modifier.layoutProbe("settings.home.notice", reportsFocus = false), error = true)
-            }
-        }
         settingsGroup(
             "continueWatching",
             null,
@@ -166,7 +161,7 @@ internal fun HomeSettingsPane(
                 item(key = "loading") {
                     Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { LoadingIndicator(Modifier.size(40.dp)) }
                 }
-                return@SettingsList
+                return@NoticedSettingsList
             }
             is HomeSettingsBody.Empty -> {
                 item(key = "rowsHeader") { GroupHeader(state.rowsHeader) }

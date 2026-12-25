@@ -45,18 +45,12 @@ struct TrackersSettingsPane: View {
 
     var body: some View {
         Form {
-            if let notice = state.notice {
-                Section {
-                    SettingsNotice(text: notice, onDismiss: store.dismissNotice)
-                        .accessibilityElement(children: .contain)
-                        .accessibilityIdentifier("settings.trackers.notice")
-                }
-            }
             ForEach(Array(state.services.enumerated()), id: \.element.service) { index, row in
                 TrackerServiceSections(row: row, note: index == 0 ? state.note : nil, store: store)
             }
         }
         .settingsForm()
+        .settingsNotice(state.notice, id: "settings.trackers.notice", onDismiss: store.dismissNotice)
     }
 }
 

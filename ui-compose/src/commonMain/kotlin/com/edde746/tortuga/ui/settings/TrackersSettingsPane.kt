@@ -121,14 +121,7 @@ internal fun TrackersSettingsRoute(store: TrackersSettingsStore) {
  */
 @Composable
 internal fun TrackersSettingsPane(state: TrackersSettingsUiState, intents: TrackersSettingsIntents, modifier: Modifier = Modifier) {
-    SettingsList(modifier) {
-        // One item whether or not a notice shows: a lazy list keeps its first visible item in place, so a notice
-        // inserted above it later would sit above the view.
-        item(key = "notice") {
-            state.notice?.let { notice ->
-                NoticeBanner(notice, T.settings.close, intents.dismissNotice, Modifier.layoutProbe("settings.trackers.notice"))
-            }
-        }
+    NoticedSettingsList(state.notice, intents.dismissNotice, modifier, Modifier.layoutProbe("settings.trackers.notice")) {
         item(key = "note") { SettingsNote(state.note) }
         for (row in state.services) service(row, intents)
     }

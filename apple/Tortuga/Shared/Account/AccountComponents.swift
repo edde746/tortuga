@@ -282,15 +282,32 @@ private struct TVBackAction: ViewModifier {
 #endif
 
 /// A notice at the top of a screen (why this device was signed out), with a dismiss button: a `SettingsNotice`, its
-/// icon at full strength, on a card.
+/// icon at full strength (for an `error` the error icon), on a card.
 struct NoticeCard: View {
     let text: String
+    var error = false
     let onDismiss: () -> Void
 
     var body: some View {
-        SettingsNotice(text: text, iconStyle: .primary, onDismiss: onDismiss)
+        SettingsNotice(text: text, iconStyle: .primary, error: error, onDismiss: onDismiss)
             .padding(16)
             .background(Palette.surfaceContainer, in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
+    }
+}
+
+/// A `NoticeCard` over a list or a form, in its column (`readableColumn`).
+struct ColumnNotice: View {
+    let text: String
+    var error = false
+    let onDismiss: () -> Void
+
+    var body: some View {
+        ScreenSidesReader { sides in
+            NoticeCard(text: text, error: error, onDismiss: onDismiss)
+                .padding(sides.insets)
+                .padding(.vertical, 8)
+        }
+        .readableColumn()
     }
 }
 

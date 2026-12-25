@@ -158,10 +158,7 @@ internal fun AccountSettingsRoute(store: AccountSettingsStore) {
 @Composable
 internal fun AccountSettingsPane(state: AccountSettingsUiState, intents: AccountSettingsIntents, modifier: Modifier = Modifier) {
     val enabled = !state.working
-    SettingsList(modifier) {
-        // One item whether or not a notice shows: a lazy list keeps its first visible item in place, so a notice
-        // inserted above it later would sit above the view.
-        item(key = "notice") { state.notice?.let { notice -> NoticeBanner(notice, T.settings.close, intents.dismissNotice) } }
+    NoticedSettingsList(state.notice, intents.dismissNotice, modifier) {
         settingsGroup(
             "sync",
             null,

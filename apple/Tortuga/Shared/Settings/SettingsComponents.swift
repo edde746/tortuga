@@ -24,6 +24,23 @@ extension View {
     }
 }
 
+extension View {
+    /// A settings form (`settingsForm`) under its store's `notice` while there is one (`id` its accessibility
+    /// identifier; an `error` has the error icon): over the form rather than in it, so it shows however far the form is
+    /// scrolled, and on Apple TV wherever focus is.
+    func settingsNotice(_ notice: String?, id: String, error: Bool = false, onDismiss: @escaping () -> Void) -> some View {
+        VStack(spacing: 0) {
+            if let notice {
+                ColumnNotice(text: notice, error: error, onDismiss: onDismiss)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier(id)
+            }
+            self
+        }
+        .background(Palette.background)
+    }
+}
+
 private struct SettingsFormStyle: ViewModifier {
     let idle: Bool
 
