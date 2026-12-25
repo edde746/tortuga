@@ -46,14 +46,17 @@ class UrlCredentialsTest {
     private val basic = "Basic dXNlcjpww6Q6c3M="
     private val login = "user:p%C3%A4%3Ass@"
 
-    /** Each request's host and `Authorization`, in order. */
+    /**
+     * Each request's host, after the user name its address still carries, and `Authorization`, in order. URLSession
+     * answers a server that wants Digest from the address.
+     */
     private val sent = mutableListOf<Pair<String, String?>>()
 
     /** The app's client: `dav.example` serves `/file.mkv` and `/manifest.json` to who signs in, `/away…` leads to `cdn.example`. */
     private fun TestScope.client(): HttpClient {
         val handler: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData = { request ->
             val authorization = request.headers[HttpHeaders.Authorization]
-            sent += request.url.host to authorization
+            sent += (request.url.user?.let { "$it@" }.orEmpty() + request.url.host) to authorization
             when {
                 request.url.host != "dav.example" -> if (request.url.encodedPath == "/manifest.json") json(MANIFEST) else serveFile(request, file)
                 authorization != basic -> respond("", HttpStatusCode.Unauthorized)
@@ -83,7 +86,7 @@ class UrlCredentialsTest {
         assertEquals("https://${login}dav.example/file.mkv", url("/moved.mkv"), "moved on the same server")
         sent.clear()
         assertEquals("https://cdn.example/file.mkv", url("/away/file.mkv"), "another host gets neither")
-        assertEquals(listOf("dav.example" to basic, "cdn.example" to null), sent)
+        assertEquals(listOf("user@dav.example" to basic, "cdn.example" to null), sent)
     }
 
     @Test
@@ -105,7 +108,7 @@ class UrlCredentialsTest {
             SystemFileSystem.delete(part, mustExist = false)
             SystemFileSystem.delete(directory, mustExist = false)
         }
-        assertEquals(listOf("dav.example" to basic, "dav.example" to basic, "cdn.example" to null), sent)
+        assertEquals(listOf("user@dav.example" to basic, "user@dav.example" to basic, "cdn.example" to null), sent)
     }
 
     @Test
@@ -113,7 +116,7 @@ class UrlCredentialsTest {
         val addons = AddonTransport(client(), parseDispatcher = StandardTestDispatcher(testScheduler))
         assertEquals("Private", addons.manifest("https://${login}dav.example/manifest.json".transportUrl()).manifest.name)
         addons.manifest("https://${login}dav.example/away/manifest.json".transportUrl())
-        assertEquals(listOf("dav.example" to basic, "dav.example" to basic, "cdn.example" to null), sent)
+        assertEquals(listOf("user@dav.example" to basic, "user@dav.example" to basic, "cdn.example" to null), sent)
     }
 
     private companion object {
