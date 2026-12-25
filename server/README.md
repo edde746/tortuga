@@ -54,7 +54,8 @@ The database schema migrates at startup (Flyway). Put a TLS reverse proxy in fro
 `TORTUGA_TRUST_FORWARDED_HEADERS=true`, so rate limits see client addresses: the server then takes the last
 `X-Forwarded-For` entry, the address the proxy itself saw, and ignores what the client put before it. Caddy's
 `reverse_proxy` sets the header so; nginx needs `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` (or
-`$remote_addr`). Keep the server's port reachable only through the proxy (compose publishes it on 127.0.0.1). Every
+`$remote_addr`), and `client_max_body_size 8m;`: a device sends up to 8 MiB at once, after an import or a restore, and
+nginx refuses anything past 1 MB otherwise. HAProxy's `option forwardfor` needs nothing more. Keep the server's port reachable only through the proxy (compose publishes it on 127.0.0.1). Every
 request that carries a token (sign-in, account, devices, links, sync, tracker connections) counts against 300 a minute
 per client, on top of its route's own limit, so a flood of bad tokens can't take the database connections real
 requests need; past it the server answers 429 `rate_limited` (a browser that asks for a page, `Accept: text/html`,
@@ -174,7 +175,11 @@ sign-in there. A self-hosted server brings its own OAuth apps:
   App (an OAuth App, not a GitHub App): any name and homepage, the authorization callback URL
   `<your server's URL>/v2/auth/github/return` (the address the apps use for the server), then *Enable Device Flow*
   (TVs sign in with a code) and *Generate a new client secret*. Set `TORTUGA_GITHUB_CLIENT_ID` and
-  `TORTUGA_GITHUB_CLIENT_SECRET` (in `server/.env`); `/v2/info` then lists GitHub and the apps show its button.
+  `TORTUGA_GITHUB_CLIENT_SECRET` (in `server/.env`); `/v2/info` then lists GitHub and the apps show its button. An
+  OAuth App registered from 5 January 2027 on gets only tokens that expire after eight hours, and the server keeps no
+  refresh token: deleting an account later than that after the last GitHub sign-in may leave the grant at GitHub in
+  place. The app then points the user at GitHub's Settings → Applications; after unlinking GitHub only the server's log
+  says so (`GitHub grant deletion failed`).
 - **Apple, through your own Services ID** (an Apple Developer account): a Services ID with Sign in with Apple, its
   return URL `<TORTUGA_PUBLIC_URL>/v2/auth/apple/return`; set `TORTUGA_APPLE_SERVICES_ID`,
   `TORTUGA_APPLE_WEB_RETURN=true` and `TORTUGA_PUBLIC_URL`. Every app but Apple TV then signs in through Apple's web
