@@ -269,7 +269,7 @@ internal fun SettingStepperItem(row: SettingStepperRow, onStep: (up: Boolean) ->
 /**
  * The stepper's value: focusable (the primary fill while focused), and the D-pad's (or arrow keys') left and right step
  * it, toward the − and + beside it (in a right-to-left layout, + on the left, Left steps up). Screen readers hear the
- * row's [title] with the value, [label].
+ * row's [title] with the value, [label], and the new value as − or + changes it.
  */
 @Composable
 private fun StepperValue(title: String, label: String, onStep: (up: Boolean) -> Unit, probe: String) {
@@ -286,6 +286,7 @@ private fun StepperValue(title: String, label: String, onStep: (up: Boolean) -> 
             .semantics(mergeDescendants = true) {
                 contentDescription = title
                 stateDescription = label
+                liveRegion = LiveRegionMode.Polite
             }
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false

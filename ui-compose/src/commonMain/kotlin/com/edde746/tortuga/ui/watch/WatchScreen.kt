@@ -43,6 +43,8 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.hintText
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -341,6 +343,7 @@ private fun JoinField(state: WatchLobbyUiState, intents: WatchIntents) {
                 onKeyboardAction = { submit() },
                 modifier = Modifier
                     .weight(1f)
+                    .semantics { hintText = state.joinHint }
                     .then(keyboard.modifier)
                     .onPreviewKeyEvent { event ->
                         if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -435,6 +438,7 @@ private fun WatchRelayOverlay(row: WatchRelayRow, onSave: (String) -> Boolean, o
             onKeyboardAction = { save() },
             modifier = Modifier
                 .fillMaxWidth()
+                .semantics { hintText = row.placeholder }
                 .focusRequester(field)
                 .then(keyboard.modifier)
                 .onPreviewKeyEvent { event ->

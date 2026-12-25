@@ -39,6 +39,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.VerbatimTtsAnnotation
@@ -110,7 +111,7 @@ fun AccountPage(
                     if (onBack != null) {
                         TortugaIconButton(TortugaIcons.ArrowBack, T.nav.back, onBack, Modifier.focusRequester(back).layoutProbe(backProbe))
                     }
-                    Text(title, style = MaterialTheme.typography.headlineMedium)
+                    Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
                     if (intro != null) Text(intro, style = MaterialTheme.typography.bodyLarge, color = TortugaColors.TextMuted)
                     Spacer(Modifier.height(4.dp))
                     content()

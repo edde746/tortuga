@@ -58,6 +58,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.hintText
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -275,6 +276,7 @@ private fun SearchField(
                 // The caller's probe and focus memory get the field itself, not the box it shares with the button.
                 modifier = Modifier
                     .fillMaxWidth()
+                    .semantics { hintText = T.browse.search.placeholder }
                     .then(modifier)
                     .focusRequester(fieldFocus)
                     .then(keyboard.modifier)

@@ -8,8 +8,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasStateDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
@@ -91,6 +98,28 @@ class GuideScreenTest {
         waitForIdle()
         onAllNodesWithText(T.guide.noProgrammes).assertCountEquals(0)
         assertEquals(placed["guide.programme.0.0"], placed["guide.selected"], "the opening programme isn't picked")
+    }
+
+    /** A screen reader hears which programme is on now and which one is picked, and nothing of the others. */
+    @Test
+    fun aProgrammeSaysThatItIsOnNowAndThatItIsPicked() = runComposeUiTest {
+        val guide = twoChannels(secondHasProgrammes = true)
+        val grid = guide.body as GuideBody.Grid
+        val first = grid.channels.first()
+        val onAir = first.copy(programmes = first.programmes.mapIndexed { i, it -> if (i == 0) it.copy(onAir = true) else it })
+        setContent {
+            TortugaTheme {
+                Box(Modifier.size(1000.dp, 700.dp)) {
+                    AdaptiveLayout(FormFactor.DESKTOP) {
+                        GuideScreen(guide.copy(body = grid.copy(channels = listOf(onAir) + grid.channels.drop(1))), GuideIntents({}, {}, {}, {}, {}), onBack = null)
+                    }
+                }
+            }
+        }
+        onNode(hasClickAction() and hasText("first 0")).assert(hasStateDescription(T.guide.onNow)).assertIsSelected()
+        onNode(hasClickAction() and hasText("second 0"))
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Selected))
     }
 
     /** Two channels of two-hour programmes, the second without any unless [secondHasProgrammes]. */

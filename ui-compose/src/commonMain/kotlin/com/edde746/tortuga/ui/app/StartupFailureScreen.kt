@@ -26,6 +26,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -99,7 +101,7 @@ fun StartupFailureScreen(failure: StartupFailure, onRetry: suspend () -> Unit, o
     ) {
         Column(Modifier.widthIn(max = 560.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
             Icon(TortugaIcons.ErrorOutline, contentDescription = null, Modifier.size(48.dp), tint = TortugaColors.TextFaint)
-            Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+            Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
             Text(body, style = MaterialTheme.typography.bodyLarge, color = TortugaColors.TextMuted, textAlign = TextAlign.Center)
             if (fault != null && !confirming) {
                 Text(strings.resetExplanation, style = MaterialTheme.typography.bodyMedium, color = TortugaColors.TextMuted, textAlign = TextAlign.Center)

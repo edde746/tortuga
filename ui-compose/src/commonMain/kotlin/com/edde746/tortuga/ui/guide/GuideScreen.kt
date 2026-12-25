@@ -56,6 +56,8 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -579,7 +581,8 @@ private fun ChannelRow(
  * [textShift] minutes in, so a programme that began before the time shown keeps its title in view; one showing too
  * little of itself for that ([MIN_TEXT_WIDTH]) shows no text, not a cut word. Its time is [time], or [start] where the
  * room it shows can't hold [time] whole. The programme on air draws the line at now [nowAt] minutes in, over its fill
- * and under its text, in its text's colour (black on the primary fill). [minute] is a minute's width.
+ * and under its text, in its text's colour (black on the primary fill). [minute] is a minute's width. Screen readers
+ * hear that it is on now and that it is selected ([picked]).
  */
 @Composable
 private fun Cell(
@@ -601,7 +604,8 @@ private fun Cell(
         onClick = onClick,
         modifier = modifier
             .onFocusChanged { focused = it.isFocused }
-            .then(if (picked) Modifier.layoutProbe("guide.selected", reportsFocus = false) else Modifier),
+            .then(if (picked) Modifier.layoutProbe("guide.selected", reportsFocus = false) else Modifier)
+            .then(if (onAir) Modifier.semantics { stateDescription = T.guide.onNow } else Modifier),
         shape = MaterialTheme.shapes.small,
         color = when {
             pickedFill -> MaterialTheme.colorScheme.primary
@@ -609,6 +613,7 @@ private fun Cell(
             else -> TortugaColors.SurfaceHigh
         },
         contentColor = if (pickedFill) TortugaColors.OnPrimary else MaterialTheme.colorScheme.onSurface,
+        selected = if (picked) true else null,
         grows = false,
     ) {
         val content = LocalContentColor.current

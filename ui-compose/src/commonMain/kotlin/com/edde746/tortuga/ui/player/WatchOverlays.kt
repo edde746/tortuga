@@ -89,7 +89,7 @@ internal fun SessionIndicator(
             .layoutProbe("player.watch"),
         shape = CircleShape,
         color = if (owns) TortugaColors.SurfaceHighest else Color.Black.copy(alpha = ControlsScrim.alpha(0.45f, hdr)),
-        selected = owns,
+        selected = if (owns) true else null,
         contentAlignment = Alignment.Center,
     ) {
         Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

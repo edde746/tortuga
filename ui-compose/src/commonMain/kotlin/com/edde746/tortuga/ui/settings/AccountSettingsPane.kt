@@ -51,6 +51,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.hintText
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
@@ -435,6 +436,7 @@ internal fun LinkCodeField(codeHint: String, entry: LinkApprovalStep.EnterCode, 
         onKeyboardAction = { submit() },
         modifier = modifier
             .fillMaxWidth()
+            .semantics { hintText = codeHint }
             .then(keyboard.modifier)
             .onPreviewKeyEvent { event ->
                 val enter = event.key == Key.Enter || event.key == Key.NumPadEnter

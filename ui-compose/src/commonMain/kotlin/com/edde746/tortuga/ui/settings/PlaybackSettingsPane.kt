@@ -30,6 +30,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.hintText
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.settings.LanguageListKind
@@ -331,6 +333,7 @@ private fun LazyListScope.available(picker: LanguagePickerUiState, onSearch: (St
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = 4.dp)
+                .semantics { hintText = picker.searchHint }
                 .focusRequester(searchFocus)
                 .then(keyboard.modifier)
                 .remoteLeavesField(query, keyboard)

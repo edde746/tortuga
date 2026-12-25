@@ -26,6 +26,8 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.hintText
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -156,6 +158,7 @@ internal fun PatternOverlay(
             onKeyboardAction = { onSave(text.text.toString()) },
             modifier = Modifier
                 .fillMaxWidth()
+                .semantics { hintText = placeholder }
                 .focusRequester(field)
                 .then(keyboard.modifier)
                 .onPreviewKeyEvent { event ->

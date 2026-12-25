@@ -45,6 +45,8 @@ class LinkCodeFieldTest {
 
         field.assert(SemanticsMatcher.expectValue(SemanticsProperties.InputText, AnnotatedString("nf3m68EN")))
         field.assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("NF3M-68EN")))
+        // The placeholder is gone; a screen reader still hears what the field takes.
+        field.assert(SemanticsMatcher.expectValue(SemanticsProperties.HintText, "ABCD-EFGH"))
         assertEquals("nf3m68EN", sent.last())
     }
 

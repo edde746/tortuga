@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.edde746.tortuga.model.FormFactor
@@ -15,7 +16,10 @@ import com.edde746.tortuga.presentation.player.StillWatchingState
 import com.edde746.tortuga.strings.T
 import kotlin.test.Test
 
-/** The player's messages that show on their own, on a phone: TalkBack speaks them wherever its focus is. */
+/**
+ * What TalkBack says in the player, on a phone: the messages that show on their own, wherever its focus is, and of a
+ * button nothing it isn't.
+ */
 @OptIn(ExperimentalTestApi::class)
 class PlayerSpokenMessagesTest {
     /** The transient message (volume, speed, zoom) is spoken as it shows and as it changes. */
@@ -43,6 +47,13 @@ class PlayerSpokenMessagesTest {
         player(FormFactor.HANDHELD) { testPlayerState(stillWatching = asking) }
         onNodeWithText(T.player.stillWatching.title).assert(spoken)
         onNodeWithText("Pausing in 25 seconds").assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.LiveRegion))
+    }
+
+    /** Pause is an action, no choice: it isn't "not selected". */
+    @Test
+    fun anActionHasNoSelectedState() = runComposeUiTest {
+        player(FormFactor.HANDHELD) { testPlayerState() }
+        onNodeWithContentDescription("Pause").assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Selected))
     }
 
     private val spoken = SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)

@@ -899,7 +899,8 @@ internal fun PlayerButton(
         contentColor = TortugaColors.OnVideo,
         enabled = enabled,
         role = Role.Button,
-        selected = selected,
+        // A screen reader says "Not selected" of false.
+        selected = if (selected) true else null,
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, contentDescription = label, Modifier.size(if (large) metrics.playIcon else metrics.icon))
