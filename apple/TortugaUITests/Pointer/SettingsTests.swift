@@ -794,33 +794,6 @@ final class SettingsTests: TortugaUITestCase {
     }
 
     #if os(macOS)
-    /// Drags the handle of the ordered row `row` over row `onto`'s upper half (its lower half: `below`), holds it there
-    /// while the line marks the place, and drops it. The handle is scrolled inside the window first, and `onto`'s handle
-    /// must lie there then too (`liesInside`): a drop aimed past the window's edge misses the list, so the two rows must
-    /// share the window (`farHomeRow`). With `shot`, the screen while it is held there (sampled from a thread of its
-    /// own) is attached under that name.
-    func dragRow(_ row: String, onto: String, below: Bool, shot name: String? = nil) {
-        let handle = scrollTo(require("\(row).handle", "\(row) shows its drag handle"), "\(row)'s drag handle lies inside the window")
-        let target = require("\(onto).handle", "\(onto) shows its drag handle")
-        if !liesInside(target) { return fail("\(onto) at \(target.frame) isn't inside the window with \(row)'s handle at \(handle.frame): a drag between them leaves the screen") }
-        let sampler = name == nil ? nil : ScreenSampler()
-        sampler?.start()
-        ready(handle).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click(
-            forDuration: 0.3,
-            thenDragTo: target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: below ? 0.85 : 0.15)),
-            withVelocity: .slow,
-            thenHoldForDuration: 1.2
-        )
-        let dropped = Date()
-        guard let name, let sampler else { return }
-        // Held over the target half a second before the drop: the line marks the place.
-        guard let frame = sampler.stop(before: dropped.addingTimeInterval(-0.5)) else { return fail("no frame sampled while \(row) was dragged") }
-        let attachment = XCTAttachment(screenshot: frame)
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
-    }
-
     /// The default button (`OKButton`: Export, Open) of the save or open panel that SwiftUI's `fileExporter` or
     /// `fileImporter` shows: NSSavePanel or NSOpenPanel in the app's own process (it isn't sandboxed), a sheet on the
     /// window. Fails with `what` when it doesn't show.

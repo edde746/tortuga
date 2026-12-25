@@ -219,8 +219,9 @@ private struct CollectionPage: View {
             OrderedRow(
                 id: row.id, index: index, ids: ids, title: row.title, probe: probe, handleLabel: row.dragLabel, moreLabel: row.moreLabel,
                 entries: moves.entries, dragged: $dragged
-            ) { _, to in
-                store.moveFolderTo(index: Int32(index), to: Int32(to))
+            ) { id, to in
+                guard let from = ids.firstIndex(of: id) else { return }
+                store.moveFolderTo(index: Int32(from), to: Int32(to))
             } content: {
                 open.buttonStyle(.plain).accessibilityActions(moves.entries)
             }
@@ -309,8 +310,9 @@ private struct FolderPage: View {
             OrderedRow(
                 id: row.key, index: index, ids: ids, title: row.title, probe: probe, handleLabel: row.dragLabel,
                 moreLabel: row.moreLabel, entries: moves.entries, dragged: $dragged
-            ) { _, to in
-                store.moveSourceTo(index: Int32(index), to: Int32(to))
+            ) { id, to in
+                guard let from = ids.firstIndex(of: id) else { return }
+                store.moveSourceTo(index: Int32(from), to: Int32(to))
             } content: {
                 text.accessibilityActions(moves.entries)
             }

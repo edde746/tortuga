@@ -4,7 +4,8 @@ import XCTest
 /// `CollectionEditorStore`, Settings → Home), on the test addon's collection pack (`CollectionsTestSupport`): imported
 /// from its link after its summary, its collections are Home's first rows of folder tiles; a tile opens its folder (a
 /// tabs folder's chips over its grid, a rows folder's shelves with a missing addon's note); the editor asks before Cancel
-/// drops a change; a collection's row moved up in Settings → Home leads Home.
+/// drops a change, and on the Mac a folder dragged by its handle lands where it is dropped; a collection's row moved up in
+/// Settings → Home leads Home.
 final class CollectionsTests: TortugaUITestCase {
     func testImportFromALinkPutsItsCollectionsOnHome() throws {
         try launchCollections(keepingData: freshDataName())
@@ -76,6 +77,23 @@ final class CollectionsTests: TortugaUITestCase {
         requireGone("collections.editor.title", "Discard closes the editor")
         requireHomeRow(Self.studiosRow, titled: "Studios", "Discard keeps the collection as it was")
     }
+
+    #if os(macOS)
+    func testAFolderDraggedInTheEditorLandsWhereItIsDropped() throws {
+        try launchCollections(keepingData: freshDataName())
+        try importPack()
+        openSection("home")
+        _ = openEditor("Studios")
+        func folders() -> [String] { (0..<3).map { fullText(of: require("collections.editor.folder.\($0)", "the editor lists folder \($0)")) } }
+        let before = folders()
+        dragRow("collections.editor.folder.0", onto: "collections.editor.folder.2", below: false, shot: "folder dragged")
+        let expected = [before[1], before[0], before[2]]
+        if !waitUntil(5, { folders() == expected }) {
+            fail("the first folder dropped on the third's upper half leaves \(folders()), not \(expected)")
+        }
+        shot("folder dropped")
+    }
+    #endif
 
     func testACollectionRowMovedUpInSettingsLeadsHome() throws {
         try launchCollections(keepingData: freshDataName())
