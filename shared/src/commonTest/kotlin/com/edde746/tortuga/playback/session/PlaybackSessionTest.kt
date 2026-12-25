@@ -701,6 +701,24 @@ class PlaybackSessionTest {
         }
     }
 
+    /** The addon fails as the episode opens and answers again by its end. */
+    @Test
+    fun aNextEpisodeLookupThatFailedIsMadeAgainWhenTheEpisodeIsWanted() = runTest {
+        val h = SessionHarness(this)
+        h.redirectLinks()
+        var down = true
+        h.routes["streams.example.com"] = {
+            if (down) respond("", HttpStatusCode.BadGateway) else json("""{"streams":[{"url":"https://addon.example/e2","behaviorHints":{"bingeGroup":"hq-1080"}}]}""")
+        }
+        h.open(firstEpisode(urlStream("https://addon.example/e1", bingeGroup = "hq-1080")), duration = 3000.0)
+        down = false
+
+        h.session.playNextEpisode(byItself = true)
+        h.settle()
+        assertEquals("https://cdn.example/e2.mkv", h.engine.loads.last().url)
+        assertEquals(emptyList(), h.events, "nobody is asked for a stream")
+    }
+
     /** The film's sound plays on behind a picture that can't be decoded: the error is silent. */
     @Test
     fun aFileThatCantBeDecodedIsLetGoAsItsErrorShows() = runTest {

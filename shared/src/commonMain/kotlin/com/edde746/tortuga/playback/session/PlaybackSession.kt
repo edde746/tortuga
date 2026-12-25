@@ -118,9 +118,10 @@ import kotlin.time.TimeSource
  * - The profile's settings the player follows while the video plays (auto-play of the next episode, its countdown,
  *   the skipping modes, what a click on the video does) reach [SessionInfo] as they change.
  * - The next episode comes from `meta.videos` ([nextVideo]). Its stream is picked once the current file opened
- *   ([BingePicker]: the same binge group, else the stream history or, with auto-play on, auto-play's pick); with none,
- *   [playNextEpisode] asks through [SessionEvent.ChooseStream]. The previous episode ([previousVideo]) is picked the
- *   same way when [playPreviousEpisode] asks for it.
+ *   ([BingePicker]: the same binge group, else the stream history or, with auto-play on, auto-play's pick), and again
+ *   when it is wanted if that found none (its addon may have failed for a moment); with none, [playNextEpisode] asks
+ *   through [SessionEvent.ChooseStream]. The previous episode ([previousVideo]) is picked the same way when
+ *   [playPreviousEpisode] asks for it.
  * - A stream auto-play picked ([PlayRequest.autoPlay]) that fails before it ever opened asks for another the same way.
  * - Mid-play expiry follows [ExpiryPolicy]: an HTTP 403/404/410 after the file opened re-resolves the original URL
  *   once and resumes at the last position. That budget comes back after [SessionConfig.expiryResetMillis] of
@@ -423,16 +424,26 @@ class PlaybackSession internal constructor(
         val next = nextVideo ?: return
         val recording = recording ?: return
         if (closed) return
+        val kept = nextPick
+        val finished = kept?.isCompleted == true
+        val choice = current ?: request.stream
+        val pick: suspend () -> NextPick = {
+            val picked = kept?.await()
+            // One that finished without a stream may have met an addon that failed for a moment: asked again. One still
+            // running is as fresh as another would be.
+            if (picked != null && (picked.request != null || !finished)) picked else findEpisode(request, next, choice)
+        }
         // Like stremio-core's NextVideo: the pointer moves to the next episode now, whatever the position.
-        playEpisode(request, next, nextPick ?: pickEpisode(request, next)) { recording.goOnTo(next, byItself) }
+        playEpisode(request, next, pick) { recording.goOnTo(next, byItself) }
     }
 
     override fun playPreviousEpisode() {
         val request = request ?: return
         val previous = previousVideo ?: return
         if (closed) return
+        val choice = current ?: request.stream
         // The library's pointer follows once the previous episode plays (its progress), not before.
-        playEpisode(request, previous, pickEpisode(request, previous), advance = null)
+        playEpisode(request, previous, pick = { findEpisode(request, previous, choice) }, advance = null)
     }
 
     /**
@@ -440,7 +451,7 @@ class PlaybackSession internal constructor(
      * for in the stream list ([SessionEvent.ChooseStream]) with the player paused. [advance] moves the library's
      * pointer on at once, once the progress so far is saved.
      */
-    private fun playEpisode(request: PlayRequest, video: Video, pick: Deferred<NextPick>, advance: (suspend () -> Unit)?) {
+    private fun playEpisode(request: PlayRequest, video: Video, pick: suspend () -> NextPick, advance: (suspend () -> Unit)?) {
         leavePick()
         saveProgress()
         stopObserved()
@@ -448,7 +459,7 @@ class PlaybackSession internal constructor(
         leaveFile(request.startPaused)
         updateInfo { it.copy(resolving = true, failure = null) }
         restart {
-            val picked = pick.await()
+            val picked = pick()
             val nextRequest = picked.request
             if (nextRequest != null) {
                 // A room's session opens every episode paused, as it opened the first.
@@ -1443,22 +1454,22 @@ class PlaybackSession internal constructor(
         }
     }
 
-    /**
-     * [video]'s stream, from its download or the binge pick ([BingePicker]) after the stream playing; a lookup that
-     * starts now and runs on its own.
-     */
+    /** [findEpisode] after the stream playing, as a lookup that starts now and runs on its own. */
     private fun pickEpisode(request: PlayRequest, video: Video): Deferred<NextPick> {
         val choice = current ?: request.stream
-        return scope.async {
-            val profile = settings.settings(profileId)
-            val local = localVideos?.localVideo(request.meta, video.id)
-            val picked = if (local != null) {
-                localPlayRequest(request.meta, video.id, local)
-            } else {
-                binge.pick(profileId, request.meta, video, choice, readingAddons(TAG) { installedAddons() }.orEmpty(), profile)
-            }
-            NextPick(picked, autoPlay = profile.streamAutoPlay != AutoPlayMode.OFF)
+        return scope.async { findEpisode(request, video, choice) }
+    }
+
+    /** [video]'s stream, from its download or the binge pick ([BingePicker]) after [choice]. */
+    private suspend fun findEpisode(request: PlayRequest, video: Video, choice: StreamChoice): NextPick {
+        val profile = settings.settings(profileId)
+        val local = localVideos?.localVideo(request.meta, video.id)
+        val picked = if (local != null) {
+            localPlayRequest(request.meta, video.id, local)
+        } else {
+            binge.pick(profileId, request.meta, video, choice, readingAddons(TAG) { installedAddons() }.orEmpty(), profile)
         }
+        return NextPick(picked, autoPlay = profile.streamAutoPlay != AutoPlayMode.OFF)
     }
 
     /** What plays an episode: [request], or none; [autoPlay] was on and found nothing either. */
