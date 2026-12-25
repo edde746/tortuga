@@ -155,9 +155,8 @@ final class SyncTroubleTests: TortugaUITestCase {
         try relay.open()
         addTeardownBlock { relay.close() }
         if !relay.answers() { fail("the dev stack's server doesn't answer through the relay at \(relay.url)") }
-        #if os(macOS)
-        // The Mac keeps the app's session from run to run, and one on the relay's address, which goes with this test,
-        // would keep the next run's app offline, with no sign-in screen for the account tests: a test that stopped while
+        // The app keeps its session from test to test, and on the Mac from run to run: one on the relay's address, which
+        // goes with this test, would keep the next test's app offline, with no sign-in screen. A test that stopped while
         // signed in signs out here, before the relay closes (teardown blocks run last first).
         addTeardownBlock { [self] in
             guard let relay = signedInThrough else { return }
@@ -168,7 +167,6 @@ final class SyncTroubleTests: TortugaUITestCase {
             openSection("account")
             signOut("signing out after the test stopped")
         }
-        #endif
         Self.signIns += 1
         signIn = Self.signIns
         peer("reset", exchange, "the other session makes the account afresh", number: signIn)

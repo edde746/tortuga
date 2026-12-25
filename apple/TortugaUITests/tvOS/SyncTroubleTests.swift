@@ -20,6 +20,8 @@ final class SyncTroubleTests: TortugaUITestCase {
     private static var signIns = 0
     /// This test's sign-in among them (`signIns`): its events' number.
     private var signIn = 1
+    /// The relay the app is signed in through, until it signs out.
+    private var signedInThrough: ServerRelay?
 
     func testSyncTroubleShowsInAccountUntilSyncNowGetsThrough() throws {
         continueAfterFailure = false
@@ -95,6 +97,18 @@ final class SyncTroubleTests: TortugaUITestCase {
         try relay.open()
         addTeardownBlock { relay.close() }
         if !relay.answers() { fail("the dev stack's server doesn't answer through the relay at \(relay.url)") }
+        // The app keeps its session from test to test: one on the relay's address, which goes with this test, would keep
+        // the next test's app offline, with no sign-in screen. A test that stopped while signed in signs out here,
+        // before the relay closes (teardown blocks run last first).
+        addTeardownBlock { [self] in
+            guard let relay = signedInThrough else { return }
+            do { try relay.open() } catch { return fail("the relay doesn't open again to sign out: \(error)") }
+            app.terminate()
+            launchProduct()
+            openProfile("relaunched to sign out")
+            openSection("account")
+            signOut()
+        }
         Self.signIns += 1
         signIn = Self.signIns
         peer("reset", exchange, "the other session makes the account afresh", number: signIn)
@@ -108,6 +122,7 @@ final class SyncTroubleTests: TortugaUITestCase {
         press(.select)
         let code = requireCode("deviceCode.code", timeout: 60, "Dex's device flow shows its code")
         publish(signIn == 1 ? "device-code" : "device-code-\(signIn)", code: code, to: exchange)
+        signedInThrough = relay
         if let atPicker {
             require("profiles.tile.0", timeout: 180, "signed in with Dex, the profile picker shows")
             atPicker()
@@ -129,5 +144,6 @@ final class SyncTroubleTests: TortugaUITestCase {
         if !waitUntil(60, { element("signIn.option.oidc").exists || element("signIn.server.edit").exists }) {
             fail("signing out doesn't return to the sign-in screen")
         }
+        signedInThrough = nil
     }
 }
