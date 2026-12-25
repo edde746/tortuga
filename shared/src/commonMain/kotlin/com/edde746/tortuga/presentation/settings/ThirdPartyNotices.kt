@@ -32,7 +32,7 @@ internal object ThirdPartyNotices {
      *   the UI's code), Coil, ZXing (QR codes), Sentry's Java SDK (crash reports), and OkHttp (Ktor's engine there) with
      *   the libraries the JVM builds pull in;
      * - Android: AndroidX Core, Activity and Browser, Guava's ListenableFuture (which AndroidX brings), Accompanist
-     *   (Coil's), Sentry's Android SDK with its native SDK (libsentry.so), and native Google sign-in: Google Play
+     *   and AndroidSVG (Coil's), Sentry's Android SDK with its native SDK (libsentry.so), and native Google sign-in: Google Play
      *   services and Google's googleid library, closed source under the Android SDK's terms;
      * - desktop: Skiko's native library ([skikoNatives]) with the AOSP code Skiko's NOTICE names, the SQLite JDBC driver
      *   with its SQLite, and the OpenJDK runtime a distribution bundles (Temurin's build), and on Linux dbus-java (MPRIS),
@@ -213,6 +213,7 @@ internal object ThirdPartyNotices {
         ThirdPartyNotice("AndroidX Browser", "Apache-2.0", "https://github.com/androidx/androidx", androidX),
         ThirdPartyNotice("Guava", "Apache-2.0", "https://github.com/google/guava"),
         ThirdPartyNotice("Accompanist", "Apache-2.0", "https://github.com/google/accompanist"),
+        ThirdPartyNotice("AndroidSVG", "Apache-2.0", "https://github.com/BigBadaboom/androidsvg"),
         // The same repository and texts as the Java SDK's.
         ThirdPartyNotice("Sentry Android SDK", "MIT", "https://github.com/getsentry/sentry-java", listOf("licenses/sentry-java-sdk")),
         ThirdPartyNotice("Epitaph", "MIT", "https://github.com/abovevacant/epitaph"),

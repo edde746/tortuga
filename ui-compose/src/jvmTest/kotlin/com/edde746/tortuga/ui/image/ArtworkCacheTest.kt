@@ -115,6 +115,17 @@ class ArtworkCacheTest {
         loader.shutdown()
     }
 
+    /** An SVG drawing, as some addons' logos are, shows. */
+    @Test
+    fun anSvgDrawingShows() = withServer { address, answers, _ ->
+        val loader = artworkImageLoader(PlatformContext.INSTANCE, HttpClient(), directory.toFile()) { emptySet() }
+        val drawing = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20"><rect width="40" height="20" fill="red"/></svg>"""
+        answers += Answer(200, drawing.encodeToByteArray(), mapOf("Content-Type" to "image/svg+xml"))
+        assertEquals(40, loader.width(address))
+        loader.diskCache?.shutdown()
+        loader.shutdown()
+    }
+
     private class Answer(val code: Int, val body: ByteArray?, val headers: Map<String, String>)
 
     private var server: HttpServer? = null

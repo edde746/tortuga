@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import coil3.Bitmap
 import coil3.ComponentRegistry
+import coil3.svg.SvgDecoder
 
 internal actual fun Bitmap.toComposeBitmap(): ImageBitmap = asImageBitmap()
 
@@ -19,5 +20,7 @@ internal actual fun Bitmap.closeNative() = Unit
 internal actual fun argbBitmap(pixels: IntArray, width: Int, height: Int): Bitmap =
     android.graphics.Bitmap.createBitmap(pixels, width, height, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap().toCoilBitmap()
 
-// Coil's own: Android's ImageDecoder (BitmapFactory before API 29) shrinks a JPEG in the codec and the rest bilinearly.
-internal actual fun ComponentRegistry.Builder.addDecoders() = Unit
+// But for SVG Coil's own: Android's ImageDecoder (BitmapFactory before API 29) shrinks a JPEG in the codec and the rest bilinearly.
+internal actual fun ComponentRegistry.Builder.addDecoders() {
+    add(SvgDecoder.Factory())
+}

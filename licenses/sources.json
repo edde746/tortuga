@@ -318,6 +318,15 @@
       "LICENSE": "https://raw.githubusercontent.com/google/accompanist/v0.37.3/LICENSE"
     }
   },
+  "android/androidsvg": {
+    "notices": [
+      "AndroidSVG"
+    ],
+    "version": "1.4",
+    "files": {
+      "LICENSE": "https://raw.githubusercontent.com/BigBadaboom/androidsvg/Release_1.4/LICENSE"
+    }
+  },
   "android/epitaph": {
     "notices": [
       "Epitaph"

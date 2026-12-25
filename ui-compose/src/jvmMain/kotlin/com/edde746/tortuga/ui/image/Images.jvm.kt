@@ -5,6 +5,11 @@ import androidx.compose.ui.graphics.asComposeImageBitmap
 import androidx.compose.ui.graphics.asSkiaBitmap
 import coil3.Bitmap
 import coil3.ComponentRegistry
+import coil3.ImageLoader
+import coil3.decode.Decoder
+import coil3.fetch.SourceFetchResult
+import coil3.request.Options
+import coil3.svg.SvgDecoder
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.ImageInfo
@@ -32,5 +37,15 @@ internal actual fun argbBitmap(pixels: IntArray, width: Int, height: Int): Bitma
 }
 
 internal actual fun ComponentRegistry.Builder.addDecoders() {
+    // First: the other takes every image.
+    add(BoundedSvg)
     add(FilteredSkiaDecoder.Factory())
+}
+
+/** SVG drawings of [MAX_ENCODED_BYTES] at most: Coil's decoder reads a file whole, [FilteredSkiaDecoder] refuses the others. */
+private object BoundedSvg : Decoder.Factory {
+    private val svg = SvgDecoder.Factory()
+
+    override fun create(result: SourceFetchResult, options: Options, imageLoader: ImageLoader): Decoder? =
+        svg.create(result, options, imageLoader)?.takeUnless { result.source.source().request(MAX_ENCODED_BYTES + 1) }
 }

@@ -161,7 +161,10 @@ private class HeldDiskCache(private val delegate: DiskCache, private val lock: F
     }
 }
 
-/** This platform's decoders, ahead of Coil's own: each image decoded at the size it is drawn, shrunk without aliasing. */
+/**
+ * This platform's decoders, ahead of Coil's own: each image decoded at the size it is drawn, shrunk without aliasing,
+ * and SVG drawings (an addon's logo) drawn at that size.
+ */
 internal expect fun ComponentRegistry.Builder.addDecoders()
 
 /**

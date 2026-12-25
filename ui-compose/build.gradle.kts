@@ -48,6 +48,7 @@ kotlin {
             // Posters and backgrounds through the app's HttpClient (AppGraph.http).
             implementation(libs.coil.compose)
             implementation(libs.coil.network.ktor3)
+            implementation(libs.coil.svg)
             implementation(libs.ktor.client.core)
             // QR codes (QrCodeImage). A Java library: commonMain compiles only for the JVM and Android.
             implementation(libs.zxing.core)

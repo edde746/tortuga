@@ -21,6 +21,7 @@ class ThirdPartyNoticesCoverageTest {
         "co.touchlab:sqliter" to "SQLiter",
         "co.touchlab:stately" to "Stately",
         "com.abovevacant:epitaph" to "Epitaph",
+        "com.caverock" to "AndroidSVG",
         "com.github.hypfvieh:dbus-java" to "dbus-java",
         "com.google.accompanist" to "Accompanist",
         "com.google.android.gms" to "Google Play services",

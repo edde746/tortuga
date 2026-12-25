@@ -15,7 +15,7 @@ class ThirdPartyNoticesTest {
     )
     private val mac = setOf("Sparkle")
     private val android = setOf(
-        "AndroidX Core", "AndroidX Activity", "AndroidX Browser", "Guava", "Accompanist", "libmpv-android", "LLVM libc++",
+        "AndroidX Core", "AndroidX Activity", "AndroidX Browser", "Guava", "Accompanist", "AndroidSVG", "libmpv-android", "LLVM libc++",
         "Sentry Android SDK", "Epitaph", "Sentry Native SDK", "libunwindstack", "Google Play services", "googleid",
     )
     private val desktop = setOf(
