@@ -53,8 +53,8 @@ internal fun videosWatchedEventPaths(type: String, id: String, videoIds: List<St
 /**
  * The watch-activity events Stremio sends addons, ported from stremio-core (`src/models/common/addon_events.rs` and
  * its callers in `models/player.rs`, `models/ctx/update_library.rs` and `models/meta_details.rs`, as of 22 Oct 2026).
- * The `player` and `library` resources are not in the public addon SDK's documentation, which lists only catalog,
- * meta, stream, subtitles and addon_catalog: stremio-core alone defines them, and Stremio's clients send them.
+ * The addon SDK specifies the `player` and `library` resources in its `docs/protocol.md`,
+ * `docs/api/requests/definePlayerHandler.md` and `docs/api/requests/defineLibraryHandler.md`.
  *
  * - `player`: `/player/{type}/{videoId}/action=start|pause|stop&currentTime={ms}&duration={ms}.json`. `start` when the
  *   video plays (opened playing, or resumed) and after a seek while it plays; `pause` when it pauses and after a seek
