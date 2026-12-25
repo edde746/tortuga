@@ -15,9 +15,11 @@ import platform.CoreFoundation.CFDataGetBytePtr
 import platform.CoreFoundation.CFDataGetLength
 import platform.CoreFoundation.CFRelease
 import platform.Foundation.NSBundle
+import platform.Foundation.NSCachesDirectory
+import platform.Foundation.NSFileManager
 import platform.Foundation.NSLock
+import platform.Foundation.NSSearchPathForDirectoriesInDomains
 import platform.Foundation.NSString
-import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSURLAuthenticationChallenge
 import platform.Foundation.NSURLAuthenticationMethodServerTrust
 import platform.Foundation.NSURLCredential
@@ -26,6 +28,7 @@ import platform.Foundation.NSURLSessionAuthChallengeDisposition
 import platform.Foundation.NSURLSessionAuthChallengePerformDefaultHandling
 import platform.Foundation.NSURLSessionTask
 import platform.Foundation.NSUTF8StringEncoding
+import platform.Foundation.NSUserDomainMask
 import platform.Foundation.create
 import platform.Foundation.serverTrust
 import platform.Foundation.stringWithContentsOfFile
@@ -48,9 +51,11 @@ import platform.posix.QOS_CLASS_UTILITY
  *   accepted in this process ([takeTrustedRoots]): a stream server under a CA in a profile the user trusts plays too,
  *   since the app's client reaches a stream's URL before the player does.
  *
- * The second set starts over with each process, so a CA the user removed counts from the next start.
+ * The second set starts over with each process, so a CA the user removed counts from the next start. The file is in the
+ * app's own folder in Caches (the temporary folder loses what lies unread for three days on a Mac, under a running app
+ * too), and is written again when something cleared it.
  */
-fun trustedRootsFile(): String = TrustedRoots.path
+fun trustedRootsFile(): String = TrustedRoots.file()
 
 /**
  * The Darwin engine's challenge handler: a server certificate the system trusts for its host has its authorities taken
@@ -94,7 +99,9 @@ private fun authorities(trust: SecTrustRef): List<ByteArray> {
 private object TrustedRoots {
     private const val TAG = "TrustedRoots"
 
-    val path: String = "${NSTemporaryDirectory().trimEnd('/')}/${NSBundle.mainBundle.bundleIdentifier ?: "tortuga"}.mpv-ca.pem"
+    private val directory: String =
+        "${NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, true).first()}/${NSBundle.mainBundle.bundleIdentifier ?: "tortuga"}"
+    private val path = "$directory/mpv-ca.pem"
     private val lock = NSLock()
     private val bundled: String = NSBundle.mainBundle.pathForResource("cacert", "pem")
         ?.let { NSString.stringWithContentsOfFile(it, NSUTF8StringEncoding, null) }
@@ -103,6 +110,16 @@ private object TrustedRoots {
 
     init {
         write()
+    }
+
+    fun file(): String {
+        lock.lock()
+        try {
+            if (!NSFileManager.defaultManager.fileExistsAtPath(path)) write()
+        } finally {
+            lock.unlock()
+        }
+        return path
     }
 
     fun add(chain: List<ByteArray>) {
@@ -116,6 +133,7 @@ private object TrustedRoots {
     }
 
     private fun write() {
+        NSFileManager.defaultManager.createDirectoryAtPath(directory, withIntermediateDirectories = true, attributes = null, error = null)
         val pem = NSString.create(string = bundled + "\n" + pemCertificates(certificates.values))
         if (!pem.writeToFile(path, atomically = true, encoding = NSUTF8StringEncoding, error = null)) {
             Log.w(TAG) { "Couldn't write $path" }
