@@ -292,8 +292,7 @@
       "kilobytes": "${value} KB",
       "megabytes": "${value} MB",
       "gigabytes": "${value} GB",
-      "terabytes": "${value} TB",
-      "decimalSeparator": ","
+      "terabytes": "${value} TB"
     }
   },
   "streams": {
@@ -438,21 +437,6 @@
     "withCast": "Oyuncular: ${names}",
     "castAndCrew": "Oyuncular ve ekip",
     "airs": "Yayınlanacak: ${date}",
-    "date": "${day} ${month} ${year}",
-    "month": {
-      "jan": "Oca",
-      "feb": "Şub",
-      "mar": "Mar",
-      "apr": "Nis",
-      "may": "May",
-      "jun": "Haz",
-      "jul": "Tem",
-      "aug": "Ağu",
-      "sep": "Eyl",
-      "oct": "Eki",
-      "nov": "Kas",
-      "dec": "Ara"
-    },
     "play": "Oynat",
     "playEpisode": "Oynat ${episode}",
     "resume": "Devam et ${time}",

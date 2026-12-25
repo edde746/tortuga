@@ -2,9 +2,12 @@ package com.edde746.tortuga.presentation.player
 
 /**
  * [value] with [minFractionDigits] to [maxFractionDigits] decimals, rounded half up, in the digits and decimal
- * separator of [locale] (`1.25` in English, `1,25` in German).
+ * separator of [locale] (`1.25` in English, `1,25` in German), its thousands grouped unless not [grouping].
  */
-internal expect fun localizedDecimal(value: Double, minFractionDigits: Int, maxFractionDigits: Int, locale: String): String
+internal expect fun localizedDecimal(value: Double, minFractionDigits: Int, maxFractionDigits: Int, locale: String, grouping: Boolean = true): String
+
+/** What a formatter of [localizedDecimal] is made for. */
+internal data class DecimalFormatKey(val minFractionDigits: Int, val maxFractionDigits: Int, val locale: String, val grouping: Boolean)
 
 /**
  * Text in the order readers of [locale] expect, by the platform's collation (JDK/ICU `Collator`, `NSString`):

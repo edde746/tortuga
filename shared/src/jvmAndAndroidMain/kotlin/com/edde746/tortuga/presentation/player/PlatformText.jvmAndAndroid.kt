@@ -1,16 +1,25 @@
 package com.edde746.tortuga.presentation.player
 
+import com.edde746.tortuga.format.FormatterCache
 import java.math.RoundingMode
 import java.text.Normalizer
 import java.text.NumberFormat
 import java.util.Locale
 
-internal actual fun localizedDecimal(value: Double, minFractionDigits: Int, maxFractionDigits: Int, locale: String): String =
-    NumberFormat.getNumberInstance(Locale.forLanguageTag(locale)).apply {
-        minimumFractionDigits = minFractionDigits
-        maximumFractionDigits = maxFractionDigits
+internal actual fun localizedDecimal(value: Double, minFractionDigits: Int, maxFractionDigits: Int, locale: String, grouping: Boolean): String {
+    val format = decimalFormats[DecimalFormatKey(minFractionDigits, maxFractionDigits, locale, grouping)]
+    // A NumberFormat is one thread's at a time.
+    return synchronized(format) { format.format(value) }
+}
+
+private val decimalFormats = FormatterCache<DecimalFormatKey, NumberFormat> { key ->
+    NumberFormat.getNumberInstance(Locale.forLanguageTag(key.locale)).apply {
+        minimumFractionDigits = key.minFractionDigits
+        maximumFractionDigits = key.maxFractionDigits
         roundingMode = RoundingMode.HALF_UP
-    }.format(value)
+        isGroupingUsed = key.grouping
+    }
+}
 
 internal actual fun localeContains(text: String, needle: String, locale: String): Boolean {
     val language = Locale.forLanguageTag(locale)

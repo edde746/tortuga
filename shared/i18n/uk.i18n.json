@@ -302,8 +302,7 @@
       "kilobytes": "${value} КБ",
       "megabytes": "${value} МБ",
       "gigabytes": "${value} ГБ",
-      "terabytes": "${value} ТБ",
-      "decimalSeparator": ","
+      "terabytes": "${value} ТБ"
     }
   },
   "streams": {
@@ -454,21 +453,6 @@
     "withCast": "У ролях: ${names}",
     "castAndCrew": "Актори та знімальна група",
     "airs": "Вийде ${date}",
-    "date": "${day} ${month} ${year} р.",
-    "month": {
-      "jan": "січ.",
-      "feb": "лют.",
-      "mar": "бер.",
-      "apr": "квіт.",
-      "may": "трав.",
-      "jun": "черв.",
-      "jul": "лип.",
-      "aug": "серп.",
-      "sep": "вер.",
-      "oct": "жовт.",
-      "nov": "лист.",
-      "dec": "груд."
-    },
     "play": "Відтворити",
     "playEpisode": "Відтворити ${episode}",
     "resume": "Продовжити з ${time}",

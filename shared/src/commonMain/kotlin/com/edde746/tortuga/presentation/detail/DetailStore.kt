@@ -67,6 +67,7 @@ import com.edde746.tortuga.presentation.menu.watchlistLabel
 import com.edde746.tortuga.presentation.navigation.DetailVideoAction
 import com.edde746.tortuga.presentation.profiles.ParentCheck
 import com.edde746.tortuga.presentation.settings.save
+import com.edde746.tortuga.strings.InterfaceLocale
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
 import com.edde746.tortuga.strings.onLanguageChange
@@ -1745,7 +1746,7 @@ class DetailStore internal constructor(
             episodes = episodeRows(
                 SharedInputs(
                     episodes,
-                    T.locale,
+                    InterfaceLocale.formats,
                     DetailText.runtimePart(meta.preview.runtime),
                     marks,
                     released,

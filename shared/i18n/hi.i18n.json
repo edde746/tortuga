@@ -292,8 +292,7 @@
       "kilobytes": "${value} KB",
       "megabytes": "${value} MB",
       "gigabytes": "${value} GB",
-      "terabytes": "${value} TB",
-      "decimalSeparator": "."
+      "terabytes": "${value} TB"
     }
   },
   "streams": {
@@ -438,21 +437,6 @@
     "withCast": "कलाकार: ${names}",
     "castAndCrew": "कलाकार और क्रू",
     "airs": "${date} को आएगा",
-    "date": "${day} ${month} ${year}",
-    "month": {
-      "jan": "जन॰",
-      "feb": "फ़र॰",
-      "mar": "मार्च",
-      "apr": "अप्रैल",
-      "may": "मई",
-      "jun": "जून",
-      "jul": "जुल॰",
-      "aug": "अग॰",
-      "sep": "सित॰",
-      "oct": "अक्तू॰",
-      "nov": "नव॰",
-      "dec": "दिस॰"
-    },
     "play": "चलाएँ",
     "playEpisode": "${episode} चलाएँ",
     "resume": "${time} से जारी रखें",

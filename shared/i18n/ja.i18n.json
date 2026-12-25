@@ -287,8 +287,7 @@
       "kilobytes": "${value} KB",
       "megabytes": "${value} MB",
       "gigabytes": "${value} GB",
-      "terabytes": "${value} TB",
-      "decimalSeparator": "."
+      "terabytes": "${value} TB"
     }
   },
   "streams": {
@@ -430,21 +429,6 @@
     "withCast": "出演：${names}",
     "castAndCrew": "キャスト・スタッフ",
     "airs": "${date}放送予定",
-    "date": "${year}年${month}${day}日",
-    "month": {
-      "jan": "1月",
-      "feb": "2月",
-      "mar": "3月",
-      "apr": "4月",
-      "may": "5月",
-      "jun": "6月",
-      "jul": "7月",
-      "aug": "8月",
-      "sep": "9月",
-      "oct": "10月",
-      "nov": "11月",
-      "dec": "12月"
-    },
     "play": "再生",
     "playEpisode": "${episode}を再生",
     "resume": "${time}から再開",

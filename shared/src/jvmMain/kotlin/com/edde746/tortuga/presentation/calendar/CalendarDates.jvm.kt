@@ -1,15 +1,19 @@
 package com.edde746.tortuga.presentation.calendar
 
+import com.edde746.tortuga.format.FormatterCache
 import java.time.LocalDate
 import java.time.chrono.IsoChronology
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeFormatterBuilder
 import java.util.Locale
 
-internal actual fun localizedDate(epochDay: Long, skeleton: String, locale: String): String {
+internal actual fun localizedDate(epochDay: Long, skeleton: String, locale: String): String =
+    dateFormatters[DateFormatKey(skeleton, locale)].format(LocalDate.ofEpochDay(epochDay))
+
+private val dateFormatters = FormatterCache<DateFormatKey, DateTimeFormatter> { (skeleton, locale) ->
     val javaLocale = Locale.forLanguageTag(locale)
     val pattern = DateTimeFormatterBuilder.getLocalizedDateTimePattern(skeleton, IsoChronology.INSTANCE, javaLocale)
-    return DateTimeFormatter.ofPattern(widened(pattern, skeleton), javaLocale).format(LocalDate.ofEpochDay(epochDay))
+    DateTimeFormatter.ofPattern(widened(pattern, skeleton), javaLocale)
 }
 
 /**

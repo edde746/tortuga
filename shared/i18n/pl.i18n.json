@@ -302,8 +302,7 @@
       "kilobytes": "${value} KB",
       "megabytes": "${value} MB",
       "gigabytes": "${value} GB",
-      "terabytes": "${value} TB",
-      "decimalSeparator": ","
+      "terabytes": "${value} TB"
     }
   },
   "streams": {
@@ -454,21 +453,6 @@
     "withCast": "Występują: ${names}",
     "castAndCrew": "Obsada i twórcy",
     "airs": "Emisja ${date}",
-    "date": "${day} ${month} ${year}",
-    "month": {
-      "jan": "sty",
-      "feb": "lut",
-      "mar": "mar",
-      "apr": "kwi",
-      "may": "maj",
-      "jun": "cze",
-      "jul": "lip",
-      "aug": "sie",
-      "sep": "wrz",
-      "oct": "paź",
-      "nov": "lis",
-      "dec": "gru"
-    },
     "play": "Odtwórz",
     "playEpisode": "Odtwórz ${episode}",
     "resume": "Wznów od ${time}",

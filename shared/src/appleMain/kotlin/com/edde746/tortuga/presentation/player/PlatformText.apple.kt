@@ -1,5 +1,6 @@
 package com.edde746.tortuga.presentation.player
 
+import com.edde746.tortuga.format.FormatterCache
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.useContents
 import platform.Foundation.NSCaseInsensitiveSearch
@@ -17,15 +18,19 @@ import platform.Foundation.NSWidthInsensitiveSearch
 import platform.Foundation.compare
 import platform.Foundation.rangeOfString
 
-internal actual fun localizedDecimal(value: Double, minFractionDigits: Int, maxFractionDigits: Int, locale: String): String {
-    val formatter = NSNumberFormatter().apply {
+internal actual fun localizedDecimal(value: Double, minFractionDigits: Int, maxFractionDigits: Int, locale: String, grouping: Boolean): String =
+    decimalFormatters[DecimalFormatKey(minFractionDigits, maxFractionDigits, locale, grouping)].stringFromNumber(NSNumber(double = value)) ?: value.toString()
+
+// An NSNumberFormatter left as it was made is safe on any thread.
+private val decimalFormatters = FormatterCache<DecimalFormatKey, NSNumberFormatter> { key ->
+    NSNumberFormatter().apply {
         numberStyle = NSNumberFormatterDecimalStyle
-        this.locale = NSLocale(localeIdentifier = locale)
-        minimumFractionDigits = minFractionDigits.toULong()
-        maximumFractionDigits = maxFractionDigits.toULong()
+        locale = NSLocale(localeIdentifier = key.locale)
+        minimumFractionDigits = key.minFractionDigits.toULong()
+        maximumFractionDigits = key.maxFractionDigits.toULong()
         roundingMode = NSNumberFormatterRoundHalfUp
+        usesGroupingSeparator = key.grouping
     }
-    return formatter.stringFromNumber(NSNumber(double = value)) ?: value.toString()
 }
 
 // The Finder's order (localizedStandardCompare's options), in the given locale rather than the system's.

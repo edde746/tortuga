@@ -297,8 +297,7 @@
       "kilobytes": "${value} KB",
       "megabytes": "${value} MB",
       "gigabytes": "${value} GB",
-      "terabytes": "${value} TB",
-      "decimalSeparator": ","
+      "terabytes": "${value} TB"
     }
   },
   "streams": {
@@ -446,21 +445,6 @@
     "withCast": "Con ${names}",
     "castAndCrew": "Reparto y equipo",
     "airs": "Se estrena el ${date}",
-    "date": "${day} ${month} ${year}",
-    "month": {
-      "jan": "ene",
-      "feb": "feb",
-      "mar": "mar",
-      "apr": "abr",
-      "may": "may",
-      "jun": "jun",
-      "jul": "jul",
-      "aug": "ago",
-      "sep": "sept",
-      "oct": "oct",
-      "nov": "nov",
-      "dec": "dic"
-    },
     "play": "Reproducir",
     "playEpisode": "Reproducir ${episode}",
     "resume": "Reanudar ${time}",

@@ -292,8 +292,7 @@
       "kilobytes": "${value} KB",
       "megabytes": "${value} MB",
       "gigabytes": "${value} GB",
-      "terabytes": "${value} TB",
-      "decimalSeparator": "."
+      "terabytes": "${value} TB"
     }
   },
   "streams": {
@@ -438,21 +437,6 @@
     "withCast": "With ${names}",
     "castAndCrew": "Cast & crew",
     "airs": "Airs ${date}",
-    "date": "${month} ${day}, ${year}",
-    "month": {
-      "jan": "Jan",
-      "feb": "Feb",
-      "mar": "Mar",
-      "apr": "Apr",
-      "may": "May",
-      "jun": "Jun",
-      "jul": "Jul",
-      "aug": "Aug",
-      "sep": "Sep",
-      "oct": "Oct",
-      "nov": "Nov",
-      "dec": "Dec"
-    },
     "play": "Play",
     "playEpisode": "Play ${episode}",
     "resume": "Resume ${time}",

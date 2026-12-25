@@ -302,8 +302,7 @@
       "kilobytes": "${value} КБ",
       "megabytes": "${value} МБ",
       "gigabytes": "${value} ГБ",
-      "terabytes": "${value} ТБ",
-      "decimalSeparator": ","
+      "terabytes": "${value} ТБ"
     }
   },
   "streams": {
@@ -454,21 +453,6 @@
     "withCast": "В ролях: ${names}",
     "castAndCrew": "Актёры и съёмочная группа",
     "airs": "Выйдет ${date}",
-    "date": "${day} ${month} ${year} г.",
-    "month": {
-      "jan": "янв.",
-      "feb": "февр.",
-      "mar": "мар.",
-      "apr": "апр.",
-      "may": "мая",
-      "jun": "июн.",
-      "jul": "июл.",
-      "aug": "авг.",
-      "sep": "сент.",
-      "oct": "окт.",
-      "nov": "нояб.",
-      "dec": "дек."
-    },
     "play": "Смотреть",
     "playEpisode": "Смотреть ${episode}",
     "resume": "Продолжить с ${time}",

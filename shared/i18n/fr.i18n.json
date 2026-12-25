@@ -297,8 +297,7 @@
       "kilobytes": "${value} Ko",
       "megabytes": "${value} Mo",
       "gigabytes": "${value} Go",
-      "terabytes": "${value} To",
-      "decimalSeparator": ","
+      "terabytes": "${value} To"
     }
   },
   "streams": {
@@ -446,21 +445,6 @@
     "withCast": "Avec ${names}",
     "castAndCrew": "Distribution et équipe",
     "airs": "Diffusion le ${date}",
-    "date": "${day} ${month} ${year}",
-    "month": {
-      "jan": "janv.",
-      "feb": "févr.",
-      "mar": "mars",
-      "apr": "avr.",
-      "may": "mai",
-      "jun": "juin",
-      "jul": "juil.",
-      "aug": "août",
-      "sep": "sept.",
-      "oct": "oct.",
-      "nov": "nov.",
-      "dec": "déc."
-    },
     "play": "Lire",
     "playEpisode": "Lire ${episode}",
     "resume": "Reprendre à ${time}",

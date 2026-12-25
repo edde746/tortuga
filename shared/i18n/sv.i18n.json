@@ -292,8 +292,7 @@
       "kilobytes": "${value} kB",
       "megabytes": "${value} MB",
       "gigabytes": "${value} GB",
-      "terabytes": "${value} TB",
-      "decimalSeparator": ","
+      "terabytes": "${value} TB"
     }
   },
   "streams": {
@@ -438,21 +437,6 @@
     "withCast": "Med ${names}",
     "castAndCrew": "Skådespelare och team",
     "airs": "Sänds ${date}",
-    "date": "${day} ${month} ${year}",
-    "month": {
-      "jan": "jan.",
-      "feb": "feb.",
-      "mar": "mars",
-      "apr": "apr.",
-      "may": "maj",
-      "jun": "juni",
-      "jul": "juli",
-      "aug": "aug.",
-      "sep": "sep.",
-      "oct": "okt.",
-      "nov": "nov.",
-      "dec": "dec."
-    },
     "play": "Spela upp",
     "playEpisode": "Spela upp ${episode}",
     "resume": "Fortsätt från ${time}",

@@ -15,6 +15,7 @@ import com.edde746.tortuga.presentation.board.shownProgress
 import com.edde746.tortuga.presentation.board.timeLeft
 import com.edde746.tortuga.presentation.menu.mediaMenu
 import com.edde746.tortuga.presentation.menu.menuDownload
+import com.edde746.tortuga.strings.InterfaceLocale
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
 import kotlin.time.Instant
@@ -79,7 +80,7 @@ internal fun DetailStore.playAction(video: Video): DetailPrimaryAction {
  * Everything [episode] builds [video]'s row from: equal inputs build an equal row, so a page that updates builds again
  * only the rows whose inputs changed (a long season holds a thousand episodes).
  *
- * @property locale the interface's language, which its texts are in.
+ * @property locale the language its texts are in, with the region of its dates.
  * @property runtime the title's runtime as an episode's line shows it ([DetailText.runtimePart]).
  * @property item the library item where it points at this video (its progress, where Play resumes it), else null.
  * @property download its download, where the title can be downloaded here and the episode is out.
@@ -122,7 +123,7 @@ internal fun DetailStore.episodeInputs(
     val upcoming = !video.isOut(now)
     return EpisodeInputs(
         video = video,
-        locale = T.locale,
+        locale = InterfaceLocale.formats,
         runtime = runtime,
         item = item?.takeIf { it.state.videoId == video.id },
         watched = marks.isWatched(video.id),

@@ -1,9 +1,14 @@
 package com.edde746.tortuga.format
 
+import com.edde746.tortuga.strings.InterfaceLocale
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class ByteSizeTest {
+    @AfterTest
+    fun reset() = InterfaceLocale.setSystemLanguages(listOf("en"))
+
     private val kib = 1024L
     private val mib = kib * 1024
     private val gib = mib * 1024
@@ -32,6 +37,16 @@ class ByteSizeTest {
     fun roundingUpTo1024MovesToTheNextUnit() {
         assertEquals("1 GB", formatByteSize((1023.6 * mib).toLong()))
         assertEquals("1023 MB", formatByteSize((1023.4 * mib).toLong()))
+    }
+
+    /** Mexico writes a point where Spain writes a comma, both in Spanish. */
+    @Test
+    fun theDecimalsAreTheSystemsRegions() {
+        val written = listOf("es-MX", "es-ES").map {
+            InterfaceLocale.setSystemLanguages(listOf(it))
+            formatByteSize(1536 * mib).take(3)
+        }
+        assertEquals(listOf("1.5", "1,5"), written)
     }
 
     @Test

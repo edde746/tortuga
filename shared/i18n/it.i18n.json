@@ -297,8 +297,7 @@
       "kilobytes": "${value} KB",
       "megabytes": "${value} MB",
       "gigabytes": "${value} GB",
-      "terabytes": "${value} TB",
-      "decimalSeparator": ","
+      "terabytes": "${value} TB"
     }
   },
   "streams": {
@@ -446,21 +445,6 @@
     "withCast": "Con ${names}",
     "castAndCrew": "Cast e troupe",
     "airs": "In onda il ${date}",
-    "date": "${day} ${month} ${year}",
-    "month": {
-      "jan": "gen",
-      "feb": "feb",
-      "mar": "mar",
-      "apr": "apr",
-      "may": "mag",
-      "jun": "giu",
-      "jul": "lug",
-      "aug": "ago",
-      "sep": "set",
-      "oct": "ott",
-      "nov": "nov",
-      "dec": "dic"
-    },
     "play": "Riproduci",
     "playEpisode": "Riproduci ${episode}",
     "resume": "Riprendi da ${time}",

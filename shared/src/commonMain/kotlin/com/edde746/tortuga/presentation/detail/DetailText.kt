@@ -2,7 +2,11 @@ package com.edde746.tortuga.presentation.detail
 
 import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.presentation.calendar.MILLIS_PER_DAY
-import com.edde746.tortuga.presentation.calendar.civilDate
+import com.edde746.tortuga.presentation.calendar.localDay
+import com.edde746.tortuga.presentation.calendar.localUtcOffsetSeconds
+import com.edde746.tortuga.presentation.calendar.localizedDate
+import com.edde746.tortuga.presentation.calendar.utcOffsetSeconds
+import com.edde746.tortuga.strings.InterfaceLocale
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
 import kotlin.time.Instant
@@ -43,36 +47,23 @@ internal object DetailText {
         }
     }
 
-    /** `May 6, 2019`: the calendar date [epochDay] (days since 1970-01-01). */
-    fun date(epochDay: Long): String {
-        val (year, month, day) = civilDate(epochDay)
-        return T.detail.date(monthName(month), day.toString(), year.toString())
-    }
+    /** `May 6, 2019`, in the order of the system's region: the calendar date [epochDay] (days since 1970-01-01). */
+    fun date(epochDay: Long): String = localizedDate(epochDay, "yMMMd", InterfaceLocale.formats)
 
-    /** The [date] of [instant] in UTC, the date addons mean by a release time. */
-    fun date(instant: Instant): String = date(instant.toEpochMilliseconds().floorDiv(MILLIS_PER_DAY))
+    /**
+     * The [date] of a release at [instant]. Addons send a plain date as midnight in UTC or in New York (Cinemeta), which
+     * is the date in UTC whatever the viewer's zone; any other time is a moment, on the viewer's own day.
+     */
+    fun date(instant: Instant, offsetSeconds: (Long) -> Int = ::localUtcOffsetSeconds): String {
+        val millis = instant.toEpochMilliseconds()
+        fun midnight(offset: Int) = (millis + offset * 1000L).mod(MILLIS_PER_DAY) < 1000
+        val plain = midnight(0) || midnight(utcOffsetSeconds("America/New_York", millis))
+        return date(if (plain) millis.floorDiv(MILLIS_PER_DAY) else localDay(millis, offsetSeconds))
+    }
 
     /**
      * `1994 · 2 h 22 min`; null for no parts. Callers isolate the parts that are content (an addon's release info or
      * runtime text, genres): each pair is joined again, so isolating here would nest.
      */
     fun join(parts: List<String>): String? = parts.reduceOrNull { first, second -> T.detail.infoJoin(first, second) }
-
-    private fun monthName(month: Int): String = with(T.detail.month) {
-        when (month) {
-            1 -> jan
-            2 -> feb
-            3 -> mar
-            4 -> apr
-            5 -> may
-            6 -> jun
-            7 -> jul
-            8 -> aug
-            9 -> sep
-            10 -> oct
-            11 -> nov
-            else -> dec
-        }
-    }
-
 }

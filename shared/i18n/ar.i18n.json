@@ -312,8 +312,7 @@
       "kilobytes": "${value} ك.ب",
       "megabytes": "${value} م.ب",
       "gigabytes": "${value} غ.ب",
-      "terabytes": "${value} ت.ب",
-      "decimalSeparator": "."
+      "terabytes": "${value} ت.ب"
     }
   },
   "streams": {
@@ -470,21 +469,6 @@
     "withCast": "بطولة ${names}",
     "castAndCrew": "طاقم التمثيل وفريق العمل",
     "airs": "يُعرض في ${date}",
-    "date": "${day} ${month} ${year}",
-    "month": {
-      "jan": "يناير",
-      "feb": "فبراير",
-      "mar": "مارس",
-      "apr": "أبريل",
-      "may": "مايو",
-      "jun": "يونيو",
-      "jul": "يوليو",
-      "aug": "أغسطس",
-      "sep": "سبتمبر",
-      "oct": "أكتوبر",
-      "nov": "نوفمبر",
-      "dec": "ديسمبر"
-    },
     "play": "تشغيل",
     "playEpisode": "تشغيل ${episode}",
     "resume": "استئناف ${time}",

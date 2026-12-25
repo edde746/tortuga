@@ -297,8 +297,7 @@
       "kilobytes": "${value} KB",
       "megabytes": "${value} MB",
       "gigabytes": "${value} GB",
-      "terabytes": "${value} TB",
-      "decimalSeparator": ","
+      "terabytes": "${value} TB"
     }
   },
   "streams": {
@@ -446,21 +445,6 @@
     "withCast": "Cu ${names}",
     "castAndCrew": "Distribuție și echipă",
     "airs": "Apare pe ${date}",
-    "date": "${day} ${month} ${year}",
-    "month": {
-      "jan": "ian.",
-      "feb": "feb.",
-      "mar": "mar.",
-      "apr": "apr.",
-      "may": "mai",
-      "jun": "iun.",
-      "jul": "iul.",
-      "aug": "aug.",
-      "sep": "sept.",
-      "oct": "oct.",
-      "nov": "nov.",
-      "dec": "dec."
-    },
     "play": "Redă",
     "playEpisode": "Redă ${episode}",
     "resume": "Reia de la ${time}",

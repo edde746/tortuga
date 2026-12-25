@@ -287,8 +287,7 @@
       "kilobytes": "${value} KB",
       "megabytes": "${value} MB",
       "gigabytes": "${value} GB",
-      "terabytes": "${value} TB",
-      "decimalSeparator": "."
+      "terabytes": "${value} TB"
     }
   },
   "streams": {
@@ -430,21 +429,6 @@
     "withCast": "นำแสดงโดย ${names}",
     "castAndCrew": "นักแสดงและทีมงาน",
     "airs": "ออกอากาศ ${date}",
-    "date": "${day} ${month} ${year}",
-    "month": {
-      "jan": "ม.ค.",
-      "feb": "ก.พ.",
-      "mar": "มี.ค.",
-      "apr": "เม.ย.",
-      "may": "พ.ค.",
-      "jun": "มิ.ย.",
-      "jul": "ก.ค.",
-      "aug": "ส.ค.",
-      "sep": "ก.ย.",
-      "oct": "ต.ค.",
-      "nov": "พ.ย.",
-      "dec": "ธ.ค."
-    },
     "play": "เล่น",
     "playEpisode": "เล่น ${episode}",
     "resume": "เล่นต่อ ${time}",

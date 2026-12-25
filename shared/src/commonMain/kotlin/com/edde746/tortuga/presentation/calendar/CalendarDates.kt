@@ -3,6 +3,9 @@ package com.edde746.tortuga.presentation.calendar
 /** The device time zone's offset from UTC at [epochMillis] in seconds, summer time included: `7200` for UTC+2. */
 internal expect fun localUtcOffsetSeconds(epochMillis: Long): Int
 
+/** The IANA time [zone]'s (`America/New_York`) offset from UTC at [epochMillis] in seconds, summer time included. */
+internal expect fun utcOffsetSeconds(zone: String, epochMillis: Long): Int
+
 /** The local calendar day (days since 1970-01-01) of [epochMillis] at [offsetSeconds] east of UTC. */
 internal fun localDay(epochMillis: Long, offsetSeconds: (Long) -> Int): Long =
     (epochMillis + offsetSeconds(epochMillis) * 1000L).floorDiv(MILLIS_PER_DAY)
@@ -38,6 +41,9 @@ internal expect fun localizedDate(epochDay: Long, skeleton: String, locale: Stri
  */
 internal fun gregorian(locale: String): String =
     if ("-u-" in locale) locale.replaceFirst("-u-", "-u-ca-gregory-") else "$locale-u-ca-gregory"
+
+/** What a formatter of [localizedDate] is made for. */
+internal data class DateFormatKey(val skeleton: String, val locale: String)
 
 internal const val MILLIS_PER_DAY = 86_400_000L
 

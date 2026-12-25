@@ -287,8 +287,7 @@
       "kilobytes": "${value} KB",
       "megabytes": "${value} MB",
       "gigabytes": "${value} GB",
-      "terabytes": "${value} TB",
-      "decimalSeparator": ","
+      "terabytes": "${value} TB"
     }
   },
   "streams": {
@@ -430,21 +429,6 @@
     "withCast": "Dibintangi ${names}",
     "castAndCrew": "Pemeran & kru",
     "airs": "Tayang ${date}",
-    "date": "${day} ${month} ${year}",
-    "month": {
-      "jan": "Jan",
-      "feb": "Feb",
-      "mar": "Mar",
-      "apr": "Apr",
-      "may": "Mei",
-      "jun": "Jun",
-      "jul": "Jul",
-      "aug": "Agu",
-      "sep": "Sep",
-      "oct": "Okt",
-      "nov": "Nov",
-      "dec": "Des"
-    },
     "play": "Putar",
     "playEpisode": "Putar ${episode}",
     "resume": "Lanjutkan ${time}",

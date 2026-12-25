@@ -287,8 +287,7 @@
       "kilobytes": "${value} KB",
       "megabytes": "${value} MB",
       "gigabytes": "${value} GB",
-      "terabytes": "${value} TB",
-      "decimalSeparator": ","
+      "terabytes": "${value} TB"
     }
   },
   "streams": {
@@ -430,21 +429,6 @@
     "withCast": "Diễn viên: ${names}",
     "castAndCrew": "Diễn viên và đoàn làm phim",
     "airs": "Lên sóng ${date}",
-    "date": "${day} ${month}, ${year}",
-    "month": {
-      "jan": "thg 1",
-      "feb": "thg 2",
-      "mar": "thg 3",
-      "apr": "thg 4",
-      "may": "thg 5",
-      "jun": "thg 6",
-      "jul": "thg 7",
-      "aug": "thg 8",
-      "sep": "thg 9",
-      "oct": "thg 10",
-      "nov": "thg 11",
-      "dec": "thg 12"
-    },
     "play": "Phát",
     "playEpisode": "Phát ${episode}",
     "resume": "Tiếp tục ${time}",

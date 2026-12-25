@@ -1,5 +1,7 @@
 package com.edde746.tortuga.format
 
+import com.edde746.tortuga.presentation.player.localizedDecimal
+import com.edde746.tortuga.strings.InterfaceLocale
 import com.edde746.tortuga.strings.T
 import kotlin.math.roundToLong
 
@@ -8,10 +10,10 @@ import kotlin.math.roundToLong
  * "💾 2.35 GB" is 2.35 × 1024³ bytes), so a size parsed from an addon's text reads back as the addon wrote it.
  * One decimal below 100 of a unit ("12.3 GB", "4 GB", "1.5 KB"), none from 100 ("850 MB"). Negative counts render as
  * zero. [keepZero] keeps a zero decimal below 100 ("4.0 GB"), for a count that changes as it shows (a cache, a speed):
- * its text then keeps its length as it moves.
+ * its text then keeps its length as it moves. The number is in the system's notation, as the player's are.
  */
 fun formatByteSize(bytes: Long, keepZero: Boolean = false): String {
-    if (bytes < 1024) return T.format.size.bytes(bytes.coerceAtLeast(0).toString())
+    if (bytes < 1024) return T.format.size.bytes(decimal(bytes.coerceAtLeast(0).toDouble(), 0))
     var unit = 0
     var value = bytes.toDouble()
     while (value >= 1024 && unit < UNITS - 1) {
@@ -24,11 +26,7 @@ fun formatByteSize(bytes: Long, keepZero: Boolean = false): String {
         unit++
         tenths = roundToTenths(value / 1024)
     }
-    val number = if (tenths % 10 == 0L && (!keepZero || tenths >= 1000)) {
-        (tenths / 10).toString()
-    } else {
-        "${tenths / 10}${T.format.size.decimalSeparator}${tenths % 10}"
-    }
+    val number = decimal(tenths / 10.0, if (tenths % 10 == 0L && (!keepZero || tenths >= 1000)) 0 else 1)
     return when (unit) {
         1 -> T.format.size.kilobytes(number)
         2 -> T.format.size.megabytes(number)
@@ -36,6 +34,10 @@ fun formatByteSize(bytes: Long, keepZero: Boolean = false): String {
         else -> T.format.size.terabytes(number)
     }
 }
+
+/** [value] with [fractionDigits] decimals, its thousands not grouped: 1023 MB as "1.023 MB" (German) would read as 1. */
+private fun decimal(value: Double, fractionDigits: Int): String =
+    localizedDecimal(value, fractionDigits, fractionDigits, InterfaceLocale.formats, grouping = false)
 
 private const val UNITS = 5 // B, KB, MB, GB, TB
 

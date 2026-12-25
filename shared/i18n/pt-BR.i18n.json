@@ -297,8 +297,7 @@
       "kilobytes": "${value} KB",
       "megabytes": "${value} MB",
       "gigabytes": "${value} GB",
-      "terabytes": "${value} TB",
-      "decimalSeparator": ","
+      "terabytes": "${value} TB"
     }
   },
   "streams": {
@@ -446,21 +445,6 @@
     "withCast": "Com ${names}",
     "castAndCrew": "Elenco e equipe",
     "airs": "Estreia em ${date}",
-    "date": "${day} de ${month} de ${year}",
-    "month": {
-      "jan": "jan.",
-      "feb": "fev.",
-      "mar": "mar.",
-      "apr": "abr.",
-      "may": "mai.",
-      "jun": "jun.",
-      "jul": "jul.",
-      "aug": "ago.",
-      "sep": "set.",
-      "oct": "out.",
-      "nov": "nov.",
-      "dec": "dez."
-    },
     "play": "Assistir",
     "playEpisode": "Assistir ${episode}",
     "resume": "Retomar ${time}",
