@@ -1,9 +1,12 @@
 package com.edde746.tortuga.downloads
 
+import com.edde746.tortuga.addons.Loadable
 import com.edde746.tortuga.data.downloads.DownloadStream
 import com.edde746.tortuga.data.library.librarySnapshot
 import com.edde746.tortuga.data.settings.DeviceSetting
 import com.edde746.tortuga.data.settings.ProfileSetting
+import com.edde746.tortuga.model.Stream
+import com.edde746.tortuga.playback.session.STREAM_ADDON
 import com.edde746.tortuga.playback.session.choice
 import com.edde746.tortuga.playback.session.json
 import com.edde746.tortuga.playback.session.urlStream
@@ -13,12 +16,14 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.utils.io.ByteReadChannel
+import kotlinx.coroutines.flow.last
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -172,6 +177,28 @@ class DownloadManagerTest {
 
         assertEquals(DownloadStatus.COMPLETED, h.download(id)?.status)
         assertEquals("Renamed", (h.data.downloads.download(id)?.stream as? DownloadStream.Picked)?.choice?.stream?.name)
+    }
+
+    @Test
+    fun aDeadLinkIsAskedForAgainPastTheCachedAnswer() = downloadsTest { h ->
+        h.serveCdn(bytes)
+        var answers = 0
+        h.routes["streams.example.com"] = {
+            val stream = """{"url":"https://links.example/${++answers}","behaviorHints":{"filename":"film.mkv"}}"""
+            respond("""{"streams":[$stream]}""", headers = headers(HttpHeaders.CacheControl to "max-age=3600"))
+        }
+        h.routes["links.example"] = { request ->
+            if (request.url.segments.last() == "1") respond("", HttpStatusCode.Gone) else redirectTo("https://cdn.example/film.mkv")
+        }
+        val manager = h.install()
+        val listed = h.graph.aggregator.streams(listOf(STREAM_ADDON), "movie", FILM.id).last().single().state
+        val stream = assertIs<Loadable.Ready<List<Stream>>>(listed).content.single()
+
+        val id = manager.enqueue(h.profileId, FILM, FILM.id, choice(stream)).id
+        h.settle()
+
+        assertEquals(DownloadStatus.COMPLETED, h.download(id)?.status)
+        assertEquals(2, answers)
     }
 
     @Test

@@ -280,16 +280,17 @@ internal class DownloadWorker(private val env: DownloadEnv, private val transfer
 
     /**
      * The stored stream no longer resolves (403, 404, 410): its addon's streams are fetched again (the ones the title
-     * carries for the video, when that addon sends the title, then its `/stream` answer) and the same stream found as
-     * the stream history finds it ([StreamChoice.indexOfRemembered]); gone when the addon no longer offers it.
+     * carries for the video, when that addon sends the title, then its `/stream` answer), past the cache, which may hold
+     * the dead link, and the same stream found as the stream history finds it ([StreamChoice.indexOfRemembered]); gone
+     * when the addon no longer offers it.
      */
     private suspend fun findAgain(row: DownloadRow, choice: StreamChoice): Step {
         val addon = env.ownerAddons(row.id).firstOrNull { it.transportUrl == choice.addonUrl }
             ?: return Step.Stop(Outcome.Failed(DownloadFailureKind.STREAM_GONE))
-        val sentMeta = env.aggregator.meta(listOf(addon), row.type, row.metaId).last().firstOrNull()?.state
+        val sentMeta = env.aggregator.meta(listOf(addon), row.type, row.metaId, fresh = true).last().firstOrNull()?.state
         val carried = (sentMeta as? Loadable.Ready)?.content?.carriedStreams(row.videoId).orEmpty()
         val streams = carried.takeIf { StreamChoice.indexOfRemembered(it, addon.transportUrl, choice) >= 0 }
-            ?: when (val state = env.aggregator.streams(listOf(addon), row.type, row.videoId).last().firstOrNull()?.state) {
+            ?: when (val state = env.aggregator.streams(listOf(addon), row.type, row.videoId, fresh = true).last().firstOrNull()?.state) {
                 is Loadable.Ready -> state.content
                 is Loadable.Error -> when (val error = state.error) {
                     AddonError.Timeout, is AddonError.Network -> return Step.Retry(DownloadFailure(DownloadFailureKind.NETWORK))

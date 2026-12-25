@@ -54,9 +54,12 @@ class AddonAggregator(
         require(concurrency > 0) { "concurrency must be positive" }
     }
 
-    /** Each addon's answer for the title, with the addon that sent it ([MetaItem.addon]) and as the answer to [id] ([MetaItem.askedBy]). */
-    fun meta(addons: List<Descriptor>, type: String, id: String): Flow<List<AddonLoadable<MetaItem>>> =
-        load(AggrRequest.meta(type, id).plan(addons), ContentKind.META) { addon, meta -> meta.copy(addon = addon).askedBy(id) }
+    /**
+     * Each addon's answer for the title, with the addon that sent it ([MetaItem.addon]) and as the answer to [id]
+     * ([MetaItem.askedBy]). [fresh] asks every addon past the transport's cache ([AddonTransport.resource]).
+     */
+    fun meta(addons: List<Descriptor>, type: String, id: String, fresh: Boolean = false): Flow<List<AddonLoadable<MetaItem>>> =
+        load(AggrRequest.meta(type, id).plan(addons), ContentKind.META, cachedHere = true, { addon, meta -> meta.copy(addon = addon).askedBy(id) }, fresh)
 
     /**
      * The title's meta from [addons]: the first answer in the installed order, taken once every addon before it has
@@ -68,8 +71,9 @@ class AddonAggregator(
             .firstOrNull { states -> states.takeWhile { it.state !is Loadable.Ready }.none { it.state == Loadable.Loading } }
             ?.firstNotNullOfOrNull { (it.state as? Loadable.Ready)?.content }
 
-    fun streams(addons: List<Descriptor>, type: String, id: String): Flow<List<AddonLoadable<List<Stream>>>> =
-        load(AggrRequest.streams(type, id).plan(addons), ContentKind.STREAMS)
+    /** Each addon's streams. [fresh] asks every addon past the transport's cache ([AddonTransport.resource]). */
+    fun streams(addons: List<Descriptor>, type: String, id: String, fresh: Boolean = false): Flow<List<AddonLoadable<List<Stream>>>> =
+        load(AggrRequest.streams(type, id).plan(addons), ContentKind.STREAMS, cachedHere = true, { _, streams -> streams }, fresh)
 
     /**
      * [streams] with each answer turned into [prepare]'s value (rows, badges) as it arrives, always off the main thread:
