@@ -119,6 +119,21 @@ class WatchedNextTest {
     }
 
     @Test
+    fun goingOnToTheEpisodeLeftPartwayKeepsItsPosition() = runTest {
+        watchedThrough(4)
+        data.library.recordProgress(p, show.id, e(5), 600_000, duration, show)
+        // Back to the one before, watched already, then its Next.
+        data.library.recordProgress(p, show.id, e(4), 30_000, duration, show)
+        data.library.advanceToVideo(p, show, e(5))
+        assertEquals(e(5) to 600_000L, state().let { it.videoId to it.timeOffset })
+        // The same from further back: the next one is watched too, and the step ends on S1E5.
+        data.library.advanceToVideo(p, show, e(2))
+        assertEquals(e(5) to 600_000L, state().let { it.videoId to it.timeOffset })
+        data.library.advanceToVideo(p, show, e(6))
+        assertEquals(e(6) to 1L, state().let { it.videoId to it.timeOffset }, "another episode starts at its start")
+    }
+
+    @Test
     fun aRewatchLeavesContinueWatchingOnTheEpisodeItHad() = runTest {
         watchedThrough(5)
         data.library.recordProgress(p, show.id, e(6), 400_000, duration, show)

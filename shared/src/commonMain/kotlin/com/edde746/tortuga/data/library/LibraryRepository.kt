@@ -335,13 +335,15 @@ class LibraryRepository internal constructor(private val db: Db) {
     /**
      * Moves the pointer to [videoId] of [meta] (stremio-core `advance_to_video`) as the user asks for it as the next one:
      * it starts unwatched at position 1 ms, which keeps the item in Continue Watching; a video already watched moves on
-     * past it ([LibraryItemState.settled]). [itemId]: the item the playback records to, as for [recordProgress]; null is
-     * the title's.
+     * past it ([LibraryItemState.settled]). An item that rests on the episode this ends at, with a position (a later one
+     * left partway, then an earlier one played), keeps it. [itemId]: the item the playback records to, as for
+     * [recordProgress]; null is the title's.
      */
     suspend fun advanceToVideo(profileId: String, meta: MetaItem, videoId: String, itemId: String? = null) {
         db.write {
             val row = playedRow(profileId, itemId, meta) ?: return@write
-            save(row.advancedTo(videoId), meta)
+            val advanced = row.advancedTo(videoId).settled(meta, now())
+            save(if (row.time_offset > 0 && advanced.video_id == row.video_id) row else advanced, meta)
         }
     }
 
