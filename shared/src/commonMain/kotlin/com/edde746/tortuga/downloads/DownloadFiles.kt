@@ -159,7 +159,10 @@ internal class DownloadFiles(private val fileSystem: FileSystem) {
         false
     }
 
-    /** [path] isn't there; false too when that can't be told. */
+    /**
+     * No file shows at [path]; false when reading that throws. The files of a volume that went away count as missing too:
+     * the caller looks whether it is still there, after ([DownloadEnv.presentPath]).
+     */
     fun missing(path: Path): Boolean = try {
         fileSystem.metadataOrNull(path) == null
     } catch (_: IOException) {

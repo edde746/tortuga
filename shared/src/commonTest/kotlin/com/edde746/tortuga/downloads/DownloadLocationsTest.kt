@@ -176,6 +176,31 @@ class DownloadLocationsTest {
         assertNotNull(manager.localVideo(h.profileId, SHOW.id, "tt0903747:1:1"))
     }
 
+    /** A network share that drops while the launch goes through its files, whichever file it is at. */
+    @Test
+    fun aDriveThatGoesAwayWhileTheLaunchLooksForItsFilesKeepsItsDownloads() {
+        for (operations in 0..5) downloadsTest(fake = true) { h ->
+            val folder = DownloadLocation.folder(Path(h.root, "media").toString())
+            h.platform.choosesFolder = true
+            h.platform.locationList = listOf(folder)
+            val ids = listOf(h.completed(FILM.id, FILM.id, folder.id), h.completed(SHOW.id, "tt0903747:1:1", folder.id))
+            listOf(FILM.id, "tt0903747:1:1").forEach { touch(Path(folder.path, "Movies", "$it.mkv")) }
+
+            h.io.held = true
+            h.install()
+            repeat(operations) {
+                h.io.held = false
+                h.io.held = true
+                h.settle()
+            }
+            SystemFileSystem.atomicMove(Path(folder.path), Path(h.root, "away"))
+            h.io.held = false
+            h.settle()
+
+            assertEquals(ids.map { DownloadStatus.COMPLETED }, ids.map { h.download(it)?.status }, "gone after $operations file operations")
+        }
+    }
+
     @Test
     fun anEpisodeQueuedFromTheSavedTitleKeepsTheAddonsPicturesWhenItsCardIsGone() = downloadsTest(fake = true) { h ->
         h.serveCdn(bytes)

@@ -1028,13 +1028,16 @@ class DownloadManager internal constructor(
      * queue it again; artwork likewise is missing again.
      */
     private suspend fun checkFiles() {
-        // Asked once per location and top folder.
+        // Asked once per location and top folder, and again for each file not found there: a drive or a network share
+        // that went away meanwhile shows none of its files.
         val directories = HashMap<Pair<String, String>, String?>()
         suspend fun gone(locationId: String, path: String): Boolean {
             val place = locationId to path.substringBefore('/')
             if (place !in directories) directories[place] = env.presentPath(locationId, path)
             val directory = directories[place] ?: return false
-            return env.io { missing(child(directory, path)) }
+            if (!env.io { missing(child(directory, path)) }) return false
+            directories[place] = env.presentPath(locationId, path)
+            return directories[place] != null
         }
         for (row in repo.withStatus(listOf(DownloadStatus.COMPLETED))) {
             if (row.relativePath == null || !gone(row.locationId, row.relativePath)) continue
