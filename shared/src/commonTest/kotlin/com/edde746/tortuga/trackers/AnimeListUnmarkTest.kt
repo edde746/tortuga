@@ -31,6 +31,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 /**
  * A season or show unmarked in Detail, as MyAnimeList's list gets it: through the
@@ -58,6 +59,7 @@ class AnimeListUnmarkTest {
             realProviders = listOf(MalProvider(trackerSetup(list.client), "client-id")),
             idResolver = StremioTrackerIdResolver(mappings),
         ).also { fixtures += it }
+        list.now = f.clock::now
         f.connect(MYANIMELIST)
         return f
     }
@@ -240,6 +242,56 @@ class AnimeListUnmarkTest {
         assertEquals(emptyList(), f.queued())
     }
 
+    /** A score changes the entry too, but it is this device's, given beside the mark: before it or after it. */
+    @Test
+    fun aScoreGivenWhileAMarkWaitsDoesNotOutdateIt() = runTest {
+        for (scoreFirst in listOf(true, false)) {
+            val list = MalList(this, mutableMapOf(HUNTER_X_HUNTER to 148), completed = setOf(HUNTER_X_HUNTER))
+            val f = connected(list)
+            if (scoreFirst) {
+                list.failNextRead = { Answer(503) }
+                f.coordinator.rate(hunterXHunter, 8)
+                f.drain()
+            }
+            list.failNextRead = { Answer(503) }
+            f.coordinator.marks.onMarked(WatchedMark.Video(hunterXHunter, "tt2098220:1:3", watched = true))
+            f.drain()
+            if (!scoreFirst) f.coordinator.rate(hunterXHunter, 8)
+            f.coordinator.replayQueuedWrites()
+            f.drain()
+            assertEquals(listOf("$HUNTER_X_HUNTER=3 rewatching", "$HUNTER_X_HUNTER score=8"), list.writes, "score first: $scoreFirst")
+            assertEquals(emptyList(), f.queued())
+        }
+    }
+
+    /** An episode watched, or a film unmarked, out of reach of the service, and the title finished on another device since. */
+    @Test
+    fun aLateMarkLeavesATitleFinishedSinceAsItIs() = runTest {
+        val film = movieMeta("tt5311514")
+        val marks = listOf(
+            HUNTER_X_HUNTER to WatchedMark.Video(hunterXHunter, "tt2098220:1:3", watched = true),
+            YOUR_NAME to WatchedMark.Title(film.id, film.type, film, watched = false),
+        )
+        for ((entry, mark) in marks) {
+            for (finishedSince in listOf(true, false)) {
+                val list = MalList(this, mutableMapOf(HUNTER_X_HUNTER to 148, YOUR_NAME to 1), completed = setOf(HUNTER_X_HUNTER, YOUR_NAME))
+                val f = connected(list)
+                list.changedAt = f.clock.now()
+                f.advance(10.seconds)
+                list.failNextRead = { Answer(503) }
+                f.coordinator.marks.onMarked(mark)
+                f.drain()
+                assertEquals(1, f.queued().size)
+                if (finishedSince) list.changedAt = f.clock.now()
+                f.coordinator.replayQueuedWrites()
+                f.drain()
+                val written = if (entry == YOUR_NAME) "$entry=0" else "$entry=3 rewatching"
+                assertEquals(if (finishedSince) emptyList() else listOf(written), list.writes)
+                assertEquals(emptyList(), f.queued())
+            }
+        }
+    }
+
     private fun show(id: String, vararg episodesPerSeason: Int) = MetaItem(
         MetaItemPreview(id = id, type = "series", name = "A show"),
         videos = episodesPerSeason.withIndex().flatMap { (index, count) ->
@@ -253,19 +305,23 @@ class AnimeListUnmarkTest {
         const val HERO_ACADEMIA_1 = 31964
         const val HERO_ACADEMIA_2 = 33486
         const val HERO_ACADEMIA_3 = 36456
+        const val YOUR_NAME = 32281
     }
 }
 
 /**
  * The user's MyAnimeList list as its API answers it (`GET /anime/{id}?fields=…`, `PUT /anime/{id}/my_list_status`):
  * [progress] per entry on it, the [completed] entries answering as completed, each write it took in [writes] as
- * `id=episodes` (` rewatching` added for a rewatch's). [failNextRead] answers the next read in the entry's place, or
- * throws for a transport failure; [failNextWrite] answers the next write 503.
+ * `id=episodes` (` rewatching` added for a rewatch's) or `id score=n`. An entry last changed at [changedAt], which each
+ * write moves to [now]. [failNextRead] answers the next read in the entry's place, or throws for a transport failure;
+ * [failNextWrite] answers the next write 503.
  */
 private class MalList(scope: TestScope, private val progress: MutableMap<Int, Int>, private val completed: Set<Int> = emptySet()) {
     val writes = mutableListOf<String>()
     var failNextRead: (() -> Answer)? = null
     var failNextWrite = false
+    var now: () -> Instant? = { null }
+    var changedAt: Instant? = null
 
     /** How many requests the list was sent. */
     var requests = 0
@@ -296,15 +352,21 @@ private class MalList(scope: TestScope, private val progress: MutableMap<Int, In
             HttpMethod.Get -> failNextRead?.let { failure ->
                 failNextRead = null
                 failure()
-            } ?: Answer(200, """{"id":$id,"my_list_status":{"status":"${if (id in completed) "completed" else "watching"}","num_episodes_watched":$episodes,"is_rewatching":false}}""")
+            } ?: run {
+                val status = if (id in completed) "completed" else "watching"
+                val updated = changedAt?.let { ""","updated_at":"$it"""" }.orEmpty()
+                Answer(200, """{"id":$id,"my_list_status":{"status":"$status","num_episodes_watched":$episodes,"is_rewatching":false$updated}}""")
+            }
             HttpMethod.Put -> if (failNextWrite) {
                 failNextWrite = false
                 Answer(503)
             } else {
                 val form = parseQueryString(body)
-                val written = checkNotNull(form["num_watched_episodes"]).toInt()
+                changedAt = now()
+                val score = form["score"]
+                val written = if (score != null) episodes else checkNotNull(form["num_watched_episodes"]).toInt()
                 progress[id] = written
-                writes += "$id=$written" + if (form["is_rewatching"] == "true") " rewatching" else ""
+                writes += if (score != null) "$id score=$score" else "$id=$written" + if (form["is_rewatching"] == "true") " rewatching" else ""
                 Answer(200, """{"status":"watching","num_episodes_watched":$written,"is_rewatching":false}""")
             }
             else -> error("unexpected $method $path")

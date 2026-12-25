@@ -732,7 +732,8 @@ class TrackerCoordinator internal constructor(
 
     /**
      * [send]'s write of [score] (`null`: the removal) to [tracker], run in its service's channel; whether a request went
-     * out. Queued for a retry when it fails or the service asked to wait.
+     * out. Queued for a retry when it fails or the service asked to wait, and behind a mark of the same list entry that
+     * waits: a score changes the entry, and the mark, older than that then, would change nothing.
      */
     private suspend fun applyRating(tracker: Rating, rating: QueuedRating, score: Int?, send: RatingSend): Boolean {
         val b = current(tracker)?.takeIf { it.takes(rating.contentType) }
@@ -744,6 +745,11 @@ class TrackerCoordinator internal constructor(
         if (held(b.service)) {
             Log.i(TAG) { "${b.service.id}: rating not sent, the service asked to wait" }
             send.state = retryRating(tracker, b, key, rating, score)
+            return false
+        }
+        if (markWaits(tracker, rating.target)) {
+            send.state = retryRating(tracker, b, key, rating, score)
+            replayQueuedWrites()
             return false
         }
         try {
@@ -762,6 +768,16 @@ class TrackerCoordinator internal constructor(
         invalidate(b.service, key, appliedProgress = null)
         send.state = UserScoreState.SAVED
         return true
+    }
+
+    /** Whether a mark of [target]'s entry on the list [tracker] keeps waits in the queue. */
+    private suspend fun markWaits(tracker: Rating, target: RatingTarget): Boolean {
+        if (tracker !is SeriesProgress) return false
+        fun entry(anime: AnimeIds?) = tracker.seriesEntryId(TrackerContext(metaId = "", videoId = "", kind = TrackerMediaKind.MOVIE, anime = anime))
+        val rated = entry(target.anime) ?: return false
+        return queue.pending(profileId).any { row ->
+            row.service == tracker.service && (row.content as? QueuedTrackerContent.Mark)?.let { entry(it.context.anime) } == rated
+        }
     }
 
     /** Queues a rating that didn't go out; its line's state then, `null` when the account is gone. */
@@ -1075,14 +1091,14 @@ class TrackerCoordinator internal constructor(
     }
 
     /**
-     * [items] to [tracker]: several only to a history tracker, which takes them in one request. Returns the items the
-     * service answered it doesn't know.
+     * [items] to [tracker], a replay's with when each was marked: several only to a history tracker, which takes them in
+     * one request. Returns the items the service answered it doesn't know.
      */
     private suspend fun write(tracker: Tracker, items: List<HistoryItem>, watched: Boolean): List<HistoryItem> {
         when {
             tracker is EpisodeHistory -> return tracker.writeHistory(items, watched)
             watched -> tracker.markWatched(items.single().context, items.single().watchedAt)
-            else -> tracker.markUnwatched(items.single().context)
+            else -> tracker.markUnwatched(items.single().context, items.single().watchedAt)
         }
         return emptyList()
     }
@@ -1200,12 +1216,15 @@ class TrackerCoordinator internal constructor(
         sendQueued(queue.pending(profileId).filter { it.id in ids }, deferred)
     }
 
-    /** Sends [rows] in their order, each through its service's channel, and returns once all of them had their turn. */
+    /**
+     * Sends [rows] in their order, each through its service's channel, and returns once all of them had their turn.
+     * Ratings go last: one changes an anime list's entry, and a mark older than that change may no longer count.
+     */
     private suspend fun sendQueued(rows: List<QueuedTrackerWrite>, deferred: MutableSet<TrackerService>) {
         val sends = mutableListOf<Deferred<Boolean>>()
         // A history tracker's rows go out together per direction, as a season mark's do; a series entry's one by one.
         val batches = LinkedHashMap<Pair<Tracker, Boolean>, MutableList<Replay>>()
-        for (row in rows) {
+        for (row in rows.sortedBy { it.content is QueuedTrackerContent.Rate }) {
             val b = sendsNow(row) ?: continue
             when (val content = row.content) {
                 is QueuedTrackerContent.Rate -> {
@@ -1308,7 +1327,7 @@ class TrackerCoordinator internal constructor(
         // Behind a set-back of its entry that didn't go through this pass.
         if (watched && live.any { setBackWaits(tracker, it.mark.context) }) return false
         return replay(tracker, live.map { it.row }, deferred) {
-            val rejected = write(tracker, live.map { HistoryItem(it.mark.context, if (watched) Instant.fromEpochMilliseconds(it.row.watchedAt) else null) }, watched)
+            val rejected = write(tracker, live.map { HistoryItem(it.mark.context, Instant.fromEpochMilliseconds(it.row.watchedAt)) }, watched)
             if (rejected.isNotEmpty()) Log.w(TAG) { "${tracker.service.id}: ${rejected.size} queued write(s) dropped, the service doesn't know the item" }
         }
     }

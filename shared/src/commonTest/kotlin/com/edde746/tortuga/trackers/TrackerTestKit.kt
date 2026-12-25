@@ -161,7 +161,7 @@ internal class FakeRealtimeTracker(service: TrackerService, scope: TestScope, lo
     override suspend fun writeHistory(items: List<HistoryItem>, watched: Boolean): List<HistoryItem> {
         call(
             if (watched) "watched" else "unwatched",
-            items.joinToString(", ") { item -> "${item.context.videoId}${item.watchedAt?.let { " at=${it.toEpochMilliseconds()}" }.orEmpty()}" },
+            items.joinToString(", ") { item -> "${item.context.videoId}${item.watchedAt?.takeIf { watched }?.let { " at=${it.toEpochMilliseconds()}" }.orEmpty()}" },
             items.first().context,
         )
         return emptyList()
