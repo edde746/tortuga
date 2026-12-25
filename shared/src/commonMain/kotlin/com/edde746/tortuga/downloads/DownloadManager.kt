@@ -74,8 +74,9 @@ import kotlin.time.TimeSource
  *   at a time (1 by default). A transfer that fails is retried 3 times, 30 s apart; 3 downloads failing in a row stop
  *   the queue until the user acts; a full disk stops it too.
  * - **Each attempt** resolves the stream right before it starts ([com.edde746.tortuga.playback.resolve.StreamResolver]:
- *   the resolved link's final URL, size, hash and file name), checks the free space against the size, and transfers into
- *   a `.part` file through the platform's [DownloadTransport], resuming with `Range`/`If-Range`. A 403, 404 or 410
+ *   the resolved link's final URL, size, hash and file name), checks the free space against the size and what the
+ *   running transfers still have to write (one that doesn't fit beside them waits until one ends), and transfers into a
+ *   `.part` file through the platform's [DownloadTransport], resuming with `Range`/`If-Range`. A 403, 404 or 410
  *   re-resolves from the original stream (the addon's streams fetched again, the same stream found as the stream
  *   history finds it); the transfer restarts from zero only when the new file isn't the same. The final size is
  *   verified and the file moved into place atomically.
@@ -129,6 +130,12 @@ class DownloadManager internal constructor(
      * platform asks ([retryUnreachable]) or, in the foreground, [unreachablePause] has passed.
      */
     private val unreachable = MutableStateFlow<Set<Long>>(emptySet())
+
+    /**
+     * Queued downloads that don't fit beside what the running ones still have to write ([Outcome.NoRoom]): while one is
+     * queued none starts, until a running one ends or the user acts.
+     */
+    private val noRoom = MutableStateFlow<Set<Long>>(emptySet())
 
     /** How long the [unreachable] downloads are held in the foreground; longer each time in a row, up to [MAX_UNREACHABLE_PAUSE]. */
     private var unreachablePause = UNREACHABLE_PAUSE
@@ -194,9 +201,10 @@ class DownloadManager internal constructor(
     suspend fun awaitHandOver() {
         withTimeoutOrNull(HAND_OVER_LIMIT) {
             started.await()
-            combine(combine(rows.filterNotNull(), unreachable, ::Pair), runningIds, transfers.awaited, stopped, env.network) { (rows, held), running, awaited, stop, network ->
-                val waits = stop == null && env.networkAllows(network) && running.size < slots() &&
-                    rows.any { it.status == DownloadStatus.QUEUED && it.owners.isNotEmpty() && it.id !in held && it.id !in running }
+            combine(combine(rows.filterNotNull(), unreachable, noRoom, ::Triple), runningIds, transfers.awaited, stopped, env.network) { (rows, held, noRoom), running, awaited, stop, network ->
+                val queued = rows.filter { it.status == DownloadStatus.QUEUED }
+                val waits = stop == null && env.networkAllows(network) && running.size < slots() && queued.none { it.id in noRoom } &&
+                    queued.any { it.owners.isNotEmpty() && it.id !in held && it.id !in running }
                 !waits && running.all { it.toString() in awaited }
             }.first { it }
         }
@@ -702,7 +710,9 @@ class DownloadManager internal constructor(
         if (!ready || stopped.value != null || !env.networkAllows()) return
         val slots = slots() - running.size
         if (slots <= 0) return
-        repo.queued().asSequence()
+        val queued = repo.queued()
+        if (queued.any { it.id in noRoom.value }) return
+        queued.asSequence()
             .filter { it.id !in running && it.id !in purging && it.id !in unreachable.value }
             .take(slots)
             .forEach { start(it.id, attached = null) }
@@ -764,11 +774,13 @@ class DownloadManager internal constructor(
         try {
             val reported = transfers.live.value[id]?.bytes
             transfers.clear(id)
-            // A pause or a network hold keeps the resolve for the next attempt; any other end forgets it.
-            if (reason != StopReason.PAUSE && reason != StopReason.REQUEUE && outcome != Outcome.Requeue) worker.forget(id)
+            // A pause, a network hold or a wait for room keeps the resolve for the next attempt; any other end forgets it.
+            if (reason != StopReason.PAUSE && reason != StopReason.REQUEUE && outcome != Outcome.Requeue && outcome != Outcome.NoRoom) worker.forget(id)
             writeEnd(id, reason, outcome, reported)
         } finally {
             running.remove(id)
+            // The transfers it had no room beside may have ended meanwhile: with none running it tries again now.
+            noRoom.value = if (outcome == Outcome.NoRoom && running.isNotEmpty()) noRoom.value + id else emptySet()
             runningIds.value = running.keys.toSet()
             entry.ended.complete(Unit)
         }
@@ -807,7 +819,7 @@ class DownloadManager internal constructor(
                         }
                     }
                     outcome == Outcome.DiskFull -> diskFull(id)
-                    outcome == Outcome.Requeue -> {
+                    outcome == Outcome.Requeue || outcome == Outcome.NoRoom -> {
                         repo.setTransferring(id, false)
                         keepProgress(id, reported)
                         repo.setStatus(id, DownloadStatus.QUEUED)
@@ -941,6 +953,7 @@ class DownloadManager internal constructor(
         stopped.value = null
         unreachablePause = UNREACHABLE_PAUSE
         unreachable.value = emptySet()
+        noRoom.value = emptySet()
     }
 
     // ---- Owners and deleting ------------------------------------------------------------------------------------------
@@ -1066,7 +1079,9 @@ class DownloadManager internal constructor(
 
     // ---- Queueing ------------------------------------------------------------------------------------------------------
 
+    /** Queues the failed or cancelled [row] again; one without a stream stays as it is, waiting for a pick. */
     private suspend fun retryNow(row: DownloadRow) {
+        if (row.stream == DownloadStream.None) return
         moveIfGone(row)
         repo.requeue(row.id)
     }
@@ -1081,7 +1096,6 @@ class DownloadManager internal constructor(
         val selected = mutableLocations.value.selected
         if (row.locationId == selected) return
         if (row.failure?.kind != DownloadFailureKind.FILE_TOO_LARGE && env.presentPath(row.locationId, row.relativePath) != null) return
-        if (row.stream == DownloadStream.None) return
         Log.i(TAG) { "download ${row.id}: moved from its location to the one chosen now" }
         repo.move(row.id, selected)
     }
@@ -1146,6 +1160,7 @@ class DownloadManager internal constructor(
         videos: List<Video>,
         reference: StreamChoice?,
         keepSynced: Boolean,
+        atMost: Int = Int.MAX_VALUE,
     ): QueuedEpisodes {
         if (videos.isEmpty()) return QueuedEpisodes(0, 0)
         chooseLocation(meta.id)
@@ -1157,10 +1172,10 @@ class DownloadManager internal constructor(
         var withoutStream = 0
         var keepSavedMeta = keepSynced
         for (video in videos) {
+            if (queued >= atMost) break
             val existing = repo.byVideo(meta.id, video.id)
             if (existing != null && existing.status != DownloadStatus.FAILED && existing.status != DownloadStatus.CANCELLED) {
                 repo.addOwner(existing.id, profileId, byHand = !keepSynced)
-        atMost: Int = Int.MAX_VALUE,
                 continue
             }
             val choice = picker.stream(profileId, meta, video.id, last, addons, settings)
@@ -1172,7 +1187,6 @@ class DownloadManager internal constructor(
             } else {
                 withoutStream++
             }
-            if (queued >= atMost) break
         }
         return QueuedEpisodes(queued, withoutStream)
     }

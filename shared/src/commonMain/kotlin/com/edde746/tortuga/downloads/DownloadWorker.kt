@@ -44,6 +44,9 @@ internal sealed interface Outcome {
      */
     data object Unreachable : Outcome
 
+    /** Back to the queue, held until another download ends: it fits the volume, but not beside what the running transfers still write. */
+    data object NoRoom : Outcome
+
     /** The download no longer exists. */
     data object Gone : Outcome
 }
@@ -53,7 +56,8 @@ internal sealed interface Outcome {
  * resolves the stream right before each attempt (or reuses the download's last resolve while it is [REUSE_WINDOW]
  * old and the download's stream unchanged: an addon's service may mint a new URL per resolve), refuses an error video
  * ([ResolvedStream.errorVideo]) and a playlist (HLS, DASH: its link's extension, else the transferred file's first
- * bytes, [isDocument]), checks the free space, transfers into the `.part` file resuming what is there (none when the
+ * bytes, [isDocument]), checks the free space (one that fits only without the transfers running now ends
+ * [Outcome.NoRoom]), transfers into the `.part` file resuming what is there (none when the
  * file starts afresh: a part a failed deletion left there is another file's), recovers an expired link (re-resolving
  * the original stream, else finding the same stream in its addon's answer again; once more each time the `.part` grew
  * since the last recovery, so a link that delivers nothing ends it), restarts from zero only when the file isn't the
@@ -70,6 +74,9 @@ internal sealed interface Outcome {
 internal class DownloadWorker(private val env: DownloadEnv, private val transfers: Transfers, private val timeSource: TimeSource) {
     /** Each download's last resolve, in memory only (its URL and headers carry keys), by download id. Main thread. */
     private val resolves = mutableMapOf<Long, LastResolve>()
+
+    /** The transfers running now, by download id. Main thread. */
+    private val writing = mutableMapOf<Long, Writing>()
 
     /** Forgets [id]'s last resolve: it completed, failed, was cancelled or deleted. */
     fun forget(id: Long) {
@@ -98,8 +105,12 @@ internal class DownloadWorker(private val env: DownloadEnv, private val transfer
                 path = row.relativePath ?: return Outcome.Requeue
                 expected = row.totalBytes
                 startedWith = row.downloadedBytes
-                env.repo.setStatus(id, DownloadStatus.DOWNLOADING)
-                result = transfers.await(id.toString(), reattached, stopping)
+                val running = reattached
+                val offset = env.io { size(Path("${child(directory, path)}${DownloadNames.PART}")) } ?: 0L
+                result = whileWriting(id, Writing(directory, row.totalBytes, offset, maxOf(offset, row.downloadedBytes))) {
+                    env.repo.setStatus(id, DownloadStatus.DOWNLOADING)
+                    transfers.await(id.toString(), running, stopping)
+                }
                 reattached = null
             } else {
                 env.repo.setStatus(id, DownloadStatus.RESOLVING)
@@ -134,12 +145,9 @@ internal class DownloadWorker(private val env: DownloadEnv, private val transfer
                     offset = 0
                 }
                 startedWith = maxOf(offset, row.downloadedBytes)
-                val left = stream.size?.let { (it - offset).coerceAtLeast(0) }
-                if (left != null) {
-                    val free = env.io { env.platform.freeBytes(directory) }
-                    val needed = if (offset > 0 && env.platform.transport.resumesThroughCopy) 2 * left else left
-                    if (!StorageFloor.fits(free, needed)) return Outcome.Failed(DownloadFailureKind.NOT_ENOUGH_SPACE)
-                }
+                val needed = stream.size?.let { toWrite(it, offset) }
+                val free = env.io { env.platform.freeBytes(directory) }
+                if (needed != null && !StorageFloor.fits(free, needed)) return Outcome.Failed(DownloadFailureKind.NOT_ENOUGH_SPACE)
                 if (size != null && env.io { env.platform.maxFileBytes(directory) }?.let { size > it } == true) {
                     return Outcome.Failed(DownloadFailureKind.FILE_TOO_LARGE)
                 }
@@ -148,6 +156,12 @@ internal class DownloadWorker(private val env: DownloadEnv, private val transfer
                 if (size != null && offset == size) {
                     result = TransferResult.Completed(offset, row.validator)
                 } else {
+                    // Counted and taken without suspending between, so two starting at once don't both take the same room.
+                    val others = writing.entries.filter { it.value.directory == directory }.sumOf { (other, transfer) -> stillToWrite(other, transfer) }
+                    if (others > 0 && !StorageFloor.fits(free, others + (needed ?: 0))) {
+                        Log.i(TAG) { "download $id: no room beside the transfers running now; it waits for one to end" }
+                        return Outcome.NoRoom
+                    }
                     val request = TransferRequest(
                         id = id.toString(),
                         url = stream.url,
@@ -159,9 +173,11 @@ internal class DownloadWorker(private val env: DownloadEnv, private val transfer
                         title = title(row),
                         wifiOnly = env.wifiOnly(),
                     )
-                    env.repo.setStatus(id, DownloadStatus.DOWNLOADING)
-                    env.repo.setTransferring(id, true)
-                    result = transfers.transfer(request, stopping)
+                    result = whileWriting(id, Writing(directory, stream.size, offset, arrived = offset)) {
+                        env.repo.setStatus(id, DownloadStatus.DOWNLOADING)
+                        env.repo.setTransferring(id, true)
+                        transfers.transfer(request, stopping)
+                    }
                 }
             }
             env.repo.setTransferring(id, false)
@@ -221,6 +237,29 @@ internal class DownloadWorker(private val env: DownloadEnv, private val transfer
                 TransferResult.Stopped -> return Outcome.Requeue
             }
         }
+    }
+
+    /** Runs [transfer] with what it still has to write counted against the room of the downloads that start meanwhile. */
+    private inline fun whileWriting(id: Long, entry: Writing, transfer: () -> TransferResult): TransferResult {
+        writing[id] = entry
+        try {
+            return transfer()
+        } finally {
+            writing.remove(id)
+        }
+    }
+
+    /** What a transfer of a file of [total] bytes writes from [offset] on ([DownloadTransport.resumesThroughCopy]). */
+    private fun toWrite(total: Long, offset: Long): Long {
+        val left = (total - offset).coerceAtLeast(0)
+        return if (offset > 0 && env.platform.transport.resumesThroughCopy) 2 * left else left
+    }
+
+    /** What [transfer], the download [id]'s, has yet to write; 0 while its file's size isn't known. */
+    private fun stillToWrite(id: Long, transfer: Writing): Long {
+        val live = transfers.live.value[id]
+        val total = live?.totalBytes ?: transfer.total ?: return 0
+        return (toWrite(total, transfer.offset) - ((live?.bytes ?: transfer.arrived) - transfer.offset)).coerceAtLeast(0)
     }
 
     /**
@@ -372,6 +411,12 @@ internal class DownloadWorker(private val env: DownloadEnv, private val transfer
 
     /** A resolve kept for the next attempt of the download while its stream is still [from]. */
     private class LastResolve(val stream: ResolvedStream, val from: DownloadStream, val at: TimeMark)
+
+    /**
+     * A running transfer into [directory] of a file of [total] bytes, from [offset] on; [arrived]: the bytes in place
+     * before its first progress.
+     */
+    private class Writing(val directory: String, val total: Long?, val offset: Long, val arrived: Long)
 
     private sealed interface Step {
         class Go(val stream: ResolvedStream) : Step

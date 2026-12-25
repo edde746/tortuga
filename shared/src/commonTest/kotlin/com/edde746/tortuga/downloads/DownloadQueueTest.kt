@@ -400,6 +400,47 @@ class DownloadQueueTest {
         assertEquals(3, h.fakeTransport.started.size)
     }
 
+    /** The system writes on while the app is suspended, when nothing looks at the volume: what starts ahead has to fit. */
+    @Test
+    fun aDownloadThatDoesntFitBesideTheRunningOnesWaitsForOneToEnd() = downloadsTest(fake = true) { h ->
+        h.serveCdn(bytes)
+        h.fakeTransport.runsWhileSuspended = true
+        h.graph.setForeground(true)
+        val size = bytes.size.toLong()
+        fun room(files: Int) = StorageFloor.BYTES + files * size + size / 2
+        h.platform.free = room(files = 2)
+        val manager = h.install()
+        val ids = (1..4).map { episode ->
+            h.wallClock.now += 1000
+            manager.enqueue(h.profileId, SHOW, SHOW.videos[episode - 1].id, cdnChoice("$episode.mkv")).id
+        }
+        h.settle()
+
+        h.graph.setForeground(false)
+        h.settle()
+        assertEquals(ids.take(2).map { it.toString() }, h.fakeTransport.started.map { it.id })
+        assertEquals(DownloadStatus.QUEUED, h.download(ids[2])?.status)
+        withTimeout(1.seconds) { manager.awaitHandOver() }
+
+        // The first is on the disk now, and the second has half of its file to go.
+        h.platform.free = room(files = 0) + size / 2
+        h.fakeTransport.progress(ids[1].toString(), size / 2, size)
+        h.complete(h.fakeTransport.started[0])
+        assertEquals(2, h.fakeTransport.started.size)
+        assertEquals(DownloadStatus.COMPLETED, h.download(ids[0])?.status)
+
+        // The user made room, for one.
+        h.platform.free = room(files = 1)
+        h.complete(h.fakeTransport.started[1])
+        assertEquals(ids.take(3).map { it.toString() }, h.fakeTransport.started.map { it.id })
+        assertEquals(DownloadStatus.QUEUED, h.download(ids[3])?.status)
+
+        h.platform.free = room(files = 0)
+        h.complete(h.fakeTransport.started[2])
+        assertEquals(DownloadFailure(DownloadFailureKind.NOT_ENOUGH_SPACE), h.download(ids[3])?.failure)
+        assertEquals(DownloadStatus.COMPLETED, h.download(ids[2])?.status)
+    }
+
     /** Resume is the user acting: a paused download's failed attempts start over (`download.attempts`). */
     @Test
     fun aResumedDownloadHasItsRetriesAgain() = downloadsTest(fake = true) { h ->
