@@ -66,7 +66,7 @@ PLANNING list) is kept in memory: the reads list it, the app's adds and removes 
   POST /mdblist/watchlist/items/{add,remove}    MDBList's
   GET  /mdblist/watchlist/items                 MDBList's list
   GET  /simkl/sync/all-items/{movies|shows|anime}/plantowatch  Simkl's list, by type
-  GET  /simkl/sync/activities                   when that list last changed
+  GET  /simkl/sync/activities                   when that list, and a rating there, last changed
   PUT, DELETE /mal/v2/anime/<id>/my_list_status MyAnimeList's: status plan_to_watch puts the entry on it; another status
                                                 (the title watched) takes it off and none (a score) leaves it, neither
                                                 a watchlist write in /_log
@@ -102,6 +102,8 @@ userRatings: what each service holds):
   GET  /sync/ratings/{movies|shows}                    Trakt's: that kind's ratings, as rated items
   GET  /simkl/sync/ratings/{movies|shows|anime}/<scores>  Simkl's: that type's ratings, under its name
   GET  /mdblist/sync/ratings                           MDBList's: every kind's
+  GET  /sync/last_activities, /mdblist/sync/last_activities  when a rating there last changed (Simkl's: above), which
+                                                       the app asks before it reads that service's ratings again
   POST /sync/ratings[/remove], /simkl/sync/ratings[/remove], /mdblist/sync/ratings[/remove]
                                                        a rating given or removed, by the titles' ids; 503 while the
                                                        service's rating writes fail (/_fail?ratings=)
@@ -455,6 +457,11 @@ def user_ratings_get(service, rest, entries):
     return {"movies": rated("movies", "rating"), "shows": rated("shows", "rating")}, {}
 
 
+def utc(seconds):
+    """[seconds] of the clock as the services write a time."""
+    return datetime.datetime.fromtimestamp(seconds, datetime.timezone.utc).isoformat()
+
+
 def store_rating(entries, kind, ids, rating):
     """[entries] with the title [ids] names rated [rating] (None: not rated)."""
     kept = [e for e in entries if not (e["kind"] == kind and ids_match(e["ids"], ids))]
@@ -496,9 +503,10 @@ class State:
         self.fail_writes = False
         # What a failing mark or rating write answers (/_fail's status=).
         self.fail_status = 503
-        # The user's ratings each service holds ({kind, ids, rating}), the rating writes the app made, and the
-        # services whose rating writes fail.
+        # The user's ratings each service holds ({kind, ids, rating}) and when one last changed, the rating writes the
+        # app made, and the services whose rating writes fail.
         self.user_ratings = {service: [] for service in RATING_PREFIXES}
+        self.rated_at = {service: time.time() for service in RATING_PREFIXES}
         self.rating_writes = []
         self.fail_ratings = set()
         # Each service's watchlist: Trakt's, Simkl's and MDBList's titles ({kind: movies|shows, ids}), MyAnimeList's and
@@ -523,6 +531,11 @@ class State:
         self.codes = {}
         self.codes_issued = 0
         self.grants = []
+
+    def store_rating(self, service, kind, ids, rating):
+        """[service] holds [rating] (None: none) for the title [ids] names from now on."""
+        self.user_ratings[service] = store_rating(self.user_ratings[service], kind, ids, rating)
+        self.rated_at[service] = time.time()
 
     def log(self):
         with self.lock:
@@ -821,9 +834,15 @@ def main():
                 return self.reply(200, {"user": {"username": state.user, "private": False, "name": "Tortuga Tester", "vip": False}})
             with state.lock:
                 if path == "/simkl/sync/activities":
-                    at = datetime.datetime.fromtimestamp(state.simkl_listed_at, datetime.timezone.utc).isoformat()
-                    times = {"plantowatch": at, "removed_from_list": at}
-                    return self.reply(200, {"all": at, "movies": times, "tv_shows": times, "anime": times})
+                    at, rated = utc(state.simkl_listed_at), utc(state.rated_at["simkl"])
+                    times = {"plantowatch": at, "removed_from_list": at, "rated_at": rated}
+                    return self.reply(200, {"all": max(at, rated), "movies": times, "tv_shows": times, "anime": times})
+                if path == "/sync/last_activities":
+                    times = {"rated_at": utc(state.rated_at["trakt"])}
+                    return self.reply(200, {"all": times["rated_at"], "movies": times, "shows": times})
+                if path == "/mdblist/sync/last_activities":
+                    rated = utc(state.rated_at["mdblist"])
+                    return self.reply(200, {"rated_at": rated, "journal_at": rated})
                 listed = watchlist_get(path, url.query, self.base(), state.watchlists)
             if listed is not None:
                 status, payload, headers = listed
@@ -886,7 +905,7 @@ def main():
                     return self.reply(400, {"error": "service, imdb and kind (movies or shows) needed"})
                 rating = int(query["rating"]) if query.get("rating") else None
                 with state.lock:
-                    state.user_ratings[service] = store_rating(state.user_ratings[service], kind, {"imdb": query["imdb"]}, rating)
+                    state.store_rating(service, kind, {"imdb": query["imdb"]}, rating)
                     answer = {"userRatings": state.user_ratings[service]}
                 return self.reply(200, answer)
             if path.startswith(ACCOUNT + "/"):
@@ -958,7 +977,7 @@ def main():
                         state.rating_writes.append({"service": service, "removed": removed, "kind": kind, "imdb": ids.get("imdb"),
                                                     "rating": rating, "status": status, "at": time.time()})
                         if not failing:
-                            state.user_ratings[service] = store_rating(state.user_ratings[service], kind, ids, rating)
+                            state.store_rating(service, kind, ids, rating)
                 if failing:
                     return self.reply(status, {"error": "service unavailable" if status == 503 else "refused"})
                 count = {kind: sum(1 for k, _ in items if k == kind) for kind in ("movies", "shows")}
