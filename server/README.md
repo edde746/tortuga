@@ -107,7 +107,8 @@ invalid value, a `_FILE` it can't read or that holds more than 16 KiB (more than
 `TORTUGA_DATABASE_DISK_PATH` that isn't a directory, a `TORTUGA_APPLE_PRIVATE_KEY` that isn't a Sign in with Apple key,
 a provider's or the public address (`TORTUGA_OIDC_ISSUER`, `TORTUGA_OIDC_JWKS_URL`, `TORTUGA_GITHUB_URL`, `_API_URL`,
 `_TOKEN_URL`, `TORTUGA_PUBLIC_URL`) that isn't https, where http is taken only to this machine or a private network (a
-name without a dot, such as a compose service's, or a loopback, private or link-local address), a database that
+name without a dot, such as a compose service's, or a loopback, private or link-local address), a Sign in with Apple
+key without `TORTUGA_APPLE_SERVICES_ID` or `TORTUGA_APPLE_CLIENT_IDS`, a database that
 doesn't let it in within a minute, a data key that isn't the database's.
 
 | Variable | Default | |
@@ -126,8 +127,8 @@ doesn't let it in within a minute, a data key that isn't the database's.
 | `TORTUGA_DATABASE_MIN_FREE_MB` | 2048 | while the database's disk has less free, every push gets 503 `server_busy` with `Retry-After: 600` and the server logs it once; 0 turns the guard off |
 | `TORTUGA_ACCESS_TOKEN_TTL_SECONDS` | 3600 | |
 | `TORTUGA_SESSION_IDLE_DAYS` | 180 | a device that doesn't refresh for this long is signed out |
-| `TORTUGA_APPLE_ENABLED` | true | Sign in with Apple |
-| `TORTUGA_APPLE_CLIENT_IDS` | `com.edde746.tortuga` | accepted audiences of native sign-ins (the apps' bundle ID; only the hosted instance gets those tokens) |
+| `TORTUGA_APPLE_ENABLED` | true | `false` turns Sign in with Apple off; otherwise it is on once one of the two below is set |
+| `TORTUGA_APPLE_CLIENT_IDS` | | accepted audiences of native sign-ins. Hosted instance: the apps' bundle ID, `com.edde746.tortuga`; leave it empty elsewhere, or anyone who signs in to Tortuga's own app can open an account on your server |
 | `TORTUGA_APPLE_SERVICES_ID` | | accepted audience of Apple's web flow: your Services ID ([Sign-in](#sign-in)) |
 | `TORTUGA_GOOGLE_CLIENT_IDS` | | Google sign-in; empty disables it |
 | `TORTUGA_OIDC_ISSUER`, `TORTUGA_OIDC_CLIENT_IDS`, `TORTUGA_OIDC_NAME` | | your own OpenID Connect provider |
@@ -180,7 +181,7 @@ sign-in there. A self-hosted server brings its own OAuth apps:
   `_KEY_ID`, `_PRIVATE_KEY`); without it, deleting an account removes all of its data and the app tells the user to
   remove the app under Settings → Apple ID → Sign in with Apple (Apple TN3194).
 - **Google** isn't offered by a self-hosted server: every Google flow in the apps runs one of Tortuga's Google clients.
-  Leave `TORTUGA_GOOGLE_CLIENT_IDS` empty; set `TORTUGA_APPLE_ENABLED=false` without a Services ID.
+  Leave `TORTUGA_GOOGLE_CLIENT_IDS` empty.
 
 The web flows, protocol in `shared/src/commonMain/kotlin/com/edde746/tortuga/sync/api/Auth.kt` (`HandoffStartRequest`,
 `HandoffCollectRequest`): GitHub on phones, tablets and computers, Apple on the same devices where the native sheet

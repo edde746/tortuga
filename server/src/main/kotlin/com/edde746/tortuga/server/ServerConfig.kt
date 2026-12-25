@@ -6,6 +6,7 @@ import com.edde746.tortuga.server.http.ByteBudget
 import com.edde746.tortuga.sync.api.SyncPaths
 import com.edde746.tortuga.trackers.devTrackerUrl
 import java.io.IOException
+import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.URI
 import java.nio.file.Files
@@ -83,18 +84,12 @@ data class ServerConfig(
         const val DEFAULT_GITHUB_URL: String = "https://github.com"
         const val DEFAULT_GITHUB_API_URL: String = "https://api.github.com"
 
-        /** The official apps' Sign in with Apple audience: the bundle ID shared by the iOS, macOS and tvOS apps. */
-        const val DEFAULT_APPLE_CLIENT_IDS: String = "com.edde746.tortuga"
-
         fun fromEnvironment(env: Map<String, String> = System.getenv()): ServerConfig = EnvReader(env).run {
             val dataKeyFile = string(DataKey.ENV) ?: throw IllegalArgumentException(
                 "${DataKey.ENV} is not set: point it at the server's data key, a file of ${DataKey.SIZE} random " +
                     "bytes kept outside the database (see server/README.md)",
             )
             val dataKey = DataKey.load(Path.of(dataKeyFile))
-            val appleEnabled = boolean("TORTUGA_APPLE_ENABLED", true)
-            val appleKey = listOf("TORTUGA_APPLE_TEAM_ID", "TORTUGA_APPLE_KEY_ID", "TORTUGA_APPLE_PRIVATE_KEY")
-                .map { secret(it) }
             val googleClientIds = list("TORTUGA_GOOGLE_CLIENT_IDS")
             val oidcIssuer = upstreamUrl("TORTUGA_OIDC_ISSUER")
             ServerConfig(
@@ -108,26 +103,7 @@ data class ServerConfig(
                 ),
                 dataKey = dataKey,
                 trustForwardedHeaders = boolean("TORTUGA_TRUST_FORWARDED_HEADERS", false),
-                apple = if (!appleEnabled) null else AppleConfig(
-                    issuer = DEFAULT_APPLE_ISSUER,
-                    clientIds = list("TORTUGA_APPLE_CLIENT_IDS").ifEmpty { DEFAULT_APPLE_CLIENT_IDS.split(',') },
-                    servicesId = string("TORTUGA_APPLE_SERVICES_ID"),
-                    signingKey = when {
-                        appleKey.all { it != null } -> AppleSigningKey(appleKey[0]!!, appleKey[1]!!, appleKey[2]!!).also {
-                            checkAppleKey(it.privateKeyPem)
-                        }
-                        appleKey.all { it == null } -> null
-                        else -> throw IllegalArgumentException(
-                            "Set all of TORTUGA_APPLE_TEAM_ID, TORTUGA_APPLE_KEY_ID and TORTUGA_APPLE_PRIVATE_KEY, or none",
-                        )
-                    },
-                    webReturn = boolean("TORTUGA_APPLE_WEB_RETURN", false),
-                    webRedirectUri = upstreamUrl("TORTUGA_PUBLIC_URL")?.trimEnd('/')?.plus(SyncPaths.APPLE_RETURN),
-                ).also {
-                    require(it.signingKey == null || it.servicesId == null || it.webRedirectUri != null) {
-                        "Exchanging web-flow codes (TORTUGA_APPLE_SERVICES_ID with a signing key) needs TORTUGA_PUBLIC_URL"
-                    }
-                },
+                apple = if (boolean("TORTUGA_APPLE_ENABLED", true)) apple() else null,
                 google = googleClientIds.takeIf { it.isNotEmpty() }?.let {
                     ProviderConfig(issuer = DEFAULT_GOOGLE_ISSUER, clientIds = it)
                 },
@@ -171,6 +147,39 @@ private val SHA256_HEX = Regex("[0-9a-f]{64}")
 
 /** The longest `_FILE` secret read: a Sign in with Apple `.p8` is about 250 bytes, a password or client secret less. */
 private const val MAX_SECRET_FILE_BYTES = 16 * 1024
+
+/**
+ * Sign in with Apple: on when an audience is set, native client IDs or a Services ID. There is no default: a token
+ * Apple issued to Tortuga's own app would otherwise open an account on every server.
+ */
+private fun EnvReader.apple(): AppleConfig? {
+    val key = listOf("TORTUGA_APPLE_TEAM_ID", "TORTUGA_APPLE_KEY_ID", "TORTUGA_APPLE_PRIVATE_KEY").map { secret(it) }
+    val signingKey = when {
+        key.all { it != null } -> AppleSigningKey(key[0]!!, key[1]!!, key[2]!!).also { checkAppleKey(it.privateKeyPem) }
+        key.all { it == null } -> null
+        else -> throw IllegalArgumentException(
+            "Set all of TORTUGA_APPLE_TEAM_ID, TORTUGA_APPLE_KEY_ID and TORTUGA_APPLE_PRIVATE_KEY, or none",
+        )
+    }
+    val clientIds = list("TORTUGA_APPLE_CLIENT_IDS")
+    val servicesId = string("TORTUGA_APPLE_SERVICES_ID")
+    if (clientIds.isEmpty() && servicesId == null) {
+        require(signingKey == null) { "A Sign in with Apple key needs TORTUGA_APPLE_SERVICES_ID or TORTUGA_APPLE_CLIENT_IDS" }
+        return null
+    }
+    val webRedirectUri = upstreamUrl("TORTUGA_PUBLIC_URL")?.trimEnd('/')?.plus(SyncPaths.APPLE_RETURN)
+    require(signingKey == null || servicesId == null || webRedirectUri != null) {
+        "Exchanging web-flow codes (TORTUGA_APPLE_SERVICES_ID with a signing key) needs TORTUGA_PUBLIC_URL"
+    }
+    return AppleConfig(
+        issuer = ServerConfig.DEFAULT_APPLE_ISSUER,
+        clientIds = clientIds,
+        servicesId = servicesId,
+        signingKey = signingKey,
+        webReturn = boolean("TORTUGA_APPLE_WEB_RETURN", false),
+        webRedirectUri = webRedirectUri,
+    )
+}
 
 /** Fails, naming the variable, unless [pem] is a Sign in with Apple key as AppleClient reads it. */
 private fun checkAppleKey(pem: String) {
@@ -223,7 +232,7 @@ private fun EnvReader.trackerOAuth(): TrackerOAuthConfig {
 /** Development stacks only: [name], the fake tracker server's http(s) URL, if set. */
 private fun EnvReader.fakeTrackersUrl(name: String): String? = string(name)?.also {
     val url = runCatching { URI(it) }.getOrNull()
-    require(url != null && (url.scheme == "http" || url.scheme == "https") && !url.host.isNullOrEmpty()) {
+    require(url != null && (url.scheme == "http" || url.scheme == "https") && !url.hostName().isNullOrEmpty()) {
         "$name must be the fake tracker server's http(s) URL"
     }
 }
@@ -235,11 +244,14 @@ private fun EnvReader.fakeTrackersUrl(name: String): String? = string(name)?.als
  */
 private fun EnvReader.upstreamUrl(name: String): String? = string(name)?.also {
     val url = runCatching { URI(it) }.getOrNull()
-    val host = url?.host
+    val host = url?.hostName()
     require(url != null && !host.isNullOrEmpty() && (url.scheme == "https" || url.scheme == "http" && isLocalHost(host))) {
         "$name must be an https URL (http only to this machine or a private network), not $it"
     }
 }
+
+/** The host, also one [URI.getHost] doesn't take for a host name: a container's with an underscore. */
+private fun URI.hostName(): String? = host ?: rawAuthority?.substringAfterLast('@')?.substringBeforeLast(':')
 
 /**
  * A name without a dot (`localhost`, a compose service such as `dex`), or a loopback, private or link-local address
@@ -250,7 +262,9 @@ private fun isLocalHost(host: String): Boolean {
     val literal = host.removeSurrounding("[", "]")
     if (!IP_LITERAL.matches(literal)) return false
     val address = InetAddress.getByName(literal)
-    return address.isLoopbackAddress || address.isSiteLocalAddress || address.isLinkLocalAddress
+    // Java's site-local IPv6 is the retired fec0::/10; private networks use fc00::/7.
+    val uniqueLocal = address is Inet6Address && address.address[0].toInt() and 0xfe == 0xfc
+    return address.isLoopbackAddress || address.isSiteLocalAddress || address.isLinkLocalAddress || uniqueLocal
 }
 
 private val IP_LITERAL = Regex("[0-9.]+|[0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*")
@@ -358,7 +372,7 @@ data class ProviderConfig(val issuer: String, val clientIds: List<String>, val d
  * Sign in with Apple.
  *
  * @property issuer Apple's issuer; its `/auth/token` and `/auth/revoke` are the endpoints used. Only tests change it.
- * @property clientIds accepted audiences of native sign-ins: the apps' bundle ID.
+ * @property clientIds accepted audiences of native sign-ins: the apps' bundle ID on the hosted instance, none elsewhere.
  * @property servicesId accepted audience of the web flow (Android, Windows, Linux): the Services ID.
  * @property signingKey the Sign in with Apple key: with it the server exchanges authorization codes and revokes
  *   tokens on account deletion (the hosted instance); without it, deletion asks the user to revoke in their settings.

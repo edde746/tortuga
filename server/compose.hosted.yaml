@@ -30,6 +30,8 @@ services:
       # system every 30 s (glibc keeps it otherwise).
       JAVA_OPTS: -XX:MaxRAMPercentage=45 -XX:MaxDirectMemorySize=32m -XX:ReservedCodeCacheSize=64m -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError -XX:TrimNativeHeapInterval=30000
       TORTUGA_DATABASE_PASSWORD_FILE: /run/secrets/postgres-password
+      # The official apps' bundle ID, the audience of their native Sign in with Apple.
+      TORTUGA_APPLE_CLIENT_IDS: com.edde746.tortuga
       TORTUGA_APPLE_PRIVATE_KEY_FILE: /run/secrets/apple-signin-key
       TORTUGA_GITHUB_CLIENT_SECRET_FILE: /run/secrets/github-client-secret
       TORTUGA_ANILIST_CLIENT_SECRET_FILE: /run/secrets/anilist-client-secret

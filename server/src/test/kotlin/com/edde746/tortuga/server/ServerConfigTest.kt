@@ -5,6 +5,8 @@ import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -115,10 +117,26 @@ class ServerConfigTest {
                 assertEquals("$name must be an https URL (http only to this machine or a private network), not $value", error.message)
             }
             // This machine, a container beside the server, a private network: a development stack or a home server.
-            for (value in listOf("https://idp.example.com", "http://127.0.0.1:5556/dex", "http://dex:5556/dex", "http://localhost:8080", "http://192.168.1.20", "http://[::1]:5556")) {
-                config(name, value)
-            }
+            val local = listOf(
+                "https://idp.example.com", "http://127.0.0.1:5556/dex", "http://dex:5556/dex", "http://localhost:8080",
+                "http://192.168.1.20", "http://[::1]:5556", "http://[fd12:3456:789a::10]:9000",
+                // Underscores, which Docker allows in a name.
+                "http://authentik_server:9000/application/o/tortuga/", "https://my_idp.example.com",
+            )
+            for (value in local) config(name, value)
         }
+    }
+
+    @Test
+    fun appleIsOnOnlyWithAnAudienceOfItsOwn() {
+        // By default, a token made for Tortuga's own app opens no account here.
+        assertNull(configFromEnvironment().apple)
+        assertNull(configFromEnvironment("TORTUGA_APPLE_ENABLED" to "true").apple)
+        val web = assertNotNull(configFromEnvironment("TORTUGA_APPLE_SERVICES_ID" to "org.example.signin").apple)
+        assertEquals("org.example.signin", web.servicesId)
+        assertEquals(emptyList(), web.clientIds)
+        assertEquals(listOf("com.example.app"), configFromEnvironment("TORTUGA_APPLE_CLIENT_IDS" to "com.example.app").apple?.clientIds)
+        assertNull(configFromEnvironment("TORTUGA_APPLE_SERVICES_ID" to "org.example.signin", "TORTUGA_APPLE_ENABLED" to "false").apple)
     }
 
     @Test

@@ -60,8 +60,8 @@ services:
       # of Postgres's volume, mounted below read-only.
       TORTUGA_DATABASE_DISK_PATH: /var/lib/tortuga/database
       TORTUGA_DATABASE_MIN_FREE_MB: ${TORTUGA_DATABASE_MIN_FREE_MB:-}
-      # Sign-in. Apple and Google accept the official apps' tokens by default; see server/README.md.
-      TORTUGA_APPLE_ENABLED: ${TORTUGA_APPLE_ENABLED:-true}
+      # Sign-in: each provider is on once its client IDs are set; see server/README.md.
+      TORTUGA_APPLE_ENABLED: ${TORTUGA_APPLE_ENABLED:-}
       TORTUGA_APPLE_CLIENT_IDS: ${TORTUGA_APPLE_CLIENT_IDS:-}
       TORTUGA_APPLE_SERVICES_ID: ${TORTUGA_APPLE_SERVICES_ID:-}
       # Hosted instance only: Tortuga's Sign in with Apple key (token revocation) and the web-flow return page.
