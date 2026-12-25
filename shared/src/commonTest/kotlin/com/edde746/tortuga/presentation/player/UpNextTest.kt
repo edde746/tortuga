@@ -138,6 +138,46 @@ class UpNextTest {
         assertEquals(1, session.nextEpisodes)
     }
 
+    /** The key that seeks into the countdown's stretch brings it up as it goes down; its coming up is no new input. */
+    @Test
+    fun theKeyThatSeeksIntoItLeavesItCounting() = playerTest {
+        sessionInfo { it.copy(nextEpisode = next) }
+        playing(position = 585.0, duration = 600.0)
+        press(InputKey.RIGHT)
+        assertNotNull(state.prompt?.progress)
+        advance(10.seconds)
+        assertEquals(1, session.nextEpisodes)
+    }
+
+    /** Held, the key moves the target into the stretch and past more of it: it comes up once the key does. */
+    @Test
+    fun aSeekKeyHeldIntoItBringsItUpAsItIsLetGo() = playerTest {
+        sessionInfo { it.copy(nextEpisode = next.copy(countdownSeconds = 60)) }
+        playing(position = 520.0, duration = 600.0)
+        input(InputEvent.KeyDown(InputKey.RIGHT))
+        repeat(3) { input(InputEvent.KeyDown(InputKey.RIGHT, repeat = true)) }
+        assertEquals(560.0, timeline.positionSeconds)
+        assertNull(state.prompt)
+        input(InputEvent.KeyUp(InputKey.RIGHT))
+        assertNotNull(state.prompt?.progress)
+        input(InputEvent.KeyDown(InputKey.RIGHT))
+        assertNull(state.prompt?.progress, "a new press still stops it")
+    }
+
+    /** A call interrupts the countdown: it waits while paused and goes on with the video. */
+    @Test
+    fun theSystemsPauseAndResumeLeaveIt() = playerTest {
+        sessionInfo { it.copy(nextEpisode = next) }
+        playing(position = 590.0, duration = 600.0)
+        advance(5.seconds)
+        dispatch(PlayerCommand.SystemPause)
+        advance(60.seconds)
+        assertEquals(0, session.nextEpisodes)
+        dispatch(PlayerCommand.SystemResume)
+        advance(5.seconds)
+        assertEquals(1, session.nextEpisodes)
+    }
+
     /** The next episode's stream still resolves while the engine has the old file: its end plays nothing further. */
     @Test
     fun theEpisodeLeftBringsNothingUpWhileTheNextResolves() = playerTest {
