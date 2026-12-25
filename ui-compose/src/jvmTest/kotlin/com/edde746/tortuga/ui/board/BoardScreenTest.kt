@@ -258,6 +258,34 @@ class BoardScreenTest {
     }
 
     /**
+     * On TV focus on a row's See all stays there as the row reloads without its last poster, and comes back to it from
+     * the row above; when See all itself goes, focus goes to the last card.
+     */
+    @Test
+    fun onTvSeeAllKeepsFocusAsItsRowReloads() = runComposeUiTest {
+        val probe = FocusedProbe()
+        fun with(row: BoardRow) = loaded.withRows(listOf(catalogs[0], row))
+        val row = catalogs[1].copy(seeAll = SeeAll.CARD)
+        var state by mutableStateOf(with(row))
+        screenOnTv(probe) { state }
+        press(Key.DirectionDown)
+        repeat(row.items.size) { press(Key.DirectionRight) }
+        assertEquals("board.row.1.seeAllCard", probe.focused)
+
+        val reloaded = row.copy(items = row.items.dropLast(1) + row.items.last().copy(id = "another", title = "Another"))
+        state = with(reloaded)
+        waitForIdle()
+        assertEquals("board.row.1.seeAllCard", probe.focused, "the row reloaded")
+        press(Key.DirectionUp)
+        press(Key.DirectionDown)
+        assertEquals("board.row.1.seeAllCard", probe.focused, "back from the row above")
+
+        state = with(reloaded.copy(seeAll = SeeAll.NONE))
+        waitForIdle()
+        assertEquals("board.row.1.item.${row.items.lastIndex}", probe.focused, "See all is gone")
+    }
+
+    /**
      * A shelf on screen reports itself to the store, loaded or not, so the store loads the row after it before the
      * list composes that row ahead of a scroll. The first rows load at once: the row after them, requested only once
      * composed itself, got its items after the list had composed it as a loading shelf, and its cards were composed
@@ -781,6 +809,20 @@ class BoardScreenTest {
                 AdaptiveLayout(FormFactor.TV, Modifier.arrowKeyFocus()) { boardScreen(state(), calls = calls) }
             }
         }
+    }
+
+    /** [tvBoard] as a screen of the app's back stack, its focus reported to [probe]. */
+    private fun ComposeUiTest.screenOnTv(probe: FocusedProbe, state: () -> BoardUiState) {
+        setContent {
+            CompositionLocalProvider(LocalLayoutProbe provides probe) {
+                TortugaTheme {
+                    Box(Modifier.size(960.dp, 540.dp)) {
+                        AdaptiveLayout(FormFactor.TV, Modifier.arrowKeyFocus()) { OverlayHostBox { appScreen { boardScreen(state()) } } }
+                    }
+                }
+            }
+        }
+        waitForIdle()
     }
 
     /**

@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,6 +56,7 @@ import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.TortugaDimens
 import com.edde746.tortuga.ui.theme.grows
+import dev.edde746.focus.FocusHost
 import dev.edde746.focus.LocalFocusHost
 import kotlinx.coroutines.flow.distinctUntilChanged
 
@@ -72,12 +74,11 @@ import kotlinx.coroutines.flow.distinctUntilChanged
  * field). Elsewhere it lands on the card under the focus: the heading's See all sits at the row's right end, and Down
  * from it to the first card would leave Up no way back to it. Compose's memory of a group's focused element
  * ([focusEntry][dev.edde746.focus.focusEntry]) gave the first card in a lazy row, so the row keeps the card
- * itself ([ShelfFocus.enter]). The row spans the shelf's width whatever its cards: Compose's Up and Down pick between
+ * itself ([ShelfFocus.enter]), or that it was [end]. The row spans the shelf's width whatever its cards: Compose's Up and Down pick between
  * rows by their middles, so a row of one card, as wide as the card, would win over a full-width row nearer the focus
  * (Home's shortcuts under a Continue Watching of one card). A focused card that leaves the row (Continue Watching's,
- * watched to its end) hands focus to the card that takes its place, or at the row's end to the card before it, the
- * screen around it waiting meanwhile ([dev.edde746.focus.focusHome]): focus is never left on nothing, where
- * the remote does nothing.
+ * watched to its end) hands focus to the card that takes its place, or at the row's end to the card before it, as [end]
+ * does when it leaves ([FocusHandOff]): focus is never left on nothing, where the remote does nothing.
  * [state] is saveable, so the row keeps its scroll position across navigation; hoist it to keep it across the row
  * leaving the screen's list.
  *
@@ -102,25 +103,24 @@ fun <T> ShelfRow(
 ) {
     val dimens = LocalTortugaDimens.current
     val focus = remember { ShelfFocus<T>() }
-    // The surfaces around the row wait while it hands focus on (FocusHome), rather than take the drop meanwhile.
-    val host = LocalFocusHost.current
+    val handOff = rememberFocusHandOff()
     val entry = if (LocalWindowLayout.current.formFactor == FormFactor.TV) items.firstOrNull()?.let(key) else null
-    // Before the change is applied, while the row still holds focus: the card taking the place of the focused card the
-    // items left. Kept once the change is applied, so a composition Compose drops leaves no hand-off behind.
-    val gone = focus.key
-    val handOff = if (items !== focus.items && focus.inRow && gone != null && items.isNotEmpty() && items.none { key(it) == gone }) {
-        focus.items.indexOfFirst { key(it) == gone }.takeIf { it >= 0 }?.let { at -> key(items[at.coerceAtMost(items.lastIndex)]) }
-    } else {
-        null
+    // Before the change is applied, while the row still holds focus: the card taking the place of the focused element
+    // that leaves. Handed focus once the change is applied, so a composition Compose drops leaves no hand-off behind.
+    val hasEnd = end != null
+    val held = focus.key
+    val successor = when {
+        !focus.inRow || held == null || items.isEmpty() -> null
+        held == END_KEY -> if (focus.hasEnd && !hasEnd) key(items.last()) else null
+        items === focus.items || items.any { key(it) == held } -> null
+        else -> focus.items.indexOfFirst { key(it) == held }.takeIf { it >= 0 }?.let { at -> key(items[at.coerceAtMost(items.lastIndex)]) }
     }
     SideEffect {
-        if (items === focus.items) return@SideEffect
+        if (items === focus.items && hasEnd == focus.hasEnd) return@SideEffect
         focus.items = items
-        focus.keep(items.mapTo(HashSet()) { key(it) })
-        if (handOff != null) {
-            focus.handOff = HandOff(handOff)
-            host?.startHandOff(focus)
-        }
+        focus.hasEnd = hasEnd
+        focus.keep(items.mapTo(HashSet()) { key(it) }.also { if (hasEnd) it += END_KEY })
+        if (successor != null) handOff.start { focus.requester(successor).requestFocus() }
     }
     Column(modifier.fillMaxWidth()) {
         Row(
@@ -152,22 +152,12 @@ fun <T> ShelfRow(
                         scope.itemContent(index, item)
                     }
                 }
-                if (end != null) item(key = END_KEY) { end() }
+                if (end != null) item(key = END_KEY) {
+                    Box(Modifier.focusRequester(focus.requester(END_KEY)).onFocusChanged { if (it.hasFocus) focus.key = END_KEY }) { end() }
+                }
             }
         }
     }
-    focus.handOff?.let { pending ->
-        LaunchedEffect(pending) {
-            // The card composes in its new place with the row's next measure.
-            for (frame in 0 until HAND_OFF_FRAMES) {
-                withFrameNanos { }
-                if (focus.requester(pending.target).requestFocus()) break
-            }
-            focus.handOff = null
-            host?.endHandOff(focus)
-        }
-    }
-    DisposableEffect(host) { onDispose { host?.endHandOff(focus) } }
     if (onNearEnd != null) {
         val nearEnd by rememberUpdatedState(onNearEnd)
         LaunchedEffect(state, items.size) {
@@ -178,14 +168,15 @@ fun <T> ShelfRow(
     }
 }
 
-/** [ShelfRow]'s focus: the items it last composed, whether focus is in the row, the card that had it last. */
+/** [ShelfRow]'s focus: what it last composed, whether focus is in the row, the card (or [END_KEY]) that had it last. */
 private class ShelfFocus<T> {
     var items: List<T> = emptyList()
+    var hasEnd = false
     var inRow = false
     var key: Any? = null
 
     /**
-     * Focus to the card that had it last, else to [first]'s; false when neither is composed or [first] is null (Compose
+     * Focus to the element that had it last, else to [first]'s; false when neither is composed or [first] is null (Compose
      * then picks, as for a row scrolled away from both).
      */
     fun enter(first: Any?): Boolean {
@@ -193,23 +184,55 @@ private class ShelfFocus<T> {
         return (last != null && requester(last).requestFocus()) || (first != null && requester(first).requestFocus())
     }
 
-    /** The card to give focus to, the focused one having left the row. */
-    var handOff by mutableStateOf<HandOff?>(null)
-
     private val requesters = HashMap<Any, FocusRequester>()
 
     fun requester(key: Any): FocusRequester = requesters.getOrPut(key) { FocusRequester() }
 
-    /** Drops the requesters of cards no longer among the row's items ([keys]): they can't compose again. */
+    /** Drops the requesters of elements no longer in the row ([keys]): they can't compose again. */
     fun keep(keys: Set<Any>) {
         requesters.keys.retainAll(keys)
     }
 }
 
-/** One hand-off of [ShelfRow]'s focus, to the card keyed [target]: each one runs anew, to the same card too. */
-private class HandOff(val target: Any)
+/**
+ * A row's focus moving on as its focused element leaves: [start], once the change is applied, asks for focus each frame
+ * until the element taking its place, which composes with the row's next measure, has it. The surfaces around the row
+ * wait meanwhile ([dev.edde746.focus.focusHome]), rather than take the drop.
+ */
+@Stable
+internal class FocusHandOff(private val host: FocusHost?) {
+    var request by mutableStateOf<(() -> Boolean)?>(null)
+        private set
 
-/** How many frames [ShelfRow] waits for the card taking a focused card's place to take focus: about half a second. */
+    fun start(request: () -> Boolean) {
+        this.request = request
+        host?.startHandOff(this)
+    }
+
+    fun end() {
+        request = null
+        host?.endHandOff(this)
+    }
+}
+
+@Composable
+internal fun rememberFocusHandOff(): FocusHandOff {
+    val host = LocalFocusHost.current
+    val handOff = remember(host) { FocusHandOff(host) }
+    handOff.request?.let { request ->
+        LaunchedEffect(request) {
+            for (frame in 0 until HAND_OFF_FRAMES) {
+                withFrameNanos { }
+                if (request()) break
+            }
+            handOff.end()
+        }
+    }
+    DisposableEffect(handOff) { onDispose { handOff.end() } }
+    return handOff
+}
+
+/** How many frames a [FocusHandOff] waits for the element taking the place to take focus: about half a second. */
 private const val HAND_OFF_FRAMES = 30
 
 /** The lazy key of [ShelfRow]'s `end`, apart from any item's. */
