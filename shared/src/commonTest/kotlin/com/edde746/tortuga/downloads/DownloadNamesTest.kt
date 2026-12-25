@@ -37,6 +37,13 @@ class DownloadNamesTest {
         assertEquals("進撃の巨人 - 第1話", DownloadNames.clean("進撃の巨人: 第1話"))
     }
 
+    @Test
+    fun aFileUrlKeepsTheDriveLetterAndTheShareItsFileIsOn() {
+        assertEquals("file:///home/sam/My%20Videos/a.jpg", fileUrl("/home/sam/My Videos/a.jpg"))
+        assertEquals("file:///C:/Users/Sam/a.jpg", fileUrl("C:\\Users\\Sam\\a.jpg"))
+        assertEquals("file:////NAS/media/artwork/a.jpg", fileUrl("\\\\NAS\\media\\artwork\\a.jpg"))
+    }
+
     private fun row(title: String, episodeTitle: String) = DownloadRow(
         id = 1, type = "series", metaId = "tt1", videoId = "tt1:1:2", title = title, year = 2013,
         episodeTitle = episodeTitle, season = 1, episode = 2, poster = null, thumbnail = null,

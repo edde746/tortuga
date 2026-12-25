@@ -273,14 +273,15 @@ internal fun child(directory: String, relativePath: String): Path = Path(directo
 
 /**
  * A `file://` URL for the absolute [path] (Coil and Nuke load them): each segment percent-encoded, Windows' drive
- * letter and backslashes as a file URL has them.
+ * letter and backslashes as a file URL has them, and a network share's two leading separators kept (`file:////NAS/media`).
  */
 internal fun fileUrl(path: String): String {
-    val segments = path.replace('\\', '/').split('/').filter { it.isNotEmpty() }
+    val slashed = path.replace('\\', '/')
+    val segments = slashed.split('/').filter { it.isNotEmpty() }
     val encoded = segments.mapIndexed { index, segment ->
         if (index == 0 && DRIVE.matches(segment)) segment else UriComponent.encode(segment)
     }
-    return "file:///" + encoded.joinToString("/")
+    return (if (slashed.startsWith("//")) "file:////" else "file:///") + encoded.joinToString("/")
 }
 
 private val DRIVE = Regex("""[A-Za-z]:""")
