@@ -126,14 +126,15 @@ internal object LanguageTags {
 
     /**
      * The variety of its language a canonical [tag] names; the bare language is its home country's (`es` and `es-ES`,
-     * `pt` and `pt-PT`), simplified Chinese and Bokmål. Spanish of any other country is Latin American.
+     * `pt` and `pt-PT`), simplified Chinese and Bokmål. Spanish of any other country is Latin American. A Chinese
+     * script named outweighs the region (`zh-Hans-HK` is simplified).
      */
     private fun variety(tag: String): String {
         val language = language(tag)
         val subtags = tag.split('-').drop(1)
         return when {
             language == "no" -> if (tag.startsWith("nn")) "nn" else language
-            language == "zh" -> if (subtags.any { it in TRADITIONAL_CHINESE }) "zh-Hant" else language
+            language == "zh" -> if ("Hans" !in subtags && subtags.any { it in TRADITIONAL_CHINESE }) "zh-Hant" else language
             subtags.isEmpty() || language.uppercase() in subtags -> language
             language == "es" -> "es-419"
             else -> tag

@@ -49,6 +49,7 @@ class LanguageTagsTest {
         assertRanked("fr", "fr", "fr-FR", "fr-CA")
         assertRanked("zh-Hant", "zh-Hant", "zh-TW", "zh", "zh-CN")
         assertRanked("zh-Hant", "zh-Hant", "zh-Hant-HK", "zh", "zh-Hans-SG")
+        assertRanked("zh-Hant", "zh-Hant", "zh-HK", "zh", "zh-Hans-HK")
         assertRanked("zh", "zh", "zh-Hans", "zh-HK")
         assertEquals(0, LanguageTags.match("pt-BR", "es"))
         assertEquals(0, LanguageTags.match("zh", "yue"))
