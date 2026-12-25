@@ -97,6 +97,9 @@ internal class FakeSyncServer {
         var accessToken: String,
         var refreshToken: String,
         var previousRefreshToken: String? = null,
+        var previousValidUntil: Long = 0,
+        var retiredRefreshToken: String? = null,
+        var replacedRefreshToken: String? = null,
         var accessExpired: Boolean = false,
     )
 
@@ -313,10 +316,22 @@ internal class FakeSyncServer {
             method == HttpMethod.Post && path == SyncPaths.AUTH_REFRESH -> {
                 refreshes++
                 val refresh = body(request, RefreshRequest.serializer()).refreshToken
-                val session = sessions.firstOrNull { it.refreshToken == refresh || it.previousRefreshToken == refresh }
-                    ?: fail(HttpStatusCode.Unauthorized, ApiErrorCode.INVALID_REFRESH_TOKEN)
-                // As the server's: the previous token keeps working until the current one is used.
-                if (session.refreshToken == refresh) session.previousRefreshToken = session.refreshToken
+                val session = sessions.firstOrNull {
+                    refresh in listOf(it.refreshToken, it.previousRefreshToken, it.retiredRefreshToken, it.replacedRefreshToken)
+                } ?: fail(HttpStatusCode.Unauthorized, ApiErrorCode.INVALID_REFRESH_TOKEN)
+                // As the server's: the previous token works once more, for ten minutes; any other use of a spent one
+                // ends the session.
+                if (refresh == session.refreshToken) {
+                    session.retiredRefreshToken = session.previousRefreshToken
+                    session.previousRefreshToken = refresh
+                    session.previousValidUntil = clock() + REFRESH_RETRY_MILLIS
+                } else if (refresh == session.previousRefreshToken && clock() < session.previousValidUntil) {
+                    session.replacedRefreshToken = session.refreshToken
+                    session.previousValidUntil = 0
+                } else {
+                    sessions.remove(session)
+                    fail(HttpStatusCode.Unauthorized, ApiErrorCode.INVALID_REFRESH_TOKEN)
+                }
                 session.refreshToken = next("refresh")
                 session.accessToken = next("access")
                 session.accessExpired = false
@@ -488,5 +503,6 @@ internal class FakeSyncServer {
         /** Lifetimes the fake grants, as the real server's defaults. */
         const val ACCESS_TTL_MILLIS = 3_600_000L
         const val LINK_TTL_MILLIS = 600_000L
+        const val REFRESH_RETRY_MILLIS = 600_000L
     }
 }
