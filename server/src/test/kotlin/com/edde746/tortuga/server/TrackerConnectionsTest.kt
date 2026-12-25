@@ -336,6 +336,37 @@ class TrackerConnectionsTest {
     }
 
     @Test
+    fun aRefusedEarlyRenewalKeepsTheConnectionWhileItsTokenWorks() = trackerTest { trackers ->
+        val people = listOf("alice", "bob", "carol", "dave")
+        val connections = people.associateWith { connect(signIn(it).session.accessToken, malSignIn()) }
+        clock.advance(Duration.ofSeconds(MAL_EXPIRES_IN / 2))
+
+        // MyAnimeList blocks the server: the round stops asking.
+        trackers.malStatus = HttpStatusCode.Forbidden
+        services.trackerConnections.renewIdle()
+        assertEquals(3, trackers.refreshes.size)
+        val alice = signIn("alice", deviceName = "TV").session.accessToken
+        val mal = connections.getValue("alice")
+        assertEquals(TrackerAccessToken("mal-access-0", 3600).fields(), askToken(alice, mal).ok<TrackerAccessToken>().fields())
+
+        // It refuses each grant: the round still asks for everybody's.
+        trackers.refreshes.clear()
+        trackers.malStatus = HttpStatusCode.BadRequest
+        services.trackerConnections.renewIdle()
+        assertEquals(people.size, trackers.refreshes.size)
+        assertEquals(TrackerAccessToken("mal-access-0", 3600).fields(), askToken(alice, mal).ok<TrackerAccessToken>().fields())
+        for (person in people) {
+            assertEquals(listOf(connections.getValue(person)), list(signIn(person, deviceName = "TV").session.accessToken))
+        }
+
+        // A refused grant ends with its access token.
+        clock.advance(Duration.ofSeconds(MAL_EXPIRES_IN / 2))
+        val later = signIn("alice", deviceName = "TV").session.accessToken
+        askToken(later, mal).assertError(HttpStatusCode.Gone, TrackerConnectionsApi.DISCONNECTED)
+        assertEquals(emptyList(), list(later))
+    }
+
+    @Test
     fun aTokenAnswerPastTheCapFailsAsAFailingTokenEndpoint() = trackerTest { trackers ->
         val alice = signIn("alice").session.accessToken
         val trakt = connect(alice, traktSignIn(expiresIn = 60))

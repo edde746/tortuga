@@ -309,7 +309,8 @@ session of the account and reaches only that account's connections:
   has a signed-in device. A refusal by the service (or a
   rejected AniList token, which doesn't refresh) deletes the connection: 410 `tracker_disconnected`, also for a
   connection that is gone or replaced. A token endpoint that fails or can't be reached answers 502
-  `upstream_unavailable` and the connection stays.
+  `upstream_unavailable` and the connection stays. An early refresh that is refused or fails changes nothing: devices
+  get the token they have until it expires or the service rejects it.
 - `DELETE /v2/trackers/connections/{profileId}/{service}`: deletes the connection, then revokes its token at the
   service (best effort: MyAnimeList and AniList have no revocation). 204, also when there was none.
 

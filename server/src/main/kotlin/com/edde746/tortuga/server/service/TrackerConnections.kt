@@ -166,7 +166,8 @@ class TrackerConnections(
     /**
      * The access token of the sign-in [request] names, refreshed first when it expires within the window or the service
      * rejected it. 410 when the connection is gone or the service refused it (it is then deleted), 502 when the
-     * service's token endpoint failed (the stored session stays).
+     * service's token endpoint failed (the stored session stays). A token renewed early that still works is handed out
+     * whatever the service answered.
      */
     suspend fun token(bearer: Bearer, request: TrackerTokenRequest): TrackerAccessToken {
         val service = TrackerService.fromId(request.service) ?: throw badRequest("Unknown service")
@@ -279,8 +280,8 @@ class TrackerConnections(
 
     /**
      * Renews every MyAnimeList connection past half its token's life whose account still has a session, one at a time.
-     * One that fails for now waits for the next round, which [RENEW_FAILURES] in a row end this one for: the service is
-     * down or limits this server.
+     * One that fails waits for the next round, and [RENEW_FAILURES] in a row that aren't about their own grant end this
+     * one: the service is down or limits this server.
      */
     suspend fun renewIdle() {
         var failures = 0
@@ -323,8 +324,9 @@ class TrackerConnections(
     /**
      * Refreshes [stored], which this request of session [from] (null: the server's own round) has claimed, at its
      * service and stores the result; null when the service refused it (the row is then gone) or the connection was
-     * signed in again meanwhile. A service that fails for now is a 502, unless the stored token still works: renewed
-     * early and not [rejected], it is handed out a while longer.
+     * signed in again meanwhile. A service that fails for now is a 502. While the stored token still works (renewed
+     * early and not [rejected]) neither ends the connection: a device gets that token a while longer, and the round a
+     * 502 only for a failure that isn't about this grant.
      */
     private suspend fun refreshClaimed(
         accountId: UUID,
@@ -336,16 +338,20 @@ class TrackerConnections(
         val refreshed = try {
             refresher.refresh(stored.session)
         } catch (e: Throwable) {
-            if (e is TrackerException.Auth && e.permanent) {
+            val works = rejected != stored.session.accessToken && !stored.session.needsRefresh(clock.instant().epochSecond)
+            val refusal = (e as? TrackerException.Auth)?.takeIf { it.permanent }
+            if (refusal != null && !works) {
                 db.transaction { deleteUnchanged(accountId, from, stored) }
                 log.atInfo().addKeyValue("accountId", accountId).addKeyValue("service", stored.service.id)
-                    .addKeyValue("status", e.status).log("Tracker refresh refused; connection deleted")
+                    .addKeyValue("status", refusal.status).log("Tracker refresh refused; connection deleted")
                 return null
             }
             db.transaction { release(accountId, stored) }
-            if (e !is TrackerException || !e.transient) throw e
+            if (e !is TrackerException || !e.transient && refusal == null) throw e
             val failure = unavailable(accountId, e)
-            if (from == null || rejected == stored.session.accessToken || stored.session.needsRefresh(clock.instant().epochSecond)) throw failure
+            // A 403 refuses this server (MyAnimeList's answer to too many requests), not the grant.
+            val grantRefused = refusal != null && refusal.status != HttpStatusCode.Forbidden.value
+            if (!works || from == null && !grantRefused) throw failure
             return answer(stored.service, stored.session)
         }
         val sealed = seal(accountId, stored.profileId, stored.service, SealedSession(stored.clientId, refreshed))
