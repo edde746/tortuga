@@ -20,11 +20,12 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * A player that plays in real time, as mpv does towards the app: a file opens [openDelay] after its load (its duration
- * and whether it can seek from [fileOf] by URL; an unknown URL fails as a 404), keeps `pause` across files, moves its
- * position at its speed while not paused, counts a playback restart when a file opens and after each seek it can make,
- * and reaches the end of the file. It reports its state every [TICK] while a file is open. Called on its app's main
- * thread ([scope]); the test thread reads [positionAt] and the recorded history, and [fail]s a file.
+ * A player that plays in real time, as mpv does towards the app: a file opens [openDelay], or its own
+ * ([MediaFile.openDelay]), after its load (its duration and whether it can seek from [fileOf] by URL; an unknown URL
+ * fails as a 404), keeps `pause` across files, moves its position at its speed while not paused, counts a playback
+ * restart when a file opens and after each seek it can make, and reaches the end of the file. It reports its state every
+ * [TICK] while a file is open. Called on its app's main thread ([scope]); the test thread reads [positionAt] and the
+ * recorded history, and [fail]s a file.
  */
 internal class SimulatedEngine(
     private val fileOf: (url: String) -> MediaFile?,
@@ -83,8 +84,8 @@ internal class SimulatedEngine(
             )
         }
         opening = scope.launch {
-            delay(openDelay)
             val file = fileOf(request.url)
+            delay(file?.openDelay ?: openDelay)
             if (file == null) {
                 report { it.copy(buffering = false, error = EngineError("HTTP error 404", 404)) }
                 return@launch

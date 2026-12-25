@@ -84,11 +84,13 @@ internal interface RoomPlayer : PlayerAdapter {
  *   with the file it actually has open. A file the player opens that isn't the choice (a stream picked by hand, or the
  *   session's next stream after a failure) is offered to the SDK as a candidate of its own ([WatchParty.choose]).
  *   Leaving the player detaches it; [joinPlayback] comes back. A search the SDK goes on with meanwhile opens nothing.
- *   A file that doesn't open leaves the player waiting again ([showSearch]), so the room's question shows, not an error.
+ *   A file that doesn't open, or not before the SDK's time for the search is up, leaves the player waiting again
+ *   ([showSearch]), so the room's question shows, not an error.
  * - **Host changes.** They change neither the room's media nor what plays. A promoted guest goes on as it was: with its
  *   file attached, looking for one, or out of the player. It plays the room's media as a guest does ([findsFile]) until
- *   it opens something of its own; a playback of its own beside the room's stays its own. A former host keeps playing
- *   its own file as the room's media (the SDK's own media), and comes back to it through [joinPlayback].
+ *   it opens something of its own, which a search still running leaves alone ([PlaybackSession.onlyProbes]); a playback
+ *   of its own beside the room's stays its own. A former host keeps playing its own file as the room's media (the SDK's
+ *   own media), and comes back to it through [joinPlayback].
  * - **Next episode.** It opens in the same playback, so the player is detached as the session leaves the video
  *   ([PlaybackSession.onEpisodeChange]), before the room can move the next one to where the last was; its file is
  *   shared, and attached, once open.
@@ -226,20 +228,24 @@ internal class WatchPlayback(
     }
 
     /**
-     * Opens [file] paused at the room's position as a probe; its duration once open, or null when it fails (the player
-     * then waits for the next one, [showSearch]) or the viewer left the room's player (the search goes on without opening
-     * it again; [joinPlayback] starts it over).
+     * Opens [file] paused at the room's position as a probe; its duration once open, or null when it fails or the viewer
+     * left the room's player, or plays something of its own in it (the search goes on without opening it again;
+     * [joinPlayback] starts it over). A file that failed, or that the SDK stopped waiting for (it cancels the probe), leaves
+     * the player, which waits for the next one or the room's question ([showSearch]).
      */
     private suspend fun probe(file: RoomFile): Long? {
-        val active = roomPlayback ?: return null
+        val active = roomPlayback?.takeIf { it.session.onlyProbes.value } ?: return null
         probing = file
+        var duration: Long? = null
         try {
             start(active, file)
-            val duration = awaitDuration(active, file)
-            if (duration == null && roomPlayback === active && !picking) showSearch(active)
+            duration = awaitDuration(active, file)
             return duration
         } finally {
-            if (probing == file) probing = null
+            if (probing == file) {
+                probing = null
+                if (duration == null && roomPlayback === active && !picking && active.session.onlyProbes.value) showSearch(active)
+            }
         }
     }
 
@@ -347,7 +353,7 @@ internal class WatchPlayback(
      * that follows the room, nor one with a playback of the viewer's.
      */
     fun closeEmptyPlayer() {
-        if (roomPlayback == null && host.active?.session?.onlyProbes == true) host.closePlayer()
+        if (roomPlayback == null && host.active?.session?.onlyProbes?.value == true) host.closePlayer()
     }
 
     /** Lets go of the room; its player stays as it is, for the room that takes its place. */
@@ -546,7 +552,7 @@ internal class WatchPlayback(
                     if (!failed) return@collect
                     // Failed for good once in the room's playback: the room plays on without it. Not a file tried for new
                     // media, whose player is still attached with the last one's.
-                    if (attachedTo === active && (picking || !session.onlyProbes)) setAway(Away.FAILED, true)
+                    if (attachedTo === active && (picking || !session.onlyProbes.value)) setAway(Away.FAILED, true)
                     if (picking) {
                         picking = false
                         mutablePickFailed.value = true
@@ -597,7 +603,7 @@ internal class WatchPlayback(
     private fun onLive(active: RoomPlayback, file: OpenedFile) {
         val party = room.party ?: return
         val state = room.state.value
-        if (!state.inRoom || !state.party.isHost || active.session.onlyProbes) return
+        if (!state.inRoom || !state.party.isHost || active.session.onlyProbes.value) return
         detach(active)
         sharedSerial = null
         if (state.party.media != null) clearMedia(party)
@@ -617,7 +623,7 @@ internal class WatchPlayback(
         if (opening == ref) opening = null
         val chosen = findsFile(state.party) && state.party.choice?.ref == ref
         // A host's own playback; not a file found for another's media.
-        if (state.party.isHost && !chosen && !active.session.onlyProbes) return share(active, file, durationMs)
+        if (state.party.isHost && !chosen && !active.session.onlyProbes.value) return share(active, file, durationMs)
         if (chosen) {
             picking = false
             mutableAway.value -= Away.FAILED
@@ -652,6 +658,8 @@ internal class WatchPlayback(
             attach(active, ref)
             return
         }
+        // A pause here was the last file's; one from now on holds this one.
+        mutableAway.value -= Away.STOPPED
         val described = try {
             mediaBuilder.build(file.meta, file.videoId, file.choice, file.resolved, durationMs).toMedia()
         } catch (e: CancellationException) {
@@ -697,7 +705,7 @@ internal class WatchPlayback(
             return
         }
         if (choice.id.isEmpty() || probing != null || opening == choice.ref) return
-        if (state.party.isHost && !active.session.onlyProbes) return
+        if (state.party.isHost && !active.session.onlyProbes.value) return
         if (active.session.info.value.failure != null) return
         open(active, choice.ref)
     }

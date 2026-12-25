@@ -243,14 +243,20 @@ class PlaybackSession internal constructor(
      */
     internal var onEpisodeChange: (() -> Unit)? = null
 
+    private val mutableOnlyProbes = MutableStateFlow(true)
+
     /** Nothing here is the viewer's own: no video yet ([prepare]), or a probe not kept ([keepProbe]). */
-    internal val onlyProbes: Boolean get() = request.let { it == null || it.purpose == PlayPurpose.PROBE }
+    internal val onlyProbes: StateFlow<Boolean> = mutableOnlyProbes.asStateFlow()
 
     private val states = Channel<EngineState>(Channel.UNLIMITED)
     private val recorder: PlaybackRecorder
 
     // What plays.
     private var request: PlayRequest? = null
+        set(value) {
+            field = value
+            mutableOnlyProbes.value = value == null || value.purpose == PlayPurpose.PROBE
+        }
     private var current: StreamChoice? = null
     private val alternatives = ArrayDeque<StreamChoice>()
 

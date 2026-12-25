@@ -79,9 +79,17 @@ import kotlin.time.Duration.Companion.seconds
 
 /**
  * A video file the fake addons offer, served at `/files/<name>`; the simulated players play it for [durationSeconds],
- * and seek in it only when it is [seekable] (a stream without an index isn't).
+ * and seek in it only when it is [seekable] (a stream without an index isn't). It takes [openDelay] to open, or as long
+ * as the app's files do.
  */
-internal class MediaFile(val name: String, val size: Int, val durationSeconds: Double, seed: Long, val seekable: Boolean = true) {
+internal class MediaFile(
+    val name: String,
+    val size: Int,
+    val durationSeconds: Double,
+    seed: Long,
+    val seekable: Boolean = true,
+    val openDelay: Duration? = null,
+) {
     val bytes: ByteArray = lcgBytes(size, seed)
 }
 
@@ -90,7 +98,7 @@ internal class Offer(val file: MediaFile, val title: String, val bingeGroup: Str
 
 /**
  * A fake Stremio addon at `/<id>/manifest.json`: [metas] (JSON objects) and the [streams] of each video id; with
- * [streamsFail], every stream request fails (HTTP 500).
+ * [streamsFail], every stream request fails (HTTP 500), and each is answered after [streamsDelay].
  */
 internal class FakeAddon(
     val id: String,
@@ -98,6 +106,7 @@ internal class FakeAddon(
     val metas: Map<String, String>,
     val streams: Map<String, List<Offer>>,
     val streamsFail: Boolean = false,
+    val streamsDelay: Duration = Duration.ZERO,
 )
 
 /**
@@ -147,6 +156,7 @@ internal class WatchWorld private constructor(
                 parts.size == 4 -> {
                     val addon = addons[parts[0]] ?: return respond(exchange, 404)
                     val id = parts[3].removeSuffix(".json")
+                    if (parts[1] == "stream") Thread.sleep(addon.streamsDelay.inWholeMilliseconds)
                     if (parts[1] == "stream" && addon.streamsFail) return respond(exchange, 500)
                     val body = when (parts[1]) {
                         "meta" -> addon.metas[id]?.let { """{"meta":$it}""" }

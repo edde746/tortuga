@@ -51,6 +51,11 @@ class WatchTogetherEndToEndTest {
     /** Offered, but gone from its server (404): no file the world serves. */
     private val movieGone = MediaFile("guest-movie-gone.mkv", 2_500_000, 5400.0, seed = 6)
 
+    /** The host's length, from a server that takes longer to answer than one file is waited for. */
+    private val movieSlow = listOf(1_100_000, 1_200_000).mapIndexed { index, size ->
+        MediaFile("guest-movie-slow-$index.mkv", size, 5400.0, seed = 11L + index, openDelay = 40.seconds)
+    }
+
     /** A series' two episodes, as the host's and as Anna's addon have them. */
     private val hostEpisodes = listOf(MediaFile("host-e1.mkv", 800_000, 3000.0, seed = 7), MediaFile("host-e2.mkv", 810_000, 3100.0, seed = 8))
     private val annaEpisodes = listOf(MediaFile("guest-e1.mkv", 900_000, 3000.4, seed = 9), MediaFile("guest-e2.mkv", 910_000, 3100.4, seed = 10))
@@ -94,10 +99,23 @@ class WatchTogetherEndToEndTest {
     /** Finn's addon: a file of another length, then one that is gone. */
     private val finnAddon = FakeAddon("finn", "Finn streams", metas, mapOf(MOVIE to listOf(Offer(movieNear, "Finn near"), Offer(movieGone, "Finn gone"))))
 
+    /** Ivy's addon: a file of another length, then two whose server is slow. */
+    private val ivyAddon = FakeAddon(
+        "ivy", "Ivy streams", metas,
+        mapOf(MOVIE to listOf(Offer(movieNear, "Ivy near")) + movieSlow.map { Offer(it, "Ivy slow") }),
+    )
+
+    /** Hugo's addon: a file of another length, and a second film, each answer taking seconds. */
+    private val hugoAddon = FakeAddon(
+        "hugo", "Hugo streams", metas,
+        mapOf(MOVIE to listOf(Offer(movieNear, "Hugo near")), OTHER to listOf(Offer(movieFar, "Something else"))),
+        streamsDelay = 6.seconds,
+    )
+
     private fun world(test: suspend WatchWorld.() -> Unit) = runBlocking {
         WatchWorld.start(
-            listOf(movieHost, movieNear, movieMatch, movieFar, movieNoIndex) + hostEpisodes + annaEpisodes,
-            listOf(hostAddon, annaAddon, benAddon, cleoAddon, danaAddon, finnAddon),
+            listOf(movieHost, movieNear, movieMatch, movieFar, movieNoIndex) + movieSlow + hostEpisodes + annaEpisodes,
+            listOf(hostAddon, annaAddon, benAddon, cleoAddon, danaAddon, finnAddon, ivyAddon, hugoAddon),
         ).use { it.test() }
     }
 
@@ -109,6 +127,18 @@ class WatchTogetherEndToEndTest {
         val peerId = assertNotNull(host.participant(next.name)).peerId
         host.on { lobby.makeHost(peerId) }
         until("${next.name} hosts") { next.party.isHost && !host.party.isHost }
+    }
+
+    /** [app]'s connection to the relay, which is [link], goes down. */
+    private suspend fun WatchWorld.drop(link: RelayLink, app: TestApp) {
+        link.cut()
+        until("${app.name}'s connection down") { app.party.connection == Connection.RECONNECTING }
+    }
+
+    /** [app]'s connection comes back after [drop]. */
+    private suspend fun WatchWorld.restore(link: RelayLink, app: TestApp) {
+        link.mend()
+        until("${app.name}'s connection back") { app.party.connection == Connection.CONNECTED }
     }
 
     private suspend fun WatchWorld.anna(name: String = "Anna") = app(name, listOf("anna"))
@@ -886,6 +916,33 @@ class WatchTogetherEndToEndTest {
         assertEquals(epoch, anna.room!!.epoch, "the room's film is still Sam's")
     }
 
+    /**
+     * A guest made host while its search for the room's film runs opens another film: the search leaves it alone, no
+     * question about the room's film covers it, and it becomes the room's.
+     */
+    @Test
+    fun aFilmANewHostOpensDuringItsSearchStaysAndBecomesTheRooms() = world {
+        val host = host()
+        val hugo = app("Hugo", listOf("hugo"))
+        openRoom(host, WatchControlMode.HOST_ONLY, hugo)
+        val (meta, streams) = hugo.title("movie", OTHER, OTHER)
+        host.play("movie", MOVIE, MOVIE)
+        until("Hugo searching") { hugo.party.match?.state == MatchState.SEARCHING && hugo.active != null }
+
+        handOver(host, hugo)
+        hugo.leavePlayer()
+        hugo.openDelay = 12.seconds
+        hugo.on { hugo.session.playback.play(PlayRequest(meta, OTHER, streams.single())) }
+        until("his film shared", 30.seconds) {
+            val watch = hugo.active?.store?.state?.value?.watch
+            assertNull(watch?.prompt)
+            assertNull(watch?.matching)
+            host.party.media?.title == "Something Else"
+        }
+        until("his film in the room") { hugo.attached() }
+        assertEquals(urls(movieFar), hugo.engine.loads)
+    }
+
     /** What a guest plays beside the room stays its own when it becomes host. */
     @Test
     fun aPrivatePlaybackIsNotSharedByBecomingHost() = world {
@@ -950,6 +1007,49 @@ class WatchTogetherEndToEndTest {
     }
 
     /**
+     * The search's time running out on the last file tried leaves the question about the closest one; that file opening
+     * later isn't taken as the guest's.
+     */
+    @Test
+    fun aFileThatOpensAfterTheSearchIsNotTaken() = world {
+        val host = host()
+        val ivy = app("Ivy", listOf("ivy"))
+        openRoom(host, WatchControlMode.HOST_ONLY, ivy)
+        host.play("movie", MOVIE, MOVIE)
+        fun asked() = (ivy.active?.store?.state?.value?.centre as? PlayerCentre.Prompt)?.prompt?.actions?.size == 3
+        until("Ivy asked once the search's time is up", 80.seconds) { asked() }
+        assertEquals(urls(movieNear, *movieSlow.toTypedArray()), ivy.engine.loads)
+
+        val end = System.nanoTime() + 15.seconds.inWholeNanoseconds
+        until("the last file's server answering") {
+            assertTrue(asked() && ivy.party.choice == null && !ivy.attached(), "Ivy is still asked")
+            System.nanoTime() > end
+        }
+    }
+
+    /** A pause on the host's device alone is over with the video it was given for: its next episode plays for it too. */
+    @Test
+    fun aHostPausedAloneStartsItsNextEpisodeWithEveryone() = world {
+        val link = link()
+        val host = host(link)
+        val anna = anna()
+        openRoom(host, WatchControlMode.HOST_ONLY, anna)
+        val both = listOf(host, anna)
+        host.play("series", SHOW, "$SHOW:1:1")
+        until("both on the first episode", 40.seconds) { both.all { it.playing() && it.attached() } && inSync(both) }
+
+        drop(link, host)
+        until("Sam told") { host.store.state.value.watch?.pill == T.watch.room.reconnecting }
+        host.dispatch(PlayerCommand.Pause)
+        until("Sam paused alone") { host.paused() && !host.attached() }
+        restore(link, host)
+        host.dispatch(PlayerCommand.NextEpisode)
+        until("both on the second episode", 40.seconds) {
+            host.plays(hostEpisodes[1]) && anna.plays(annaEpisodes[1]) && both.all { it.playing() && it.attached() } && inSync(both)
+        }
+    }
+
+    /**
      * While the host's connection is down its pause is its device's alone, the room playing on, until its Play catches it
      * up; and what it opens or leaves meanwhile reaches the room once the connection is back.
      */
@@ -960,38 +1060,30 @@ class WatchTogetherEndToEndTest {
         val anna = anna()
         openRoom(host, WatchControlMode.HOST_ONLY, anna)
         val both = listOf(host, anna)
-        suspend fun drop() {
-            link.cut()
-            until("Sam's connection down") { host.party.connection == Connection.RECONNECTING }
-        }
-        suspend fun back() {
-            link.mend()
-            until("Sam's connection back") { host.party.connection == Connection.CONNECTED }
-        }
 
-        drop()
+        drop(link, host)
         host.play("movie", MOVIE, MOVIE)
         until("Sam's film open") { host.engine.state.loaded }
-        back()
+        restore(link, host)
         until("both playing it", 40.seconds) { both.all { it.playing() && it.attached() } && inSync(both) }
         assertNull(host.state.failure)
 
-        drop()
+        drop(link, host)
         until("Sam told") { host.store.state.value.watch?.pill == T.watch.room.reconnecting }
         host.dispatch(PlayerCommand.Pause)
         until("Sam paused alone") { host.paused() && host.store.state.value.watch?.pausedHere == T.watch.player.pausedHere }
         val pausedAt = host.position()
         host.dispatch(PlayerCommand.SeekTo(3000.0))
-        back()
+        restore(link, host)
         val from = anna.position()
         until("Anna playing on") { anna.playing() && anna.position() > from + 3 }
         assertTrue(host.paused() && host.position() == pausedAt, "Sam stays paused where he was")
         host.dispatch(PlayerCommand.Play)
         until("his Play caught him up") { host.attached() && both.all { it.playing() } && inSync(both) }
 
-        drop()
+        drop(link, host)
         host.leavePlayer()
-        back()
+        restore(link, host)
         until("the film over for Anna") { anna.party.media == null && anna.active == null }
     }
 
