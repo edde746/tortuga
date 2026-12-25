@@ -236,10 +236,10 @@
       "cantOpen": "ストリームを開けませんでした。",
       "unsupportedFormat": "このストリームはプレーヤーが読み込めない形式です。",
       "cantDecode": "プレーヤーがこのストリームの映像または音声を再生できませんでした。",
-      "audioOutput": "オーディオ出力を開けませんでした。スピーカー、AVアンプ、ヘッドホンが接続され、電源が入っているか確認してください。",
+      "audioOutput": "音声出力を開けませんでした。スピーカー、AVアンプ、ヘッドホンが接続され、電源が入っているか確認してください。",
       "engineFailed": "エラーのためプレーヤーが停止しました。",
-      "unavailable": "一部のファイルが見つからないため、Tortuga のプレーヤーを起動できませんでした。Tortuga を再インストールしてください。",
-      "notStarted": "Tortuga のプレーヤーを起動できませんでした。",
+      "unavailable": "一部のファイルが見つからないため、Tortugaのプレーヤーを起動できませんでした。Tortugaを再インストールしてください。",
+      "notStarted": "Tortugaのプレーヤーを起動できませんでした。",
       "notReady": "この動画の再生準備ができませんでした。",
       "cutShort": "動画の終わりより前にストリームが止まりました。",
       "retry": "再試行",
@@ -250,9 +250,9 @@
       }
     },
     "errorVideo": {
-      "titleEpisode": "これはエピソードではありません",
-      "titleMovie": "これは映画ではありません",
-      "titleVideo": "これは動画ではありません",
+      "titleEpisode": "これは目的のエピソードではありません",
+      "titleMovie": "これは目的の映画ではありません",
+      "titleVideo": "これは目的の動画ではありません",
       "sent": "アドオンがストリームの代わりにエラー動画を送ってきました。",
       "byUrl": "リンクがアドオンのエラー動画のものです。",
       "bySize": "ファイルは${served}ですが、ストリームの表示は${size}でした。",
@@ -344,7 +344,7 @@
     },
     "suggested": {
       "label": "おすすめ",
-      "reason": "最近の選択に近い: ${features}",
+      "reason": "最近の選択に近い：${features}",
       "audio": "${language}音声",
       "subtitles": "${language}字幕",
       "smaller": "小さいファイル",
@@ -353,8 +353,8 @@
   },
   "detail": {
     "loadFailed": "詳細を読み込めませんでした。",
-    "notFound": "このタイトルの詳細を提供するアドオンがありません。",
-    "noAddons": "インストール済みのアドオンには、このタイトルの詳細がありません。",
+    "notFound": "この作品の詳細を提供するアドオンがありません。",
+    "noAddons": "インストール済みのアドオンには、この作品の詳細がありません。",
     "noAnimeAddon": "インストール済みのアドオンには、このアニメの詳細がありません。開くには、アニメ用のアドオンをインストールしてください。",
     "animeListsUnavailable": "アニメリストを読み込めなかったため、このアニメを作品に結び付けられません。接続を確認して、もう一度お試しください。",
     "findingAnime": "アニメリストでこのアニメを探しています…",
@@ -383,8 +383,8 @@
       "percentLabel": "${source} ${value}パーセント"
     },
     "userRating": {
-      "rateLabel": "このタイトルを評価",
-      "label": "あなたの評価: ${score}",
+      "rateLabel": "この作品を評価",
+      "label": "あなたの評価：${score}",
       "range": "${low}–${high}",
       "title": "あなたの評価",
       "hint": "評価は下の各サービスに送信されます。",
@@ -426,7 +426,7 @@
     "episodeRange": "${first}〜${last}",
     "withCast": "出演：${names}",
     "castAndCrew": "キャスト・スタッフ",
-    "airs": "${date}配信予定",
+    "airs": "${date}放送予定",
     "date": "${year}年${month}${day}日",
     "month": {
       "jan": "1月",
@@ -529,15 +529,15 @@
     },
     "sortBy": "並べ替え",
     "sortByNamed": "並べ替え：${name}",
-    "empty": "まだ何もありません。タイトルの詳細画面からライブラリに追加できます。",
-    "emptyContinueWatching": "視聴中のタイトルはありません。視聴を始めると、ここに表示されます。",
-    "emptyType": "この種類のタイトルはありません。",
+    "empty": "まだ何もありません。作品の詳細画面からライブラリに追加できます。",
+    "emptyContinueWatching": "視聴中の作品はありません。視聴を始めると、ここに表示されます。",
+    "emptyType": "この種類の作品はありません。",
     "watched": "視聴済み"
   },
   "mediaMenu": {
     "markWatched": "視聴済みにする",
     "markUnwatched": "未視聴にする",
-    "removeFromContinueWatching": "視聴中から削除",
+    "removeFromContinueWatching": "「視聴中」から削除",
     "details": "詳細を表示",
     "addToLibrary": "ライブラリに追加",
     "removeFromLibrary": "ライブラリから削除",
@@ -700,7 +700,7 @@
       "home": "ホーム",
       "homeSummary": "ホームに表示する行とその順序",
       "appearance": "外観",
-      "appearanceSummary": "言語、ポスター、視聴済みのタイトル",
+      "appearanceSummary": "言語、ポスター、視聴済みの作品",
       "trackers": "連携サービス",
       "trackersSummary": "視聴状況の送信、視聴履歴、リスト",
       "trackersConnected": "${services}と連携中",
@@ -733,12 +733,12 @@
       "interfaceLanguageSystem": "システムのデフォルト",
       "blurUnwatched": "未視聴のエピソードをぼかす",
       "blurUnwatchedHint": "まだ見始めていないエピソードの画像をぼかし、あらすじを隠して、内容がわからないようにします",
-      "hideWatched": "視聴済みのタイトルを隠す",
-      "hideWatchedHint": "見終わった映画とシリーズをホームの列と「見つける」から外します。新しいエピソードが出たシリーズは戻ります",
+      "hideWatched": "視聴済みの作品を隠す",
+      "hideWatchedHint": "見終わった映画とシリーズをホームの行と「見つける」から外します。新しいエピソードが出たシリーズは戻ります",
       "hidePosterCaptions": "ポスターの下のタイトルを隠す",
       "hidePosterCaptionsHint": "画像だけを表示します。「視聴中」はエピソードと残り時間を表示したままです",
       "posterTemplate": "ポスターURLテンプレート",
-      "posterTemplateHint": "{imdb_id}、{tmdb_id}、{tvdb_id} は各タイトルのID、{type} は movie または series に置き換わります",
+      "posterTemplateHint": "{imdb_id}、{tmdb_id}、{tvdb_id} は各作品のID、{type} は movie または series に置き換わります",
       "posterTemplateNone": "アドオンのポスター",
       "posterTemplatePlaceholder": "https://example.com/{imdb_id}.jpg",
       "posterTemplateInvalid": "http または https のアドレスではないため無視されます"
@@ -827,7 +827,7 @@
         "header": "ストリーム",
         "footer": "フィルターはすべてのストリーム一覧に適用されます。一覧には非表示にしたストリームの数が表示され、それらを表示することもできます。",
         "autoPlay": "自動再生",
-        "autoPlayHint": "「再生」「再開」、エピソードの選択、次のエピソードで、ストリーム一覧を表示せずに再生します。並べ替え中は、すべてのアドオンの応答を待ってから再生します",
+        "autoPlayHint": "「再生」「再開」、エピソードの選択、次のエピソードで、ストリーム一覧を表示せずに再生します。並べ替えを設定している場合は、すべてのアドオンの応答を待ってから再生します",
         "suggestions": "ストリームを提案",
         "suggestionsHint": "このプロフィールで選んだストリームから学習し、リストの1つに印を付けます",
         "autoPlayOff": "オフ",
@@ -874,7 +874,7 @@
       "matchFrameRateHint": "システムが切り替えない場合でも、ディスプレイを動画のフレームレートに切り替えます。切り替えのたびに画面が一瞬暗くなります。",
       "audioHeader": "音声",
       "audioPassthrough": "音声パススルー",
-      "audioPassthroughHint": "サラウンド音声（Dolby Digital、DTS、TrueHD）をデコードせずにレシーバーへ送ります",
+      "audioPassthroughHint": "サラウンド音声（Dolby Digital、DTS、TrueHD）をデコードせずにAVアンプへ送ります",
       "audioPassthroughHintApple": "Dolby DigitalとDolby Digital Plus（Atmosを含む）をシステムのDolbyデコーダーへ送ります。DTSとTrueHDはマルチチャンネルPCMで再生されます。音が出ない場合はオフにしてください。",
       "audioPassthroughHintAppleSpatial": "Dolby DigitalとDolby Digital Plus（Atmosを含む）をシステムのDolbyデコーダーへ送り、TrueHD AtmosとDTS:Xを空間オーディオで再生します。そのほかのDTSとTrueHDのトラックはマルチチャンネルPCMで再生されます。音が出ない場合はオフにしてください。",
       "audioPassthroughNormalized": "音量の均一化がオンの間はオフ",
@@ -1011,7 +1011,7 @@
     },
     "trackers": {
       "title": "連携サービス",
-      "note": "連携したサービスには、このプロフィールが視聴した内容（視聴の進捗と、視聴済みにしたタイトル）が送信されます。サービスの連携と連携解除、および下のスイッチは、すべてのデバイスのこのプロフィールに適用されます。",
+      "note": "連携したサービスには、このプロフィールが視聴した内容（視聴の進捗と、視聴済みにした作品）が送信されます。サービスの連携と連携解除、および下のスイッチは、すべてのデバイスのこのプロフィールに適用されます。",
       "service": {
         "trakt": "Trakt",
         "simkl": "Simkl",
@@ -1028,7 +1028,7 @@
       "disconnect": "連携解除",
       "disconnectNamed": "${name}との連携を解除",
       "scrobble": "視聴内容を送信",
-      "scrobbleHint": "視聴の進捗と視聴済みのタイトルを${service}に送信します",
+      "scrobbleHint": "視聴の進捗と視聴済みの作品を${service}に送信します",
       "filtersHeader": "送信する内容",
       "movies": "映画",
       "series": "シリーズ",
@@ -1074,7 +1074,7 @@
         "hint": "新しいダウンロードの保存先です。保存済みのダウンロードは移動されません。",
         "deviceStorage": "内部ストレージ",
         "external": "外部ストレージ",
-        "change": "フォルダを変更"
+        "change": "フォルダーを変更"
       },
       "transferHeader": "ダウンロード",
       "wifiOnly": "Wi-Fi接続時のみダウンロード",
@@ -1101,9 +1101,9 @@
         "addons": "アドオン",
         "addonsHint": "インストール済みのアドオンとその順序、リンク",
         "library": "ライブラリ",
-        "libraryHint": "保存したタイトル",
+        "libraryHint": "保存した作品",
         "progress": "視聴の進捗",
-        "progressHint": "再生を止めた位置と、視聴済みのタイトル",
+        "progressHint": "再生を止めた位置と、視聴済みの作品",
         "settings": "プロフィールの設定",
         "settingsHint": "再生、ストリーム、ホームの行など、同期される設定",
         "streams": "ストリームの履歴",
@@ -1128,10 +1128,10 @@
           "other": "${n}個のアドオン"
         },
         "titles": {
-          "other": "${n}件のタイトル"
+          "other": "${n}件の作品"
         },
         "progress": {
-          "other": "${n}タイトル分の視聴の進捗"
+          "other": "${n}作品分の視聴の進捗"
         },
         "settings": {
           "other": "${n}件の設定"
@@ -1379,7 +1379,7 @@
     "pin": {
       "title": "保護者のPINを入力",
       "allow": "${title}をこのプロフィールで許可します",
-      "allowThis": "このタイトルをこのプロフィールで許可します",
+      "allowThis": "この作品をこのプロフィールで許可します",
       "block": "${title}をこのプロフィールでブロックします",
       "leave": "このプロフィールを出ます",
       "settings": "この設定を開きます"
@@ -1402,8 +1402,8 @@
     },
     "board": {
       "seeAll": "すべて表示",
-      "downloading": "ダウンロード中: ${count}件、${percent}%",
-      "downloadingUnsized": "ダウンロード中: ${count}件",
+      "downloading": "ダウンロード中：${count}件、${percent}%",
+      "downloadingUnsized": "ダウンロード中：${count}件",
       "empty": "まだ表示するものがありません。カタログ付きのアドオンをインストールすると、このページに表示されます。",
       "allHidden": "ホームの行がすべて非表示になっています。「設定」→「ホーム」で再表示できます。"
     },
@@ -1498,7 +1498,7 @@
   },
   "watch": {
     "title": "一緒に見る",
-    "intro": "友達と、それぞれのデバイスでタイミングを合わせて視聴できます。全員が自分のアドオンから同じタイトルを再生します。ルームを作成するには、プレーヤーのオプションで「一緒に見る」を選びます。",
+    "intro": "友達と、それぞれのデバイスでタイミングを合わせて視聴できます。全員が自分のアドオンから同じ作品を再生します。ルームを作成するには、プレーヤーのオプションで「一緒に見る」を選びます。",
     "controlMode": {
       "hostOnly": "自分だけが操作",
       "hostOnlyDetail": "あなたが再生・一時停止・再生位置の移動をすると、全員がそれに合わせます",
@@ -1596,7 +1596,7 @@
     },
     "player": {
       "optionRoom": "ルーム ${code}",
-      "startTitle": "再生中のタイトルでルームを作成",
+      "startTitle": "再生中の作品でルームを作成",
       "liveNoRoom": "ライブ配信は一緒に見られません",
       "watching": {
         "other": "${n}人が視聴中"
@@ -1860,9 +1860,9 @@
     "today": "今日",
     "tomorrow": "明日",
     "yesterday": "昨日",
-    "day": "${day}日(${weekday})",
+    "day": "${day}日（${weekday}）",
     "catalog": "${catalog} · ${addon}",
-    "timeRange": "${start}～${end}",
+    "timeRange": "${start}〜${end}",
     "onNow": "放送中",
     "now": "現在",
     "noProgrammes": "番組情報はありません",
@@ -1893,11 +1893,11 @@
     "hint": "各リストはそのサービスのアカウントにあります。ライブラリは変わりません。",
     "add": "${list}に追加",
     "remove": "${list}から削除",
-    "trakt": "Trakt のウォッチリスト",
-    "simkl": "Simkl の視聴予定",
-    "mdblist": "MDBList のウォッチリスト",
-    "myAnimeList": "MyAnimeList の視聴予定",
-    "aniList": "AniList の視聴予定",
+    "trakt": "Traktのウォッチリスト",
+    "simkl": "Simklの視聴予定",
+    "mdblist": "MDBListのウォッチリスト",
+    "myAnimeList": "MyAnimeListの視聴予定",
+    "aniList": "AniListの視聴予定",
     "saving": "保存中…",
     "queued": "未送信、あとで再試行します",
     "failed": "保存できませんでした",
@@ -1915,7 +1915,7 @@
       "tmdbCollection": "TMDBコレクション",
       "tmdbCompany": "TMDB制作会社",
       "tmdbNetwork": "TMDBネットワーク",
-      "tmdbDiscover": "TMDB発見",
+      "tmdbDiscover": "TMDBディスカバー",
       "tmdbPerson": "TMDB人物",
       "tmdbDirector": "TMDB監督",
       "letterboxd": "Letterboxd",
@@ -1937,7 +1937,7 @@
       "unsupported": {
         "other": "${kind}：${n}件のソースを除外しました"
       },
-      "unsupportedHint": "Tortugaが読み込むのはアドオンのカタログとトラッカーのリストで、これらのソースは読み込めません。代わりにAIOMetadataやMDBListなどのアドオンのカタログを使ってください。",
+      "unsupportedHint": "Tortugaが読み込むのはアドオンのカタログと連携サービスのリストで、これらのソースは読み込めません。代わりにAIOMetadataやMDBListなどのアドオンのカタログを使ってください。",
       "folderDropped": "「${collection}」のフォルダー「${folder}」を除外しました：読み込めるソースがありません",
       "collectionDropped": "コレクション「${title}」を除外しました：読み込めるフォルダーがありません",
       "tooLarge": "コレクション「${title}」はインポートされませんでした：大きすぎて同期できません"
