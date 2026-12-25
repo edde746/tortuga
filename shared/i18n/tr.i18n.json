@@ -1235,7 +1235,8 @@
       "done": "Hesap ve verileri silindi.",
       "appleRevoked": "Hesap ve verileri silindi; Tortuga artık Apple Kimliğinizi kullanmıyor.",
       "appleManual": "Hesap ve verileri silindi. İşlemi tamamlamak için Ayarlar → Apple Kimliği → Apple ile Giriş Yap bölümünden Tortuga'yı kaldırın.",
-      "githubManual": "Tortuga'yı GitHub hesabınızdan ${address} adresinden kaldırabilirsiniz."
+      "githubManual": "Tortuga'yı GitHub hesabınızdan ${address} adresinden kaldırabilirsiniz.",
+      "googleManual": "Tortuga'yı Google hesabınızdan ${address} adresinden kaldırabilirsiniz."
     },
     "switchAccount": {
       "title": "Eşitlenmemiş değişiklikler silinsin mi?",

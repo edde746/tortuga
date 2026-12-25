@@ -1289,7 +1289,8 @@
       "done": "Обліковий запис і його дані видалено.",
       "appleRevoked": "Обліковий запис і його дані видалено, і Tortuga більше не використовує ваш Apple ID.",
       "appleManual": "Обліковий запис і його дані видалено. Щоб завершити, видаліть Tortuga в розділі Параметри → Apple ID → Вхід з Apple.",
-      "githubManual": "Видалити Tortuga з облікового запису GitHub можна на сторінці ${address}."
+      "githubManual": "Видалити Tortuga з облікового запису GitHub можна на сторінці ${address}.",
+      "googleManual": "Видалити Tortuga з облікового запису Google можна на сторінці ${address}."
     },
     "switchAccount": {
       "title": "Видалити несинхронізовані зміни?",

@@ -1262,7 +1262,8 @@
       "done": "A conta e seus dados foram excluídos.",
       "appleRevoked": "A conta e seus dados foram excluídos, e o Tortuga não usa mais seu ID Apple.",
       "appleManual": "A conta e seus dados foram excluídos. Para concluir, remova o Tortuga em Ajustes → ID Apple → Iniciar Sessão com a Apple.",
-      "githubManual": "Você pode remover o Tortuga da sua conta do GitHub em ${address}."
+      "githubManual": "Você pode remover o Tortuga da sua conta do GitHub em ${address}.",
+      "googleManual": "Você pode remover o Tortuga da sua conta do Google em ${address}."
     },
     "switchAccount": {
       "title": "Excluir alterações não sincronizadas?",

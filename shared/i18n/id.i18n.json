@@ -1208,7 +1208,8 @@
       "done": "Akun dan datanya telah dihapus.",
       "appleRevoked": "Akun dan datanya telah dihapus, dan Tortuga tidak lagi menggunakan Apple ID Anda.",
       "appleManual": "Akun dan datanya telah dihapus. Untuk menyelesaikan, hapus Tortuga di Pengaturan → Apple ID → Masuk dengan Apple.",
-      "githubManual": "Anda dapat menghapus Tortuga dari akun GitHub Anda di ${address}."
+      "githubManual": "Anda dapat menghapus Tortuga dari akun GitHub Anda di ${address}.",
+      "googleManual": "Anda dapat menghapus Tortuga dari akun Google Anda di ${address}."
     },
     "switchAccount": {
       "title": "Hapus perubahan yang belum disinkronkan?",

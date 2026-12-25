@@ -245,6 +245,23 @@ class AccountSettingsStoreTest {
     }
 
     @Test
+    fun deletingAnAccountWithAGoogleSignInSaysWhereToRemoveTortuga() = runTest {
+        device("Phone").use { phone ->
+            phone.signUp()
+            phone.account.linkIdentity(ProviderCredential(IdentityProvider.GOOGLE, "alice-google", nonce = null))
+            val host = Host()
+            val store = settings(phone, host)
+            store.deleteAccount()
+            store.confirmDialog()
+            runCurrent()
+            assertEquals(listOf(T.account.deletion.done + "\n" + removeAtGoogle), host.deleted)
+        }
+    }
+
+    /** Google keeps Tortuga among the account's connections, and the server has no token to end that with. */
+    private val removeAtGoogle = T.account.deletion.googleManual(isolate("myaccount.google.com/connections"))
+
+    @Test
     fun devicesMarkThisOneAndRevokingAnotherSignsItOut() = runTest {
         device("Phone").use { phone ->
             phone.signUp()
@@ -343,7 +360,10 @@ class AccountSettingsStoreTest {
             runCurrent()
             assertEquals(listOf("Test"), store.state.value.identities.map { it.provider })
             assertEquals(listOf(false), store.state.value.identities.map { it.canUnlink })
-            assertEquals(T.settings.account.identityRemoved(isolate(T.settings.account.provider.google)), store.state.value.notice)
+            assertEquals(
+                T.settings.account.identityRemoved(isolate(T.settings.account.provider.google)) + "\n" + removeAtGoogle,
+                store.state.value.notice,
+            )
 
             store.linkIdentity()
             assertEquals(1, host.identityLinks)

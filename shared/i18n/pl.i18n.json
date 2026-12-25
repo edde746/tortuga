@@ -1289,7 +1289,8 @@
       "done": "Konto i jego dane zostały usunięte.",
       "appleRevoked": "Konto i jego dane zostały usunięte, a aplikacja Tortuga nie korzysta już z twojego Apple ID.",
       "appleManual": "Konto i jego dane zostały usunięte. Aby dokończyć, usuń aplikację Tortuga w sekcji Ustawienia → Apple ID → Zaloguj się przez Apple.",
-      "githubManual": "Możesz usunąć aplikację Tortuga ze swojego konta GitHub na stronie ${address}."
+      "githubManual": "Możesz usunąć aplikację Tortuga ze swojego konta GitHub na stronie ${address}.",
+      "googleManual": "Możesz usunąć aplikację Tortuga ze swojego konta Google na stronie ${address}."
     },
     "switchAccount": {
       "title": "Usunąć niezsynchronizowane zmiany?",

@@ -1289,7 +1289,8 @@
       "done": "Аккаунт и его данные удалены.",
       "appleRevoked": "Аккаунт и его данные удалены, и Tortuga больше не использует ваш Apple ID.",
       "appleManual": "Аккаунт и его данные удалены. Чтобы завершить, удалите Tortuga в разделе «Настройки» → «Apple ID» → «Вход с Apple».",
-      "githubManual": "Удалить Tortuga из аккаунта GitHub можно на странице ${address}."
+      "githubManual": "Удалить Tortuga из аккаунта GitHub можно на странице ${address}.",
+      "googleManual": "Удалить Tortuga из аккаунта Google можно на странице ${address}."
     },
     "switchAccount": {
       "title": "Удалить несинхронизированные изменения?",

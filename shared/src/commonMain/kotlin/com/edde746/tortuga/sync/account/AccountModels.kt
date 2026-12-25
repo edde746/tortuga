@@ -101,16 +101,28 @@ class AccountDeletion internal constructor(
     val appleRevocationNeeded: Boolean
         get() = appleRevocation == AppleRevocation.NOT_CONFIGURED || appleRevocation == AppleRevocation.FAILED
 
-    /** What happened, and on a line of its own where GitHub kept the grant, where the user removes Tortuga there. */
-    val text: String
-        get() {
-            val deleted = when {
-                appleRevocationNeeded -> T.account.deletion.appleManual
-                appleRevocation == AppleRevocation.REVOKED -> T.account.deletion.appleRevoked
-                else -> T.account.deletion.done
-            }
-            if (githubRevocation != GitHubRevocation.FAILED) return deleted
-            val applications = githubIssuer.substringAfter("://").trimEnd('/') + "/settings/applications"
-            return deleted + "\n" + T.account.deletion.githubManual(isolate(applications))
+    /**
+     * What happened, and on a line each where the user removes Tortuga by hand: at GitHub when it kept the grant, and
+     * at Google when the account had a Google sign-in ([googleLinked]).
+     */
+    fun text(googleLinked: Boolean): String {
+        val deleted = when {
+            appleRevocationNeeded -> T.account.deletion.appleManual
+            appleRevocation == AppleRevocation.REVOKED -> T.account.deletion.appleRevoked
+            else -> T.account.deletion.done
         }
+        val github = if (githubRevocation == GitHubRevocation.FAILED) {
+            val applications = githubIssuer.substringAfter("://").trimEnd('/') + "/settings/applications"
+            T.account.deletion.githubManual(isolate(applications))
+        } else {
+            null
+        }
+        return listOfNotNull(deleted, github, if (googleLinked) googleRemoval() else null).joinToString("\n")
+    }
 }
+
+/**
+ * Where the user takes Tortuga off their Google Account's connections, which keep it after its sign-in is gone: the
+ * server holds no Google token to remove it with.
+ */
+internal fun googleRemoval(): String = T.account.deletion.googleManual(isolate("myaccount.google.com/connections"))

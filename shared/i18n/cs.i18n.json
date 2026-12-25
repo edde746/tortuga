@@ -1262,7 +1262,8 @@
       "done": "Účet i jeho data byla smazána.",
       "appleRevoked": "Účet i jeho data byla smazána a Tortuga už nepoužívá vaše Apple ID.",
       "appleManual": "Účet i jeho data byla smazána. Nakonec odeberte aplikaci Tortuga v Nastavení → Apple ID → Přihlásit se přes Apple.",
-      "githubManual": "Aplikaci Tortuga můžete ze svého účtu GitHub odebrat na ${address}."
+      "githubManual": "Aplikaci Tortuga můžete ze svého účtu GitHub odebrat na ${address}.",
+      "googleManual": "Aplikaci Tortuga můžete ze svého účtu Google odebrat na ${address}."
     },
     "switchAccount": {
       "title": "Smazat nesynchronizované změny?",

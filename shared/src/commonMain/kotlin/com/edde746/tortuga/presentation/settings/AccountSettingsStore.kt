@@ -10,10 +10,12 @@ import com.edde746.tortuga.sync.account.DeviceLinkQr
 import com.edde746.tortuga.sync.account.IncomingDeviceLink
 import com.edde746.tortuga.sync.account.ServerUrl
 import com.edde746.tortuga.sync.account.SyncAccount
+import com.edde746.tortuga.sync.account.googleRemoval
 import com.edde746.tortuga.sync.account.message
 import com.edde746.tortuga.sync.account.signin.ProviderFlows
 import com.edde746.tortuga.sync.api.AccountInfo
 import com.edde746.tortuga.sync.api.DeviceInfo
+import com.edde746.tortuga.sync.api.IdentityProvider
 import com.edde746.tortuga.sync.api.LINK_CODE_LENGTH
 import com.edde746.tortuga.sync.api.ServerInfo
 import com.edde746.tortuga.sync.api.formatLinkCode
@@ -184,9 +186,10 @@ class AccountSettingsStore internal constructor(
                     // Signing out closes the app and releases this store, and a session the server ends meanwhile
                     // (the sync engine's next request) would too: the deletion, its local wipe and its notice still
                     // run to their end.
-                    val deletion = account.deleteAccount()
-                    notice = deletion.text
-                    host.accountDeleted(deletion.text)
+                    val googleLinked = info?.identities.orEmpty().any { it.provider == IdentityProvider.GOOGLE }
+                    val text = account.deleteAccount().text(googleLinked)
+                    notice = text
+                    host.accountDeleted(text)
                 }
                 AccountSettingsAction.REVOKE_DEVICE -> {
                     val id = confirmed.target ?: return@perform
@@ -204,7 +207,8 @@ class AccountSettingsStore internal constructor(
                     val id = confirmed.target ?: return@perform
                     val provider = info?.identities?.firstOrNull { it.identityId == id }?.provider
                     info = account.unlinkIdentity(id)
-                    notice = T.settings.account.identityRemoved(isolate(AccountText.provider(provider.orEmpty(), serverInfo)))
+                    val removed = T.settings.account.identityRemoved(isolate(AccountText.provider(provider.orEmpty(), serverInfo)))
+                    notice = if (provider == IdentityProvider.GOOGLE) removed + "\n" + googleRemoval() else removed
                 }
             }
         }

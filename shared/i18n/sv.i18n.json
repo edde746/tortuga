@@ -1235,7 +1235,8 @@
       "done": "Kontot och dess data har raderats.",
       "appleRevoked": "Kontot och dess data har raderats, och Tortuga använder inte längre ditt Apple-ID.",
       "appleManual": "Kontot och dess data har raderats. Slutför genom att ta bort Tortuga under Inställningar → Apple-ID → Logga in med Apple.",
-      "githubManual": "Du kan ta bort Tortuga från ditt GitHub-konto på ${address}."
+      "githubManual": "Du kan ta bort Tortuga från ditt GitHub-konto på ${address}.",
+      "googleManual": "Du kan ta bort Tortuga från ditt Google-konto på ${address}."
     },
     "switchAccount": {
       "title": "Radera ändringar som inte har synkroniserats?",

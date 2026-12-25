@@ -1235,7 +1235,8 @@
       "done": "Das Konto und seine Daten wurden gelöscht.",
       "appleRevoked": "Das Konto und seine Daten wurden gelöscht, und Tortuga verwendet Ihre Apple-ID nicht mehr.",
       "appleManual": "Das Konto und seine Daten wurden gelöscht. Entfernen Sie zum Abschluss Tortuga unter Einstellungen → Apple-ID → Mit Apple anmelden.",
-      "githubManual": "Tortuga können Sie unter ${address} aus Ihrem GitHub-Konto entfernen."
+      "githubManual": "Tortuga können Sie unter ${address} aus Ihrem GitHub-Konto entfernen.",
+      "googleManual": "Tortuga können Sie unter ${address} aus Ihrem Google-Konto entfernen."
     },
     "switchAccount": {
       "title": "Nicht synchronisierte Änderungen löschen?",

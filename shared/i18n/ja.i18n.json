@@ -1208,7 +1208,8 @@
       "done": "アカウントとそのデータを削除しました。",
       "appleRevoked": "アカウントとそのデータを削除しました。TortugaによるApple IDの使用も停止されました。",
       "appleManual": "アカウントとそのデータを削除しました。最後に、「設定」→「Apple ID」→「Appleでサインイン」でTortugaを削除してください。",
-      "githubManual": "${address} でGitHubアカウントからTortugaを削除できます。"
+      "githubManual": "${address} でGitHubアカウントからTortugaを削除できます。",
+      "googleManual": "${address} でGoogleアカウントからTortugaを削除できます。"
     },
     "switchAccount": {
       "title": "同期されていない変更を削除しますか？",

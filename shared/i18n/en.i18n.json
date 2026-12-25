@@ -1235,7 +1235,8 @@
       "done": "The account and its data are deleted.",
       "appleRevoked": "The account and its data are deleted, and Tortuga no longer uses your Apple ID.",
       "appleManual": "The account and its data are deleted. To finish, remove Tortuga under Settings → Apple ID → Sign in with Apple.",
-      "githubManual": "You can remove Tortuga from your GitHub account at ${address}."
+      "githubManual": "You can remove Tortuga from your GitHub account at ${address}.",
+      "googleManual": "You can remove Tortuga from your Google account at ${address}."
     },
     "switchAccount": {
       "title": "Delete changes that haven't synced?",

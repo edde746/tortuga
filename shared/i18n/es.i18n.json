@@ -1262,7 +1262,8 @@
       "done": "Se eliminaron la cuenta y sus datos.",
       "appleRevoked": "Se eliminaron la cuenta y sus datos, y Tortuga ya no usa tu ID de Apple.",
       "appleManual": "Se eliminaron la cuenta y sus datos. Para terminar, quita Tortuga en Ajustes → ID de Apple → Iniciar sesión con Apple.",
-      "githubManual": "Puedes quitar Tortuga de tu cuenta de GitHub en ${address}."
+      "githubManual": "Puedes quitar Tortuga de tu cuenta de GitHub en ${address}.",
+      "googleManual": "Puedes quitar Tortuga de tu cuenta de Google en ${address}."
     },
     "switchAccount": {
       "title": "¿Eliminar los cambios sin sincronizar?",

@@ -151,7 +151,7 @@ class AccountGate internal constructor(
     /**
      * The account was deleted from this device's settings: the sign-in screen's notice says [text] (what
      * [SyncAccount.deleteAccount] returned: [com.edde746.tortuga.sync.account.AccountDeletion.text], which may ask the
-     * user to remove Tortuga under their Apple ID or their GitHub account) instead of the plain "deleted" line.
+     * user to remove Tortuga from their Apple, GitHub or Google account) instead of the plain "deleted" line.
      */
     fun showAccountDeleted(text: String) {
         deletionNotice = text
