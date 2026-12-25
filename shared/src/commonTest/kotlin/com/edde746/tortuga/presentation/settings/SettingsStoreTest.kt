@@ -9,6 +9,7 @@ import com.edde746.tortuga.app.BundledText
 import com.edde746.tortuga.app.ProfileAddonStore
 import com.edde746.tortuga.app.addProfile
 import com.edde746.tortuga.data.LocalData
+import com.edde746.tortuga.data.addon.AddonDescriptor
 import com.edde746.tortuga.data.inMemoryDatabase
 import com.edde746.tortuga.data.profile.Profile
 import com.edde746.tortuga.data.sync.HybridClock
@@ -103,6 +104,22 @@ class SettingsStoreTest {
             state.sections.map { it.section },
         )
         assertEquals("Alice", state.profile?.name)
+        store.release()
+        data.close()
+    }
+
+    /** The Addons page lists an addon that is off too. */
+    @Test
+    fun theAddonsRowCountsAnAddonThatIsSwitchedOff() = runTest {
+        val data = localData()
+        val profile = data.profiles.create("Alice", avatar = null)
+        fun manifest(id: String) = """{"id":"$id","version":"1.0.0","name":"$id","types":["movie"],"resources":[],"catalogs":[]}"""
+        data.addons.replaceAll(
+            profile.id,
+            listOf("a", "b").map { AddonDescriptor("https://$it.example/manifest.json", manifest(it), enabled = it == "a", watchActivity = false) },
+        )
+        val store = store(data, engine = null, profileId = profile.id)
+        assertEquals(T.settings.sections.addonsSummary(2), store.state.value.sections.single { it.section == SettingsSection.ADDONS }.summary)
         store.release()
         data.close()
     }

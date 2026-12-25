@@ -98,7 +98,7 @@ class SettingsStore internal constructor(
             } catch (e: Exception) {
                 Log.e("settings", e) { "reading the installed addons failed (${e::class.simpleName})" }
             }
-            registry.addons.collect {
+            registry.installed.collect {
                 addonCount = it.size
                 publish()
             }
