@@ -76,12 +76,6 @@ class LibraryRepository internal constructor(private val db: Db) {
         itemOf(meta, libraryItemQueries.ofTitle(profileId, meta).executeAsList())?.toModel()
     }
 
-    /** Whether [videoId] of [meta]'s title has been watched: the movie itself, or that episode of a series. */
-    suspend fun isWatched(profileId: String, meta: MetaItem, videoId: String): Boolean {
-        val state = item(profileId, meta)?.state ?: return false
-        return if (meta.isEpisode(videoId)) WatchedBitField.of(state.watchedVideos, meta).isWatched(videoId) else state.timesWatched > 0
-    }
-
     /**
      * Adds the item to the library, creating it or refreshing its meta fields. Returns whether it entered the library:
      * false when it was in it already (an item only in Continue Watching wasn't). [at] is the change's time (epoch

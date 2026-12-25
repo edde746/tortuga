@@ -15,8 +15,11 @@ internal data class PlaybackPosition(val positionMillis: Long, val durationMilli
  * once; the session logs and ignores what they throw, so an observer can never disturb playback.
  */
 internal interface PlaybackObserver {
-    /** [videoId] of [meta] opened at [at] (the resume point), [playing] or paused. */
-    fun onVideoStarted(meta: MetaItem, videoId: String, at: PlaybackPosition, playing: Boolean)
+    /**
+     * [videoId] of [meta] opened at [at] (the resume point), [playing] or paused; [watched]: the library had it as
+     * watched before this playback recorded anything.
+     */
+    fun onVideoStarted(meta: MetaItem, videoId: String, at: PlaybackPosition, playing: Boolean, watched: Boolean = false)
 
     /** Playback started or stopped moving (paused, ended, failed). */
     fun onPlayingChanged(playing: Boolean, at: PlaybackPosition)

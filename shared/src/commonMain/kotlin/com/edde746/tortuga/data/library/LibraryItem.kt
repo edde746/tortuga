@@ -40,6 +40,10 @@ data class LibraryItem(
         get() = if (state.timeOffset > 0 && state.duration > 0) state.timeOffset.toDouble() / state.duration else 0.0
 }
 
+/** Whether [videoId] of [meta], this item's title, has been watched: the movie itself, or that episode of a series. */
+internal fun LibraryItem.hasWatched(meta: MetaItem, videoId: String): Boolean =
+    if (meta.isEpisode(videoId)) WatchedBitField.of(state.watchedVideos, meta).isWatched(videoId) else isWatched
+
 /** Stremio's `libraryItem.state`. */
 data class LibraryItemState(
     val lastWatched: Long?,

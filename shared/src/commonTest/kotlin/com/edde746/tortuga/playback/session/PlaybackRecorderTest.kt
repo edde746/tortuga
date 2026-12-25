@@ -62,7 +62,7 @@ class PlaybackRecorderTest {
     fun anObserverThatThrowsIsPassedOverAndTheNextOneHearsEverything() = runTest {
         val w = World(this)
         w.recorder.observe(object : PlaybackObserver {
-            override fun onVideoStarted(meta: MetaItem, videoId: String, at: PlaybackPosition, playing: Boolean) = error("broken tracker")
+            override fun onVideoStarted(meta: MetaItem, videoId: String, at: PlaybackPosition, playing: Boolean, watched: Boolean) = error("broken tracker")
             override fun onPlayingChanged(playing: Boolean, at: PlaybackPosition) = error("broken tracker")
             override fun onPosition(at: PlaybackPosition) = error("broken tracker")
             override fun onVideoStopped(at: PlaybackPosition) = error("broken tracker")

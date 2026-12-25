@@ -2,6 +2,7 @@ package com.edde746.tortuga.playback.players
 
 import com.edde746.tortuga.addons.readingAddons
 import com.edde746.tortuga.data.library.LibraryRepository
+import com.edde746.tortuga.data.library.hasWatched
 import com.edde746.tortuga.data.settings.DeviceSetting
 import com.edde746.tortuga.data.settings.DeviceSettingsRepository
 import com.edde746.tortuga.data.settings.SettingsRepository
@@ -274,7 +275,7 @@ class PlayerAppHandoff internal constructor(
             catalog.awaitKnown()
             val app = catalog.find(playerId) ?: return@launch failed(request, T.playerApps.banner.notInstalled(name))
             val prepared = prepare(request, app) ?: return@launch
-            val play = HandedOff(request, app.name, prepared.media.startSeconds, prepared.startSeek, prepared.knownDurationMillis, prepared.watchedThresholdPercent)
+            val play = HandedOff(request, app.name, prepared.media.startSeconds, prepared.startSeek, prepared.knownDurationMillis, prepared.watchedThresholdPercent, prepared.watched)
             val launch = try {
                 catalog.launcher.launch(app, prepared.media) { event -> reports.trySend(play to event) }
             } catch (e: CancellationException) {
@@ -326,7 +327,8 @@ class PlayerAppHandoff internal constructor(
             filename = stream.filename,
         )
         val knownDuration = item?.state?.takeIf { it.videoId == request.videoId && it.duration > 0 }?.duration
-        return Prepared(media, startSeek(item, request.videoId, start), knownDuration, stored.watchedThresholdPercent)
+        val watched = item?.hasWatched(request.meta, request.videoId) == true
+        return Prepared(media, startSeek(item, request.videoId, start), knownDuration, stored.watchedThresholdPercent, watched)
     }
 
     /** [request]'s stream resolved as the player resolves it; null after a failure, shown as the player words it. */
@@ -465,6 +467,7 @@ class PlayerAppHandoff internal constructor(
             pending.startSeekMillis?.let { PlaybackPosition(it, pending.startSeekDurationMillis ?: 0) },
             pending.knownDurationMillis,
             pending.watchedThresholdPercent,
+            pending.watched,
         )
         play.progress = PlayerAppProgress.ON_RETURN
         play.follow()
@@ -473,16 +476,24 @@ class PlayerAppHandoff internal constructor(
 
     /**
      * What a hand-off is handed, the seek its start records once the player reports it started, how long the video is
-     * as the library has it from an earlier play (null when it has none), and the profile's watched threshold.
+     * as the library has it from an earlier play (null when it has none), the profile's watched threshold, and whether
+     * the library has the video as watched.
      */
-    private class Prepared(val media: PlayerAppMedia, val startSeek: PlaybackPosition?, val knownDurationMillis: Long?, val watchedThresholdPercent: Int)
+    private class Prepared(
+        val media: PlayerAppMedia,
+        val startSeek: PlaybackPosition?,
+        val knownDurationMillis: Long?,
+        val watchedThresholdPercent: Int,
+        val watched: Boolean,
+    )
 
     /**
      * One launched hand-off of [request] to [player] (its name), started at [startSeconds]; [startSeek] is the resume
      * point's move to the start, recorded with the hand-off ([announce]); [knownDurationMillis] the video's duration in
      * the library, for a player that says it played to the end without saying how long the video is, and for telling an
      * error video by its length ([length]); [watchedThresholdPercent] the profile's, for whether the video counts as
-     * watched (`countsAsWatched`).
+     * watched (`countsAsWatched`); [watched] whether the library had it as watched before
+     * ([PlaybackObserver.onVideoStarted]).
      */
     private inner class HandedOff(
         val request: PlayRequest,
@@ -491,6 +502,7 @@ class PlayerAppHandoff internal constructor(
         private val startSeek: PlaybackPosition?,
         private val knownDurationMillis: Long?,
         private val watchedThresholdPercent: Int,
+        private val watched: Boolean,
     ) {
         var progress = PlayerAppProgress.NONE
 
@@ -606,7 +618,7 @@ class PlayerAppHandoff internal constructor(
             if (!liveTitle) startSeek?.let { recording.recordSeek(it.positionMillis, it.durationMillis) }
             saveProgress()
             val at = at()
-            tell { onVideoStarted(request.meta, request.videoId, at, playing) }
+            tell { onVideoStarted(request.meta, request.videoId, at, playing, watched) }
         }
 
         /**
@@ -742,6 +754,7 @@ class PlayerAppHandoff internal constructor(
             knownDurationMillis = knownDurationMillis,
             watchedThresholdPercent = watchedThresholdPercent,
             launchedAtMillis = clock.now().toEpochMilliseconds(),
+            watched = watched,
         )
 
         private inline fun tell(event: PlaybackObserver.() -> Unit) = recorder.notifyObservers(observers, event)
@@ -767,7 +780,7 @@ class PlayerAppHandoff internal constructor(
  * [profileId]'s [videoId] of [meta] from [stream] of the addon at [addonUrl] ([addonName]) in [player] (its name), from
  * [startSeconds], with the resume point's move to it ([startSeekMillis] of [startSeekDurationMillis]), the library's
  * [knownDurationMillis] and the profile's [watchedThresholdPercent]; launched at [launchedAtMillis] (epoch
- * milliseconds), which with the video tells it from a later launch.
+ * milliseconds), which with the video tells it from a later launch; [watched]: the library had the video as watched then.
  */
 @Serializable
 internal data class PendingPlayerAppLaunch(
@@ -784,6 +797,7 @@ internal data class PendingPlayerAppLaunch(
     val knownDurationMillis: Long?,
     val watchedThresholdPercent: Int,
     val launchedAtMillis: Long,
+    val watched: Boolean = false,
 ) {
     fun sameLaunch(other: PendingPlayerAppLaunch): Boolean = launchedAtMillis == other.launchedAtMillis && videoId == other.videoId
 

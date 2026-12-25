@@ -1,6 +1,5 @@
 package com.edde746.tortuga.trackers
 
-import com.edde746.tortuga.data.library.LibraryRepository
 import com.edde746.tortuga.data.settings.SettingsRepository
 import com.edde746.tortuga.data.tracker.SimklCache
 import com.edde746.tortuga.data.tracker.TrackerAccountRepository
@@ -44,7 +43,6 @@ class TrackerHub internal constructor(
     accountRepository: TrackerAccountRepository,
     private val queue: TrackerWriteQueue,
     private val settings: SettingsRepository,
-    private val library: LibraryRepository,
     tokens: TrackerTokenStore,
     server: ServerSession,
     api: SyncApi,
@@ -112,7 +110,6 @@ class TrackerHub internal constructor(
             queue = queue,
             settings = settings,
             loadMeta = { type, id -> loadMeta(profileId, type, id) },
-            isWatched = { meta, videoId -> library.isWatched(profileId, meta, videoId) },
             clock = clock,
             timeSource = timeSource,
             parentScope = scope,

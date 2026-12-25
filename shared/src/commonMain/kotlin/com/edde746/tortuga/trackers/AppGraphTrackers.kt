@@ -58,7 +58,6 @@ internal fun AppGraph.installTrackers(
         accountRepository = data.trackerAccounts,
         queue = data.trackerWriteQueue,
         settings = data.settings,
-        library = data.library,
         tokens = TrackerTokenStore(secrets),
         server = server,
         api = api,

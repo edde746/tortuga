@@ -34,6 +34,8 @@ import com.edde746.tortuga.presentation.detail.DetailBody
 import com.edde746.tortuga.presentation.navigation.Route
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
+import com.edde746.tortuga.trackers.TrackerFixture
+import dev.edde746.trackers.TrackerService
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -294,6 +296,34 @@ class PlayerAppHandoffTest {
         assertEquals(listOf("started 40100/100000", "stopped 44000/100000"), w.observer.events)
         assertEquals(44_000, w.item(MOVIE.id)?.state?.timeOffset)
         app.close()
+    }
+
+    /** Marked as unwatched, a film is gone from the trackers but keeps its resume point: finishing it is a watch again. */
+    @Test
+    fun aFilmMarkedUnwatchedAndFinishedInAPlayerAppIsAWatchForTheTrackers() = runTest {
+        val w = PlayerAppsWorld(this)
+        w.serveHostedLinks()
+        w.data.library.upsertFromMeta(w.profileId, MOVIE.librarySnapshot())
+        w.data.library.recordProgress(w.profileId, MOVIE.id, MOVIE.id, 75_000, 100_000, watched = true)
+        w.data.library.markWatched(w.profileId, MOVIE.librarySnapshot(), watched = false)
+        val f = TrackerFixture(this)
+        try {
+            f.connect(TrackerService.TRAKT)
+            val app = w.open()
+            assertNotNull(app.playerAppHandoff).observe { f.coordinator.observer() }
+            app.playback.play(w.movie(), VLC.id)
+            w.settle()
+            assertEquals(75.0, w.launcher.media.startSeconds)
+            w.launcher.report(PlayerAppEvent.Started)
+            w.launcher.report(PlayerAppEvent.Position(75_000, 100_000, paused = false))
+            w.advance(1.seconds)
+            w.launcher.report(PlayerAppEvent.Ended(99_000, 100_000, completed = false))
+            f.drain()
+            assertEquals(listOf("scrobble START 75", "scrobble STOP 99", "reconcile 99"), f.calls(TrackerService.TRAKT))
+            app.close()
+        } finally {
+            f.close()
+        }
     }
 
     @Test

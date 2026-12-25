@@ -85,8 +85,8 @@ import kotlin.time.TimeSource
  *   of a session whose start never landed isn't sent (it would only invent one); if its start or its stop didn't
  *   land, the watch falls back to a history write. From the moment the video counts until the service has it, the watch
  *   also waits in the [TrackerWriteQueue], so it isn't lost with a process that dies before the stop. A playback
- *   resumed past where the video counted, of a video the library has as watched, is the end of a watch the services
- *   have: no [EpisodeHistory] tracker hears of it, as each would file a rewatch.
+ *   resumed past where the video counted, of a video the library had as watched before it, is the end of a watch the
+ *   services have: no [EpisodeHistory] tracker hears of it, as each would file a rewatch.
  * - **Manual marks** from Detail and Library ([marks]) go out one at a time, in the order they were made, to
  *   [Tracker.markWatched]/[Tracker.markUnwatched]: a movie or episode to every tracker (an unwatched episode only to
  *   [EpisodeHistory] ones, since a series counter can't lose one episode); a season or show to [EpisodeHistory]
@@ -127,8 +127,6 @@ class TrackerCoordinator internal constructor(
     private val queue: TrackerWriteQueue,
     private val settings: SettingsRepository,
     private val loadMeta: suspend (type: String, id: String) -> MetaItem?,
-    /** Whether the profile's library has the video of the title as watched. */
-    private val isWatched: suspend (meta: MetaItem, videoId: String) -> Boolean,
     private val clock: Clock,
     private val timeSource: TimeSource.WithComparableMarks,
     parentScope: CoroutineScope,
@@ -179,8 +177,8 @@ class TrackerCoordinator internal constructor(
      * so they can't fail or block playback.
      */
     internal fun observer(): PlaybackObserver = object : PlaybackObserver {
-        override fun onVideoStarted(meta: MetaItem, videoId: String, at: PlaybackPosition, playing: Boolean) {
-            events.trySend(Event.Started(this, meta, videoId, at, playing))
+        override fun onVideoStarted(meta: MetaItem, videoId: String, at: PlaybackPosition, playing: Boolean, watched: Boolean) {
+            events.trySend(Event.Started(this, meta, videoId, at, playing, watched))
         }
 
         override fun onPlayingChanged(playing: Boolean, at: PlaybackPosition) {
@@ -287,7 +285,14 @@ class TrackerCoordinator internal constructor(
         /** The observer that sent it; `null` for one that isn't a playback's. */
         val source: PlaybackObserver?
 
-        class Started(override val source: PlaybackObserver, val meta: MetaItem, val videoId: String, val at: PlaybackPosition, val playing: Boolean) : Event
+        class Started(
+            override val source: PlaybackObserver,
+            val meta: MetaItem,
+            val videoId: String,
+            val at: PlaybackPosition,
+            val playing: Boolean,
+            val watched: Boolean,
+        ) : Event
         class PlayingChanged(override val source: PlaybackObserver, val playing: Boolean, val at: PlaybackPosition) : Event
         class Position(override val source: PlaybackObserver, val at: PlaybackPosition) : Event
         class Stopped(override val source: PlaybackObserver, val at: PlaybackPosition) : Event
@@ -308,7 +313,7 @@ class TrackerCoordinator internal constructor(
         if (event is Event.Started) {
             source = event.source
             playback?.let(::close)
-            start(event.meta, event.videoId, event.at, event.playing)
+            start(event.meta, event.videoId, event.at, event.playing, event.watched)
             return
         }
         if (event.source !== source) {
@@ -329,8 +334,11 @@ class TrackerCoordinator internal constructor(
         }
     }
 
-    /** Opens the playback of [videoId]; its start is reported once it plays ([playing] now, else its first resume). */
-    private suspend fun start(meta: MetaItem, videoId: String, at: PlaybackPosition, playing: Boolean) {
+    /**
+     * Opens the playback of [videoId], [watched] before it or not; its start is reported once it plays ([playing] now,
+     * else its first resume).
+     */
+    private suspend fun start(meta: MetaItem, videoId: String, at: PlaybackPosition, playing: Boolean, watched: Boolean) {
         if (meta.preview.isLive || bound.none { it.switches.sending }) return
         val kind = when {
             videoIsTitle(meta.id, videoId) -> TrackerMediaKind.MOVIE
@@ -339,8 +347,7 @@ class TrackerCoordinator internal constructor(
             else -> return
         }
         val threshold = settings.settings(profileId).watchedThresholdPercent
-        // Read before anything else: this playback's own progress marks the video too.
-        val resumedPastWatch = countsAsWatched(at.positionMillis, at.durationMillis, threshold, at.creditsStartMillis) && isWatched(meta, videoId)
+        val resumedPastWatch = watched && countsAsWatched(at.positionMillis, at.durationMillis, threshold, at.creditsStartMillis)
         val context = context(TrackerItem(meta.id, meta.type, videoId, meta), kind) ?: return
         // The playback belongs to the accounts connected when it began; a reconnect mid-playback doesn't inherit it.
         val targets = if (resumedPastWatch) emptyList() else bound.mapNotNull { b ->

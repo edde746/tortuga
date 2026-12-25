@@ -136,7 +136,7 @@ internal class AddonEvents(
         /** The video played: its `start` was sent. */
         private var started = false
 
-        override fun onVideoStarted(meta: MetaItem, videoId: String, at: PlaybackPosition, playing: Boolean) {
+        override fun onVideoStarted(meta: MetaItem, videoId: String, at: PlaybackPosition, playing: Boolean, watched: Boolean) {
             video = meta.type to videoId
             ended = false
             started = false

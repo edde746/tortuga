@@ -445,7 +445,6 @@ internal class TrackerFixture(
         accountRepository = data.trackerAccounts,
         queue = data.trackerWriteQueue,
         settings = data.settings,
-        library = data.library,
         tokens = tokens,
         server = server,
         api = server.api,

@@ -26,7 +26,7 @@ class CutShortTest {
     private class Heard : PlaybackObserver {
         val events = mutableListOf<String>()
 
-        override fun onVideoStarted(meta: MetaItem, videoId: String, at: PlaybackPosition, playing: Boolean) {
+        override fun onVideoStarted(meta: MetaItem, videoId: String, at: PlaybackPosition, playing: Boolean, watched: Boolean) {
             events += "started ${at.positionMillis}"
         }
 

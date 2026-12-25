@@ -15,6 +15,7 @@ import dev.edde746.mpv.engine.TrackKind
 import com.edde746.tortuga.addons.readingAddons
 import com.edde746.tortuga.data.library.LibraryItem
 import com.edde746.tortuga.data.library.LibraryRepository
+import com.edde746.tortuga.data.library.hasWatched
 import com.edde746.tortuga.data.settings.AutoPlayMode
 import com.edde746.tortuga.data.settings.ProfileSetting
 import com.edde746.tortuga.data.settings.ProfileSettings
@@ -263,6 +264,9 @@ class PlaybackSession internal constructor(
 
     /** The library's duration for the request's video, in seconds, when it has one ([ErrorVideoSign.ofDuration]). */
     private var knownDuration: Double? = null
+
+    /** The library had the request's video as watched before this playback ([PlaybackObserver.onVideoStarted]). */
+    private var watchedBefore = false
 
     /** The resume point's move at start ([startSeek]), recorded once the request's file is accepted ([record]). */
     private var pendingStartSeek: PlaybackPosition? = null
@@ -653,6 +657,7 @@ class PlaybackSession internal constructor(
         subtitleLookup = null
         sentErrorVideo = null
         knownDuration = null
+        watchedBefore = false
         pendingStartSeek = null
         position = 0.0
         duration = 0.0
@@ -683,6 +688,7 @@ class PlaybackSession internal constructor(
             val probe = request.purpose != PlayPurpose.WATCH
             if (!probe) recording.saveItem()
             val item = library.item(profileId, meta)
+            watchedBefore = item?.hasWatched(meta, request.videoId) == true
             val start = request.startPosition(item)
             // A trailer isn't the video: the video's length says nothing about it.
             knownDuration = item?.state?.takeIf { request.purpose != PlayPurpose.TRAILER && it.videoId == request.videoId && it.duration > 0 }?.let { it.duration / 1000.0 }
@@ -1130,7 +1136,7 @@ class PlaybackSession internal constructor(
             observedPlaying = file.playing
             observedPositionMillis = millis(position)
             val at = observedPosition()
-            recorder.notifyObservers { onVideoStarted(request.meta, request.videoId, at, file.playing) }
+            recorder.notifyObservers { onVideoStarted(request.meta, request.videoId, at, file.playing, watchedBefore) }
         }
         if (!file.remembered) {
             file.remembered = true

@@ -222,7 +222,7 @@ internal class RecordingSync : SyncTrigger {
 internal class RecordingObserver : PlaybackObserver {
     val events = mutableListOf<String>()
 
-    override fun onVideoStarted(meta: MetaItem, videoId: String, at: PlaybackPosition, playing: Boolean) {
+    override fun onVideoStarted(meta: MetaItem, videoId: String, at: PlaybackPosition, playing: Boolean, watched: Boolean) {
         events += "started ${at.positionMillis}/${at.durationMillis}"
     }
 
