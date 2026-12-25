@@ -327,17 +327,23 @@ struct PlayerWindowChrome: NSViewRepresentable {
             buttons[1].isEnabled = false
             let close = titleBarButtons[0]
             let own = close.convert(close.bounds, to: titleBar)
-            let spacing = titleBarButtons[1].frame.minX - close.frame.minX
+            // From the leftmost: close, or zoom where the system lays out right to left.
+            let places = titleBarButtons.map { $0.convert($0.bounds, to: nil).minX }
+            let left = places.min() ?? 0
+            let onRight = places[0] > left
             let size = buttons[0].frame.size
-            let view = NSView(frame: NSRect(x: 0, y: 0, width: 2 * spacing + size.width, height: size.height))
-            for (index, button) in buttons.enumerated() {
-                button.setFrameOrigin(NSPoint(x: CGFloat(index) * spacing, y: 0))
+            let view = NSView(frame: NSRect(x: 0, y: 0, width: (places.max() ?? 0) - left + size.width, height: size.height))
+            for (button, place) in zip(buttons, places) {
+                button.setFrameOrigin(NSPoint(x: place - left, y: 0))
                 view.addSubview(button)
             }
             let top = titleBar.isFlipped ? own.minY : titleBar.bounds.height - own.maxY
             copies = PlayerWindowButtons(
                 view: view,
-                origin: CGPoint(x: close.convert(close.bounds, to: nil).minX, y: top + (own.height - size.height) / 2),
+                onRight: onRight,
+                // From the edge they are at: the window grows to the screen's width meanwhile.
+                side: onRight ? titleBar.convert(titleBar.bounds, to: nil).maxX - left - view.frame.width : left,
+                top: top + (own.height - size.height) / 2,
                 rowHeight: titleBar.bounds.height
             )
             publishCopies()
@@ -352,10 +358,13 @@ struct PlayerWindowChrome: NSViewRepresentable {
 /// The copies of the window's buttons from the moment the window starts into full screen until it's out
 /// (`PlayerWindowChrome`), for the player's title row to host (`PlayerWindowButtonsHost`).
 struct PlayerWindowButtons: Equatable {
-    /// Close, minimize and zoom, laid out side by side.
+    /// Close, minimize and zoom, laid out side by side as the title bar has them.
     let view: NSView
-    /// Where `view` goes: from the window's leading edge and its top.
-    let origin: CGPoint
+    /// The buttons are at the window's right edge, as on a Mac in a right-to-left language, else at its left one.
+    let onRight: Bool
+    /// Where `view` goes: from that edge, and from the window's top.
+    let side: CGFloat
+    let top: CGFloat
     /// The title bar's height, which the title row keeps in full screen.
     let rowHeight: CGFloat
 

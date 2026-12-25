@@ -69,6 +69,13 @@ struct DesktopTitleBar: View {
     let onReach: (CGFloat) -> Void
 
     @Environment(\.playerWindowButtons) private var windowButtons
+    @Environment(\.layoutDirection) private var layoutDirection
+
+    /// The window's buttons are at the row's leading end: AppKit puts them at the system's, which isn't the interface's
+    /// where only one of the two languages is written right to left.
+    private var buttonsLead: Bool {
+        (NSApp.userInterfaceLayoutDirection == .rightToLeft) == (layoutDirection == .rightToLeft)
+    }
 
     /// The row's height: the title bar's, `titleBar`; in full screen, where there is none, the window's buttons' row's.
     static func height(titleBar: CGFloat, windowButtons: PlayerWindowButtons?) -> CGFloat {
@@ -76,6 +83,7 @@ struct DesktopTitleBar: View {
     }
 
     var body: some View {
+        let rightToLeft = layoutDirection == .rightToLeft
         HStack(spacing: 8) {
             PlayerIconButton(systemImage: "chevron.backward", label: T.shared.nav.player.close, id: "player.back") {
                 store.dispatch(command: PlayerCommandClose.shared)
@@ -85,19 +93,21 @@ struct DesktopTitleBar: View {
             }
             PlayerTitle(state: state)
                 .onGeometryChange(for: CGFloat?.self) { proxy in
-                    proxy.bounds(of: .named(PlayerOverlay.space)).map { proxy.size.width - $0.minX }
+                    proxy.bounds(of: .named(PlayerOverlay.space)).map { rightToLeft ? $0.maxX : proxy.size.width - $0.minX }
                 } action: { if let reach = $0 { onReach(reach) } }
             Spacer(minLength: 0)
         }
-        .padding(.leading, 76)
-        .padding(.trailing, 16)
+        .padding(buttonsLead ? .leading : .trailing, 76)
+        .padding(buttonsLead ? .trailing : .leading, 16)
         .frame(height: Self.height(titleBar: height, windowButtons: windowButtons))
-        .overlay(alignment: .topLeading) {
+        .overlay {
             if let windowButtons {
                 PlayerWindowButtonsHost(buttons: windowButtons)
                     .frame(width: windowButtons.view.frame.width, height: windowButtons.view.frame.height)
-                    .padding(.leading, windowButtons.origin.x)
-                    .padding(.top, windowButtons.origin.y)
+                    .padding(windowButtons.onRight ? .trailing : .leading, windowButtons.side)
+                    .padding(.top, windowButtons.top)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: windowButtons.onRight ? .topTrailing : .topLeading)
+                    .environment(\.layoutDirection, .leftToRight)
             }
         }
     }

@@ -1337,6 +1337,45 @@ extension PlayerTests {
         shot("player closed in full screen, streams in a window", of: XCUIScreen.main)
     }
 
+    /// In Arabic full screen keeps the window's buttons on the title row where the window has them, clear of the back
+    /// button at the row's right end or beside it: at the left on a Mac in another language, at the right on one in
+    /// Arabic.
+    func testFullScreenKeepsTheWindowButtonsInArabic() throws {
+        for (system, arguments) in [("another language", []), ("Arabic", Self.rightToLeftSystem)] {
+            try launchDev(addon: true, open: ["streams:movie:tt0111161:tt0111161"], languages: ["ar"], arguments: arguments)
+            addTeardownBlock { [weak self] in
+                guard let self, self.app.state == .runningForeground, self.isFullScreen else { return }
+                try? self.leaveFullScreen()
+            }
+            if isFullScreen { try leaveFullScreen() }
+            ready(require("streams.row.1", timeout: 60, "the Streams screen lists the H.264 stream")).click()
+            let video = require("player.video", "a click on the H.264 stream opens the player")
+            requirePlayback(1, timeout: 90)
+            // Paused, so the controls stay up: `pause` reads the button's English name.
+            showControls(video)
+            let playing = element("player.playPause").label
+            ready("player.playPause").click()
+            if !waitUntil(5, { element("player.playPause").exists && element("player.playPause").label != playing }) {
+                fail("play/pause did not pause the video: it reads \(playing)")
+            }
+            requireWindowButtons(nil, "in a window, a Mac in \(system)")
+            let windowed = windowButtonsOnScreen()
+            // At the end of the title bar the system lays out from.
+            let close = windowed[Self.windowButtonKinds[0].0]?.first ?? .zero
+            let width = app.windows.firstMatch.frame.width
+            if (close.midX > width / 2) == arguments.isEmpty { fail("a Mac in \(system): the window has its close button at \(close)") }
+            ready("player.fullscreen").click()
+            requireFullScreen(true, "the player's full-screen button")
+            // Full screen is wider than the window: at the right the buttons keep their distance from that edge.
+            let wider = arguments.isEmpty ? 0 : app.windows.firstMatch.frame.width - width
+            let places = windowed.mapValues { $0.map { $0.offsetBy(dx: wider, dy: 0) } }
+            requireWindowButtons(places, "in full screen, a Mac in \(system)")
+            shot("full screen in arabic, a mac in \(system)", of: XCUIScreen.main)
+            ready("player.fullscreen").click()
+            requireFullScreen(false, "the player's exit full screen button")
+        }
+    }
+
     /// Force frame rate switching on, on the simulated display of a MacBook Pro (`-simulateDisplayModes YES`: ProMotion
     /// at 120 Hz with fixed 60, 59.94, 50, 48 and 47.95 Hz variants), whose rates make This device list the switch:
     /// the H.264 file (23.976 fps) leaves the display at ProMotion in a window, switches it to 47.95 Hz in full screen
@@ -2245,8 +2284,9 @@ extension PlayerTests {
         return element.frame.offsetBy(dx: -window.minX, dy: -window.minY)
     }
 
-    /// With the controls up, one close, one minimize and one zoom button on screen, left to right on the title row
-    /// before the back button (its middle within a point of theirs); minimize greyed out in full screen. Where `at`
+    /// With the controls up, one close, one minimize and one zoom button on screen, in that order from the title row's
+    /// end they are at (the right one on a Mac in a right-to-left language) and clear of the back button, which is on
+    /// their inner side (its middle within a point of theirs); minimize greyed out in full screen. Where `at`
     /// gives the frames the window had them at, each within a point of its own. Their frames (attached), and the zoom
     /// button; fails with `what`.
     @discardableResult
@@ -2259,8 +2299,9 @@ extension PlayerTests {
             return app.buttons.firstMatch
         }
         let back = relativeFrame(of: require("player.back", timeout: 5, "\(what): the controls have the back button"))
-        if frames[1].minX < frames[0].maxX || frames[2].minX < frames[1].maxX || frames[2].maxX > back.minX {
-            fail("\(what): the window's buttons \(frames) aren't left to right before the back button \(back)")
+        let inward = frames[0].minX < frames[2].minX ? frames + [back] : [back] + frames.reversed()
+        if zip(inward, inward.dropFirst()).contains(where: { $0.maxX > $1.minX }) {
+            fail("\(what): the window's buttons \(frames) aren't side by side, close outermost, clear of the back button \(back)")
         }
         for frame in frames where abs(frame.midY - back.midY) > 1 {
             fail("\(what): the window's buttons \(frames) aren't on the back button's row (\(back))")

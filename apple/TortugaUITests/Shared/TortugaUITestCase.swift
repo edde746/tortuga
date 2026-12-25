@@ -158,6 +158,12 @@ class TortugaUITestCase: XCTestCase {
         Locale.Language(identifier: languages[0]).characterDirection == .rightToLeft
     }
 
+    #if os(macOS)
+    /// Launch arguments that have AppKit lay out as on a Mac in a right-to-left language: the window's buttons at the
+    /// right. The app's own language alone doesn't.
+    static let rightToLeftSystem = ["-AppleTextDirection", "YES", "-NSForceRightToLeftWritingDirection", "YES"]
+    #endif
+
     /// Launches the app with `arguments` in `languages` (default: the run's, `Self.languages`), stopping the test at its
     /// first failure. On the Mac, AppKit would take the dev options' values (`detail:movie:tt0111161`) for documents to
     /// open and open no window, and would restore the window as the last run left it (in full screen after a player test
