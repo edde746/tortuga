@@ -67,6 +67,7 @@ struct WatchRoomSections: View {
                     hostBadge: room.hostBadge,
                     makeHostLabel: room.makeHostLabel,
                     index: index,
+                    takesFocus: !room.isHost,
                     focus: focus,
                     onMakeHost: { actions.makeHost(participant.peerId) },
                     onKick: { actions.kick(participant.peerId) }
@@ -271,14 +272,15 @@ struct WatchRoomSections: View {
             .modifier(WatchFocus(focus: focus, key: "lock"))
     }
 
-    /// The keys of the room's focusable buttons in order (tvOS), Leave's and End's (`WatchRoomExitSection`) last, the
-    /// first of which takes focus when the room shows.
+    /// The keys of what takes focus in the room in order (tvOS), a guest's participants among them, Leave's and End's
+    /// (`WatchRoomExitSection`) last; the first takes focus when the room shows.
     static func focusKeys(_ room: WatchRoomUi) -> [String] {
         var keys: [String] = []
         if room.joinPlayback != nil { keys.append("joinPlayback") }
-        for (index, participant) in room.participants.enumerated() {
-            if participant.canMakeHost { keys.append("makeHost.\(index)") }
-            if participant.kick != nil { keys.append("kick.\(index)") }
+        for participant in room.participants {
+            if !room.isHost { keys.append("participant.\(participant.peerId)") }
+            if participant.canMakeHost { keys.append("makeHost.\(participant.peerId)") }
+            if participant.kick != nil { keys.append("kick.\(participant.peerId)") }
         }
         keys += room.controlChoices.map { "control.\($0.mode.identifier)" }
         if room.lock != nil { keys.append("lock") }
@@ -291,13 +293,16 @@ struct WatchRoomSections: View {
 /// One participant: its initial in a circle, its name (the store's, "Anna (you)" for this device) with the host's
 /// badge, its status in its tone (`ParticipantTone`) and its offset ("Offset +2.5 s"), then, where this device hosts,
 /// Make host (a glass button) and Remove (a round one), which asks first (`ParticipantUi.kick`). Apple TV moves focus
-/// between the two along the row.
+/// between the two along the row; for a guest, whose rows have neither, the row takes focus itself (`takesFocus`), so the
+/// remote scrolls through a long list to Leave under it.
 struct WatchParticipantRow: View {
     let participant: ParticipantUi
     let hostBadge: String
     let makeHostLabel: String
     /// Its place in the list: its identifier `watch.room.participant.<index>`.
     let index: Int
+    /// tvOS: the row takes focus.
+    let takesFocus: Bool
     var focus: FocusState<String?>.Binding?
     let onMakeHost: () -> Void
     let onKick: () -> Void
@@ -313,16 +318,19 @@ struct WatchParticipantRow: View {
             if participant.canMakeHost {
                 Button(makeHostLabel, action: onMakeHost)
                     .glassButtonStyle()
-                    .modifier(WatchFocus(focus: focus, key: "makeHost.\(index)"))
+                    .modifier(WatchFocus(focus: focus, key: "makeHost.\(participant.peerId)"))
                     .accessibilityLabel(T.shared.watch.room.makeHostNamed(name: IsolateKt.isolate(text: participant.name)))
                     .accessibilityInputLabels([makeHostLabel, T.shared.watch.room.makeHostNamed(name: participant.name)])
                     .accessibilityIdentifier("\(id).makeHost")
             }
             if let kick = participant.kick {
                 IconButton(systemImage: "person.badge.minus", label: kick.label, id: "\(id).kick") { confirmingKick = true }
-                    .modifier(WatchFocus(focus: focus, key: "kick.\(index)"))
+                    .modifier(WatchFocus(focus: focus, key: "kick.\(participant.peerId)"))
             }
         }
+        #if os(tvOS)
+        .modifier(FocusedRow(takesFocus: takesFocus, focus: focus, key: "participant.\(participant.peerId)"))
+        #endif
         // Make host's and Remove's glass, one row of it.
         .glassGroup(spacing: 12)
         .accessibilityElement(children: .contain)
@@ -450,13 +458,16 @@ struct WatchStatusLine: View {
     let text: String
     let tone: ParticipantTone
 
+    @Environment(\.onFocusedSurface) private var onFocused
+
     var body: some View {
         HStack(spacing: 4) {
             if let symbol = tone.systemImage { Image(systemName: symbol).accessibilityHidden(true) }
             Text(text)
         }
         .font(.footnote)
-        .foregroundStyle(tone.style)
+        // A focused Apple TV row is white, where the tones' colours don't read.
+        .foregroundStyle(onFocused ? AnyShapeStyle(HierarchicalShapeStyle.secondary) : tone.style)
         .lineLimit(2)
         .accessibilityElement(children: .combine)
     }
@@ -525,6 +536,31 @@ enum WatchMetrics {
 }
 
 #if os(tvOS)
+/// A row of text the remote stops on while `takesFocus`: a button that does nothing, focused as the form's other rows.
+private struct FocusedRow: ViewModifier {
+    let takesFocus: Bool
+    let focus: FocusState<String?>.Binding?
+    let key: String
+
+    func body(content: Content) -> some View {
+        if takesFocus {
+            Button {} label: { content.modifier(OnFocusedRow()) }
+                .modifier(WatchFocus(focus: focus, key: key))
+        } else {
+            content
+        }
+    }
+
+    /// Tells the row's badge of the white the focused row stands on.
+    private struct OnFocusedRow: ViewModifier {
+        @Environment(\.isFocused) private var isFocused
+
+        func body(content: Content) -> some View {
+            content.environment(\.onFocusedSurface, isFocused)
+        }
+    }
+}
+
 /// A room line beside the QR code (the lobby's room, the player's panel): its symbol centred in a column of one width,
 /// so the lines' texts start together.
 struct WatchLineLabelStyle: LabelStyle {

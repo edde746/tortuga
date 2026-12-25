@@ -278,6 +278,26 @@ final class WatchTests: TortugaUITestCase {
         if WatchScenario.relayCode(requireRoomCode("the room panel shows the room's code")) != WatchScenario.relayCode(scenario.hostCode) {
             fail("the code \(scenario.hostCode) joins another room")
         }
+
+        // On Watch together a guest's participants, which offer it nothing to press, take focus on the way to Leave.
+        press(.menu)
+        requireGone("player.watch.panel", "Menu closes the room panel")
+        for _ in 0..<3 where element("player.video").exists { press(.menu) }
+        requireFocus("watch.room.joinPlayback", timeout: 20, "the room on Watch together has focus on the way back to its video")
+        for participant in 0..<2 {
+            press(.down)
+            requireFocus("watch.room.participant.\(participant)", "Down reaches participant \(participant)")
+            shot("room as guest: participant \(participant)")
+        }
+        press(.down)
+        requireFocus("watch.room.leave", "Down reaches Leave room under the participants")
+        walkFocus(to: "watch.room.joinPlayback", "Up comes back to the room's video")
+        press(.select)
+        require("player.video", timeout: 20, "the room's video opens again")
+        bringUpControls()
+        walkControls(to: "player.watch", "the remote reaches the session indicator")
+        press(.select)
+        require("player.watch.panel", timeout: 10, "the indicator opens the room panel")
         focusRoomButton("watch.room.leave", "Leave room: the remote reaches it")
         press(.select)
         focusDialogButton("watch.room.leave.confirm", "Leave room asks first, and the remote reaches its answer")
