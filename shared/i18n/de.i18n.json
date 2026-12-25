@@ -989,6 +989,7 @@
         "codeHint": "ABCD-EFGH",
         "submit": "Weiter",
         "question": "„${name}“ verknüpfen?",
+        "check": "Verknüpfen Sie es nur, wenn Sie dieses Gerät vor sich haben und es diesen Code anzeigt.",
         "consequence": "Das Gerät wird bei diesem Konto angemeldet – mit dessen Profilen, Add-ons und Bibliothek.",
         "approve": "Verknüpfen",
         "reject": "Nicht verknüpfen",

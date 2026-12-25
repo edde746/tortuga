@@ -132,6 +132,7 @@ sealed interface LinkApprovalStep {
      *
      * @param code the link's code.
      * @param question "Link “Living room TV”?".
+     * @param check what to make sure of first: the device is here and shows [code].
      * @param consequence what approving does (signs the device in to this account).
      */
     data class Confirm(
@@ -139,6 +140,7 @@ sealed interface LinkApprovalStep {
         val deviceName: String,
         val devicePlatform: String,
         val question: String,
+        val check: String,
         val consequence: String,
     ) : LinkApprovalStep
 

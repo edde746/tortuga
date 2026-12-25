@@ -1007,6 +1007,7 @@
         "codeHint": "ABCD-EFGH",
         "submit": "Continua",
         "question": "Collegare «${name}»?",
+        "check": "Collegalo solo se hai questo dispositivo davanti a te e mostra questo codice.",
         "consequence": "Verrà connesso a questo account, con i suoi profili, add-on e libreria.",
         "approve": "Collega",
         "reject": "Non collegare",

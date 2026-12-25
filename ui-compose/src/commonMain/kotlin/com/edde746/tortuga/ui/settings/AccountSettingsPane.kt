@@ -32,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -137,6 +138,10 @@ internal fun AccountSettingsRoute(store: AccountSettingsStore) {
         )
     }
     AccountSettingsPane(state, intents)
+    DisposableEffect(store) {
+        store.setShown(true)
+        onDispose { store.setShown(false) }
+    }
 }
 
 /**
@@ -379,6 +384,8 @@ private fun LinkApprovalOverlay(link: LinkApprovalUiState, intents: AccountSetti
                         }
                     }
                 }
+                Text(step.code, Modifier.fillMaxWidth().layoutProbe("settings.account.link.shownCode"), style = codeStyle(), textAlign = TextAlign.Center)
+                Text(step.check, style = MaterialTheme.typography.bodyMedium)
                 Text(step.consequence, style = MaterialTheme.typography.bodyMedium)
                 OverlayActions {
                     TortugaButton(link.rejectLabel, intents.rejectLink, Modifier.layoutProbe("settings.account.link.reject"), style = ButtonStyle.TEXT)

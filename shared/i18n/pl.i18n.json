@@ -1025,6 +1025,7 @@
         "codeHint": "ABCD-EFGH",
         "submit": "Dalej",
         "question": "Połączyć „${name}”?",
+        "check": "Połącz je tylko wtedy, gdy masz to urządzenie przed sobą i wyświetla ono ten kod.",
         "consequence": "Urządzenie zostanie zalogowane na to konto wraz z jego profilami, dodatkami i biblioteką.",
         "approve": "Połącz",
         "reject": "Nie łącz",

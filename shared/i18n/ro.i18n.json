@@ -1007,6 +1007,7 @@
         "codeHint": "ABCD-EFGH",
         "submit": "Continuă",
         "question": "Asociezi „${name}”?",
+        "check": "Asociază-l doar dacă ai acest dispozitiv în față și afișează acest cod.",
         "consequence": "Va fi conectat la acest cont, cu profilurile, extensiile și biblioteca acestuia.",
         "approve": "Asociază",
         "reject": "Nu asocia",

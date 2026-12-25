@@ -1007,6 +1007,7 @@
         "codeHint": "ABCD-EFGH",
         "submit": "Continuer",
         "question": "Associer « ${name} » ?",
+        "check": "Ne l’associez que si cet appareil est devant vous et affiche ce code.",
         "consequence": "Il sera connecté à ce compte, avec ses profils, ses add-ons et sa bibliothèque.",
         "approve": "Associer",
         "reject": "Ne pas associer",

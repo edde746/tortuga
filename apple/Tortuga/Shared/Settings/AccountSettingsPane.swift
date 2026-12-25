@@ -10,6 +10,8 @@ struct AccountSettingsRoute: View {
         let state = model.observer.state
         AccountSettingsPane(state: state, store: store)
             .task { await model.observer.observe() }
+            .onAppear { store.setShown(shown: true) }
+            .onDisappear { store.setShown(shown: false) }
             .confirmation(
                 state.dialog.map { dialog in
                     Confirmation(
@@ -256,10 +258,17 @@ private struct LinkApprovalSheet: View {
                         } icon: {
                             Image(systemName: "laptopcomputer.and.iphone")
                         }
+                        Text(confirm.code)
+                            .font(.system(.title2, design: .monospaced).weight(.semibold))
+                            .frame(maxWidth: .infinity)
+                            .accessibilityIdentifier("settings.account.link.shownCode")
                     } header: {
                         Text(confirm.question).textCase(nil)
                     } footer: {
-                        Text(confirm.consequence)
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(confirm.check)
+                            Text(confirm.consequence)
+                        }
                     }
                 case .approved(let approved):
                     outcome(approved.result)

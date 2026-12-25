@@ -989,6 +989,7 @@
         "codeHint": "ABCD-EFGH",
         "submit": "Doorgaan",
         "question": "“${name}” koppelen?",
+        "check": "Koppel het alleen als je dit apparaat voor je hebt en het deze code toont.",
         "consequence": "Het apparaat wordt ingelogd op dit account, met de bijbehorende profielen, add-ons en bibliotheek.",
         "approve": "Koppelen",
         "reject": "Niet koppelen",

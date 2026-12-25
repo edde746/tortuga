@@ -989,6 +989,7 @@
         "codeHint": "ABCD-EFGH",
         "submit": "Fortsätt",
         "question": "Länka ”${name}”?",
+        "check": "Länka den bara om du har den här enheten framför dig och den visar den här koden.",
         "consequence": "Den loggas in på det här kontot, med dess profiler, tillägg och bibliotek.",
         "approve": "Länka",
         "reject": "Länka inte",

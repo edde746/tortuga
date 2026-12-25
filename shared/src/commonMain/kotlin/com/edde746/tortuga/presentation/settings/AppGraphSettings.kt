@@ -98,7 +98,7 @@ fun AppGraph.downloadSettingsStore(profileId: String): DownloadSettingsStore? {
  * sign in, which decides the sign-in methods it can add.
  */
 fun AppGraph.accountSettingsStore(account: SyncAccount, engine: SyncEngine, signIn: SignInPlatform, host: AccountSettingsHost): AccountSettingsStore =
-    AccountSettingsStore(account, engine, providerFlows(account, signIn), host, account.clock, scope)
+    AccountSettingsStore(account, engine, providerFlows(account, signIn), host, account.clock, scope, foreground)
 
 /**
  * The tracker accounts of [profileId] on this device; null when this graph has no trackers installed. [signIn]: what

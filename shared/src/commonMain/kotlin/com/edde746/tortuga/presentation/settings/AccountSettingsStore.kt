@@ -33,8 +33,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * The account settings screen's store over [account] and its sync [engine]: the sync status, the
@@ -44,7 +46,8 @@ import kotlinx.coroutines.withContext
  * Destructive actions ask first ([AccountSettingsUiState.dialog]). Signing this device out (or revoking it) pushes
  * first; changes that still haven't synced then ask again, saying how many are deleted, and stay unless the user
  * confirms. A deletion, once confirmed, runs to its end and reports through the host even though signing out
- * releases this store.
+ * releases this store. The account is read again each time the screen appears and as the app comes back to it
+ * ([setShown]), so a sign-in made elsewhere meanwhile shows; what was read before shows until then.
  *
  * Call everything on the main thread; [release] ends it.
  */
@@ -55,6 +58,8 @@ class AccountSettingsStore internal constructor(
     private val host: AccountSettingsHost,
     private val now: () -> Long,
     parentScope: CoroutineScope,
+    /** The app is in the foreground. */
+    foreground: StateFlow<Boolean> = MutableStateFlow(true),
 ) {
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
 
@@ -66,6 +71,12 @@ class AccountSettingsStore internal constructor(
     private var loading = false
     private var loadError: String? = null
     private var refreshJob: Job? = null
+
+    /** The screen shows ([setShown]). */
+    private var shown = false
+
+    /** Looks for the device just linked ([awaitLinked]). */
+    private var linkedJob: Job? = null
 
     private var dialog: PendingDialog? = null
     private var working = false
@@ -110,13 +121,24 @@ class AccountSettingsStore internal constructor(
         }
         // A sign-in linked from any screen (the link overlay over Settings, on every platform) shows here at once.
         scope.launch { account.identityLinked.collect { refresh() } }
+        scope.launch { foreground.drop(1).collect { if (it && shown) refresh() } }
     }
 
-    /** Reads the account's sign-ins and devices again: on resume, to retry, and by itself after any identity link. */
+    /** The screen appears or goes: as it appears again, the account is read again, unless it is being read. */
+    fun setShown(shown: Boolean) {
+        if (this.shown == shown) return
+        this.shown = shown
+        if (shown && (info != null || loadError != null) && refreshJob?.isActive != true) refresh()
+    }
+
+    /**
+     * Reads the account's sign-ins and devices again: to retry, as the screen shows again, and by itself after any
+     * identity link. What was read before stays on screen meanwhile, and when reading it again fails.
+     */
     fun refresh() {
         val server = serverUrl() ?: return
         refreshJob?.cancel()
-        loading = true
+        loading = info == null
         loadError = null
         publish()
         refreshJob = scope.launch {
@@ -131,7 +153,7 @@ class AccountSettingsStore internal constructor(
                 }
             } catch (e: AccountException) {
                 Log.i(TAG) { "Reading the account failed: ${e.error}" }
-                loadError = e.error.message
+                if (info == null) loadError = e.error.message
             }
             loading = false
             publish()
@@ -198,7 +220,12 @@ class AccountSettingsStore internal constructor(
                     if (own) {
                         leave(confirmed) { discard -> account.revokeDevice(id, discard) }
                     } else {
-                        account.revokeDevice(id)
+                        try {
+                            account.revokeDevice(id)
+                        } catch (e: AccountException) {
+                            // Signed out already, there or from another device.
+                            if (e.error != AccountError.NotFound) throw e
+                        }
                         devices = devices.filterNot { it.deviceId == id }
                         notice = T.settings.account.deviceRemoved(isolate(name))
                     }
@@ -306,6 +333,7 @@ class AccountSettingsStore internal constructor(
                     deviceName = link.deviceName,
                     devicePlatform = AccountText.platform(link.platform),
                     question = text.question(isolate(link.deviceName)),
+                    check = text.check,
                     consequence = text.consequence,
                 )
                 expiryJob = scope.launch {
@@ -335,12 +363,35 @@ class AccountSettingsStore internal constructor(
                 val text = T.settings.account.link
                 val device = isolate(link.deviceName)
                 linkStep = if (approve) LinkApprovalStep.Approved(text.approved(device)) else LinkApprovalStep.Rejected(text.rejected(device))
-                if (approve) refresh()
+                if (approve) awaitLinked()
             } catch (e: AccountException) {
                 linkStep = enterCode("", e.error.message)
             }
             incoming = null
             publish()
+        }
+    }
+
+    /**
+     * Reads the devices until one that wasn't listed shows, for [LINKED_DEVICE_READS] a second apart: a device whose
+     * link was approved gets its session with its own next request, up to its poll's interval later.
+     */
+    private fun awaitLinked() {
+        val known = devices.mapTo(HashSet()) { it.deviceId }
+        linkedJob?.cancel()
+        linkedJob = scope.launch {
+            repeat(LINKED_DEVICE_READS) {
+                delay(LINKED_DEVICE_INTERVAL)
+                val read = try {
+                    account.devices()
+                } catch (e: AccountException) {
+                    Log.i(TAG) { "Reading the devices after a link failed: ${e.error}" }
+                    return@repeat
+                }
+                devices = read
+                publish()
+                if (read.any { it.deviceId !in known }) return@launch
+            }
         }
     }
 
@@ -518,5 +569,9 @@ class AccountSettingsStore internal constructor(
 
     private companion object {
         const val TAG = "accountSettings"
+
+        /** A waiting device polls every couple of seconds, longer apart after an error. */
+        const val LINKED_DEVICE_READS = 10
+        val LINKED_DEVICE_INTERVAL = 1.seconds
     }
 }

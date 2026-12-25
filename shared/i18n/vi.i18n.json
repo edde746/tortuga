@@ -971,6 +971,7 @@
         "codeHint": "ABCD-EFGH",
         "submit": "Tiếp tục",
         "question": "Liên kết “${name}”?",
+        "check": "Chỉ liên kết nếu thiết bị này đang ở trước mặt bạn và hiển thị mã này.",
         "consequence": "Thiết bị sẽ được đăng nhập vào tài khoản này, cùng với các hồ sơ, tiện ích và thư viện.",
         "approve": "Liên kết",
         "reject": "Không liên kết",

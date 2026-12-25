@@ -1007,6 +1007,7 @@
         "codeHint": "ABCD-EFGH",
         "submit": "Pokračovat",
         "question": "Propojit zařízení „${name}“?",
+        "check": "Propojte ho, jen pokud máte toto zařízení před sebou a zobrazuje tento kód.",
         "consequence": "Přihlásí se k tomuto účtu včetně jeho profilů, doplňků a knihovny.",
         "approve": "Propojit",
         "reject": "Nepropojovat",

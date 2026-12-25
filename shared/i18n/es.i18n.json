@@ -1007,6 +1007,7 @@
         "codeHint": "ABCD-EFGH",
         "submit": "Continuar",
         "question": "¿Vincular «${name}»?",
+        "check": "Vincúlalo solo si tienes este dispositivo delante y muestra este código.",
         "consequence": "Se iniciará sesión en esta cuenta, con sus perfiles, complementos y biblioteca.",
         "approve": "Vincular",
         "reject": "No vincular",

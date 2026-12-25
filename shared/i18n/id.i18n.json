@@ -971,6 +971,7 @@
         "codeHint": "ABCD-EFGH",
         "submit": "Lanjutkan",
         "question": "Tautkan “${name}”?",
+        "check": "Tautkan hanya jika perangkat ini ada di depan Anda dan menampilkan kode ini.",
         "consequence": "Perangkat itu akan masuk ke akun ini, beserta profil, add-on, dan pustakanya.",
         "approve": "Tautkan",
         "reject": "Jangan tautkan",

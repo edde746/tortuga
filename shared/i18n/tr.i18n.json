@@ -989,6 +989,7 @@
         "codeHint": "ABCD-EFGH",
         "submit": "Devam",
         "question": "“${name}” bağlansın mı?",
+        "check": "Yalnızca bu cihaz önünüzdeyse ve bu kodu gösteriyorsa bağlayın.",
         "consequence": "Cihaz; profilleri, eklentileri ve kitaplığıyla birlikte bu hesaba giriş yapacak.",
         "approve": "Bağla",
         "reject": "Bağlama",

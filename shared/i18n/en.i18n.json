@@ -989,6 +989,7 @@
         "codeHint": "ABCD-EFGH",
         "submit": "Continue",
         "question": "Link “${name}”?",
+        "check": "Link it only if this device is in front of you and shows this code.",
         "consequence": "It will be signed in to this account, with its profiles, addons and library.",
         "approve": "Link",
         "reject": "Don't link",

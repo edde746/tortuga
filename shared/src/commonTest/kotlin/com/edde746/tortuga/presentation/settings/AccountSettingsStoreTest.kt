@@ -3,6 +3,7 @@
 package com.edde746.tortuga.presentation.settings
 
 import com.edde746.tortuga.data.movie
+import com.edde746.tortuga.presentation.account.await
 import com.edde746.tortuga.sync.account.ServerUrl
 import com.edde746.tortuga.sync.account.signin.ProviderFlows
 import com.edde746.tortuga.strings.T
@@ -103,6 +104,7 @@ class AccountSettingsStoreTest {
                         deviceName = "Living room TV",
                         devicePlatform = T.settings.account.platform.linux,
                         question = T.settings.account.link.question(isolate("Living room TV")),
+                        check = T.settings.account.link.check,
                         consequence = T.settings.account.link.consequence,
                     ),
                     step(),
@@ -115,6 +117,7 @@ class AccountSettingsStoreTest {
                 assertEquals(LinkApprovalStep.Approved(T.settings.account.link.approved(isolate("Living room TV"))), step())
                 assertEquals(DeviceLinkOutcome.LINKED, outcome.await())
                 assertEquals(server.account().id, assertIs<AccountState.SignedIn>(tv.account.state.value).accountId)
+                assertEquals(listOf("Phone", "Living room TV"), store.state.await { it.devices.size == 2 }.devices.map { it.name }, "it shows once it polled")
 
                 store.closeLinkApproval()
                 assertNull(store.state.value.linkApproval)
@@ -307,6 +310,35 @@ class AccountSettingsStoreTest {
                 assertIs<AccountState.SignedOut>(phone.account.state.value)
                 assertFalse(store.state.value.signedIn)
                 assertEquals(emptyList(), store.state.value.devices)
+            }
+        }
+    }
+
+    @Test
+    fun theDevicesAreReadAgainEachTimeTheScreenShowsAndASignedOutOneCanBeRemoved() = runTest {
+        device("Phone").use { phone ->
+            phone.signUp()
+            val store = settings(phone)
+            store.setShown(true)
+            fun names() = store.state.value.devices.map { it.name }
+            assertEquals(listOf("Phone"), names())
+            store.setShown(false)
+
+            device("Tablet").use { tablet ->
+                tablet.signInExisting()
+                store.setShown(true)
+                assertFalse(store.state.value.loading, "what was read before stays, without a spinner")
+                runCurrent()
+                assertEquals(listOf("Phone", "Tablet"), names())
+
+                // Signed out on the tablet meanwhile: removing it from here is done already, not an error.
+                val id = store.state.value.devices[1].id
+                tablet.account.signOut(discardUnsynced = true)
+                store.revokeDevice(id)
+                store.confirmDialog()
+                runCurrent()
+                assertEquals(listOf("Phone"), names())
+                assertEquals(T.settings.account.deviceRemoved(isolate("Tablet")), store.state.value.notice)
             }
         }
     }
