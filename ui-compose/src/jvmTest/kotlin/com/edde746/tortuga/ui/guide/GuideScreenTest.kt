@@ -56,6 +56,7 @@ import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.ui.adaptive.AdaptiveLayout
 import com.edde746.tortuga.ui.components.OverlayHostBox
 import com.edde746.tortuga.ui.image.loadImages
+import com.edde746.tortuga.ui.probe.FocusedProbe
 import com.edde746.tortuga.ui.probe.LayoutProbe
 import com.edde746.tortuga.ui.probe.LocalLayoutProbe
 import com.edde746.tortuga.ui.theme.TortugaTheme
@@ -274,6 +275,100 @@ class GuideScreenTest {
             waitForIdle()
         }
         onNode(hasText(T.nav.retry) and hasClickAction()).assertIsFocused()
+    }
+
+    /**
+     * On TV Up and Down go through the channels one at a time and keep the time: from a film on now to the programme on
+     * now beside it, never to one later in the evening, never past a channel showing something long. A time Right went to
+     * is kept across a film too. A channel without programmes is a stop, and Up from the first channel reaches the days.
+     */
+    @Test
+    fun onTvUpAndDownKeepTheTimeFromChannelToChannel() = runComposeUiTest {
+        val probe = FocusedProbe()
+        val evening = 18 * 60
+        val halfHours = List(12) { evening + it * 30 to evening + it * 30 + 30 }
+        val hours = List(6) { evening + it * 60 to evening + it * 60 + 60 }
+        val film = listOf(evening to evening + 120, evening + 120 to evening + 300, evening + 300 to evening + 360)
+        tvGuide(probe, evening + 130, film, halfHours, film, hours, emptyList(), halfHours)
+        assertEquals("guide.programme.0.1", probe.focused, "the guide doesn't open on the film on now")
+
+        fun walk(key: Key, vararg expected: String) = expected.forEach {
+            press(key)
+            assertEquals(it, probe.focused, "$key")
+        }
+        walk(Key.DirectionDown, "guide.programme.1.4", "guide.programme.2.1", "guide.programme.3.2", "guide.empty.4", "guide.programme.5.4")
+        walk(Key.DirectionUp, "guide.empty.4", "guide.programme.3.2", "guide.programme.2.1", "guide.programme.1.4")
+        // 21:00, two programmes on.
+        walk(Key.DirectionRight, "guide.programme.1.5", "guide.programme.1.6")
+        walk(Key.DirectionDown, "guide.programme.2.1", "guide.programme.3.3")
+        walk(Key.DirectionUp, "guide.programme.2.1", "guide.programme.1.6", "guide.programme.0.1")
+        press(Key.DirectionUp)
+        assertEquals("guide.day.0", probe.focused, "Up from the first channel")
+    }
+
+    /** On TV a remote goes down to the last of more channels than the screen holds, and back up, one at a time. */
+    @Test
+    fun onTvUpAndDownReachEveryChannelOfALongList() = runComposeUiTest {
+        val probe = FocusedProbe()
+        // Every third channel's programmes ended long ago: none of them is near the time shown.
+        val channels = Array(20) { if (it % 3 == 2) listOf(0 to 30, 30 to 60) else listOf(1200 to 1290, 1290 to 1320) }
+        tvGuide(probe, 1210, *channels)
+        fun expected(channel: Int) = "guide.programme.$channel.${if (channel % 3 == 2) 1 else 0}"
+        assertEquals(expected(0), probe.focused)
+        for (channel in 1..19) {
+            press(Key.DirectionDown)
+            assertEquals(expected(channel), probe.focused, "Down to channel $channel")
+        }
+        for (channel in 18 downTo 0) {
+            press(Key.DirectionUp)
+            assertEquals(expected(channel), probe.focused, "Up to channel $channel")
+        }
+    }
+
+    /** Today's guide on a TV at [now], each channel's programmes given as their starts and ends (minutes into the day). */
+    private fun ComposeUiTest.tvGuide(probe: FocusedProbe, now: Int, vararg channels: List<Pair<Int, Int>>) {
+        fun millis(minutes: Int) = minutes * 60_000L
+        val state = GuideUiState(
+            days = listOf(GuideDay(0, "Today", selected = true, today = true)),
+            dayStartMillis = 0,
+            dayEndMillis = day,
+            openingMillis = millis(now - 30),
+            nowMillis = millis(now),
+            nowInDay = true,
+            body = GuideBody.Grid(
+                channels.mapIndexed { index, times ->
+                    val empty = channel("channel $index", programmes = false)
+                    val onNow = times.indexOfFirst { (start, end) -> now in start until end }
+                    empty.copy(
+                        programmes = times.mapIndexed { i, (start, end) ->
+                            GuideProgramme(
+                                id = "$index-$i", title = "$index-$i", startMillis = millis(start), endMillis = millis(end),
+                                timeText = "", startText = "", cellTimeText = "", overview = null, thumbnail = null, infoText = null,
+                                creditsText = null, onAir = i == onNow, past = end <= now, headline = "$index-$i",
+                            )
+                        },
+                        startIndex = if (times.isEmpty()) null else onNow.coerceAtLeast(0),
+                    )
+                },
+            ),
+        )
+        setContent {
+            CompositionLocalProvider(LocalLayoutProbe provides probe) {
+                TortugaTheme {
+                    Box(Modifier.size(960.dp, 540.dp)) {
+                        AdaptiveLayout(FormFactor.TV, Modifier.arrowKeyFocus()) {
+                            GuideScreen(state, GuideIntents({}, {}, {}, {}, {}), onBack = null)
+                        }
+                    }
+                }
+            }
+        }
+        waitForIdle()
+    }
+
+    private fun ComposeUiTest.press(key: Key) {
+        onRoot().performKeyInput { pressKey(key) }
+        waitForIdle()
     }
 
     private fun ComposeUiTest.guide(formFactor: FormFactor, state: () -> GuideUiState) = setContent {

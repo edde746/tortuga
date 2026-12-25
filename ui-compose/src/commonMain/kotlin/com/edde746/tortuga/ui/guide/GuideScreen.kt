@@ -43,6 +43,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,6 +52,11 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
@@ -153,10 +159,10 @@ private class Shown(val channel: GuideChannel, val programme: GuideProgramme?)
  * programmes is one cell that says so. Channels load on as the list nears its end.
  *
  * On TV focus is a fill and the details show the focused programme: the D-pad walks a channel's programmes with Left
- * and Right, the time following the focused one, and the channels with Up and Down; Select on any programme plays its
- * channel. It opens on the first channel's programme on now (on another day, its first), and Down from the chips comes
- * back to the programme focused last, else to that one, never to whichever lies nearest (a programme composed beside
- * the time shown).
+ * and Right, the time following the focused one, and the channels with Up and Down, one at a time, keeping the time it
+ * is at ([TimeKept]); Select on any programme plays its channel. It opens on the first channel's programme on now (on
+ * another day, its first), and Down from the chips comes back to the programme focused last, else to that one, never to
+ * whichever lies nearest (a programme composed beside the time shown).
  *
  * On phones, tablets and the desktop a programme is picked: the guide opens with the first channel's programme on now
  * picked, and a tap or a click picks another, which takes the primary fill. In a wide window (a tablet on its side, the
@@ -465,6 +471,36 @@ private fun Grid(
         val minutePx = with(LocalDensity.current) { form.minute.toPx() }
         val drag = rememberScrollableState { delta -> -axis.dragBy(-delta / minutePx, latest) * minutePx }
         val list = rememberLazyListState()
+        val kept = remember(axis) { TimeKept() }
+        fun show(programme: GuideProgramme) {
+            val to = scrollFor(minutes(state, programme.startMillis), minutes(state, programme.endMillis), axis.target, visible)
+            axis.animateTo(scope, to.coerceIn(0f, latest))
+        }
+        val rowHeight = with(LocalDensity.current) { ROW_HEIGHT.roundToPx() }
+
+        /** Up or Down ([by] -1 or 1) to the next channel; false at the first or the last, whose way on is Compose's. */
+        fun toChannel(by: Int): Boolean {
+            // A move still on its way ends first (a held key's repeats), as Home's between its shelves.
+            if (kept.moving?.isActive == true) return true
+            val from = state.channels.indexOfFirst { it.id == kept.channel }
+            val index = from + by
+            val channel = state.channels.getOrNull(index)?.takeIf { from >= 0 } ?: return false
+            val programme = channel.programmeAt(kept.millis ?: state.nowMillis)
+            val target = cellKey(channel, programme)
+            kept.movedTo = target
+            val shown = list.layoutInfo.visibleItemsInfo.any { it.index == index }
+            if (shown && focus.focus(target)) return true
+            // Past the list's edge, or far from the time shown: not composed yet.
+            kept.moving = scope.launch {
+                if (!shown) list.animateScrollToItem(index, if (by > 0) rowHeight - list.layoutInfo.viewportSize.height else 0)
+                programme?.let(::show)
+                repeat(FOCUS_FRAMES) {
+                    withFrameNanos { }
+                    if (focus.focus(target)) return@launch
+                }
+            }
+            return true
+        }
         LaunchedEffect(list, state.hasMore) {
             if (!state.hasMore) return@LaunchedEffect
             snapshotFlow { list.layoutInfo.let { (it.visibleItemsInfo.lastOrNull()?.index ?: 0) >= it.totalItemsCount - LOAD_AHEAD } }.first { it }
@@ -473,7 +509,17 @@ private fun Grid(
         Column(Modifier.fillMaxSize().then(if (form == GuideForm.TV) Modifier else Modifier.scrollable(drag, Orientation.Horizontal))) {
             Ruler(state, form, time)
             LazyColumn(
-                Modifier.fillMaxSize().focusEntry(focus, state.channels.firstOrNull()?.let { startKey(it) }),
+                Modifier
+                    .fillMaxSize()
+                    .onKeyEvent { event ->
+                        when {
+                            event.type != KeyEventType.KeyDown -> false
+                            event.key == Key.DirectionDown || event.key == Key.NumPadDirectionDown -> toChannel(1)
+                            event.key == Key.DirectionUp || event.key == Key.NumPadDirectionUp -> toChannel(-1)
+                            else -> false
+                        }
+                    }
+                    .focusEntry(focus, state.channels.firstOrNull()?.let { startKey(it) }),
                 state = list,
                 contentPadding = PaddingValues(bottom = dimens.sectionSpacing),
             ) {
@@ -485,11 +531,9 @@ private fun Grid(
                             // Away from TV focus counts only where the keys moved it: a click focuses what it presses.
                             if (form == GuideForm.TV || (inputMode.inputMode != InputMode.Touch && visibility.visible)) {
                                 onFocused(channel, programme)
-                                if (programme != null) {
-                                    val to = scrollFor(minutes(state, programme.startMillis), minutes(state, programme.endMillis), axis.target, visible)
-                                    axis.animateTo(scope, to.coerceIn(0f, latest))
-                                }
+                                programme?.let(::show)
                             }
+                            kept.focused(channel, programme, shownFrom = state.dayStartMillis + (axis.target * MINUTE_MILLIS).toLong())
                         },
                         onPress = { programme -> onPress(channel, programme) },
                     )
@@ -507,6 +551,34 @@ private fun rowHeight(): Dp {
         maxOf(type.titleSmall.lineHeight.toDp() * 2, type.bodyMedium.lineHeight.toDp() + type.labelSmall.lineHeight.toDp())
     }
     return maxOf(ROW_HEIGHT, lines + CELL_GAP)
+}
+
+/**
+ * The time Up and Down keep from channel to channel, whatever programmes they pass: now, while the programme they set out
+ * from is on air, else where in the day that programme shows.
+ */
+private class TimeKept {
+    /** The channel that has focus, or had it last. */
+    var channel: String? = null
+        private set
+
+    /** Null: now. */
+    var millis: Long? = null
+        private set
+
+    /** The cell Up or Down goes to: focus on it leaves the time as it is. */
+    var movedTo: String? = null
+
+    /** The move to a channel that had to scroll in first. */
+    var moving: Job? = null
+
+    /** [programme] of [channel] (null: it has none) took focus, the time shown starting at [shownFrom]. */
+    fun focused(channel: GuideChannel, programme: GuideProgramme?, shownFrom: Long) {
+        this.channel = channel.id
+        if (cellKey(channel, programme) == movedTo) return
+        movedTo = null
+        if (programme != null) millis = if (programme.onAir) null else maxOf(programme.startMillis, minOf(shownFrom, programme.endMillis - 1))
+    }
 }
 
 /** The half hours' times over the channels' programmes, moving with them: every one that has room beside the last. */
@@ -726,11 +798,21 @@ internal fun scrollFor(start: Float, end: Float, scroll: Float, visible: Float):
     return if (start < scroll) maxOf(start, end - visible) else minOf(start, end - visible)
 }
 
-/** The focus key of the programme the guide opens on in [channel]: on now, else the next, else its first. */
-private fun startKey(channel: GuideChannel): String {
-    val programme = channel.startIndex?.let { channel.programmes[it] } ?: return emptyKey(channel)
-    return programmeKey(channel, programme)
+/** The channel's programme at [millis], else the one nearest that time; null when it has none. */
+private fun GuideChannel.programmeAt(millis: Long): GuideProgramme? = programmes.minByOrNull {
+    when {
+        millis < it.startMillis -> it.startMillis - millis
+        // One that ends at that time is over: the one starting then comes first.
+        millis >= it.endMillis -> millis - it.endMillis + 1
+        else -> 0
+    }
 }
+
+/** The focus key of the programme the guide opens on in [channel]: on now, else the next, else its first. */
+private fun startKey(channel: GuideChannel): String = cellKey(channel, channel.startIndex?.let { channel.programmes[it] })
+
+/** The focus key of [channel]'s cell for [programme], or of its one cell when it has none. */
+private fun cellKey(channel: GuideChannel, programme: GuideProgramme?) = if (programme != null) programmeKey(channel, programme) else emptyKey(channel)
 
 private fun programmeKey(channel: GuideChannel, programme: GuideProgramme) = "programme:${channel.id}:${programme.id}"
 
@@ -743,6 +825,9 @@ private const val MINUTE_MILLIS = 60_000L
 private const val WELL_SHOWN = 60f
 private const val SCROLL_MILLIS = 200
 private const val LOAD_AHEAD = 4
+
+/** How many frames a cell scrolled in has to compose and take focus. */
+private const val FOCUS_FRAMES = 10
 private val ROW_HEIGHT: Dp = 60.dp
 private val RULER_HEIGHT: Dp = 28.dp
 private const val SYNOPSIS_LINES = 2
