@@ -69,11 +69,14 @@ class AppleClient(
             log.warn("Apple token request failed: {}", e.toString())
             throw ApiException(HttpStatusCode.BadGateway, ApiErrorCode.UPSTREAM_UNAVAILABLE, "Apple unreachable")
         }
-        if (status == HttpStatusCode.BadRequest) {
-            throw ApiException(HttpStatusCode.Unauthorized, ApiErrorCode.APPLE_CODE_REJECTED, "Apple rejected the code")
-        }
         if (!status.isSuccess()) {
-            log.warn("Apple token endpoint returned {}", status.value)
+            // Apple answers every refusal with 400: only invalid_grant is about the code (expired, used, another client's).
+            // The others, such as invalid_client, are about this server's key and IDs.
+            val error = errorCode(body)
+            if (error == "invalid_grant") {
+                throw ApiException(HttpStatusCode.Unauthorized, ApiErrorCode.APPLE_CODE_REJECTED, "Apple rejected the code")
+            }
+            log.warn("Apple token endpoint returned {} ({})", status.value, error ?: "no error code")
             throw ApiException(HttpStatusCode.BadGateway, ApiErrorCode.UPSTREAM_UNAVAILABLE, "Apple token endpoint failed")
         }
         // The response comes straight from Apple over TLS; its ID token names whose code this was.
@@ -92,11 +95,7 @@ class AppleClient(
      * parser's message quotes the input, which holds tokens: unlogged.
      */
     private fun tokenAnswer(body: String): Pair<String, String>? {
-        val json = try {
-            Json.parseToJsonElement(body) as? JsonObject
-        } catch (_: SerializationException) {
-            null
-        } ?: return null
+        val json = parseObject(body) ?: return null
         val refreshToken = json.string("refresh_token") ?: return null
         val idToken = json.string("id_token") ?: return null
         val codeSubject = try {
@@ -105,6 +104,15 @@ class AppleClient(
             null
         } ?: return null
         return refreshToken to codeSubject
+    }
+
+    /** The OAuth error code of Apple's refusal; null when [body] has none. */
+    private fun errorCode(body: String): String? = parseObject(body)?.string("error")?.takeIf { ERROR_CODE.matches(it) }
+
+    private fun parseObject(body: String): JsonObject? = try {
+        Json.parseToJsonElement(body) as? JsonObject
+    } catch (_: SerializationException) {
+        null
     }
 
     private fun JsonObject.string(name: String): String? = (get(name) as? JsonPrimitive)?.takeIf { it.isString }?.content
@@ -153,6 +161,8 @@ class AppleClient(
 
     companion object {
         private val log = LoggerFactory.getLogger(AppleClient::class.java)
+
+        private val ERROR_CODE = Regex("[a-z_]{1,40}")
 
         /** The client secret's `aud` is always Apple's production issuer, whichever endpoint is called. */
         private const val APPLE_AUDIENCE = "https://appleid.apple.com"

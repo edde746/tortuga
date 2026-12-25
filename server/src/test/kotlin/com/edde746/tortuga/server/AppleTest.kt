@@ -4,6 +4,7 @@ import com.edde746.tortuga.server.auth.Secrets
 import com.edde746.tortuga.server.http.MAX_TOKEN_ANSWER_BYTES
 import com.edde746.tortuga.server.support.TestPostgres
 import com.edde746.tortuga.server.support.assertError
+import com.edde746.tortuga.server.support.captureLogs
 import com.edde746.tortuga.server.support.ok
 import com.edde746.tortuga.server.support.serverTest
 import com.edde746.tortuga.server.support.withAppleKey
@@ -64,6 +65,21 @@ class AppleTest {
         assertEquals("com.edde746.tortuga", revocation["client_id"])
         assertEquals(0, TestPostgres.count("accounts"))
         assertEquals(0, TestPostgres.count("identities"))
+    }
+
+    @Test
+    fun aKeyAppleDoesntKnowIsTheServersFaultNotTheCodes() {
+        val lines = captureLogs {
+            serverTest(configure = { c, e -> withAppleKey(c, e).run { copy(apple = apple!!.copy(signingKey = AppleSigningKey(e.teamId, "REVOKED123", e.privateKeyPem))) } }) {
+                val nonce = nonce()
+                val request = SignInRequest(
+                    IdentityProvider.APPLE, apple.token("apple.user", nonce = nonce), nonce,
+                    authorizationCode = appleEndpoints.issueCode("apple.user"), device = device,
+                )
+                post(SyncPaths.AUTH_SIGN_IN, request).assertError(HttpStatusCode.BadGateway, ApiErrorCode.UPSTREAM_UNAVAILABLE)
+            }
+        }
+        assertTrue(lines.any { "invalid_client" in it }, "the log doesn't say what Apple refused")
     }
 
     @Test

@@ -146,8 +146,10 @@ class FakeAppleEndpoints(private val issuer: FakeIssuer, private val clock: Cloc
             val form = call.receiveParameters().entries().associate { it.key to it.value.single() }
             exchanges += form
             val subject = synchronized(codes) { codes.remove(form["code"]) }
-            if (!validSecret(form["client_secret"], form["client_id"]) || subject == null) {
-                call.respondText("""{"error":"invalid_grant"}""", ContentType.Application.Json, HttpStatusCode.BadRequest)
+            val known = validSecret(form["client_secret"], form["client_id"])
+            if (!known || subject == null) {
+                val error = if (known) "invalid_grant" else "invalid_client"
+                call.respondText("""{"error":"$error"}""", ContentType.Application.Json, HttpStatusCode.BadRequest)
                 return@post
             }
             val idToken = issuer.token(subject, audience = listOf(form.getValue("client_id")))
