@@ -212,6 +212,25 @@ class TrackerWatchlistTest {
         }
     }
 
+    /** An anime list keeps a title that has a score: the score has to be gone before the title is taken off. */
+    @Test
+    fun aScoreClearedBeforeTheTitleWasTakenOffTheListIsClearedFirstAtTheRetryToo() = runTest {
+        val f = fixture(MYANIMELIST)
+        val film = movieMeta("tt0245429")
+        f.resolver.animeTt[film.id] = 199
+        f.tracker(MYANIMELIST).failNext("unrate", TrackerException.Api(MYANIMELIST, 503))
+        f.watchlist(MYANIMELIST).failNext("remove", TrackerException.Api(MYANIMELIST, 503))
+        f.coordinator.rate(film, null)
+        f.drain()
+        assertEquals(WatchlistState.QUEUED, f.set(MYANIMELIST, listed = false, meta = film))
+
+        f.log.clear()
+        f.coordinator.replayQueuedWrites()
+        f.drain()
+        assertEquals(listOf("unrate movie 199", "watchlist remove entry=199"), f.calls(MYANIMELIST))
+        assertEquals(emptyList(), f.queued())
+    }
+
     @Test
     fun aWriteThatCantBeQueuedGoesBackAtOnce() = runTest {
         val f = fixture(TRAKT)

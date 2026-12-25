@@ -1248,14 +1248,16 @@ class TrackerCoordinator internal constructor(
     }
 
     /**
-     * Sends [rows] in their order, each through its service's channel, and returns once all of them had their turn.
-     * Ratings go last: one changes an anime list's entry, and a mark older than that change may no longer count.
+     * Sends [rows], each through its service's channel, and returns once all of them had their turn. An anime list's
+     * marks go first: a rating changes the entry, and a mark older than that change may no longer count. Ratings and
+     * watchlist writes keep their order: a title whose score was cleared, then taken off the list, stays on it while it
+     * has the score.
      */
     private suspend fun sendQueued(rows: List<QueuedTrackerWrite>, deferred: MutableSet<TrackerService>) {
         val sends = mutableListOf<Deferred<Boolean>>()
         // A history tracker's rows go out together per direction, as a season mark's do; a series entry's one by one.
         val batches = LinkedHashMap<Pair<Tracker, Boolean>, MutableList<Replay>>()
-        for (row in rows.sortedBy { it.content is QueuedTrackerContent.Rate }) {
+        for (row in rows.sortedBy { it.content !is QueuedTrackerContent.Mark }) {
             val b = sendsNow(row) ?: continue
             when (val content = row.content) {
                 is QueuedTrackerContent.Rate -> {
