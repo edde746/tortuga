@@ -40,10 +40,15 @@ apple/*.xcodeproj/
 # Android CMake/NDK build state
 .cxx/
 
-# Sync server secrets for docker compose (server/.env.example is the template), the server's data key, and the
-# backups' private age key wherever it lands (server/README.md, Backups, keeps it outside the checkout)
+# Sync server secrets for docker compose (server/.env.example is the template), the server's data key, the secret files
+# compose.hosted.yaml mounts by default, and the backups' private age key wherever it lands (server/README.md, Backups,
+# keeps it outside the checkout)
 server/.env
 server/*.key
+server/postgres-password
+server/apple-signin.p8
+server/github-client-secret
+server/anilist-client-secret
 tortuga-backup.key
 
 # Python bytecode from the test scripts

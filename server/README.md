@@ -80,7 +80,8 @@ Apple token (a database with none of them takes the key it starts with); one it 
 - **Create it once.** `set -C` above refuses to overwrite an existing file: a new key can't read the records the old
   one sealed. There is no key rotation; the key belongs to the database for its whole life.
 - **Protect it** like the database password: readable only by the server (`chmod 400`, owned by uid 10001), never in
-  the image, the repository (`server/tortuga-data.key` is git-ignored and kept out of the build context) or the bucket
+  the image, the repository (`server/tortuga-data.key` is git-ignored and kept out of the build context, as are
+  `compose.hosted.yaml`'s default secret files) or the bucket
   that holds the backups.
 - **Back it up separately.** Database backups don't contain it, and a backup restores only together with the same
   key: store a copy (a password manager, an offline medium) apart from the backups.

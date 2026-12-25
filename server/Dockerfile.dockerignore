@@ -16,6 +16,10 @@ android
 tools/media/out
 server/.env
 server/*.key
+server/postgres-password
+server/apple-signin.p8
+server/github-client-secret
+server/anilist-client-secret
 **/tortuga-backup.key
 server/dev
 server/backup
