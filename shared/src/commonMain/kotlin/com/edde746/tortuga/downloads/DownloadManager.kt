@@ -133,7 +133,7 @@ class DownloadManager internal constructor(
 
     /**
      * Queued downloads that don't fit beside what the running ones still have to write ([Outcome.NoRoom]): while one is
-     * queued none starts, until a running one ends or the user acts.
+     * queued none starts, until a running one ends or the user acts; taken out of the queue, it lets the next one start.
      */
     private val noRoom = MutableStateFlow<Set<Long>>(emptySet())
 
@@ -605,6 +605,7 @@ class DownloadManager internal constructor(
             var measured: Int? = null
             repo.observeDownloads().collect { list ->
                 rows.value = list
+                if (noRoom.value.isNotEmpty() && list.none { it.id in noRoom.value && it.status == DownloadStatus.QUEUED }) wake()
                 logFailures("purging downloads without owners") {
                     list.filter { it.owners.isEmpty() && it.id !in purging }.forEach { purge(it.id) }
                 }

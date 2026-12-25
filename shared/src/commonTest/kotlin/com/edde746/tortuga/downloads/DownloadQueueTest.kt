@@ -441,6 +441,33 @@ class DownloadQueueTest {
         assertEquals(DownloadStatus.COMPLETED, h.download(ids[2])?.status)
     }
 
+    @Test
+    fun aDownloadThatWaitsForRoomLetsTheNextOneStartOnceItIsTakenOutOfTheQueue() {
+        val ways = listOf<(DownloadsHarness, Long) -> Unit>(
+            { h, id -> h.manager.pause(id) },
+            { h, id -> h.manager.cancel(id) },
+            { h, id -> h.manager.delete(h.profileId, id) },
+        )
+        for (takeOut in ways) downloadsTest(fake = true) { h ->
+            val small = lcgBytes(20_000, seed = 6)
+            h.routes["cdn.example"] = { request -> serveVideo(request, if (request.url.encodedPath == "/3.mkv") small else bytes) }
+            h.data.deviceSettings.set(DeviceSetting.DownloadsAtOnce, 2)
+            h.platform.free = StorageFloor.BYTES + bytes.size + bytes.size / 2
+            val manager = h.install()
+            val ids = (1..3).map { episode ->
+                h.wallClock.now += 1000
+                manager.enqueue(h.profileId, SHOW, SHOW.videos[episode - 1].id, cdnChoice("$episode.mkv")).id
+            }
+            h.settle()
+            assertEquals(listOf(ids[0].toString()), h.fakeTransport.started.map { it.id })
+
+            takeOut(h, ids[1])
+            h.settle()
+
+            assertEquals(listOf(ids[0], ids[2]).map { it.toString() }, h.fakeTransport.started.map { it.id })
+        }
+    }
+
     /** Resume is the user acting: a paused download's failed attempts start over (`download.attempts`). */
     @Test
     fun aResumedDownloadHasItsRetriesAgain() = downloadsTest(fake = true) { h ->
