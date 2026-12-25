@@ -28,6 +28,7 @@ import com.edde746.tortuga.presentation.addons.AddonInstallAction
 import com.edde746.tortuga.presentation.addons.AddonInstallStep
 import com.edde746.tortuga.presentation.board.MetaCard
 import com.edde746.tortuga.presentation.discover.DiscoverStore
+import com.edde746.tortuga.presentation.homescreen.HomeScreenLink
 import com.edde746.tortuga.presentation.navigation.BackStackLayout
 import com.edde746.tortuga.presentation.detail.DetailStore
 import com.edde746.tortuga.presentation.navigation.DetailVideoAction
@@ -593,7 +594,21 @@ class AppSessionTest {
     }
 
     @Test
-    fun aLinkToAPageAlreadyOpenDoesWhatItAsksForAgain() = runTest {
+    fun aLinkToAPageAlreadyOpenDoesWhatItAsksForAgain() = followedAgain(
+        IncomingLink.Stremio(DeepLink.Detail("movie", "tt0111161", "tt0111161")),
+    )
+
+    @Test
+    fun aHomeScreenItemChosenAgainUnderItsPlayerPlaysAgain() = followedAgain(
+        IncomingLink.HomeScreen(HomeScreenLink.Play("profile-1", "movie", "tt0111161", "tt0111161")),
+        playing = true,
+    )
+
+    /**
+     * Follows [link], which ends in the stream list (no addon has a stream), twice; before the second time the user is
+     * back on the page, or a player is over it ([playing]).
+     */
+    private fun followedAgain(link: IncomingLink, playing: Boolean = false) = runTest {
         val http = FakeHttp(this) { request ->
             if (request.url.encodedPath == "/meta/movie/tt0111161.json") json(FixtureCorpus.text("live/cinemeta/meta-movie-tt0111161.json"))
             else respond("", HttpStatusCode.NotFound)
@@ -601,19 +616,20 @@ class AppSessionTest {
         val graph = testGraph(http = http.client)
         graph.data.addons.install("profile-1", DefaultAddons.CINEMETA_URL, FixtureCorpus.text("live/cinemeta/manifest.json"))
         val (app, _) = app(graph = graph)
-        val link = DeepLink.Detail("movie", "tt0111161", "tt0111161")
         val list = Route.Streams("movie", "tt0111161", "tt0111161")
-        app.openLink(link)
+        app.openIncomingLink(link)
         val detail = assertIs<Route.Detail>(app.navigator.current)
-        app.navigator.retain(detail, DetailStore.KEY, create = { app.detailStore(detail) }, release = DetailStore::release)
+        // Kept inside an object of the UI's, as Apple's does.
+        app.navigator.retain(detail, DetailStore.KEY, create = { listOf(app.detailStore(detail)) }, release = { it.single().release() })
         runCurrent()
         assertEquals(list, app.navigator.layout.sheet)
 
-        // Back to the page: it doesn't open the list again by itself; the link does.
+        // The page doesn't open the list again by itself; the link does.
         app.navigator.back()
+        if (playing) app.playback.play(MOVIE_REQUEST)
         runCurrent()
-        assertNull(app.navigator.layout.sheet)
-        app.openLink(link)
+        assertEquals(listOfNotNull(Route.Board, detail, Route.Player.takeIf { playing }), app.navigator.backStack.value)
+        app.openIncomingLink(link)
         runCurrent()
         assertEquals(BackStackLayout(listOf(Route.Board, detail), sheet = list), app.navigator.layout)
         app.close()

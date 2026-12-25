@@ -100,12 +100,15 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -224,6 +227,9 @@ class AppSession internal constructor(
     private val scope = CoroutineScope(graph.scope.coroutineContext + SupervisorJob(graph.scope.coroutineContext[Job]))
     private val mutableState = MutableStateFlow(AppSessionState(playback = null, overlay = null))
     private var closed = false
+
+    /** The titles followed links name, as each is followed: the store of a page open already does its action again. */
+    private val followedLinks = MutableSharedFlow<Route.Detail>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     /** The lines the [AppSessionState.watchlist] sheet shows, for [toggleWatchlist]. */
     private var watchlistLines: List<WatchlistLine> = emptyList()
@@ -506,9 +512,9 @@ class AppSession internal constructor(
 
     /** Opens the title a link names; on a page of it still open, what the link asks for is done again. */
     private fun openLinked(route: Route.Detail) {
-        val open = navigator.retained(route, DetailStore.KEY) as? DetailStore
         navigator.navigate(route)
-        if (open != null && navigator.retained(route, DetailStore.KEY) === open) open.repeatVideoAction()
+        // A page this opens has no store yet, and does what the link asks for by itself.
+        followedLinks.tryEmit(route)
     }
 
     /**
@@ -713,6 +719,7 @@ class AppSession internal constructor(
         preview = navigator.preview(route),
         covered = navigator.covered(route),
         videoAction = route.videoAction,
+        videoActionAgain = followedLinks.filter { it == route }.map { },
         sharing = platform.formFactor != FormFactor.TV,
     )
 

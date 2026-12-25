@@ -25,7 +25,7 @@ import XCTest
 ///   stream played replays; an include pattern matching nothing (First match again) opens the Streams panel with the
 ///   notice instead, Show focused; an auto-play link (`stremio:///detail/…?autoPlay=true`) to an episode whose addon
 ///   answers no streams (test_addon.py's tortuga-unnumbered) opens the Streams panel with the notice over the empty
-///   list's text;
+///   list's text, and again when it is followed again over the page it opened;
 /// - Continue Watching on Home, Select on its focused card, resumes the movie as the details' Resume does, over its
 ///   details (Menu from the player returns there), with no panel: the movie left a few seconds into the 1080p stream
 ///   picked by hand, the card plays that stream with auto-play off (the stream history's, no Picked by row), and
@@ -255,12 +255,19 @@ final class StreamsTests: TortugaUITestCase {
     func testAutoPlayNoticeShowsOverAnEmptyList() throws {
         try launchDev(addon: true)
         requireFocus("board.row.0.item.0", timeout: 90, "the first card has focus once the Board's shelves load")
-        openFromOutside(URL(string: "stremio:///detail/series/tortuga-unnumbered/tortuga-unnumbered%3A1?autoPlay=true")!)
+        let link = URL(string: "stremio:///detail/series/tortuga-unnumbered/tortuga-unnumbered%3A1?autoPlay=true")!
+        openFromOutside(link)
         require("streams.empty", timeout: 60, "with no streams to pick, the auto-play link opens the Streams panel with its empty text")
         require("streams.notice", timeout: 5, "the Streams panel's notice shows over the empty list")
         requireText("streams.notice", contains: StreamFilterTexts.noMatch, "the Streams panel's notice over the empty list")
         if element("player.video").exists { fail("with no streams, the player opened") }
         shot("auto-play's notice over an empty list")
+
+        // Back on the page the link opened, the same link does it again.
+        press(.menu)
+        requireGone("streams.empty", "Menu closes the Streams panel")
+        openFromOutside(link)
+        require("streams.empty", timeout: 60, "the auto-play link followed again over its own page opens the Streams panel again")
     }
 
     func testContinueWatchingResumesAsTheDetailsResumeDoes() throws {

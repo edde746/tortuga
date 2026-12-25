@@ -8,17 +8,18 @@ import com.edde746.tortuga.playback.players.PlayerAppHandoff
 import com.edde746.tortuga.presentation.menu.mediaActions
 import com.edde746.tortuga.presentation.navigation.DetailVideoAction
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 
 /**
  * The Detail screen for the title [id] of [type] (a `stremio:///detail/{type}/{id}[/{videoId}]` link, a catalog
  * item, a library item). With a [videoId], its season is selected and [videoAction] is done with it once the title is
  * known (its stream list, or it plays); a card's menu entry Detail carries out comes as its [videoAction] too, done on
- * [videoId] or else the video Play plays. With a [shownVideoId], its season is selected and the episodes brought to it.
- * Opened from a catalog item, its header shows from [preview] while the title loads. While
- * [covered] (a screen over it), its state waits. Where this device has downloads, it plays and manages the title's;
- * offline it shows the title saved with them. With [playerApps], it shows the title's playback in a player app and its
- * "Finished watching?" prompt. Where the trackers are installed, an anime list entry no installed addon has opens as
+ * [videoId] or else the video Play plays; each [videoActionAgain] does it again. With a [shownVideoId], its season is
+ * selected and the episodes brought to it. Opened from a catalog item, its header shows from [preview] while the title
+ * loads. While [covered] (a screen over it), its state waits. Where this device has downloads, it plays and manages the
+ * title's; offline it shows the title saved with them. With [playerApps], it shows the title's playback in a player app
+ * and its "Finished watching?" prompt. Where the trackers are installed, an anime list entry no installed addon has opens as
  * the title it is (an IMDb title for Cinemeta). With [sharing] it offers the title's link ([TitleLink]). "More like this"
  * asks the profile's addons' `similar` catalogs and, where this build has Trakt, Trakt's related titles.
  */
@@ -33,6 +34,7 @@ fun AppGraph.detailStore(
     preview: MetaItemPreview? = null,
     covered: Flow<Boolean> = flowOf(false),
     videoAction: DetailVideoAction = DetailVideoAction.STREAMS,
+    videoActionAgain: Flow<Unit> = emptyFlow(),
     sharing: Boolean = true,
 ): DetailStore {
     val registry = addonRegistry(profileId)
@@ -63,6 +65,7 @@ fun AppGraph.detailStore(
         playerApps = playerApps,
         animeTitles = trackers?.animeTitles,
         videoAction = videoAction,
+        videoActionAgain = videoActionAgain,
         sharing = sharing,
         relatedTitles = RelatedTitles(aggregator, trackers?.related),
         titleMarks = data.library.observeMarks(profileId),

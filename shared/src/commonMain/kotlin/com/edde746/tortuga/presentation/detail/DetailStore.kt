@@ -90,6 +90,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
@@ -253,6 +254,8 @@ class DetailStore internal constructor(
     private val covered: Flow<Boolean> = flowOf(false),
     /** What is done once the title is known: with [videoId] or, for a card's menu entry, the video Play plays ([openVideo]). */
     private val videoAction: DetailVideoAction = DetailVideoAction.STREAMS,
+    /** Does [videoAction] again: a link the system handed the app opened this page, which was open already. */
+    videoActionAgain: Flow<Unit> = emptyFlow(),
     /** The device offers Share ([DetailUiState.share]): not on TVs, which have no share sheet and no clipboard anyone reads. */
     private val sharing: Boolean = true,
     /** The sources of "More like this"; null where the page has none. */
@@ -629,6 +632,12 @@ class DetailStore internal constructor(
                     cancelPick()
                 }
                 if (!it && stale) publish()
+            }
+        }
+        scope.launch {
+            videoActionAgain.collect {
+                videoActionDone = false
+                publish()
             }
         }
         coordinator?.let { trackers ->
@@ -1441,12 +1450,6 @@ class DetailStore internal constructor(
             emit(states)
             states.any { it.state == Loadable.Loading }
         }
-    }
-
-    /** Does [videoAction] again: a link the system handed the app opened this page, which was open already. */
-    internal fun repeatVideoAction() {
-        videoActionDone = false
-        publish()
     }
 
     private fun downloaded(videoId: String): Boolean = titleDownloads.any { it.videoId == videoId && it.status == DownloadStatus.COMPLETED }
