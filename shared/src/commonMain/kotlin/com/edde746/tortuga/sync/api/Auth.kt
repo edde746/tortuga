@@ -85,9 +85,9 @@ data class SignInResponse(val accountCreated: Boolean, val account: AccountInfo,
  * @property accessToken sent as `Authorization: Bearer`, valid for [accessExpiresInMillis] from this response (about
  *   an hour).
  * @property refreshToken exchanged at [SyncPaths.AUTH_REFRESH] for a new pair. Every refresh rotates it; the previous
- *   one works once more, within ten minutes, so a refresh whose response was lost can be retried. Any other use of a
- *   spent refresh token (a second retry, a retry after ten minutes, or one after the new token was used) ends the
- *   session: [ApiErrorCode.INVALID_REFRESH_TOKEN]. A session left unused for [refreshExpiresInMillis] ends.
+ *   one keeps working until either token of the new pair is used, so a refresh whose response was lost can be retried
+ *   whenever the device is next opened. Any use of a spent refresh token after that ends the session:
+ *   [ApiErrorCode.INVALID_REFRESH_TOKEN]. A session left unused for [refreshExpiresInMillis] ends.
  */
 @Serializable
 data class SessionTokens(

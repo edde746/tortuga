@@ -42,33 +42,31 @@ class SessionTest {
         assertNotEquals(first.refreshToken, second.refreshToken)
         get(SyncPaths.ACCOUNT, second.accessToken).ok<AccountInfo>()
 
-        // The response was "lost": the old refresh token works once more, within ten minutes.
-        clock.advance(Duration.ofMinutes(10).minusMillis(1))
-        val retried = post(SyncPaths.AUTH_REFRESH, RefreshRequest(first.refreshToken)).ok<SessionTokens>()
-        // A refresh replaces the access token.
+        // The newest refresh token rotates on, and a refresh replaces the access token.
+        val third = post(SyncPaths.AUTH_REFRESH, RefreshRequest(second.refreshToken)).ok<SessionTokens>()
         get(SyncPaths.ACCOUNT, second.accessToken).assertError(HttpStatusCode.Unauthorized, ApiErrorCode.UNAUTHORIZED)
-
-        // The newest refresh token rotates on.
-        val third = post(SyncPaths.AUTH_REFRESH, RefreshRequest(retried.refreshToken)).ok<SessionTokens>()
         get(SyncPaths.ACCOUNT, third.accessToken).ok<AccountInfo>()
     }
 
     @Test
-    fun theRetryOfALostRefreshWorksOnceAndASecondEndsTheSession() = serverTest {
+    fun aDeviceWhoseRefreshAnswersWereLostGetsInWithItsOldTokenDaysLater() = serverTest {
         val first = signIn("alice").session
         post(SyncPaths.AUTH_REFRESH, RefreshRequest(first.refreshToken)).ok<SessionTokens>()
-        val retried = post(SyncPaths.AUTH_REFRESH, RefreshRequest(first.refreshToken)).ok<SessionTokens>()
+        clock.advance(Duration.ofDays(3))
+        // This answer is lost as well.
+        post(SyncPaths.AUTH_REFRESH, RefreshRequest(first.refreshToken)).ok<SessionTokens>()
+        clock.advance(Duration.ofDays(3))
 
-        post(SyncPaths.AUTH_REFRESH, RefreshRequest(first.refreshToken))
-            .assertError(HttpStatusCode.Unauthorized, ApiErrorCode.INVALID_REFRESH_TOKEN)
-        assertSessionEnded(retried)
+        val arrived = post(SyncPaths.AUTH_REFRESH, RefreshRequest(first.refreshToken)).ok<SessionTokens>()
+        assertEquals(first.deviceId, arrived.deviceId)
+        get(SyncPaths.ACCOUNT, arrived.accessToken).ok<AccountInfo>()
     }
 
     @Test
-    fun theOldRefreshTokenAfterTenMinutesEndsTheSession() = serverTest {
+    fun theOldRefreshTokenAfterTheNewAccessTokenWasUsedEndsTheSession() = serverTest {
         val first = signIn("alice").session
         val second = post(SyncPaths.AUTH_REFRESH, RefreshRequest(first.refreshToken)).ok<SessionTokens>()
-        clock.advance(Duration.ofMinutes(10))
+        get(SyncPaths.ACCOUNT, second.accessToken).ok<AccountInfo>()
 
         post(SyncPaths.AUTH_REFRESH, RefreshRequest(first.refreshToken))
             .assertError(HttpStatusCode.Unauthorized, ApiErrorCode.INVALID_REFRESH_TOKEN)

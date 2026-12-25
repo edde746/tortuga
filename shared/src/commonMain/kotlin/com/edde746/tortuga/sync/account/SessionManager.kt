@@ -2,11 +2,13 @@ package com.edde746.tortuga.sync.account
 
 import com.edde746.tortuga.log.Log
 import kotlin.concurrent.Volatile
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * A session on an account server that authenticated calls run with: this device's ([SessionManager]), or a
@@ -39,11 +41,12 @@ interface ServerSession {
  * - Loading, setting, clearing, refreshing and ending the session take turns ([refreshLock]), so a refresh still
  *   running when the session is cleared or replaced lands before it, never over it.
  * - The secret store's failures are [AccountException]s ([SessionVault]), but for a refresh's: its tokens are used at
- *   once, since the server has spent the ones before, and later calls save them again, [SAVE_RETRY_MILLIS] after a
- *   failure, until the store takes them. A restart before that finds the spent ones, which the server accepts once
- *   more within ten minutes.
- * - A refresh that got no answer keeps the old tokens: the server accepts the previous refresh token once more within
- *   ten minutes, so the next attempt retries it (a second lost answer ends the session).
+ *   once, and later calls save them again, [SAVE_RETRY_MILLIS] after a failure, until the store takes them. A restart
+ *   before that finds the ones before, which the server accepts only until the new ones are used, and ends the session.
+ * - A refresh that got no answer keeps the old tokens: the server accepts them until the new ones are used, so the next
+ *   attempt retries with them.
+ * - A refresh that was sent runs to its end and stores its tokens, also when its caller is cancelled meanwhile (a
+ *   screen closed, the app left).
  */
 internal class SessionManager(
     private val api: SyncApi,
@@ -108,18 +111,20 @@ internal class SessionManager(
     private suspend fun refresh(stale: StoredSession): StoredSession = refreshLock.withLock {
         val latest = current.value ?: throw AccountException(AccountError.SessionEnded)
         if (latest.tokens.accessToken != stale.tokens.accessToken) return latest
-        val tokens = try {
-            api.refresh(latest.serverUrl, latest.tokens.refreshToken)
-        } catch (e: AccountException) {
-            if (e.error == AccountError.SessionEnded) endUnlessReplaced(latest)
-            throw e
+        withContext(NonCancellable) {
+            val tokens = try {
+                api.refresh(latest.serverUrl, latest.tokens.refreshToken)
+            } catch (e: AccountException) {
+                if (e.error == AccountError.SessionEnded) endUnlessReplaced(latest)
+                throw e
+            }
+            val next = latest.copy(tokens = tokens.received(clock()))
+            current.value = next
+            saveAtMillis = clock()
+            save()
+            Log.d(TAG) { "Session refreshed" }
+            next
         }
-        val next = latest.copy(tokens = tokens.received(clock()))
-        current.value = next
-        saveAtMillis = clock()
-        save()
-        Log.d(TAG) { "Session refreshed" }
-        next
     }
 
     private fun saveDue(): Boolean = saveAtMillis?.let { it <= clock() } ?: false

@@ -74,15 +74,22 @@ class Sessions(
     /**
      * Runs [block] in one transaction with the session [bearer]'s access token belongs to, looked up in that same
      * transaction. Fails with [ApiErrorCode.UNAUTHORIZED] for an unknown token and [ApiErrorCode.TOKEN_EXPIRED] for an
-     * expired one. Records the device as seen (at most every five minutes) after [block], so the session row is locked
-     * after the account row [block] may lock, in the order account deletion takes them.
+     * expired one. After [block], so the session row is locked after the account row [block] may lock, in the order
+     * account deletion takes them, records the device as seen (at most every five minutes) and, at the access token's
+     * first use, that the device has its new pair: the refresh token before it is spent ([refresh]).
      */
     suspend fun <T> transaction(bearer: Bearer, block: Tx.(Session) -> T): T = db.transaction {
         val now = clock.instant()
+        val accessHash = Secrets.sha256(bearer.accessToken)
         val row = queryOne(
-            "SELECT id, account_id, access_expires_at, last_seen_at FROM sessions WHERE access_hash = ?",
-            Secrets.sha256(bearer.accessToken),
-        ) { Row(it.uuid("id"), it.uuid("account_id"), it.instant("access_expires_at"), it.instant("last_seen_at")) }
+            """
+            SELECT id, account_id, access_expires_at, last_seen_at, previous_refresh_valid_until IS NOT NULL AS unused
+            FROM sessions WHERE access_hash = ?
+            """,
+            accessHash,
+        ) {
+            Row(it.uuid("id"), it.uuid("account_id"), it.instant("access_expires_at"), it.instant("last_seen_at"), it.getBoolean("unused"))
+        }
             ?: throw ApiException(HttpStatusCode.Unauthorized, ApiErrorCode.UNAUTHORIZED, "Unknown access token")
         if (!row.accessExpiresAt.isAfter(now)) {
             throw ApiException(HttpStatusCode.Unauthorized, ApiErrorCode.TOKEN_EXPIRED, "Access token expired")
@@ -90,7 +97,13 @@ class Sessions(
         val session = Session(row.accountId, row.id, row.accessExpiresAt)
         bearer.session = session
         val result = block(session)
-        if (row.lastSeenAt.isBefore(now - SEEN_GRANULARITY.toJavaDuration())) {
+        if (row.unused) {
+            // Not when a refresh replaced this access token meanwhile: the pair it handed out is still unused.
+            update(
+                "UPDATE sessions SET last_seen_at = ?, previous_refresh_valid_until = NULL WHERE id = ? AND access_hash = ?",
+                now, row.id, accessHash,
+            )
+        } else if (row.lastSeenAt.isBefore(now - SEEN_GRANULARITY.toJavaDuration())) {
             update("UPDATE sessions SET last_seen_at = ? WHERE id = ?", now, row.id)
         }
         result
@@ -103,15 +116,16 @@ class Sessions(
     suspend fun authenticate(bearer: Bearer): Session = transaction(bearer) { it }
 
     /**
-     * Rotates the session [refreshToken] belongs to (RFC 9700 §4.14.2, with a grace period):
-     * - the current refresh token rotates and becomes the previous one, usable once, for [RETRY_GRACE]: a device whose
-     *   refresh response was lost retries with it. The token before it is retired;
-     * - that retry replaces the current token it was handed, which the session remembers as replaced;
-     * - any other use of the previous token (a second one, or after the grace period), and any use of the retired or
-     *   the replaced one, is a reuse: the session ends, as for a stolen token, and the call gets
-     *   [ApiErrorCode.INVALID_REFRESH_TOKEN].
+     * Rotates the session [refreshToken] belongs to (RFC 9700 §4.14.2), allowing for a response that got lost:
+     * - the current refresh token rotates and becomes the previous one, usable until the new pair is first used (the
+     *   access token by [transaction], the refresh token here), however long that takes: a device whose refresh response
+     *   was lost, or that was closed before it stored the new pair, still has only this one. The token before it is
+     *   retired;
+     * - such a retry replaces the current token, which the session remembers as replaced;
+     * - a use of the previous token once the new pair was used, and any use of the retired or the replaced one, is a
+     *   reuse: the session ends, as for a stolen token, and the call gets [ApiErrorCode.INVALID_REFRESH_TOKEN].
      *
-     * A token older than the retired one is unknown (also [ApiErrorCode.INVALID_REFRESH_TOKEN]).
+     * An older token is unknown (also [ApiErrorCode.INVALID_REFRESH_TOKEN]).
      */
     suspend fun refresh(refreshToken: String): SessionTokens {
         val hash = Secrets.sha256(refreshToken)
@@ -148,17 +162,16 @@ class Sessions(
                         refresh_expires_at = ?, last_seen_at = ?
                     WHERE id = ?
                     """,
-                    Secrets.sha256(access), accessExpires, now + RETRY_GRACE.toJavaDuration(), Secrets.sha256(refresh),
-                    refreshExpires, now, row.id,
+                    Secrets.sha256(access), accessExpires, refreshExpires, Secrets.sha256(refresh), refreshExpires, now, row.id,
                 )
             } else {
                 update(
                     """
                     UPDATE sessions SET access_hash = ?, access_expires_at = ?, replaced_refresh_hash = refresh_hash,
-                        previous_refresh_valid_until = NULL, refresh_hash = ?, refresh_expires_at = ?, last_seen_at = ?
+                        previous_refresh_valid_until = ?, refresh_hash = ?, refresh_expires_at = ?, last_seen_at = ?
                     WHERE id = ?
                     """,
-                    Secrets.sha256(access), accessExpires, Secrets.sha256(refresh), refreshExpires, now, row.id,
+                    Secrets.sha256(access), accessExpires, refreshExpires, Secrets.sha256(refresh), refreshExpires, now, row.id,
                 )
             }
             tokens(row.id, access, refresh)
@@ -208,16 +221,14 @@ class Sessions(
     private fun tokens(id: UUID, access: String, refresh: String) =
         SessionTokens(id.toString(), access, accessTtl.inWholeMilliseconds, refresh, idleTtl.inWholeMilliseconds)
 
-    private class Row(val id: UUID, val accountId: UUID, val accessExpiresAt: Instant, val lastSeenAt: Instant)
+    /** An access token's session; [unused]: the pair it came with hasn't been used since its refresh. */
+    private class Row(val id: UUID, val accountId: UUID, val accessExpiresAt: Instant, val lastSeenAt: Instant, val unused: Boolean)
 
-    /** A session a refresh token named: whether the token is its current one, or its previous one within the retry. */
+    /** A session a refresh token named: whether the token is its current one, or its previous one while still usable. */
     private class RefreshRow(val id: UUID, val accountId: UUID, val current: Boolean, val retry: Boolean)
 
     private companion object {
         val SEEN_GRANULARITY = 5.minutes
-
-        /** How long the previous refresh token stays usable, once, after a rotation: a lost response's retry. */
-        val RETRY_GRACE = 10.minutes
 
         val log = LoggerFactory.getLogger(Sessions::class.java)
 

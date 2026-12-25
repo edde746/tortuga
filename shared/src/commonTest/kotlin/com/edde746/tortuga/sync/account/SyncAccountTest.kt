@@ -11,10 +11,13 @@ import com.edde746.tortuga.sync.FailingSecretStore
 import com.edde746.tortuga.sync.FakeSyncServer
 import com.edde746.tortuga.sync.TestDevice
 import com.edde746.tortuga.sync.api.DeviceInfo
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
@@ -237,6 +240,25 @@ class SyncAccountTest {
             assertEquals(1, phone.account.devices().size)
             assertEquals(1, assertNotNull(overlapping).await().size)
             assertIs<AccountState.SignedIn>(phone.account.state.value)
+        }
+    }
+
+    @Test
+    fun aRefreshWhoseCallerIsCancelledStillKeepsItsTokens() = runTest {
+        device("Phone").use { phone ->
+            phone.signUp()
+            server.expireAccessTokens()
+            val asked = CompletableDeferred<Unit>()
+            server.afterNextRefresh = {
+                asked.complete(Unit)
+                delay(1_000)
+            }
+            val call = launch { phone.account.devices() }
+            asked.await()
+            call.cancelAndJoin()
+            assertTrue(server.sessions.single().refreshToken in phone.secrets.entries.getValue("account.session").decodeToString())
+            assertEquals(1, phone.account.devices().size)
+            assertEquals(1, server.refreshes)
         }
     }
 
