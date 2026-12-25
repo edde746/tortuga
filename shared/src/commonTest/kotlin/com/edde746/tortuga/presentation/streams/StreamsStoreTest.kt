@@ -197,7 +197,7 @@ class StreamsStoreTest {
         val channels = addon("channels", resources = """["meta"]""")
         val direct = Stream(StreamSource.Url("https://channels.example.com/e1.mp4"), name = "Direct")
         val meta = SERIES.copy(videos = SERIES.videos.map { if (it.id == "tt1:1:1") it.copy(streams = listOf(direct)) else it }, addon = channels)
-        val f = Fixture(this, sideloaded, listOf(hosted), meta = meta)
+        val f = Fixture(this, sideloaded, listOf(channels, hosted), meta = meta)
         runCurrent()
         val groups = f.store.state.value.groups
         assertEquals(listOf("channels", "hosted"), groups.map { it.addonName })
@@ -209,7 +209,7 @@ class StreamsStoreTest {
         // A YouTube channel's video carries its own YouTube stream.
         val video = Video(id = "yt_id:UC1:abc123", title = "A video")
         val channel = MetaItem(MetaItemPreview(id = "yt_id:UC1", type = "channel", name = "A channel"), listOf(video), addon = channels)
-        val youTube = Fixture(this, sideloaded, emptyList(), meta = channel, videoId = video.id)
+        val youTube = Fixture(this, sideloaded, listOf(channels), meta = channel, videoId = video.id)
         runCurrent()
         val group = youTube.store.state.value.groups.single()
         youTube.store.pick(group.streams.single().id)
@@ -357,8 +357,9 @@ class StreamsStoreTest {
 
         // A YouTube channel's video carries only its YouTube stream: nothing to list.
         val video = Video(id = "yt_id:UC1:abc123", title = "A video")
-        val channel = MetaItem(MetaItemPreview(id = "yt_id:UC1", type = "channel", name = "A channel"), listOf(video), addon = addon("channels", resources = """["meta"]"""))
-        val youTube = Fixture(this, amazon.streamListPolicy, emptyList(), meta = channel, videoId = video.id, opensVideoInOtherApps = amazon.opensVideoInOtherApps)
+        val channels = addon("channels", resources = """["meta"]""")
+        val channel = MetaItem(MetaItemPreview(id = "yt_id:UC1", type = "channel", name = "A channel"), listOf(video), addon = channels)
+        val youTube = Fixture(this, amazon.streamListPolicy, listOf(channels), meta = channel, videoId = video.id, opensVideoInOtherApps = amazon.opensVideoInOtherApps)
         runCurrent()
         assertEquals(emptyList(), youTube.store.state.value.groups.flatMap { it.streams })
     }

@@ -90,11 +90,12 @@ class DownloadEpisodesTest {
     @Test
     fun anEpisodesStreamIsPickedOnTheParseDispatcher() = downloadsTest(fake = true) { h ->
         h.serveCdn(bytes)
-        // Only the pick is left to run there: no addon to ask, the title carries its streams, and the addons are read.
+        // Only the pick is left to run there: no addon to ask, the title carries its streams (its sender is installed), and
+        // the addons are read.
         val profile = h.createProfile("Sam", listOf(SUBTITLE_ADDON))
         val manager = h.install()
         h.graph.addonRegistry(profile).load()
-        val show = SHOW.copy(videos = SHOW.videos.map { it.copy(streams = releases(it.id)) }, addon = STREAM_ADDON)
+        val show = SHOW.copy(videos = SHOW.videos.map { it.copy(streams = releases(it.id)) }, addon = SUBTITLE_ADDON)
 
         h.parse.held = true
         launch { manager.enqueueEpisodes(profile, show, season = 1, SeasonPick.ALL, reference = null) }

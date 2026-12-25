@@ -2,6 +2,11 @@ package com.edde746.tortuga.addons
 
 import com.edde746.tortuga.model.Descriptor
 import com.edde746.tortuga.model.Manifest
+import com.edde746.tortuga.model.MetaItem
+import com.edde746.tortuga.model.MetaItemPreview
+import com.edde746.tortuga.model.Stream
+import com.edde746.tortuga.model.StreamSource
+import com.edde746.tortuga.model.Video
 import com.edde746.tortuga.model.transportUrl
 import com.edde746.tortuga.net.AddonResponseCache
 import io.ktor.http.HttpStatusCode
@@ -200,6 +205,24 @@ class AddonAggregatorTest {
         val transport = AddonTransport(client, parseDispatcher = StandardTestDispatcher(testScheduler))
         val emissions = AddonAggregator(transport).streams(listOf(streamAddon("a", """["movie"]""")), "series", "tt1:1:1").toList()
         assertEquals(listOf(emptyList()), emissions)
+    }
+
+    /** A title still open once its addon is switched off: the streams it came with go with the addon. */
+    @Test
+    fun aTitlesOwnStreamsAreOfferedOnlyWhileItsAddonIsOn() = runTest {
+        val sender = streamAddon("sender", """["channel"]""")
+        val other = streamAddon("other")
+        val video = Video(id = "ch1:v1", title = "A video", streams = listOf(Stream(StreamSource.Url("https://cdn.example.com/v1.mp4"))))
+        val title = MetaItem(MetaItemPreview(id = "ch1", type = "movie", name = "A channel"), listOf(video), addon = sender)
+        val client = mockClient { json(streamsBody("https://cdn.example.com/a.mkv")) }
+        val aggregator = AddonAggregator(AddonTransport(client, parseDispatcher = StandardTestDispatcher(testScheduler)))
+        suspend fun plain(addons: List<Descriptor>) = aggregator.streams(addons, title, video.id).last().map { it.addon }
+        suspend fun prepared(addons: List<Descriptor>) = aggregator.streams(addons, title, video.id) { _, streams -> streams.size }.last().map { it.addon }
+
+        assertEquals(listOf(sender, other), plain(listOf(sender, other)))
+        assertEquals(listOf(sender, other), prepared(listOf(sender, other)))
+        assertEquals(listOf(other), plain(listOf(other)))
+        assertEquals(listOf(other), prepared(listOf(other)))
     }
 
     @Test

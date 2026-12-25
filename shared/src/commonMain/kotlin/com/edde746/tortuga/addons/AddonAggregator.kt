@@ -116,11 +116,12 @@ class AddonAggregator(
     /**
      * The streams of [videoId] of [meta], as [streams] gives them, after the ones [meta] carries for it
      * ([MetaItem.carriedStreams], stremio-core's `meta_streams`): those come first, already answered, as the answer of
-     * the addon that sent [meta]. Every stream addon is still asked, that one too when it has streams.
+     * the addon that sent [meta], while it is one of [addons]. Every stream addon is still asked, that one too when it
+     * has streams.
      */
     fun streams(addons: List<Descriptor>, meta: MetaItem, videoId: String): Flow<List<AddonLoadable<List<Stream>>>> {
         val rest = streams(addons, meta.type, videoId)
-        val (addon, request, streams) = carried(meta, videoId) ?: return rest
+        val (addon, request, streams) = carried(addons, meta, videoId) ?: return rest
         return combine(flowOf(AddonLoadable(addon, request, Loadable.Ready(streams))), rest) { head, tail -> listOf(head) + tail }
     }
 
@@ -136,7 +137,7 @@ class AddonAggregator(
         prepare: (Descriptor, List<Stream>) -> R,
     ): Flow<List<AddonLoadable<R>>> {
         val rest = streams(addons, meta.type, videoId, fresh, prepare)
-        val (addon, request, streams) = carried(meta, videoId) ?: return rest
+        val (addon, request, streams) = carried(addons, meta, videoId) ?: return rest
         val head = flow<AddonLoadable<R>> {
             emit(AddonLoadable(addon, request, Loadable.Loading))
             emit(AddonLoadable(addon, request, Loadable.Ready(withContext(transport.parseDispatcher) { prepare(addon, streams) })))
@@ -144,9 +145,12 @@ class AddonAggregator(
         return combine(head, rest) { first, tail -> listOf(first) + tail }
     }
 
-    /** [meta]'s streams for [videoId] with the addon that sent [meta]; null when it carries none or no addon sent it. */
-    private fun carried(meta: MetaItem, videoId: String): Carried? {
-        val addon = meta.addon ?: return null
+    /**
+     * [meta]'s streams for [videoId] with the addon that sent [meta]; null when it carries none, or that addon isn't one
+     * of [addons] (switched off or removed since).
+     */
+    private fun carried(addons: List<Descriptor>, meta: MetaItem, videoId: String): Carried? {
+        val addon = meta.addon?.takeIf { sender -> addons.any { it.transportUrl == sender.transportUrl } } ?: return null
         val streams = meta.carriedStreams(videoId).ifEmpty { return null }
         return Carried(addon, ResourceRequest(addon.transport, ResourcePath(Resources.STREAM, meta.type, videoId)), streams)
     }
