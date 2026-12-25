@@ -1,5 +1,6 @@
 package com.edde746.tortuga.playback.session
 
+import com.edde746.tortuga.data.library.librarySnapshot
 import com.edde746.tortuga.playback.resolve.lcgBytes
 import com.edde746.tortuga.playback.resolve.redirect
 import kotlinx.coroutines.test.runTest
@@ -90,6 +91,26 @@ class ProbeTest {
         h.session.close()
         h.settle()
         assertEquals("stopped 640000/3001000", observer.events.last())
+    }
+
+    /** A guest who left the film at 40:00 watches it again with a room that starts it earlier. */
+    @Test
+    fun aKeptProbeMovesTheResumePointToWhereItStarted() = runTest {
+        val h = SessionHarness(this)
+        h.links()
+        h.data.library.upsertFromMeta(h.profileId, MOVIE.librarySnapshot())
+        h.data.library.recordProgress(h.profileId, MOVIE.id, MOVIE.id, 2_400_000, 3_000_000)
+        h.start(probe("a"))
+        h.engine.open(duration = 3000.0)
+        h.settle()
+        assertEquals(2_400_000, h.item(MOVIE.id)!!.state.timeOffset, "a probe moves nothing")
+
+        h.session.keepProbe()
+        h.engine.setPaused(false)
+        h.playTo(640.0)
+        h.session.close()
+        h.settle()
+        assertEquals(640_000, h.item(MOVIE.id)!!.state.timeOffset)
     }
 
     @Test

@@ -715,8 +715,9 @@ class PlaybackSession internal constructor(
             val start = request.startPosition(item)
             // A trailer isn't the video: the video's length says nothing about it.
             knownDuration = item?.state?.takeIf { request.purpose != PlayPurpose.TRAILER && it.videoId == request.videoId && it.duration > 0 }?.let { it.duration / 1000.0 }
-            // Starting over after the credits (or from another device's position): the resume point follows.
-            if (!probe) pendingStartSeek = startSeek(item, request.videoId, start)
+            // Starting over after the credits (or from another device's position, or a room's): the resume point follows,
+            // a probe's once it is kept.
+            if (request.purpose != PlayPurpose.TRAILER) pendingStartSeek = startSeek(item, request.videoId, start)
             position = start
             if (resolving == null) {
                 open(request.stream, request.local, start)
