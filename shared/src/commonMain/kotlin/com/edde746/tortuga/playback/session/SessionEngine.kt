@@ -49,12 +49,23 @@ internal class SessionEngine(engine: PlayerEngine) : PlayerEngine {
         engine?.setSpeed(speed)
     }
 
+    private var subtitleDelay = 0.0
+    private var audioDelay = 0.0
+
     override fun setSubtitleDelay(seconds: Double) {
+        subtitleDelay = seconds
         engine?.setSubtitleDelay(seconds)
     }
 
     override fun setAudioDelay(seconds: Double) {
+        audioDelay = seconds
         engine?.setAudioDelay(seconds)
+    }
+
+    /** Both delays back to 0: mpv keeps them from file to file, and they are right for one file alone. */
+    fun resetDelays() {
+        if (subtitleDelay != 0.0) setSubtitleDelay(0.0)
+        if (audioDelay != 0.0) setAudioDelay(0.0)
     }
 
     override fun setSubtitleLift(fraction: Double) {

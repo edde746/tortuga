@@ -197,6 +197,31 @@ class PlaybackSessionTest {
     }
 
     @Test
+    @Test
+    fun theDelaysStayForAStreamLoadedAgainAndEndWithIt() = runTest {
+        val h = SessionHarness(this)
+        h.redirectLinks()
+        fun delays() = h.engine.state.let { it.subtitleDelaySeconds to it.audioDelaySeconds }
+        fun delay() {
+            h.session.playerEngine.setSubtitleDelay(2.0)
+            h.session.playerEngine.setAudioDelay(-0.5)
+        }
+        val request = PlayRequest(MOVIE, MOVIE.id, choice(urlStream("https://addon.example/movie")), listOf(choice(urlStream("https://addon.example/other"))))
+        h.start(request)
+        h.engine.open(duration = 3000.0)
+        h.settle()
+        delay()
+        h.session.retry()
+        h.settle()
+        assertEquals(2.0 to -0.5, delays(), "the same file")
+        h.session.playNextStream()
+        h.settle()
+        assertEquals(0.0 to 0.0, delays(), "another file, timed its own way")
+        delay()
+        h.start(firstEpisode())
+        assertEquals(0.0 to 0.0, delays(), "another video")
+    }
+
     fun aFileLoadsWithTheDeviceSettingsOfItsLoadAndAChangeWaitsForTheNextFile() = runTest {
         val h = SessionHarness(this)
         h.redirectLinks()

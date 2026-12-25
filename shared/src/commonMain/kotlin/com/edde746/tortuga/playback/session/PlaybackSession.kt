@@ -85,6 +85,7 @@ import kotlin.time.TimeSource
  * - The file left falls silent at once ([leaveFile]): the engine stops it as another attempt begins, while the next
  *   stream still resolves, and as a failure shows. A pause given while a stream resolves or loads holds its file
  *   ([load]); an attempt itself (another video, another stream, a retry) asks to play.
+ * - The subtitle and sound delays go back to 0 with another video or stream, and stay for the same stream loaded again.
  * - Each file loads with this device's decoding and cache options as they are when it loads ([PlaybackOptions]): a
  *   setting changed meanwhile applies from the next file (a retry, another stream, the next episode), never to the
  *   file playing.
@@ -640,6 +641,7 @@ class PlaybackSession internal constructor(
         val video = meta.videos.firstOrNull { it.id == request.videoId }
         nextVideo = if (request.purpose == PlayPurpose.TRAILER) null else meta.nextVideo(request.videoId, clock.now())
         nextPick?.cancel()
+        if (this.request?.videoId != request.videoId || current != request.stream) engine.resetDelays()
         nextPick = null
         previousVideo = if (request.purpose == PlayPurpose.TRAILER) null else meta.previousVideo(request.videoId)
         expiry = ExpiryState.FirstResolution
@@ -714,6 +716,7 @@ class PlaybackSession internal constructor(
         nextPick = null
         updateInfo {
             it.copy(alternativeStreams = alternatives.size, failure = null, errorVideo = null, stream = PlayingStream.of(choice, autoPlay = null))
+        engine.resetDelays()
         }
     }
 
