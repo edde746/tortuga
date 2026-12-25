@@ -255,9 +255,9 @@
       }
     },
     "errorVideo": {
-      "titleEpisode": "Bu bölüm değil",
-      "titleMovie": "Bu film değil",
-      "titleVideo": "Bu video değil",
+      "titleEpisode": "Bu, istediğiniz bölüm değil",
+      "titleMovie": "Bu, istediğiniz film değil",
+      "titleVideo": "Bu, istediğiniz video değil",
       "sent": "Eklenti, akış yerine bir hata videosu gönderdi.",
       "byUrl": "Bağlantısı bir eklentinin hata videolarından biri.",
       "bySize": "Dosya ${served}, oysa akış ${size} belirtiyordu.",
@@ -364,7 +364,7 @@
     "notFound": "Hiçbir eklenti bu içeriğin ayrıntılarını sağlamıyor.",
     "noAddons": "Yüklü eklentilerin hiçbiri bu içeriğin ayrıntılarını sağlamıyor.",
     "noAnimeAddon": "Yüklü eklentilerin hiçbiri bu animenin ayrıntılarını sağlamıyor. Açmak için bir anime eklentisi yükleyin.",
-    "animeListsUnavailable": "Anime listeleri yüklenemedi, bu yüzden bu anime bir yapımla eşleştirilemiyor. Bağlantınızı kontrol edip yeniden deneyin.",
+    "animeListsUnavailable": "Anime listeleri yüklenemedi, bu yüzden bu anime bir içerikle eşleştirilemiyor. Bağlantınızı kontrol edip yeniden deneyin.",
     "findingAnime": "Bu anime, anime listelerinde aranıyor…",
     "sourceError": "${addon}: ${error}",
     "infoJoin": "${first} · ${second}",
@@ -635,9 +635,9 @@
     },
     "watchActivity": {
       "title": "İzleme etkinliğini gönder",
-      "explanation": "Bu eklenti izleme etkinliğini alır: neyi oynattığını, duraklattığını ve durdurduğunu, kitaplığına neyi eklediğini veya kaldırdığını ve neyi izlendi olarak işaretlediğini.",
+      "explanation": "Bu eklenti izleme etkinliğinizi alır: neyi oynattığınızı, duraklattığınızı ve durdurduğunuzu, kitaplığınıza neyi eklediğinizi veya kitaplığınızdan neyi kaldırdığınızı ve neyi izlendi olarak işaretlediğinizi.",
       "agree": "Bu eklentinin izleme etkinliğimi almasını kabul ediyorum",
-      "notAllowed": "Sen izin verene kadar izleme etkinliği almaz"
+      "notAllowed": "Siz izin verene kadar izleme etkinliği almaz"
     },
     "install": {
       "action": "Eklenti yükle",
@@ -717,13 +717,13 @@
       "home": "Ana Sayfa",
       "homeSummary": "Ana Sayfa'da gösterilen satırlar ve sıraları",
       "appearance": "Görünüm",
-      "appearanceSummary": "Dil, afişler ve izlenen yapımlar",
+      "appearanceSummary": "Dil, afişler ve izlenen içerikler",
       "trackers": "Takip hizmetleri",
       "trackersSummary": "İzleme aktarımı, izleme geçmişi ve listeler",
       "trackersConnected": "Bağlı: ${services}",
       "account": "Hesap",
       "about": "Hakkında",
-      "downloads": "İndirmeler",
+      "downloads": "İndirilenler",
       "downloadsSummary": "Konum, yalnızca Wi-Fi ve depolama",
       "data": "Dışa ve içe aktarma",
       "dataSummary": "Profil verilerinizi bir dosyaya aktarma ve geri yükleme"
@@ -750,12 +750,12 @@
       "interfaceLanguageSystem": "Sistem varsayılanı",
       "blurUnwatched": "İzlenmemiş bölümleri bulanıklaştır",
       "blurUnwatchedHint": "Başlamadığınız bölümlerin görsellerini bulanıklaştırır ve açıklamalarını gizler, böylece hiçbir şey ele vermezler",
-      "hideWatched": "İzlenen yapımları gizle",
+      "hideWatched": "İzlenen içerikleri gizle",
       "hideWatchedHint": "Bitirdiğiniz filmleri ve dizileri Ana Sayfa satırlarından ve Keşfet'ten çıkarır. Yeni bölüm çıktığında dizi geri gelir",
       "hidePosterCaptions": "Afişlerin altındaki adları gizle",
-      "hidePosterCaptionsHint": "Yalnızca görseli gösterir. İzlemeye Devam Et bölümü ve kalan süreyi göstermeyi sürdürür",
+      "hidePosterCaptionsHint": "Yalnızca görseli gösterir. İzlemeye Devam Et satırında bölüm ve kalan süre görünmeye devam eder",
       "posterTemplate": "Afiş URL şablonu",
-      "posterTemplateHint": "{imdb_id}, {tmdb_id} ve {tvdb_id} her yapımın kimlikleri, {type} ise movie veya series yerine geçer",
+      "posterTemplateHint": "{imdb_id}, {tmdb_id} ve {tvdb_id} her içeriğin kimlikleri, {type} ise movie veya series yerine geçer",
       "posterTemplateNone": "Eklenti afişleri",
       "posterTemplatePlaceholder": "https://example.com/{imdb_id}.jpg",
       "posterTemplateInvalid": "http veya https adresi değil, bu yüzden yok sayılıyor"
@@ -903,7 +903,7 @@
       "cacheSizeHint": "Akışın ne kadarının oynatmadan önce yükleneceği",
       "discordHeader": "Discord",
       "discordPresence": "İzlediklerinizi gösterin",
-      "discordPresenceHint": "Bir video oynatılırken Discord arkadaşlarınız başlığı ve bölümü görür. Discord'un bu bilgisayarda çalışıyor olması gerekir.",
+      "discordPresenceHint": "Bir video oynatılırken Discord arkadaşlarınız içeriğin adını ve bölümü görür. Discord'un bu bilgisayarda çalışıyor olması gerekir.",
       "privacyHeader": "Gizlilik",
       "crashReports": "Çökme raporları gönder",
       "crashReportsHint": "Uygulama çöktüğünde veya bir bölümü hata verdiğinde neyin ters gittiğini gönderir; eklenti bağlantılarınızı veya hesaplarınızı asla göndermez"
@@ -1045,7 +1045,7 @@
       "connectNamed": "Bağlan: ${name}",
       "disconnect": "Bağlantıyı kes",
       "disconnectNamed": "Bağlantıyı kes: ${name}",
-      "scrobble": "İzlediklerini gönder",
+      "scrobble": "İzlediklerinizi gönder",
       "scrobbleHint": "İzleme ilerlemesi ve izlenen içerikler ${service} hizmetine gönderilir",
       "filtersHeader": "Gönderilecekler",
       "movies": "Filmler",
@@ -1087,7 +1087,7 @@
       "actionFailed": "İşlem başarısız oldu. Tekrar deneyin."
     },
     "downloads": {
-      "title": "İndirmeler",
+      "title": "İndirilenler",
       "note": "Bu ayarlar yalnızca bu cihaz için geçerlidir ve eşitlenmez.",
       "location": {
         "title": "Konum",
@@ -1352,7 +1352,7 @@
       "saveFailed": "Profil kaydedilemedi. Tekrar deneyin.",
       "kids": {
         "title": "Çocuk profili",
-        "subtitle": "Yalnızca seçtiğiniz düzeye kadar yaşlar için önerilen yapımları gösterir. Önerilen yaşların çoğu resmî derecelendirme değil, tahmindir.",
+        "subtitle": "Yalnızca seçtiğiniz düzeye kadar yaşlar için önerilen içerikleri gösterir. Önerilen yaşların çoğu resmî derecelendirme değil, tahmindir.",
         "needsParent": "Önce bir yetişkin profiline PIN belirleyin: çocuk profilinden çıkmak bu PIN'i ister.",
         "newOnly": "Yalnızca yeni bir profil çocuk profili olabilir.",
         "capTitle": "En yüksek önerilen yaş",
@@ -1362,17 +1362,17 @@
         "capKidsAges": "Küçükler ve önerilen 6+",
         "capTeen": "Gençler",
         "capTeenAges": "Çocuklar ve önerilen 12+",
-        "allowUnrated": "Derecelendirilmemiş yapımlara izin ver",
-        "allowUnratedNote": "Önerilen yaşı olmayan yapımlar. Bu kapalıyken bir ebeveyn bunlara tek tek izin verir.",
+        "allowUnrated": "Derecelendirilmemiş içeriklere izin ver",
+        "allowUnratedNote": "Önerilen yaşı olmayan içerikler. Bu kapalıyken bir ebeveyn bunlara tek tek izin verir.",
         "homeRows": "Ana Sayfa satırları",
-        "homeRowsNote": "İsteğe bağlı. Bu satırlardaki yapımlar da en yüksek önerilen yaşa uymalıdır.",
+        "homeRowsNote": "İsteğe bağlı. Bu satırlardaki içerikler de en yüksek önerilen yaşa uymalıdır.",
         "familyMovies": "Aile filmleri",
         "familySeries": "Aile dizileri",
         "addonMissing": "Eklentisi bu profilde yüklü değil.",
-        "allowed": "İzin verilen yapımlar",
-        "allowedNone": "Henüz yok. Bir ebeveyn, bir yapıma kendi sayfasından izin verir.",
-        "blocked": "Engellenen yapımlar",
-        "blockedNone": "Henüz yok. Bir ebeveyn, bir yapımı kendi sayfasından engeller.",
+        "allowed": "İzin verilen içerikler",
+        "allowedNone": "Henüz yok. Bir ebeveyn, bir içeriğe kendi sayfasından izin verir.",
+        "blocked": "Engellenen içerikler",
+        "blockedNone": "Henüz yok. Bir ebeveyn, bir içeriği kendi sayfasından engeller.",
         "remove": "Kaldır: ${title}",
         "leaving": "Bu profilden çıkmak bir ebeveynin PIN'ini ister.",
         "off": "Bağlantılar, eklentiler ve çoğu ayar kapalı.",
@@ -1814,7 +1814,7 @@
       "storage": "Cihazın depolama alanı yanıt vermedi."
     },
     "notification": {
-      "channel": "İndirmeler",
+      "channel": "İndirilenler",
       "title": "${title} indiriliyor",
       "count": {
         "one": "${n} indirme",
@@ -1922,8 +1922,8 @@
     "nextMonth": "Sonraki ay",
     "today": "Bugün",
     "tomorrow": "Yarın",
-    "emptyLibrary": "Bölümlerini burada görmek için kitaplığına dizi ekle.",
-    "noAddon": "Eklentilerinin hiçbirinde kitaplığındaki diziler için takvim yok.",
+    "emptyLibrary": "Bölümlerini burada görmek için kitaplığınıza dizi ekleyin.",
+    "noAddon": "Eklentilerinizin hiçbirinde kitaplığınızdaki diziler için takvim yok.",
     "emptyMonth": "Bölüm yok.",
     "newEpisodes": {
       "one": "${n} yeni bölüm",
@@ -1988,7 +1988,7 @@
         "one": "${kind}: ${n} kaynak dışarıda bırakıldı",
         "other": "${kind}: ${n} kaynak dışarıda bırakıldı"
       },
-      "unsupportedHint": "Tortuga bu kaynakları değil, eklenti kataloglarını ve takipçi listelerini okur. Bunun yerine AIOMetadata veya MDBList gibi bir eklenti kataloğu kullanın.",
+      "unsupportedHint": "Tortuga bu kaynakları değil, eklenti kataloglarını ve takip hizmetlerinin listelerini okur. Bunun yerine AIOMetadata'nın veya MDBList'in kataloğu gibi bir eklenti kataloğu kullanın.",
       "folderDropped": "“${collection}” içindeki “${folder}” klasörü dışarıda bırakıldı: kaynaklarının hiçbiri okunamıyor",
       "collectionDropped": "“${title}” koleksiyonu dışarıda bırakıldı: klasörlerinin hiçbiri okunamıyor",
       "tooLarge": "“${title}” koleksiyonu içe aktarılmadı: eşitlenemeyecek kadar büyük"
@@ -2007,7 +2007,7 @@
       "folderNoTitle": "“${collection}” içindeki ${id} klasörünün başlığı yok.",
       "duplicateFolder": "“${collection}” içindeki iki klasörün kimliği ${id}.",
       "noSources": "“${collection}” içindeki “${folder}” klasöründe kaynak listesi yok.",
-      "unknownShape": "“${collection}” içindeki “${folder}” klasörünün döşeme biçimi bilinmiyor: ${shape}.",
+      "unknownShape": "“${collection}” içindeki “${folder}” klasörünün kutucuk şekli bilinmiyor: ${shape}.",
       "sourceInvalid": "“${collection}” içindeki “${folder}” klasörünün ${position}. kaynağı eksik."
     },
     "row": "Koleksiyon",
