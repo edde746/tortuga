@@ -36,9 +36,8 @@ class AddonsStoreTest {
     private class MemoryStore : AddonStore {
         var stored: List<StoredAddon> = emptyList()
         override suspend fun load() = stored
-        override suspend fun save(addons: List<StoredAddon>) {
-            stored = addons
-        }
+        override suspend fun replace(expected: List<StoredAddon>, addons: List<StoredAddon>, refreshed: Boolean): Boolean =
+            (stored == expected).also { if (it) stored = addons }
     }
 
     private class Host : AddonsHost {

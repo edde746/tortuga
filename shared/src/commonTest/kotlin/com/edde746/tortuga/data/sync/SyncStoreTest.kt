@@ -354,6 +354,30 @@ class SyncStoreTest {
     }
 
     @Test
+    fun manifestsFetchedAgainNeverWinOverAListChangedOnAnotherDevice() = runTest {
+        val cinemeta = "https://v3-cinemeta.strem.io/manifest.json"
+        val streams = "https://addon.example/manifest.json"
+        a.addons.install("p", cinemeta, "{}")
+        syncBoth()
+
+        // Changed on A; B, which hasn't heard of it, fetches the manifest again hours later.
+        clockA.now += 1_000
+        a.addons.install("p", streams, "{}")
+        clockB.now += 10_000_000
+        assertTrue(b.addons.replace("p", listOf(AddonDescriptor(cinemeta, "{}")), listOf(AddonDescriptor(cinemeta, "[1]")), refreshed = true))
+        syncBoth()
+        for (data in listOf(a, b)) assertEquals(listOf(cinemeta, streams), data.addons.addons("p").map { it.transportUrl })
+
+        // With no other change it reaches the other device.
+        val stored = b.addons.addons("p").map { AddonDescriptor(it.transportUrl, it.manifestJson) }
+        assertTrue(b.addons.replace("p", stored, listOf(AddonDescriptor(cinemeta, "[2]"), stored[1]), refreshed = true))
+        b.syncOnce()
+        a.syncOnce()
+        assertEquals("[2]", a.addons.addons("p").first().manifestJson)
+        assertEquals(emptyList(), a.sync.dirtyRecords(null, 10).map { it.recordId })
+    }
+
+    @Test
     fun eachAddonsSwitchAndWatchActivityAgreementTravelWithTheList() = runTest {
         val cinemeta = "https://v3-cinemeta.strem.io/manifest.json"
         val tracker = "https://tracker.example/manifest.json"

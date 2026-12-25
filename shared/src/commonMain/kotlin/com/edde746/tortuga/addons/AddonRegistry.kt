@@ -44,15 +44,20 @@ interface AddonStore {
     /** The installed addons in order. */
     suspend fun load(): List<StoredAddon>
 
-    /** Replaces the stored list; list index is the position. */
-    suspend fun save(addons: List<StoredAddon>)
+    /**
+     * Replaces the stored list with [addons] (list index is the position) if it still is [expected], checked and stored
+     * in one step; false, with nothing stored, when it isn't: sync or another change replaced it since [load].
+     * [refreshed]: a refresh of manifests, no change of the user's, so it never wins over one another device made.
+     */
+    suspend fun replace(expected: List<StoredAddon>, addons: List<StoredAddon>, refreshed: Boolean): Boolean
 }
 
 /**
  * A profile's installed addons, in the user's order, following stremio-core's install, uninstall and
- * flag rules, plus an enable switch and the agreement to send watch activity. Every operation reads the [store] afresh,
- * so a list replaced by sync is never overwritten with a stale copy. A new profile gets [DefaultAddons] through
- * [seedDefaults]. Installed addons' manifests are fetched again ([refreshManifests]) and replaced when they changed.
+ * flag rules, plus an enable switch and the agreement to send watch activity. Every operation reads the [store] afresh
+ * and is made again on a list that replaced it meanwhile ([change]), so a list replaced by sync is never overwritten
+ * with a stale copy. A new profile gets [DefaultAddons] through [seedDefaults]. Installed addons' manifests are fetched
+ * again ([refreshManifests]) and replaced when they changed.
  * Stored entries whose manifest no longer decodes are kept in the store untouched, but left out of
  * [installed] and [addons]. A stored manifest is decoded once (on the transport's parse dispatcher): an entry read
  * again with the same transport URL and body keeps its descriptor. Failures are [AddonException]s.
@@ -106,9 +111,9 @@ class AddonRegistry(
      * yet, and seeding it would replace the user's real list everywhere.
      */
     suspend fun seedDefaults(): List<Descriptor> = mutex.withLock {
-        val current = read()
-        if (current.isEmpty()) {
-            commit(DefaultAddons.descriptors.map { Entry(StoredAddon(it.transportUrl, DefaultAddons.manifestJson.getValue(it.transportUrl)), it) })
+        change { current ->
+            if (current.isNotEmpty()) return@change null
+            DefaultAddons.descriptors.map { Entry(StoredAddon(it.transportUrl, DefaultAddons.manifestJson.getValue(it.transportUrl)), it) }
         }
         state.value
     }
@@ -132,28 +137,30 @@ class AddonRegistry(
             throw AddonException(AddonError.ConfigurationRequired(TransportUrl.configureUrl(transportUrl) ?: transportUrl))
         }
         val descriptor = Descriptor(fetched.manifest, link, DefaultAddons.flags(transportUrl))
-        return mutex.withLock {
-            val current = read()
-            val index = current.indexOfFirst { it.stored.transportUrl == transportUrl }
-            val existing = current.getOrNull(index)
-            val allowed = fetched.manifest.receivesWatchActivity && (watchActivity || existing?.stored?.watchActivity == true)
-            if (existing != null && existing.descriptor == descriptor && existing.stored.watchActivity == allowed) {
-                throw AddonException(AddonError.AlreadyInstalled)
+        mutex.withLock {
+            change { current ->
+                val index = current.indexOfFirst { it.stored.transportUrl == transportUrl }
+                val existing = current.getOrNull(index)
+                val allowed = fetched.manifest.receivesWatchActivity && (watchActivity || existing?.stored?.watchActivity == true)
+                if (existing != null && existing.descriptor == descriptor && existing.stored.watchActivity == allowed) {
+                    throw AddonException(AddonError.AlreadyInstalled)
+                }
+                val entry = Entry(StoredAddon(transportUrl, fetched.json, existing?.stored?.enabled ?: true, allowed), descriptor)
+                if (existing != null) current.toMutableList().also { it[index] = entry } else current + entry
             }
-            val entry = Entry(StoredAddon(transportUrl, fetched.json, existing?.stored?.enabled ?: true, allowed), descriptor)
-            commit(if (existing != null) current.toMutableList().also { it[index] = entry } else current + entry)
-            Log.i(TAG) { "installed ${descriptor.manifest.name} ${descriptor.manifest.version} from $transportUrl" }
-            descriptor
         }
+        Log.i(TAG) { "installed ${descriptor.manifest.name} ${descriptor.manifest.version} from $transportUrl" }
+        return descriptor
     }
 
     /** @throws AddonException [AddonError.NotInstalled] or [AddonError.Protected]. */
     suspend fun remove(transportUrl: String): Unit = mutex.withLock {
-        val current = read()
-        val index = current.indexOfFirst { it.stored.transportUrl == transportUrl }
-        if (index < 0) throw AddonException(AddonError.NotInstalled)
-        if (DefaultAddons.flags(transportUrl).protected) throw AddonException(AddonError.Protected)
-        commit(current.filterIndexed { i, _ -> i != index })
+        change { current ->
+            val index = current.indexOfFirst { it.stored.transportUrl == transportUrl }
+            if (index < 0) throw AddonException(AddonError.NotInstalled)
+            if (DefaultAddons.flags(transportUrl).protected) throw AddonException(AddonError.Protected)
+            current.filterIndexed { i, _ -> i != index }
+        }
     }
 
     /**
@@ -177,12 +184,11 @@ class AddonRegistry(
 
     /** Moves the addon to [toIndex] (clamped) among the installed addons. @throws AddonException [AddonError.NotInstalled]. */
     suspend fun move(transportUrl: String, toIndex: Int): Unit = mutex.withLock {
-        val current = read().toMutableList()
-        val from = current.indexOfFirst { it.stored.transportUrl == transportUrl }
-        if (from < 0) throw AddonException(AddonError.NotInstalled)
-        val entry = current.removeAt(from)
-        current.add(toIndex.coerceIn(0, current.size), entry)
-        commit(current)
+        change { current ->
+            val from = current.indexOfFirst { it.stored.transportUrl == transportUrl }
+            if (from < 0) throw AddonException(AddonError.NotInstalled)
+            current.toMutableList().apply { add(toIndex.coerceIn(0, size - 1), removeAt(from)) }
+        }
     }
 
     /**
@@ -191,9 +197,10 @@ class AddonRegistry(
      * is now without being installed again. A manifest whose content changed replaces the stored one in place: the
      * addon keeps its position, its switch and the user's agreement to send it watch activity (while the new manifest
      * declares it, as [install] keeps it). One whose content is the same stores nothing, so no device rewrites the
-     * synced list for a body that only looks different. A fetch that fails, a manifest that doesn't decode and one with
-     * another `id` (another addon now at that URL) keep the stored manifest and are logged. Returns the addons stored
-     * with a new manifest.
+     * synced list for a body that only looks different. The new manifests sync, but lose to any change of the list a
+     * person made on another device since ([AddonStore.replace]). A fetch that fails, a manifest that doesn't decode and
+     * one with another `id` (another addon now at that URL) keep the stored manifest and are logged. Returns the addons
+     * stored with a new manifest.
      */
     suspend fun refreshManifests(addons: List<Descriptor>): List<Descriptor> {
         val fetched = coroutineScope {
@@ -201,24 +208,26 @@ class AddonRegistry(
         }.mapNotNull { (url, manifest) -> manifest?.let { url to it } }.toMap()
         if (fetched.isEmpty()) return emptyList()
         return mutex.withLock {
-            val current = read()
             val changed = mutableListOf<Descriptor>()
-            val next = current.map { entry ->
-                val now = fetched[entry.stored.transportUrl]
-                val stored = entry.descriptor
-                if (now == null || stored == null) return@map entry
-                if (now.manifest.id != stored.manifest.id) {
-                    Log.w(TAG) { "keeping the stored manifest of ${stored.manifest.id} at ${stored.transportUrl}: it now serves ${now.manifest.id}" }
-                    return@map entry
+            change(refreshed = true) { current ->
+                changed.clear()
+                val next = current.map { entry ->
+                    val now = fetched[entry.stored.transportUrl]
+                    val stored = entry.descriptor
+                    if (now == null || stored == null) return@map entry
+                    if (now.manifest.id != stored.manifest.id) {
+                        Log.w(TAG) { "keeping the stored manifest of ${stored.manifest.id} at ${stored.transportUrl}: it now serves ${now.manifest.id}" }
+                        return@map entry
+                    }
+                    val descriptor = stored.copy(manifest = now.manifest)
+                    if (descriptor == stored) return@map entry
+                    changed += descriptor
+                    Log.i(TAG) { "${stored.manifest.name} ${stored.manifest.version} at ${stored.transportUrl} has a new manifest (${now.manifest.version})" }
+                    val watchActivity = entry.stored.watchActivity && now.manifest.receivesWatchActivity
+                    Entry(entry.stored.copy(manifestJson = now.json, watchActivity = watchActivity), descriptor)
                 }
-                val descriptor = stored.copy(manifest = now.manifest)
-                if (descriptor == stored) return@map entry
-                changed += descriptor
-                Log.i(TAG) { "${stored.manifest.name} ${stored.manifest.version} at ${stored.transportUrl} has a new manifest (${now.manifest.version})" }
-                val watchActivity = entry.stored.watchActivity && now.manifest.receivesWatchActivity
-                Entry(entry.stored.copy(manifestJson = now.json, watchActivity = watchActivity), descriptor)
+                next.takeIf { changed.isNotEmpty() }
             }
-            if (changed.isNotEmpty()) commit(next)
             changed
         }
     }
@@ -232,14 +241,25 @@ class AddonRegistry(
     }
 
     /** Stores [change] of the entry at [transportUrl]; an agreement without a manifest that declares it is dropped. */
-    private suspend fun update(transportUrl: String, change: (StoredAddon) -> StoredAddon) {
-        val current = read()
+    private suspend fun update(transportUrl: String, change: (StoredAddon) -> StoredAddon) = change { current ->
         val index = current.indexOfFirst { it.stored.transportUrl == transportUrl }
         if (index < 0) throw AddonException(AddonError.NotInstalled)
         val entry = current[index]
         val changed = change(entry.stored).let { it.copy(watchActivity = it.watchActivity && entry.descriptor?.manifest?.receivesWatchActivity == true) }
-        if (changed == entry.stored) return
-        commit(current.toMutableList().also { it[index] = Entry(changed, entry.descriptor) })
+        if (changed == entry.stored) null else current.toMutableList().also { it[index] = Entry(changed, entry.descriptor) }
+    }
+
+    /**
+     * Stores and publishes what [transform] makes of the stored list; null changes nothing. A list that sync replaces
+     * after it was read isn't overwritten: [transform] runs again on the new one (its manifests are decoded here, so no
+     * write waits for that). Callers hold [mutex].
+     */
+    private suspend fun change(refreshed: Boolean = false, transform: (List<Entry>) -> List<Entry>?) {
+        while (true) {
+            val current = read()
+            val next = transform(current) ?: return
+            if (store.replace(current.map { it.stored }, next.map { it.stored }, refreshed)) return publish(next)
+        }
     }
 
     private suspend fun read(): List<Entry> {
@@ -268,11 +288,6 @@ class AddonRegistry(
     } catch (e: IllegalArgumentException) {
         Log.w(TAG, e) { "stored addon ${stored.transportUrl} has an invalid manifest; keeping it stored but unused" }
         null
-    }
-
-    private suspend fun commit(next: List<Entry>) {
-        store.save(next.map { it.stored })
-        publish(next)
     }
 
     private fun publish(entries: List<Entry>) {

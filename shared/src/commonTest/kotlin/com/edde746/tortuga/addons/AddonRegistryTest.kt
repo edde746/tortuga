@@ -16,8 +16,13 @@ import kotlin.test.assertNull
 class AddonRegistryTest {
     private class MemoryStore(var stored: List<StoredAddon> = emptyList()) : AddonStore {
         override suspend fun load() = stored
-        override suspend fun save(addons: List<StoredAddon>) {
-            stored = addons
+
+        /** Runs once as the next change is stored: what sync does between the change's read and its write. */
+        var beforeReplace: (() -> Unit)? = null
+
+        override suspend fun replace(expected: List<StoredAddon>, addons: List<StoredAddon>, refreshed: Boolean): Boolean {
+            beforeReplace?.also { beforeReplace = null }?.invoke()
+            return (stored == expected).also { if (it) stored = addons }
         }
     }
 
@@ -129,6 +134,21 @@ class AddonRegistryTest {
         registry.install("https://a.example.com/a/manifest.json".transportUrl())
         assertEquals(listOf(openSubtitles, "https://a.example.com/a/manifest.json"), store.stored.map { it.transportUrl })
         assertEquals(listOf("OpenSubtitles v3", "a"), registry.addons.value.map { it.manifest.name })
+    }
+
+    @Test
+    fun aListSyncReplacesInTheMiddleOfAChangeKeepsBoth() = runTest {
+        val store = MemoryStore()
+        val registry = registry(store)
+        registry.seedDefaults()
+        val synced = StoredAddon("https://b.example.com/b/manifest.json", Addons().manifest("b"))
+        store.beforeReplace = { store.stored += synced }
+        registry.setEnabled(openSubtitles, false)
+        assertEquals(
+            listOf(cinemeta to true, openSubtitles to false, synced.transportUrl to true),
+            store.stored.map { it.transportUrl to it.enabled },
+        )
+        assertEquals(listOf("Cinemeta", "b"), registry.addons.value.map { it.manifest.name })
     }
 
     @Test

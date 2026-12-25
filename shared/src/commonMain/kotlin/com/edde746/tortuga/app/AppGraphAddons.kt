@@ -212,6 +212,8 @@ internal class ProfileAddonStore(private val addons: AddonRepository, private va
     override suspend fun load(): List<StoredAddon> =
         addons.addons(profileId).map { StoredAddon(it.transportUrl, it.manifestJson, it.enabled, it.watchActivity) }
 
-    override suspend fun save(addons: List<StoredAddon>) =
-        this.addons.replaceAll(profileId, addons.map { AddonDescriptor(it.transportUrl, it.manifestJson, it.enabled, it.watchActivity) })
+    override suspend fun replace(expected: List<StoredAddon>, addons: List<StoredAddon>, refreshed: Boolean): Boolean =
+        this.addons.replace(profileId, expected.map(::descriptor), addons.map(::descriptor), refreshed)
+
+    private fun descriptor(addon: StoredAddon) = AddonDescriptor(addon.transportUrl, addon.manifestJson, addon.enabled, addon.watchActivity)
 }

@@ -92,6 +92,22 @@ class AddonRepository internal constructor(private val db: Db) {
         change(profileId) { addons }
     }
 
+    /**
+     * Replaces the list with [addons] if it still is [expected], in one transaction; false, with nothing written, when
+     * another write changed it. [refreshed]: only manifests fetched again differ, a change nobody made: it is stamped
+     * right after the stored list, so it loses to any edit of the list on another device since.
+     */
+    internal suspend fun replace(profileId: String, expected: List<AddonDescriptor>, addons: List<AddonDescriptor>, refreshed: Boolean): Boolean =
+        db.write {
+            val current = q.addonQueries.selectAddons(profileId).executeAsList().map { it.toDescriptor() }
+            if (current != expected) return@write false
+            if (addons != current) {
+                val list = if (refreshed) q.addonQueries.selectList(profileId).executeAsOneOrNull() else null
+                writeAddonList(profileId, addons, list?.let { after(Hlc.parse(it.hlc)) } ?: tick(), dirty = true, serverVersion = null)
+            }
+            true
+        }
+
     private suspend fun change(profileId: String, transform: (List<AddonDescriptor>) -> List<AddonDescriptor>) {
         db.write {
             val current = q.addonQueries.selectAddons(profileId).executeAsList().map { it.toDescriptor() }
