@@ -30,6 +30,7 @@ import coil3.Uri
 import coil3.decode.DataSource
 import coil3.filePath
 import coil3.intercept.Interceptor
+import coil3.network.ConnectivityChecker
 import coil3.network.ktor3.KtorNetworkFetcherFactory
 import coil3.request.ErrorResult
 import coil3.request.ImageRequest
@@ -64,13 +65,16 @@ fun ProvideImageLoader(http: HttpClient, directory: File, artworkFolders: () -> 
 
 /**
  * [ProvideImageLoader]'s loader: its disk cache in [directory] ([openArtworkDiskCache]), not Coil's shared default, and
- * its addresses checked ([ArtworkAddresses]).
+ * its addresses checked ([ArtworkAddresses]). It always asks the network: Coil's own check fails a request at once while
+ * the active network doesn't claim to reach the internet, as Android 8 has it for a VPN that carries only some of the
+ * traffic.
  */
+@OptIn(ExperimentalCoilApi::class)
 internal fun artworkImageLoader(context: PlatformContext, http: HttpClient, directory: File, artworkFolders: () -> Set<String>): ImageLoader =
     ImageLoader.Builder(context)
         .components {
             add(ArtworkAddresses(artworkFolders))
-            add(KtorNetworkFetcherFactory(httpClient = http))
+            add(KtorNetworkFetcherFactory(httpClient = { http }, connectivityChecker = { ConnectivityChecker.ONLINE }))
             addDecoders()
         }
         .diskCache { openArtworkDiskCache(directory) }
