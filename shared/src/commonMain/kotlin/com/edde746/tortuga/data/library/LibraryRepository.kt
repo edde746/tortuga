@@ -79,14 +79,17 @@ class LibraryRepository internal constructor(private val db: Db) {
 
     /**
      * Adds the item to the library, creating it or refreshing its meta fields. Returns whether it entered the library:
-     * false when it was in it already (an item only in Continue Watching wasn't). [at] is the change's time (epoch
+     * false when it was in it already (an item only in Continue Watching wasn't). One that enters counts as created then
+     * (`_ctime`, what "Recently added" sorts by), however long ago it was first played. [at] is the change's time (epoch
      * milliseconds, what the library sorts by); null is now. [item] is the title's whole meta, where the caller has it:
      * the title's item then, not only [meta]'s id's.
      */
     suspend fun addToLibrary(profileId: String, meta: MetaSnapshot, at: Long? = null, item: MetaItem? = null): Boolean = db.write(at) {
         val existing = rowOf(profileId, meta.id, item)
-        save((existing?.let { withMeta(it, meta) } ?: newRow(profileId, meta)).copy(removed = false, temp = false))
-        existing == null || existing.removed
+        val entered = existing == null || existing.removed
+        val row = (existing?.let { withMeta(it, meta) } ?: newRow(profileId, meta)).copy(removed = false, temp = false)
+        save(if (entered) row.copy(ctime = now()) else row)
+        entered
     }
 
     /**

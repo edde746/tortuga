@@ -50,6 +50,19 @@ class LibraryRepositoryTest {
     }
 
     @Test
+    fun aTitlePlayedBeforeItIsAddedCountsAsAddedThen() = runTest {
+        data.library.upsertFromMeta(p, movie())
+        clock.now += 86_400_000
+        data.library.addToLibrary(p, movie())
+        val added = clock.now
+        assertEquals(added, data.library.item(p, "tt0111161")?.ctime)
+
+        clock.now += 86_400_000
+        data.library.addToLibrary(p, movie())
+        assertEquals(added, data.library.item(p, "tt0111161")?.ctime, "it was in the library already")
+    }
+
+    @Test
     fun playbackCreatesATemporaryItemThatShowsInContinueWatchingOnly() = runTest {
         val item = data.library.upsertFromMeta(p, series())
         assertTrue(item.removed && item.temp)
