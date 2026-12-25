@@ -82,6 +82,10 @@ extension ApplePlatform {
     /// What the screen and the decoders take, for stream picks and suggestions: HDR as above; Dolby Vision as below; the
     /// codecs VideoToolbox decodes in hardware.
     static var videoCapabilities: VideoCapabilities {
+        #if os(macOS)
+        // The Mac's VP9 decoder counts once the process has registered it, which mpv does with the first video it opens.
+        VTRegisterSupplementalVideoDecoderIfAvailable(kCMVideoCodecType_VP9)
+        #endif
         let codecs: [(CMVideoCodecType, VideoCodecBadge)] = [
             (kCMVideoCodecType_H264, .avc), (kCMVideoCodecType_HEVC, .hevc), (kCMVideoCodecType_AV1, .av1), (kCMVideoCodecType_VP9, .vp9),
         ]
