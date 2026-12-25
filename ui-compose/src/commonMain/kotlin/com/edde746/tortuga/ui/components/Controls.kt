@@ -401,20 +401,20 @@ fun TortugaButton(
 internal val MIN_LABEL_SIZE = 11.sp
 
 /**
- * A [TortugaButton] label's size: the largest from [max] down to [MIN_LABEL_SIZE], in half points, at which the whole
- * label fits the width it has, else [MIN_LABEL_SIZE], where it ends in "…". Compose's step-based sizing never steps a
- * one-line label down: it takes the line cut short with "…" for one that fits.
+ * A one-line label's size ([TortugaButton]'s, the navigation's): the largest from [max] down to [min], in half points,
+ * at which the whole label fits the width it has, else [min], where it ends in "…". Compose's step-based sizing never
+ * steps a one-line label down: it takes the line cut short with "…" for one that fits.
  */
-private data class LabelAutoSize(val max: TextUnit) : TextAutoSize {
+internal data class LabelAutoSize(val max: TextUnit, val min: TextUnit = MIN_LABEL_SIZE) : TextAutoSize {
     override fun TextAutoSizeLayoutScope.getFontSize(constraints: Constraints, text: AnnotatedString): TextUnit {
         if (!constraints.hasBoundedWidth) return max
         var size = max.value
-        while (size > MIN_LABEL_SIZE.value) {
+        while (size > min.value) {
             // Laid out on an unbounded width, the label is its whole line, never cut short.
             if (performLayout(Constraints(), text, size.sp).size.width <= constraints.maxWidth) return size.sp
             size -= 0.5f
         }
-        return MIN_LABEL_SIZE
+        return min
     }
 }
 

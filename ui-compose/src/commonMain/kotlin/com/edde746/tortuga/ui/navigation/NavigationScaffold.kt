@@ -89,12 +89,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.zIndex
 import com.edde746.tortuga.presentation.navigation.TopLevelDestination
 import com.edde746.tortuga.presentation.probeName
 import com.edde746.tortuga.ui.adaptive.LocalWindowLayout
 import com.edde746.tortuga.ui.adaptive.LocalWindowSize
 import com.edde746.tortuga.ui.adaptive.NavigationKind
+import com.edde746.tortuga.ui.components.LabelAutoSize
 import com.edde746.tortuga.ui.components.TortugaSurface
 import com.edde746.tortuga.ui.components.contentOn
 import com.edde746.tortuga.ui.components.fadeStops
@@ -395,7 +397,7 @@ private fun BottomBar(destinations: List<TopLevelDestination>, selected: TopLeve
                     onClick = { onSelect(destination) },
                     modifier = Modifier.layoutProbe("nav.${destination.probeName}"),
                     icon = { Icon(destination.icon, contentDescription = null) },
-                    label = { Text(destination.shortLabel, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    label = { ShortLabel(destination) },
                     colors = colors,
                 )
             }
@@ -487,8 +489,27 @@ private fun RailItem(destination: TopLevelDestination, selected: Boolean, spacin
         Box(Modifier.size(width = 52.dp, height = RailPillHeight).background(pill.value, CircleShape), contentAlignment = Alignment.Center) {
             Icon(destination.icon, contentDescription = null, Modifier.size(22.dp), tint = tint)
         }
-        Text(destination.shortLabel, style = MaterialTheme.typography.labelMedium, color = content, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        ShortLabel(destination, content)
     }
+}
+
+/**
+ * [destination]'s name under its icon, on one line. At the device's larger font sizes it grows only as far as the whole
+ * name fits its place, never below its size at the normal one, which every language's names are worded to fit.
+ */
+@Composable
+private fun ShortLabel(destination: TopLevelDestination, color: Color = Color.Unspecified) {
+    val style = MaterialTheme.typography.labelMedium
+    val normal = with(LocalDensity.current) { style.fontSize.value.dp.toSp() }
+    Text(
+        destination.shortLabel,
+        color = color,
+        // The spacing in proportion to the letters, so it shrinks with them.
+        style = style.copy(letterSpacing = (style.letterSpacing.value / style.fontSize.value).em),
+        autoSize = LabelAutoSize(style.fontSize, min = if (normal < style.fontSize) normal else style.fontSize),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 /**
