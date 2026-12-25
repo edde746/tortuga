@@ -1250,6 +1250,7 @@
       "starting": "로그인 시작 중…",
       "native": "${provider} 계정으로 로그인하는 중…",
       "browser": "브라우저에서 계속하세요. 브라우저에서 로그인하면 이 화면이 자동으로 넘어갑니다.",
+      "openAgain": "페이지 다시 열기",
       "finishing": "로그인 완료 중…",
       "cancel": "취소",
       "deviceCode": {

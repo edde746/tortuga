@@ -32,7 +32,9 @@ import com.edde746.tortuga.ui.theme.TortugaColors
 fun IdentityLinkRoute(app: AppSession) {
     val store = rememberLiveStore(IdentityLinkStore.KEY, app::identityLinkStore, IdentityLinkStore::release)
     val state by store.state.collectAsState()
-    IdentityLinkScreen(state, onLink = store::link, onCancel = store::cancel, onRetry = store::retry, onClose = store::close)
+    IdentityLinkScreen(
+        state, onLink = store::link, onOpenPageAgain = store::openPageAgain, onCancel = store::cancel, onRetry = store::retry, onClose = store::close,
+    )
 }
 
 /**
@@ -43,6 +45,7 @@ fun IdentityLinkRoute(app: AppSession) {
 fun IdentityLinkScreen(
     state: IdentityLinkUiState,
     onLink: (provider: String) -> Unit,
+    onOpenPageAgain: () -> Unit,
     onCancel: () -> Unit,
     onRetry: () -> Unit,
     onClose: () -> Unit,
@@ -54,6 +57,7 @@ fun IdentityLinkScreen(
         is IdentityLinkStep.DeviceCode -> DeviceCodePage(title, intro, step.code, step.progress, onCancel, backProbe = "identityLink.back", modifier = modifier)
         is IdentityLinkStep.Working -> AccountPage(title, intro, modifier, onBack = onCancel, backProbe = "identityLink.back", focusBack = true) {
             ProgressLine(step.progress)
+            if (step.page != null) OpenPageButton(onOpenPageAgain, Modifier.layoutProbe("identityLink.openPage"))
         }
         is IdentityLinkStep.Choose -> AccountPage(title, intro, modifier, onBack = onClose, backProbe = "identityLink.back", focusBack = false) {
             when (val options = step.options) {

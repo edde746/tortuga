@@ -1334,6 +1334,7 @@
       "starting": "Rozpoczynanie logowania…",
       "native": "Logowanie przez ${provider}…",
       "browser": "Kontynuuj w przeglądarce. Ten ekran przejdzie dalej, gdy się tam zalogujesz.",
+      "openAgain": "Otwórz stronę ponownie",
       "finishing": "Kończenie logowania…",
       "cancel": "Anuluj",
       "deviceCode": {

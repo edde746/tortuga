@@ -1306,6 +1306,7 @@
       "starting": "Se pornește conectarea…",
       "native": "Se conectează cu ${provider}…",
       "browser": "Continuă în browser. Acest ecran trece mai departe după ce te conectezi acolo.",
+      "openAgain": "Deschide pagina din nou",
       "finishing": "Se finalizează conectarea…",
       "cancel": "Anulează",
       "deviceCode": {

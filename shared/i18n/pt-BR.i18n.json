@@ -1306,6 +1306,7 @@
       "starting": "Iniciando login…",
       "native": "Entrando com ${provider}…",
       "browser": "Continue no navegador. Esta tela avança assim que você entrar por lá.",
+      "openAgain": "Abrir a página de novo",
       "finishing": "Concluindo login…",
       "cancel": "Cancelar",
       "deviceCode": {

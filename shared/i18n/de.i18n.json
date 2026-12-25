@@ -1278,6 +1278,7 @@
       "starting": "Anmeldung wird gestartet …",
       "native": "Anmeldung über ${provider} …",
       "browser": "Fahren Sie im Browser fort. Dieser Bildschirm geht automatisch weiter, sobald Sie dort angemeldet sind.",
+      "openAgain": "Seite erneut öffnen",
       "finishing": "Anmeldung wird abgeschlossen …",
       "cancel": "Abbrechen",
       "deviceCode": {

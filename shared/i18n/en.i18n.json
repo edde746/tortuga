@@ -1278,6 +1278,7 @@
       "starting": "Starting sign-in…",
       "native": "Signing in with ${provider}…",
       "browser": "Continue in the browser. This screen moves on once you're signed in there.",
+      "openAgain": "Open the page again",
       "finishing": "Finishing sign-in…",
       "cancel": "Cancel",
       "deviceCode": {

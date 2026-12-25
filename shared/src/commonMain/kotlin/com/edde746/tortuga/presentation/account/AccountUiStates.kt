@@ -125,6 +125,9 @@ internal fun SignInOption.toUi(): SignInOptionUi = SignInOptionUi(
 /** The part of [url] a person reads: no scheme and no trailing slash (`sync.example.com/tortuga`). */
 internal fun displayHost(url: String): String = url.substringAfter("://").trimEnd('/')
 
+/** The page of a flow waiting for the browser, null for one waiting for anything else. */
+internal val ProviderProgress.page: String? get() = (this as? ProviderProgress.Browser)?.page
+
 /** The progress line for [progress]; the device flow shows its code screen instead. */
 internal fun progressText(progress: ProviderProgress): String = when (progress) {
     is ProviderProgress.Native -> T.account.signIn.native(
@@ -135,6 +138,6 @@ internal fun progressText(progress: ProviderProgress): String = when (progress) 
             else -> isolate(progress.provider)
         },
     )
-    ProviderProgress.Browser -> T.account.signIn.browser
+    is ProviderProgress.Browser -> T.account.signIn.browser
     is ProviderProgress.DeviceCode -> T.account.signIn.deviceCode.waiting
 }

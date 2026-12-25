@@ -164,7 +164,7 @@ class SignInLayoutTest {
         loading.copy(optionsLoading = false, optionsNote = AccountError.Network.message, canRetry = true)
 
     private val intents = SignInIntents(
-        signIn = {}, cancel = {}, retry = {}, editServer = {}, setServerField = {}, submitServer = {},
+        signIn = {}, openPageAgain = {}, cancel = {}, retry = {}, editServer = {}, setServerField = {}, submitServer = {},
         cancelServerEdit = {}, useHostedServer = {}, linkDevice = {}, restartLink = {}, dismissNotice = {},
     )
 }

@@ -415,7 +415,13 @@ class SignInStoreTest {
             for ((provider, closed) in listOf(IdentityProvider.GITHUB to 3, IdentityProvider.APPLE to 4)) {
                 store.signIn(provider)
                 runCurrent()
-                assertEquals(SignInStep.Working(T.account.signIn.browser), store.state.value.step, provider)
+                val page = app.platform.opened.last()
+                assertEquals(SignInStep.Working(T.account.signIn.browser, page), store.state.value.step, provider)
+                // Its tab closed, the same page again: the flow still waits for it.
+                store.openPageAgain()
+                runCurrent()
+                assertEquals(listOf(page, page), app.platform.opened.takeLast(2), provider)
+                assertIs<SignInStep.Working>(store.state.value.step, provider)
                 store.cancel()
                 runCurrent()
                 assertIs<SignInStep.Choose>(store.state.value.step, provider)

@@ -82,6 +82,7 @@ fun SignInRoute(root: RootSession) {
         notice = notice,
         intents = SignInIntents(
             signIn = store::signIn,
+            openPageAgain = store::openPageAgain,
             cancel = store::cancel,
             retry = store::retry,
             editServer = store::editServer,
@@ -110,9 +111,15 @@ private fun UnsyncedOverlay(confirm: SignInConfirmUiState, store: SignInStore) {
     }
 }
 
+/** Opens the browser again at the page a sign-in waits for, for one who closed it there. */
+@Composable
+internal fun OpenPageButton(onClick: () -> Unit, modifier: Modifier) =
+    TortugaButton(T.account.signIn.openAgain, onClick, modifier, style = ButtonStyle.SECONDARY, icon = TortugaIcons.OpenInNew)
+
 /** What the sign-in screen reports; each maps to the [SignInStore] intent of the same name. */
 class SignInIntents(
     val signIn: (provider: String) -> Unit,
+    val openPageAgain: () -> Unit,
     val cancel: () -> Unit,
     val retry: () -> Unit,
     val editServer: () -> Unit,
@@ -140,6 +147,7 @@ fun SignInScreen(state: SignInUiState, notice: String?, intents: SignInIntents, 
         // The header's back button cancels the sign-in in progress (and has focus, so a remote's OK does).
         is SignInStep.Working -> AccountPage(T.account.signIn.title, null, modifier, onBack = intents.cancel, backProbe = "signIn.back", focusBack = true) {
             ProgressLine(step.progress, Modifier.layoutProbe("signIn.progress"))
+            if (step.page != null) OpenPageButton(intents.openPageAgain, Modifier.layoutProbe("signIn.openPage"))
         }
         is SignInStep.DeviceCode -> DeviceCodePage(T.account.signIn.title, null, step.code, step.progress, intents.cancel, backProbe = "signIn.back", modifier = modifier)
         is SignInStep.Link -> DeviceLinkPage(step.link, intents.restartLink, intents.cancel, backProbe = "signIn.back", modifier = modifier)

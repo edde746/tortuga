@@ -1306,6 +1306,7 @@
       "starting": "Démarrage de la connexion…",
       "native": "Connexion avec ${provider}…",
       "browser": "Continuez dans le navigateur. Cet écran passera à la suite dès que vous y serez connecté.",
+      "openAgain": "Rouvrir la page",
       "finishing": "Finalisation de la connexion…",
       "cancel": "Annuler",
       "deviceCode": {

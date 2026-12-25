@@ -36,8 +36,8 @@ internal sealed interface ProviderProgress {
     /** The platform's sheet is up. */
     data class Native(val provider: String) : ProviderProgress
 
-    /** The browser is open; the flow waits for it to come back. */
-    data object Browser : ProviderProgress
+    /** The browser is open at [page]; the flow waits for it to come back. */
+    data class Browser(val page: String) : ProviderProgress
 
     /** The device flow's code is ready to show. */
     data class DeviceCode(val code: DeviceUserCode) : ProviderProgress
@@ -64,7 +64,8 @@ internal class ProviderFlows(
     private val appleWeb: (BrowserLauncher) -> AppleWebSignIn,
     private val githubWeb: (BrowserLauncher) -> GitHubWebSignIn,
 ) {
-    private val browser = BrowserLauncher { url -> platform.openBrowser(url) }
+    /** Opens a web flow's [page] ([ProviderProgress.Browser]) once more: the user closed it, or lost it. */
+    fun reopen(page: String) = platform.openBrowser(page)
 
     /**
      * The providers of [info] ([serverUrl]'s) this device can sign in with, each with how, Apple first, without the
@@ -104,6 +105,10 @@ internal class ProviderFlows(
         if (method(provider.id, serverClientId != null, attempt.serverInfo.appleWebReturn, hosted) != method) {
             throw AccountException(AccountError.ProviderNotEnabled)
         }
+        val browser = BrowserLauncher { url ->
+            platform.openBrowser(url)
+            onProgress(ProviderProgress.Browser(url))
+        }
         return when (method) {
             SignInMethod.NATIVE -> {
                 onProgress(ProviderProgress.Native(provider.id))
@@ -116,7 +121,6 @@ internal class ProviderFlows(
                     serverClientId?.let { OAuthClientConfig(it, clientSecret = null) }
                 }
                 if (client == null) throw AccountException(AccountError.ProviderNotEnabled)
-                onProgress(ProviderProgress.Browser)
                 OidcSignIn(http, browser, platform::openRedirectReceiver).signIn(
                     attempt = attempt,
                     clientId = client.clientId,
@@ -128,19 +132,18 @@ internal class ProviderFlows(
             SignInMethod.APPLE_WEB -> {
                 val servicesId = (if (hosted) platform.appleServicesId else serverClientId)
                     ?: throw AccountException(AccountError.ProviderNotEnabled)
-                web(onProgress) { appleWeb(browser).signIn(attempt, servicesId) }
+                web { appleWeb(browser).signIn(attempt, servicesId) }
             }
             SignInMethod.GITHUB_WEB -> {
                 val clientId = serverClientId ?: throw AccountException(AccountError.ProviderNotEnabled)
-                web(onProgress) { githubWeb(browser).signIn(attempt, clientId) }
+                web { githubWeb(browser).signIn(attempt, clientId) }
             }
         }
     }
 
     /** Runs a web flow ([signIn]), closing the browser at its end. */
-    private suspend fun web(onProgress: (ProviderProgress) -> Unit, signIn: suspend () -> ProviderCredential): ProviderCredential {
+    private suspend fun web(signIn: suspend () -> ProviderCredential): ProviderCredential {
         try {
-            onProgress(ProviderProgress.Browser)
             return signIn()
         } finally {
             platform.closeBrowser()

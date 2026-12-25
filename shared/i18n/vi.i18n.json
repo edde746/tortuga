@@ -1250,6 +1250,7 @@
       "starting": "Đang bắt đầu đăng nhập…",
       "native": "Đang đăng nhập bằng ${provider}…",
       "browser": "Tiếp tục trên trình duyệt. Màn hình này sẽ tự chuyển tiếp khi bạn đăng nhập xong ở đó.",
+      "openAgain": "Mở lại trang",
       "finishing": "Đang hoàn tất đăng nhập…",
       "cancel": "Hủy",
       "deviceCode": {

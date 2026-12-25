@@ -1278,6 +1278,7 @@
       "starting": "Startar inloggning…",
       "native": "Loggar in med ${provider}…",
       "browser": "Fortsätt i webbläsaren. Skärmen går vidare när du har loggat in där.",
+      "openAgain": "Öppna sidan igen",
       "finishing": "Slutför inloggning…",
       "cancel": "Avbryt",
       "deviceCode": {

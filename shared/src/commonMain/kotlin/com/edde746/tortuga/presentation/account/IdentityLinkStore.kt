@@ -44,8 +44,11 @@ sealed interface IdentityLinkStep {
     /** The providers not linked yet, with [error]: why the last attempt failed (the identity belongs to another account, the sign-in was declined, …), if it did. */
     data class Choose(val options: IdentityLinkOptions, val error: String?) : IdentityLinkStep
 
-    /** A provider flow runs: [progress] says what it waits for; it can be cancelled. */
-    data class Working(val progress: String) : IdentityLinkStep
+    /**
+     * A provider flow runs: [progress] says what it waits for; it can be cancelled. [page]: what the browser it waits
+     * for was opened at, which [IdentityLinkStore.openPageAgain] opens once more.
+     */
+    data class Working(val progress: String, val page: String? = null) : IdentityLinkStep
 
     /** A TV's device flow: [code] to enter elsewhere, [progress] the waiting line. */
     data class DeviceCode(val code: DeviceCodeUiState, val progress: String) : IdentityLinkStep
@@ -110,7 +113,7 @@ class IdentityLinkStore internal constructor(
                     if (progress is ProviderProgress.DeviceCode) {
                         deviceCode.show(progress.code)
                     } else {
-                        mutableState.update { it.copy(step = IdentityLinkStep.Working(progressText(progress))) }
+                        mutableState.update { it.copy(step = IdentityLinkStep.Working(progressText(progress), progress.page)) }
                     }
                 }
                 deviceCode.stop()
@@ -130,6 +133,11 @@ class IdentityLinkStore internal constructor(
                 deviceCode.stop()
             }
         }
+    }
+
+    /** Opens the browser again at the page the flow waits for ([IdentityLinkStep.Working.page]). */
+    fun openPageAgain() {
+        (state.value.step as? IdentityLinkStep.Working)?.page?.let(flows::reopen)
     }
 
     /** Stops the running flow; back to the buttons. */

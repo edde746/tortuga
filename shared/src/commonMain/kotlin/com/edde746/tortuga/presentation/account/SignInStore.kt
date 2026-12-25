@@ -32,8 +32,11 @@ sealed interface SignInStep {
     /** The server and the sign-in buttons, with [error]: why the last attempt failed, if it did. */
     data class Choose(val error: String?) : SignInStep
 
-    /** A provider flow runs: [progress] says what it waits for; it can be cancelled. */
-    data class Working(val progress: String) : SignInStep
+    /**
+     * A provider flow runs: [progress] says what it waits for; it can be cancelled. [page]: what the browser it waits
+     * for was opened at, which [SignInStore.openPageAgain] opens once more.
+     */
+    data class Working(val progress: String, val page: String? = null) : SignInStep
 
     /** A TV's device flow: [code] to enter elsewhere, [progress] the waiting line. */
     data class DeviceCode(val code: DeviceCodeUiState, val progress: String) : SignInStep
@@ -250,6 +253,11 @@ class SignInStore internal constructor(
         }
     }
 
+    /** Opens the browser again at the page the sign-in waits for ([SignInStep.Working.page]). */
+    fun openPageAgain() {
+        (state.value.step as? SignInStep.Working)?.page?.let(flows::reopen)
+    }
+
     /** Stops the running sign-in or device link; back to the buttons. */
     fun cancel() {
         signInJob?.cancel()
@@ -331,7 +339,7 @@ class SignInStore internal constructor(
         if (progress is ProviderProgress.DeviceCode) {
             deviceCode.show(progress.code)
         } else {
-            mutableState.update { it.copy(step = SignInStep.Working(progressText(progress))) }
+            mutableState.update { it.copy(step = SignInStep.Working(progressText(progress), progress.page)) }
         }
     }
 

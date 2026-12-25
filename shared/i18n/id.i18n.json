@@ -1250,6 +1250,7 @@
       "starting": "Memulai proses masuk…",
       "native": "Masuk dengan ${provider}…",
       "browser": "Lanjutkan di browser. Layar ini akan berlanjut setelah Anda masuk di sana.",
+      "openAgain": "Buka halaman lagi",
       "finishing": "Menyelesaikan proses masuk…",
       "cancel": "Batal",
       "deviceCode": {

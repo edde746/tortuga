@@ -63,7 +63,7 @@ class AccountBackTest {
     fun linkingASignInMethodInProgressIsCancelledByTheFocusedBackButtonAlone() = runComposeUiTest {
         val working = IdentityLinkUiState(IdentityLinkStep.Working("Waiting for the browser…"))
         page(FormFactor.TV) {
-            IdentityLinkScreen(working, onLink = {}, onCancel = { calls += "cancel" }, onRetry = {}, onClose = { calls += "close" })
+            IdentityLinkScreen(working, onLink = {}, onOpenPageAgain = {}, onCancel = { calls += "cancel" }, onRetry = {}, onClose = { calls += "close" })
         }
         assertOnlyWayOutIsBack()
         backButton().assertIsFocused().performClick()
@@ -130,7 +130,7 @@ class AccountBackTest {
     )
 
     private val signInIntents = SignInIntents(
-        signIn = {}, cancel = { calls += "cancel" }, retry = {}, editServer = {}, setServerField = {}, submitServer = {},
+        signIn = {}, openPageAgain = {}, cancel = { calls += "cancel" }, retry = {}, editServer = {}, setServerField = {}, submitServer = {},
         cancelServerEdit = {}, useHostedServer = {}, linkDevice = {}, restartLink = {}, dismissNotice = {},
     )
 }

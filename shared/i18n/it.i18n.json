@@ -1306,6 +1306,7 @@
       "starting": "Avvio dell'accesso…",
       "native": "Accesso con ${provider}…",
       "browser": "Continua nel browser. Questa schermata andrà avanti dopo che avrai effettuato l'accesso lì.",
+      "openAgain": "Riapri la pagina",
       "finishing": "Completamento dell'accesso…",
       "cancel": "Annulla",
       "deviceCode": {

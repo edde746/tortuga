@@ -1278,6 +1278,7 @@
       "starting": "Inloggen starten…",
       "native": "Inloggen met ${provider}…",
       "browser": "Ga verder in de browser. Dit scherm gaat verder zodra je daar bent ingelogd.",
+      "openAgain": "Pagina opnieuw openen",
       "finishing": "Inloggen afronden…",
       "cancel": "Annuleren",
       "deviceCode": {

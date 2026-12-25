@@ -1278,6 +1278,7 @@
       "starting": "Giriş başlatılıyor…",
       "native": "${provider} ile giriş yapılıyor…",
       "browser": "Tarayıcıda devam edin. Orada giriş yaptığınızda bu ekran kendiliğinden ilerler.",
+      "openAgain": "Sayfayı yeniden aç",
       "finishing": "Giriş tamamlanıyor…",
       "cancel": "İptal",
       "deviceCode": {

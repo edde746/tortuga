@@ -1306,6 +1306,7 @@
       "starting": "Zahajování přihlášení…",
       "native": "Přihlašování přes ${provider}…",
       "browser": "Pokračujte v prohlížeči. Jakmile se tam přihlásíte, tato obrazovka bude pokračovat.",
+      "openAgain": "Otevřít stránku znovu",
       "finishing": "Dokončování přihlášení…",
       "cancel": "Zrušit",
       "deviceCode": {

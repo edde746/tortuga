@@ -1306,6 +1306,7 @@
       "starting": "Preparando el inicio de sesión…",
       "native": "Iniciando sesión con ${provider}…",
       "browser": "Continúa en el navegador. Esta pantalla avanzará cuando hayas iniciado sesión allí.",
+      "openAgain": "Abrir la página otra vez",
       "finishing": "Finalizando el inicio de sesión…",
       "cancel": "Cancelar",
       "deviceCode": {
