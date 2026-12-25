@@ -340,8 +340,8 @@ class PlayerStore(
      * seeking. A stop on this device rather than the viewer's ([PlayerCommand.SystemPause], the sleep timer) pauses the
      * room for whoever controls playback, and for anyone else, or a player the room already plays on without
      * ([PlayerWatch.away]), pauses this device alone, its player out of the room's playback, which plays on
-     * ([PlayerWatch.stopHere]), until its Play or the system's resume catches it up ([PlayerWatch.resumeHere]). Null
-     * detaches it.
+     * ([PlayerWatch.stopHere]), until its Play, the system's resume or a file the viewer opens catches it up
+     * ([PlayerWatch.resumeHere]). Null detaches it.
      */
     fun attachWatch(watch: PlayerWatch?) {
         watchJobs.forEach(Job::cancel)
@@ -814,10 +814,12 @@ class PlayerStore(
             PlayerCommand.SkipSegment -> update { skipSegment() }
             PlayerCommand.GoToLive -> rewindWindow()?.let { window -> seekFromControls(window.windowSeconds) }
             PlayerCommand.Retry -> if (info.failure != null) update {
+                endStopHere()
                 retriedStream = true
                 session.retry()
             }
             PlayerCommand.NextStream -> if (info.alternativeStreams > 0) update {
+                endStopHere()
                 retriedStream = false
                 session.playNextStream()
             }
@@ -826,7 +828,10 @@ class PlayerStore(
                 retriedStream = false
                 session.chooseStream()
             }
-            PlayerCommand.WatchErrorVideo -> if (info.errorVideo != null && info.failure != null) update { session.watchErrorVideo() }
+            PlayerCommand.WatchErrorVideo -> if (info.errorVideo != null && info.failure != null) update {
+                endStopHere()
+                session.watchErrorVideo()
+            }
             is PlayerCommand.SetVideoFit -> update {
                 fit = command.fit
                 preferences.setVideoFit(command.fit)
@@ -1572,10 +1577,18 @@ class PlayerStore(
         session.playPreviousEpisode()
     }
 
-    /** Another episode is about to play. A stop on this device ([stopHere]) was this one's: the room plays the next here too. */
+    /** Another episode is about to play. */
     private fun leaveEpisode() {
         upNext.finish()
         retriedStream = false
+        endStopHere()
+    }
+
+    /**
+     * The viewer has a file open here (another episode, a retry, the next stream), which plays: a stop on this device
+     * ([stopHere]) was the file's before it, and the player joins the room's playback again with this one.
+     */
+    private fun endStopHere() {
         watch?.takeIf { it.stoppedHere }?.resumeHere()
     }
 

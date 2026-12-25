@@ -2,6 +2,8 @@ package com.edde746.tortuga.presentation.player
 
 import com.edde746.tortuga.input.InputProfile
 import com.edde746.tortuga.input.PlayerCommand
+import com.edde746.tortuga.playback.ErrorVideoSign
+import com.edde746.tortuga.playback.PlaybackFailure
 import com.edde746.tortuga.playback.session.NextEpisode
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -22,9 +24,9 @@ import kotlin.time.Duration.Companion.seconds
  * through the OS media controls' [MediaCommand.SystemPause] and [MediaCommand.SystemResume], Apple's audio session's
  * [PlayerCommand.SystemPause]) and the sleep timer's. In a watch-together room one who controls playback pauses the
  * room, as Pause does; anyone else, or a player the room plays on without, pauses this device alone, its player out of
- * the room's playback, which plays on, until the system's resume or the viewer's Play (or, the host's, of another
- * episode) joins it again and the room catches it up. A guest's own Pause from the lock screen, a remote or a media key
- * stays refused. Outside a room they are Pause and Play.
+ * the room's playback, which plays on, until the system's resume, the viewer's Play or a file the viewer opens (the
+ * host's other episode, a retry) joins it again and the room catches it up. A guest's own Pause from the lock screen, a
+ * remote or a media key stays refused. Outside a room they are Pause and Play.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class RoomStopTest {
@@ -231,6 +233,20 @@ class RoomStopTest {
             player.dispatch(PlayerCommand.NextEpisode)
             assertEquals(listOf("stop", "resume"), watch.here, "the next one plays here with the room")
             assertEquals(1, player.session.nextEpisodes)
+        }
+    }
+
+    @Test
+    fun aFileOpenedAgainAfterAFailureEndsTheStop() {
+        val sign = ErrorVideoSign.Url
+        for (open in listOf(PlayerCommand.Retry, PlayerCommand.NextStream, PlayerCommand.WatchErrorVideo)) guest { watch ->
+            player.sessionInfo {
+                it.copy(failure = PlaybackFailure.ErrorVideo(sign, isEpisode = false, isMovie = true), errorVideo = sign, alternativeStreams = 1)
+            }
+            os(MediaCommand.SystemPause)
+            assertEquals(listOf("stop"), watch.here)
+            player.dispatch(open)
+            assertEquals(listOf("stop", "resume"), watch.here, "$open")
         }
     }
 

@@ -87,9 +87,10 @@ internal interface RoomPlayer : PlayerAdapter {
  *   the player is detached, so the room doesn't wait for it; in sight again, it is attached again.
  * - **Stopped here.** A stop of the playback on this device (a call, its audio output gone, its sleep timer), of a guest
  *   who doesn't control the room's playback or of anyone's player the room already plays on without ([stopHere], from the
- *   player store, which pauses it), detaches the player too, and the room plays on without it; its Play, the host's of
- *   another episode or the system's resume ([resumeHere]) attaches it again, and the SDK catches it up with the room.
- *   Each reason to stay detached holds on its own ([away]): one ending while the other holds keeps the player detached.
+ *   player store, which pauses it), detaches the player too, and the room plays on without it; its Play, the system's
+ *   resume or a file the viewer opens here (another episode, a retry: [resumeHere]; a stream picked by hand,
+ *   [joinPlayback]) attaches it again, and the SDK catches it up with the room. Each reason to stay detached holds on
+ *   its own ([away]): one ending while the other holds keeps the player detached.
  * - **Failed.** A file that fails for good once attached detaches the player, and the room plays on without it,
  *   keeping its media; the next file that opens in the player (a retry, [joinPlayback]) is attached again.
  *
@@ -249,6 +250,7 @@ internal class WatchPlayback(
     fun beforePlay(request: PlayRequest): PlayRequest? {
         val state = room.state.value
         if (!state.inRoom) return request
+        endStop()
         if (state.party.isHost) return if (request.purpose == PlayPurpose.TRAILER || request.meta.preview.isLive) request else request.copy(startPaused = true)
         val title = title()
         val active = roomPlayback ?: host.active
@@ -373,6 +375,7 @@ internal class WatchPlayback(
         if (!state.inRoom || state.media == null) return
         val active = roomPlayback ?: host.active ?: host.openRoomPlayer() ?: return
         followRoom(active)
+        endStop()
         val choice = state.party.choice
         when {
             choice != null -> if (active.session.openedFile.value?.ref() == choice.ref) attach(active, choice.ref) else open(active, choice.ref)
@@ -425,6 +428,11 @@ internal class WatchPlayback(
     /** Back from [stopHere]: [active]'s player is attached again, unless out of sight, and the SDK catches it up. */
     fun resumeHere(active: RoomPlayback) {
         if (roomPlayback === active) setAway(Away.STOPPED, false)
+    }
+
+    /** A stop here ([stopHere]) is over with the file about to open or to join the room, which attaches the player itself. */
+    private fun endStop() {
+        mutableAway.value -= Away.STOPPED
     }
 
     /**

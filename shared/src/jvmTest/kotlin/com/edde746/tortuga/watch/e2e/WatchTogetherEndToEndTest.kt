@@ -26,6 +26,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
@@ -669,6 +670,58 @@ class WatchTogetherEndToEndTest {
         until("her lobby offers to join playback") { annaLobby.state.value.room?.joinPlayback == T.watch.room.joinPlayback }
         anna.on { annaLobby.joinPlayback() }
         until("Anna back with the room", 40.seconds) { anna.plays(movieMatch) && anna.attached() && anna.playing() && inSync(both) }
+    }
+
+    /**
+     * A player whose file failed, stopped here by the system's pause as the app comes back in sight (its headphones went
+     * meanwhile), is back with the room once the viewer has a file open here again: the host's and the guest's retry,
+     * the guest's Join playback, and a stream the host picks in the sheet over its player.
+     */
+    @Test
+    fun aFileOpenedAfterAFailureAndAStopIsBackWithTheRoom() = world {
+        val host = host()
+        val anna = anna()
+        openRoom(host, WatchControlMode.HOST_ONLY, anna)
+        val both = listOf(host, anna)
+        playMovieTogether(host, anna)
+        both.forEach { app -> app.on { app.graph.setWindowVisible(true) } }
+        suspend fun failsAndStops(app: TestApp) {
+            fun away() = app.watch.playback.away.value
+            app.on { app.engine.fail() }
+            until("${app.name}'s file failed") { WatchPlayback.Away.FAILED in away() }
+            app.on { app.graph.setWindowVisible(false) }
+            until("${app.name} out of sight") { WatchPlayback.Away.OUT_OF_SIGHT in away() }
+            app.on {
+                app.graph.setWindowVisible(true)
+                app.store.dispatch(PlayerCommand.SystemPause)
+            }
+            until("${app.name} stopped here, in sight") { away() == setOf(WatchPlayback.Away.FAILED, WatchPlayback.Away.STOPPED) }
+        }
+        suspend fun backWithTheRoom(app: TestApp, how: String) {
+            until("${app.name} back with the room by $how", 40.seconds) { both.all { it.attached() && it.playing() } && inSync(both) }
+            assertNull(app.store.state.value.watch?.pausedHere, how)
+        }
+
+        for (app in both) {
+            failsAndStops(app)
+            app.dispatch(PlayerCommand.Retry)
+            backWithTheRoom(app, "Retry")
+        }
+
+        failsAndStops(anna)
+        anna.watchCommand(WatchCommand.JoinPlayback)
+        backWithTheRoom(anna, "Join playback")
+
+        failsAndStops(host)
+        val playback = host.active
+        host.on { playback!!.session.chooseStream() }
+        until("the sheet over the host's player") { host.session.navigator.current is Route.Streams }
+        host.play("movie", MOVIE, MOVIE)
+        assertSame(playback, host.active, "the pick plays in the same player")
+        backWithTheRoom(host, "a stream picked")
+
+        host.dispatch(PlayerCommand.TogglePause)
+        until("the host's Pause is the room's") { both.all { it.paused() } }
     }
 
     /**
