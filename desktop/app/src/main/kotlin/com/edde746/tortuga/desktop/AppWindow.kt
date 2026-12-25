@@ -68,6 +68,9 @@ internal class AppWindow(private val test: TestLaunch?) {
     /** The placement the window shows in while it isn't minimized, which a restore brings back. */
     @Volatile private var restoresTo = WindowPlacementMode.Normal
 
+    /** Fullscreen was left while the window was minimized: Windows still restores it to fullscreen; the UI thread's. */
+    private var leftFullscreenMinimized = false
+
     /**
      * What a close request does (on the UI thread): the start's, until the app takes it. The [reason] is the user's close,
      * or the window lost (the Wayland connection gone) or failed while running; compose-dcomp keeps the UI thread until
@@ -170,9 +173,15 @@ internal class AppWindow(private val test: TestLaunch?) {
                 slot.value()
                 Icons()
                 LaunchedEffect(Unit) {
-                    snapshotFlow { state.placementMode }.filter { it != WindowPlacementMode.Minimized }.collect {
-                        restoresTo = it
-                        if (it != WindowPlacementMode.Fullscreen) beforeFullscreen = it
+                    snapshotFlow { state.placementMode }.filter { it != WindowPlacementMode.Minimized }.collect { mode ->
+                        val leave = leftFullscreenMinimized && mode == WindowPlacementMode.Fullscreen
+                        leftFullscreenMinimized = false
+                        if (leave) {
+                            state.placementMode = restoresTo
+                        } else {
+                            restoresTo = mode
+                            if (mode != WindowPlacementMode.Fullscreen) beforeFullscreen = mode
+                        }
                     }
                 }
                 if (test != null) {
@@ -208,12 +217,17 @@ internal class AppWindow(private val test: TestLaunch?) {
         Box(modifier.fillMaxSize().background(TortugaColors.Background)) { content() }
     }
 
-    /** Enters or leaves fullscreen, back to the placement it had before. On the UI thread. */
+    /**
+     * Enters or leaves fullscreen, back to the placement it had before. On the UI thread. Any placement set on a
+     * minimized window shows it, so on Windows one that leaves fullscreen while minimized stays there, and gets its
+     * placement once it is restored; a Wayland compositor doesn't tell of a restore.
+     */
     fun setFullscreen(fullscreen: Boolean) {
         if (fullscreen == isFullscreen) return
         val mode = if (fullscreen) WindowPlacementMode.Fullscreen else beforeFullscreen
         restoresTo = mode
-        state.placementMode = mode
+        leftFullscreenMinimized = isWindows && !fullscreen && isMinimized
+        if (!leftFullscreenMinimized) state.placementMode = mode
     }
 
     /**
