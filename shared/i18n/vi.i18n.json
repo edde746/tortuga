@@ -277,7 +277,8 @@
       "shader": "Shader: ${name}",
       "shadersOff": "Đã tắt shader",
       "pictureInPictureFailed": "Không thể bật hình trong hình",
-      "subtitleFailed": "Không thể tải phụ đề"
+      "subtitleFailed": "Không thể tải phụ đề",
+      "audioOutputGone": "Đầu ra âm thanh đã ngắt kết nối: đang phát qua đầu ra mặc định của hệ thống"
     }
   },
   "format": {

@@ -277,7 +277,8 @@
       "shader": "Shader: ${name}",
       "shadersOff": "Shader nonaktif",
       "pictureInPictureFailed": "Tidak dapat memulai gambar dalam gambar",
-      "subtitleFailed": "Tidak dapat memuat subtitel"
+      "subtitleFailed": "Tidak dapat memuat subtitel",
+      "audioOutputGone": "Output audio terputus: diputar di output default sistem"
     }
   },
   "format": {

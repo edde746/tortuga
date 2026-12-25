@@ -282,7 +282,8 @@
       "shader": "शेडर: ${name}",
       "shadersOff": "शेडर बंद",
       "pictureInPictureFailed": "पिक्चर-इन-पिक्चर शुरू नहीं हो सका",
-      "subtitleFailed": "सबटाइटल लोड नहीं हो सके"
+      "subtitleFailed": "सबटाइटल लोड नहीं हो सके",
+      "audioOutputGone": "ऑडियो आउटपुट डिस्कनेक्ट हो गया: सिस्टम के डिफ़ॉल्ट आउटपुट पर चल रहा है"
     }
   },
   "format": {

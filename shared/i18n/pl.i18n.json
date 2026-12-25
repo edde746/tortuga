@@ -292,7 +292,8 @@
       "shader": "Shadery: ${name}",
       "shadersOff": "Shadery wyłączone",
       "pictureInPictureFailed": "Nie udało się uruchomić obrazu w obrazie",
-      "subtitleFailed": "Nie udało się wczytać napisów"
+      "subtitleFailed": "Nie udało się wczytać napisów",
+      "audioOutputGone": "Odłączono wyjście dźwięku: odtwarzanie przez domyślne wyjście systemu"
     }
   },
   "format": {

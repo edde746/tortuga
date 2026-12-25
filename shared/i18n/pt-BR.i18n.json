@@ -287,7 +287,8 @@
       "shader": "Shaders: ${name}",
       "shadersOff": "Shaders desativados",
       "pictureInPictureFailed": "Não foi possível iniciar o picture-in-picture",
-      "subtitleFailed": "Não foi possível carregar as legendas"
+      "subtitleFailed": "Não foi possível carregar as legendas",
+      "audioOutputGone": "Saída de áudio desconectada: usando a padrão do sistema"
     }
   },
   "format": {

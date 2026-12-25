@@ -287,7 +287,8 @@
       "shader": "Shadery: ${name}",
       "shadersOff": "Shadery vypnuty",
       "pictureInPictureFailed": "Obraz v obraze se nepodařilo spustit",
-      "subtitleFailed": "Titulky se nepodařilo načíst"
+      "subtitleFailed": "Titulky se nepodařilo načíst",
+      "audioOutputGone": "Zvukový výstup se odpojil: zvuk hraje přes výchozí výstup systému"
     }
   },
   "format": {

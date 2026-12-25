@@ -277,7 +277,8 @@
       "shader": "เชดเดอร์: ${name}",
       "shadersOff": "ปิดเชดเดอร์",
       "pictureInPictureFailed": "เริ่มภาพซ้อนภาพไม่ได้",
-      "subtitleFailed": "โหลดคำบรรยายไม่ได้"
+      "subtitleFailed": "โหลดคำบรรยายไม่ได้",
+      "audioOutputGone": "เอาต์พุตเสียงถูกตัดการเชื่อมต่อ: กำลังเล่นผ่านค่าเริ่มต้นของระบบ"
     }
   },
   "format": {

@@ -282,7 +282,8 @@
       "shader": "Gölgelendiriciler: ${name}",
       "shadersOff": "Gölgelendiriciler kapalı",
       "pictureInPictureFailed": "Resim içinde resim başlatılamadı",
-      "subtitleFailed": "Altyazılar yüklenemedi"
+      "subtitleFailed": "Altyazılar yüklenemedi",
+      "audioOutputGone": "Ses çıkışının bağlantısı kesildi: sistem varsayılanında çalıyor"
     }
   },
   "format": {

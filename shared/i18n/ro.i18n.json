@@ -287,7 +287,8 @@
       "shader": "Shadere: ${name}",
       "shadersOff": "Shadere dezactivate",
       "pictureInPictureFailed": "Modul imagine în imagine nu a putut porni",
-      "subtitleFailed": "Subtitrările nu au putut fi încărcate"
+      "subtitleFailed": "Subtitrările nu au putut fi încărcate",
+      "audioOutputGone": "Ieșirea audio s-a deconectat: se redă pe cea implicită a sistemului"
     }
   },
   "format": {

@@ -201,6 +201,12 @@ class PlayerStore(
     private val secondSubtitleTrack = Pending<TrackChoice>()
     private val audioDevice = Pending<String>()
 
+    /** The audio output picked in this player; null for the system's. */
+    private var pickedOutput: String? = null
+
+    /** Goes back to the system's audio output once [pickedOutput] has been gone [OUTPUT_GONE] ([followAudioOutput]). */
+    private var outputGone: Job? = null
+
     // The options. The engine starts at the defaults; [applyOptions] sends what differs from what it has.
     private var fit = VideoFit.CONTAIN
     private var zoom = 1.0
@@ -318,13 +324,13 @@ class PlayerStore(
     init {
         scope.launch { session.engineState.collect(::onEngineState) }
         scope.launch { session.info.collect(::onSessionInfo) }
+        scope.launch { session.notices.collect { text -> update { showOsd(text) } } }
         scope.launch { preferences.choices.collect(::onChoices) }
         if (engineState.buffering) followBuffering(true)
         restartAutoHide()
     }
 
     /**
-        scope.launch { session.notices.collect { text -> update { showOsd(text) } } }
      * Shows watch together ([PlayerWatch]): its state in [PlayerUiState.watch], its toasts as the OSD; the viewer's
      * seeks and speed changes go to it, and while it says the viewer may not control playback (a guest in a host-only
      * room) play, pause, every seek and the speed are refused, as is the next episode for anyone but the host
@@ -844,8 +850,9 @@ class PlayerStore(
                 closePage(PlayerMenu.AUDIO_CHANNELS)
             }
             is PlayerCommand.SetAudioDevice -> update {
-                audioDevice.request(command.name)
-                engine.setAudioDevice(command.name)
+                pickedOutput = command.name.takeIf { it != PlayerOptions.AUTO_DEVICE }
+                playTo(command.name)
+                followAudioOutput()
                 closePage(PlayerMenu.AUDIO_OUTPUT)
             }
             PlayerCommand.ToggleInfo -> if (info.failure == null) update { infoVisible = !infoVisible }
@@ -1641,6 +1648,7 @@ class PlayerStore(
         subtitleTrack.onReport(old.selection(TrackKind.SUBTITLE), new.selection(TrackKind.SUBTITLE))
         secondSubtitleTrack.onReport(old.secondSelection(), new.secondSelection())
         audioDevice.onReport(old.audioDevice, new.audioDevice)
+        followAudioOutput()
         pendingSeek?.let { target ->
             if (abs(playedPosition() - target) < settledSeconds()) clearPendingSeek()
         }
@@ -1664,6 +1672,35 @@ class PlayerStore(
             upNext.finish()
             pauseForSleep()
         }
+    }
+
+    /**
+     * mpv plays on without sound, then fails, while the picked output is disconnected (headphones switched off): the
+     * player goes on with the system's and says so. An output that comes back at once (an HDMI one, as the display
+     * switches its mode) is kept.
+     */
+    private fun followAudioOutput() {
+        val picked = pickedOutput
+        if (picked == null || engineState.audioDevices.any { it.name == picked }) {
+            outputGone?.cancel()
+            outputGone = null
+            return
+        }
+        if (outputGone != null) return
+        outputGone = scope.launch {
+            delay(OUTPUT_GONE)
+            outputGone = null
+            pickedOutput = null
+            update {
+                playTo(PlayerOptions.AUTO_DEVICE)
+                showOsd(T.player.osd.audioOutputGone)
+            }
+        }
+    }
+
+    private fun playTo(device: String) {
+        audioDevice.request(device)
+        engine.setAudioDevice(device)
     }
 
     private fun onSessionInfo(new: SessionInfo) {
@@ -2047,6 +2084,9 @@ class PlayerStore(
 
         /** An engine's wait shows once it lasts this long ([followBuffering]). */
         val BUFFERING_GRACE = 500.milliseconds
+
+        /** How long a picked audio output may be gone before the system's takes over: past a display's mode switch. */
+        val OUTPUT_GONE = 3.seconds
 
         /** How long a room's command waits for the engine to report it done before it returns anyway. */
         val COMMAND_TIMEOUT = 10_000.milliseconds

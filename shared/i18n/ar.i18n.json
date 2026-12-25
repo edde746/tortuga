@@ -302,7 +302,8 @@
       "shader": "المظلِّلات: ${name}",
       "shadersOff": "المظلِّلات متوقفة",
       "pictureInPictureFailed": "تعذّر بدء وضع صورة داخل صورة",
-      "subtitleFailed": "تعذّر تحميل الترجمة"
+      "subtitleFailed": "تعذّر تحميل الترجمة",
+      "audioOutputGone": "انقطع اتصال مخرج الصوت: يستمر الصوت عبر المخرج الافتراضي للنظام"
     }
   },
   "format": {

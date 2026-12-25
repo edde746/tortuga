@@ -282,7 +282,8 @@
       "shader": "Shaders: ${name}",
       "shadersOff": "Shaders off",
       "pictureInPictureFailed": "Picture in picture couldn't start",
-      "subtitleFailed": "Couldn't load the subtitles"
+      "subtitleFailed": "Couldn't load the subtitles",
+      "audioOutputGone": "Audio output disconnected: playing on the system default"
     }
   },
   "format": {

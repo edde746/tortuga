@@ -187,7 +187,7 @@ internal object PlayerOptions {
         return page(
             PlayerOptionId.AUDIO_OUTPUT,
             T.player.options.audioOutput,
-            devices.firstOrNull { it.name == current }?.let(::value) ?: current,
+            devices.firstOrNull { it.name == current }?.let(::value) ?: T.player.options.systemOutput,
             adjusted = current != AUTO_DEVICE,
             PlayerMenu.AUDIO_OUTPUT,
             devices.map { OptionChoice(label(it), detail = driver(it), selected = it.name == current, PlayerCommand.SetAudioDevice(it.name)) },

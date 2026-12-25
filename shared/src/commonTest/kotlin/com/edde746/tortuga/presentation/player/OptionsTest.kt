@@ -339,6 +339,29 @@ class OptionsTest {
     }
 
     @Test
+    fun aPickedOutputThatGoesAwayLeavesTheSoundToTheSystems() = playerTest {
+        val system = AudioDevice("auto", "Autoselect device")
+        val speakers = AudioDevice("coreaudio/Speakers", "Speakers")
+        val headphones = AudioDevice("coreaudio/AirPods", "AirPods Pro")
+        playing()
+        engineState { it.copy(audioDevices = listOf(system, speakers, headphones)) }
+        choose(PlayerOptionId.AUDIO_OUTPUT, "AirPods Pro")
+
+        // Gone for a moment only, as an HDMI output is while the display switches its mode.
+        engineState { it.copy(audioDevices = listOf(system, speakers)) }
+        advance(2.seconds)
+        engineState { it.copy(audioDevices = listOf(system, speakers, headphones)) }
+        advance(10.seconds)
+        assertEquals(listOf("coreaudio/AirPods"), engine.audioDevices)
+
+        engineState { it.copy(audioDevices = listOf(system, speakers)) }
+        advance(3.seconds)
+        assertEquals(listOf("coreaudio/AirPods", "auto"), engine.audioDevices)
+        assertEquals("System default", option(PlayerOptionId.AUDIO_OUTPUT)?.value)
+        assertEquals("Audio output disconnected: playing on the system default", state.osd)
+    }
+
+    @Test
     fun anOutputListedByTwoDriversIsToldApartByItsDriver() = playerTest {
         playing()
         engineState {

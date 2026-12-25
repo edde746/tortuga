@@ -282,7 +282,8 @@
       "shader": "Shaders: ${name}",
       "shadersOff": "Shaders av",
       "pictureInPictureFailed": "Det gick inte att starta bild-i-bild",
-      "subtitleFailed": "Det gick inte att läsa in undertexterna"
+      "subtitleFailed": "Det gick inte att läsa in undertexterna",
+      "audioOutputGone": "Ljudutgången kopplades från: spelar på systemets standardutgång"
     }
   },
   "format": {

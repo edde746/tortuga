@@ -287,7 +287,8 @@
       "shader": "Shaders : ${name}",
       "shadersOff": "Shaders désactivés",
       "pictureInPictureFailed": "Impossible de lancer l’image dans l’image",
-      "subtitleFailed": "Impossible de charger les sous-titres"
+      "subtitleFailed": "Impossible de charger les sous-titres",
+      "audioOutputGone": "Sortie audio déconnectée : lecture sur celle du système par défaut"
     }
   },
   "format": {

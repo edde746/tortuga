@@ -282,7 +282,8 @@
       "shader": "Shader: ${name}",
       "shadersOff": "Shader aus",
       "pictureInPictureFailed": "Bild-in-Bild konnte nicht gestartet werden",
-      "subtitleFailed": "Untertitel konnten nicht geladen werden"
+      "subtitleFailed": "Untertitel konnten nicht geladen werden",
+      "audioOutputGone": "Audioausgabe getrennt: Ton läuft über den Systemstandard"
     }
   },
   "format": {
