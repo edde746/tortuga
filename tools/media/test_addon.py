@@ -229,8 +229,8 @@ Routes (the addon protocol; ids are URL-decoded):
                                            a phone; the Apple SettingsTests)
   /configurable/<config>/manifest.json     the same addon and page under a configuration, as a configured addon's
   /configurable/<config>/configure         link carries one (<config> of any length: a link too long for a QR code)
-  /signin/v2/info                          a fake of the hosted sync server's sign-in options (Apple and Google: fewer
-                                           than api.usetortuga.app's, which lists GitHub too, so the sign-in screen's
+  /signin/v2/info                          a fake of the hosted sync server's sign-in options (Apple and GitHub: fewer
+                                           than api.usetortuga.app's, which lists Google too, so the sign-in screen's
                                            room for the hosted server's buttons meets an answer short of it), for the
                                            app's --dev-sign-in-server http://<host>:<port>/signin: held until
                                            /signin/release, and again from /signin/hold on (at most SIGNIN_HOLD_LIMIT
