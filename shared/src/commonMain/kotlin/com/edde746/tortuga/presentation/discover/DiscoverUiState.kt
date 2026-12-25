@@ -57,9 +57,10 @@ sealed interface DiscoverMore {
 
     /**
      * [DiscoverStore.loadNextPage] has something to load: a page, or on a kids profile the cards after those its grid
-     * went through.
+     * went through. [pages]: how many pages were loaded, another number after one that brought no card to show, so a
+     * screen whose end stays in view asks again.
      */
-    data object Available : DiscoverMore
+    data class Available(val pages: Int) : DiscoverMore
 
     data object Loading : DiscoverMore
 

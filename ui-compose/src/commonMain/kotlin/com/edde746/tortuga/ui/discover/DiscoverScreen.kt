@@ -263,14 +263,13 @@ private fun ItemGrid(
         when (val more = grid.more) {
             DiscoverMore.Loading -> item(key = "more", span = { GridItemSpan(maxLineSpan) }) { MoreFooter(error = null, onRetry) }
             is DiscoverMore.Failed -> item(key = "more", span = { GridItemSpan(maxLineSpan) }) { MoreFooter(more.text, onRetry) }
-            DiscoverMore.None, DiscoverMore.Available -> {}
+            DiscoverMore.None, is DiscoverMore.Available -> {}
         }
     }
     // The next page, once the end of the grid comes into view (and again while it stays in view).
-    val canLoad = grid.more == DiscoverMore.Available
     val loadMore by rememberUpdatedState(onLoadMore)
-    LaunchedEffect(gridState, canLoad, grid.items.size) {
-        if (!canLoad) return@LaunchedEffect
+    LaunchedEffect(gridState, grid.more, grid.items.size) {
+        if (grid.more !is DiscoverMore.Available) return@LaunchedEffect
         snapshotFlow {
             val info = gridState.layoutInfo
             (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= info.totalItemsCount - DiscoverStore.LOAD_AHEAD

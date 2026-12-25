@@ -43,6 +43,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -78,6 +79,7 @@ class DiscoverStoreTest {
         addons: List<Descriptor>,
         link: DeepLink.Discover?,
         trackers: List<TrackerCatalogSource> = emptyList(),
+        hidden: Set<String> = emptySet(),
     ) {
         var thirdPageCalls = 0
         var listsCalls = 0
@@ -95,6 +97,11 @@ class DiscoverStoreTest {
                     else -> respond("", HttpStatusCode.NotFound)
                 }
                 "other.example.com" -> json(cinemeta("catalog-movie-top.json"))
+                // Endless pages of one title each: tt0, tt1, …
+                "endless.example.com" -> {
+                    val at = request.catalogPath.substringAfter("skip=", "0")
+                    json("""{"metas":[{"id":"tt$at","type":"movie","name":"$at"}]}""")
+                }
                 // Three items sent: the first carries a malformed link and a malformed trailer, the last has no id.
                 "pages.example.com" -> if (request.catalogPath == "movie/all" && allFails) {
                     respond("", HttpStatusCode.InternalServerError)
@@ -120,7 +127,7 @@ class DiscoverStoreTest {
         val store = DiscoverStore(
             flowOf(addons), env.aggregator, this.trackers, link, host, scope.backgroundScope, network, offersDownloads = true,
             env.data.library.observeMarks("p"), MediaActions("p", env.data.library, trackerMarks = null, scope.backgroundScope, notice = {}) { _, _ -> null },
-            staleReturns = stale,
+            hiddenTitles = flowOf(hidden), staleReturns = stale,
         )
         val requests: List<String> get() = env.http.catalogRequests.map { it.substringAfter(' ') }
     }
@@ -145,6 +152,22 @@ class DiscoverStoreTest {
         f.stale.tryEmit(Unit)
         runCurrent()
         assertEquals(asked, f.requests.size, "a grid scrolled into its next pages keeps them")
+    }
+
+    @Test
+    fun pagesOfHiddenTitlesAloneStillOfferTheNextOne() = runTest {
+        val endless = catalogAddon("endless", """[{"type":"movie","id":"all","name":"All","extra":[{"name":"skip"}]}]""")
+        val f = Fixture(this, listOf(endless), link = null, hidden = (1..100).map { "tt$it" }.toSet())
+        runCurrent()
+        val first = f.store.state.value
+        assertEquals(listOf("tt0"), first.items.map { it.id })
+
+        f.store.loadNextPage()
+        runCurrent()
+        val then = f.store.state.value
+        assertEquals(first.items, then.items, "the pages bring no card")
+        val (before, after) = listOf(first, then).map { assertIs<DiscoverMore.Available>(assertIs<DiscoverBody.Grid>(it.body).more) }
+        assertNotEquals(before, after, "a list still at its end sees there is more to ask for")
     }
 
     @Test
@@ -267,7 +290,7 @@ class DiscoverStoreTest {
         f.store.loadNextPage()
         runCurrent()
         assertEquals(listOf("tt1", "tt2", "tt9"), f.store.state.value.items.map { it.id })
-        assertEquals(DiscoverMore.Available, f.store.state.value.more)
+        assertIs<DiscoverMore.Available>(f.store.state.value.more)
 
         f.store.loadNextPage()
         runCurrent()
@@ -321,7 +344,7 @@ class DiscoverStoreTest {
         assertEquals("Drama", state.filters.single().selection)
         assertEquals(DiscoverOption("Drama", null, true), state.filters.single().options.first { it.label == "Drama" })
         assertEquals(49, state.items.size)
-        assertEquals(DiscoverMore.Available, state.more)
+        assertIs<DiscoverMore.Available>(state.more)
 
         f.store.loadNextPage()
         f.store.loadNextPage()
@@ -332,7 +355,7 @@ class DiscoverStoreTest {
         assertEquals(listOf("movie/top/genre=Drama", "movie/top/skip=49&genre=Drama"), f.requests)
         assertEquals(49 + 48 - 1, state.items.size, "the page overlap (tt0047086) is listed once")
         assertEquals(state.items.size, state.items.map { it.id }.toSet().size)
-        assertEquals(DiscoverMore.Available, state.more)
+        assertIs<DiscoverMore.Available>(state.more)
 
         f.store.loadNextPage()
         runCurrent()
@@ -395,7 +418,7 @@ class DiscoverStoreTest {
         find.store.selectFilter(0, 1)
         runCurrent()
         assertEquals("movie/find/genre=A&search=x", find.requests.last())
-        assertEquals(DiscoverMore.Available, find.store.state.value.more)
+        assertIs<DiscoverMore.Available>(find.store.state.value.more)
         find.store.loadNextPage()
         runCurrent()
         assertTrue("movie/find/skip=1&genre=A&search=x" in find.requests)
@@ -517,7 +540,7 @@ class DiscoverStoreTest {
         state = f.store.state.value
         assertEquals("\u2068Watchlist\u2069 · Series", state.title)
         assertEquals(listOf("tt0903747"), state.items.map { it.id })
-        assertEquals(DiscoverMore.Available, state.more, "the service's cursor pages it")
+        assertIs<DiscoverMore.Available>(state.more, "the service's cursor pages it")
         f.store.loadNextPage()
         runCurrent()
         assertEquals(listOf("tt0903747", "tt7366338"), f.store.state.value.items.map { it.id })

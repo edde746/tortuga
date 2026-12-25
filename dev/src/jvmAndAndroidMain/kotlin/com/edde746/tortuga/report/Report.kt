@@ -269,7 +269,7 @@ class Report(private val listLimit: Int = Int.MAX_VALUE) {
         "error" to (s.body as? DiscoverBody.Failed)?.text,
         "loadingMore" to (grid?.more == DiscoverMore.Loading),
         "moreError" to (grid?.more as? DiscoverMore.Failed)?.text,
-        "canLoadMore" to (grid?.more == DiscoverMore.Available),
+        "canLoadMore" to (grid?.more is DiscoverMore.Available),
     )
 
     /** `search`: the query, the recent searches ([recent], shown while it is blank), each result group with its first ids. */

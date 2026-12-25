@@ -205,7 +205,8 @@ private struct FilterBar: View {
 }
 
 /// The posters of every page loaded, in as many columns of the card width as fit; the next page is asked for once a
-/// poster near the end comes into view.
+/// poster near the end, or the end itself, comes into view, and again while the end stays there: a page may bring no
+/// poster to show.
 private struct ItemGrid: View {
     let grid: DiscoverBodyGrid
     let scroll: ScrollMemory
@@ -250,7 +251,14 @@ private struct ItemGrid: View {
                         MoreFooter(error: nil, onRetry: onRetry)
                     case .failed(let failed):
                         MoreFooter(error: failed.text, onRetry: onRetry)
-                    case .none, .available:
+                    case .available(let available):
+                        Color.clear
+                            .frame(height: 1)
+                            .onGeometryChange(for: Bool.self) { [height = geometry.size.height] in
+                                $0.frame(in: .scrollView).minY <= height
+                            } action: { if $0 { onLoadMore() } }
+                            .id(available.pages)
+                    case .none:
                         EmptyView()
                     }
                 }

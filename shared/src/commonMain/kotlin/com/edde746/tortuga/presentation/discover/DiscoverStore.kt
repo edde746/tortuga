@@ -697,7 +697,7 @@ class DiscoverStore internal constructor(
         val more = when {
             moreError != null -> DiscoverMore.Failed(moreError)
             pages.size > 1 && last?.loading == true -> DiscoverMore.Loading
-            paging.goesFurther(hasNext = nextPage() != null) -> DiscoverMore.Available
+            paging.goesFurther(hasNext = nextPage() != null) -> DiscoverMore.Available(pages.size)
             else -> DiscoverMore.None
         }
         return DiscoverBody.Grid(items, more)
