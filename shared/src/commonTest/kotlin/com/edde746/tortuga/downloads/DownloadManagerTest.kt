@@ -19,6 +19,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.utils.io.ByteReadChannel
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.last
+import kotlinx.coroutines.launch
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
 import kotlin.io.encoding.Base64
@@ -29,6 +30,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class DownloadManagerTest {
@@ -747,6 +749,26 @@ class DownloadManagerTest {
 
         assertEquals("https://img.example/bb.jpg", h.data.downloads.savedMeta(SHOW.id)?.meta?.preview?.poster)
         assertEquals("https://img.example/bb.jpg", h.data.downloads.download(id)?.poster)
+    }
+
+    /** A transfer writes its progress every two seconds, with every download's row read again each time. */
+    @Test
+    fun aDownloadsStreamIsDecodedAgainOnlyWhenItChanges() = downloadsTest(fake = true) { h ->
+        val id = h.install().enqueue(h.profileId, FILM, FILM.id, cdnChoice()).id
+        h.settle()
+        val seen = mutableListOf<DownloadStream>()
+        val watching = launch { h.data.downloads.observeDownloads().collect { seen += it.single().stream } }
+        h.settle()
+
+        h.data.downloads.setProgress(id, 10)
+        h.settle()
+        assertEquals(2, seen.size)
+        assertSame(seen[0], seen[1])
+
+        h.data.downloads.setStream(id, cdnChoice(name = "Another"))
+        h.settle()
+        assertEquals("Another", assertIs<DownloadStream.Picked>(seen.last()).choice.stream.name)
+        watching.cancel()
     }
 
     @Test

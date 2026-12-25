@@ -19,7 +19,9 @@ import com.edde746.tortuga.model.Stream
 import com.edde746.tortuga.playback.resolve.OpenSubtitlesHash
 import com.edde746.tortuga.playback.session.StreamChoice
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
@@ -172,8 +174,18 @@ internal data class NewDownload(
  */
 internal class DownloadRepository(private val db: Db) {
     /** Every download with its owners and its meta's artwork, most recently added first. */
-    fun observeDownloads(): Flow<List<DownloadRow>> =
-        db.observeList(db.database.downloadQueries.selectDownloads()).map { it.toModels() }
+    fun observeDownloads(): Flow<List<DownloadRow>> = flow {
+        // A transfer's progress changes one row every two seconds: a stream that stays as it was stored is decoded once.
+        var last = emptyMap<Long, Pair<SelectDownloads, DownloadStream>>()
+        db.observeList(db.database.downloadQueries.selectDownloads()).collect { rows ->
+            val models = withContext(db.io) {
+                val streams = rows.associate { row -> row.id to (row to (last[row.id]?.takeIf { it.first.hasStreamOf(row) }?.second ?: row.stream())) }
+                last = streams
+                rows.toModels { streams.getValue(it.id).second }
+            }
+            emit(models)
+        }
+    }
 
     suspend fun downloads(): List<DownloadRow> = db.read { downloadQueries.selectDownloads().executeAsList().toModels() }
 
@@ -540,7 +552,7 @@ internal fun Tx.dropAllDownloadOwners() {
     q.downloadQueries.deleteAllRules()
 }
 
-private fun Row.toModel() = DownloadRow(
+private fun Row.toModel(stream: DownloadStream = streamOf(id, stream_json, addon_url, addon_name)) = DownloadRow(
     id = id,
     type = type,
     metaId = meta_id,
@@ -554,7 +566,7 @@ private fun Row.toModel() = DownloadRow(
     thumbnail = thumbnail,
     status = statusOf(status),
     failure = failureOf(failure, http_status),
-    stream = streamOf(id, stream_json, addon_url, addon_name),
+    stream = stream,
     locationId = location_id,
     relativePath = relative_path,
     totalBytes = total_bytes,
@@ -572,22 +584,27 @@ private fun Row.toModel() = DownloadRow(
     subtitlesSaved = subtitles_saved,
 )
 
-/** The rows of [DownloadRepository.downloads]: each meta's artwork decoded once, for all of its downloads. */
-private fun List<SelectDownloads>.toModels(): List<DownloadRow> {
+/** The rows of [DownloadRepository.downloads], each with its [stream]: each meta's artwork decoded once, for all of its downloads. */
+private fun List<SelectDownloads>.toModels(stream: (SelectDownloads) -> DownloadStream = { it.stream() }): List<DownloadRow> {
     val artwork = HashMap<String, Map<String, String>>()
-    return map { it.toModel(artwork) }
+    return map { it.toModel(artwork, stream(it)) }
 }
+
+private fun SelectDownloads.stream(): DownloadStream = streamOf(id, stream_json, addon_url, addon_name)
+
+private fun SelectDownloads.hasStreamOf(other: SelectDownloads): Boolean =
+    stream_json == other.stream_json && addon_url == other.addon_url && addon_name == other.addon_name
 
 /**
  * The table's columns read as [Row.toModel] reads them, with the owners and the meta's artwork the projection adds
  * ([artwork]: the metas' artwork decoded so far, by meta id).
  */
-private fun SelectDownloads.toModel(artwork: MutableMap<String, Map<String, String>>) = Row(
+private fun SelectDownloads.toModel(artwork: MutableMap<String, Map<String, String>>, stream: DownloadStream) = Row(
     id, type, meta_id, video_id, title, year, episode_title, season, episode, poster, thumbnail, status, failure,
     http_status, stream_json, addon_url, addon_name, location_id, relative_path, total_bytes, downloaded_bytes,
     validator, video_hash, filename, added_at, completed_at, attempts, keep_synced, transferring, artwork_saved,
     subtitles_saved,
-).toModel().copy(
+).toModel(stream).copy(
     owners = owners.split(',').filter { it.isNotEmpty() }.toSet(),
     artwork = artwork_json?.let { json -> artwork.getOrPut(meta_id) { ArtworkJson.decode(meta_id, json) } }.orEmpty(),
     artworkLocationId = artwork_location_id,
