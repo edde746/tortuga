@@ -12,7 +12,7 @@ struct CalendarRoute: View {
 
     var body: some View {
         if let model = drawn(retained()) {
-            CalendarScreen(state: model.observer.state, intents: CalendarIntents(model.store))
+            CalendarScreen(state: model.observer.state, intents: CalendarIntents(model.store), isTop: app.isTop(RouteCalendar.shared))
                 .task { await model.observer.observe() }
         }
     }
@@ -65,7 +65,7 @@ struct CalendarIntents {
 ///   else the month's first with episodes, else today or the 1st); the agenda on the first episode of that day, else
 ///   of the next day with episodes after it, else of the last; the month's bar on the control it left, else Today, else
 ///   Previous month. The screen opens on the entry day once the addons have answered, unless the user has
-///   moved focus.
+///   moved focus; coming back from an episode's series, focus goes back to what had it last.
 ///
 /// Accessibility identifiers (the Compose UI's names): `calendar.month`, `calendar.today`, `calendar.previous`,
 /// `calendar.next`, `calendar.day.<day>` (its value the date and episodes, as a screen reader says them),
@@ -73,10 +73,13 @@ struct CalendarIntents {
 struct CalendarScreen: View {
     let state: CalendarUiState
     let intents: CalendarIntents
+    /// The Calendar is the top screen of its stack.
+    let isTop: Bool
 
     @Environment(\.formFactor) private var formFactor
     @Environment(\.tortugaDimens) private var dimens
     @Environment(\.screenSides) private var sides
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     #if os(tvOS)
     @FocusState private var focus: CalendarFocus?
     /// The day that had focus last, or the day of the episode that had it, whichever came later; nil in a month just
@@ -86,6 +89,13 @@ struct CalendarScreen: View {
     @State private var lastBarControl: CalendarFocus?
     /// The user's moves of focus as the screen opened (`FocusRestore.userMoves`): the first focus waits for none since.
     @State private var openMoves: Int?
+    /// What had focus last.
+    @State private var lastFocused: CalendarFocus?
+    /// Another screen has covered this one: the first focus is over, and each return gives focus back instead.
+    @State private var covered = false
+    @State private var returns = 0
+    /// The user's moves at the last return: a move since ends that return's restore.
+    @State private var returnMoves = 0
     #endif
 
     var body: some View {
@@ -99,11 +109,12 @@ struct CalendarScreen: View {
             }
             #if os(tvOS)
             .onChange(of: focus) { _, value in
+                if let value { lastFocused = value }
                 switch value {
                 case .day(let day):
                     lastDay = day
                     if state.agenda.contains(where: { $0.day == day }) {
-                        withAnimation { proxy.scrollTo(Self.dayId(day), anchor: .top) }
+                        scroll(proxy, to: Int(day))
                     }
                 case .episode(let day, _):
                     lastDay = day
@@ -119,10 +130,23 @@ struct CalendarScreen: View {
         .pageTitle(state.title)
         #if os(tvOS)
         .task(id: firstFocus) {
+            if covered { return }
             if openMoves == nil { openMoves = FocusRestore.userMoves }
             // Until the user moves, whatever has focus is the system's pick as the screen opened: the first focus
             // replaces it.
             await FocusRestore.restore($focus, to: firstFocus, since: openMoves, replacing: true)
+        }
+        .onChange(of: isTop) { _, top in
+            guard top else {
+                covered = true
+                return
+            }
+            returns += 1
+            returnMoves = FocusRestore.userMoves
+        }
+        .task(id: returns) {
+            guard returns > 0 else { return }
+            await FocusRestore.restore($focus, to: lastFocused ?? firstFocus, since: returnMoves)
         }
         #endif
     }
@@ -246,7 +270,7 @@ struct CalendarScreen: View {
     }
 
     private func scroll(_ proxy: ScrollViewProxy, to day: Int) {
-        withAnimation { proxy.scrollTo(Self.dayId(Int32(day)), anchor: .top) }
+        withAnimation(reduceMotion ? nil : .default) { proxy.scrollTo(Self.dayId(Int32(day)), anchor: .top) }
     }
 
     private var monthBar: some View {

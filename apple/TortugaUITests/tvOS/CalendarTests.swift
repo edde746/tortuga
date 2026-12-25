@@ -46,6 +46,14 @@ final class CalendarTests: TortugaUITestCase {
         press(.select)
         requireFocus("calendar.episode.\(firstEpisode(on: entry, out))", "Select on a day moves focus to its first episode")
         shot("calendar episode focused")
+        // Straight there and back: focus is on the episode again, not on the day the Calendar opened on.
+        press(.select)
+        require("detail.title", timeout: 30, "the episode opens its series' Detail")
+        press(.menu)
+        requireFocus("calendar.episode.\(firstEpisode(on: entry, out))", timeout: 10, "Menu on Detail comes back to the episode that opened it")
+        if !holds(for: 2, { holdsFocus("calendar.episode.\(firstEpisode(on: entry, out))") }) {
+            fail("back from Detail focus moves on to \(focusedId ?? "nothing")")
+        }
         press(back)
         requireFocus("calendar.day.\(entry)", "from the agenda, focus lands back on the episode's day")
 
