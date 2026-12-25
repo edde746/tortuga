@@ -80,6 +80,14 @@
                 <data android:host="link" />
                 <data android:host="detail" />
             </intent-filter>
+            <!-- Android TV's Watch Next rows (WatchNext) open MainActivity by name with tortuga://play?…, which early
+                 Android 13 releases deliver only where a filter names it. Not BROWSABLE, nor DEFAULT: no web page and no
+                 other app's link plays something. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <data android:scheme="tortuga" />
+                <data android:host="play" />
+            </intent-filter>
             <!-- A title's link, which Detail's Share sends (https://usetortuga.app/t/<type>/<id>), opens its Detail
                  (MainActivity.openLink) as an App Link: the system checks the site's /.well-known/assetlinks.json
                  for this package and its signing certificate, and opens such links in Tortuga without asking.

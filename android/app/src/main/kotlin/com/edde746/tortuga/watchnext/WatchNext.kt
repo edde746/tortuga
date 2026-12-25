@@ -25,7 +25,7 @@ import java.util.concurrent.atomic.AtomicReference
  * saved position touches its one row), an item that left goes out. An item the user removed from the home screen stays
  * off it until it is watched again: the launcher hides its row ([WatchNextPrograms.COLUMN_BROWSABLE]) or tells this app
  * ([WatchNextRemovedReceiver]), and the removal is kept in this app's preferences. A row opens [MainActivity] with the
- * item's link (an explicit intent: the test builds' manifest has no link filters).
+ * item's link (an explicit intent: the manifest's filter for them has no DEFAULT category, so no other opens it).
  *
  * The provider's work runs on one background thread; publishes that pile up while it works collapse into the latest.
  */
