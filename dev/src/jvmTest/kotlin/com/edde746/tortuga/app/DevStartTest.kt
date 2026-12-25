@@ -168,7 +168,8 @@ class DevStartTest {
      */
     @Test
     fun aKeptSessionGoesOnWithItsOwnProfile() {
-        suspend fun AppGraph.names() = data.profiles.profiles().map { it.name }
+        // By name: two profiles made in the same millisecond list in the order of their random ids.
+        suspend fun AppGraph.names() = data.profiles.profiles().map { it.name }.sorted()
         session { graph ->
             val mara = graph.start("--dev-profile", "Mara")
             assertEquals(mara.profile.id, graph.start().profile.id)
