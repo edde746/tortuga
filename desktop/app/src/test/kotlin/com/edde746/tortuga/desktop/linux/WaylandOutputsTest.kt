@@ -38,6 +38,21 @@ class WaylandOutputsTest {
         assertEquals(1.25f, turned.output()?.scale)
     }
 
+    /** GNOME's layout in pixels: xdg-output sends the mode itself, and the scale is a whole number. */
+    @Test
+    fun aScaledOutputLaidOutInPixelsGivesTheModeOverItsScale() {
+        fun laptop(transform: Int, logicalWidth: Int, logicalHeight: Int) = Announced().apply {
+            width = 2256
+            height = 1504
+            scale = 2
+            this.transform = transform
+            this.logicalWidth = logicalWidth
+            this.logicalHeight = logicalHeight
+        }
+        assertEquals(1128 to 635, fit(laptop(transform = 0, logicalWidth = 2256, logicalHeight = 1504)))
+        assertEquals(752 to 423, fit(laptop(transform = 1, logicalWidth = 1504, logicalHeight = 2256)), "on its side")
+    }
+
     /** Without xdg-output, the mode over the whole scale. */
     @Test
     fun aCompositorWithoutXdgOutputGivesTheModeOverItsScale() {

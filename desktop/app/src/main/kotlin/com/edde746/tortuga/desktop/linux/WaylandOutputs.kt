@@ -38,21 +38,28 @@ internal object WaylandOutputs {
         var scale = 1
         var transform = 0
 
-        /** xdg-output's logical size, turned and at the real scale; 0 where the compositor has no xdg-output. */
+        /**
+         * xdg-output's logical size, turned and at the real scale; 0 where the compositor has no xdg-output. GNOME
+         * without fractional scaling can lay its screens out in pixels: it then sends the whole mode here, whatever
+         * the [scale], and only whole scales exist.
+         */
         var logicalWidth = 0
         var logicalHeight = 0
 
         /**
          * The output; null without a mode. Its logical size is xdg-output's, as [scale] can't say 1.25 or 1.5: a
-         * compositor sends 2 for both. Without xdg-output, the mode over [scale].
+         * compositor sends 2 for both. Without xdg-output, or where it sends the mode of a scaled output, the mode
+         * over [scale].
          */
         fun output(): Output? {
             if (width <= 0 || height <= 0) return null
             val turned = transform % 2 == 1
             val across = if (turned) height else width
             val down = if (turned) width else height
-            if (logicalWidth > 0 && logicalHeight > 0) return Output(logicalWidth, logicalHeight, across.toFloat() / logicalWidth)
             val whole = scale.coerceAtLeast(1)
+            if (logicalWidth > 0 && logicalHeight > 0 && (logicalWidth != across || whole == 1)) {
+                return Output(logicalWidth, logicalHeight, across.toFloat() / logicalWidth)
+            }
             return Output(across / whole, down / whole, whole.toFloat())
         }
     }
