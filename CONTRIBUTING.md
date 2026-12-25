@@ -192,6 +192,7 @@ The test runner reads these variables; `xcodebuild test` passes each as `TEST_RU
 | `TORTUGA_LANGUAGE` | the app's languages, most preferred first, comma-separated; default `en` |
 | `TORTUGA_MUTE` | `1` starts the player muted |
 | `TORTUGA_DEV_SETTINGS` | device settings for every launch, `key=value` separated by spaces |
+| `TORTUGA_FILES` | a folder with `not-tortuga.json` (any JSON), `tortuga-test.glsl` (a shader that shows the picture as it is) and `oversized.glsl` (one byte over 32 MiB); required on the Mac by the tests of `PlayerTests` and `SettingsTests` that import a file |
 
 These classes need servers started otherwise, each in a run of its own, since the other tests don't expect what the
 flags add to Home:
@@ -203,7 +204,6 @@ flags add to Home:
 | `DownloadsTests` | `--downloads --download-rate 128 --download-hold slow --download-hold-lazy lazy` on the test addon, `TORTUGA_DOWNLOAD_HOLD_SLOW=http://127.0.0.1:8765/hold/slow` and `TORTUGA_DOWNLOAD_HOLD_LAZY=http://127.0.0.1:8765/hold/lazy` |
 | `EarlyDetailTests` (Apple TV) | `--airing` on the fake Trakt |
 | `CrashReportTests` | `python3 tools/media/fake_sentry.py`, its base URL (`http://127.0.0.1:8773`) in `TORTUGA_SENTRY` |
-| `ShaderTests` and `SettingsTests` on the Mac | `TORTUGA_FILES`: a folder with `not-tortuga.json` (any JSON), `tortuga-test.glsl` (a shader that shows the picture as it is) and `oversized.glsl` (one byte over 32 MiB) |
 
 Tests that read `TORTUGA_SERVER`, `TORTUGA_EXCHANGE` or `TORTUGA_WATCH_RELAY` also need a running sync server, a
 watch-together relay, or a process on the host that acts on the files the test writes (pointer clicks and drags on
