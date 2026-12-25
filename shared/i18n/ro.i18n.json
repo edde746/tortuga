@@ -846,7 +846,7 @@
       "dragToReorderNamed": "Reordonează ${name}",
       "skipping": {
         "header": "Omitere",
-        "footer": "Introducerile, rezumatele și genericul sunt găsite după numele capitolelor unui videoclip, așa că doar videoclipurile cu capitole denumite oferă omiterea lor. O omitere automată face mai întâi o numărătoare inversă pe buton, iar orice acțiune în player o oprește.",
+        "footer": "Introducerile, rezumatele și genericul sunt găsite după capitolele unui videoclip, așa că doar videoclipurile cu capitole oferă omiterea lor. O omitere automată face mai întâi o numărătoare inversă pe buton, iar orice acțiune în player o oprește.",
         "intros": "Introduceri",
         "introsHint": "Melodii de deschidere și secvențe de titlu",
         "recaps": "Rezumate",

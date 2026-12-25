@@ -829,7 +829,7 @@
       "dragToReorderNamed": "Reorder ${name}",
       "skipping": {
         "header": "Skipping",
-        "footer": "Intros, recaps and credits are found by the names of a video's chapters, so only videos with named chapters offer to skip them. An automatic skip counts down on the button first, and anything you do on the player stops it.",
+        "footer": "Intros, recaps and credits are found from a video's chapters, so only videos with chapters offer to skip them. An automatic skip counts down on the button first, and anything you do on the player stops it.",
         "intros": "Intros",
         "introsHint": "Opening songs and title sequences",
         "recaps": "Recaps",

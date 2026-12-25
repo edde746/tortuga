@@ -829,7 +829,7 @@
       "dragToReorderNamed": "Volgorde van ${name} wijzigen",
       "skipping": {
         "header": "Overslaan",
-        "footer": "Intro's, samenvattingen en aftitelingen worden herkend aan de hoofdstuknamen van een video, dus alleen video's met benoemde hoofdstukken bieden aan om ze over te slaan. Bij automatisch overslaan telt de knop eerst af, en alles wat je in de speler doet, stopt het aftellen.",
+        "footer": "Intro's, samenvattingen en aftitelingen worden herkend aan de hoofdstukken van een video, dus alleen video's met hoofdstukken bieden aan om ze over te slaan. Bij automatisch overslaan telt de knop eerst af, en alles wat je in de speler doet, stopt het aftellen.",
         "intros": "Intro's",
         "introsHint": "Openingsnummers en titelsequenties",
         "recaps": "Samenvattingen",

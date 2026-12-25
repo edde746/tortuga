@@ -829,7 +829,7 @@
       "dragToReorderNamed": "Ändra ordning för ${name}",
       "skipping": {
         "header": "Hoppa över",
-        "footer": "Intron, sammanfattningar och eftertexter hittas via namnen på videons kapitel, så bara videor med namngivna kapitel erbjuder att hoppa över dem. Innan något hoppas över automatiskt räknar knappen först ned, och allt du gör i spelaren stoppar nedräkningen.",
+        "footer": "Intron, sammanfattningar och eftertexter hittas via videons kapitel, så bara videor med kapitel erbjuder att hoppa över dem. Innan något hoppas över automatiskt räknar knappen först ned, och allt du gör i spelaren stoppar nedräkningen.",
         "intros": "Intron",
         "introsHint": "Ledmotiv och förtexter",
         "recaps": "Sammanfattningar",

@@ -846,7 +846,7 @@
       "dragToReorderNamed": "Reordenar ${name}",
       "skipping": {
         "header": "Pular trechos",
-        "footer": "Aberturas, resumos e créditos são identificados pelos nomes dos capítulos do vídeo, então só vídeos com capítulos nomeados oferecem a opção de pulá-los. Um pulo automático faz antes uma contagem regressiva no botão, e qualquer ação no player o cancela.",
+        "footer": "Aberturas, resumos e créditos são identificados pelos capítulos do vídeo, então só vídeos com capítulos oferecem a opção de pulá-los. Um pulo automático faz antes uma contagem regressiva no botão, e qualquer ação no player o cancela.",
         "intros": "Aberturas",
         "introsHint": "Músicas de abertura e sequências de título",
         "recaps": "Resumos",

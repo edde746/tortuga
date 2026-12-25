@@ -829,7 +829,7 @@
       "dragToReorderNamed": "${name} neu anordnen",
       "skipping": {
         "header": "Überspringen",
-        "footer": "Intros, Rückblicke und Abspann werden an den Kapitelnamen eines Videos erkannt, daher bieten nur Videos mit benannten Kapiteln an, sie zu überspringen. Vor dem automatischen Überspringen läuft ein Countdown auf der Schaltfläche, den jede Bedienung des Players abbricht.",
+        "footer": "Intros, Rückblicke und Abspann werden an den Kapiteln eines Videos erkannt, daher bieten nur Videos mit Kapiteln an, sie zu überspringen. Vor dem automatischen Überspringen läuft ein Countdown auf der Schaltfläche, den jede Bedienung des Players abbricht.",
         "intros": "Intros",
         "introsHint": "Titelsongs und Vorspann",
         "recaps": "Rückblicke",

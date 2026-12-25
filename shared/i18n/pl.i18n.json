@@ -863,7 +863,7 @@
       "dragToReorderNamed": "Zmień kolejność: ${name}",
       "skipping": {
         "header": "Pomijanie",
-        "footer": "Czołówki, podsumowania i napisy końcowe są rozpoznawane po nazwach rozdziałów wideo, więc pominąć je można tylko w wideo z nazwanymi rozdziałami. Przed automatycznym pominięciem na przycisku trwa odliczanie, a każda twoja czynność w odtwarzaczu je przerywa.",
+        "footer": "Czołówki, podsumowania i napisy końcowe są rozpoznawane na podstawie rozdziałów wideo, więc pominąć je można tylko w wideo z rozdziałami. Przed automatycznym pominięciem na przycisku trwa odliczanie, a każda twoja czynność w odtwarzaczu je przerywa.",
         "intros": "Czołówki",
         "introsHint": "Piosenki tytułowe i sekwencje otwierające",
         "recaps": "Podsumowania",

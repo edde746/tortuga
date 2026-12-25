@@ -846,7 +846,7 @@
       "dragToReorderNamed": "Reordenar ${name}",
       "skipping": {
         "header": "Saltar intros y créditos",
-        "footer": "Las intros, los resúmenes y los créditos se detectan por los nombres de los capítulos de un video, así que solo los videos con capítulos con nombre ofrecen saltarlos. Un salto automático primero hace una cuenta regresiva en el botón, y cualquier acción en el reproductor lo detiene.",
+        "footer": "Las intros, los resúmenes y los créditos se detectan por los capítulos de un video, así que solo los videos con capítulos ofrecen saltarlos. Un salto automático primero hace una cuenta regresiva en el botón, y cualquier acción en el reproductor lo detiene.",
         "intros": "Intros",
         "introsHint": "Temas de apertura y secuencias de títulos",
         "recaps": "Resúmenes",

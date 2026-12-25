@@ -829,7 +829,7 @@
       "dragToReorderNamed": "Yeniden sırala: ${name}",
       "skipping": {
         "header": "Atlama",
-        "footer": "Girişler, özetler ve jenerikler videonun kısım adlarından bulunur; bu yüzden yalnızca adlandırılmış kısımları olan videolarda atlama önerilir. Otomatik atlama önce düğme üzerinde geri sayar ve oynatıcıda yaptığınız herhangi bir işlem bunu durdurur.",
+        "footer": "Girişler, özetler ve jenerikler videonun kısımlarından bulunur; bu yüzden yalnızca kısımları olan videolarda atlama önerilir. Otomatik atlama önce düğme üzerinde geri sayar ve oynatıcıda yaptığınız herhangi bir işlem bunu durdurur.",
         "intros": "Girişler",
         "introsHint": "Açılış şarkıları ve açılış jenerikleri",
         "recaps": "Özetler",

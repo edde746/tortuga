@@ -846,7 +846,7 @@
       "dragToReorderNamed": "Riordina ${name}",
       "skipping": {
         "header": "Salto delle sequenze",
-        "footer": "Intro, riepiloghi e titoli di coda vengono riconosciuti dai nomi dei capitoli di un video, quindi solo i video con capitoli con nome permettono di saltarli. Un salto automatico mostra prima un conto alla rovescia sul pulsante, e qualsiasi azione nel player lo annulla.",
+        "footer": "Intro, riepiloghi e titoli di coda vengono riconosciuti dai capitoli di un video, quindi solo i video con capitoli permettono di saltarli. Un salto automatico mostra prima un conto alla rovescia sul pulsante, e qualsiasi azione nel player lo annulla.",
         "intros": "Intro",
         "introsHint": "Sigle iniziali e titoli di testa",
         "recaps": "Riepiloghi",

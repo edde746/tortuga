@@ -846,7 +846,7 @@
       "dragToReorderNamed": "Změnit pořadí: ${name}",
       "skipping": {
         "header": "Přeskakování",
-        "footer": "Úvody, rekapitulace a závěrečné titulky se rozpoznávají podle názvů kapitol videa, takže jejich přeskočení nabízejí jen videa s pojmenovanými kapitolami. Automatické přeskočení nejprve odpočítává na tlačítku a jakákoli vaše akce v přehrávači ho zastaví.",
+        "footer": "Úvody, rekapitulace a závěrečné titulky se rozpoznávají podle kapitol videa, takže jejich přeskočení nabízejí jen videa s kapitolami. Automatické přeskočení nejprve odpočítává na tlačítku a jakákoli vaše akce v přehrávači ho zastaví.",
         "intros": "Úvody",
         "introsHint": "Úvodní znělky a titulkové sekvence",
         "recaps": "Rekapitulace",

@@ -812,7 +812,7 @@
       "dragToReorderNamed": "Ubah urutan ${name}",
       "skipping": {
         "header": "Lewati bagian",
-        "footer": "Intro, rekap, dan kredit dikenali dari nama bab video, jadi hanya video dengan bab bernama yang menawarkan untuk melewatinya. Lewati otomatis menghitung mundur di tombol terlebih dahulu, dan tindakan apa pun yang Anda lakukan di pemutar akan menghentikannya.",
+        "footer": "Intro, rekap, dan kredit dikenali dari bab video, jadi hanya video dengan bab yang menawarkan untuk melewatinya. Lewati otomatis menghitung mundur di tombol terlebih dahulu, dan tindakan apa pun yang Anda lakukan di pemutar akan menghentikannya.",
         "intros": "Intro",
         "introsHint": "Lagu pembuka dan sekuens judul",
         "recaps": "Rekap",

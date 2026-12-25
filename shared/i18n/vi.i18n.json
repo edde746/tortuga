@@ -812,7 +812,7 @@
       "dragToReorderNamed": "Sắp xếp lại ${name}",
       "skipping": {
         "header": "Bỏ qua",
-        "footer": "Phần giới thiệu, tóm tắt và danh đề được nhận biết qua tên chương của video, nên chỉ những video có chương được đặt tên mới cho phép bỏ qua. Khi tự động bỏ qua, nút sẽ đếm ngược trước, và mọi thao tác của bạn trên trình phát đều sẽ dừng việc này.",
+        "footer": "Phần giới thiệu, tóm tắt và danh đề được nhận biết qua các chương của video, nên chỉ những video có chương mới cho phép bỏ qua. Khi tự động bỏ qua, nút sẽ đếm ngược trước, và mọi thao tác của bạn trên trình phát đều sẽ dừng việc này.",
         "intros": "Phần giới thiệu",
         "introsHint": "Nhạc mở đầu và đoạn tiêu đề phim",
         "recaps": "Phần tóm tắt",

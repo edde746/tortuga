@@ -846,7 +846,7 @@
       "dragToReorderNamed": "Réorganiser ${name}",
       "skipping": {
         "header": "Passer les séquences",
-        "footer": "Les intros, récapitulatifs et génériques sont repérés d’après les noms des chapitres de la vidéo : seules les vidéos aux chapitres nommés proposent donc de les passer. Avant un passage automatique, un compte à rebours s’affiche sur le bouton, et toute action sur le lecteur l’annule.",
+        "footer": "Les intros, récapitulatifs et génériques sont repérés d’après les chapitres de la vidéo : seules les vidéos avec des chapitres proposent donc de les passer. Avant un passage automatique, un compte à rebours s’affiche sur le bouton, et toute action sur le lecteur l’annule.",
         "intros": "Intros",
         "introsHint": "Chansons d’ouverture et génériques de début",
         "recaps": "Récapitulatifs",
