@@ -39,6 +39,12 @@ class WatchTextTest {
         assertEquals("انضم \u2068Robert Downey Jr.\u2069", WatchText.event(joined, mediaTitle = null, myPeerId = "me"))
     }
 
+    @Test
+    fun anOffsetShowsItsHalfSecondsAtAnyLength() {
+        val offsets = listOf(500L, 10_500L, -12_000L, 12_500L, 62_500L)
+        assertEquals(listOf("+0.5 s", "+10.5 s", "-12 s", "+12.5 s", "+1 min 2.5 s"), offsets.map(WatchText::signedDelta))
+    }
+
     private fun participant(peerId: String, name: String, host: Boolean) =
         Participant(peerId, name, "Tortuga/test", host, connected = true, player = PlayerState.IDLE, match = null, offsetMs = 0)
 

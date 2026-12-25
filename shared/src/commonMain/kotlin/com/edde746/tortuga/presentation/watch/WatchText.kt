@@ -115,11 +115,17 @@ internal object WatchText {
         }
     }
 
-    /** An offset with its sign: "+2.5 s", "-12 s", "0 s". */
-    fun signedDelta(deltaMs: Long): String = when {
-        deltaMs > 0 -> "+" + delta(deltaMs)
-        deltaMs < 0 -> "-" + delta(deltaMs)
-        else -> T.watch.delta.seconds("0")
+    /** An offset with its sign, to a tenth of a second: "+2.5 s", "-12 s", "+12.5 s", "+1 min 2.5 s", "0 s". */
+    fun signedDelta(deltaMs: Long): String {
+        if (deltaMs == 0L) return T.watch.delta.seconds("0")
+        val tenths = (abs(deltaMs) / 100.0).roundToLong()
+        val text = if (tenths < 100 || tenths % 10 == 0L) {
+            delta(deltaMs)
+        } else {
+            val seconds = PlayerText.decimal(tenths % 600 / 10.0, 1, 1)
+            if (tenths < 600) T.watch.delta.seconds(seconds) else T.watch.delta.minutes((tenths / 600).toString(), seconds)
+        }
+        return (if (deltaMs > 0) "+" else "-") + text
     }
 
     /** What a participant is doing, and how it reads; [searchFailed] its search for a file met a failing addon. */
