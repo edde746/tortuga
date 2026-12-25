@@ -641,19 +641,23 @@ final class PlayerTests: TortugaUITestCase {
         shotOfThePicture("next video: Letterbox")
     }
 
-    /// The panel's Options tab on the H.264 file, paused: Shaders' choices list the presets (shot), and NVScaler, then
-    /// Anime4K Fast A, picked there become the option's value and run on the same paused frame, shot each time, then
-    /// Off again.
+    /// The panel's Options tab on the small movie (`ShaderTestSupport`), paused: Shaders' choices list the presets
+    /// (shot), and NVScaler, then Anime4K Fast A, picked there become the option's value and change the paused picture,
+    /// shot each time; Off after it brings the picture back.
     func testShaderPresetsPickedFromTheOptionsPanel() throws {
-        try launchDev(addon: true, open: ["streams:movie:tt0111161:tt0111161"])
-        requireFocus("streams.row.0", timeout: 60, "the remux stream has focus once the Streams screen lists them")
-        moveFocus(to: "streams.row.1", with: .down, "Down reaches the H.264 stream")
+        try launchDev(addon: true, open: ["streams:movie:tortuga-small:tortuga-small"])
+        requireFocus("streams.row.0", timeout: 60, "the small movie's stream has focus once the Streams screen lists it")
         press(.select)
-        require("player.video", "Select on the H.264 stream opens the player")
+        require("player.video", "Select on the small movie's stream opens the player")
         requirePlayback(2, timeout: 90)
         pauseWithSelect()
-        for preset in ["NVScaler", "Anime4K Fast A", "Off"] {
+        // Off is picked first as the presets are, so the controls lie over the picture the same way in every shot.
+        pickOption("shaders", "Off")
+        guard let off = unshadedScreen() else { return }
+        shot("shaders: before")
+        for preset in ["NVScaler", "Off", "Anime4K Fast A", "Off"] {
             pickOption("shaders", preset)
+            requireShaded(preset, from: off)
             shotOfThePicture("shaders: \(preset)")
         }
     }

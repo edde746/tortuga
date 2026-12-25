@@ -27,6 +27,8 @@ Routes (the addon protocol; ids are URL-decoded):
                                      YouTube video (ytId) and a stremio: link to the remux movie's Detail
   /meta/movie/tortuga-portrait.json  a movie taller than wide (the iPhone's player follows the device for it)
   /stream/movie/tortuga-portrait.json h264-portrait.mkv (H.264 720x1280, a phone's upright video)
+  /meta/movie/tortuga-small.json     a movie every screen shows enlarged (the shader presets' picture)
+  /stream/movie/tortuga-small.json   h264-small.mkv (H.264 640x360)
   /meta/series/tortuga-portrait-series.json  two episodes: the first taller than wide; the second's binge-group stream
   /stream/series/tortuga-portrait-series:1:<n>.json  a missing file (404), then a playable one, so the next episode's
                                      error (with Try next stream) shows in the upright player the first left (iPhone)
@@ -435,9 +437,9 @@ import colorsys
 import datetime
 import functools
 import hashlib
+import html
 import http.server
 import itertools
-import html
 import json
 import math
 import pathlib
@@ -721,6 +723,9 @@ OUTSIDE_YOUTUBE_ID = "aqz-KE-bpKQ"
 
 # A movie taller than wide (h264-portrait.mkv): the iPhone's player releases its landscape lock for it.
 PORTRAIT_ID = "tortuga-portrait"
+
+# A movie so small that every screen and window enlarges it (h264-small.mkv): the upscaling shader presets run on it.
+SMALL_ID = "tortuga-small"
 
 # A series whose first episode is taller than wide (h264-portrait.mkv) and whose second's file is missing: the iPhone's
 # player stays upright for the first, and the second's error shows there.
@@ -1953,6 +1958,16 @@ def portrait(media):
     }
 
 
+def small(media):
+    """h264-small.mkv: a picture every screen enlarges."""
+    return {
+        "name": "Tortuga Test\nSmall",
+        "description": "h264-small.mkv\nH.264 SDR 640x360",
+        "url": f"{media}/h264-small.mkv",
+        "behaviorHints": {"filename": "h264-small.mkv"},
+    }
+
+
 def scripts(media):
     """scripts.mkv: one forced SRT cue throughout in nine scripts, for the subtitle fonts."""
     return {
@@ -2354,6 +2369,9 @@ def main():
         f"/meta/movie/{PORTRAIT_ID}.json": lambda base: meta(
             base, PORTRAIT_ID, "Tortuga Portrait Test", "A 20-second movie taller than wide, as a phone films upright."),
         f"/stream/movie/{PORTRAIT_ID}.json": lambda base: {"streams": [portrait(media)]},
+        f"/meta/movie/{SMALL_ID}.json": lambda base: meta(
+            base, SMALL_ID, "Tortuga Small Test", "A 20-second movie in 640x360, enlarged on every screen."),
+        f"/stream/movie/{SMALL_ID}.json": lambda base: {"streams": [small(media)]},
         f"/meta/series/{PORTRAIT_SERIES_ID}.json": lambda base: series_meta(
             base, PORTRAIT_SERIES_ID, "Tortuga Portrait Series Test",
             "Two episodes: the first 20 seconds taller than wide, the second's binge-group file missing.", 2),

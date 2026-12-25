@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the playback matrix: H.264, HEVC HDR10, AV1 HDR10, AV1 at about 30 Mb/s of film grain, MPEG-2, Dolby Vision
 # profiles 5 and 8.1,
-# DTS-HD MA, TrueHD, ASS, PGS, a 4:3 picture, named chapters (intro, recap and credits skipping), a REMUX-style file
+# DTS-HD MA, TrueHD, ASS, PGS, a 4:3 picture, a small one, named chapters (intro, recap and credits skipping), a REMUX-style file
 # with many tracks and its next episode with the same languages in another order (tracks carried across episodes).
 # The entries live in matrix/spec.py; every file is verified with ffprobe (and dovi_tool) after muxing, and
 # tools/media/matrix.json is rewritten from them.

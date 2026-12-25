@@ -280,6 +280,17 @@ CLIPS: tuple[Clip, ...] = (
         audio=(stereo(),),
     ),
     Clip(
+        id="h264-small",
+        exercises="A small picture (H.264 640x360) that every screen and window shows well over 1.3 times larger, as the "
+        "upscaling shader presets need to run",
+        frames=480,
+        video=Video("h264", "High", "sdr", 640, 360, 8, lines=(
+            "H.264 High, 8-bit, 640x360, 23.976 fps, SDR",
+            "Audio: AAC 2.0",
+        )),
+        audio=(stereo(),),
+    ),
+    Clip(
         id="scripts",
         exercises="Subtitle text in every script a subtitle can use: Japanese, Chinese, Korean, Arabic, Hebrew, Thai, "
         "Devanagari, Cyrillic and Greek, in one SRT cue on screen throughout, drawn with the player's own subtitle font "

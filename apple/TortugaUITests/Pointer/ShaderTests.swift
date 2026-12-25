@@ -1,13 +1,13 @@
 import XCTest
 
-/// The options menu's Shaders over the H.264 file, paused: its submenu offers Import shader after the presets (this
-/// device has the system's open dialog), and each preset picked there becomes the option's value and runs on the same
-/// paused frame, shot each time, then Off again.
+/// The options menu's Shaders over the small movie (`ShaderTestSupport`), paused: its submenu offers Import shader after
+/// the presets (this device has the system's open dialog), and each preset picked there becomes the option's value and
+/// changes the paused picture, shot each time; Off after it brings the picture back.
 extension PlayerTests {
     func testShaderPresetsPickedFromTheOptionsMenu() throws {
-        try launchDev(addon: true, open: ["streams:movie:tt0111161:tt0111161"])
-        activate(require("streams.row.1", timeout: 60, "the Streams screen lists the H.264 stream"))
-        let video = require("player.video", "a pick of the H.264 stream opens the player")
+        try launchDev(addon: true, open: ["streams:movie:tortuga-small:tortuga-small"])
+        activate(require("streams.row.0", timeout: 60, "the Streams screen lists the small movie's stream"))
+        let video = require("player.video", "a pick of the small movie's stream opens the player")
         requirePlayback(2, timeout: 90)
         pause(video)
 
@@ -27,8 +27,18 @@ extension PlayerTests {
         #endif
         if !waitUntil(5, { menuClosed(shaders) }) { fail("the options menu doesn't close") }
 
-        for preset in ["NVScaler", "ArtCNN C4F16", "Anime4K Fast A", "Off"] {
+        // Off is picked first as the presets are, so the controls lie over the picture the same way in every shot.
+        pickOption("Shaders", "Off", video: video)
+        guard let off = unshadedScreen() else { return }
+        shot("shaders: before")
+        for (step, preset) in ["NVScaler", "Off", "ArtCNN C4F16", "Off", "Anime4K Fast A", "Off"].enumerated() {
             pickOption("Shaders", preset, video: video)
+            #if os(iOS)
+            // On the iOS simulators the display layer shows only the first redrawing of a paused frame, so a skip there
+            // and back brings another frame, whose bars are the same.
+            ready(step.isMultiple(of: 2) ? "player.rewind" : "player.fastForward").tap()
+            #endif
+            requireShaded(preset, from: off)
             shot("shaders: \(preset)")
         }
     }
