@@ -9,7 +9,7 @@ PLAYERUL
 • Redare cu mpv, cu HDR10 și Dolby Vision acolo unde iPhone-ul sau iPad-ul tău le acceptă.
 • Subtitrări încorporate și din extensii, potrivite cu fișierul. Alegerile tale de audio și subtitrări se păstrează la episodul următor.
 • Capitole pe bara de progres. Omite introducerile, rezumatele și genericul cu un buton sau automat.
-• Timp până la episodul următor cu numărătoare inversă, trecerea la episodul anterior sau următor, viteza de redare, întârzierea subtitrărilor și întârzierea audio.
+• Numărătoare inversă până la episodul următor, trecerea la episodul anterior sau următor, viteza de redare, întârzierea subtitrărilor și întârzierea audio.
 • Imagine în imagine.
 • Preferi alt player? Trimite videoclipul către altă aplicație player de pe dispozitivul tău.
 
@@ -27,7 +27,7 @@ CONTUL ȘI PROFILURILE TALE
 • Conectează Trakt, Simkl, MDBList, MyAnimeList sau AniList pentru scrobbling, istoricul vizionărilor, note și liste.
 • Sincronizarea rulează pe serverul Tortuga sau pe unul pe care îl rulezi chiar tu.
 
-Tortuga este open source, sub licența GPL-3.0, și este disponibilă în 21 de limbi. Fără reclame, iar Tortuga nu rulează instrumente proprii de analiză.
+Tortuga este open source, sub licența GPL-3.0, și este disponibil în 21 de limbi. Fără reclame, iar Tortuga nu rulează instrumente proprii de analiză.
 
 Playerul din capturile de ecran arată scurte fragmente din Spring (2019), Coffee Run (2020), Sprite Fright (2021) și Wing It! (2023) de Blender Studio, (CC) Blender Foundation | studio.blender.org, sub licența CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
 

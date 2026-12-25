@@ -79,7 +79,7 @@
       "audioDelayLater": "Întârziere audio: mai târziu"
     },
     "track": {
-      "off": "Dezactivat",
+      "off": "Dezactivate",
       "numbered": "Pista ${number}",
       "defaultTrack": "Implicită",
       "forced": "Forțată",
@@ -343,9 +343,9 @@
       "addonOrder": "Ordinea extensiilor",
       "resolution": "Rezoluție",
       "source": "Calitatea sursei",
-      "sizeLargest": "Cele mai mari întâi",
-      "sizeSmallest": "Cele mai mici întâi",
-      "cached": "Instant întâi"
+      "sizeLargest": "Întâi cele mai mari",
+      "sizeSmallest": "Întâi cele mai mici",
+      "cached": "Întâi cele instant"
     },
     "autoPlay": {
       "noMatch": "Redarea automată nu a găsit niciun stream care să treacă de filtrele tale.",
@@ -719,7 +719,7 @@
     },
     "sections": {
       "playback": "Redare",
-      "playbackSummary": "Limbi, prag de vizionare, episodul următor și omitere",
+      "playbackSummary": "Limbi, prag de vizionare, episodul următor și omiterea secvențelor",
       "device": "Acest dispozitiv",
       "deviceSummary": "Decodare, HDR, rată de cadre, audio, cache și rapoarte de blocare",
       "subtitles": "Subtitrări",
@@ -773,7 +773,7 @@
       "hidePosterCaptionsHint": "Arată doar imaginea. Continuă vizionarea păstrează episodul și timpul rămas",
       "posterTemplate": "Șablon URL pentru postere",
       "posterTemplateHint": "{imdb_id}, {tmdb_id} și {tvdb_id} sunt ID-urile fiecărui titlu, {type} este movie sau series",
-      "posterTemplateNone": "Posterele addonurilor",
+      "posterTemplateNone": "Posterele extensiilor",
       "posterTemplatePlaceholder": "https://example.com/{imdb_id}.jpg",
       "posterTemplateInvalid": "Nu este o adresă http sau https, deci este ignorată"
     },
@@ -845,12 +845,12 @@
       "removeLanguageNamed": "Elimină ${name}",
       "dragToReorderNamed": "Reordonează ${name}",
       "skipping": {
-        "header": "Omitere",
+        "header": "Omiterea secvențelor",
         "footer": "Introducerile, rezumatele și genericul sunt găsite după capitolele unui videoclip, așa că doar videoclipurile cu capitole oferă omiterea lor. O omitere automată face mai întâi o numărătoare inversă pe buton, iar orice acțiune în player o oprește.",
         "intros": "Introduceri",
-        "introsHint": "Melodii de deschidere și secvențe de titlu",
+        "introsHint": "Melodii de deschidere și generice de început",
         "recaps": "Rezumate",
-        "recapsHint": "„Anterior în…” la începutul unui episod",
+        "recapsHint": "„Din episoadele anterioare…” la începutul unui episod",
         "credits": "Generic",
         "creditsHint": "Genericul de final și fragmentele din episodul următor; mesajul pentru episodul următor apare odată cu acestea",
         "off": "Dezactivat",
@@ -917,7 +917,7 @@
       "swipeGesturesHint": "Glisează în sus sau în jos pe jumătatea stângă a videoclipului pentru luminozitate, pe cea dreaptă pentru volum.",
       "streamingHeader": "Streaming",
       "cacheSize": "Cache de preîncărcare",
-      "cacheSizeHint": "Cât dintr-un stream se încarcă înaintea redării",
+      "cacheSizeHint": "Cât dintr-un stream se încarcă în avans în timpul redării",
       "discordHeader": "Discord",
       "discordPresence": "Arată ce urmărești",
       "discordPresenceHint": "Prietenii tăi de pe Discord văd titlul și episodul cât timp rulează un videoclip. Discord trebuie să fie pornit pe acest computer.",
@@ -933,7 +933,7 @@
       "size": "Mărime",
       "textColor": "Culoare",
       "hdrBrightness": "Luminozitatea subtitrărilor în HDR",
-      "hdrBrightnessHint": "Estompează subtitrările care par prea luminoase peste un video HDR",
+      "hdrBrightnessHint": "Reduce luminozitatea subtitrărilor care par prea luminoase peste un video HDR",
       "bold": "Aldin",
       "outlineHeader": "Contur și fundal",
       "outline": "Contur",
@@ -947,7 +947,7 @@
       "positionBottom": "Jos",
       "styledHeader": "Subtitrări stilizate",
       "styledOverride": "Aplică la subtitrările stilizate",
-      "styledOverrideHint": "Subtitrările ASS și SSA preiau acest stil în locul celui propriu. Semnele și efectele pot arăta greșit.",
+      "styledOverrideHint": "Subtitrările ASS și SSA preiau acest stil în locul celui propriu. Textele de pe ecran și efectele pot arăta greșit.",
       "outlines": {
         "none": "Fără",
         "thin": "Subțire",
@@ -1427,7 +1427,7 @@
     "blocked": {
       "title": "Indisponibil pe acest profil",
       "suggested": "Sugerat ${age}+",
-      "byAddon": "Addonul său îl indică pentru cei mai mari",
+      "byAddon": "Extensia sa îl indică pentru un public cu vârstă mai mare",
       "notRated": "Nicio vârstă sugerată",
       "byParent": "Blocat de un părinte",
       "unchecked": "Vârsta sugerată nu a putut fi verificată. Încearcă din nou mai târziu.",
@@ -2030,9 +2030,9 @@
         "other": "${n} de surse necesită extensia ${name}"
       },
       "needsTracker": {
-        "one": "${n} sursă necesită conectarea ${service}",
-        "few": "${n} surse necesită conectarea ${service}",
-        "other": "${n} de surse necesită conectarea ${service}"
+        "one": "${n} sursă necesită conectarea la ${service}",
+        "few": "${n} surse necesită conectarea la ${service}",
+        "other": "${n} de surse necesită conectarea la ${service}"
       },
       "unsupported": {
         "one": "${kind}: ${n} sursă omisă",
@@ -2128,7 +2128,7 @@
       "newFolder": "Dosar nou",
       "folderTitleLabel": "Titlu",
       "shape": "Forma dalei",
-      "shapePoster": "Afiș",
+      "shapePoster": "Poster",
       "shapeLandscape": "Orizontal",
       "shapeSquare": "Pătrat",
       "coverLabel": "Linkul imaginii de copertă",
