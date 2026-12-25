@@ -877,7 +877,8 @@ enum PlayerMenuTracking {
 /// A UIKit button with the menu as its primary action (iOS). UIKit tells a button when its menu shows and goes, which a
 /// SwiftUI `Menu` doesn't: the store hears the menu open and close, and an entry that opens a popover or a sheet (the
 /// delay, the playback info) does so once the menu is gone. The menu (`content`) is built again only when what it shows
-/// changes (`NativeMenu.signature`).
+/// changes (`NativeMenu.signature`), and not while it shows: UIKit would draw the whole menu in place of an open
+/// submenu, which a running sleep timer's time left did every second. It takes the state then on once it has closed.
 private struct NativeMenuButton: UIViewRepresentable {
     let menu: PlayerMenu
     let systemImage: String
@@ -940,13 +941,9 @@ private struct NativeMenuButton: UIViewRepresentable {
         button.onClose = {
             if store.state.value.menu?.isNativeMenu == true { store.dispatch(command: PlayerCommandCloseMenu.shared) }
         }
-        let signature = content.signature
-        guard signature != button.signature else { return }
-        button.signature = signature
-        let built = UIMenu(title: content.title, children: Self.elements(content.children ?? [], button: button))
-        button.menu = built
-        if button.menuShown {
-            button.contextMenuInteraction?.updateVisibleMenu { _ in built }
+        let content = self.content
+        button.setMenu(content.signature) { button in
+            UIMenu(title: content.title, children: Self.elements(content.children ?? [], button: button))
         }
     }
 
@@ -979,7 +976,10 @@ private struct NativeMenuButton: UIViewRepresentable {
     final class MenuButton: UIButton {
         var onOpen: (() -> Void)?
         var onClose: (() -> Void)?
-        var signature: [AnyHashable] = []
+        /// What the button's menu shows.
+        private var signature: [AnyHashable] = []
+        /// The menu for the latest state, kept while the button's menu shows.
+        private var latest: (signature: [AnyHashable], build: (MenuButton) -> UIMenu)?
         /// The symbol the button's configuration shows.
         var systemImage: String?
         /// The point size of the symbol the configuration shows.
@@ -989,6 +989,21 @@ private struct NativeMenuButton: UIViewRepresentable {
         private var closing = false
         /// What runs once the menu has gone (an entry that opens a popover).
         private var afterClose: (() -> Void)?
+
+        /// Takes the menu `build` makes, which shows `signature`: now where that changed, or once the menu that shows
+        /// has gone.
+        func setMenu(_ signature: [AnyHashable], build: @escaping (MenuButton) -> UIMenu) {
+            latest = (signature, build)
+            if !menuShown, !closing { takeMenu() }
+        }
+
+        private func takeMenu() {
+            guard let latest else { return }
+            self.latest = nil
+            guard latest.signature != signature else { return }
+            signature = latest.signature
+            menu = latest.build(self)
+        }
 
         /// Runs `action` once the menu has gone. UIKit doesn't promise whether an entry's handler runs before the menu
         /// starts to go, during its dismissal or after it: while the menu shows or goes, its dismissal's end runs
@@ -1030,6 +1045,7 @@ private struct NativeMenuButton: UIViewRepresentable {
 
         private func closed() {
             closing = false
+            if !menuShown { takeMenu() }
             flushAfterClose()
         }
 
