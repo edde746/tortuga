@@ -147,13 +147,13 @@ class StreamBadgeTrapsTest {
     @Test
     fun instantAndNotReadyMarkers() {
         fun instant(name: String) = StreamBadgeParser.parse(name, null).cached
-        for (name in listOf("[HW+] Example Streams\n4k", "HW+ Addon A", "[HW⚡] Stream", "⚡ 1080p", "⚡️ Example Streams", "Cached")) {
+        for (name in listOf("[HW+] Example Streams\n4k", "HW+ Addon A", "[HW⚡] Stream", "[ND⚡] Stream", "[TR+] Stream", "[P.IO☁️⚡] Stream", "⚡ 1080p", "⚡️ Example Streams", "Cached")) {
             assertEquals(true, instant(name), name)
         }
-        for (name in listOf("[HW download] Example Streams\n4k", "[HW⏳] 1080p", "[HW⬇️] Addon A", "Uncached", "Not cached", "not-cached")) {
+        for (name in listOf("[HW download] Example Streams\n4k", "[HW⏳] 1080p", "[HW☁️⏳] 1080p", "[HW] ⏳ 1080p", "[TR⏳] 1080p", "[P.IO] ⏳ 1080p", "[AM download] 1080p", "[HW⬇️] Addon A", "Uncached", "Not cached", "not-cached")) {
             assertEquals(false, instant(name), name)
         }
-        for (name in listOf("Example Streams\n4k", "WEB-DL DD+ 5.1", "HDR10+", "Multi ENG+SPA")) assertNull(instant(name), name)
+        for (name in listOf("Example Streams\n4k", "WEB-DL DD+ 5.1", "HDR10+", "Multi ENG+SPA", "Film TR ⏳ 1080p", "[Addon] ⏳", "TR+EN")) assertNull(instant(name), name)
     }
 
     @Test

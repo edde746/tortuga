@@ -278,25 +278,31 @@ object StreamBadgeParser {
     /** Every short name the addons print before an instant or not-ready marker. */
     private const val SERVICES = "$PLUS_SERVICES|pp|pkp|trb|sdr|st|trn|qb|db|dbr|en"
 
+    /** Short names that are words or languages too (`AM`, `TR`): they count only in brackets or right at the marker. */
+    private const val WORDLIKE_SERVICES = "nd|un|aio|am|dr|tr|p\\.io"
+
+    /** A service's short name before a marker: `XX `, `[XX`, `[XX☁` (kept in the user's cloud) or `[XX] `. */
+    private const val SERVICE_MARK = "$START(?:(?:$SERVICES)☁?]?\\s*|(?:$WORDLIKE_SERVICES)☁?(?:]\\s*)?)"
+
     /**
      * [symbols] as a cache marker ([cached]): after a service's short name, on its own, or glued to the start of one
      * of [words].
      */
     private fun marker(symbols: String, vararg keys: String, words: String = SERVICES) = Rule(
-        "(?:$START(?:$SERVICES)\\s*|(?<![A-Za-z0-9]))(?:$symbols)(?:(?:$words)$END|(?![A-Za-z0-9]))",
+        "(?:$SERVICE_MARK|(?<![A-Za-z0-9]))(?:$symbols)(?:(?:$words)$END|(?![A-Za-z0-9]))",
         keys.toList(),
     )
 
     private val uncachedMarkers = listOf(
-        rule("\\[(?:$SERVICES) download]", " download]"),
+        rule("\\[(?:$SERVICES|$WORDLIKE_SERVICES) download]", " download]"),
         // ⏳/⬇ only after a service: an addon may print `🧲  ⏳` for a stream with no service at all.
-        rule("$START(?:$SERVICES)\\s*[⏳⬇]", "⏳", "⬇"),
+        rule("$SERVICE_MARK[⏳⬇]", "⏳", "⬇"),
         marker("🎟", "🎟"),
         rule("(?<![A-Za-z])(?:un[ -]?cached|not[ -]?cached|not[ -]?ready)(?![A-Za-z])", "cached", "ready"),
     )
     private val cachedMarkers = listOf(
         marker("⚡|🎫", "⚡", "🎫", words = "$SERVICES|ready"),
-        rule("\\[(?:$SERVICES)\\+]", "+]"),
+        rule("\\[(?:$SERVICES|$WORDLIKE_SERVICES)\\+]", "+]"),
         rule("$START(?:$PLUS_SERVICES)\\+", "+"),
         rule("(?<![A-Za-z])cached(?![A-Za-z])", "cached"),
     )
