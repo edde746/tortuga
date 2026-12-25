@@ -25,8 +25,10 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * The profile's installed addons. Its list follows the database: it loads now and again whenever the stored
@@ -68,6 +70,13 @@ fun AppGraph.addonRegistry(profileId: String): AddonRegistry = registries.getOrP
 internal fun AppGraph.addonEvents(profileId: String): AddonEvents = addonEventSenders.getOrPut(profileId) {
     val registry = addonRegistry(profileId)
     AddonEvents({ registry.watchActivityAddons() }, transport, scope)
+}
+
+/** The app is quitting: every profile's events so far go out to their addons, for at most [EVENTS_TIMEOUT]. */
+internal suspend fun AppGraph.settleAddonEvents() {
+    if (withTimeoutOrNull(EVENTS_TIMEOUT) { addonEventSenders.values.toList().forEach { it.settle() } } == null) {
+        Log.w(TAG) { "the last watch activity didn't reach every addon within $EVENTS_TIMEOUT of the quit" }
+    }
 }
 
 /**
@@ -130,6 +139,9 @@ internal suspend fun AppGraph.refreshAddonManifests(profileId: String, maxAge: D
 
 /** How long a fetched manifest counts as current: a return to the foreground asks each addon at most once a day. */
 internal val MANIFEST_MAX_AGE: Duration = 1.days
+
+/** The longest a quit waits for the addons ([settleAddonEvents]). */
+private val EVENTS_TIMEOUT = 3.seconds
 
 private const val TAG = "addons"
 

@@ -12,6 +12,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.SendChannel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** A `player` event's action (stremio-core `PlayerEventAction`). */
@@ -58,7 +61,8 @@ internal fun videosWatchedEventPaths(type: String, id: String, videoIds: List<St
  *
  * - `player`: `/player/{type}/{videoId}/action=start|pause|stop&currentTime={ms}&duration={ms}.json`. `start` when the
  *   video plays (opened playing, or resumed) and after a seek while it plays; `pause` when it pauses and after a seek
- *   while paused; `stop` once, when it is left or plays to its end ([player]).
+ *   while paused; `stop` once, when it is left or plays to its end ([player]). A video that never played (opened
+ *   paused, left so) sends none of them.
  * - `library`: `/library/{type}/{id}/action=libraryAdd|libraryRemove|watched|unwatched[&videoId={id},{id}…].json`.
  *   `libraryAdd` and `libraryRemove` when the title enters or leaves the library; `watched` and `unwatched` for a
  *   mark of the whole title, or, with the ids of the videos whose mark changed, of some of its videos, at most
@@ -73,7 +77,7 @@ internal fun videosWatchedEventPaths(type: String, id: String, videoIds: List<St
  *
  * Fire and forget: the events go out in the order they came, nothing waits for one, and a failed one is logged. Each
  * addon gets its events one after the other, the next once the last was answered (a slow `start` can't land after
- * its `stop`), while one addon's slow answers hold up no other's.
+ * its `stop`), while one addon's slow answers hold up no other's. Only a quit waits for them ([settle]).
  */
 internal class AddonEvents(
     private val addons: suspend () -> List<Descriptor>,
@@ -85,24 +89,39 @@ internal class AddonEvents(
     /** Each addon's events on their way, by transport URL; read and written only by the [queue]'s consumer. */
     private val lanes = mutableMapOf<String, SendChannel<PlannedRequest>>()
 
+    /** What waits in [queue] and the [lanes] or is being sent. */
+    private val unsent = MutableStateFlow(0)
+
     init {
         scope.launch {
             for (paths in queue) {
-                val targets = try {
-                    addons()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    Log.w(TAG, e) { "reading the addons for ${paths.size} event(s) failed; they aren't sent" }
-                    continue
-                }
-                for (path in paths) {
-                    for (planned in AggrRequest.AllOfResource(path).plan(targets)) {
-                        lanes.getOrPut(planned.addon.transportUrl) { lane() }.trySend(planned)
-                    }
-                }
+                enqueue(paths)
+                unsent.update { it - 1 }
             }
         }
+    }
+
+    /** Puts [paths]' requests in the lanes of the addons that take them. */
+    private suspend fun enqueue(paths: List<ResourcePath>) {
+        val targets = try {
+            addons()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, e) { "reading the addons for ${paths.size} event(s) failed; they aren't sent" }
+            return
+        }
+        for (path in paths) {
+            for (planned in AggrRequest.AllOfResource(path).plan(targets)) {
+                unsent.update { it + 1 }
+                lanes.getOrPut(planned.addon.transportUrl) { lane() }.trySend(planned)
+            }
+        }
+    }
+
+    /** Returns once every event so far went out and was answered or failed; its caller bounds the wait. */
+    suspend fun settle() {
+        unsent.first { it == 0 }
     }
 
     /**
@@ -114,9 +133,13 @@ internal class AddonEvents(
         private var playing = false
         private var ended = false
 
+        /** The video played: its `start` was sent. */
+        private var started = false
+
         override fun onVideoStarted(meta: MetaItem, videoId: String, at: PlaybackPosition, playing: Boolean) {
             video = meta.type to videoId
             ended = false
+            started = false
             this.playing = playing
             if (playing) send(PlayerEventAction.START, at)
         }
@@ -148,6 +171,8 @@ internal class AddonEvents(
 
         private fun send(action: PlayerEventAction, at: PlaybackPosition) {
             val (type, videoId) = video ?: return
+            if (action == PlayerEventAction.START) started = true
+            if (!started) return
             send(listOf(playerEventPath(type, videoId, action, at.positionMillis, at.durationMillis)))
         }
     }
@@ -165,12 +190,19 @@ internal class AddonEvents(
     fun videosMarked(type: String, id: String, videoIds: List<String>, watched: Boolean) = send(videosWatchedEventPaths(type, id, videoIds, watched))
 
     private fun send(paths: List<ResourcePath>) {
-        if (paths.isNotEmpty()) queue.trySend(paths)
+        if (paths.isEmpty()) return
+        unsent.update { it + 1 }
+        queue.trySend(paths)
     }
 
     /** A new addon's events, delivered in [scope] one at a time as they come. */
     private fun lane(): SendChannel<PlannedRequest> = Channel<PlannedRequest>(Channel.UNLIMITED).also { lane ->
-        scope.launch { for (planned in lane) deliver(planned) }
+        scope.launch {
+            for (planned in lane) {
+                deliver(planned)
+                unsent.update { it - 1 }
+            }
+        }
     }
 
     private suspend fun deliver(planned: PlannedRequest) {

@@ -100,6 +100,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -788,8 +789,9 @@ class AppSession internal constructor(
 
     /**
      * Ends the app for a quit (the window closed, the app told to quit) before the process goes: the playback stops and
-     * its last progress is saved, for at most [QUIT_PLAYBACK_TIMEOUT], then the trackers send what they hold, its stop
-     * among it ([com.edde746.tortuga.trackers.TrackerHub.settle], bounded by itself); then [close]. Runs on the app's
+     * its last progress is saved, for at most [QUIT_PLAYBACK_TIMEOUT], then the trackers and, beside them, the addons that
+     * get the watch activity are sent what is held for them, its stop among it
+     * ([com.edde746.tortuga.trackers.TrackerHub.settle], bounded by itself, and [AppGraph.settleAddonEvents]); then [close]. Runs on the app's
      * main thread (the graph's dispatcher) whichever thread calls it: Swift starts it on its cooperative pool. Later calls
      * do nothing.
      */
@@ -799,7 +801,10 @@ class AppSession internal constructor(
             if (withTimeoutOrNull(QUIT_PLAYBACK_TIMEOUT) { playback.shutdown() } == null) {
                 Log.w(TAG) { "the playback's last progress wasn't saved within $QUIT_PLAYBACK_TIMEOUT of the quit" }
             }
-            graph.trackers?.settle()
+            coroutineScope {
+                launch { graph.trackers?.settle() }
+                launch { graph.settleAddonEvents() }
+            }
         } finally {
             close()
         }

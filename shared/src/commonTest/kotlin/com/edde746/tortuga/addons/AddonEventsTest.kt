@@ -14,11 +14,9 @@ import com.edde746.tortuga.playback.session.SERIES
 import com.edde746.tortuga.playback.session.SessionHarness
 import com.edde746.tortuga.playback.session.choice
 import com.edde746.tortuga.playback.session.urlStream
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -113,6 +111,21 @@ class AddonEventsTest {
         w.h.session.close()
         w.h.settle()
         assertEquals(listOf(moviePath("start", 0, 1_000_000), moviePath("stop", 5_000, 1_000_000)), w.sent)
+    }
+
+    /** Left before it played, as a watch together room may be: an addon would count the stop as watching. */
+    @Test
+    fun aVideoLeftBeforeItPlayedSendsNothing() = runTest {
+        val w = World(this)
+        w.h.start(movie().copy(startPaused = true))
+        w.h.engine.open(duration = 1000.0)
+        w.h.settle()
+        w.h.session.onSeek(950.0)
+        w.h.engine.seek(950.0, exact = false)
+        w.h.advance(1.seconds)
+        w.h.session.close()
+        w.h.settle()
+        assertEquals(emptyList(), w.sent)
     }
 
     @Test
@@ -296,7 +309,6 @@ class AddonEventsTest {
         )
     }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun eachAddonGetsItsEventsOneAfterTheOtherWhileAnotherAddonIsntHeldUp() = runTest {
         val answered = mutableListOf<String>()
@@ -318,9 +330,8 @@ class AddonEventsTest {
         player.onVideoStarted(MOVIE, MOVIE.id, PlaybackPosition(0, 3_600_000), playing = true)
         player.onPlayingChanged(false, PlaybackPosition(1_000, 3_600_000))
         player.onVideoStopped(PlaybackPosition(1_000, 3_600_000))
-        // The events go out in the background: time moves past the slow answer by hand.
-        advanceTimeBy(3.seconds)
-        runCurrent()
+        // As a quit waits for them.
+        events.settle()
 
         assertEquals(
             listOf("start", "pause", "stop").map { "other.example $it at 0" } + listOf("start", "pause", "stop").map { "tracker.example $it at 2000" },
