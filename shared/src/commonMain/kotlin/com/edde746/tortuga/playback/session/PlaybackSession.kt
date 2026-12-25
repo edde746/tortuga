@@ -689,6 +689,7 @@ class PlaybackSession internal constructor(
             subtitle = if (request.purpose == PlayPurpose.TRAILER) listOfNotNull(video?.episodeCode(), T.detail.trailer).joinToString(" · ") else video?.episodeLine(),
             artworkUrl = listOf(video?.thumbnail, meta.preview.background, meta.preview.poster).firstOrNull { !it.isNullOrBlank() },
             posterUrl = meta.preview.poster?.takeIf { it.isNotBlank() },
+            imdbId = meta.imdbTitle?.value,
             resolving = request.local == null,
             episode = request.purpose != PlayPurpose.TRAILER && meta.isEpisode(request.videoId),
             trailer = request.purpose == PlayPurpose.TRAILER,

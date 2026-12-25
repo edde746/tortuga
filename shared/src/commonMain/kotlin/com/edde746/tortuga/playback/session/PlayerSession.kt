@@ -114,6 +114,7 @@ interface PlayerSession {
  *   episode's thumbnail, else the meta's backdrop, else its poster; null when it has none.
  * @param posterUrl the meta's poster (an episode's series poster), the image Discord shows
  *   ([com.edde746.tortuga.presentation.player.DiscordActivity]); null when it has none.
+ * @param imdbId the title's IMDb id; null when it has none.
  * @param resolving the session is still turning the picked stream into a playable URL (the addon's service may be
  *   fetching it); shown apart from buffering.
  * @param episode the video is one of a series' episodes: the controls show the previous and next episode buttons,
@@ -150,6 +151,7 @@ data class SessionInfo(
     val subtitle: String? = null,
     val artworkUrl: String? = null,
     val posterUrl: String? = null,
+    val imdbId: String? = null,
     val resolving: Boolean = false,
     val episode: Boolean = false,
     val trailer: Boolean = false,

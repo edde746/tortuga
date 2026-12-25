@@ -36,7 +36,8 @@ import kotlin.time.TimeSource
  * @param live the playback is live, with a rewind window or without ([PlayerUiState.mode]): the OS shows a live stream,
  *   with no seek bar.
  * @param posterUrl an absolute http(s) image of the title's poster (an episode's series poster), or null: the image
- *   Discord shows.
+ *   Discord shows where its address holds nothing of the user's.
+ * @param imdbId the title's IMDb id (an episode's series'), or null: the poster Discord shows in its place.
  */
 data class NowPlaying(
     val title: String,
@@ -52,6 +53,7 @@ data class NowPlaying(
     val canSkipPrevious: Boolean,
     val live: Boolean,
     val posterUrl: String? = null,
+    val imdbId: String? = null,
 ) {
     /** The playback plays, or plays as soon as it has the data: the OS shows a pause button. */
     val playing: Boolean get() = status == NowPlayingStatus.PLAYING || status == NowPlayingStatus.BUFFERING
@@ -88,6 +90,7 @@ data class NowPlaying(
             canSkipPrevious = ui.episodes?.previous == true,
             live = ui.mode != PlaybackMode.VIDEO,
             posterUrl = info.posterUrl?.webImage(),
+            imdbId = info.imdbId,
         )
 
         private fun String.webImage(): String? = takeIf { it.startsWith("https://") || it.startsWith("http://") }

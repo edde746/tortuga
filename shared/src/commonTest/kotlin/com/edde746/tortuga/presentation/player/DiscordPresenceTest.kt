@@ -21,6 +21,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -63,8 +64,8 @@ class DiscordPresenceTest {
             it.copy(
                 title = "Severance",
                 subtitle = "S1E2 · Half Loop",
-                artworkUrl = "https://images.example/s1e2-still.jpg",
-                posterUrl = "https://images.example/severance-poster.jpg",
+                artworkUrl = "https://images.metahub.space/still/s1e2.jpg",
+                posterUrl = "https://images.metahub.space/poster/small/tt11280740/img",
                 episode = true,
             )
         }
@@ -79,7 +80,7 @@ class DiscordPresenceTest {
         val activity = assertNotNull(last)
         assertEquals("Severance", activity.details)
         assertEquals("S1E2 · Half Loop", activity.state)
-        assertEquals("https://images.example/severance-poster.jpg", activity.imageUrl, "the series poster, not the episode's still")
+        assertEquals("https://images.metahub.space/poster/small/tt11280740/img", activity.imageUrl, "the series poster, not the episode's still")
         assertEquals("Severance", activity.imageText)
         assertEquals(nowSeconds - 100, activity.startSeconds, "elapsed: the 100 s played")
         assertEquals(nowSeconds + 500, activity.endSeconds, "left: the 500 s to go")
@@ -87,14 +88,36 @@ class DiscordPresenceTest {
 
     @Test
     fun aMovieWithoutAPosterShowsTheArtworkWhenItIsHttps() = presenceTest {
-        player.sessionInfo { it.copy(title = "Arrival", subtitle = null, artworkUrl = "https://images.example/arrival-backdrop.jpg") }
+        player.sessionInfo { it.copy(title = "Arrival", subtitle = null, artworkUrl = "https://image.tmdb.org/t/p/w1280/arrival.jpg") }
         player.playing()
         assertNull(last?.state)
-        assertEquals("https://images.example/arrival-backdrop.jpg", last?.imageUrl)
+        assertEquals("https://image.tmdb.org/t/p/w1280/arrival.jpg", last?.imageUrl)
 
         // Discord fetches the image itself, and only over https.
-        player.sessionInfo { it.copy(artworkUrl = "http://192.168.1.5/arrival.jpg") }
+        player.sessionInfo { it.copy(artworkUrl = "http://image.tmdb.org/t/p/w1280/arrival.jpg") }
         assertNull(last?.imageUrl)
+    }
+
+    /** Whoever sees the activity can read the picture's address, and a rated-poster service's holds the user's key. */
+    @Test
+    fun aPicturesAddressWithTheUsersKeyNeverReachesDiscord() = presenceTest {
+        val keyed = listOf(
+            "https://ratings.example/user-key/imdb/poster-default/tt2543164.jpg",
+            "https://images.metahub.space/poster/small/tt2543164/img?key=user-key",
+            "https://images.metahub.space@ratings.example/user-key/tt2543164.jpg",
+            "https://image.tmdb.org.ratings.example/user-key/tt2543164.jpg",
+        )
+        player.playing()
+        for (url in keyed) {
+            // Past the pause between two updates each time.
+            player.sessionInfo { it.copy(title = "Arrival", posterUrl = url, artworkUrl = url, imdbId = null) }
+            player.advance(1.minutes)
+            assertEquals("Arrival", last?.details)
+            assertNull(last?.imageUrl, url)
+            player.sessionInfo { it.copy(imdbId = "tt2543164") }
+            player.advance(1.minutes)
+            assertEquals("https://images.metahub.space/poster/medium/tt2543164/img", last?.imageUrl, "the title's public poster in its place")
+        }
     }
 
     @Test

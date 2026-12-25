@@ -34,8 +34,9 @@ import kotlin.time.TimeSource
  *
  * @param details the first line, which Discord's member list shows too: the movie or series name.
  * @param state the second line: the episode (`S1E2 · Pilot`), or null for a movie.
- * @param imageUrl the large image: the title's poster (an episode's series poster), else the media controls'
- *   artwork, as an https URL Discord fetches itself; null when there is none.
+ * @param imageUrl the large image, as an https URL Discord fetches itself: the title's poster (an episode's series
+ *   poster) where its address is public, else the public poster of its IMDb id, else the media controls' artwork where
+ *   that is public; null when there is none.
  * @param imageText the image's tooltip: the title.
  * @param startSeconds when the video would have started at the current speed, in Unix seconds: Discord counts the
  *   elapsed time from it; null for a live stream.
@@ -90,8 +91,9 @@ data class DiscordActivity(
                 }
                 else -> start = (nowMillis - scaled(nowPlaying.positionSeconds)) / 1000
             }
-            val image = (nowPlaying.posterUrl ?: nowPlaying.artworkUrl)
-                ?.takeIf { it.startsWith("https://") && it.length <= MAX_IMAGE_URL }
+            val image = nowPlaying.posterUrl?.takeIf(::isPublicArtwork)
+                ?: nowPlaying.imdbId?.let { "https://$METAHUB/poster/medium/$it/img" }
+                ?: nowPlaying.artworkUrl?.takeIf(::isPublicArtwork)
             return DiscordActivity(
                 details = title,
                 state = nowPlaying.subtitle?.trim()?.takeIf { it.isNotEmpty() }?.limited(),
@@ -101,6 +103,16 @@ data class DiscordActivity(
                 endSeconds = end,
             )
         }
+
+        /**
+         * [url] is a picture on a host known for plain public artwork, without a query, within [MAX_IMAGE_URL]. Whoever
+         * sees the activity can read the address, and a rated-poster service's holds the user's key.
+         */
+        private fun isPublicArtwork(url: String): Boolean =
+            url.length <= MAX_IMAGE_URL && PUBLIC_ARTWORK.any { url.startsWith("https://$it/") } && url.none { it == '?' || it == '#' }
+
+        private const val METAHUB = "images.metahub.space"
+        private val PUBLIC_ARTWORK = listOf(METAHUB, "image.tmdb.org")
 
         private fun near(a: Long?, b: Long?) = if (a == null || b == null) a == b else abs(a - b) <= TIMESTAMP_SLACK_SECONDS
 
