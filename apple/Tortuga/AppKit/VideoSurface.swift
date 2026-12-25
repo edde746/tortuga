@@ -87,7 +87,7 @@ final class VideoSurface: NSView {
     func present(_ format: MpvDisplayFormat, completion: @escaping @Sendable () -> Void) {
         self.format = format
         showDynamicRange()
-        pictureInPicture.videoShown(width: format.width, height: format.height)
+        pictureInPicture.videoShown()
         completion()
     }
 

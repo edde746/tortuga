@@ -877,6 +877,9 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
             } else {
                 lifecycle.unavailable(name: name)
             }
+            #if os(macOS)
+            if name == "video-params" { pictureShapeChanged(value.string) }
+            #endif
             if name == "audio-out-params/format" {
                 log.notice("audio-out-params/format = \(value.string ?? "none", privacy: .public)")
                 #if DEBUG
@@ -885,6 +888,16 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
             }
         }
     }
+
+    #if os(macOS)
+    /// The picture in picture window takes the shape the video shows in, its pixels' shape and rotation counted.
+    private func pictureShapeChanged(_ videoParams: String?) {
+        guard let aspect = MpvState.shared.displayAspect(videoParams: videoParams)?.doubleValue else { return }
+        DispatchQueue.main.async { [surface] in
+            MainActor.assumeIsolated { surface.pictureInPicture.follow(aspect: aspect) }
+        }
+    }
+    #endif
 
     /// The surface or the picture on it changed (a rotation, a resize, another file's shape): a stretched picture takes
     /// the surface's new shape, and on iOS lifted subtitles follow the picture.

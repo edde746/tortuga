@@ -52,13 +52,17 @@ final class PictureInPicture: NSObject {
         nowPlaying.onChange = { [weak self] in self?.controller?.playing = self?.playing ?? false }
     }
 
-    /// The surface shows a video of `size`: PiP can start, in its shape.
-    func videoShown(width: Int, height: Int) {
-        if width > 0, height > 0 {
-            aspectRatio = NSSize(width: width, height: height)
-            controller?.aspectRatio = aspectRatio
-        }
+    /// The surface shows a video: PiP can start.
+    func videoShown() {
         possible = Self.available && !stopped
+    }
+
+    /// The window keeps the shape `aspect`, the width over the height the video shows in.
+    func follow(aspect: Double) {
+        let ratio = NSSize(width: aspect * 1000, height: 1000)
+        guard ratio != aspectRatio else { return }
+        aspectRatio = ratio
+        controller?.aspectRatio = ratio
     }
 
     /// Starts PiP, or returns the video to the player when it is up.
