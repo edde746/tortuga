@@ -83,12 +83,14 @@ private val log = LoggerFactory.getLogger("com.edde746.tortuga.server.routes.Syn
 /**
  * Reads push bodies and writes their payloads. A string longer than a record can't belong to a valid write, and the
  * parser holds a string whole while it reads it. Field names aren't kept in a shared table: a body of many distinct
- * keys would hold one String for each. Escapes in lowercase hex, as kotlinx.serialization writes them.
+ * keys would hold one String for each. Characters outside the BMP as UTF-8 and escapes in lowercase hex, as
+ * kotlinx.serialization writes them, so a payload counts the bytes the device counted.
  */
 private val PUSH_JSON: JsonFactory = JsonFactory.builder()
     .streamReadConstraints(StreamReadConstraints.builder().maxStringLength(SyncProtocol.MAX_RECORD_BYTES).build())
     .disable(JsonFactory.Feature.CANONICALIZE_FIELD_NAMES)
     .disable(JsonWriteFeature.WRITE_HEX_UPPER_CASE)
+    .enable(JsonWriteFeature.COMBINE_UNICODE_SURROGATES_IN_UTF8)
     .build()
 
 /**

@@ -114,6 +114,15 @@ class SyncTest {
     }
 
     @Test
+    fun aRecordFullOfEmojiCountsTheBytesTheDeviceCounted() = serverTest {
+        val token = signIn("alice").session.accessToken
+        // Just under the limit as the device measures it, in plain UTF-8: four bytes an emoji.
+        val payload = payload("🎬".repeat(SyncProtocol.MAX_RECORD_BYTES / 4 - 2))
+        push(token, RecordWrite("collection", 0, payload = payload)).ok<PushResponse>()
+        assertEquals(payload, pull(token).changes.single().payload)
+    }
+
+    @Test
     fun staleWriteReturnsTheCurrentRecordAndMergeRetrySucceeds() = serverTest {
         val phone = signIn("alice", deviceName = "Phone").session.accessToken
         val tv = signIn("alice", deviceName = "TV").session.accessToken
