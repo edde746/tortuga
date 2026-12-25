@@ -240,7 +240,7 @@
       "cantOpen": "De stream kon niet worden geopend.",
       "unsupportedFormat": "De stream heeft een formaat dat de speler niet kan lezen.",
       "cantDecode": "De speler kon het beeld of geluid van deze stream niet afspelen.",
-      "audioOutput": "De audio-uitvoer kon niet worden geopend. Controleer of de speakers, receiver of koptelefoon aangesloten en aan staan.",
+      "audioOutput": "De audio-uitvoer kon niet worden geopend. Controleer of de speakers, receiver of koptelefoon zijn aangesloten en aanstaan.",
       "engineFailed": "De speler is gestopt door een fout.",
       "unavailable": "De speler van Tortuga kon niet starten omdat er bestanden ontbreken. Installeer Tortuga opnieuw.",
       "notStarted": "De speler van Tortuga kon niet starten.",
@@ -473,7 +473,7 @@
     "download": {
       "download": "Downloaden",
       "queued": "In wachtrij",
-      "waitingForWifi": "Wachten op Wi-Fi",
+      "waitingForWifi": "Wachten op wifi",
       "downloading": "Downloaden ${percent}%",
       "downloadingStarted": "Downloaden…",
       "paused": "Gepauzeerd",
@@ -724,7 +724,7 @@
       "account": "Account",
       "about": "Over",
       "downloads": "Downloads",
-      "downloadsSummary": "Locatie, alleen via Wi-Fi en opslag",
+      "downloadsSummary": "Locatie, alleen via wifi en opslag",
       "data": "Exporteren en importeren",
       "dataSummary": "De gegevens van je profielen in een bestand, en weer terug"
     },
@@ -748,8 +748,8 @@
       "interfaceLanguage": "App-taal",
       "interfaceLanguageHint": "De taal van de menu's en meldingen van de app",
       "interfaceLanguageSystem": "Systeemstandaard",
-      "blurUnwatched": "Onbekeken afleveringen vervagen",
-      "blurUnwatchedHint": "Vervaag de afbeeldingen en verberg de beschrijvingen van afleveringen die je nog niet bent begonnen, zodat ze niets verklappen",
+      "blurUnwatched": "Niet-bekeken afleveringen vervagen",
+      "blurUnwatchedHint": "Vervaag de afbeeldingen en verberg de beschrijvingen van afleveringen waaraan je nog niet bent begonnen, zodat ze niets verklappen",
       "hideWatched": "Bekeken titels verbergen",
       "hideWatchedHint": "Laat films en series die je hebt uitgekeken weg uit de rijen van Home en uit Ontdekken. Een serie komt terug zodra er een nieuwe aflevering uit is",
       "hidePosterCaptions": "Titels onder posters verbergen",
@@ -777,7 +777,7 @@
       "exportCollections": "Collecties exporteren",
       "edit": "Bewerken",
       "delete": "Verwijderen",
-      "deleteTitle": "‘${title}’ verwijderen?",
+      "deleteTitle": "“${title}” verwijderen?",
       "deleteMessage": "De collectie verdwijnt uit dit profiel op al je apparaten."
     },
     "playback": {
@@ -793,12 +793,12 @@
       "subtitleLanguagesNone": "Uit",
       "subtitleLanguagesExplanation": "Ondertiteling in de eerste van deze talen die een video heeft, wordt ingeschakeld. Zonder keuze blijft ondertiteling uit, tenzij de video die afdwingt.",
       "secondSubtitleLanguage": "Taal van de tweede ondertiteling",
-      "secondSubtitleLanguageHint": "Bovenin het beeld, samen met de eerste",
-      "secondSubtitleLanguageExplanation": "Ondertiteling in deze taal verschijnt bovenin het beeld, samen met de eerste ondertiteling. Zonder keuze verschijnt geen tweede ondertiteling, tenzij die in de speler wordt gekozen.",
+      "secondSubtitleLanguageHint": "Boven in het beeld, samen met de eerste",
+      "secondSubtitleLanguageExplanation": "Ondertiteling in deze taal verschijnt boven in het beeld, samen met de eerste ondertiteling. Zonder keuze verschijnt geen tweede ondertiteling, tenzij die in de speler wordt gekozen.",
       "secondSubtitleLanguageNone": "Uit",
       "showSubtitles": "Ondertiteling tonen",
       "showSubtitlesHint": "Altijd: ondertiteling ook in de gesproken taal, SDH eerst",
-      "showSubtitlesFollowAudio": "Volgens audio",
+      "showSubtitlesFollowAudio": "Afhankelijk van de audio",
       "showSubtitlesAlways": "Altijd",
       "chosenHeader": "Jouw talen",
       "availableHeader": "Taal toevoegen",
@@ -844,7 +844,7 @@
         "header": "Streams",
         "footer": "De filters gelden voor elke streamlijst. Die laat zien hoeveel streams ze verbergen en kan ze toch tonen.",
         "autoPlay": "Automatisch afspelen",
-        "autoPlayHint": "Slaat de streamlijst over bij Afspelen, Hervatten, een aflevering en de volgende aflevering; met een sortering wacht het tot alle add-ons hebben geantwoord",
+        "autoPlayHint": "Slaat de streamlijst over bij Afspelen, Hervatten, een aflevering en de volgende aflevering; met een sortering wacht Tortuga tot alle add-ons hebben geantwoord",
         "suggestions": "Een stream voorstellen",
         "suggestionsHint": "Leert welke streams je op dit profiel kiest en markeert er een in de lijst",
         "autoPlayOff": "Uit",
@@ -886,7 +886,7 @@
       "hardwareDecoding": "Hardwaredecodering",
       "hardwareDecodingHint": "Decodeer video met de grafische hardware. Zet dit uit als video's beeldfouten tonen.",
       "hdr": "HDR",
-      "hdrHint": "Speel HDR-video in HDR af als het scherm dat ondersteunt. Uit zet het om naar SDR.",
+      "hdrHint": "Speel HDR-video in HDR af als het scherm dat ondersteunt. Als dit uit staat, wordt HDR omgezet naar SDR.",
       "matchFrameRate": "Framerate-wissel afdwingen",
       "matchFrameRateHint": "Zet het scherm op de framerate van de video, ook waar het systeem dat niet zou doen. Het scherm wordt bij elke wissel even zwart.",
       "audioHeader": "Audio",
@@ -1097,7 +1097,7 @@
         "change": "Map wijzigen"
       },
       "transferHeader": "Downloaden",
-      "wifiOnly": "Alleen downloaden via Wi-Fi",
+      "wifiOnly": "Alleen downloaden via wifi",
       "wifiOnlyHint": "Downloads wachten zolang het netwerk een datalimiet heeft, zoals bij mobiele data",
       "atOnce": "Gelijktijdige downloads",
       "atOnceHint": "Hoeveel downloads er tegelijk lopen",
@@ -1398,7 +1398,7 @@
     "blocked": {
       "title": "Niet beschikbaar op dit profiel",
       "suggested": "Aanbevolen ${age}+",
-      "byAddon": "De add-on vindt het voor oudere kijkers",
+      "byAddon": "Volgens de add-on is dit voor oudere kijkers",
       "notRated": "Geen aanbevolen leeftijd",
       "byParent": "Geblokkeerd door een ouder",
       "unchecked": "De aanbevolen leeftijd kon niet worden gecontroleerd. Probeer het later opnieuw.",
@@ -1605,7 +1605,7 @@
       "kickTitle": "${name} uit de kamer verwijderen?",
       "kickConfirm": "Verwijderen",
       "lock": "Kamer vergrendelen",
-      "lockDetail": "Er kan niemand nieuw meedoen",
+      "lockDetail": "Er kan niemand meer bij",
       "controlTitle": "Wie het afspelen bedient"
     },
     "status": {
@@ -1717,7 +1717,7 @@
     "speed": "${speed}/s",
     "status": {
       "queued": "In wachtrij",
-      "waitingForWifi": "Wachten op Wi-Fi",
+      "waitingForWifi": "Wachten op wifi",
       "waitingForNetwork": "Wachten op verbinding",
       "resolving": "Voorbereiden…",
       "downloading": "Downloaden",
@@ -1792,8 +1792,8 @@
         "other": "“Gesynchroniseerd houden” heeft ${n} afleveringen toegevoegd"
       },
       "actionFailed": "Kan “Gesynchroniseerd houden” niet wijzigen. Probeer het opnieuw.",
-      "lastRunFailed": "Laatste synchronisatie mislukt ${time}",
-      "lastRunFailedBecause": "Laatste synchronisatie mislukt ${time}: ${reason}",
+      "lastRunFailed": "Laatste synchronisatie ${time} mislukt",
+      "lastRunFailedBecause": "Laatste synchronisatie ${time} mislukt: ${reason}",
       "failure": {
         "offline": "geen verbinding",
         "addons": "de add-ons stuurden de serie niet",
@@ -1823,7 +1823,7 @@
       },
       "progress": "${percent}%",
       "preparing": "Download voorbereiden…",
-      "waiting": "Wachten op Wi-Fi",
+      "waiting": "Wachten op wifi",
       "paused": "Gepauzeerd",
       "pause": "Pauzeren",
       "resume": "Hervatten",
@@ -1956,7 +1956,7 @@
     "needsCatalog": "${addon} heeft geen catalogus ${catalog}",
     "needsFilter": "Vereist een filter dat Tortuga niet kan instellen",
     "traktUnavailable": "Trakt-lijsten zijn niet beschikbaar in deze versie van de app",
-    "tooLarge": "‘${title}’ is te groot om te synchroniseren",
+    "tooLarge": "“${title}” is te groot om te synchroniseren",
     "kind": {
       "tmdbList": "TMDB-lijst",
       "tmdbCollection": "TMDB-collectie",
@@ -1966,7 +1966,7 @@
       "tmdbPerson": "TMDB-persoon",
       "tmdbDirector": "TMDB-regisseur",
       "letterboxd": "Letterboxd",
-      "unknown": "Onbekende aanbieder ‘${name}’"
+      "unknown": "Onbekende aanbieder “${name}”"
     },
     "summary": {
       "adds": {
@@ -1990,9 +1990,9 @@
         "other": "${kind}: ${n} bronnen weggelaten"
       },
       "unsupportedHint": "Tortuga leest catalogi van add-ons en lijsten van trackers, niet deze bronnen. Gebruik in plaats daarvan een catalogus van een add-on, zoals die van AIOMetadata of MDBList.",
-      "folderDropped": "Map ‘${folder}’ in ‘${collection}’ weggelaten: geen van de bronnen is leesbaar",
-      "collectionDropped": "Collectie ‘${title}’ weggelaten: geen van de mappen is leesbaar",
-      "tooLarge": "Collectie ‘${title}’ niet geïmporteerd: ze is te groot om te synchroniseren"
+      "folderDropped": "Map “${folder}” in “${collection}” weggelaten: geen van de bronnen is leesbaar",
+      "collectionDropped": "Collectie “${title}” weggelaten: geen van de mappen is leesbaar",
+      "tooLarge": "Collectie “${title}” niet geïmporteerd: ze is te groot om te synchroniseren"
     },
     "refused": {
       "notJson": "Dit is geen collectiebestand: het is geen JSON.",
@@ -2002,14 +2002,14 @@
       "collectionNoId": "Collectie ${position} in het bestand heeft geen id.",
       "collectionNoTitle": "Collectie ${id} heeft geen titel.",
       "duplicateCollection": "Twee collecties in het bestand hebben de id ${id}.",
-      "noFolders": "Collectie ‘${collection}’ heeft geen lijst met mappen.",
-      "folderInvalid": "Map ${position} van ‘${collection}’ is niet leesbaar.",
-      "folderNoId": "Map ${position} van ‘${collection}’ heeft geen id.",
-      "folderNoTitle": "Map ${id} van ‘${collection}’ heeft geen titel.",
-      "duplicateFolder": "Twee mappen van ‘${collection}’ hebben de id ${id}.",
-      "noSources": "Map ‘${folder}’ van ‘${collection}’ heeft geen lijst met bronnen.",
-      "unknownShape": "Map ‘${folder}’ van ‘${collection}’ heeft een onbekende tegelvorm: ${shape}.",
-      "sourceInvalid": "Bron ${position} van map ‘${folder}’ in ‘${collection}’ is onvolledig."
+      "noFolders": "Collectie “${collection}” heeft geen lijst met mappen.",
+      "folderInvalid": "Map ${position} van “${collection}” is niet leesbaar.",
+      "folderNoId": "Map ${position} van “${collection}” heeft geen id.",
+      "folderNoTitle": "Map ${id} van “${collection}” heeft geen titel.",
+      "duplicateFolder": "Twee mappen van “${collection}” hebben de id ${id}.",
+      "noSources": "Map “${folder}” van “${collection}” heeft geen lijst met bronnen.",
+      "unknownShape": "Map “${folder}” van “${collection}” heeft een onbekende tegelvorm: ${shape}.",
+      "sourceInvalid": "Bron ${position} van map “${folder}” in “${collection}” is onvolledig."
     },
     "row": "Collectie",
     "rowSource": {
@@ -2088,7 +2088,7 @@
       "noTitle": "Geef de collectie een titel.",
       "noFolder": "Voeg een map toe aan de collectie.",
       "folderNoTitle": "Geef map ${position} een titel.",
-      "folderNoSource": "Voeg een bron toe aan ‘${folder}’.",
+      "folderNoSource": "Voeg een bron toe aan “${folder}”.",
       "saveFailed": "De collectie kon niet worden opgeslagen.",
       "discardTitle": "Wijzigingen weggooien?",
       "discard": "Weggooien",
