@@ -3,6 +3,7 @@ package com.edde746.tortuga.server
 import com.edde746.tortuga.server.auth.IdTokenVerifier
 import com.edde746.tortuga.server.support.FakeIssuer
 import com.edde746.tortuga.server.support.TestPostgres
+import com.edde746.tortuga.server.support.captureLogs
 import com.edde746.tortuga.server.support.configFromEnvironment
 import com.edde746.tortuga.server.support.assertError
 import com.edde746.tortuga.server.support.ok
@@ -18,6 +19,10 @@ import com.edde746.tortuga.sync.api.ServerInfo
 import com.edde746.tortuga.sync.api.SignInRequest
 import com.edde746.tortuga.sync.api.SignInResponse
 import com.edde746.tortuga.sync.api.SyncPaths
+import com.nimbusds.jose.JWSAlgorithm
+import com.nimbusds.jose.JWSHeader
+import com.nimbusds.jose.crypto.MACSigner
+import com.nimbusds.jwt.SignedJWT
 import io.ktor.http.HttpStatusCode
 import java.time.Duration
 import kotlin.test.Test
@@ -122,6 +127,37 @@ class SignInTest {
         post(SyncPaths.AUTH_SIGN_IN, SignInRequest("github", oidc.token("alice"), device = device))
             .assertError(HttpStatusCode.BadRequest, ApiErrorCode.PROVIDER_NOT_ENABLED)
         assertEquals(1, TestPostgres.count("accounts"))
+    }
+
+    @Test
+    fun aUsedTokenSpelledAnotherWayIsRefused() = serverTest {
+        val token = oidc.token("alice")
+        suspend fun signInWith(spelling: String) = post(SyncPaths.AUTH_SIGN_IN, SignInRequest(IdentityProvider.OIDC, spelling, device = device))
+        signInWith(token).ok<SignInResponse>()
+        for (spelling in listOf(token, "$token=", " $token", "$token ")) {
+            signInWith(spelling).assertError(HttpStatusCode.Unauthorized, ApiErrorCode.INVALID_ID_TOKEN)
+        }
+    }
+
+    @Test
+    fun aRefusedTokensReasonIsLoggedWithoutTheToken() {
+        val tokens = ArrayList<String>()
+        val lines = captureLogs {
+            serverTest {
+                tokens += oidc.token("alice", lifetime = Duration.ofDays(7))
+                val hmac = SignedJWT(JWSHeader(JWSAlgorithm.HS256), SignedJWT.parse(tokens[0]).jwtClaimsSet)
+                hmac.sign(MACSigner(ByteArray(32)))
+                tokens += hmac.serialize()
+                for (token in tokens) {
+                    post(SyncPaths.AUTH_SIGN_IN, SignInRequest(IdentityProvider.OIDC, token, device = device))
+                        .assertError(HttpStatusCode.Unauthorized, ApiErrorCode.INVALID_ID_TOKEN)
+                }
+            }
+        }
+        for (reason in listOf("expires more than 24 hours ahead", "algorithm HS256 not allowed")) {
+            assertTrue(lines.any { "provider oidc: $reason" in it }, reason)
+        }
+        for (part in tokens.flatMap { it.split('.').drop(1) }) assertTrue(lines.none { part in it }, "a token is in the logs")
     }
 
     @Test

@@ -3,6 +3,7 @@ package com.edde746.tortuga.server.service
 import com.edde746.tortuga.server.auth.AppleClient
 import com.edde746.tortuga.server.auth.GitHubClient
 import com.edde746.tortuga.server.auth.IdTokenVerifier
+import com.edde746.tortuga.server.auth.IdTokenVerifier.Companion.refused
 import com.edde746.tortuga.server.auth.Secrets
 import com.edde746.tortuga.server.crypto.RecordCipher
 import com.edde746.tortuga.server.crypto.RecordCipher.Field
@@ -242,19 +243,19 @@ class Accounts(
     private suspend fun prove(provider: String, idToken: String, nonce: String?, authorizationCode: String?): Proof {
         if (provider == IdentityProvider.GITHUB) return proveGitHub(idToken)
         val token = verifier.verify(provider, idToken)
-        if (token.provider.id == IdentityProvider.APPLE && token.nonce == null) throw invalidToken("no nonce")
+        if (token.provider.id == IdentityProvider.APPLE && token.nonce == null) throw token.provider.refused("no nonce")
         db.transaction {
             val now = clock.instant()
             if (token.nonce != null) {
-                if (nonce != token.nonce) throw invalidToken("nonce mismatch")
+                if (nonce != token.nonce) throw token.provider.refused("nonce mismatch")
                 val consumed = update("DELETE FROM auth_nonces WHERE nonce = ? AND expires_at > ?", nonce, now)
-                if (consumed == 0) throw invalidToken("unknown or expired nonce")
+                if (consumed == 0) throw token.provider.refused("unknown or expired nonce")
             }
             val fresh = update(
                 "INSERT INTO used_id_tokens (token_hash, expires_at) VALUES (?, ?) ON CONFLICT DO NOTHING",
                 token.tokenHash, token.acceptedUntil,
             )
-            if (fresh == 0) throw invalidToken("already used")
+            if (fresh == 0) throw token.provider.refused("already used")
         }
         val appleRefreshToken = if (token.provider.id == IdentityProvider.APPLE && apple != null) {
             val code = authorizationCode?.takeIf { it.isNotBlank() } ?: throw ApiException(
@@ -422,9 +423,6 @@ class Accounts(
          * can carry it.
          */
         val REVIEW_IDENTITY = Proof(provider = ReviewSignIn.PROVIDER, issuer = "tortuga:review", subject = "demo", email = null)
-
-        fun invalidToken(reason: String) =
-            ApiException(HttpStatusCode.Unauthorized, ApiErrorCode.INVALID_ID_TOKEN, "ID token rejected: $reason")
     }
 }
 

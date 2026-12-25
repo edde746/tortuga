@@ -163,7 +163,10 @@ sign-in there. A self-hosted server brings its own OAuth apps:
   with PKCE, loopback redirect URIs such as `http://127.0.0.1:53682/callback`, and the device flow, which TVs and Apple
   devices use) and set `TORTUGA_OIDC_ISSUER` (exactly the provider's `issuer`, a trailing slash included, as its tokens
   carry it), `TORTUGA_OIDC_CLIENT_IDS` and a button label in `TORTUGA_OIDC_NAME`. The apps read these from
-  `/v2/info`. Dex also needs its device callback among the client's redirect URIs: the issuer's path followed by
+  `/v2/info`. The provider must sign ID tokens with an RS, PS or ES algorithm (Rauthy signs with EdDSA by default: set
+  the client's ID token algorithm to RS256) and let them last at most 24 hours (Casdoor's last 168 by default: shorten
+  the application's token lifetime). The server logs why it refused a token: `Refused an ID token of provider oidc: …`.
+  Dex also needs its device callback among the client's redirect URIs: the issuer's path followed by
   `/device/callback` (`/dex/device/callback` for an issuer `https://idp.example.com/dex`).
 - **GitHub, through your own GitHub OAuth App.** At GitHub, Settings → Developer settings → OAuth Apps → New OAuth
   App (an OAuth App, not a GitHub App): any name and homepage, the authorization callback URL

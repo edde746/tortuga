@@ -65,6 +65,7 @@ class VerifiedIdToken(
      * kept until then.
      */
     val acceptedUntil: Instant,
+    /** The hash of what the signature covers: spaces, padding or another encoding of the signature don't change it. */
     val tokenHash: ByteArray,
 )
 
@@ -97,18 +98,18 @@ class IdTokenVerifier(
         val jwt = try {
             SignedJWT.parse(idToken)
         } catch (e: ParseException) {
-            throw invalid("not a signed JWT")
+            throw provider.refused("not a signed JWT")
         }
-        if (jwt.header.algorithm !in ALLOWED_ALGORITHMS) throw invalid("algorithm not allowed")
+        if (jwt.header.algorithm !in ALLOWED_ALGORITHMS) throw provider.refused("algorithm ${jwt.header.algorithm.name.filter(Char::isLetterOrDigit).take(16)} not allowed")
         verifySignature(provider, jwt)
-        return checkClaims(provider, jwt, idToken)
+        return checkClaims(provider, jwt)
     }
 
     private suspend fun verifySignature(provider: ProviderSpec, jwt: SignedJWT) {
         val selector = JWKSelector(JWKMatcher.forJWSHeader(jwt.header))
         var candidates = selector.select(keys(provider, refresh = false))
         if (candidates.isEmpty()) candidates = selector.select(keys(provider, refresh = true))
-        if (candidates.isEmpty()) throw invalid("no matching signing key")
+        if (candidates.isEmpty()) throw provider.refused("no matching signing key")
         val verified = candidates.any { jwk ->
             val key = publicKey(jwk) ?: return@any false
             try {
@@ -117,33 +118,33 @@ class IdTokenVerifier(
                 false
             }
         }
-        if (!verified) throw invalid("bad signature")
+        if (!verified) throw provider.refused("bad signature")
     }
 
-    private fun checkClaims(provider: ProviderSpec, jwt: SignedJWT, idToken: String): VerifiedIdToken {
+    private fun checkClaims(provider: ProviderSpec, jwt: SignedJWT): VerifiedIdToken {
         val claims = try {
             jwt.jwtClaimsSet
         } catch (e: ParseException) {
-            throw invalid("unreadable claims")
+            throw provider.refused("unreadable claims")
         }
         val now = clock.instant()
         val skew = CLOCK_SKEW.toJavaDuration()
         try {
-            if (claims.issuer !in provider.acceptedIssuers) throw invalid("issuer")
+            if (claims.issuer !in provider.acceptedIssuers) throw provider.refused("issuer")
             val audience = claims.audience.orEmpty()
-            val matched = audience.firstOrNull { it in provider.clientIds } ?: throw invalid("audience")
+            val matched = audience.firstOrNull { it in provider.clientIds } ?: throw provider.refused("audience")
             if (audience.size > 1) {
                 val azp = claims.getStringClaim("azp")
-                if (azp == null || azp !in provider.clientIds) throw invalid("authorized party")
+                if (azp == null || azp !in provider.clientIds) throw provider.refused("authorized party")
             }
-            val expiresAt = claims.expirationTime?.toInstant() ?: throw invalid("no exp")
+            val expiresAt = claims.expirationTime?.toInstant() ?: throw provider.refused("no exp")
             val acceptedUntil = expiresAt.plus(skew)
-            if (!acceptedUntil.isAfter(now)) throw invalid("expired")
-            if (expiresAt.isAfter(now.plus(MAX_TOKEN_LIFETIME.toJavaDuration()).plus(skew))) throw invalid("exp too far")
-            val issuedAt = claims.issueTime?.toInstant() ?: throw invalid("no iat")
-            if (issuedAt.isAfter(now.plus(skew))) throw invalid("issued in the future")
-            claims.notBeforeTime?.toInstant()?.let { if (it.isAfter(now.plus(skew))) throw invalid("not yet valid") }
-            val subject = claims.subject?.takeIf { it.isNotBlank() && it.length <= 255 } ?: throw invalid("subject")
+            if (!acceptedUntil.isAfter(now)) throw provider.refused("expired")
+            if (expiresAt.isAfter(now.plus(MAX_TOKEN_LIFETIME.toJavaDuration()).plus(skew))) throw provider.refused("expires more than 24 hours ahead")
+            val issuedAt = claims.issueTime?.toInstant() ?: throw provider.refused("no iat")
+            if (issuedAt.isAfter(now.plus(skew))) throw provider.refused("issued in the future")
+            claims.notBeforeTime?.toInstant()?.let { if (it.isAfter(now.plus(skew))) throw provider.refused("not yet valid") }
+            val subject = claims.subject?.takeIf { it.isNotBlank() && it.length <= 255 } ?: throw provider.refused("subject")
             val emailVerified = when (val value = claims.getClaim("email_verified")) {
                 is Boolean -> value
                 is String -> value.equals("true", ignoreCase = true)
@@ -156,10 +157,10 @@ class IdTokenVerifier(
                 nonce = claims.getStringClaim("nonce"),
                 audience = matched,
                 acceptedUntil = acceptedUntil,
-                tokenHash = Secrets.sha256(idToken),
+                tokenHash = Secrets.sha256(jwt.signingInput.decodeToString()),
             )
         } catch (e: ParseException) {
-            throw invalid("claim type")
+            throw provider.refused("claim type")
         }
     }
 
@@ -252,8 +253,11 @@ class IdTokenVerifier(
          */
         internal const val MAX_KEY_SET_BYTES = 256L * 1024
 
-        private fun invalid(reason: String) =
-            ApiException(HttpStatusCode.Unauthorized, ApiErrorCode.INVALID_ID_TOKEN, "ID token rejected: $reason")
+        /** The 401 for an ID token of this provider, its [reason] logged: whoever runs the server learns it nowhere else. */
+        internal fun ProviderSpec.refused(reason: String): ApiException {
+            log.info("Refused an ID token of provider {}: {}", id, reason)
+            return ApiException(HttpStatusCode.Unauthorized, ApiErrorCode.INVALID_ID_TOKEN, "ID token rejected: $reason")
+        }
 
         private fun publicKey(jwk: JWK): Key? = when (jwk) {
             is RSAKey -> jwk.toRSAPublicKey()
