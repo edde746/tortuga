@@ -106,6 +106,11 @@ final class VideoSurface: NSView {
         displayModes.restore()
     }
 
+    /// Calls `listener` whenever the window has moved to another display; nil stops that.
+    func onDisplayChange(_ listener: (() -> Void)?) {
+        displayModes.onDisplayChange = listener
+    }
+
     /// The current mode of the window's display (the main screen's before the view is in a window) and its refresh-rate
     /// variants, for the shared policy.
     func modes() -> DisplayModeSwitch.Modes? {

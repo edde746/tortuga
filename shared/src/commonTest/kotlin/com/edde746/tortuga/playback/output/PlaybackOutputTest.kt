@@ -18,6 +18,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
 
 class PlaybackOutputTest {
     private val modes = listOf(23.976025, 24.0, 50.0, 60.000004).mapIndexed { i, rate -> DisplayMode(i, 3840, 2160, rate) }
@@ -27,12 +29,23 @@ class PlaybackOutputTest {
         val plans = mutableListOf<OutputPlan>()
         var displayReads = 0
         var restores = 0
-        private val own = modes.last()
+        private var own = modes.last()
         private var current = own
+        private var moved: (() -> Unit)? = null
 
         override suspend fun display(): DisplayInfo {
             displayReads++
             return DisplayInfo(modes, current, hdrSupported = true, hdrEnabled = true)
+        }
+
+        override fun onDisplayChanged(listener: (() -> Unit)?) {
+            moved = listener
+        }
+
+        /** The window moves to a display that shows [mode]. */
+        fun moveTo(mode: DisplayMode) {
+            own = mode
+            moved?.invoke()
         }
 
         override fun apply(plan: OutputPlan) {
@@ -168,11 +181,58 @@ class PlaybackOutputTest {
     }
 
     @Test
+    fun aWindowMovedToAnotherDisplayRestoresTheOneItLeftAndPlansForTheNewOne() = outputTest(formFactor = FormFactor.DESKTOP) { scope ->
+        fullscreen.value = true
+        video(24.0)
+        scope.runCurrent()
+        assertEquals(24.0, host.plans.last().mode?.refreshRate)
+        val count = host.plans.size
+
+        host.moveTo(modes[2])
+        scope.runCurrent()
+        assertEquals(1, host.restores, "the display left goes back to its own mode")
+        assertEquals(2, host.displayReads)
+        assertEquals(24.0, host.plans.last().mode?.refreshRate, "the same plan, on the new display")
+        assertEquals(count + 1, host.plans.size, "one plan, for the video playing")
+
+        // The new display already shows the rate.
+        host.moveTo(modes[1])
+        scope.runCurrent()
+        assertNull(host.plans.last().mode)
+
+        output.release()
+        host.moveTo(modes[0])
+        scope.runCurrent()
+        assertEquals(3, host.displayReads, "nothing follows the window after the release")
+    }
+
+    @Test
+    fun aPlaybackRightAfterAnotherTakesTheDisplaysModeFromBeforeBoth() {
+        val clock = TestTimeSource()
+        val own = OwnMode(clock)
+        assertEquals(60, own.of(60))
+        own.left(own = 60, shown = 24)
+        clock += 1.seconds
+        assertEquals(60, own.of(24), "still in the last playback's mode")
+        assertEquals(24, own.of(24), "remembered for the next playback alone")
+
+        own.left(own = 60, shown = 24)
+        assertEquals(50, own.of(50), "another mode is the viewer's")
+        own.left(own = 60, shown = 24)
+        clock += 6.seconds
+        assertEquals(24, own.of(24), "a display that stayed there has it for its own")
+        own.left(own = 60, shown = 60)
+        assertEquals(60, own.of(60))
+    }
+
+    @Test
     fun aDisplayThatCantBeReadLeavesTheOutputAlone() = runTest {
         val host = object : PlaybackOutputHost {
             var touched = false
 
             override suspend fun display(): DisplayInfo = throw IllegalStateException("the display executor timed out")
+
+            override fun onDisplayChanged(listener: (() -> Unit)?) = Unit
 
             override fun apply(plan: OutputPlan) { touched = true }
 
@@ -198,6 +258,8 @@ class PlaybackOutputTest {
                 readable.await()
                 return DisplayInfo(modes, modes.last(), hdrSupported = true, hdrEnabled = false)
             }
+
+            override fun onDisplayChanged(listener: (() -> Unit)?) = Unit
 
             override fun apply(plan: OutputPlan) { plans += plan }
 

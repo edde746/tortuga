@@ -20,6 +20,9 @@ internal class LinuxPlaybackOutput(private val engine: MpvPlayerEngine) : Playba
         return DisplayInfo(modes = emptyList(), current = null, hdrSupported = hdr, hdrEnabled = hdr)
     }
 
+    /** The compositor moves the plane with the window and shows it as each output can. */
+    override fun onDisplayChanged(listener: (() -> Unit)?) = Unit
+
     override fun apply(plan: OutputPlan) {
         engine.setAudioPassthrough(plan.audioPassthrough)
         engine.setHdrOutput(plan.hdrOutput)

@@ -164,6 +164,8 @@ internal class FakePlatformPlayback(
         object : PlaybackOutputHost {
             override suspend fun display() = DisplayInfo(modes = emptyList(), current = null, hdrSupported = false, hdrEnabled = false)
 
+            override fun onDisplayChanged(listener: (() -> Unit)?) = Unit
+
             override fun apply(plan: OutputPlan) = Unit
 
             override fun restore() {
@@ -175,6 +177,8 @@ internal class FakePlatformPlayback(
             override val modeSwitched = true
 
             override suspend fun display() = DisplayInfo(modes = emptyList(), current = null, hdrSupported = false, hdrEnabled = false)
+
+            override fun onDisplayChanged(listener: (() -> Unit)?) = Unit
 
             override fun apply(plan: OutputPlan) = Unit
 

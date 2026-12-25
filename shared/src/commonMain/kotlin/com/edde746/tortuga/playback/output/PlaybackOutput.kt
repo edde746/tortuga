@@ -11,17 +11,22 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 /**
  * The platform's side of a playback's output (display-mode and HDR switching, passthrough): the display
@@ -30,11 +35,17 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 interface PlaybackOutputHost {
     /**
-     * The display the player is on, before the playback changed anything. Read once per playback, at its start. It
-     * suspends rather than blocking the main thread while the display can't be read yet (Windows: the previous
-     * playback's restore of the mode and HDR still running).
+     * The display the player is on, before the playback changed anything there. Read at the playback's start, and again
+     * once the player came to another display ([onDisplayChanged]), after [restore]. It suspends rather than blocking the
+     * main thread while the display can't be read yet (Windows: a restore of the mode and HDR still running).
      */
     suspend fun display(): DisplayInfo
+
+    /**
+     * Calls [listener], from any thread, once the player's window has come to stay on another display than the one
+     * [display] read last; null stops it. A platform whose player can't move does nothing.
+     */
+    fun onDisplayChanged(listener: (() -> Unit)?)
 
     /**
      * Makes the output follow [plan]. Each plan is complete ([OutputPlan]): what it leaves at its default (no [mode],
@@ -43,8 +54,8 @@ interface PlaybackOutputHost {
     fun apply(plan: OutputPlan)
 
     /**
-     * The playback ended: the display's mode and HDR state as they were before it. A platform whose app can quit
-     * during a playback also restores on its way out.
+     * The playback ended, or its player left this display for another: the display's mode and HDR state as they were
+     * before it. A platform whose app can quit during a playback also restores on its way out.
      */
     fun restore()
 }
@@ -67,6 +78,32 @@ interface ExitRestoringOutputHost : PlaybackOutputHost {
      * back has returned), or has given up waiting.
      */
     suspend fun restoreBeforeExit()
+}
+
+/**
+ * The display's own mode, by its id, across playbacks that follow each other at once (another stream picked in the
+ * player): the next one reads the display while it still shows the last one's content mode, since the switch back takes
+ * seconds, and would take that for the display's own.
+ */
+class OwnMode(private val timeSource: TimeSource = TimeSource.Monotonic) {
+    private class Left(val own: Int, val content: Int, val at: TimeMark)
+
+    private var left: Left? = null
+
+    /** A playback ended with the display, whose own mode is [own], showing [shown]. */
+    fun left(own: Int, shown: Int) {
+        left = Left(own, shown, timeSource.markNow()).takeIf { own != shown }
+    }
+
+    /**
+     * The own mode of a display that shows [shown] as a playback starts: the one remembered while the display is still
+     * on its way back to it ([ModeSwitch.EXIT_WATCHDOG_MS] at most), else [shown].
+     */
+    fun of(shown: Int): Int {
+        val last = left ?: return shown
+        left = null
+        return if (last.content == shown && last.at.elapsedNow().inWholeMilliseconds < ModeSwitch.EXIT_WATCHDOG_MS) last.own else shown
+    }
 }
 
 /** The display's way back from a mode the playback switched it to, as the player leaves. */
@@ -103,8 +140,9 @@ object ModeSwitch {
  * the player enters or leaves [fullscreen] (a desktop switches the mode only while fullscreen), and restores the
  * display when [release]d.
  *
- * The display is read once, at the start, so every plan is decided against the display's own mode and HDR state rather
- * than one the playback switched to. Between files (a next episode) the last plan stays.
+ * The display is read at the start, so every plan is decided against the display's own mode and HDR state rather than one
+ * the playback switched to. Once the player's window came to another display, the one it left is restored, the new one
+ * read and the output planned again. Between files (a next episode) the last plan stays.
  *
  * Main thread.
  */
@@ -121,35 +159,57 @@ class PlaybackOutput internal constructor(
     private var applied: OutputPlan? = null
     private var released = false
 
+    /** The player's window came to another display. */
+    private val moves = Channel<Unit>(Channel.CONFLATED)
+
     init {
         scope.launch {
             val loaded = settings()
-            val display = try {
-                host.display()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e(TAG, e) { "reading the display failed; the output stays as it is" }
-                return@launch
-            }
-            val videos: Flow<ShownVideo?> = combine(engineState, trailer) { state, isTrailer ->
+            // The first plan has no video yet; each later one is decided for the latest video and fullscreen state.
+            val videos = combine(engineState, trailer) { state, isTrailer ->
                 state.video?.let { ShownVideo(it, OutputPolicy.isShort(isTrailer, state.durationSeconds)) }
             }
                 .filterNotNull()
                 .distinctUntilChanged { old, new -> old.key == new.key }
-            // The first plan has no video yet; each later one is decided for the latest video and fullscreen state.
-            combine(videos.onStart { emit(null) }, fullscreen) { shown, inFullscreen ->
-                OutputPolicy.plan(shown?.video, display, loaded, formFactor, inFullscreen, short = shown?.short == true)
-            }.collect(::apply)
+                .stateIn(this, SharingStarted.Eagerly, null)
+            host.onDisplayChanged { moves.trySend(Unit) }
+            while (true) {
+                val display = readDisplay() ?: return@launch
+                val planning = launch {
+                    combine(videos, fullscreen) { shown, inFullscreen ->
+                        OutputPolicy.plan(shown?.video, display, loaded, formFactor, inFullscreen, short = shown?.short == true)
+                    }.collect(::apply)
+                }
+                moves.receive()
+                planning.cancelAndJoin()
+                Log.i(TAG) { "the player came to another display" }
+                if (applied != null) host.restore()
+                applied = null
+            }
         }
+    }
+
+    /** The display as the host reads it; null when that fails. */
+    private suspend fun readDisplay(): DisplayInfo? = try {
+        host.display()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.e(TAG, e) { "reading the display failed; the output stays as it is" }
+        null
     }
 
     /** The playback ended: the display goes back to how it was, if anything changed it. */
     fun release() {
         if (released) return
+        end()
+        if (applied != null) host.restore()
+    }
+
+    private fun end() {
         released = true
         scope.cancel()
-        if (applied != null) host.restore()
+        host.onDisplayChanged(null)
     }
 
     /**
@@ -166,8 +226,7 @@ class PlaybackOutput internal constructor(
     suspend fun releaseBeforeExit() {
         val exitHost = host as? ExitRestoringOutputHost
         if (exitHost == null || !restoresBeforeExit) return release()
-        released = true
-        scope.cancel()
+        end()
         exitHost.restoreBeforeExit()
     }
 

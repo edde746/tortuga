@@ -17,6 +17,7 @@ import com.edde746.tortuga.playback.output.ExitRestoringOutputHost
 import com.edde746.tortuga.playback.output.ModeSwitch
 import com.edde746.tortuga.playback.output.OutputPlan
 import com.edde746.tortuga.playback.output.OutputPolicy
+import com.edde746.tortuga.playback.output.OwnMode
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
@@ -46,13 +47,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * HDR headroom go with the engine. On a TV whose display the playback left in another mode (forced, or the system's
  * following the vote), the player waits for the display's own mode before it leaves ([restoreBeforeExit]): playback held
  * (its vote with it), the window's mode withdrawn, until the display leaves the content's mode
- * ([ModeSwitch.awaitLeft]). Main thread.
+ * ([ModeSwitch.awaitLeft]). A playback that takes this one's place reads the display while it still shows the content's
+ * mode: [ownMode], one for the app, tells it the display's own. Main thread.
  */
 internal class AndroidPlaybackOutput(
     context: Context,
     private val engine: MpvPlayerEngine,
     private val television: Boolean,
     private val window: () -> Window?,
+    private val ownMode: OwnMode,
     private val switching: (Boolean) -> Unit,
 ) : ExitRestoringOutputHost {
     private val context = context.applicationContext
@@ -70,7 +73,7 @@ internal class AndroidPlaybackOutput(
     /** The default display's mode as last seen, while [modes] listens. */
     private val shown = MutableStateFlow<Int?>(null)
 
-    /** The default display's mode as the playback's first plan found it. */
+    /** The default display's own mode ([OwnMode]), as the playback started. */
     private var startModeId: Int? = null
 
     private val route = object : AudioDeviceCallback() {
@@ -104,14 +107,21 @@ internal class AndroidPlaybackOutput(
         }
     }
 
-    override suspend fun display(): DisplayInfo =
-        (DeviceOutput.display(context) ?: DisplayInfo(emptyList(), null, hdrSupported = false, hdrEnabled = false)).also { Log.i(TAG, "Display: $it") }
+    override suspend fun display(): DisplayInfo {
+        val read = DeviceOutput.display(context) ?: DisplayInfo(emptyList(), null, hdrSupported = false, hdrEnabled = false)
+        val own = read.current?.let { ownMode.of(it.id) }
+        startModeId = own
+        return read.copy(current = read.modes.firstOrNull { it.id == own } ?: read.current).also { Log.i(TAG, "Display: $it") }
+    }
+
+    /** The player shows on the default display alone. */
+    override fun onDisplayChanged(listener: (() -> Unit)?) = Unit
 
     override fun apply(plan: OutputPlan) {
         Log.i(TAG, "Output plan: $plan")
         if (shown.value == null) {
             shown.value = defaultDisplay()?.mode?.modeId
-            startModeId = shown.value
+            if (startModeId == null) startModeId = shown.value
             displays?.registerDisplayListener(modes, handler)
         }
         val modeId = plan.mode?.id ?: 0
@@ -152,8 +162,9 @@ internal class AndroidPlaybackOutput(
     }
 
     override fun restore() {
-        if (shown.value != null) {
+        shown.value?.let { left ->
             displays?.unregisterDisplayListener(modes)
+            startModeId?.let { ownMode.left(own = it, shown = left) }
             shown.value = null
             startModeId = null
         }

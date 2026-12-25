@@ -52,6 +52,7 @@ import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.net.WebUrl
 import com.edde746.tortuga.output.AndroidPlaybackOutput
 import com.edde746.tortuga.output.DeviceOutput
+import com.edde746.tortuga.playback.output.OwnMode
 import com.edde746.tortuga.playback.output.PlaybackOutputHost
 import com.edde746.tortuga.playback.output.VideoCapabilities
 import com.edde746.tortuga.players.AndroidPlayerApps
@@ -162,6 +163,8 @@ internal class AndroidPlatform(context: Context) : TortugaPlatform {
     /** The media session every playback shows in (notification, lock screen, media keys). */
     val mediaControls: AndroidMediaControls by lazy { AndroidMediaControls(this.context, playerConfig.steps.seekSeconds) }
 
+    private val ownDisplayMode = OwnMode()
+
     /** The playback [createPlayback] made last, until it is released; null between playbacks. */
     var playback: PlatformPlayback? = null
         private set
@@ -190,7 +193,7 @@ internal class AndroidPlatform(context: Context) : TortugaPlatform {
             override val engine: PlayerEngine = mpv
             override val hardwareDecoder = HardwareDecoder.ANDROID
             override val mediaControls: MediaControlsHost = this@AndroidPlatform.mediaControls
-            override val output: PlaybackOutputHost = AndroidPlaybackOutput(context, mpv, isTelevision, { activity?.window }) {
+            override val output: PlaybackOutputHost = AndroidPlaybackOutput(context, mpv, isTelevision, { activity?.window }, ownDisplayMode) {
                 this@AndroidPlatform.mediaControls.displaySwitching = it
             }
 

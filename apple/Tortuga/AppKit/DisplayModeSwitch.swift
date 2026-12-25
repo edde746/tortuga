@@ -48,6 +48,19 @@ final class DisplayModeSwitch: NSObject {
     private var entering = false
     /// The mode to set once the window is in full screen.
     private var pending: DisplayMode?
+    /// The window stayed on another display than it was on (`moveSettles`, so not merely dragged across): that one's
+    /// modes count from now on. Set while a playback follows its window.
+    var onDisplayChange: (() -> Void)? {
+        didSet {
+            moved?.cancel()
+            shown = (window()?.screen ?? NSScreen.main).flatMap(Self.displayID)
+        }
+    }
+    /// The display the playback read last.
+    private var shown: CGDirectDisplayID?
+    private var moved: Task<Void, Never>?
+
+    private static let moveSettles = Duration.seconds(1)
 
     private static let log = Logger(subsystem: "com.edde746.tortuga", category: "display")
 
@@ -59,6 +72,7 @@ final class DisplayModeSwitch: NSObject {
         center.addObserver(self, selector: #selector(willEnterFullScreen), name: NSWindow.willEnterFullScreenNotification, object: nil)
         center.addObserver(self, selector: #selector(didEnterFullScreen), name: NSWindow.didEnterFullScreenNotification, object: nil)
         center.addObserver(self, selector: #selector(willExitFullScreen), name: NSWindow.willExitFullScreenNotification, object: nil)
+        center.addObserver(self, selector: #selector(didChangeScreen), name: NSWindow.didChangeScreenNotification, object: nil)
     }
 
     /// Sets `mode` (one of `modes(on:)`'s variants), once the window is in full screen; nil puts the display back.
@@ -110,8 +124,8 @@ final class DisplayModeSwitch: NSObject {
             Self.log.error("display mode \(Self.describe(mode), privacy: .public) not set: no display")
             return
         }
-        // The window may have moved to another display since the playback read the modes (once, as it started): the
-        // mode set is this display's own with the same size in pixels and rate (within 0.01 Hz), whose id is its own.
+        // The window may have moved to another display since the playback read the modes (`onDisplayChange`): the mode set
+        // is this display's own with the same size in pixels and rate (within 0.01 Hz), whose id is its own.
         guard let target = Self.rateVariants(of: current, on: display).first(where: {
             $0.pixelWidth == Int(mode.width) && $0.pixelHeight == Int(mode.height) && abs($0.refreshRate - mode.refreshRate) < 0.01
         }) else {
@@ -155,6 +169,17 @@ final class DisplayModeSwitch: NSObject {
         guard notification.object as? NSWindow === window() else { return }
         entering = false
         pending = nil
+    }
+
+    @objc private func didChangeScreen(_ notification: Notification) {
+        guard onDisplayChange != nil, notification.object as? NSWindow === window() else { return }
+        moved?.cancel()
+        moved = Task { [weak self] in
+            try? await Task.sleep(for: Self.moveSettles)
+            guard !Task.isCancelled, let self, let display = window()?.screen.flatMap(Self.displayID), display != shown else { return }
+            shown = display
+            onDisplayChange?()
+        }
     }
 
     private static func displayID(of screen: NSScreen) -> CGDirectDisplayID? {

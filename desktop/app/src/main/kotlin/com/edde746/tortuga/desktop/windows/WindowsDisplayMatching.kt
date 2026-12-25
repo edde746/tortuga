@@ -40,11 +40,14 @@ internal interface DisplayPlayer {
  * Display matching on Windows: each playback's [PlaybackOutputHost] ([host]) switches the display the window is on to
  * the mode and HDR state the shared policy picks (a mode only while the player is fullscreen; leaving fullscreen brings
  * a plan without one, which puts the mode back), and back when the playback ends; [close] (the app's exit) and a JVM
- * shutdown hook put back whatever is still switched. A player leaving a display it switched waits, paused and black,
- * until the display is back in its own mode and HDR state ([ExitRestoringOutputHost.restoreBeforeExit]), so the screen
- * under it shows in the display's own mode, not the video's. A mode set with `CDS_FULLSCREEN` also goes back when the
- * process dies; HDR doesn't, so each switch is recorded before Windows is asked ([DisplayRecovery], in the registry),
- * and what a run that died left switched is put back at the next start and at each display change ([recover]).
+ * shutdown hook put back whatever is still switched. While something plays, the display under the window is looked at
+ * every [WATCH_MS]: a window that stayed on another one for two looks in a row (not merely dragged across an edge) has
+ * its playback restore the one it left and plan for the new one ([PlaybackOutputHost.onDisplayChanged]). A player
+ * leaving a display it switched waits, paused and black, until the display is back in its own mode and HDR state
+ * ([ExitRestoringOutputHost.restoreBeforeExit]), so the screen under it shows in the display's own mode, not the
+ * video's. A mode set with `CDS_FULLSCREEN` also goes back when the process dies; HDR doesn't, so each switch is
+ * recorded before Windows is asked ([DisplayRecovery], in the registry), and what a run that died left switched is put
+ * back at the next start and at each display change ([recover]).
  *
  * One `display` thread does the switching and the recovery, in order (a switch blocks for a moment), so a playback reads
  * the display only after the one before it has restored it; the playback's read waits for that without blocking the main
@@ -91,6 +94,10 @@ internal class WindowsDisplayMatching(
     private var switch: DisplaySwitch? = null
     private var holdRelease: ScheduledFuture<*>? = null
 
+    /** The playback held for a switch, until [holdRelease] lets it go. */
+    private var held: DisplayPlayer? = null
+    private var watch: ScheduledFuture<*>? = null
+
     init {
         Runtime.getRuntime().addShutdownHook(shutdownHook)
         recover()
@@ -136,7 +143,21 @@ internal class WindowsDisplayMatching(
     fun host(player: DisplayPlayer): ExitRestoringOutputHost = object : ExitRestoringOutputHost {
         override suspend fun display(): DisplayInfo {
             val hwnd = window()
-            return withContext(dispatcher) { read(hwnd) }
+            return withContext(dispatcher) {
+                read(hwnd).also {
+                    // Come from a display whose switch still held the playback: it goes on once this one has settled.
+                    if (held === player) releaseHoldLater(player)
+                }
+            }
+        }
+
+        override fun onDisplayChanged(listener: (() -> Unit)?) {
+            val hwnd = if (listener == null) 0L else window()
+            post("watch") {
+                watch?.cancel(false)
+                watch = listener?.let { watchDisplay(hwnd, it) }
+                if (listener == null) held = null
+            }
         }
 
         override fun apply(plan: OutputPlan) {
@@ -191,6 +212,25 @@ internal class WindowsDisplayMatching(
         }
     }
 
+    /** Calls [listener] once the window [hwnd] has been on a display other than the playback's for two looks in a row. */
+    private fun watchDisplay(hwnd: Long, listener: () -> Unit): ScheduledFuture<*> {
+        var seen: String? = null
+        return thread.scheduleWithFixedDelay({
+            attempt("watch") {
+                val now = display?.let { read -> displayOf(hwnd).device.takeIf { it != read.device } }
+                if (now != null && now == seen) listener()
+                seen = now
+            }
+        }, WATCH_MS, WATCH_MS, TimeUnit.MILLISECONDS)
+    }
+
+    private fun releaseHoldLater(engine: DisplayPlayer) {
+        holdRelease = thread.schedule({
+            held = null
+            engine.holdForDisplay(false)
+        }, SETTLE_MS, TimeUnit.MILLISECONDS)
+    }
+
     private fun read(hwnd: Long): DisplayInfo {
         restoreDisplay(null) // Nothing is switched when a playback starts; a missed restore is undone before reading.
         val display = displayOf(hwnd).also { display = it }
@@ -211,15 +251,16 @@ internal class WindowsDisplayMatching(
         // A plan before the playback read the display has nothing to switch here.
         val display = display ?: return
         val mode = plan.mode
-        val held = plan.enableHdr != hdrTurnedOn || (if (mode == null) switchedTo != null else switchedTo?.frequency != mode.id)
-        if (held) {
+        val switches = plan.enableHdr != hdrTurnedOn || (if (mode == null) switchedTo != null else switchedTo?.frequency != mode.id)
+        if (switches) {
             holdRelease?.cancel(false)
+            held = engine
             engine.holdForDisplay(true)
         }
         val (hdrSet, modeSet) = try {
             switch(display, plan, engine)
         } finally {
-            if (held) holdRelease = thread.schedule({ engine.holdForDisplay(false) }, SETTLE_MS, TimeUnit.MILLISECONDS)
+            if (switches) releaseHoldLater(engine)
         }
         if (hdrSet != null) engine.setHdrOutput(plan.hdrOutput)
         if (hdrSet == false || modeSet == false) Log.w(TAG) { "display switch refused: hdr=$hdrSet mode=$modeSet for $plan" }
@@ -233,7 +274,7 @@ internal class WindowsDisplayMatching(
             mapOf(
                 "frameRate" to plan.frameRate, "mode" to mode?.describe(), "enableHdr" to plan.enableHdr, "hdr" to plan.hdr, "hdrOutput" to plan.hdrOutput,
                 "sdrWhite" to sdrWhite,
-                "hdrSet" to hdrSet, "modeSet" to modeSet, "held" to held,
+                "hdrSet" to hdrSet, "modeSet" to modeSet, "held" to switches,
             ) + state.fields,
         )
     }
@@ -341,6 +382,9 @@ internal class WindowsDisplayMatching(
 
         /** How long a monitor takes to show a picture again after its mode or HDR state switched. */
         const val SETTLE_MS = 2_000L
+
+        /** How often the display under the window is looked at while something plays. */
+        const val WATCH_MS = 1_000L
 
         /** How long mpv's swapchain gets to leave HDR before the display does. */
         const val HINT_SETTLE_MS = 200L

@@ -8,7 +8,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit.MILLISECONDS
 import java.util.concurrent.TimeUnit.SECONDS
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -21,12 +23,11 @@ import kotlin.test.assertTrue
  */
 class WindowsDisplayMatchingTest {
     /** A 60 Hz monitor that also has 24 Hz; its way back to its own mode holds until [letGo]. */
-    private class Monitor : MatchedDisplay {
+    private class Monitor(override val device: String = """\\.\DISPLAY1""") : MatchedDisplay {
         @Volatile var current = HZ60
         val restoring = CountDownLatch(1)
         val letGo = CountDownLatch(1)
 
-        override val device = """\\.\DISPLAY1"""
         override fun currentMode() = current
         override fun modes() = listOf(HZ24, HZ60)
         override fun setMode(mode: Mode): Boolean {
@@ -106,6 +107,37 @@ class WindowsDisplayMatchingTest {
             host.apply(film(mode = null))
             assertTrue(applied.await(5, SECONDS))
             assertFalse(host.modeSwitched)
+        } finally {
+            matching.close()
+        }
+    }
+
+    /** The window dragged to a second monitor mid-play: one it only crosses doesn't count, the one it stays on does. */
+    @Test
+    fun aWindowThatStaysOnAnotherMonitorIsReported() = runBlocking {
+        val monitors = listOf(Monitor(), Monitor("""\\.\DISPLAY2"""))
+        val shown = AtomicInteger(0)
+        val matching = WindowsDisplayMatching(
+            window = { 1L },
+            displayOf = { monitors[shown.get()] },
+            recovery = DisplayRecovery({ null }, {}, "this", { true }, { null }),
+            onEvent = { _, _ -> },
+        )
+        try {
+            val host = matching.host(Player())
+            val moves = AtomicInteger(0)
+            val moved = CountDownLatch(1)
+            host.onDisplayChanged {
+                moves.incrementAndGet()
+                moved.countDown()
+            }
+            host.display()
+            assertFalse(moved.await(2500, MILLISECONDS), "it stayed")
+            shown.set(1)
+            assertTrue(moved.await(5, SECONDS))
+            host.display()
+            assertFalse(CountDownLatch(1).await(2500, MILLISECONDS))
+            assertEquals(1, moves.get(), "the display read again is the window's")
         } finally {
             matching.close()
         }

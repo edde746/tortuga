@@ -28,6 +28,13 @@ final class ApplePlaybackOutput: @preconcurrency PlaybackOutputHost {
         #endif
     }
 
+    /// A Mac's window moves between displays; an iPhone's, iPad's or Apple TV's player stays on its one.
+    func onDisplayChanged(listener: (() -> Void)?) {
+        #if os(macOS)
+        surface.onDisplayChange(listener)
+        #endif
+    }
+
     func apply(plan: OutputPlan) {
         surface.apply(plan)
         engine.setAudioPassthrough(plan.audioPassthrough)
