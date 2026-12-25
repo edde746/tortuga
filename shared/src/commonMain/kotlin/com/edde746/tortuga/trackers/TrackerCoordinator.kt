@@ -361,6 +361,8 @@ class TrackerCoordinator internal constructor(
             videoIsTitle(meta.id, videoId) -> TrackerMediaKind.MOVIE
             meta.video(videoId)?.seriesInfo != null -> TrackerMediaKind.EPISODE
             videoId == meta.titleVideoId -> TrackerMediaKind.MOVIE
+            // An episode its addon gives no number of its own, named by its IMDb episode.
+            meta.video(videoId)?.imdb != null -> TrackerMediaKind.EPISODE
             else -> return
         }
         val threshold = settings.settings(profileId).watchedThresholdPercent

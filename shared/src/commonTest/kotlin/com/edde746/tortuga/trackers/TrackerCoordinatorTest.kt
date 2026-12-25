@@ -1,6 +1,7 @@
 package com.edde746.tortuga.trackers
 
 import com.edde746.tortuga.data.sync.RemoteRecord
+import com.edde746.tortuga.model.ImdbEpisode
 import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.model.MetaItemPreview
 import com.edde746.tortuga.model.SeriesInfo
@@ -80,6 +81,22 @@ class TrackerCoordinatorTest {
         val trakt = f.log.first { it.service == TRAKT }.context!!
         assertEquals(TrackerContentType.ANIME, trakt.contentType)
         assertEquals(listOf("tt5626028", 1, 3), listOf(trakt.ids.imdb, trakt.season, trakt.episode), "the external numbering")
+    }
+
+    /** A room's episode without a meta of its own: only the place on IMDb the host sent says which it is. */
+    @Test
+    fun anEpisodeKnownByItsPlaceOnImdbAloneCounts() = runTest {
+        val f = fixture()
+        f.connect(TRAKT)
+        val show = MetaItem(
+            MetaItemPreview(id = "kitsu:100", type = "series", name = "An anime", imdbId = "tt5626028"),
+            videos = listOf(Video(id = "kitsu:100:3", imdb = ImdbEpisode("tt5626028", 1, 3))),
+        )
+        f.observer.onVideoStarted(show, "kitsu:100:3", at(0), playing = true)
+        f.drain()
+
+        assertEquals(listOf("scrobble START 0"), f.calls(TRAKT))
+        assertEquals(TrackerContentType.ANIME, f.log.first { it.service == TRAKT }.context!!.contentType)
     }
 
     @Test
