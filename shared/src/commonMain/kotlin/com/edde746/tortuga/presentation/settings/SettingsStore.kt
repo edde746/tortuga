@@ -38,8 +38,9 @@ import kotlinx.coroutines.withContext
  * Apple TV, Android TV), the Data section is.
  *
  * On a kids profile (and while the profile isn't read yet) only Playback, Device, Subtitles and About are offered,
- * and the profile card has no Edit profile: no addons, Home rows, trackers, account, downloads or data. The profile
- * starts as the session read it ([startProfile]), so a profile that isn't a kids profile has its sections at once.
+ * the profile card has no Edit profile, and About has no links, which open a web page: no addons, Home rows,
+ * trackers, account, downloads or data. The profile starts as the session read it ([startProfile]), so a profile that
+ * isn't a kids profile has its sections at once.
  *
  * Call everything on the main thread; [release] ends it.
  */
@@ -248,14 +249,14 @@ class SettingsStore internal constructor(
                 appName = T.app.name,
                 version = text.about.version(appVersion),
                 license = text.about.license,
-                sourceLabel = text.about.source,
-                licenseLabel = text.about.licenseLink,
+                sourceLabel = text.about.source.takeUnless { kids },
+                licenseLabel = text.about.licenseLink.takeUnless { kids },
                 traktCredit = text.about.traktCredit,
                 noticesHeader = text.about.notices,
                 notices = notices.map { AboutNoticeRow(it.name, it.license) },
                 notice = shownNotice?.let { index ->
                     val notice = notices[index]
-                    NoticePage(index, notice.name, notice.license, text.about.noticeLink, noticeTexts)
+                    NoticePage(index, notice.name, notice.license, text.about.noticeLink.takeUnless { kids }, noticeTexts)
                 },
                 secretsNotice = secrets.unprotectedFile?.let { text.about.secretsInFile(it) },
             ),

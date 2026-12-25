@@ -293,6 +293,11 @@ class SettingsStoreTest {
             assertNull(kids.state.value.section, "a cut section doesn't open")
             kids.editProfile()
             assertEquals(emptyList(), host.edited)
+            // Its links would open a web page.
+            assertNull(state.about.sourceLabel)
+            assertNull(state.about.licenseLabel)
+            kids.showNotice(0)
+            assertNull(assertNotNull(kids.state.value.about.notice).linkLabel)
             kids.release()
 
             data.close()

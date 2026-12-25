@@ -25,7 +25,8 @@ import dev.edde746.focus.rememberFocus
 import dev.edde746.focus.rememberFocusMemory
 
 /**
- * About: the app and its version, what the GPL-3.0 means with links to the source and the licence, where the sign-ins
+ * About: the app and its version, what the GPL-3.0 means with links to the source and the licence (none on a kids
+ * profile), where the sign-ins
  * lie unencrypted when they do ([AboutUiState.secretsNotice]), the Trakt credit under them, and every third-party
  * component with its licence, each row showing its page ([onShowNotice]): the page
  * ([NoticePane]) takes the list's place while [AboutUiState.notice] is set, and the list comes back where it was left,
@@ -60,9 +61,15 @@ internal fun AboutPane(
                 Text(about.appName, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
                 Text(about.version, style = MaterialTheme.typography.titleSmall, color = TortugaColors.TextMuted)
                 Text(about.license, style = MaterialTheme.typography.bodyMedium)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TortugaButton(about.sourceLabel, onSource, Modifier.layoutProbe("settings.about.source"), style = ButtonStyle.PRIMARY, icon = SettingsIcons.Code)
-                    TortugaButton(about.licenseLabel, onLicense, Modifier.layoutProbe("settings.about.license"), style = ButtonStyle.SECONDARY, icon = SettingsIcons.Description)
+                if (about.sourceLabel != null || about.licenseLabel != null) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        about.sourceLabel?.let {
+                            TortugaButton(it, onSource, Modifier.layoutProbe("settings.about.source"), style = ButtonStyle.PRIMARY, icon = SettingsIcons.Code)
+                        }
+                        about.licenseLabel?.let {
+                            TortugaButton(it, onLicense, Modifier.layoutProbe("settings.about.license"), style = ButtonStyle.SECONDARY, icon = SettingsIcons.Description)
+                        }
+                    }
                 }
             }
         }

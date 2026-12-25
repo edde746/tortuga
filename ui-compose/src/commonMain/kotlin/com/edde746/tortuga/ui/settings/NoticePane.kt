@@ -1,6 +1,7 @@
 package com.edde746.tortuga.ui.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -34,6 +35,7 @@ import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.contentDirection
 import dev.edde746.focus.FocusInto
+import dev.edde746.focus.focusGrowth
 import dev.edde746.focus.scrollPastControls
 
 /**
@@ -42,7 +44,7 @@ import dev.edde746.focus.scrollPastControls
  * of its licence files, the file's path in a group heading's style over its paragraphs, nothing while they are read.
  * One lazy column in the panes' content column, a paragraph per item, since some components' texts run to megabytes
  * (Google Play services' AARs' third-party licences); on a remote, Down from the button scrolls the text with focus
- * staying on the button ([scrollPastControls]). The text can be selected, but on TV, where the selection would be a
+ * staying on the button ([scrollPastControls]). Without the button (a kids profile) the card takes its focus. The text can be selected, but on TV, where the selection would be a
  * focus stop of its own.
  *
  * Harness names: `settings.notice.link`, `settings.notice.text` (the first licence file's heading).
@@ -60,15 +62,23 @@ internal fun NoticePane(page: NoticePage, onLink: () -> Unit, modifier: Modifier
             contentPadding = PaddingValues(start = dimens.screenPadding, end = dimens.screenPadding, top = dimens.focus.reach, bottom = dimens.sectionSpacing),
         ) {
             item(key = "card") {
+                val shape = MaterialTheme.shapes.large
+                val stop = if (page.linkLabel == null) {
+                    Modifier.focusRequester(link).focusGrowth(shape, ring = true, grows = false).focusable()
+                } else {
+                    Modifier
+                }
                 Column(
-                    Modifier.fillMaxWidth().background(TortugaColors.SurfaceHigh, MaterialTheme.shapes.large).padding(20.dp),
+                    stop.fillMaxWidth().background(TortugaColors.SurfaceHigh, shape).padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(page.license, style = MaterialTheme.typography.titleMedium)
-                    TortugaButton(
-                        page.linkLabel, onLink, Modifier.focusRequester(link).layoutProbe("settings.notice.link"),
-                        style = ButtonStyle.SECONDARY, icon = TortugaIcons.OpenInNew,
-                    )
+                    page.linkLabel?.let {
+                        TortugaButton(
+                            it, onLink, Modifier.focusRequester(link).layoutProbe("settings.notice.link"),
+                            style = ButtonStyle.SECONDARY, icon = TortugaIcons.OpenInNew,
+                        )
+                    }
                 }
             }
             page.texts?.forEachIndexed { index, text -> noticeText(index, text) }

@@ -84,6 +84,7 @@ enum class SettingsSection {
  * Version, licence, the Trakt credit and third-party notices.
  *
  * @param license what the GPL-3.0 means for the user, with where the source is.
+ * @param sourceLabel the link to the source code; null on a kids profile, which opens no web page, as [licenseLabel].
  * @param traktCredit "Tortuga uses Trakt but is not endorsed or certified by Trakt.", which Trakt's API Use Policy asks
  *   every app using its API to show on its About page.
  * @param notices every third-party component in this build and its licence; `showNotice(index)` shows its page
@@ -96,8 +97,8 @@ data class AboutUiState(
     val appName: String,
     val version: String,
     val license: String,
-    val sourceLabel: String,
-    val licenseLabel: String,
+    val sourceLabel: String?,
+    val licenseLabel: String?,
     val traktCredit: String,
     val noticesHeader: String,
     val notices: List<AboutNoticeRow>,
@@ -110,7 +111,8 @@ data class AboutNoticeRow(val name: String, val license: String)
 
 /**
  * A third-party component's page (`showNotice(index)`; `closeNotice` goes back to About's list): its name, licence
- * (SPDX), the label of the link to its project's page (`openNotice(index)` with [index]) and its licence texts, which
+ * (SPDX), the label of the link to its project's page (`openNotice(index)` with [index]; null on a kids profile, which
+ * opens no web page) and its licence texts, which
  * the app carries in its bundled resources: null while they are read, then one per file. None when the app lacks them
  * (the builds' checks keep that from happening), and then the page has its licence and link only.
  */
@@ -118,7 +120,7 @@ data class NoticePage(
     val index: Int,
     val name: String,
     val license: String,
-    val linkLabel: String,
+    val linkLabel: String?,
     val texts: List<NoticeText>?,
 )
 

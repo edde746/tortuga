@@ -2,10 +2,11 @@ import SwiftUI
 import TortugaKit
 
 /// A third-party component's page over About (`NoticePage`; its title names the component, Back closes it): its licence
-/// and a link to its project's page in a group as About's own, then each of its licence files, the file's path as the
+/// and a link to its project's page (none on a kids profile) in a group as About's own, then each of its licence files, the file's path as the
 /// group's header over its paragraphs (on the page's background; on the Mac in the group's fill, as the Mac's form draws
 /// its rows), nothing while they are read. The text can be selected on iOS and macOS. Apple TV has nothing to focus in
-/// the text: Down scrolls it by half a screen and Up back, focus staying on the link (`RemoteScroll`; the scroll view
+/// the text: Down scrolls it by half a screen and Up back, focus staying on the link, or without one on the licence
+/// (`RemoteScroll`; the scroll view
 /// gets no move command of its own, so the page handles it).
 ///
 /// On iOS the page is a settings form, whose rows are made as they scroll in. On Apple TV and the Mac a form makes every
@@ -28,15 +29,17 @@ struct NoticePane: View {
             Section {
                 Text(page.license)
                     .font(.headline)
-                SettingsLinkRow(
-                    title: page.linkLabel,
-                    systemImage: "safari",
-                    trailingSymbol: "arrow.up.forward",
-                    id: "settings.notice.link"
-                ) {
-                    store.openNotice(index: page.index)
+                if let label = page.linkLabel {
+                    SettingsLinkRow(
+                        title: label,
+                        systemImage: "safari",
+                        trailingSymbol: "arrow.up.forward",
+                        id: "settings.notice.link"
+                    ) {
+                        store.openNotice(index: page.index)
+                    }
+                    .accessibilityAddTraits(.isLink)
                 }
-                .accessibilityAddTraits(.isLink)
             }
             ForEach(Array((page.texts ?? []).enumerated()), id: \.offset) { file, text in
                 Section {
@@ -121,27 +124,30 @@ struct NoticePane: View {
                 .padding(.horizontal, Self.rowInset)
                 .frame(maxWidth: .infinity, minHeight: Self.rowHeight, alignment: .leading)
                 .background(Palette.surfaceContainer, in: RoundedRectangle(cornerRadius: Radius.large, style: .continuous))
-            Button {
-                store.openNotice(index: page.index)
-            } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: "safari")
-                        .frame(width: 48)
-                        .foregroundStyle(.secondary)
-                        .accessibilityHidden(true)
-                    Text(page.linkLabel)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: "arrow.up.forward")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.tertiary)
-                        .accessibilityHidden(true)
+                .focusable(page.linkLabel == nil)
+            if let label = page.linkLabel {
+                Button {
+                    store.openNotice(index: page.index)
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "safari")
+                            .frame(width: 48)
+                            .foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
+                        Text(label)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Image(systemName: "arrow.up.forward")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.tertiary)
+                            .accessibilityHidden(true)
+                    }
+                    .padding(.horizontal, Self.rowInset)
+                    .frame(minHeight: Self.rowHeight)
                 }
-                .padding(.horizontal, Self.rowInset)
-                .frame(minHeight: Self.rowHeight)
+                .buttonStyle(SurfaceButtonStyle(radius: Radius.large))
+                .accessibilityIdentifier("settings.notice.link")
+                .accessibilityAddTraits(.isLink)
             }
-            .buttonStyle(SurfaceButtonStyle(radius: Radius.large))
-            .accessibilityIdentifier("settings.notice.link")
-            .accessibilityAddTraits(.isLink)
         }
     }
 
@@ -163,18 +169,20 @@ struct NoticePane: View {
                 .font(.headline)
                 .padding(.horizontal, Self.rowInset)
                 .frame(maxWidth: .infinity, minHeight: Self.rowHeight, alignment: .leading)
-            hairline
-            SettingsLinkRow(
-                title: page.linkLabel,
-                systemImage: "safari",
-                trailingSymbol: "arrow.up.forward",
-                id: "settings.notice.link"
-            ) {
-                store.openNotice(index: page.index)
+            if let label = page.linkLabel {
+                hairline
+                SettingsLinkRow(
+                    title: label,
+                    systemImage: "safari",
+                    trailingSymbol: "arrow.up.forward",
+                    id: "settings.notice.link"
+                ) {
+                    store.openNotice(index: page.index)
+                }
+                .accessibilityAddTraits(.isLink)
+                .padding(.horizontal, Self.rowInset)
+                .frame(minHeight: Self.rowHeight)
             }
-            .accessibilityAddTraits(.isLink)
-            .padding(.horizontal, Self.rowInset)
-            .frame(minHeight: Self.rowHeight)
         }
         .background(Self.groupFill, in: RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
     }

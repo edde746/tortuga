@@ -1,8 +1,8 @@
 import SwiftUI
 import TortugaKit
 
-/// About: the app and its version, what the GPL-3.0 means with links to the source and the licence, the Trakt credit
-/// under them, and every third-party component with its licence, each opening its page in the app (`NoticePane`).
+/// About: the app and its version, what the GPL-3.0 means with links to the source and the licence (none on a kids
+/// profile), the Trakt credit under them, and every third-party component with its licence, each opening its page in the app (`NoticePane`).
 ///
 /// Accessibility identifiers: `settings.about.source`, `settings.about.license`, `settings.about.notice.<i>`.
 struct AboutPane: View {
@@ -20,22 +20,26 @@ struct AboutPane: View {
                 Text(about.license)
                     .font(.callout)
                     .fixedSize(horizontal: false, vertical: true)
-                SettingsLinkRow(
-                    title: about.sourceLabel,
-                    systemImage: "chevron.left.forwardslash.chevron.right",
-                    trailingSymbol: "arrow.up.forward",
-                    id: "settings.about.source",
-                    action: store.openSourceCode
-                )
-                .accessibilityAddTraits(.isLink)
-                SettingsLinkRow(
-                    title: about.licenseLabel,
-                    systemImage: "doc.text",
-                    trailingSymbol: "arrow.up.forward",
-                    id: "settings.about.license",
-                    action: store.openLicense
-                )
-                .accessibilityAddTraits(.isLink)
+                if let label = about.sourceLabel {
+                    SettingsLinkRow(
+                        title: label,
+                        systemImage: "chevron.left.forwardslash.chevron.right",
+                        trailingSymbol: "arrow.up.forward",
+                        id: "settings.about.source",
+                        action: store.openSourceCode
+                    )
+                    .accessibilityAddTraits(.isLink)
+                }
+                if let label = about.licenseLabel {
+                    SettingsLinkRow(
+                        title: label,
+                        systemImage: "doc.text",
+                        trailingSymbol: "arrow.up.forward",
+                        id: "settings.about.license",
+                        action: store.openLicense
+                    )
+                    .accessibilityAddTraits(.isLink)
+                }
             } footer: {
                 Text(about.traktCredit)
             }
