@@ -28,6 +28,26 @@ class TrackChooserTest {
         assertEquals(portuguese, TrackChooser.audio(listOf(portuguese), listOf("pt-BR"), descriptions = false))
     }
 
+    @Test
+    fun aBareTagTakesTheRegionItsTitleNames() {
+        val brazilian = track(1, SUBTITLE, "por", title = "Brazilian Portuguese", default = true)
+        val european = track(2, SUBTITLE, "por", title = "Portuguese (European)")
+        val latin = track(3, SUBTITLE, "spa", title = "Latin American")
+        val castilian = track(4, SUBTITLE, "spa", title = "Español (España)")
+        val simplified = track(5, SUBTITLE, "chi", title = "简体中文")
+        val traditional = track(6, SUBTITLE, "chi", title = "Chinese (Traditional)")
+        val tracks = listOf(european, brazilian, castilian, latin, simplified, traditional)
+        for ((wanted, expected) in mapOf(
+            "pt-BR" to brazilian, "pt" to european, "es-419" to latin, "es" to castilian, "zh-Hant" to traditional, "zh" to simplified,
+        )) {
+            assertEquals(expected, TrackChooser.subtitle(tracks, "jpn", listOf(wanted), captions = false), wanted)
+            assertEquals(expected, TrackChooser.subtitle(tracks.reversed(), "jpn", listOf(wanted), captions = false), wanted)
+        }
+        // A tag with a region stands, whatever the title says.
+        val tagged = track(7, SUBTITLE, "pt-PT", title = "Brazil")
+        assertEquals(brazilian, TrackChooser.subtitle(listOf(tagged, brazilian), "jpn", listOf("pt-BR"), captions = false))
+    }
+
     private val englishDescription = track(4, AUDIO, "eng", visualImpaired = true)
 
     @Test
@@ -76,6 +96,21 @@ class TrackChooserTest {
         assertEquals(englishForced, TrackChooser.subtitle(subtitles, audioLanguage = "eng", preferred = listOf("en"), captions = false))
         assertEquals(japaneseForced, TrackChooser.subtitle(subtitles, audioLanguage = "jpn", preferred = listOf("ja", "en"), captions = false))
         assertNull(TrackChooser.subtitle(subtitles - englishForced, audioLanguage = "en", preferred = listOf("en"), captions = false))
+    }
+
+    @Test
+    fun aTrackOfSignsAloneCountsAsForced() {
+        val dialogue = track(2, SUBTITLE, "eng", title = "Dialogue")
+        for (title in listOf("Signs & Songs", "English [Songs/Signs]", "Signs")) {
+            val signs = track(1, SUBTITLE, "eng", title = title, default = true)
+            assertEquals(dialogue, TrackChooser.subtitle(listOf(signs, dialogue), "jpn", listOf("en"), captions = false), title)
+            assertEquals(signs, TrackChooser.subtitle(listOf(signs, dialogue), "eng", listOf("en"), captions = false), "$title under the dub")
+        }
+        for (title in listOf("Full + Signs & Songs", "Dialogue, Signs and Songs")) {
+            val full = track(1, SUBTITLE, "eng", title = title, default = true)
+            assertEquals(full, TrackChooser.subtitle(listOf(dialogue, full), "jpn", listOf("en"), captions = false), title)
+            assertNull(TrackChooser.subtitle(listOf(full, dialogue), "eng", listOf("en"), captions = false), title)
+        }
     }
 
     @Test

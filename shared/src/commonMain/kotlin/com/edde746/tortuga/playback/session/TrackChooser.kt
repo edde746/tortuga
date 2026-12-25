@@ -9,7 +9,8 @@ import com.edde746.tortuga.lang.localizedLanguageName
  * Picks audio and subtitle tracks by the profile's language preferences and the system's caption and
  * audio-description settings ([com.edde746.tortuga.playback.MediaAccessibilityPreferences]). Preferences are canonical
  * BCP 47 tags ([LanguageTags]), most preferred first; a track matches a preference by language, and one with the
- * preferred region or script too wins over one without.
+ * preferred region or script too wins over one without ([LanguageTags.match]). A track tagged with the bare language
+ * takes the region or script its title names ("Brazilian", "Latin American", "Traditional").
  *
  * Audio: the best track in the most preferred language the file has. Among equal matches: an audio description first
  * when the system asks for them and last otherwise, then not a commentary, then the default track, then file order.
@@ -40,7 +41,7 @@ internal object TrackChooser {
         best(audio, preferred, if (descriptions) describedFirst else describedLast)?.let { return it }
         val own = audio.firstOrNull { it.selected } ?: return null
         if (own.isDescriptive() == descriptions) return null
-        val language = LanguageTags.canonical(own.language) ?: return null
+        val language = own.tag() ?: return null
         return best(audio.filter { it.isDescriptive() == descriptions }, listOf(language), audioOrder)
     }
 
@@ -164,8 +165,32 @@ internal object TrackChooser {
         return if (candidate != null && candidate.lowercase().contains(wanted)) TITLE_NAMED else 0
     }
 
-    /** The track's language as a canonical tag: its own, else the one its title names; null when neither says. */
-    private fun Track.languageTag(): String? = LanguageTags.canonical(language) ?: title?.let(::namedLanguage)
+    /** The track's language as a canonical tag: its own ([tag]), else the one its title names; null when neither says. */
+    private fun Track.languageTag(): String? = tag() ?: title?.let(::namedLanguage)
+
+    /** The track's language tag in canonical form, with the region or script its title names where the tag has none. */
+    private fun Track.tag(): String? {
+        val tag = LanguageTags.canonical(language) ?: return null
+        val varieties = titleVarieties[tag] ?: return tag
+        val words = title?.lowercase()?.words() ?: return tag
+        return varieties.firstOrNull { (_, names) -> words.any { it in names } }?.first ?: tag
+    }
+
+    /** What titles call the varieties of the languages a preference can name with a region or script. */
+    private val titleVarieties: Map<String, List<Pair<String, Set<String>>>> = mapOf(
+        "pt" to listOf(
+            "pt-BR" to setOf("brazilian", "brazil", "brasileiro", "brasileira", "brasil", "br"),
+            "pt-PT" to setOf("european", "europeu", "europeia", "portugal"),
+        ),
+        "es" to listOf(
+            "es-419" to setOf("latin", "latino", "latina", "latam", "latinoamericano", "latinoamérica", "latinoamerica", "hispanoamérica"),
+            "es-ES" to setOf("castilian", "castellano", "european", "europeo", "spain", "españa"),
+        ),
+        "zh" to listOf(
+            "zh-Hant" to setOf("traditional", "cht", "繁體", "繁体", "繁體中文", "繁体中文", "繁中"),
+            "zh-Hans" to setOf("simplified", "chs", "简体", "簡體", "简体中文", "簡體中文", "简中"),
+        ),
+    )
 
     /** The language [title] names in English or in that language ("English [SDH]", "Français"), the longest name first. */
     private fun namedLanguage(title: String): String? {
@@ -188,7 +213,7 @@ internal object TrackChooser {
 
     /** The best of [tracks] for the first of [preferred] that any of them matches. */
     private fun best(tracks: List<Track>, preferred: List<String>, order: Comparator<Track>): Track? {
-        val tagged = tracks.mapNotNull { track -> LanguageTags.canonical(track.language)?.let { track to it } }
+        val tagged = tracks.mapNotNull { track -> track.tag()?.let { track to it } }
         for (wanted in preferred) {
             val matches = tagged.mapNotNull { (track, tag) -> LanguageTags.match(wanted, tag).takeIf { it > 0 }?.let { track to it } }
             if (matches.isEmpty()) continue
@@ -207,8 +232,15 @@ internal object TrackChooser {
 
     private val captionOrder: Comparator<Track> = compareBy<Track> { !it.isSdh() }.thenBy { it.external }.thenBy { !it.isDefault }
 
-    /** Containers often leave the flag unset and say it in the title ("English (Forced)"). */
-    private fun Track.isForced() = forced || title.mentions("forced")
+    /**
+     * Containers often leave the flag unset and say it in the title: "English (Forced)", or "Signs & Songs", which
+     * translates the picture's text alone unless it names the dialogue too ("Full + Signs").
+     */
+    private fun Track.isForced() = forced || title.mentions("forced") ||
+        title.mentions("signs") && fullWords.none { title.mentions(it) }
+
+    /** The words a title that names signs says it holds the dialogue with. */
+    private val fullWords = listOf("full", "dialogue", "dialogues", "dialog")
 
     /** Captions for the deaf and hard of hearing: the flag, or a title that says so ("English SDH", "English (CC)"). */
     private fun Track.isSdh() = hearingImpaired || title.mentions("sdh") || title.mentions("cc")
