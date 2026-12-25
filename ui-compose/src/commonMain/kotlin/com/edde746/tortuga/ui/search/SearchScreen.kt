@@ -35,6 +35,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
@@ -216,7 +217,8 @@ fun SearchScreen(
                 SearchBody.Hint -> EmptyState(T.browse.search.hint, icon = TortugaIcons.Search)
                 SearchBody.Loading -> LoadingState()
                 is SearchBody.Empty -> EmptyState(body.text, icon = TortugaIcons.Search)
-                is SearchBody.Results -> Results(body.groups, focus, onRetry, onLoadMore, onOpenItem, onItemMenu)
+                // Another search's results: a list of their own, at its top.
+                is SearchBody.Results -> key(state.searched) { Results(body.groups, focus, onRetry, onLoadMore, onOpenItem, onItemMenu) }
             }
             // What the last search came to, said by screen readers while focus stays in the field: a live region speaks
             // when its words change, so this one node stays through every phase, without words while a search runs.

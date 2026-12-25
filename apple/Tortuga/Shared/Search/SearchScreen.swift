@@ -234,10 +234,12 @@ struct SearchScreen: View {
         Group {
             switch onEnum(of: state.body) {
             case .results(let results):
+                // Another search's results that came at once: a list of their own, at its top.
                 Results(
-                    groups: results.groups, scroll: scroll, focus: $focus, onRetry: onRetry, onLoadMore: onLoadMore,
+                    groups: results.groups, scroll: scroll.of(state.searched), focus: $focus, onRetry: onRetry, onLoadMore: onLoadMore,
                     onOpenItem: onOpenItem, onItemMenu: onItemMenu
                 )
+                .id(state.searched)
             case .offline(let offline):
                 // Another query's results open at the top.
                 OfflineStateView(state: offline.offline, onOpenDownloads: onOpenDownloads).onAppear { scroll.y = 0 }

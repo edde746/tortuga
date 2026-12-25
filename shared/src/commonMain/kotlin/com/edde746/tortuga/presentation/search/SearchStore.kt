@@ -428,6 +428,7 @@ class SearchStore internal constructor(
         val found = groups.sumOf { it.items.size }
         return SearchUiState(
             query = query,
+            searched = searched,
             searching = loading && query.isNotBlank(),
             body = body,
             announcement = when {
