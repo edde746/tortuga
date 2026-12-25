@@ -14,9 +14,9 @@ import java.lang.invoke.MethodType
 import kotlin.math.roundToInt
 
 /**
- * The session's outputs (`wl_output`: each one's current mode and scale), read on a Wayland connection of its own
- * before the window opens, for the window's first size: a Wayland client never learns where the compositor will place
- * it, and KWin maps a window larger than its output as it is.
+ * The session's outputs (each one's current mode, and its logical size from xdg-output), read on a Wayland connection of
+ * its own before the window opens, for the window's first size: a Wayland client never learns where the compositor will
+ * place it, and KWin maps a window larger than its output as it is.
  */
 internal object WaylandOutputs {
     private const val TAG = "WaylandOutputs"
@@ -24,16 +24,46 @@ internal object WaylandOutputs {
     /** What the output's height loses to the window's title bar and a panel: room the content never gets. */
     private const val CHROME_HEIGHT = 80
 
-    /** An output's size in the compositor's logical pixels: its current mode over its scale, turned as it is. */
-    class Output(val width: Int, val height: Int, val scale: Int)
+    /** xdg-output's manager, which nearly every compositor has (KWin, Mutter, wlroots', Hyprland). */
+    private const val XDG_OUTPUT_MANAGER = "zxdg_output_manager_v1"
+
+    /** An output's size in the compositor's logical pixels, turned as it is, and its pixels per logical one. */
+    class Output(val width: Int, val height: Int, val scale: Float)
+
+    /** What the compositor announces of an output. */
+    class Announced {
+        /** `wl_output`'s: the current mode in pixels before [transform], and the scale, rounded up to a whole number. */
+        var width = 0
+        var height = 0
+        var scale = 1
+        var transform = 0
+
+        /** xdg-output's logical size, turned and at the real scale; 0 where the compositor has no xdg-output. */
+        var logicalWidth = 0
+        var logicalHeight = 0
+
+        /**
+         * The output; null without a mode. Its logical size is xdg-output's, as [scale] can't say 1.25 or 1.5: a
+         * compositor sends 2 for both. Without xdg-output, the mode over [scale].
+         */
+        fun output(): Output? {
+            if (width <= 0 || height <= 0) return null
+            val turned = transform % 2 == 1
+            val across = if (turned) height else width
+            val down = if (turned) width else height
+            if (logicalWidth > 0 && logicalHeight > 0) return Output(logicalWidth, logicalHeight, across.toFloat() / logicalWidth)
+            val whole = scale.coerceAtLeast(1)
+            return Output(across / whole, down / whole, whole.toFloat())
+        }
+    }
 
     /**
      * A content area of [widthDp]×[heightDp] at [pixelsPerDp] (the output's scale when null) in the window's dp (the
      * compositor's logical pixels), scaled down to fit the smallest output with the room for its title bar and a panel,
      * so it fits whichever output the compositor opens it on. As asked when no output can be read.
      */
-    fun fit(widthDp: Int, heightDp: Int, pixelsPerDp: Float?): Pair<Int, Int> {
-        val output = outputs().minByOrNull { it.width.toLong() * it.height } ?: return widthDp to heightDp
+    fun fit(widthDp: Int, heightDp: Int, pixelsPerDp: Float?, outputs: List<Output> = outputs()): Pair<Int, Int> {
+        val output = outputs.minByOrNull { it.width.toLong() * it.height } ?: return widthDp to heightDp
         val logicalPerDp = pixelsPerDp?.let { it / output.scale } ?: 1f
         val width = widthDp * logicalPerDp
         val height = heightDp * logicalPerDp
@@ -66,20 +96,21 @@ internal object WaylandOutputs {
                     val output = Arena.ofConfined().use { a ->
                         Wl.marshalArray(registry, 0, Wl.core("wl_output"), bound, a, name, a.allocateFrom("wl_output"), bound, MemorySegment.NULL)
                     }
-                    Listeners.outputs[output.address()] = Listeners.Mode()
+                    Listeners.outputs[output.address()] = Announced()
                     check(Wl.addListener.invokeWithArguments(output, Listeners.output, MemorySegment.NULL) as Int == 0) { "wl_proxy_add_listener failed" }
                     output
                 }
-                // The outputs' events (geometry, mode, scale, done) come with the next roundtrip.
+                val xdgOutputs = seen.xdgOutputManager?.let { name -> xdgOutputs(registry, name, outputs) }.orEmpty()
+                // The outputs' events (geometry, mode, scale, logical_size, done) come with the next roundtrip.
                 check(Wl.roundtrip.invokeWithArguments(display) as Int >= 0) { "the Wayland connection failed" }
+                for (xdgOutput in xdgOutputs) {
+                    Listeners.outputs.remove(xdgOutput.address())
+                    Wl.proxyDestroy.invokeWithArguments(xdgOutput)
+                }
                 return outputs.mapNotNull { output ->
-                    val mode = Listeners.outputs.remove(output.address())
+                    val announced = Listeners.outputs.remove(output.address())
                     Wl.proxyDestroy.invokeWithArguments(output)
-                    mode?.takeIf { it.width > 0 && it.height > 0 }?.let {
-                        val turned = it.transform % 2 == 1
-                        val scale = it.scale.coerceAtLeast(1)
-                        Output((if (turned) it.height else it.width) / scale, (if (turned) it.width else it.height) / scale, scale)
-                    }
+                    announced?.output()
                 }
             } finally {
                 Listeners.registries.remove(registry.address())
@@ -90,22 +121,58 @@ internal object WaylandOutputs {
         }
     }
 
+    /** The xdg-output of each of [outputs] from the manager [name], its events told to the output's [Announced]. */
+    private fun xdgOutputs(registry: MemorySegment, name: Int, outputs: List<MemorySegment>): List<MemorySegment> = Arena.ofConfined().use { a ->
+        // wl_registry.bind (opcode 0): name, interface, version, new_id
+        val manager = Wl.marshalArray(registry, 0, XdgOutput.manager, 1, a, name, a.allocateFrom(XDG_OUTPUT_MANAGER), 1, MemorySegment.NULL)
+        val made = outputs.map { output ->
+            // zxdg_output_manager_v1.get_xdg_output (opcode 1): new_id, wl_output
+            val xdgOutput = Wl.marshalArray(manager, 1, XdgOutput.output, 1, a, MemorySegment.NULL, output)
+            Listeners.outputs[xdgOutput.address()] = Listeners.outputs.getValue(output.address())
+            check(Wl.addListener.invokeWithArguments(xdgOutput, Listeners.xdgOutput, MemorySegment.NULL) as Int == 0) { "wl_proxy_add_listener failed" }
+            xdgOutput
+        }
+        Wl.proxyDestroy.invokeWithArguments(manager)
+        made
+    }
+
+    /** xdg-output's interfaces, version 1 (xdg-output-unstable-v1.xml). */
+    private object XdgOutput {
+        val manager: MemorySegment = WaylandInterface.allocate()
+        val output: MemorySegment = WaylandInterface.allocate()
+
+        init {
+            val destroy = WaylandInterface.Message("destroy", "", emptyList())
+            WaylandInterface.define(
+                manager, XDG_OUTPUT_MANAGER,
+                requests = listOf(destroy, WaylandInterface.Message("get_xdg_output", "no", listOf(output, Wl.core("wl_output")))),
+            )
+            WaylandInterface.define(
+                output, "zxdg_output_v1",
+                requests = listOf(destroy),
+                events = listOf(
+                    WaylandInterface.Message("logical_position", "ii", listOf(null, null)),
+                    WaylandInterface.Message("logical_size", "ii", listOf(null, null)),
+                    WaylandInterface.Message("done", "", emptyList()),
+                ),
+            )
+        }
+    }
+
     /** The registry's and the outputs' events, by their proxy, while [read] waits for them. */
     private object Listeners {
         class Seen {
             /** Each output's global name and version. */
             val outputs = mutableListOf<Pair<Int, Int>>()
-        }
 
-        class Mode {
-            var width = 0
-            var height = 0
-            var scale = 1
-            var transform = 0
+            /** xdg-output's manager's global name; null where the compositor has none. */
+            var xdgOutputManager: Int? = null
         }
 
         val registries = java.util.concurrent.ConcurrentHashMap<Long, Seen>()
-        val outputs = java.util.concurrent.ConcurrentHashMap<Long, Mode>()
+
+        /** By the output's proxy and by its xdg-output's. */
+        val outputs = java.util.concurrent.ConcurrentHashMap<Long, Announced>()
 
         /** `wl_output.mode`'s flag of the output's current mode. */
         private const val MODE_CURRENT = 0x1
@@ -114,7 +181,11 @@ internal object WaylandOutputs {
         @Suppress("unused") // the upcall's target
         fun global(data: MemorySegment, registry: MemorySegment, name: Int, iface: MemorySegment, version: Int) {
             try {
-                if (iface.reinterpret(Long.MAX_VALUE).getString(0) == "wl_output") registries[registry.address()]?.outputs?.add(name to version)
+                val seen = registries[registry.address()] ?: return
+                when (iface.reinterpret(Long.MAX_VALUE).getString(0)) {
+                    "wl_output" -> seen.outputs += name to version
+                    XDG_OUTPUT_MANAGER -> seen.xdgOutputManager = name
+                }
             } catch (_: Throwable) {
                 // Nothing crosses into libwayland.
             }
@@ -153,6 +224,19 @@ internal object WaylandOutputs {
             outputs[output.address()]?.scale = factor
         }
 
+        @JvmStatic
+        @Suppress("unused") // the upcall's target
+        fun logicalPosition(data: MemorySegment, xdgOutput: MemorySegment, x: Int, y: Int) = Unit
+
+        @JvmStatic
+        @Suppress("unused") // the upcall's target
+        fun logicalSize(data: MemorySegment, xdgOutput: MemorySegment, width: Int, height: Int) {
+            outputs[xdgOutput.address()]?.let {
+                it.logicalWidth = width
+                it.logicalHeight = height
+            }
+        }
+
         /** `struct wl_registry_listener`: global, global_remove. */
         val registry: MemorySegment = table(
             "global" to FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, JAVA_INT, ADDRESS, JAVA_INT),
@@ -165,6 +249,13 @@ internal object WaylandOutputs {
             "mode" to FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT),
             "done" to FunctionDescriptor.ofVoid(ADDRESS, ADDRESS),
             "scale" to FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, JAVA_INT),
+        )
+
+        /** `struct zxdg_output_v1_listener` of version 1: logical_position, logical_size, done. */
+        val xdgOutput: MemorySegment = table(
+            "logicalPosition" to FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, JAVA_INT, JAVA_INT),
+            "logicalSize" to FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, JAVA_INT, JAVA_INT),
+            "done" to FunctionDescriptor.ofVoid(ADDRESS, ADDRESS),
         )
 
         /** A listener struct of upcall stubs to this object's functions of these names. */

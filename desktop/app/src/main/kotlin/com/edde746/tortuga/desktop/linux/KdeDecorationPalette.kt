@@ -184,37 +184,17 @@ internal object KdeDecorationPalette {
 
     /** The interface tables (`struct wl_interface`, `struct wl_message`) of KDE's decoration palette protocol. */
     private object Protocols {
-        private val arena = Arena.global()
-        val manager: MemorySegment = arena.allocate(INTERFACE_SIZE, 8)
-        val palette: MemorySegment = arena.allocate(INTERFACE_SIZE, 8)
+        val manager: MemorySegment = WaylandInterface.allocate()
+        val palette: MemorySegment = WaylandInterface.allocate()
 
         init {
             // org_kde_kwin_server_decoration_palette_manager v1: create(new_id palette, object wl_surface)
-            define(manager, MANAGER, listOf(Message("create", "no", listOf(palette, Wl.core("wl_surface")))))
+            WaylandInterface.define(manager, MANAGER, requests = listOf(WaylandInterface.Message("create", "no", listOf(palette, Wl.core("wl_surface")))))
             // org_kde_kwin_server_decoration_palette v1: set_palette(string), release()
-            define(palette, "org_kde_kwin_server_decoration_palette", listOf(Message("set_palette", "s", listOf(null)), Message("release", "", emptyList())))
-        }
-
-        private class Message(val name: String, val signature: String, val types: List<MemorySegment?>)
-
-        private fun define(iface: MemorySegment, name: String, requests: List<Message>) {
-            val messages = arena.allocate(MESSAGE_SIZE * requests.size, 8)
-            requests.forEachIndexed { i, m ->
-                val types = arena.allocate(8L * maxOf(1, m.types.size), 8)
-                m.types.forEachIndexed { j, t -> types.set(ADDRESS, 8L * j, t ?: MemorySegment.NULL) }
-                messages.set(ADDRESS, MESSAGE_SIZE * i, arena.allocateFrom(m.name))
-                messages.set(ADDRESS, MESSAGE_SIZE * i + 8, arena.allocateFrom(m.signature))
-                messages.set(ADDRESS, MESSAGE_SIZE * i + 16, types)
-            }
-            iface.set(ADDRESS, 0, arena.allocateFrom(name))
-            iface.set(JAVA_INT, 8, 1)
-            iface.set(JAVA_INT, 12, requests.size)
-            iface.set(ADDRESS, 16, messages)
-            iface.set(JAVA_INT, 24, 0)
-            iface.set(ADDRESS, 32, MemorySegment.NULL)
+            WaylandInterface.define(
+                palette, "org_kde_kwin_server_decoration_palette",
+                requests = listOf(WaylandInterface.Message("set_palette", "s", listOf(null)), WaylandInterface.Message("release", "", emptyList())),
+            )
         }
     }
-
-    private const val INTERFACE_SIZE = 40L
-    private const val MESSAGE_SIZE = 24L
 }
