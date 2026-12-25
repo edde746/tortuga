@@ -291,6 +291,22 @@ class SearchStoreTest {
         assertEquals(2, asked(), "a failed catalog is asked again")
     }
 
+    /** Retry leaves the failed group where it is, first failed, then loading: the results never give way to a spinner. */
+    @Test
+    fun retryKeepsTheGroupsShown() = runTest {
+        val f = Fixture(this)
+        val store = f.store(listOf(lists), query = "shawshank")
+        advanceTimeBy(6.seconds)
+        runCurrent()
+        val shown = store.state.value.groups.map { it.title }
+        assertEquals(2, shown.size)
+        store.retry()
+        assertEquals(shown, store.state.value.groups.map { it.title }, "as Retry is pressed")
+        runCurrent()
+        assertEquals(shown, store.state.value.groups.map { it.title }, "while the catalogs are asked")
+        assertEquals(2, f.env.http.catalogRequests.count { it == "lists.example.com movie/people/search=shawshank" })
+    }
+
     @Test
     fun aGroupScrolledToItsEndLoadsItsNextPage() = runTest {
         val f = Fixture(this)

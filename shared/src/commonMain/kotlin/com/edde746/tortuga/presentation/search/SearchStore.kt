@@ -282,10 +282,12 @@ class SearchStore internal constructor(
         publish()
     }
 
-    /** Asks every catalog again (answers still fresh in the response cache come from there). */
+    /**
+     * Asks every catalog again (answers still fresh in the response cache come from there). The groups stay as they show
+     * until the first states come, so the Retry pressed keeps focus.
+     */
     fun retry() {
         searched?.let(::start)
-        publish()
     }
 
     /**
