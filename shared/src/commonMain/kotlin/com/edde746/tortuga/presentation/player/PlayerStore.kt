@@ -373,11 +373,13 @@ class PlayerStore(
 
     /**
      * Something the viewer does now: not focus moving by itself (the controls taking it as they show), nor the rest of
-     * a press whose start counted, which can itself have brought the prompt up (a seek into the credits).
+     * a press or a touch whose start counted, during which the prompt can have come up (a seek into the credits, a
+     * finger held for speed until they start).
      */
     private fun InputEvent.isNewInput(): Boolean = when (this) {
-        is InputEvent.ControlFocus, is InputEvent.KeyUp, is InputEvent.PointerUp -> false
+        is InputEvent.ControlFocus, is InputEvent.KeyUp, is InputEvent.PointerUp, InputEvent.PinchEnd -> false
         is InputEvent.KeyDown -> !repeat
+        is InputEvent.Hold -> held
         else -> true
     }
 

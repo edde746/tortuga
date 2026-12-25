@@ -164,6 +164,20 @@ class UpNextTest {
         assertNull(state.prompt?.progress, "a new press still stops it")
     }
 
+    /** A finger held for 2x, or two pinching, until it comes up: lifting them is no new touch. */
+    @Test
+    fun fingersLiftedOffLeaveItCounting() = playerTest(InputProfile.TOUCH) {
+        sessionInfo { it.copy(nextEpisode = next) }
+        playing(position = 580.0, duration = 600.0)
+        input(InputEvent.Hold(true))
+        position(590.0)
+        input(InputEvent.Hold(false))
+        input(InputEvent.PinchEnd)
+        assertNotNull(state.prompt?.progress)
+        input(InputEvent.Hold(true))
+        assertNull(state.prompt?.progress, "a finger held on it anew stops it")
+    }
+
     /** A call interrupts the countdown: it waits while paused and goes on with the video. */
     @Test
     fun theSystemsPauseAndResumeLeaveIt() = playerTest {
