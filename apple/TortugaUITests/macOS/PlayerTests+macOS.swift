@@ -562,16 +562,20 @@ extension PlayerTests {
         if !waitUntil(3, { (playerPosition() ?? 99) < 5 }) { fail("0 after Tab leaves the video at \(playerPosition() ?? 0) s") }
     }
 
-    /// With the system's Keyboard navigation (System Settings, Keyboard; the test needs it on), Tab moves the keyboard to
-    /// the speed button of the playing remux, where 0 still jumps to the start. Space opens its menu, under which the
-    /// controls stay past the 3 s they hide after; closed by Escape, they hide, and Space pauses again.
+    /// With the system's Keyboard navigation (System Settings, Keyboard; the test needs it on), Shift-Tab moves the
+    /// keyboard from the video past the lists under the player to the last control, and Tab to the speed button of the
+    /// playing remux, where 0 still jumps to the start. Space opens its menu, under which the controls stay past the 3 s
+    /// they hide after; closed by Escape, they hide, and Space pauses again.
     func testKeyboardNavigationKeepsTheKeysAndTheControls() throws {
         try XCTSkipUnless(NSApplication.shared.isFullKeyboardAccessEnabled, "Keyboard navigation is off on this Mac")
-        try launchDev(addon: true, open: ["streams:movie:tt0111161:tt0111161"])
+        try launchDev(addon: true, open: ["board", "streams:movie:tt0111161:tt0111161"])
         ready(require("streams.row.0", timeout: 60, "the Streams screen lists the remux")).click()
         let video = require("player.video", "a click on the remux stream opens the player")
         requirePlayback(8, timeout: 90)
         showControls(video)
+        app.typeKey(.tab, modifierFlags: .shift)
+        let control = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'player.' AND hasKeyboardFocus == true")).firstMatch
+        if !control.exists(within: 3) { fail("Shift-Tab from the video doesn't reach the player's last control") }
         let speed = element("player.speed")
         func focused() -> Bool { speed.exists && speed.value(forKey: "hasKeyboardFocus") as? Bool == true }
         for _ in 0..<20 where !focused() { app.typeKey(.tab, modifierFlags: []) }

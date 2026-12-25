@@ -223,12 +223,14 @@ struct PlayerWindowChrome: NSViewRepresentable {
             updateTitleBarButtons()
         }
 
-        /// Moves the keyboard on from a list, once the move that brought it there is over.
+        /// Moves the keyboard on from a list, the way it came, once the move that brought it there is over. The window
+        /// tells the way only during that move.
         private func passLists() {
-            guard styled?.firstResponder is NSTableView else { return }
+            guard let window = styled, window.firstResponder is NSTableView else { return }
+            let back = window.keyViewSelectionDirection == .selectingPrevious
             DispatchQueue.main.async { [weak self] in
                 guard let window = self?.styled, window.firstResponder is NSTableView else { return }
-                if window.keyViewSelectionDirection == .selectingPrevious {
+                if back {
                     window.selectPreviousKeyView(nil)
                 } else {
                     window.selectNextKeyView(nil)
