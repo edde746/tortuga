@@ -69,8 +69,8 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
     private var startedLoad: KotlinLong?
     /// The last file mpv took (`open`), which a live stream's reload opens again (`reloadLive`).
     private var openedFile: LoadFile?
-    /// The load the app stopped (`stop`): its values still on their way to mpv open no file, and a refusal of one is
-    /// only logged.
+    /// The load the app stopped (`stop`): its values still on their way to mpv open no file, a refusal of one is only
+    /// logged, and its start gate never opens.
     private var stoppedLoad: Int64?
     /// The playback info shows (`setStatsWanted`).
     private var statsWanted = false
@@ -439,12 +439,24 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
         queue.async { [self, args] in mpv.command(args) }
     }
 
+    /// The file falls silent at once. On the Mac mpv unloads it. iOS and tvOS keep it in mpv, paused, until another load
+    /// replaces it or the engine goes: mpv's `stop` closes the audio output, which ends the app's audio session, so other
+    /// apps' audio would start up until the next file, and in the background that file couldn't take the session back
+    /// (`AVAudioSession.ErrorCode.cannotInterruptOthers`). A shut start gate holds the file: the state reports the
+    /// caller's pause, not this one, and a play asked for meanwhile doesn't start it.
     func stop() {
         queue.async { [self] in
             // First, so no reload of a live stream follows, nor the opening of a load whose values mpv hasn't answered.
-            stoppedLoad = lifecycle.state.loadId
+            let load = lifecycle.state.loadId
+            stoppedLoad = load
             lifecycle.stop()
+            #if os(macOS)
             mpv.command(["stop"])
+            #else
+            gate = StartGate(load: load)
+            lifecycle.hold(viewerPaused: lifecycle.state.paused)
+            setProperty("pause", "yes")
+            #endif
             publish()
         }
     }
@@ -1022,7 +1034,7 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
     /// Runs after every drain: opens the start gate once the first frame is up and the display is ready for the video's
     /// format, and keeps the display in step with the format after that.
     private func updateDisplay() {
-        guard lifecycle.state.loaded else { return }
+        guard lifecycle.state.loaded, lifecycle.state.loadId != stoppedLoad else { return }
         guard var shut = gate, !shut.presenting else {
             // A format change within the file (another video track, a stream that changes resolution or range), also
             // while the gate waits for the display: the surface's wait for the display then covers the new format too,
@@ -1080,7 +1092,7 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
     }
 
     private func openGate(_ load: Int64) {
-        guard let gate, gate.load == load else { return }
+        guard let gate, gate.load == load, load != stoppedLoad else { return }
         self.gate = nil
         // While the gate holds, the state's pause is the caller's.
         let paused = lifecycle.state.paused
@@ -1160,7 +1172,8 @@ private struct StatsReading {
 
 /// Each load starts paused and plays once its first frame is up and the display is set up for the video: on tvOS
 /// that can be an HDMI mode switch that blanks the screen for seconds, and playing through it would lose the start.
-/// Until it opens the lifecycle holds: the state buffers, and reports the caller's pause.
+/// Until it opens the lifecycle holds: the state buffers, and reports the caller's pause. A stopped load's stays shut
+/// (`MpvPlayerEngine.stop`).
 private struct StartGate: Equatable {
     /// The load it holds the start of (`MpvLifecycle.load`).
     let load: Int64

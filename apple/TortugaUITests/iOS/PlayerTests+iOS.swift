@@ -1009,6 +1009,33 @@ extension PlayerTests {
         if darkest >= 0.005 { fail("the picture never went black while the next episode loaded: the darkest \(darkest), the first episode's \(lit)") }
     }
 
+    /// Home early in tortuga-series's first episode (20 s), played from the "Tortuga Slow Open" source (its links open 3 s
+    /// late): up next runs out while the app is away, nothing plays until the second episode opens, and that one plays
+    /// in the background too: back in the app after 30 s and paused, it is seconds further than it can have played since.
+    func testTheNextEpisodePlaysWithTheAppInTheBackground() throws {
+        let opening = try addonURL.replacingOccurrences(of: "/manifest.json", with: "/sources/opening/manifest.json")
+        try launchDev(
+            addon: true,
+            open: ["board", "detail:series:tortuga-series", "streams:series:tortuga-series:tortuga-series:1:1"],
+            arguments: ["--dev-addon", opening]
+        )
+        ready(require("streams.row.2", timeout: 60, "the first episode's Streams sheet lists the late-opening source's stream")).tap()
+        let video = require("player.video", timeout: 20, "a tap on the stream opens the player")
+        requirePlayback(1, timeout: 90)
+        XCUIDevice.shared.press(.home)
+        var state = app.state
+        let running = holds(for: 30) {
+            state = app.state
+            return ![.notRunning, .runningBackgroundSuspended].contains(state)
+        }
+        if !running { fail("in the background the app is in state \(state.rawValue): the next episode didn't keep it running") }
+        let back = Date()
+        app.activate()
+        pauseOnEpisode("S1E2", video, "up next in the background")
+        let since = Date().timeIntervalSince(back), at = playerPosition() ?? 0
+        if at < since + 2 { fail("\(since) s back in the app the second episode is at \(at) s: it didn't play in the background") }
+    }
+
     /// In Arabic, laid out right to left, the player's episode line under the series' name ("م1:ح1 · What If...?") holds
     /// the test addon's Latin episode title whole between U+2068 and U+2069, so the title keeps "...?" at its end beside
     /// the code (tortuga-bidi's first episode; the controls shot as `bidi-player-ar` before the line is read).
