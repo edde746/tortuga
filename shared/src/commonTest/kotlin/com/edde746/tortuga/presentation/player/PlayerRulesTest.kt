@@ -135,8 +135,8 @@ class PlayerRulesTest {
 
     /**
      * What holds a TV remote over the video, each with buttons of its own: the open menu, the playback info, the error,
-     * the prompt button, the sleep timer's question and a guest's prompt. The controls alone, a guest's search and the
-     * spinner leave it to the video and the timeline.
+     * the prompt button by itself, the sleep timer's question and a guest's prompt. The controls alone, with the prompt
+     * button beside them too, a guest's search and the spinner leave it to the video and the timeline.
      */
     @Test
     fun theMenusCardsAndPromptsHoldTheRemoteAndTheControlsDoNot() = playerTest {
@@ -146,17 +146,18 @@ class PlayerRulesTest {
         assertTrue(shown.controlsVisible)
         assertFalse(shown.remoteHeld, "the controls alone")
         val room = assertNotNull(FakeWatch(canControl = true, canChangeEpisode = false).state.value)
+        fun upNext(withControls: Boolean) =
+            PlayerStates.upNext(NextEpisode(title = "Chapter Two", subtitle = "S1E2"), progress = null, secondsLeft = null, withControls = withControls)
         val holders = mapOf(
             "a menu" to shown.copy(menu = PlayerMenu.AUDIO),
             "the playback info" to shown.copy(infoVisible = true),
             "the error" to shown.copy(error = PlayerStates.error(PlaybackFailure.Engine(EngineError("loading failed")), alternatives = 0, retried = false)),
-            "the prompt button" to shown.copy(
-                prompt = PlayerStates.upNext(NextEpisode(title = "Chapter Two", subtitle = "S1E2"), progress = null, secondsLeft = null, withControls = false),
-            ),
+            "the prompt button" to shown.copy(prompt = upNext(withControls = false)),
             "still watching" to shown.copy(stillWatching = PlayerStates.stillWatching(30)),
             "a guest's prompt" to shown.copy(watch = room.copy(prompt = prompt)),
         )
         for ((what, held) in holders) assertTrue(held.remoteHeld, what)
+        assertFalse(shown.copy(prompt = upNext(withControls = true)).remoteHeld, "the prompt button beside the controls")
         assertFalse(shown.copy(watch = room.copy(matching = "Finding a file that matches Sam's (2 of 4)…")).remoteHeld, "a guest's search")
         assertFalse(shown.copy(status = PlaybackStatus.BUFFERING).remoteHeld, "the spinner")
     }

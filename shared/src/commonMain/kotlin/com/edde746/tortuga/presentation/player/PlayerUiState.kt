@@ -192,11 +192,13 @@ data class PlayerUiState(
 
     /**
      * Something over the video holds a TV remote, with buttons of its own to focus: the open menu or the playback info,
-     * the error, the prompt button, the sleep timer's question or a guest's prompt ([PlayerCentre.Prompt]). The video
-     * takes no press and a swipe on the remote's touch surface neither scrubs nor opens the info meanwhile.
+     * the error, the prompt button while it shows by itself (beside the controls, [PlayerPrompt.withControls], the
+     * timeline keeps the remote), the sleep timer's question or a guest's prompt ([PlayerCentre.Prompt]). The video takes
+     * no press and a swipe on the remote's touch surface neither scrubs nor opens the info meanwhile.
      */
     val remoteHeld: Boolean
-        get() = menu != null || infoVisible || error != null || prompt != null || stillWatching != null || centre is PlayerCentre.Prompt
+        get() = menu != null || infoVisible || error != null || prompt?.withControls == false || stillWatching != null ||
+            centre is PlayerCentre.Prompt
 }
 
 /**
