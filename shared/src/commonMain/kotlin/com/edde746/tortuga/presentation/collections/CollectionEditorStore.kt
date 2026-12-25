@@ -7,12 +7,14 @@ import com.edde746.tortuga.collections.CollectionSources
 import com.edde746.tortuga.collections.CollectionTooLargeException
 import com.edde746.tortuga.collections.CollectionViewMode
 import com.edde746.tortuga.collections.CollectionsRepository
+import com.edde746.tortuga.collections.SourceState
 import com.edde746.tortuga.collections.note
 import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.model.Descriptor
 import com.edde746.tortuga.model.Extras
 import com.edde746.tortuga.model.ManifestCatalog
 import com.edde746.tortuga.model.PosterShape
+import com.edde746.tortuga.presentation.board.RowFeed
 import com.edde746.tortuga.presentation.board.title
 import com.edde746.tortuga.presentation.board.trackerRowTitle
 import com.edde746.tortuga.presentation.board.typeLabelInText
@@ -237,7 +239,7 @@ class CollectionEditorStore internal constructor(
         }
         val source = choices[key] ?: return
         change {
-            editFolder { folder -> if (source in folder.sources) folder else folder.copy(sources = folder.sources + source) }
+            editFolder { folder -> if (shown(source) in folder.sources.map(::shown)) folder else folder.copy(sources = folder.sources + source) }
             genresOf = null
             pickerOpen = false
         }
@@ -489,7 +491,7 @@ class CollectionEditorStore internal constructor(
     /** The picker's groups; [choices] and [genreCatalogs] follow them. */
     private fun picker(): SourcePickerUiState {
         val text = T.collections.editor.picker
-        val have = folderIndex?.let { folders.getOrNull(it) }?.sources.orEmpty().toSet()
+        val have = folderIndex?.let { folders.getOrNull(it) }?.sources.orEmpty().mapTo(HashSet(), ::shown)
         val choices = LinkedHashMap<String, CollectionSource>()
         val genreCatalogs = LinkedHashMap<String, Pair<Descriptor, ManifestCatalog>>()
         this.choices = choices
@@ -500,7 +502,7 @@ class CollectionEditorStore internal constructor(
                 val key = "genre/$g"
                 val source = addonSource(addon, catalog, genre)
                 choices[key] = source
-                SourceChoice(key, genre, addon.manifest.name, source in have)
+                SourceChoice(key, genre, addon.manifest.name, shown(source) in have)
             }
             val group = SourcePickerGroup(T.browse.discover.genre, genres, loading = false, notes = emptyList())
             return SourcePickerUiState(listOf(group), genresOf = catalogTitle(catalog), urlForm = null)
@@ -516,7 +518,7 @@ class CollectionEditorStore internal constructor(
                     required.isEmpty() -> {
                         val source = addonSource(addon, catalog, genre = null)
                         choices[key] = source
-                        SourceChoice(key, catalogTitle(catalog), addon.manifest.name, source in have)
+                        SourceChoice(key, catalogTitle(catalog), addon.manifest.name, shown(source) in have)
                     }
                     else -> {
                         genreCatalogs[key] = addon to catalog
@@ -562,6 +564,16 @@ class CollectionEditorStore internal constructor(
                 )
             },
         )
+    }
+
+    /**
+     * What [source] shows now, by which the picker knows a choice the folder has already: an addon catalog's request,
+     * as one catalog can be stored with its installation and without; anything else [source] itself.
+     */
+    private fun shown(source: CollectionSource): Any {
+        if (source !is CollectionSource.AddonCatalog) return source
+        val feed = (CollectionSources.resolve(source, addons, trackers, traktLists) as? SourceState.Ready)?.feed
+        return (feed as? RowFeed.Addon)?.planned?.request ?: source
     }
 
     /** [catalog] of [addon] as a source; it names this installation when others have the same manifest id. */

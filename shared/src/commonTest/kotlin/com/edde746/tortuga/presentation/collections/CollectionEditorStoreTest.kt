@@ -158,6 +158,21 @@ class CollectionEditorStoreTest {
     }
 
     @Test
+    fun aCatalogStoredWithoutItsInstallationIsKnownInThePicker() = runTest {
+        val second = STUDIO.copy(transport = "https://studio.example/second/manifest.json".transportUrl())
+        val f = fixture(collectionId = "c", saved = collection(EMBER_MOVIES), addons = listOf(STUDIO, second))
+        f.store.openFolder(0)
+        f.store.openPicker()
+        val choices = f.state.picker!!.groups.first().choices
+        assertEquals(listOf(true, false, false, false, false, false), choices.map { it.added }, "the first installation's movies alone")
+        f.store.pick(choices[0].key)
+        assertEquals(1, f.state.folder?.sources?.size, "the same tab isn't added twice")
+        f.store.openPicker()
+        f.store.pick(choices[3].key)
+        assertEquals(2, f.state.folder?.sources?.size, "the second installation's is another")
+    }
+
+    @Test
     fun aMovedSourceKeepsItsKeyAndTwoOfTheSameHaveTwo() = runTest {
         val f = fixture(collectionId = "c", saved = collection(EMBER_MOVIES, EMBER_SERIES, EMBER_MOVIES))
         f.store.openFolder(0)
