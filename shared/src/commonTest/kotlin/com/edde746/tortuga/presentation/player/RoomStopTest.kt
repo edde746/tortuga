@@ -78,6 +78,24 @@ class RoomStopTest {
         assertTrue(player.state.canPlayPause, "Play is the way back")
     }
 
+    /** Apple TV's app leaving the screen, say, while the host has the room paused: the guest still follows the host's Play. */
+    @Test
+    fun theSystemsPauseOfAPausedPlayerLeavesTheRoomAsItIs() {
+        guest { watch ->
+            player.engineState { it.copy(paused = true) }
+            os(MediaCommand.SystemPause)
+            assertEquals(emptyList(), watch.here, "the guest stays in the room's playback")
+        }
+        runTest {
+            val watch = FakeWatch(canControl = true, canChangeEpisode = false)
+            Fixture(this, watch).run {
+                player.engineState { it.copy(paused = true) }
+                os(MediaCommand.SystemPause)
+            }
+            assertEquals(emptyList(), watch.presses, "the room is asked nothing")
+        }
+    }
+
     @Test
     fun aTransientLossRegainedJoinsTheRoomAgainAndPlays() = guest { watch ->
         os(MediaCommand.SystemPause)

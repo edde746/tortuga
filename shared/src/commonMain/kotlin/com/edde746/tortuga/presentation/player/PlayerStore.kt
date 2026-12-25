@@ -722,6 +722,8 @@ class PlayerStore(
             commitScrub()
             return execute(PlayerCommand.Play)
         }
+        // Paused already, the system's pause stops nothing: a guest whose room is paused stays in the room's playback.
+        if (command == PlayerCommand.SystemPause && paused.resolve(engineState.paused)) return
         val pausing = command == PlayerCommand.Pause ||
             command == PlayerCommand.TogglePause && !ended() && !paused.resolve(engineState.paused)
         if (pausing && !system) mutableUserPauses.tryEmit(Unit)
