@@ -235,7 +235,7 @@ WORDING = {
     "sv": ("Fungerar med Stremio-tillägg", r"Fungerar med Stremio-tillägg"),
     "th": ("ทำงานร่วมกับส่วนเสริม Stremio", r"ทำงานร่วมกับส่วนเสริม Stremio"),
     "tr": ("Stremio eklentileriyle çalışır", r"Stremio eklentileriyle çalış(ır|an)"),
-    "uk": ("Працює з додатками Stremio", r"Працює з додатками Stremio"),
+    "uk": ("Працює з доповненнями Stremio", r"Працює з доповненнями Stremio"),
     "vi": ("Hoạt động với tiện ích Stremio", r"Hoạt động với tiện ích Stremio"),
 }
 # Other apps and trademarks Apple keywords must not name (App Store Review Guidelines 2.3.7).
