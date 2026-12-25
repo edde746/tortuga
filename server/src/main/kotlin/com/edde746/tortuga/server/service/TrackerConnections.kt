@@ -336,9 +336,10 @@ class TrackerConnections(
         rejected: String?,
     ): TrackerAccessToken? {
         val refreshed = try {
-            // The provider counts the expiry from the system's clock; every check here counts by [clock].
+            // The provider dates the session by the system's clock; every check here counts by [clock].
             refresher.refresh(stored.session).let { session ->
-                session.copy(expiresAt = session.expiresAt?.let { clock.instant().epochSecond + (it - session.createdAt) })
+                val now = clock.instant().epochSecond
+                session.copy(createdAt = now, expiresAt = session.expiresAt?.let { now + (it - session.createdAt) })
             }
         } catch (e: Throwable) {
             val works = rejected != stored.session.accessToken && !stored.session.needsRefresh(clock.instant().epochSecond)
