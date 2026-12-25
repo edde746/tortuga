@@ -280,24 +280,20 @@ internal class DownloadWorker(private val env: DownloadEnv, private val transfer
 
     /**
      * The stored stream no longer resolves (403, 404, 410): its addon's streams are fetched again (the ones the title
-     * carries for the video, when that addon sends the title, then its `/stream` answer), past the cache, which may hold
-     * the dead link, and the same stream found as the stream history finds it ([StreamChoice.indexOfRemembered]); gone
-     * when the addon no longer offers it.
+     * carries for the video, when that addon sends the title, then its `/stream` answer), never from the cache, which
+     * may hold the dead link, and the same stream found as the stream history finds it
+     * ([StreamChoice.indexOfRemembered]); gone when the addon no longer offers it, tried again when it gave no answer.
      */
     private suspend fun findAgain(row: DownloadRow, choice: StreamChoice): Step {
         val addon = env.ownerAddons(row.id).firstOrNull { it.transportUrl == choice.addonUrl }
             ?: return Step.Stop(Outcome.Failed(DownloadFailureKind.STREAM_GONE))
-        val sentMeta = env.aggregator.meta(listOf(addon), row.type, row.metaId, fresh = true).last().firstOrNull()?.state
+        val sentMeta = env.aggregator.meta(listOf(addon), row.type, row.metaId, uncached = true).last().firstOrNull()?.state
         val carried = (sentMeta as? Loadable.Ready)?.content?.carriedStreams(row.videoId).orEmpty()
         val streams = carried.takeIf { StreamChoice.indexOfRemembered(it, addon.transportUrl, choice) >= 0 }
-            ?: when (val state = env.aggregator.streams(listOf(addon), row.type, row.videoId, fresh = true).last().firstOrNull()?.state) {
+            ?: when (val state = env.aggregator.streams(listOf(addon), row.type, row.videoId, uncached = true).last().firstOrNull()?.state) {
                 is Loadable.Ready -> state.content
-                is Loadable.Error -> when (val error = state.error) {
-                    AddonError.Timeout, is AddonError.Network -> return Step.Retry(DownloadFailure(DownloadFailureKind.NETWORK))
-                    is AddonError.Http -> if (error.status >= 500) return Step.Retry(DownloadFailure(DownloadFailureKind.NETWORK)) else emptyList()
-                    else -> emptyList()
-                }
-                Loadable.Loading, null -> emptyList()
+                // An addon with no `/stream` to ask offers only what its title carries.
+                else -> if (gaveNoAnswer(state ?: sentMeta)) return Step.Retry(DownloadFailure(DownloadFailureKind.NETWORK)) else emptyList()
             }
         val index = StreamChoice.indexOfRemembered(streams, addon.transportUrl, choice)
         if (index < 0) return Step.Stop(Outcome.Failed(DownloadFailureKind.STREAM_GONE))
@@ -308,6 +304,13 @@ internal class DownloadWorker(private val env: DownloadEnv, private val transfer
             is ResolveResult.Resolved -> go(row, result.stream)
             is ResolveResult.Failed -> step(result.failure)
         }
+    }
+
+    /** The addon couldn't be reached or its server failed, which says nothing about what it offers. */
+    private fun gaveNoAnswer(state: Loadable<*>?): Boolean = when (val error = (state as? Loadable.Error)?.error) {
+        AddonError.Timeout, is AddonError.Network -> true
+        is AddonError.Http -> error.status >= 500
+        else -> false
     }
 
     /**

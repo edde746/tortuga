@@ -56,10 +56,17 @@ class AddonAggregator(
 
     /**
      * Each addon's answer for the title, with the addon that sent it ([MetaItem.addon]) and as the answer to [id]
-     * ([MetaItem.askedBy]). [fresh] asks every addon past the transport's cache ([AddonTransport.resource]).
+     * ([MetaItem.askedBy]). With [uncached] every addon is asked, and one that fails has failed: no stored answer
+     * stands in for it.
      */
-    fun meta(addons: List<Descriptor>, type: String, id: String, fresh: Boolean = false): Flow<List<AddonLoadable<MetaItem>>> =
-        load(AggrRequest.meta(type, id).plan(addons), ContentKind.META, cachedHere = true, { addon, meta -> meta.copy(addon = addon).askedBy(id) }, fresh)
+    fun meta(addons: List<Descriptor>, type: String, id: String, uncached: Boolean = false): Flow<List<AddonLoadable<MetaItem>>> = load(
+        AggrRequest.meta(type, id).plan(addons),
+        ContentKind.META,
+        cachedHere = true,
+        { addon, meta -> meta.copy(addon = addon).askedBy(id) },
+        fresh = uncached,
+        fallback = !uncached,
+    )
 
     /**
      * The title's meta from [addons]: the first answer in the installed order, taken once every addon before it has
@@ -71,9 +78,15 @@ class AddonAggregator(
             .firstOrNull { states -> states.takeWhile { it.state !is Loadable.Ready }.none { it.state == Loadable.Loading } }
             ?.firstNotNullOfOrNull { (it.state as? Loadable.Ready)?.content }
 
-    /** Each addon's streams. [fresh] asks every addon past the transport's cache ([AddonTransport.resource]). */
-    fun streams(addons: List<Descriptor>, type: String, id: String, fresh: Boolean = false): Flow<List<AddonLoadable<List<Stream>>>> =
-        load(AggrRequest.streams(type, id).plan(addons), ContentKind.STREAMS, cachedHere = true, { _, streams -> streams }, fresh)
+    /** Each addon's streams; [uncached] as in [meta]. */
+    fun streams(addons: List<Descriptor>, type: String, id: String, uncached: Boolean = false): Flow<List<AddonLoadable<List<Stream>>>> = load(
+        AggrRequest.streams(type, id).plan(addons),
+        ContentKind.STREAMS,
+        cachedHere = true,
+        { _, streams -> streams },
+        fresh = uncached,
+        fallback = !uncached,
+    )
 
     /**
      * [streams] with each answer turned into [prepare]'s value (rows, badges) as it arrives, always off the main thread:
@@ -87,7 +100,7 @@ class AddonAggregator(
         fresh: Boolean = false,
         prepare: (Descriptor, List<Stream>) -> R,
     ): Flow<List<AddonLoadable<R>>> =
-        load(AggrRequest.streams(type, id).plan(addons), ContentKind.STREAMS, cachedHere = false, prepare, fresh, listTimeout)
+        load(AggrRequest.streams(type, id).plan(addons), ContentKind.STREAMS, cachedHere = false, prepare, fresh, timeout = listTimeout)
 
     /**
      * The streams of [videoId] of [meta], as [streams] gives them, after the ones [meta] carries for it
@@ -154,16 +167,20 @@ class AddonAggregator(
             return@flow
         }
         emit(Loadable.Loading)
-        emit(withContext(transport.parseDispatcher) { fetch(addonName, request, kind, fresh = false, perAddonTimeout, prepare) })
+        emit(withContext(transport.parseDispatcher) { fetch(addonName, request, kind, fresh = false, fallback = true, perAddonTimeout, prepare) })
     }
 
-    /** [cachedHere]: a cached answer is prepared in the collector's context, in the first emission. [fresh]: past the cache. */
+    /**
+     * [cachedHere]: a cached answer is prepared in the collector's context, in the first emission. [fresh] and
+     * [fallback] as in [AddonTransport.resource].
+     */
     private fun <T, R> load(
         plan: List<PlannedRequest>,
         kind: ContentKind<T>,
         cachedHere: Boolean,
         prepare: (Descriptor, T) -> R,
         fresh: Boolean = false,
+        fallback: Boolean = true,
         timeout: Duration = perAddonTimeout,
     ): Flow<List<AddonLoadable<R>>> = channelFlow {
         val states = plan.map { planned ->
@@ -180,7 +197,7 @@ class AddonAggregator(
             launch(transport.parseDispatcher) {
                 val planned = plan[index]
                 val state = addonPermits.getValue(planned.addon.transportUrl).withPermit {
-                    permits.withPermit { fetch(planned.addon.manifest.name, planned.request, kind, fresh, timeout) { prepare(planned.addon, it) } }
+                    permits.withPermit { fetch(planned.addon.manifest.name, planned.request, kind, fresh, fallback, timeout) { prepare(planned.addon, it) } }
                 }
                 update(lock, states, index, state)
             }
@@ -202,12 +219,13 @@ class AddonAggregator(
         request: ResourceRequest,
         kind: ContentKind<T>,
         fresh: Boolean,
+        fallback: Boolean,
         timeout: Duration,
         prepare: (T) -> R,
     ): Loadable<R> {
         val response = try {
-            withTimeoutOrNull(timeout) { transport.resource(request, fresh) }
-                ?: transport.staleIfError(request)
+            withTimeoutOrNull(timeout) { transport.resource(request, fresh, fallback) }
+                ?: (if (fallback) transport.staleIfError(request) else null)
                 ?: return Loadable.Error(AddonError.Timeout)
         } catch (e: AddonException) {
             Log.w(TAG, e.cause) { "$addonName: ${describe(request)} failed: ${e.error}" }

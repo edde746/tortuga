@@ -185,7 +185,11 @@ class DownloadManagerTest {
         var answers = 0
         h.routes["streams.example.com"] = {
             val stream = """{"url":"https://links.example/${++answers}","behaviorHints":{"filename":"film.mkv"}}"""
-            respond("""{"streams":[$stream]}""", headers = headers(HttpHeaders.CacheControl to "max-age=3600"))
+            if (answers == 2) {
+                respond("", HttpStatusCode.ServiceUnavailable)
+            } else {
+                respond("""{"streams":[$stream]}""", headers = headers(HttpHeaders.CacheControl to "max-age=3600"))
+            }
         }
         h.routes["links.example"] = { request ->
             if (request.url.segments.last() == "1") respond("", HttpStatusCode.Gone) else redirectTo("https://cdn.example/film.mkv")
@@ -196,9 +200,30 @@ class DownloadManagerTest {
 
         val id = manager.enqueue(h.profileId, FILM, FILM.id, choice(stream)).id
         h.settle()
+        assertEquals(DownloadStatus.QUEUED, h.download(id)?.status, "its addon is down: the stored answer doesn't stand in")
+        h.advance(DownloadWorker.RETRY_DELAY)
 
         assertEquals(DownloadStatus.COMPLETED, h.download(id)?.status)
-        assertEquals(2, answers)
+        assertEquals(3, answers)
+    }
+
+    /** The addon sends no streams but the ones its title carries: while it is down, the stream isn't gone. */
+    @Test
+    fun aDeadLinkATitleCarriesWaitsForItsAddon() = downloadsTest { h ->
+        h.serveCdn(bytes)
+        val stream = urlStream("https://links.example/play")
+        var asked = 0
+        h.serveMeta(listOf(SHOW.copy(videos = SHOW.videos.map { it.copy(streams = listOf(stream)) }))) { asked++ == 0 }
+        h.routes["links.example"] = { if (asked < 2) respond("", HttpStatusCode.Gone) else redirectTo("https://cdn.example/film.mkv") }
+        val profile = h.createProfile("Sam", listOf(META_ADDON))
+        val manager = h.install()
+
+        val id = manager.enqueue(profile, SHOW, "tt0903747:1:1", choice(stream, META_ADDON)).id
+        h.settle()
+        assertEquals(DownloadStatus.QUEUED, h.download(id)?.status)
+        h.advance(DownloadWorker.RETRY_DELAY)
+
+        assertEquals(DownloadStatus.COMPLETED, h.download(id)?.status)
     }
 
     @Test

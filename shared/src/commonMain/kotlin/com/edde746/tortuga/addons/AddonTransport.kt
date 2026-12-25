@@ -91,14 +91,15 @@ class AddonTransport(
     /**
      * Requests [request] from its addon, from [cache] when it holds a usable response. [fresh] (a refresh the user asked
      * for) skips the cache's fresh and stale answers and asks the addon; its answer is stored as any other, and a failed
-     * request still falls back to the cache's `staleError` answer. Either way a request already on its way is joined.
+     * request still falls back to the cache's `staleError` answer unless [fallback] is false. Either way a request
+     * already on its way is joined.
      */
-    suspend fun resource(request: ResourceRequest, fresh: Boolean = false): AddonResponse {
+    suspend fun resource(request: ResourceRequest, fresh: Boolean = false, fallback: Boolean = true): AddonResponse {
         if (!fresh) cached(request)?.let { return it }
         return try {
             answer(TransportUrl.resourceUrl(request.base, request.path), request)
         } catch (e: AddonException) {
-            staleIfError(request) ?: throw e
+            (if (fallback) staleIfError(request) else null) ?: throw e
         }
     }
 
