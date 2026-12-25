@@ -188,7 +188,6 @@ class DetailTitleTest {
         }
     }
 
-    /** The page's title is a heading, which a screen reader can move to: the name, and the logo that stands for it. */
     /** A backdrop that fails to load is none: the poster stands at the page's top, on TV behind it. */
     @Test
     fun aFailedBackdropGivesWayToThePoster() {
@@ -211,6 +210,7 @@ class DetailTitleTest {
         }
     }
 
+    /** The page's title is a heading, which a screen reader can move to: the name, and the logo that stands for it. */
     @Test
     fun theTitleIsAHeadingAsNameAndAsLogo() {
         val art = ImageBitmap(160, 90).also {
