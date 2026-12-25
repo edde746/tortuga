@@ -130,6 +130,18 @@ class SubtitleResolverTest {
         assertEquals(listOf("https://subs.example/es.srt"), found.more.map { it.url })
     }
 
+    /** A player opens what it is given: an addon's path to a file (on Windows, one on another computer) never reaches it. */
+    @Test
+    fun aSubtitleThatIsNoWebAddressIsLeftOut() = runTest {
+        val (_, resolver) = opensubs(
+            """{"subtitles":[{"id":"1","url":"file:////host.example/share/en.srt","lang":"eng"},{"id":"2","url":"\\\\host.example\\share\\en.srt","lang":"eng"},""" +
+                """{"id":"3","url":"https://subs.example/en.srt","lang":"eng"}]}""",
+        )
+        val own = listOf(Subtitles(id = "own", lang = "eng", url = "file:///C:/en.srt"))
+        val found = resolver.resolve(request.copy(streamSubtitles = own), listOf(subtitleAddon("opensubs")), wanted = listOf("en"))
+        assertEquals(listOf("https://subs.example/en.srt"), (found.added + found.more).map { it.url })
+    }
+
     @Test
     fun withoutAWantedLanguageTheAddonsSubtitlesAllWait() = runTest {
         val (_, resolver) = opensubs("""{"subtitles":[{"id":"1","url":"https://subs.example/es.srt","lang":"spa"}]}""")

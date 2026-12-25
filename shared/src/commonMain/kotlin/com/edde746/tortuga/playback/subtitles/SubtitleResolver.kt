@@ -11,6 +11,7 @@ import com.edde746.tortuga.model.ExtraValue
 import com.edde746.tortuga.model.Extras
 import com.edde746.tortuga.model.Subtitles
 import com.edde746.tortuga.model.withExtra
+import com.edde746.tortuga.net.WebUrl
 import com.edde746.tortuga.strings.T
 import kotlinx.coroutines.flow.last
 
@@ -55,7 +56,7 @@ data class SubtitleRequest(
  *
  * - Order: the stream's own first (they are made for that file), then each addon's in installed order, each list in
  *   the order the addon sent it (OpenSubtitles puts hash matches first).
- * - Duplicates (the same URL twice) are dropped.
+ * - Duplicates (the same URL twice) are dropped, and so is an address that is neither a web nor a `data:` one.
  * - Languages: the addon's code becomes a BCP 47 tag ([LanguageTags]: `eng` → `en`, `pob` → `pt-BR`). A `lang` that
  *   is no code ("English") is kept without a language and named by its text, as the SDK has clients show it.
  * - [FoundSubtitles.added]: up to [maxPerLanguage] per wanted language, most wanted language first, exact tags
@@ -105,7 +106,8 @@ class SubtitleResolver(
     }
 
     private fun pick(candidates: List<Candidate>, wanted: List<String>): FoundSubtitles {
-        val unique = candidates.distinctBy { it.url }
+        // An addon's text: a file's path must not reach a player, which opens it (on Windows even on another computer).
+        val unique = candidates.filter { WebUrl.isWeb(it.url) || WebUrl.scheme(it.url) == "data" }.distinctBy { it.url }
         val added = LinkedHashSet<Candidate>()
         for (language in wanted) {
             unique.asSequence()

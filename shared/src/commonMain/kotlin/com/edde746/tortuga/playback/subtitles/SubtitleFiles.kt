@@ -43,8 +43,8 @@ class SubtitleFiles internal constructor(
     private var prepared = false
 
     /**
-     * The file for the engine to add of the subtitle at [url]: [url] itself when it is no web address (a download's
-     * file), else the file fetched from it. Null when the fetch fails, answers more than [MAX_BYTES] or doesn't finish
+     * The file for the engine to add of the subtitle at [url]: [url] itself when it is no web address (a `data:`
+     * one), else the file fetched from it. Null when the fetch fails, answers more than [MAX_BYTES] or doesn't finish
      * within [TIMEOUT], which is logged: the video plays without it. Cancelling the caller cancels the fetch.
      */
     suspend fun local(url: String): String? {
