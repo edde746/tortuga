@@ -53,20 +53,25 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
@@ -111,6 +116,7 @@ import dev.edde746.focus.overlayOpener
 import dev.edde746.focus.rememberFocus
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlin.math.ceil
 
 /**
  * Brings the episodes to [shown] once ([scrollTo] with its index among them), then tells the store
@@ -555,23 +561,41 @@ private fun InformationRow(label: String, value: @Composable () -> Unit) {
 
 /**
  * A name that opens [onClick], styled as a link ([linkLook]). [separator] follows it (", " before the next name), in
- * the name's colour so it reads on the focus fill too.
+ * the name's colour so it reads on the focus fill too. A name wider than its line goes on under it, [separator] after its
+ * last word.
  */
 @Composable
 private fun TextLink(text: String, separator: String?, onClick: () -> Unit, modifier: Modifier) {
     val interactions = remember { MutableInteractionSource() }
     val look = linkLook(interactions)
-    Row(modifier.pointerHoverIcon(PointerIcon.Hand).overlayOpener().clickable(interactionSource = interactions, indication = null, onClick = onClick)) {
-        Text(
-            text,
-            style = MaterialTheme.typography.bodyMedium.contentDirection(),
-            color = look.content,
-            textDecoration = if (look.underlined) TextDecoration.Underline else null,
-            maxLines = 1,
-            // The fill reaches past the name without moving it.
-            modifier = Modifier.linkFill(look.fill, LinkFillReach),
-        )
-        if (separator != null) Text(separator, style = MaterialTheme.typography.bodyMedium, color = look.content, maxLines = 1)
+    val lines = remember { arrayOfNulls<TextLayoutResult>(1) }
+    Layout(
+        content = {
+            Text(
+                text,
+                style = MaterialTheme.typography.bodyMedium.contentDirection(),
+                color = look.content,
+                textDecoration = if (look.underlined) TextDecoration.Underline else null,
+                onTextLayout = { lines[0] = it },
+                // The fill reaches past the name without moving it.
+                modifier = Modifier.linkFill(look.fill, LinkFillReach),
+            )
+            Text(separator.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = look.content, maxLines = 1)
+        },
+        modifier = modifier.pointerHoverIcon(PointerIcon.Hand).overlayOpener().clickable(interactionSource = interactions, indication = null, onClick = onClick),
+    ) { (nameText, separatorText), constraints ->
+        val after = separatorText.measure(Constraints())
+        val name = nameText.measure(constraints.copy(minWidth = 0, minHeight = 0).offset(horizontal = -after.width))
+        val laid = lines[0]
+        val end = when {
+            laid == null || laid.lineCount < 2 -> name.width
+            layoutDirection == LayoutDirection.Ltr -> ceil(laid.getLineRight(laid.lineCount - 1)).toInt()
+            else -> name.width - laid.getLineLeft(laid.lineCount - 1).toInt()
+        }
+        layout(maxOf(name.width, end + after.width), name.height) {
+            name.placeRelative(0, 0)
+            after.placeRelative(end, name.height - after.height)
+        }
     }
 }
 

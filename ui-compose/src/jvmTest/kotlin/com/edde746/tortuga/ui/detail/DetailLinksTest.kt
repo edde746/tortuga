@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -15,9 +16,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.model.PosterShape
@@ -95,6 +98,24 @@ class DetailLinksTest {
         val label = onNodeWithText("Cast").getUnclippedBoundsInRoot()
         val name = onNodeWithText("Tim Robbins").getUnclippedBoundsInRoot()
         assertTrue(name.left >= label.right && name.top < label.bottom && name.bottom > label.top, "Cast is at $label, its first name at $name")
+    }
+
+    /** A name wider than the page's column goes on under itself, whole, its separator after its last word. */
+    @Test
+    fun aLongNameWrapsWithItsSeparatorAfterItsLastWord() = runComposeUiTest {
+        val long = "The Very Long Production Company Name That No Phone Has the Width for, Ltd"
+        val names = header.copy(linkGroups = listOf(DetailLinkGroup("Cast", listOf(DetailLink("link:3", long), DetailLink("link:4", "Ann Actor")))))
+        detail(state.copy(body = DetailBody.Loaded(names)), FormFactor.HANDHELD, 411, 1400) {}
+        val layouts = mutableListOf<TextLayoutResult>()
+        val name = onNodeWithText(long, useUnmergedTree = true)
+        name.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        val layout = layouts.single()
+        assertTrue(layout.lineCount > 1 && !layout.hasVisualOverflow, "${layout.lineCount} lines, cut: ${layout.hasVisualOverflow}")
+        val bounds = name.getUnclippedBoundsInRoot()
+        val separator = onNodeWithText(", ", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val end = bounds.left + with(density) { layout.getLineRight(layout.lineCount - 1).toDp() }
+        assertEquals(end.value, separator.left.value, 1.5f)
+        assertEquals(bounds.bottom.value, separator.bottom.value, 1f)
     }
 
     /** On TV the remote walks from the actions down to the names, one name at a time, and Select opens the one focused. */
