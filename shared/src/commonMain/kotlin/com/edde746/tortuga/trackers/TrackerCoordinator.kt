@@ -775,8 +775,8 @@ class TrackerCoordinator internal constructor(
      * it; until it is through, the title's line shows what it writes. A failure, or the service waiting out a rate
      * limit, queues it for a retry as a watched write is; a write that can't be queued, or whose retries are given up
      * on, goes back, and so does an add to a list that is full. Answers what the write came to: [WatchlistState.IDLE]
-     * through, [WatchlistState.QUEUED], [WatchlistState.FULL] or [WatchlistState.FAILED]; `null` when nothing was
-     * written (the tracker doesn't take the title, or its account signed out meanwhile).
+     * through, [WatchlistState.QUEUED], [WatchlistState.FULL] or [WatchlistState.FAILED], also when no ids the
+     * tracker knows the title by were found; `null` when its account signed out meanwhile.
      */
     fun setWatchlisted(type: String, id: String, meta: MetaItem?, service: TrackerService, listed: Boolean): Deferred<WatchlistState?> {
         val done = CompletableDeferred<WatchlistState?>()
@@ -784,8 +784,13 @@ class TrackerCoordinator internal constructor(
             try {
                 val sent = watchlistOrder.withLock {
                     loaded.await()
-                    val title = watchlistTitle(type, id, meta) ?: return@withLock null
-                    val (b, list) = listers(bound, title).firstOrNull { it.first.service == service } ?: return@withLock null
+                    val title = watchlistTitle(type, id, meta)
+                    val lister = title?.let { listers(bound, it) }?.firstOrNull { it.first.service == service }
+                    if (lister == null) {
+                        if (bound.any { it.service == service }) done.complete(WatchlistState.FAILED)
+                        return@withLock null
+                    }
+                    val (b, list) = lister
                     val key = watchlistKey(service, title.target)
                     list.membership.wrote(title.factKeys, listed, pending = true)
                     watchlistSends.update { it + (key to WatchlistState.SAVING) }

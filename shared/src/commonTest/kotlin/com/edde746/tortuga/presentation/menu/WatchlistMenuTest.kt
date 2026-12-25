@@ -101,6 +101,16 @@ class WatchlistMenuTest {
         assertEquals(listOf("addToWatchlist Add to Trakt watchlist"), actions.entries(), "it went back")
     }
 
+    /** A card's id alone, its title found by no addon and without ids the lists know. */
+    @Test
+    fun aTitleTheTrackerCantNameSaysTheAddFailed() = runTest {
+        val f = trackers(TRAKT)
+        actions(f).perform(SNAPSHOT.copy(id = "other:1"), null, MediaAction.ADD_TO_WATCHLIST, Host)
+        f.drain()
+        assertEquals(listOf("Couldn’t add \u2068The Shawshank Redemption\u2069 to Trakt watchlist."), notices)
+        assertEquals(emptyList(), f.calls(TRAKT))
+    }
+
     @Test
     fun aFullTraktListSaysSo() = runTest {
         val f = trackers(TRAKT)
