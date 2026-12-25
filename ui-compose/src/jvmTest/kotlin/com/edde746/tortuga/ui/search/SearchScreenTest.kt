@@ -14,6 +14,8 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -28,6 +30,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTextInput
@@ -69,6 +72,7 @@ import kotlin.test.assertTrue
 class SearchScreenTest {
     private val typed = mutableListOf<String>()
     private var clears = 0
+    private var submits = 0
     private var recent by mutableStateOf(listOf("matrix"))
 
     private val field = SemanticsMatcher.keyIsDefined(SemanticsProperties.IsEditable)
@@ -90,6 +94,28 @@ class SearchScreenTest {
         press(Key.DirectionDown)
         onNode(field).assertIsNotFocused().assert(editable(false))
         onNode(field).requestFocus().assertIsFocused().assert(editable(false))
+    }
+
+    /** The keyboard's search key searches and puts the keyboard away from over the results, focus staying on the field. */
+    @Test
+    fun theKeyboardsSearchKeySearchesAndPutsTheKeyboardAway() = runComposeUiTest {
+        var up = true
+        val keyboard = object : SoftwareKeyboardController {
+            override fun show() {
+                up = true
+            }
+
+            override fun hide() {
+                up = false
+            }
+        }
+        search(query = "dune", formFactor = FormFactor.HANDHELD, keyboard = keyboard)
+        onNode(field).requestFocus().performImeAction()
+        runOnIdle {
+            assertEquals(1, submits)
+            assertEquals(false, up, "the keyboard stays up")
+        }
+        onNode(field).assertIsFocused()
     }
 
     /**
@@ -217,10 +243,11 @@ class SearchScreenTest {
         formFactor: FormFactor = FormFactor.TV,
         probe: FocusedProbe = FocusedProbe(),
         groups: List<SearchGroup> = emptyList(),
+        keyboard: SoftwareKeyboardController? = null,
     ) = setContent {
         val text = remember { TextFieldState(query) }
         OnTextChange(text) { typed += it }
-        CompositionLocalProvider(LocalLayoutProbe provides probe) {
+        CompositionLocalProvider(LocalLayoutProbe provides probe, LocalSoftwareKeyboardController provides (keyboard ?: LocalSoftwareKeyboardController.current)) {
             TortugaTheme {
                 Box(Modifier.size(960.dp, 540.dp)) {
                     AdaptiveLayout(formFactor, Modifier.arrowKeyFocus()) {
@@ -237,7 +264,7 @@ class SearchScreenTest {
                             field = text,
                             fieldFocusAsked = false,
                             onFieldFocusTaken = {},
-                            onSubmit = {},
+                            onSubmit = { submits++ },
                             onClear = {
                                 text.clearText()
                                 clears++

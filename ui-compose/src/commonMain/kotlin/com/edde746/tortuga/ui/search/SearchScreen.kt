@@ -267,6 +267,7 @@ private fun SearchField(
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     // TV (the desktop's TV layout too): focus lands here on open, and the keyboard waits for Select.
     val keyboard = rememberKeyboardOnSelect(waitsForSelect = primaryInput() == PrimaryInput.Remote)
+    val softwareKeyboard = LocalSoftwareKeyboardController.current
     val fieldFocus = remember { FocusRequester() }
     val clearFocus = remember { FocusRequester() }
     Box(Modifier.fillMaxWidth().padding(start = dimens.screenPadding, end = dimens.screenPadding, top = 12.dp, bottom = 8.dp)) {
@@ -328,7 +329,11 @@ private fun SearchField(
                     cursorColor = TortugaColors.Primary,
                 ),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                onKeyboardAction = { onSubmit() },
+                // Compose puts the keyboard away by itself for Done alone: it would stay up over the results.
+                onKeyboardAction = {
+                    onSubmit()
+                    softwareKeyboard?.hide()
+                },
             )
             if (field.text.isNotEmpty()) {
                 // Where the field puts its trailing slot (material3's text field layout): at its end, centred.
