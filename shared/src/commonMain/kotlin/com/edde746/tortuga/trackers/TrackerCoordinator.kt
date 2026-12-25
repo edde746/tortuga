@@ -83,7 +83,8 @@ import kotlin.time.TimeSource
  * - **One watch, one write per service:** a realtime tracker whose playback report started owns the watch; its stop
  *   and [RealtimeScrobble.reconcileWatchedAfterStop] record it, and the threshold mark leaves it out. A pause or stop
  *   of a session whose start never landed isn't sent (it would only invent one); if its start or its stop didn't
- *   land, the watch falls back to a history write.
+ *   land, the watch falls back to a history write. From the moment the video counts until that is through, the watch
+ *   also waits in the [TrackerWriteQueue], so it isn't lost with a process that dies before the stop.
  * - **Manual marks** from Detail and Library ([marks]) go out one at a time, in the order they were made, to
  *   [Tracker.markWatched]/[Tracker.markUnwatched]: a movie or episode to every tracker (an unwatched episode only to
  *   [EpisodeHistory] ones, since a series counter can't lose one episode); a season or show to [EpisodeHistory]
@@ -153,6 +154,9 @@ class TrackerCoordinator internal constructor(
      * next replay ([restoreUnsaved]); [UNSAVED_LIMIT] at most.
      */
     private val unsaved = ArrayDeque<UnsavedWrite>()
+
+    /** The queued watches that a playback still open, or closing, records itself ([owe]): no replay sends them. */
+    private val owed = mutableSetOf<Pair<TrackerService, String>>()
 
     /** Held while a rating finds its trackers, so a later rating of the title reaches each channel after it. */
     private val ratingOrder = Mutex()
@@ -339,7 +343,7 @@ class TrackerCoordinator internal constructor(
         if (playing) report(p, ScrobbleState.START)
     }
 
-    private fun moved(p: Playback, at: PlaybackPosition) {
+    private suspend fun moved(p: Playback, at: PlaybackPosition) {
         val jumped = abs(at.positionMillis - p.positionMillis) > SEEK_JUMP_MILLIS
         p.move(at)
         // A seek is a checkpoint, not a transition; services without one opt out through their policy.
@@ -347,7 +351,22 @@ class TrackerCoordinator internal constructor(
         if (!p.crossed && p.reachedThreshold) {
             p.crossed = true
             dispatch(nonOwners(p), p.context, watched = true)
+            for (target in p.targets) if (target.sessionStarted) owe(target, p.context)
         }
+    }
+
+    /** Queues the watch [target] records at its stop, for the next run to send should this one end before that. */
+    private suspend fun owe(target: PlaybackTarget, context: TrackerContext) {
+        if (target.pauseCounted) return
+        val b = current(target.tracker)?.takeIf { it.takes(context.contentType) } ?: return
+        val key = coalesceKey(target.tracker, context) ?: return
+        owed += target.service to key
+        enqueue(target.tracker, b, key, QueuedTrackerContent.Mark(context, watched = true), claim = null)
+    }
+
+    /** [target] has the watch, or takes none any more: the one [owe]d to it leaves the queue. */
+    private suspend fun settled(target: PlaybackTarget, context: TrackerContext) {
+        coalesceKey(target.tracker, context)?.let { invalidate(target.service, it, appliedProgress = null) }
     }
 
     /** Ends [p], the open playback, at its last position: its stop, and the watch it recorded. */
@@ -364,13 +383,20 @@ class TrackerCoordinator internal constructor(
         for (owner in owners) {
             // Behind the stop in the service's channel, so it knows whether the stop landed.
             channel(owner.service).submitSend(null, owner.tracker.writeSpacing) {
-                val current = current(owner.tracker) ?: return@submitSend false
-                if (owner.stopConfirmed) {
-                    reconcile(current, owner.tracker, p.context, percent)
-                } else {
-                    // The stop never landed, or its session never started, so the service's own completion rule never
-                    // ran: a history write instead.
-                    applyWrite(owner.tracker, listOf(p.context), watched = true)
+                try {
+                    val current = current(owner.tracker) ?: return@submitSend false
+                    if (!current.takes(p.context.contentType)) {
+                        settled(owner, p.context)
+                        false
+                    } else if (owner.stopConfirmed) {
+                        reconcile(current, owner, p.context, percent)
+                    } else {
+                        // The stop never landed, or its session never started, so the service's own completion rule
+                        // never ran: a history write instead.
+                        applyWrite(owner.tracker, listOf(p.context), watched = true)
+                    }
+                } finally {
+                    coalesceKey(owner.tracker, p.context)?.let { owed -= owner.service to it }
                 }
             }
         }
@@ -400,7 +426,11 @@ class TrackerCoordinator internal constructor(
                     when (state) {
                         ScrobbleState.START, ScrobbleState.SEEK -> target.sessionOpen = true
                         ScrobbleState.STOP -> target.stopConfirmed = true
-                        ScrobbleState.PAUSE -> Unit
+                        ScrobbleState.PAUSE -> if (target.service == TrackerService.MDBLIST && percent >= MDBLIST_PAUSE_WATCHED) {
+                            // MDBList took the pause for the watch, and would take another for a rewatch.
+                            target.pauseCounted = true
+                            settled(target, p.context)
+                        }
                     }
                 } catch (e: CancellationException) {
                     throw e
@@ -413,8 +443,12 @@ class TrackerCoordinator internal constructor(
         }
     }
 
-    /** Whether a request went out, as [ServiceChannel.submit] asks; a stop's watch the service didn't take is queued. */
-    private suspend fun reconcile(b: BoundTracker, tracker: RealtimeScrobble, context: TrackerContext, percent: Double): Boolean {
+    /**
+     * The watch of a stop the service took; whether a request went out, as [ServiceChannel.submit] asks. Recorded, it
+     * leaves the queue; one the service didn't take waits there.
+     */
+    private suspend fun reconcile(b: BoundTracker, target: PlaybackTarget, context: TrackerContext, percent: Double): Boolean {
+        val tracker = target.tracker
         if (held(b.service)) {
             retryLater(tracker, b, listOf(context), watched = true)
             return false
@@ -426,7 +460,9 @@ class TrackerCoordinator internal constructor(
         } catch (e: Exception) {
             failed(b.service, "watched after stop", e)
             retryLater(tracker, b, listOf(context), watched = true)
+            return true
         }
+        settled(target, context)
         return true
     }
 
@@ -966,7 +1002,7 @@ class TrackerCoordinator internal constructor(
     }
 
     /**
-     * Queues a failed write of [content] for a retry under the sign-in [b] it was made through, and returns whether it
+     * Queues a write of [content] that isn't through under the sign-in [b] it was made through, and returns whether it
      * was. Dropped when that sign-in ended meanwhile: its queue went with it, and the row would otherwise replay through
      * the account that replaced it. One the queue can't store waits in memory for the next replay; it supersedes the
      * writes for [key] waiting there, as it does the queue's.
@@ -1044,7 +1080,7 @@ class TrackerCoordinator internal constructor(
         val batches = LinkedHashMap<Pair<Tracker, Boolean>, MutableList<Replay>>()
         for (row in queue.pending(profileId)) {
             val b = bound.firstOrNull { it.service == row.service } ?: continue
-            if (!b.switches.sending) continue
+            if (!b.switches.sending || (row.service to row.coalesceKey) in owed) continue
             when (val content = row.content) {
                 is QueuedTrackerContent.Rate -> {
                     // A rating: one row, one request.
@@ -1282,6 +1318,9 @@ class TrackerCoordinator internal constructor(
         /** The service accepted the playback's stop, and so applied its own completion rule. */
         var stopConfirmed = false
 
+        /** The service took a pause of this playback for its watch. */
+        var pauseCounted = false
+
         fun accepts(state: ScrobbleState, now: ComparableTimeMark): Boolean {
             val policy = tracker.scrobblePolicy
             if (state == ScrobbleState.SEEK) {
@@ -1348,6 +1387,9 @@ class TrackerCoordinator internal constructor(
         private const val TAG = "trackers"
 
         const val SEEK_JUMP_MILLIS = 5_000L
+
+        /** The percentage from which MDBList takes a pause for a watch. */
+        const val MDBLIST_PAUSE_WATCHED = 80.0
 
         /** The player reports a state several times around one change. */
         val DUPLICATE_STATE_DEBOUNCE = 1.seconds

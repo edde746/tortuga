@@ -8,6 +8,7 @@ import com.edde746.tortuga.model.Video
 import com.edde746.tortuga.playback.session.PlaybackPosition
 import dev.edde746.trackers.TrackerException
 import dev.edde746.trackers.TrackerService.ANILIST
+import dev.edde746.trackers.TrackerService.MDBLIST
 import dev.edde746.trackers.TrackerService.MYANIMELIST
 import dev.edde746.trackers.TrackerService.SIMKL
 import dev.edde746.trackers.TrackerService.TRAKT
@@ -127,6 +128,43 @@ class TrackerCoordinatorTest {
         assertEquals(listOf("scrobble START 0", "scrobble STOP 95", "watched tt0111161"), f.calls(TRAKT))
         assertEquals(listOf("scrobble START 0", "scrobble STOP 95", "watched tt0111161"), f.calls(SIMKL))
         assertEquals(listOf("simkl simkl|movie|imdb=tt0111161 watched=true attempts=0"), f.queued())
+    }
+
+    /** A process that dies before the stop (a TV app put away, then killed) leaves the watch for the next launch. */
+    @Test
+    fun aWatchWhosePlaybackNeverStoppedGoesWithTheNextLaunch() = runTest {
+        val f = fixture()
+        f.connect(TRAKT)
+        f.connect(MDBLIST)
+        f.observer.onVideoStarted(movieMeta(), "tt0111161", at(0), playing = true)
+        f.play(1, 750)
+        f.observer.onPlayingChanged(false, at(750))
+        f.drain()
+        f.hub.onForeground()
+        f.drain()
+        assertEquals(listOf("scrobble START 0", "scrobble PAUSE 75"), f.calls(TRAKT), "a playback still open keeps its watch")
+
+        f.newHub().coordinator(f.profileId)
+        f.drain()
+        assertEquals(listOf("scrobble START 0", "scrobble PAUSE 75", "watched tt0111161"), f.undated(TRAKT))
+        assertEquals(listOf("scrobble START 0", "scrobble PAUSE 75", "watched tt0111161"), f.undated(MDBLIST))
+        assertEquals(emptyList(), f.queued())
+    }
+
+    @Test
+    fun aWatchTheServiceRecordedIsNotSentAgainByTheNextLaunch() = runTest {
+        val f = fixture()
+        f.connect(TRAKT)
+        f.connect(MDBLIST)
+        f.observer.onVideoStarted(movieMeta(), "tt0111161", at(0), playing = true)
+        f.play(1, 850)
+        // MDBList takes a pause from 80 % for a watch.
+        f.observer.onPlayingChanged(false, at(850))
+        f.drain()
+        assertEquals(listOf("trakt trakt|movie|imdb=tt0111161 watched=true attempts=0"), f.queued())
+        f.observer.onVideoStopped(at(850))
+        f.drain()
+        assertEquals(emptyList(), f.queued(), "Trakt took the stop")
     }
 
     @Test
