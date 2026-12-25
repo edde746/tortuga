@@ -42,15 +42,14 @@ import com.edde746.tortuga.sync.account.DeviceLinkQr
  * closes ([TortugaNavigator.retain][com.edde746.tortuga.presentation.navigation.TortugaNavigator.retain]), so a section left open
  * (and its store: Addons' install or details sheet over a trip to the browser) is still there when the user comes back
  * from a screen it opened, from the browser or from another tab. The sections' ports lead to [app] and the
- * [platform]: the browser, the clipboard, the system language, the device's capabilities (detected as the session
- * starts).
+ * [platform]: the browser, the clipboard, the system language, the device's capabilities.
  *
  * Main thread only.
  */
 class SettingsSession internal constructor(private val app: AppSession, private val platform: AppPlatform) {
     private val hosts = Hosts()
     /** What the platform detects, and Discord's switch where the platform speaks to Discord. */
-    private val deviceFeatures = platform.deviceFeatures().copy(discordPresence = platform.discordPresence != null)
+    private fun deviceFeatures() = platform.deviceFeatures().copy(discordPresence = platform.discordPresence != null)
     private var released = false
 
     /** The first page and the section on screen. */
@@ -120,11 +119,11 @@ class SettingsSession internal constructor(private val app: AppSession, private 
 
     /** The device section's store, created on first use with what this device supports; null once released. */
     val device: DeviceSettingsStore?
-        get() = deviceStore ?: if (released) null else app.graph.deviceSettingsStore(app.profileId, deviceFeatures, platform.formFactor).also { deviceStore = it }
+        get() = deviceStore ?: if (released) null else app.graph.deviceSettingsStore(app.profileId, ::deviceFeatures, platform.formFactor).also { deviceStore = it }
 
     /** The subtitles section's store, created on first use with what this device supports; null once released. */
     val subtitles: SubtitleSettingsStore?
-        get() = subtitlesStore ?: if (released) null else app.graph.subtitleSettingsStore(app.profileId, deviceFeatures).also { subtitlesStore = it }
+        get() = subtitlesStore ?: if (released) null else app.graph.subtitleSettingsStore(app.profileId, deviceFeatures()).also { subtitlesStore = it }
 
     /**
      * The account section's store, created on first use; null without an account (a development session), on a kids

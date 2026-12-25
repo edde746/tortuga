@@ -31,7 +31,7 @@ class SettingsSaveFailureTest {
             }
             val appearance = graph.appearanceSettingsStore(profile.id, kids = false, host)
             val features = DeviceFeatures(hardwareDecoding = true, hdr = false, matchFrameRate = false, audioPassthrough = true)
-            val device = graph.deviceSettingsStore(profile.id, features, FormFactor.HANDHELD)
+            val device = graph.deviceSettingsStore(profile.id, { features }, FormFactor.HANDHELD)
             runCurrent()
             DriverManager.getConnection("jdbc:sqlite:$file").use { other ->
                 for (table in listOf("setting", "device_setting")) {

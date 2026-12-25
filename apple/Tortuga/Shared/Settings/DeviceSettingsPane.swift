@@ -12,6 +12,7 @@ struct DeviceSettingsRoute: View {
             onChoose: { store.choose(key: $0, optionId: $1) },
             onToggle: { store.toggle(key: $0, checked: $1) }
         )
+        .onAppear { store.onShown() }
         .task { await model.observer.observe() }
     }
 }

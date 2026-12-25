@@ -63,7 +63,7 @@ class CrashReportsTest {
             override fun now() = Instant.fromEpochMilliseconds(now)
         }
         val features = DeviceFeatures(hardwareDecoding = true, hdr = false, matchFrameRate = false, audioPassthrough = false)
-        val settings = DeviceSettingsStore(data.deviceSettings, features, FormFactor.HANDHELD, clock, backgroundScope) { error("not saved: $it") }
+        val settings = DeviceSettingsStore(data.deviceSettings, { features }, FormFactor.HANDHELD, clock, backgroundScope) { error("not saved: $it") }
         runCurrent()
         assertTrue(reports.sends(now - 86_400_000), "on by default, a freeze is told of at the next launch")
 

@@ -24,18 +24,28 @@ import kotlin.time.Clock
 class DeviceSettingsStoreTest {
     private val everything = DeviceFeatures(hardwareDecoding = true, hdr = true, matchFrameRate = true, audioPassthrough = true)
 
-    private class Fixture(scope: TestScope, features: DeviceFeatures) {
+    private class Fixture(scope: TestScope, var features: DeviceFeatures) {
         val data = LocalData(
             inMemoryDatabase(), { 1_790_000_000_000L },
             StandardTestDispatcher(scope.testScheduler), HybridClock.DEFAULT_MAX_DRIFT_MILLIS,
         )
-        val store = DeviceSettingsStore(data.deviceSettings, features, FormFactor.HANDHELD, Clock.System, scope.backgroundScope) { error("not saved: $it") }
+        val store = DeviceSettingsStore(data.deviceSettings, { features }, FormFactor.HANDHELD, Clock.System, scope.backgroundScope) { error("not saved: $it") }
         val state get() = store.state.value
     }
 
     private fun TestScope.fixture(features: DeviceFeatures = everything) = Fixture(this, features).also { runCurrent() }
 
     private fun megabytes(value: Int) = formatByteSize(value.toLong() * 1024 * 1024)
+
+    @Test
+    fun theRowsFollowTheDisplayTheScreenShowsOn() = runTest {
+        val f = fixture(everything.copy(hdr = false, matchFrameRate = false))
+        assertNull(f.state.hdr)
+        f.features = everything
+        f.store.onShown()
+        assertNotNull(f.state.hdr)
+        assertNotNull(f.state.matchFrameRate)
+    }
 
     @Test
     fun theCacheSizeIsAutomaticOrAPreset() = runTest {

@@ -1,6 +1,7 @@
 package com.edde746.tortuga.ui.settings
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -13,6 +14,7 @@ import com.edde746.tortuga.ui.probe.layoutProbe
 @Composable
 internal fun DeviceSettingsRoute(store: DeviceSettingsStore) {
     val state by store.state.collectAsState()
+    LaunchedEffect(store) { store.onShown() }
     DeviceSettingsPane(
         state = state,
         onChoose = store::choose,

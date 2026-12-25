@@ -71,10 +71,10 @@ internal fun AppGraph.playerSettingsStore(profileId: String, catalog: PlayerAppC
     PlayerSettingsStore(catalog, data.deviceSettings, scope) { notice(profileId, it) }
 
 /**
- * This device's settings, set in [profileId]'s session; [features] says which apply here, [formFactor] what
+ * This device's settings, set in [profileId]'s session; [features] reads which apply here, [formFactor] what
  * passthrough defaults to.
  */
-fun AppGraph.deviceSettingsStore(profileId: String, features: DeviceFeatures, formFactor: FormFactor): DeviceSettingsStore =
+fun AppGraph.deviceSettingsStore(profileId: String, features: () -> DeviceFeatures, formFactor: FormFactor): DeviceSettingsStore =
     DeviceSettingsStore(data.deviceSettings, features, formFactor, clock, scope) { notice(profileId, it) }
 
 /**

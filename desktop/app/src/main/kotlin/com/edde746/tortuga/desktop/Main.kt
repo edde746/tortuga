@@ -400,12 +400,12 @@ private class DesktopApp(private val start: CoreStart, private val boot: AppBoot
      * The device settings this desktop offers: hardware decoding everywhere; HDR and frame-rate matching where the
      * display under the window can switch them (Windows), HDR on Linux where the compositor shows an HDR video plane
      * ([LinuxPlaybackOutput]); passthrough on Windows and Linux, in the formats the output takes undecoded where Linux's
-     * PipeWire says so ([PipeWirePassthrough]). Crash reporting isn't integrated. Detected when Settings first shows.
+     * PipeWire says so ([PipeWirePassthrough]). Crash reporting isn't integrated. Read each time Settings asks, as the
+     * window may be on another display by then.
      */
-    private val deviceFeatures by lazy {
-        displayMatching?.features()
+    private val deviceFeatures: DeviceFeatures
+        get() = displayMatching?.features()
             ?: DeviceFeatures(hardwareDecoding = true, hdr = isLinux && WaylandSession.compositorDescribesHdr, matchFrameRate = false, audioPassthrough = isLinux)
-    }
 
     /**
      * Where mpv keeps the GPU shaders it compiled (`gpu-shader-cache-dir`), in the data directory's cache: a user shader

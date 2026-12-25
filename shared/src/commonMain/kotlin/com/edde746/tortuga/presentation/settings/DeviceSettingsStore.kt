@@ -20,7 +20,7 @@ import kotlin.time.Clock
  * This device's settings screen: hardware decoding, HDR, frame-rate matching, the Mac's video output, audio
  * passthrough, the player's swipes (phones and tablets), the player's cache, Discord's Rich Presence and crash reports.
  * Values are never synced; every change is written at once and the screen follows the stored values. Rows this device
- * can't use ([features]) are left out. Passthrough shows its default for a [formFactor] device until it is switched,
+ * can't use ([readFeatures], again each time the screen shows: a window may be on another display by then) are left out. Passthrough shows its default for a [formFactor] device until it is switched,
  * and while loudness normalization is on (the player's choice, which needs decoded audio) its row says it is off in
  * place of its hint; the switch still keeps the choice for later. [notice] says when a change can't be stored.
  *
@@ -28,7 +28,7 @@ import kotlin.time.Clock
  */
 class DeviceSettingsStore internal constructor(
     private val settings: DeviceSettingsRepository,
-    private val features: DeviceFeatures,
+    private val readFeatures: () -> DeviceFeatures,
     private val formFactor: FormFactor,
     private val clock: Clock,
     parentScope: CoroutineScope,
@@ -38,6 +38,7 @@ class DeviceSettingsStore internal constructor(
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
 
     private var stored: DeviceSettings? = null
+    private var features = readFeatures()
 
     private val mutableState = MutableStateFlow(buildState())
     val state: StateFlow<DeviceSettingsUiState> = mutableState.asStateFlow()
@@ -49,6 +50,12 @@ class DeviceSettingsStore internal constructor(
                 publish()
             }
         }
+    }
+
+    /** The screen shows: what this device can use is read again. */
+    fun onShown() {
+        features = readFeatures()
+        publish()
     }
 
     /**
