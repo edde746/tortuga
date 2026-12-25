@@ -276,7 +276,8 @@
       "zoom": "Zoom ${percent}",
       "shader": "Shader: ${name}",
       "shadersOff": "Shader nonaktif",
-      "pictureInPictureFailed": "Tidak dapat memulai gambar dalam gambar"
+      "pictureInPictureFailed": "Tidak dapat memulai gambar dalam gambar",
+      "subtitleFailed": "Tidak dapat memuat subtitel"
     }
   },
   "format": {

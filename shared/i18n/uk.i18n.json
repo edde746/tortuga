@@ -291,7 +291,8 @@
       "zoom": "Масштаб ${percent}",
       "shader": "Шейдери: ${name}",
       "shadersOff": "Шейдери вимкнено",
-      "pictureInPictureFailed": "Не вдалося ввімкнути «картинку в картинці»"
+      "pictureInPictureFailed": "Не вдалося ввімкнути «картинку в картинці»",
+      "subtitleFailed": "Не вдалося завантажити субтитри"
     }
   },
   "format": {

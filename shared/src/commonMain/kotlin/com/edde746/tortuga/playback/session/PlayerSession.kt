@@ -12,6 +12,7 @@ import com.edde746.tortuga.playback.ErrorVideoSign
 import com.edde746.tortuga.playback.PlaybackFailure
 import com.edde746.tortuga.playback.streams.StreamText
 import com.edde746.tortuga.playback.subtitles.ExternalSubtitle
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.time.DurationUnit
 import kotlin.time.TimeMark
@@ -32,6 +33,9 @@ interface PlayerSession {
     val engineState: StateFlow<EngineState>
 
     val info: StateFlow<SessionInfo>
+
+    /** What the player says in passing, as its transient message: a picked subtitle that couldn't be loaded. */
+    val notices: Flow<String>
 
     /** Try the current stream again (re-resolve from the original URL and reload at the last position). */
     fun retry()
@@ -83,7 +87,8 @@ interface PlayerSession {
 
     /**
      * The user picked [SessionInfo.moreSubtitles]' subtitle at [url]: the session adds it to the file and selects it
-     * once the engine lists it, as a pick of the user's ([onTrackSelected]).
+     * once the engine lists it, as a pick of the user's ([onTrackSelected]). One that can't be fetched is offered again,
+     * and [notices] says so.
      */
     fun addSubtitle(url: String)
 

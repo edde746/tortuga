@@ -281,7 +281,8 @@
       "zoom": "Yakınlaştırma ${percent}",
       "shader": "Gölgelendiriciler: ${name}",
       "shadersOff": "Gölgelendiriciler kapalı",
-      "pictureInPictureFailed": "Resim içinde resim başlatılamadı"
+      "pictureInPictureFailed": "Resim içinde resim başlatılamadı",
+      "subtitleFailed": "Altyazılar yüklenemedi"
     }
   },
   "format": {

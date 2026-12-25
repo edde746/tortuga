@@ -286,7 +286,8 @@
       "zoom": "Zoom ${percent}",
       "shader": "Shader: ${name}",
       "shadersOff": "Shader disattivati",
-      "pictureInPictureFailed": "Impossibile avviare il picture in picture"
+      "pictureInPictureFailed": "Impossibile avviare il picture in picture",
+      "subtitleFailed": "Impossibile caricare i sottotitoli"
     }
   },
   "format": {

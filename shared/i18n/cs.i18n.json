@@ -286,7 +286,8 @@
       "zoom": "Přiblížení ${percent}",
       "shader": "Shadery: ${name}",
       "shadersOff": "Shadery vypnuty",
-      "pictureInPictureFailed": "Obraz v obraze se nepodařilo spustit"
+      "pictureInPictureFailed": "Obraz v obraze se nepodařilo spustit",
+      "subtitleFailed": "Titulky se nepodařilo načíst"
     }
   },
   "format": {

@@ -164,6 +164,7 @@ class FakeEngine(private val state: MutableStateFlow<EngineState>) : PlayerEngin
 class FakeSession(title: String = "Big Buck Bunny") : PlayerSession {
     override val engineState = MutableStateFlow(EngineState())
     override val info = MutableStateFlow(SessionInfo(title = title))
+    override val notices = MutableSharedFlow<String>(extraBufferCapacity = 1)
     var retries = 0
     var nextStreams = 0
     var nextEpisodes = 0

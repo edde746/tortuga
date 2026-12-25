@@ -276,7 +276,8 @@
       "zoom": "ซูม ${percent}",
       "shader": "เชดเดอร์: ${name}",
       "shadersOff": "ปิดเชดเดอร์",
-      "pictureInPictureFailed": "เริ่มภาพซ้อนภาพไม่ได้"
+      "pictureInPictureFailed": "เริ่มภาพซ้อนภาพไม่ได้",
+      "subtitleFailed": "โหลดคำบรรยายไม่ได้"
     }
   },
   "format": {

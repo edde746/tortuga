@@ -276,7 +276,8 @@
       "zoom": "ズーム ${percent}",
       "shader": "シェーダー：${name}",
       "shadersOff": "シェーダーオフ",
-      "pictureInPictureFailed": "ピクチャ・イン・ピクチャを開始できませんでした"
+      "pictureInPictureFailed": "ピクチャ・イン・ピクチャを開始できませんでした",
+      "subtitleFailed": "字幕を読み込めませんでした"
     }
   },
   "format": {

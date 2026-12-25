@@ -215,6 +215,9 @@ class PlaybackSession internal constructor(
     private val mutableEvents = MutableSharedFlow<SessionEvent>(extraBufferCapacity = 64)
     val events: SharedFlow<SessionEvent> = mutableEvents.asSharedFlow()
 
+    private val mutableNotices = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    override val notices: Flow<String> = mutableNotices.asSharedFlow()
+
     private val mutableOpenedFile = MutableStateFlow<OpenedFile?>(null)
 
     /**
@@ -549,19 +552,26 @@ class PlaybackSession internal constructor(
         val found = lookup.found ?: return
         val subtitle = found.more.firstOrNull { it.url == url } ?: return
         // Added for good: a reload of the stream adds it again.
-        val now = FoundSubtitles(found.added + subtitle, found.more - subtitle)
-        lookup.found = now
-        updateInfo { it.copy(moreSubtitles = now.more) }
+        offer(lookup, FoundSubtitles(found.added + subtitle, found.more - subtitle))
         file.userSubtitle = true
         file.requestedSubtitle = subtitle
         file.subtitleFetches += scope.launch {
             val path = subtitleFiles.local(subtitle.url)
             if (path != null) {
                 engine.addSubtitle(path, subtitle.title, subtitle.language)
-            } else if (file.requestedSubtitle == subtitle) {
-                file.requestedSubtitle = null
+                return@launch
             }
+            if (file.requestedSubtitle == subtitle) file.requestedSubtitle = null
+            mutableNotices.tryEmit(T.player.osd.subtitleFailed)
+            val left = lookup.found ?: return@launch
+            if (subtitleLookup === lookup) offer(lookup, FoundSubtitles(left.added - subtitle, lookup.offered.filter { it == subtitle || it in left.more }))
         }
+    }
+
+    /** [found] is what [lookup] has now: the subtitles to pick from follow. */
+    private fun offer(lookup: SubtitleLookup, found: FoundSubtitles) {
+        lookup.found = found
+        updateInfo { it.copy(moreSubtitles = found.more) }
     }
 
     override fun setAutoPlayNext(enabled: Boolean) {
@@ -631,6 +641,7 @@ class PlaybackSession internal constructor(
     private fun begin(request: PlayRequest) {
         stopObserved()
         val meta = request.meta
+        if (this.request?.videoId != request.videoId || current != request.stream) engine.resetDelays()
         // A new player opens at the speed picked in the title's earlier ones; not live, and not in a room, whose
         // speed is its own (its files open paused).
         if (this.request == null && request.purpose == PlayPurpose.WATCH && !request.startPaused && !meta.preview.isLive) {
@@ -641,7 +652,6 @@ class PlaybackSession internal constructor(
         val video = meta.videos.firstOrNull { it.id == request.videoId }
         nextVideo = if (request.purpose == PlayPurpose.TRAILER) null else meta.nextVideo(request.videoId, clock.now())
         nextPick?.cancel()
-        if (this.request?.videoId != request.videoId || current != request.stream) engine.resetDelays()
         nextPick = null
         previousVideo = if (request.purpose == PlayPurpose.TRAILER) null else meta.previousVideo(request.videoId)
         expiry = ExpiryState.FirstResolution
@@ -706,6 +716,7 @@ class PlaybackSession internal constructor(
     }
 
     private fun switchStream(choice: StreamChoice) {
+        engine.resetDelays()
         current = choice
         currentLocal = null
         setPlayingDownload(null)
@@ -716,7 +727,6 @@ class PlaybackSession internal constructor(
         nextPick = null
         updateInfo {
             it.copy(alternativeStreams = alternatives.size, failure = null, errorVideo = null, stream = PlayingStream.of(choice, autoPlay = null))
-        engine.resetDelays()
         }
     }
 
@@ -904,6 +914,7 @@ class PlaybackSession internal constructor(
             val found = subtitles.resolve(query, addons, wanted)
             if (subtitleLookup !== lookup) return@launch
             lookup.found = found
+            lookup.offered = found.more
             file?.takeIf { it.loaded }?.let(::addSubtitles)
         }
     }
@@ -1616,6 +1627,9 @@ class PlaybackSession internal constructor(
     /** The external subtitles found for one stream. */
     private class SubtitleLookup(val choice: StreamChoice) {
         var found: FoundSubtitles? = null
+
+        /** What it offered to pick from at first, in its order. */
+        var offered: List<ExternalSubtitle> = emptyList()
     }
 
     /** What [choice] sent instead of the video, resolved as [stream], told by [sign]; [resumeAt] is the video's resume point. */

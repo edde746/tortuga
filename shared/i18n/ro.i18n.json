@@ -286,7 +286,8 @@
       "zoom": "Zoom ${percent}",
       "shader": "Shadere: ${name}",
       "shadersOff": "Shadere dezactivate",
-      "pictureInPictureFailed": "Modul imagine în imagine nu a putut porni"
+      "pictureInPictureFailed": "Modul imagine în imagine nu a putut porni",
+      "subtitleFailed": "Subtitrările nu au putut fi încărcate"
     }
   },
   "format": {

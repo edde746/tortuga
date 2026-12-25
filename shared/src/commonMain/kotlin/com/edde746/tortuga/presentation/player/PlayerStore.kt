@@ -324,6 +324,7 @@ class PlayerStore(
     }
 
     /**
+        scope.launch { session.notices.collect { text -> update { showOsd(text) } } }
      * Shows watch together ([PlayerWatch]): its state in [PlayerUiState.watch], its toasts as the OSD; the viewer's
      * seeks and speed changes go to it, and while it says the viewer may not control playback (a guest in a host-only
      * room) play, pause, every seek and the speed are refused, as is the next episode for anyone but the host

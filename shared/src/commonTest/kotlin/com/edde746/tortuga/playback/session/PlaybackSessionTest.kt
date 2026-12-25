@@ -39,6 +39,7 @@ import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.buffered
 import kotlinx.io.files.Path
@@ -197,7 +198,6 @@ class PlaybackSessionTest {
     }
 
     @Test
-    @Test
     fun theDelaysStayForAStreamLoadedAgainAndEndWithIt() = runTest {
         val h = SessionHarness(this)
         h.redirectLinks()
@@ -222,6 +222,7 @@ class PlaybackSessionTest {
         assertEquals(0.0 to 0.0, delays(), "another video")
     }
 
+    @Test
     fun aFileLoadsWithTheDeviceSettingsOfItsLoadAndAChangeWaitsForTheNextFile() = runTest {
         val h = SessionHarness(this)
         h.redirectLinks()
@@ -1843,8 +1844,14 @@ class PlaybackSessionTest {
 
         val japanese = h.session.info.value.moreSubtitles.single()
         h.subtitleFile = { request -> if (request.url.toString() == japanese.url) respond("", HttpStatusCode.NotFound) else respond(request.url.toString()) }
-        h.session.addSubtitle(japanese.url)
+        val notices = mutableListOf<String>()
+        backgroundScope.launch { h.session.notices.collect { notices += it } }
         h.settle()
+        h.session.addSubtitle(japanese.url)
+        assertEquals(emptyList(), h.session.info.value.moreSubtitles)
+        h.settle()
+        assertEquals(listOf(japanese), h.session.info.value.moreSubtitles, "offered again")
+        assertEquals(listOf("Couldn't load the subtitles"), notices)
         h.engine.addSubtitle("https://subs.example.com/late.fr.srt", "Late", "fr")
         h.settle()
         assertEquals(6L, h.engine.second(), "the late French, though the Japanese never came")

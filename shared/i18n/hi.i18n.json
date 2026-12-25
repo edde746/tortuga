@@ -281,7 +281,8 @@
       "zoom": "ज़ूम ${percent}",
       "shader": "शेडर: ${name}",
       "shadersOff": "शेडर बंद",
-      "pictureInPictureFailed": "पिक्चर-इन-पिक्चर शुरू नहीं हो सका"
+      "pictureInPictureFailed": "पिक्चर-इन-पिक्चर शुरू नहीं हो सका",
+      "subtitleFailed": "सबटाइटल लोड नहीं हो सके"
     }
   },
   "format": {
