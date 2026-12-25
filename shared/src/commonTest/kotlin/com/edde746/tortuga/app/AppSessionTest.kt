@@ -91,6 +91,28 @@ class AppSessionTest {
         assertEquals(listOf(Route.Board, Route.Player), app.navigator.backStack.value)
     }
 
+    /** A window the user had fullscreen while browsing stays so after the video, and after one that replaced it. */
+    @Test
+    fun closingThePlayerLeavesFullscreenOnlyWhenTheWindowWasNotFullscreenBefore() = runTest {
+        val (app, platform) = app()
+        fun play(windowFullscreen: Boolean) = app.playback.play(MOVIE_REQUEST).let {
+            runCurrent()
+            assertNotNull(app.state.value.playback).store.also { it.onFullscreenChanged(windowFullscreen) }
+        }
+        fun changes() = platform.log.filter { it.startsWith("fullscreen") }.also { platform.log.clear() }
+
+        play(windowFullscreen = true)
+        play(windowFullscreen = true).dispatch(PlayerCommand.Close)
+        runCurrent()
+        assertEquals(emptyList(), changes(), "fullscreen before the player opened")
+
+        play(windowFullscreen = false).onFullscreenChanged(true)
+        // The window hasn't left the first one's fullscreen yet.
+        play(windowFullscreen = true).dispatch(PlayerCommand.Close)
+        runCurrent()
+        assertEquals(listOf("fullscreen false", "fullscreen false"), changes(), "fullscreen since the player opened")
+    }
+
     @Test
     fun theDisplayStaysAwakeAsThePlayerSaysAndIsLetGoWhenThePlaybackEnds() = runTest {
         val (app, platform) = app()

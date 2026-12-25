@@ -1540,7 +1540,7 @@ extension PlayerTests {
 
     /// `testFullScreenTitleRowTakesClicks` with the window full screen before the player opens (from the View menu on
     /// the details): picture in picture starts and stops, the green button leaves full screen and, F back in, the back
-    /// button closes the player.
+    /// button closes the player, the window full screen as it was before.
     func testFullScreenTitleRowTakesClicksWhenThePlayerOpensInFullScreen() throws {
         executionTimeAllowance = 600
         try launchFromTheDetails()
@@ -1549,7 +1549,7 @@ extension PlayerTests {
         try fullScreenClicks(video, "opened in full screen", &failures)
         app.typeKey("f", modifierFlags: [])
         requireFullScreen(true, "F")
-        try backByClick(video, "opened in full screen", &failures)
+        try backByClick(video, "opened in full screen", &failures, staysFullScreen: true)
         if !failures.isEmpty { fail(failures.joined(separator: "\n")) }
     }
 
@@ -1566,7 +1566,7 @@ extension PlayerTests {
         try fullScreenClicks(video, "below the menu bar", &failures)
         app.typeKey("f", modifierFlags: [])
         requireFullScreen(true, "F")
-        try backByClick(video, "below the menu bar", &failures)
+        try backByClick(video, "below the menu bar", &failures, staysFullScreen: true)
         if !failures.isEmpty { fail(failures.joined(separator: "\n")) }
     }
 
@@ -1640,8 +1640,9 @@ extension PlayerTests {
         pause(video)
     }
 
-    /// A click on the back button on the title row closes the player (in full screen, which it leaves too).
-    private func backByClick(_ video: XCUIElement, _ how: String, _ failures: inout [String]) throws {
+    /// A click on the back button on the title row closes the player in full screen, which it leaves too unless the
+    /// window had it before the player opened (`staysFullScreen`).
+    private func backByClick(_ video: XCUIElement, _ how: String, _ failures: inout [String], staysFullScreen: Bool = false) throws {
         showControls(video)
         // Escape leaves full screen first, then closes the player.
         let fallback = {
@@ -1653,7 +1654,7 @@ extension PlayerTests {
         try clickPointer(on: require("player.back", timeout: 5, "\(how): the controls have the back button").frame, "\(how): the back button", &failures, fallback: fallback) {
             !element("player.video").exists
         }
-        requireFullScreen(false, "\(how): the back button")
+        requireFullScreen(staysFullScreen, "\(how): the back button")
     }
 
     /// A click by the pointer hook (`clickPointer`) on the middle of `frame`; when `done` doesn't follow within 10 s, a

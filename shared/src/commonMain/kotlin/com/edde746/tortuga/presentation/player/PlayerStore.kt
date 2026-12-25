@@ -551,8 +551,15 @@ class PlayerStore(
         timelineFocused = focused
     }
 
-    /** The window entered or left fullscreen, whoever asked. */
-    fun onFullscreenChanged(fullscreen: Boolean) = update { this.fullscreen = fullscreen }
+    /** The window was fullscreen as the player opened in it: the first [onFullscreenChanged]; null until then. */
+    internal var openedFullscreen: Boolean? = null
+        private set
+
+    /** The window is fullscreen or not, whoever asked: told as the player opens, then as the window enters or leaves it. */
+    fun onFullscreenChanged(fullscreen: Boolean) {
+        if (openedFullscreen == null) openedFullscreen = fullscreen
+        update { this.fullscreen = fullscreen }
+    }
 
     /**
      * The bottom controls (seek bar and buttons) cover [fraction] of the player's height, from its bottom edge, as the

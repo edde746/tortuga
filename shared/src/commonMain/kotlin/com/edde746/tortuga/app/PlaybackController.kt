@@ -103,6 +103,12 @@ class PlaybackController internal constructor(
     private var subtitleBrightness: Job? = null
     private var closed = false
 
+    /**
+     * The window was fullscreen before the player opened, from the first of the playbacks that replaced each other in it
+     * ([PlayerStore.openedFullscreen]); null until one of them has ended.
+     */
+    private var fullscreenBefore: Boolean? = null
+
     /** The user's track and speed picks by title while the app runs, shared by every player ([PlaybackSession.trackCarries]). */
     private val trackCarries = mutableMapOf<String, TrackCarry>()
 
@@ -312,6 +318,7 @@ class PlaybackController internal constructor(
      * reports it.
      */
     private fun notOpened(e: Exception) {
+        fullscreenBefore = null
         if (Route.Player in navigator.backStack.value) navigator.pop(Route.Player)
         if (e !is PlayerUnavailableException) {
             graph.notice(profileId, T.player.error.notStarted)
@@ -322,10 +329,11 @@ class PlaybackController internal constructor(
     }
 
     /**
-     * Ends the current playback, if any: tells the room, leaves fullscreen, takes down the media controls and Discord's
-     * activity, gives the display back its mode and lets it sleep, releases the platform's side, stops the store, then
-     * closes the session (which saves the progress and releases the engine). The player closing with it gives the
-     * screen its own brightness back; a playback replaced at once keeps the one the viewer swiped to.
+     * Ends the current playback, if any: tells the room, leaves fullscreen unless the window had it before the player
+     * opened, takes down the media controls and Discord's activity, gives the display back its mode and lets it sleep,
+     * releases the platform's side, stops the store, then closes the session (which saves the progress and releases the
+     * engine). The player closing with it gives the screen its own brightness back; a playback replaced at once keeps the
+     * one the viewer swiped to.
      */
     fun stop() = stopPlayback(replaced = false)
 
@@ -343,7 +351,9 @@ class PlaybackController internal constructor(
         subtitleBrightness?.cancel()
         subtitleBrightness = null
         room?.onStopped(playback, replaced)
-        if (playback.store.state.value.fullscreen) platform.setFullscreen(false)
+        val before = fullscreenBefore ?: playback.store.openedFullscreen
+        fullscreenBefore = before.takeIf { replaced }
+        if (playback.store.state.value.fullscreen && before != true) platform.setFullscreen(false)
         if (!replaced) platform.deviceLevels?.restoreBrightness()
         playback.controls?.release()
         playback.discord?.release()
