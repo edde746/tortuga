@@ -47,6 +47,7 @@ import dev.edde746.trackers.catalog.TrackerCatalog
 import dev.edde746.trackers.catalog.TrackerCatalogPage
 import dev.edde746.trackers.catalog.TrackerCatalogSource
 import dev.edde746.trackers.catalog.TrackerWatchlist
+import dev.edde746.trackers.catalog.WatchlistOutcome
 import dev.edde746.trackers.catalog.WatchlistTarget
 import dev.edde746.trackers.ratings.RatingTitle
 import dev.edde746.trackers.ratings.TitleRating
@@ -108,7 +109,7 @@ internal open class FakeTracker(
     override suspend fun markWatched(context: TrackerContext, watchedAt: Instant?) =
         call("watched", "${context.videoId}${watchedAt?.let { " at=${it.toEpochMilliseconds()}" }.orEmpty()}", context)
 
-    override suspend fun markUnwatched(context: TrackerContext) = call("unwatched", context.videoId, context)
+    override suspend fun markUnwatched(context: TrackerContext, unwatchedAt: Instant?) = call("unwatched", context.videoId, context)
 
     /** The title as the service names it: its kind and external ids, as [rowIdentity] picks one. */
     protected open fun ratingId(target: RatingTarget): String =
@@ -141,10 +142,10 @@ internal class FakeRealtimeTracker(service: TrackerService, scope: TestScope, lo
         else -> ScrobblePolicy(resendThrottle = 30.seconds, seekThrottle = 5.seconds)
     }
 
-    override suspend fun scrobble(context: TrackerContext, state: ScrobbleState, progressPercent: Double) =
+    override suspend fun scrobble(context: TrackerContext, state: ScrobbleState, progressPercent: Double, watchedPercent: Int?) =
         call("scrobble", "${state.name} ${progressPercent.toInt()}", context)
 
-    override suspend fun reconcileWatchedAfterStop(context: TrackerContext, progressPercent: Double) =
+    override suspend fun reconcileWatchedAfterStop(context: TrackerContext, progressPercent: Double, watchedPercent: Int?) =
         call("reconcile", progressPercent.toInt().toString(), context)
 
     override fun historyRowIdentity(context: TrackerContext): String? = context.ids.rowIdentity()
@@ -174,7 +175,8 @@ internal class FakeAnimeTracker(service: TrackerService, scope: TestScope, log: 
         call("watched", "${seriesEntryId(context)}@${context.animeProgress}", context)
 
     /** Named by the first episode the unmark covers on the entry, as [SeriesProgress] reads it. */
-    override suspend fun markUnwatched(context: TrackerContext) = call("unwatched", "${seriesEntryId(context)}@${context.animeEpisode}", context)
+    override suspend fun markUnwatched(context: TrackerContext, unwatchedAt: Instant?) =
+        call("unwatched", "${seriesEntryId(context)}@${context.animeEpisode}", context)
 
     /** An anime list names a title by its entry; one without an entry here can't be rated. */
     override fun ratingId(target: RatingTarget): String {
@@ -262,13 +264,14 @@ internal class FakeWatchlist(
 
     override suspend fun removeFromWatchlist(target: WatchlistTarget) = call("remove", target)
 
-    private suspend fun call(op: String, target: WatchlistTarget) {
+    private suspend fun call(op: String, target: WatchlistTarget): WatchlistOutcome {
         credentials.accessToken()
         val anime = service == TrackerService.MYANIMELIST || service == TrackerService.ANILIST
         val title = if (anime) target.anime?.mal?.let { "entry=$it" } else target.ids.imdb
         title ?: throw TrackerException.Unsupported(service, "watchlist item without ids")
         log += Call(service, "watchlist $op $title", scope.testScheduler.currentTime)
         failures[op]?.removeFirstOrNull()?.let { throw it }
+        return WatchlistOutcome.DONE
     }
 }
 

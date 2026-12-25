@@ -7,6 +7,7 @@ import dev.edde746.trackers.catalog.TrackerCatalog
 import dev.edde746.trackers.catalog.TrackerCatalogPage
 import dev.edde746.trackers.catalog.TrackerCatalogSource
 import dev.edde746.trackers.catalog.TrackerWatchlist
+import dev.edde746.trackers.catalog.WatchlistOutcome
 import dev.edde746.trackers.catalog.WatchlistTarget
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -51,11 +52,11 @@ internal class SimklLists(
 
     override suspend fun removeFromWatchlist(target: WatchlistTarget) = writing { watchlist.removeFromWatchlist(target) }
 
-    private suspend fun writing(write: suspend () -> Unit) {
+    private suspend fun writing(write: suspend () -> WatchlistOutcome): WatchlistOutcome {
         // Whatever comes of the write: a failed one may have reached Simkl.
         asked = null
         cache.dropLists(profileId)
-        write()
+        return write()
     }
 
     /** When titles last came to or left the lists a row of [type] is read from; anime films are filed under anime. */
