@@ -69,8 +69,11 @@ class AddonsStore internal constructor(
     /** Fetches the installed addons' manifests again, whenever they were last fetched; the store opening calls it. */
     refreshManifests: suspend () -> Unit,
     private val catalogs: AddonAggregator? = null,
-    /** What the profile keeps by an addon's link follows it to another link ([com.edde746.tortuga.app.moveHomeRowsFrom]). */
-    private val removed: suspend (Descriptor) -> Unit = {},
+    /**
+     * What the profile keeps by an addon's link follows it to another link ([com.edde746.tortuga.app.moveHomeRowsFrom]);
+     * the addon removed comes with those that stood after it.
+     */
+    private val removed: suspend (Descriptor, List<Descriptor>) -> Unit = { _, _ -> },
     private val added: suspend (Descriptor) -> Unit = {},
 ) {
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
@@ -218,11 +221,11 @@ class AddonsStore internal constructor(
 
     fun confirmRemove() {
         val url = removeUrl ?: return
-        val addon = installed.firstOrNull { it.transportUrl == url }
         removeUrl = null
         perform {
+            val fromIt = registry.installed.value.map { it.descriptor }.dropWhile { it.transportUrl != url }
             registry.remove(url)
-            addon?.let { removed(it) }
+            fromIt.firstOrNull()?.let { removed(it, fromIt.drop(1)) }
         }
     }
 

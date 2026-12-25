@@ -76,6 +76,18 @@ class CollectionsRepository internal constructor(private val settings: SettingsR
         }
     }
 
+    /** Makes the catalogs picked from the installation [from] ([CollectionSource.AddonCatalog.installation]) [to]'s. */
+    internal suspend fun moveInstallation(profileId: String, from: String, to: String) = settings.edit(profileId) {
+        for (collection in values(COLLECTION_SETTING_PREFIX).toCollections()) {
+            val folders = collection.folders.map { folder ->
+                val sources = folder.sources.map { if (it is CollectionSource.AddonCatalog && it.installation == from) it.copy(installation = to) else it }
+                // The same catalog picked from both is one source now.
+                if (sources == folder.sources) folder else folder.copy(sources = sources.distinct())
+            }
+            if (folders != collection.folders) set(collectionSettingKey(collection.id), encode(collection.copy(folders = folders)))
+        }
+    }
+
     /**
      * Whether [collection]'s record fits what sync pushes: its payload, measured as the sync engine measures one, at
      * most [SyncProtocol.MAX_RECORD_BYTES], and its record id a valid one.

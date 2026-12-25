@@ -5,6 +5,7 @@ import com.edde746.tortuga.addons.AddonRegistry
 import com.edde746.tortuga.addons.AddonStore
 import com.edde746.tortuga.addons.AggrRequest
 import com.edde746.tortuga.addons.StoredAddon
+import com.edde746.tortuga.collections.CollectionSources
 import com.edde746.tortuga.data.addon.AddonDescriptor
 import com.edde746.tortuga.data.addon.AddonRepository
 import com.edde746.tortuga.data.profile.HomeCatalog
@@ -141,16 +142,26 @@ internal suspend fun AppGraph.refreshAddonManifests(profileId: String, maxAge: D
 private fun Manifest.catalogKeys(): Set<Pair<String, String>> = catalogs.mapTo(HashSet()) { it.type to it.id }
 
 /**
- * [removed] has left [profileId]'s addons: its rows' places and visibility on Home go to the last installed link of the
- * same addon that Home's layout doesn't name yet. An addon that keeps its settings in its link gets a new link with each
- * change of them, and Home knows its rows by the link.
+ * [removed] has left [profileId]'s addons, where [later] came after it: its rows' places and visibility on Home go to the
+ * last link of the same addon among those that Home's layout doesn't name yet. An addon that keeps its settings in its
+ * link gets a new link with each change of them, installed last, and Home knows its rows by the link; a link before it is
+ * another setup of the addon, whose rows stay as they are.
  */
-internal suspend fun AppGraph.moveHomeRowsFrom(profileId: String, removed: Descriptor) {
-    val others = addonRegistry(profileId).installed.value.map { it.descriptor }.filter { it.manifest.id == removed.manifest.id }
+internal suspend fun AppGraph.moveHomeRowsFrom(profileId: String, removed: Descriptor, later: List<Descriptor>) {
+    val links = later.filter { it.manifest.id == removed.manifest.id }
     data.settings.update(profileId, ProfileSetting.HomeRows) { layout ->
-        val heir = others.lastOrNull { !layout.names(addonHomeKeyPrefix(it.transportUrl)) } ?: return@update layout
+        val heir = links.lastOrNull { !layout.names(addonHomeKeyPrefix(it.transportUrl)) } ?: return@update layout
         layout.moved(addonHomeKeyPrefix(removed.transportUrl), addonHomeKeyPrefix(heir.transportUrl))
     }
+}
+
+/**
+ * [removed] has left [profileId]'s addons, where [later] came after it: the catalogs collections picked from it are now
+ * the last link's of the same addon among those ([moveHomeRowsFrom]).
+ */
+internal suspend fun AppGraph.moveCollectionSourcesFrom(profileId: String, removed: Descriptor, later: List<Descriptor>) {
+    val heir = later.lastOrNull { it.manifest.id == removed.manifest.id } ?: return
+    data.collections.moveInstallation(profileId, CollectionSources.installationId(removed), CollectionSources.installationId(heir))
 }
 
 /**
