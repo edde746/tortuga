@@ -98,4 +98,26 @@ class PlayerTouchTest {
         assertEquals(listOf(InputEvent.PointerDown::class, InputEvent.PointerUp::class), presses(), "let go as it lifts")
         assertEquals(listOf<PlayerCommand>(PlayerCommand.TogglePause), commands)
     }
+
+    /**
+     * A finger on the controls that the system takes away (a back swipe, a screenshot) lets them go as a lift does, and
+     * presses nothing: held for good they would neither hide nor let Back do anything but close the video.
+     */
+    @Test
+    fun aFingerTheSystemTakesAwayLetsTheControlsGo() {
+        val events = mutableListOf<InputEvent>()
+        val commands = mutableListOf<PlayerCommand>()
+        runComposeUiTest {
+            player(FormFactor.HANDHELD, onCommand = { commands += it }, onInput = { events += it; false }) { testPlayerState() }
+            onNodeWithContentDescription("Pause").performTouchInput {
+                down(center)
+                cancel()
+            }
+            waitForIdle()
+        }
+        val down = events.filterIsInstance<InputEvent.PointerDown>().map { it.pointer }
+        assertEquals(1, down.size, "the finger holds the controls")
+        assertEquals(down, events.filterIsInstance<InputEvent.PointerUp>().map { it.pointer }, "let go as the system takes it")
+        assertEquals(emptyList(), commands)
+    }
 }

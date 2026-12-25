@@ -58,7 +58,7 @@ import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.changedToDown
-import androidx.compose.ui.input.pointer.changedToUp
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
@@ -279,7 +279,7 @@ fun PlayerScreen(
             // move to somewhere else than where the mouse was is the viewer's (any input stops an automatic skip's
             // countdown). A hover's previousPosition is no help: Compose keeps none for a pointer that isn't down. A press
             // (any pointer) that goes down on the controls holds them up until it lifts, a slider's drag out of the
-            // window too.
+            // window too, or the system takes the touch away (a back swipe, a screenshot), a lift Compose has consumed.
             .pointerInput(Unit) {
                 awaitPointerEventScope {
                     var at = Offset.Unspecified
@@ -290,7 +290,7 @@ fun PlayerScreen(
                             if (pointer.changedToDown() && regions.contains(pointer.position) && pressed.add(pointer.id.value)) {
                                 input(InputEvent.PointerDown(pointer.id.value))
                             }
-                            if (pointer.changedToUp() && pressed.remove(pointer.id.value)) input(InputEvent.PointerUp(pointer.id.value))
+                            if (pointer.changedToUpIgnoreConsumed() && pressed.remove(pointer.id.value)) input(InputEvent.PointerUp(pointer.id.value))
                         }
                         val change = event.changes.firstOrNull() ?: continue
                         if (change.type != PointerType.Mouse) continue
