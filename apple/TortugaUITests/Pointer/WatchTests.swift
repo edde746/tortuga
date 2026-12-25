@@ -440,7 +440,11 @@ final class WatchTests: TortugaUITestCase {
         field.typeText(WatchScenario.relayCode(scenario.hostCode) + "\n")
         #endif
         let again = require("player.video", timeout: 60, "the code joins the room again, whose title opens the player")
-        requirePlayer(playing: false, timeout: 120, "the player finds the remux again, paused with the room")
+        // While it looks for the file and opens it, the spinner covers the video's centre, and a tap on the video lands
+        // on its corner: the controls' Close.
+        requireGone("player.watch.matching", timeout: 120, "the player finds the remux again")
+        requirePlayerLoaded("the remux found again opens")
+        requirePlayer(playing: false, timeout: 30, "the player is paused with the room again")
         openRoomPanel(again)
         if WatchScenario.relayCode(requireRoomCode("the room panel shows the room's code")) != WatchScenario.relayCode(scenario.hostCode) {
             fail("the code \(scenario.hostCode) joins another room")
