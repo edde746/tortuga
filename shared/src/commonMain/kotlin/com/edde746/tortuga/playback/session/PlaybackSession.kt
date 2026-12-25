@@ -702,7 +702,7 @@ class PlaybackSession internal constructor(
         mutableInfo.value = SessionInfo(
             live = meta.preview.isLive,
             title = meta.name.ifBlank { video?.title.orEmpty() },
-            subtitle = if (request.purpose == PlayPurpose.TRAILER) listOfNotNull(video?.episodeCode(), T.detail.trailer).joinToString(" · ") else video?.episodeLine(),
+            subtitle = if (request.purpose == PlayPurpose.TRAILER) listOfNotNull(video?.episodeCode(), T.detail.trailer).joinToString(" · ") else meta.episode(request.videoId)?.episodeLine(),
             artworkUrl = listOf(video?.thumbnail, meta.preview.background, meta.preview.poster).firstOrNull { !it.isNullOrBlank() },
             posterUrl = meta.preview.poster?.takeIf { it.isNotBlank() },
             imdbId = meta.imdbTitle?.value,

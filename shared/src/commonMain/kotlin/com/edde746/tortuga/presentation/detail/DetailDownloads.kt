@@ -40,10 +40,10 @@ internal object DetailDownloads {
     /** The button as shown, and the entry id a press runs at once (null when the press opens the menu). */
     class Title(val download: DetailDownload, val press: String?)
 
-    /** [meta] can be downloaded: a movie (a title without videos) or a series; not a channel's videos, nor a live title. */
-    fun downloadable(meta: MetaItem): Boolean = !meta.preview.isLive && (meta.videos.isEmpty() || isSeries(meta))
+    /** [meta] can be downloaded: a movie (a title without episodes) or a series; not a channel's videos, nor a live title. */
+    fun downloadable(meta: MetaItem): Boolean = !meta.preview.isLive && (meta.episodes.isEmpty() || isSeries(meta))
 
-    fun isSeries(meta: MetaItem): Boolean = meta.videos.any { it.seriesInfo != null }
+    fun isSeries(meta: MetaItem): Boolean = meta.episodes.any { it.seriesInfo != null }
 
     /** The download of [videoId] among the title's [downloads], if any. */
     fun of(downloads: List<Download>, videoId: String): Download? = downloads.firstOrNull { it.videoId == videoId }

@@ -1176,7 +1176,7 @@ class DownloadManager internal constructor(
     ): Enqueued {
         if (choice != null) repo.byVideo(meta.id, videoId)?.let { moveIfGone(it) }
         val video = meta.video(videoId)
-        val episode = video?.seriesInfo
+        val episode = meta.episode(videoId)?.seriesInfo
         val new = NewDownload(
             type = meta.type,
             metaId = meta.id,

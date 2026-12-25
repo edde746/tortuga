@@ -1247,7 +1247,7 @@ class DetailStore internal constructor(
         val prompt = (playerAppTitle as? PlayerAppTitle.Asking)?.prompt ?: return
         if (finished) {
             val meta = meta ?: return
-            if (meta.videos.isEmpty() || videoIsTitle(meta.id, prompt.videoId)) markWatched(true) else markEpisodeWatched(prompt.videoId, true, played = true)
+            if (meta.episodes.isEmpty() || videoIsTitle(meta.id, prompt.videoId)) markWatched(true) else markEpisodeWatched(prompt.videoId, true, played = true)
             followsCurrent = true
         }
         playerApps?.answered(prompt.metaId)
@@ -1696,14 +1696,14 @@ class DetailStore internal constructor(
             null
         }
         val inLibrary = item != null && !item.removed
-        val hasVideos = meta.videos.isNotEmpty()
+        val hasEpisodes = meta.episodes.isNotEmpty()
         val seasonVideos = seasonsOf(meta)
         val sums = watchedSums(meta, seasonVideos, marks, released, now)
-        val watched = if (hasVideos) sums.watched else item?.isWatched == true
+        val watched = if (hasEpisodes) sums.watched else item?.isWatched == true
         val seasons = seasonVideos.keys.toList()
         followCurrent(meta, seasonVideos, primary?.videoId)
         val selected = selectedSeason(meta, seasons)
-        val episodes = if (selected != null) seasonVideos[selected].orEmpty() else meta.videos
+        val episodes = if (selected != null) seasonVideos[selected].orEmpty() else meta.episodes
         val trailers = trailers(meta.preview.trailerStreams).reusing(previous?.trailers)
         val download = downloads?.takeIf { DetailDownloads.downloadable(meta) }?.let {
             DetailDownloads.title(meta, titleDownloads, syncRule()?.rule, selected, sums.outEpisodes).also { title -> downloadPress = title.press }
@@ -1714,7 +1714,7 @@ class DetailStore internal constructor(
         if (deleteDialog == null) deleting = null
         val selectedWatched = selected?.let(sums.seasonsWatched::getValue)
         val watchedActionText = when {
-            !hasVideos -> if (watched) T.detail.markUnwatched else T.detail.markWatched
+            !hasEpisodes -> if (watched) T.detail.markUnwatched else T.detail.markWatched
             watched -> T.detail.markAllUnwatched
             else -> T.detail.markAllWatched
         }
@@ -1835,7 +1835,7 @@ class DetailStore internal constructor(
     /** [meta]'s videos by season, grouped once per title. */
     private fun seasonsOf(meta: MetaItem): Map<Int, List<Video>> {
         if (seasonsMeta !== meta) {
-            seasonVideos = meta.videos.filter { it.seriesInfo != null }.groupBy { it.seriesInfo!!.season }
+            seasonVideos = meta.episodes.filter { it.seriesInfo != null }.groupBy { it.seriesInfo!!.season }
             seasonsMeta = meta
         }
         return seasonVideos
@@ -2015,9 +2015,9 @@ class DetailStore internal constructor(
             meta,
             marks,
             released,
-            watched = allWatched(meta.videos, marks, now),
+            watched = allWatched(meta.episodes, marks, now),
             seasonsWatched = seasonVideos.mapValues { (_, videos) -> allWatched(videos, marks, now) },
-            outEpisodes = meta.videos.count { it.seriesInfo != null && it.isOut(now) },
+            outEpisodes = meta.episodes.count { it.seriesInfo != null && it.isOut(now) },
         ).also { lastSums = it }
     }
 
@@ -2031,9 +2031,9 @@ class DetailStore internal constructor(
         seenPrimary = primary
         val current = currentEpisode
         if (current == null) {
-            val opened = (videoId ?: shownVideoId)?.takeIf { meta.video(it) != null } ?: primary ?: return
+            val opened = (videoId ?: shownVideoId)?.takeIf { meta.episode(it) != null } ?: primary ?: return
             currentEpisode = opened
-            val list = meta.seasonOf(opened)?.let { seasonVideos[it] } ?: meta.videos
+            val list = meta.seasonOf(opened)?.let { seasonVideos[it] } ?: meta.episodes
             if (chosenSeason == null && list.indexOfFirst { it.id == opened } > 0) {
                 episodeToShow = opened
                 entryToShow = opened == shownVideoId
@@ -2130,10 +2130,10 @@ class DetailStore internal constructor(
         }
 
         /** The season of this title's video [videoId]; null for one it doesn't list or that isn't an episode. */
-        private fun MetaItem.seasonOf(videoId: String): Int? = video(videoId)?.seriesInfo?.season
+        private fun MetaItem.seasonOf(videoId: String): Int? = episode(videoId)?.seriesInfo?.season
 
         /** The list of [season]'s episodes, or of every video without seasons (null), holds [videoId]. */
-        private fun MetaItem.lists(season: Int?, videoId: String): Boolean = video(videoId)?.let { season == null || it.seriesInfo?.season == season } == true
+        private fun MetaItem.lists(season: Int?, videoId: String): Boolean = episode(videoId)?.let { season == null || it.seriesInfo?.season == season } == true
 
         /**
          * How many of [meta]'s release dates are by [now]: which of its videos are out ([isOut]) stays the same until

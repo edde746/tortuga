@@ -176,6 +176,22 @@ data class MetaItem(
         videos.mapNotNull { video -> video.released?.takeIf { seen.add(video.id) } }.sorted()
     }
 
+    /**
+     * [videos] as the title's episodes, or a channel's videos: none for a title that lists only itself (Kitsu lists a
+     * movie as its season 1, episode 1), and without a live title's programmes, which are never played by themselves.
+     */
+    internal val episodes: List<Video> by lazy {
+        val only = videos.singleOrNull()?.id
+        when {
+            only != null && (only == id || type == "movie" && only == titleVideoId) -> emptyList()
+            preview.isLive && videos.any { it.programme != null } -> videos.filter { it.programme == null }
+            else -> videos
+        }
+    }
+
+    /** The video [videoId] of [episodes]; null when it isn't one of them. */
+    internal fun episode(videoId: String): Video? = video(videoId)?.takeIf { episodes === videos || it in episodes }
+
     /** The position of [videoId] in [videos] (the first of an id listed twice); -1 when it isn't one of them. */
     internal fun indexOfVideo(videoId: String): Int = positions[videoId] ?: -1
 

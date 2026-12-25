@@ -515,7 +515,7 @@ class StreamsStore internal constructor(
         }
         return StreamsUiState(
             title = meta.name,
-            subtitle = meta.videos.firstOrNull { it.id == videoId }?.episodeLine(),
+            subtitle = meta.episode(videoId)?.episodeLine(),
             body = when {
                 groups.isEmpty() && loading -> StreamsBody.Loading
                 // A failed addon offers its Retry in the list.

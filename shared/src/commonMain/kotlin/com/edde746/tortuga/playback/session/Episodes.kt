@@ -57,12 +57,12 @@ internal fun MetaItem.previousVideo(videoId: String): Video? {
 
 /**
  * [videoId] is one of the meta's episodes, the player's previous and next episode buttons show for it: an entry of
- * [MetaItem.videos] with an episode number or among several videos. Not a movie (no videos, or its one video) nor a
+ * [MetaItem.episodes] with an episode number or among several videos. Not a movie (no videos, or its one video) nor a
  * live item.
  */
 internal fun MetaItem.isEpisode(videoId: String): Boolean {
     if (preview.isLive) return false
-    val video = video(videoId) ?: return false
+    val video = episode(videoId) ?: return false
     return video.seriesInfo != null || videos.size > 1
 }
 

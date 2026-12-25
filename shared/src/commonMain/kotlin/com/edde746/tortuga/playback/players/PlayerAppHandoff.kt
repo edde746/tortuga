@@ -402,7 +402,7 @@ class PlayerAppHandoff internal constructor(
             metaId = request.meta.id,
             videoId = request.videoId,
             player = play.player,
-            label = video?.takeIf { it.seriesInfo != null }?.episodeLine() ?: request.meta.name.ifBlank { video?.title.orEmpty() },
+            label = request.meta.episode(request.videoId)?.takeIf { it.seriesInfo != null }?.episodeLine() ?: request.meta.name.ifBlank { video?.title.orEmpty() },
         )
         updatePrompts { prompts -> (prompts.filterNot { it.profileId == profileId && request.meta.holds(it.metaId, it.videoId) } + prompt).takeLast(MAX_PROMPTS) }
     }

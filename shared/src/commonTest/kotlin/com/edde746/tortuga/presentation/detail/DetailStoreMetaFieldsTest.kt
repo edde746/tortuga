@@ -34,6 +34,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
@@ -145,6 +146,50 @@ class DetailStoreMetaFieldsTest {
         runCurrent()
         // The fixture's one addon serves no streams: nothing can be found.
         assertEquals(DetailPrimaryAction("Play", "tv1", resume = false, episodeTitle = null, progress = null, noStreams = "No streams found"), store.state.value.primaryAction)
+    }
+
+    @Test
+    fun aFilmListingItselfIsAFilmNotASeries() = runTest {
+        val f = Fixture(this, listOf(meta))
+        val store = f.store("movie", "chfilm")
+        runCurrent()
+        val state = store.state.value
+        assertFalse(state.hasEpisodes)
+        assertEquals("Play" to "chfilm", state.primaryAction?.let { it.label to it.videoId })
+        store.markWatched(true)
+        runCurrent()
+        assertTrue(store.state.value.watched)
+    }
+
+    @Test
+    fun aLiveChannelsProgrammesAreNotItsEpisodes() = runTest {
+        val store = Fixture(this, listOf(meta)).store("tv", "tvlive")
+        runCurrent()
+        assertFalse(store.state.value.hasEpisodes)
+        assertEquals("tvlive", store.state.value.primaryAction?.videoId)
+    }
+
+    /** IMDb's score is one linked to IMDb, which opens the title there by whichever IMDb id the addon gives. */
+    @Test
+    fun onlyAnImdbLinkIsImdbsScoreAndItOpensTheTitleThere() = runTest {
+        val f = Fixture(this, listOf(meta))
+        val other = f.store("movie", "chfilm")
+        val dice = f.store("movie", "chdice")
+        runCurrent()
+        assertEquals(emptyList(), (other.state.value.body as DetailBody.Page).header.ratings)
+        dice.openLink(assertNotNull((dice.state.value.body as DetailBody.Page).header.ratings.single().linkId))
+        assertEquals(listOf("https://www.imdb.com/title/tt0111161/"), f.host.urls)
+    }
+
+    /** Cinemeta has no catalog of the type: the genre's name shows, opening nothing. */
+    @Test
+    fun aGenreWithoutACatalogIsNoLink() = runTest {
+        val store = Fixture(this, listOf(meta)).store("tv", "tvlive")
+        runCurrent()
+        val header = (store.state.value.body as DetailBody.Page).header
+        assertEquals(emptyList(), header.linkGroups)
+        assertEquals("\u2068News\u2069", header.infoLine)
+        assertEquals(DetailFact("Genres", "\u2068News\u2069", linked = false), header.facts.single { it.label == "Genres" })
     }
 
     @Test
@@ -294,6 +339,15 @@ class DetailStoreMetaFieldsTest {
             "tv1" to """{"meta":{"id":"tv1","type":"tv","name":"A station","videos":[{"id":"tv1:news","title":"News"},{"id":"tv1:weather","title":"Weather"}]}}""",
             "tt5" to """{"meta":{"id":"tt5","type":"movie","name":"Old","cast":["Ann Actor"," Bo Actor "],"director":["Di Rector"]}}""",
             "tt6" to """{"meta":{}}""",
+            // As Anime Kitsu sends a film: itself as its one episode, and its own site's score under IMDb's category.
+            "chfilm" to """{"meta":{"id":"chfilm","type":"movie","name":"A film","videos":[{"id":"chfilm","title":"A film","season":1,"episode":1}],
+                "links":[{"name":"8.1","category":"imdb","url":"https://kitsu.io/anime/1"}]}}""",
+            // As TMDB Dice sends one: the IMDb id its default video's alone.
+            "chdice" to """{"meta":{"id":"chdice","type":"movie","name":"A film","imdbRating":"9.3","behaviorHints":{"defaultVideoId":"tt0111161"}}}""",
+            "tvlive" to """{"meta":{"id":"tvlive","type":"tv","name":"A station","behaviorHints":{"isLive":true,"hasScheduledVideos":true},
+                "links":[{"name":"News","category":"Genres","url":"stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/tv/top?genre=News"}],
+                "videos":[{"id":"tvlive:1","title":"Evening News","startTime":"2026-09-21T18:00:00.000Z","endTime":"2026-09-21T18:45:00.000Z"},
+                    {"id":"tvlive:2","title":"Morning News","startTime":"2026-09-22T06:00:00.000Z","endTime":"2026-09-22T06:45:00.000Z"}]}}""",
             "tt7" to """{"meta":null}""",
         )
     }

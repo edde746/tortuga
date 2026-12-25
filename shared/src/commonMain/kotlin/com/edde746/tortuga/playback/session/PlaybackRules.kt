@@ -25,7 +25,7 @@ internal fun PlayRequest.video(): Video? = meta.videos.firstOrNull { it.id == vi
 /** The title the player shows: "Chernobyl S1E2" (the name isolated beside the code), "The Shawshank Redemption". */
 internal fun PlayRequest.playerTitle(): String {
     val name = meta.name.takeIf { it.isNotBlank() }
-    val code = video()?.episodeCode() ?: return name.orEmpty()
+    val code = meta.episode(videoId)?.episodeCode() ?: return name.orEmpty()
     return listOfNotNull(name?.let(::isolate), code).joinToString(" ")
 }
 

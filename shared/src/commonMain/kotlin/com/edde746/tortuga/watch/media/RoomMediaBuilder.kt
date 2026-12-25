@@ -52,7 +52,7 @@ class RoomMediaBuilder internal constructor(
             episode = mapped.episode,
             tmdbId = mapped.tmdb?.toString(),
             title = meta.name.ifBlank { video?.title.orEmpty() },
-            episodeLine = video?.episodeLine(),
+            episodeLine = meta.episode(videoId)?.episodeLine(),
             fingerprint = fingerprint(choice, resolved, durationMs),
             year = meta.preview.year,
             episodeTitle = video?.title?.takeIf { it.isNotBlank() },

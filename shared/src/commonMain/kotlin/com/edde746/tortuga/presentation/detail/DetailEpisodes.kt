@@ -23,24 +23,24 @@ import kotlin.time.Instant
 internal fun DetailStore.primaryAction(meta: MetaItem, item: LibraryItem?, marks: WatchedBitField, now: Instant): DetailPrimaryAction? {
     // stremio-core's guessed stream: the default video, else the title's own id for a movie or a live title.
     val live = meta.preview.isLive
-    val single = meta.preview.behaviorHints.defaultVideoId ?: meta.id.takeIf { meta.videos.isEmpty() || live }
+    val single = meta.preview.behaviorHints.defaultVideoId ?: meta.id.takeIf { meta.episodes.isEmpty() || live }
     if (single != null) {
-        val video = meta.video(single)
+        val video = meta.episode(single)
         return (if (live) null else resumeAction(single, item, video))
             ?: video?.let(::playAction)
             ?: DetailPrimaryAction(T.detail.play, single, resume = false, episodeTitle = null, progress = null)
     }
     val state = item?.state
-    val pointer = state?.videoId?.let(meta::video)
+    val pointer = state?.videoId?.let(meta::episode)
     if (state != null && pointer != null) {
         val watched = marks.isWatched(pointer.id)
         if (!watched) resumeAction(pointer.id, item, pointer)?.let { return it }
         if (!watched && state.flaggedWatched == 0L && pointer.isOut(now)) return playAction(pointer)
         meta.nextUnwatched(pointer.id, marks, now)?.let { return playAction(it) }
     }
-    if (meta.videos.none { it.seriesInfo != null }) return null
+    if (meta.episodes.none { it.seriesInfo != null }) return null
     // Read lazily: on a long series the episode Play plays is found near the start, not after a pass over them all.
-    val regular = meta.videos.asSequence().filter { it.seriesInfo != null && it.seriesInfo.season != 0 }.ifEmpty { meta.videos.asSequence() }
+    val regular = meta.episodes.asSequence().filter { it.seriesInfo != null && it.seriesInfo.season != 0 }.ifEmpty { meta.episodes.asSequence() }
     val out = regular.filter { it.isOut(now) }
     return playAction(out.firstOrNull { !marks.isWatched(it.id) } ?: out.firstOrNull() ?: regular.first())
 }
