@@ -39,8 +39,9 @@ interface ServerSession {
  * - Loading, setting, clearing, refreshing and ending the session take turns ([refreshLock]), so a refresh still
  *   running when the session is cleared or replaced lands before it, never over it.
  * - The secret store's failures are [AccountException]s ([SessionVault]), but for a refresh's: its tokens are used at
- *   once, since the server has spent the ones before, and each later call saves them again until the store takes them.
- *   A restart before that finds the spent ones, which the server accepts once more within ten minutes.
+ *   once, since the server has spent the ones before, and later calls save them again, [SAVE_RETRY_MILLIS] after a
+ *   failure, until the store takes them. A restart before that finds the spent ones, which the server accepts once
+ *   more within ten minutes.
  * - A refresh that got no answer keeps the old tokens: the server accepts the previous refresh token once more within
  *   ten minutes, so the next attempt retries it (a second lost answer ends the session).
  */
@@ -53,9 +54,9 @@ internal class SessionManager(
     private val current = MutableStateFlow<StoredSession?>(null)
     private val refreshLock = Mutex()
 
-    /** The secret store doesn't have [current]'s tokens yet: they are fresh, or saving them failed. */
+    /** When a call saves [current]'s tokens, which the secret store doesn't have yet; null once it does. */
     @Volatile
-    private var unsaved = false
+    private var saveAtMillis: Long? = null
 
     val session: StateFlow<StoredSession?> = current.asStateFlow()
 
@@ -81,8 +82,8 @@ internal class SessionManager(
         var session = current.value ?: throw AccountException(AccountError.NotSignedIn)
         if (session.tokens.accessExpiresAtMillis - EXPIRY_MARGIN_MILLIS <= clock()) {
             session = refresh(session)
-        } else if (unsaved) {
-            refreshLock.withLock { if (unsaved) save() }
+        } else if (saveDue()) {
+            refreshLock.withLock { if (saveDue()) save() }
         }
         var refreshed = false
         var replayed = false
@@ -115,19 +116,25 @@ internal class SessionManager(
         }
         val next = latest.copy(tokens = tokens.received(clock()))
         current.value = next
-        unsaved = true
+        saveAtMillis = clock()
         save()
         Log.d(TAG) { "Session refreshed" }
         next
     }
 
-    /** Saves [current]'s refreshed tokens; a failure (logged by [SessionVault]) leaves them [unsaved]. Callers hold [refreshLock]. */
+    private fun saveDue(): Boolean = saveAtMillis?.let { it <= clock() } ?: false
+
+    /**
+     * Saves [current]'s refreshed tokens. After a failure (logged by [SessionVault]) the next try waits, since a write
+     * to a locked Linux keyring asks for its password each time. Callers hold [refreshLock].
+     */
     private suspend fun save() {
         try {
             current.value?.let { vault.store(it) }
-            unsaved = false
+            saveAtMillis = null
         } catch (e: AccountException) {
-            Log.w(TAG) { "The refreshed session isn't saved: the next call tries again" }
+            saveAtMillis = clock() + SAVE_RETRY_MILLIS
+            Log.w(TAG) { "The refreshed session isn't saved: a later call tries again" }
         }
     }
 
@@ -156,5 +163,7 @@ internal class SessionManager(
 
         /** Refresh a little before the server's expiry, so a request doesn't arrive just after it. */
         const val EXPIRY_MARGIN_MILLIS = 30_000L
+
+        const val SAVE_RETRY_MILLIS = 15 * 60_000L
     }
 }

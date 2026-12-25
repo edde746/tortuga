@@ -233,10 +233,13 @@ class SyncNoticesTest {
             assertEquals(SyncStatus.Kind.Idle, tv.engine.status.value.kind)
             assertEquals(listOf(server.account().id), server.openStreams())
             assertEquals(before, stored())
+            // Each try may ask for the keyring's password: one per refresh, then one a quarter of an hour, not one a call.
+            assertTrue(store.failedWrites in 4..16, "${store.failedWrites} failed writes in three hours")
 
-            // The store writes again: the next call saves the tokens, without another refresh.
+            // The store writes again: a call a quarter of an hour later saves the tokens, without another refresh.
             store.failWrites = false
             val refreshes = server.refreshes
+            advanceTimeBy(15 * 60_000)
             tv.account.devices()
             assertEquals(refreshes, server.refreshes)
             assertTrue(server.sessions.single().refreshToken in stored(), "the store has the tokens in use")

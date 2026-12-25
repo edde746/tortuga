@@ -69,6 +69,8 @@ internal class FailingSecretStore(val memory: MemorySecretStore = MemorySecretSt
     var failReads = false
     var failWrites = false
     var failDeletes = false
+    var failedWrites = 0
+        private set
 
     override suspend fun get(key: String): ByteArray? {
         check(!failReads) { "Keystore operation failed" }
@@ -76,6 +78,7 @@ internal class FailingSecretStore(val memory: MemorySecretStore = MemorySecretSt
     }
 
     override suspend fun put(key: String, value: ByteArray) {
+        if (failWrites) failedWrites++
         check(!failWrites) { "commit() failed" }
         memory.put(key, value)
     }
