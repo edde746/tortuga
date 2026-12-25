@@ -2,10 +2,13 @@ package com.edde746.tortuga.data
 
 import com.edde746.tortuga.data.settings.HomeLayout
 import com.edde746.tortuga.data.settings.ProfileSetting
+import com.edde746.tortuga.data.settings.encodeSetting
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class HomeLayoutTest {
     private val data = testData()
@@ -39,6 +42,26 @@ class HomeLayoutTest {
             listOf("b1", "a1", "a2", "c1"),
             layout.arrange(listOf("a1", "a2", "b1", "c1")),
             "a row after every listed one goes last even when the last default row moved up",
+        )
+    }
+
+    /** An addon's link can hold its whole configuration: a layout of many of its rows still fits a synced record. */
+    @Test
+    fun aLayoutOfManyRowsWithLongLinksIsStoredWithEachLinkOnce() = runTest {
+        val profile = data.profiles.create("Ann", null).id
+        val link = "https://addon.example/${"c".repeat(4_000)}/manifest.json"
+        val keys = (1..100).map { "addon|$link|movie|list$it|genre=A|B" } + "tracker|trakt|watchlist"
+        val layout = HomeLayout(order = keys, hidden = keys.take(40))
+        data.settings.set(profile, ProfileSetting.HomeRows, layout)
+        assertEquals(layout, data.settings.observe(profile).first().homeRows)
+        val record = data.sync.dirtyRecords(null, 1_000).single { "home.rows" in it.recordId }
+        assertTrue(record.payload.length < 50_000, "${record.payload.length} characters")
+
+        val short = HomeLayout(order = listOf("addon|https://addon.example/manifest.json|movie|top"))
+        assertEquals(
+            """{"order":["addon|https://addon.example/manifest.json|movie|top"]}""",
+            ProfileSetting.HomeRows.encodeSetting(short),
+            "one that fits is stored as ever",
         )
     }
 

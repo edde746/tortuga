@@ -3,15 +3,20 @@ package com.edde746.tortuga.app
 import com.edde746.tortuga.addons.AddonEvents
 import com.edde746.tortuga.addons.AddonRegistry
 import com.edde746.tortuga.addons.AddonStore
+import com.edde746.tortuga.addons.AggrRequest
 import com.edde746.tortuga.addons.StoredAddon
 import com.edde746.tortuga.data.addon.AddonDescriptor
 import com.edde746.tortuga.data.addon.AddonRepository
 import com.edde746.tortuga.data.profile.HomeCatalog
 import com.edde746.tortuga.data.profile.Profile
+import com.edde746.tortuga.data.settings.HomeLayout
 import com.edde746.tortuga.data.settings.ManifestChecks
 import com.edde746.tortuga.data.settings.ProfileSetting
 import com.edde746.tortuga.log.Log
+import com.edde746.tortuga.model.Descriptor
 import com.edde746.tortuga.model.Manifest
+import com.edde746.tortuga.presentation.board.addonHomeKeyPrefix
+import com.edde746.tortuga.presentation.board.homeRowKeys
 import com.edde746.tortuga.trackers.START_DELAY
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -134,6 +139,43 @@ internal suspend fun AppGraph.refreshAddonManifests(profileId: String, maxAge: D
 }
 
 private fun Manifest.catalogKeys(): Set<Pair<String, String>> = catalogs.mapTo(HashSet()) { it.type to it.id }
+
+/**
+ * [removed] has left [profileId]'s addons: its rows' places and visibility on Home go to the last installed link of the
+ * same addon that Home's layout doesn't name yet. An addon that keeps its settings in its link gets a new link with each
+ * change of them, and Home knows its rows by the link.
+ */
+internal suspend fun AppGraph.moveHomeRowsFrom(profileId: String, removed: Descriptor) {
+    val others = addonRegistry(profileId).installed.value.map { it.descriptor }.filter { it.manifest.id == removed.manifest.id }
+    data.settings.update(profileId, ProfileSetting.HomeRows) { layout ->
+        val heir = others.lastOrNull { !layout.names(addonHomeKeyPrefix(it.transportUrl)) } ?: return@update layout
+        layout.moved(addonHomeKeyPrefix(removed.transportUrl), addonHomeKeyPrefix(heir.transportUrl))
+    }
+}
+
+/**
+ * [added] has joined [profileId]'s addons, its only link: when the same addon's old link was removed before, Home's
+ * layout still names that one's rows, and their places and visibility go to [added]'s ([moveHomeRowsFrom]). The old
+ * link's manifest is gone, so it is a link no longer installed on the same site with a row [added] has too.
+ */
+internal suspend fun AppGraph.moveHomeRowsTo(profileId: String, added: Descriptor) {
+    if (addonRegistry(profileId).installed.value.count { it.descriptor.manifest.id == added.manifest.id } > 1) return
+    val installed = data.addons.addons(profileId).mapTo(HashSet()) { it.transportUrl }
+    val prefix = addonHomeKeyPrefix(added.transportUrl)
+    val rows = homeRowKeys(AggrRequest.board().plan(listOf(added))).mapTo(HashSet()) { it.removePrefix(prefix) }
+    data.settings.update(profileId, ProfileSetting.HomeRows) { layout ->
+        if (layout.names(prefix)) return@update layout
+        val old = (layout.order + layout.hidden).firstNotNullOfOrNull { key ->
+            HomeLayout.addonLink(key)?.takeIf { link ->
+                link !in installed && site(link) == site(added.transportUrl) && key.removePrefix(addonHomeKeyPrefix(link)) in rows
+            }
+        } ?: return@update layout
+        layout.moved(addonHomeKeyPrefix(old), prefix)
+    }
+}
+
+/** The scheme, host and port of [link]. */
+private fun site(link: String): String = link.substringBefore("://") + "://" + link.substringAfter("://").substringBefore('/')
 
 /** How long a fetched manifest counts as current: a return to the foreground asks each addon at most once a day. */
 internal val MANIFEST_MAX_AGE: Duration = 1.days

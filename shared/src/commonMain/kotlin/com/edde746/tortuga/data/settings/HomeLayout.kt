@@ -1,6 +1,11 @@
 package com.edde746.tortuga.data.settings
 
+import com.edde746.tortuga.model.TransportUrl
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * How a profile arranged Home's rows ([ProfileSetting.HomeRows]): [order] lists row keys in the profile's order,
@@ -9,10 +14,10 @@ import kotlinx.serialization.Serializable
  * the list's id; Continue Watching's: [CONTINUE_WATCHING], which can only be hidden: it stays first). The empty
  * layout is Home's default: every row, in the default order.
  *
- * The rules are pure: [arrange] puts the rows Home has now in the profile's order, [reordered], [withHidden] and
- * [pruned] make the layout to store after a change.
+ * The rules are pure: [arrange] puts the rows Home has now in the profile's order, [reordered], [withHidden], [pruned]
+ * and [moved] make the layout to store after a change.
  */
-@Serializable
+@Serializable(with = HomeLayoutSerializer::class)
 data class HomeLayout(val order: List<String> = emptyList(), val hidden: List<String> = emptyList()) {
     fun isHidden(key: String): Boolean = key in hidden
 
@@ -72,8 +77,70 @@ data class HomeLayout(val order: List<String> = emptyList(), val hidden: List<St
         return HomeLayout(order.filter(::stays).distinct(), hidden.filter(::stays).distinct())
     }
 
+    /** Whether the profile arranged or hid a row whose key starts with [prefix]. */
+    fun names(prefix: String): Boolean = order.any { it.startsWith(prefix) } || hidden.any { it.startsWith(prefix) }
+
+    /** The layout with the rows whose keys start with [from] known by [to] instead. */
+    fun moved(from: String, to: String): HomeLayout {
+        fun List<String>.moved() = map { if (it.startsWith(from)) to + it.removePrefix(from) else it }
+        return HomeLayout(order.moved(), hidden.moved())
+    }
+
     companion object {
         /** Continue Watching's key: hidden or not, never in [order]. */
         const val CONTINUE_WATCHING: String = "continueWatching"
+
+        /** What the key of an addon catalog's row starts with, its link and then `|` following. */
+        internal const val ADDON_PREFIX: String = "addon|"
+
+        /** The link of the addon whose catalog's row has [key]; null for any other row. */
+        internal fun addonLink(key: String): String? {
+            if (!key.startsWith(ADDON_PREFIX)) return null
+            val end = key.indexOf(TransportUrl.MANIFEST_PATH + "|")
+            return if (end < 0) null else key.substring(ADDON_PREFIX.length, end + TransportUrl.MANIFEST_PATH.length)
+        }
     }
+}
+
+/**
+ * The stored layout: its keys as they are, or, past [PLAIN_CHARS] of them, each addon's link once in `links` and
+ * `addon|#<its index>|…` in the keys. An addon's link can be thousands of characters, and a setting over the sync
+ * server's record limit would stay on this device; Tortuga 1.0.0 reads only the first form, so the second is kept for
+ * the layouts that need it.
+ */
+internal object HomeLayoutSerializer : KSerializer<HomeLayout> {
+    @Serializable
+    private class Stored(val order: List<String> = emptyList(), val hidden: List<String> = emptyList(), val links: List<String> = emptyList())
+
+    override val descriptor: SerialDescriptor = Stored.serializer().descriptor
+
+    override fun serialize(encoder: Encoder, value: HomeLayout) {
+        val keys = value.order + value.hidden
+        val stored = if (keys.sumOf { it.length } <= PLAIN_CHARS) {
+            Stored(value.order, value.hidden)
+        } else {
+            val links = keys.mapNotNull(HomeLayout::addonLink).distinct()
+            val prefixes = links.withIndex().associate { (index, link) -> link to "${HomeLayout.ADDON_PREFIX}#$index" }
+            fun short(key: String): String {
+                val link = HomeLayout.addonLink(key) ?: return key
+                return prefixes.getValue(link) + key.substring(HomeLayout.ADDON_PREFIX.length + link.length)
+            }
+            Stored(value.order.map(::short), value.hidden.map(::short), links)
+        }
+        encoder.encodeSerializableValue(Stored.serializer(), stored)
+    }
+
+    override fun deserialize(decoder: Decoder): HomeLayout {
+        val stored = decoder.decodeSerializableValue(Stored.serializer())
+        if (stored.links.isEmpty()) return HomeLayout(stored.order, stored.hidden)
+        fun whole(key: String): String {
+            val number = key.removePrefix("${HomeLayout.ADDON_PREFIX}#")
+            if (number == key) return key
+            val link = number.substringBefore('|').toIntOrNull()?.let(stored.links::getOrNull) ?: return key
+            return HomeLayout.ADDON_PREFIX + link + "|" + number.substringAfter('|')
+        }
+        return HomeLayout(stored.order.map(::whole), stored.hidden.map(::whole))
+    }
+
+    private const val PLAIN_CHARS = 200_000
 }

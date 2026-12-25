@@ -2,6 +2,8 @@ package com.edde746.tortuga.presentation.addons
 
 import com.edde746.tortuga.app.AppGraph
 import com.edde746.tortuga.app.addonRegistry
+import com.edde746.tortuga.app.moveHomeRowsFrom
+import com.edde746.tortuga.app.moveHomeRowsTo
 import com.edde746.tortuga.app.refreshAddonManifests
 
 /** The Addons store of [profileId], with Browse where the build has it ([com.edde746.tortuga.app.BuildFlavor.addonCatalogs]). */
@@ -13,4 +15,6 @@ fun AppGraph.addonsStore(profileId: String, host: AddonsHost): AddonsStore = Add
     parentScope = scope,
     refreshManifests = { refreshAddonManifests(profileId, maxAge = null) },
     catalogs = aggregator.takeIf { flavor.addonCatalogs },
+    removed = { moveHomeRowsFrom(profileId, it) },
+    added = { moveHomeRowsTo(profileId, it) },
 )

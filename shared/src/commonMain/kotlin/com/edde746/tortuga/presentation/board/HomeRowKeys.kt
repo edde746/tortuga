@@ -1,6 +1,7 @@
 package com.edde746.tortuga.presentation.board
 
 import com.edde746.tortuga.addons.PlannedRequest
+import com.edde746.tortuga.data.settings.HomeLayout.Companion.ADDON_PREFIX
 import dev.edde746.trackers.TrackerService
 import dev.edde746.trackers.catalog.TrackerCatalog
 
@@ -40,6 +41,5 @@ internal fun addonHomeKeyPrefix(transportUrl: String): String = "$ADDON_PREFIX$t
 /** A collection's key: `collection|<collection id>`. */
 internal fun collectionHomeKey(id: String): String = "$COLLECTION_PREFIX$id"
 
-private const val ADDON_PREFIX = "addon|"
 private const val TRACKER_PREFIX = "tracker|"
 private const val COLLECTION_PREFIX = "collection|"
