@@ -10,9 +10,9 @@
       "unreadableBody": "Les données enregistrées sur cet appareil sont endommagées, ou n’ont pas pu être mises à jour pour cette version de Tortuga.",
       "newerTitle": "Tortuga doit être mis à jour",
       "newerBody": "Une version plus récente de Tortuga a enregistré les données sur cet appareil. Mettez Tortuga à jour pour les ouvrir.",
-      "resetExplanation": "La réinitialisation met les données enregistrées de côté et repart de zéro. Ce qui a été synchronisé revient ; les modifications non synchronisées et la liste des téléchargements sont perdues.",
+      "resetExplanation": "La réinitialisation met les données enregistrées de côté et repart de zéro. Ce qui a été synchronisé revient ; les modifications non synchronisées et la liste des téléchargements sont perdues.",
       "reset": "Réinitialiser les données",
-      "resetConfirm": "Réinitialiser les données de Tortuga sur cet appareil ?",
+      "resetConfirm": "Réinitialiser les données de Tortuga sur cet appareil ?",
       "resetFailed": "Impossible de réinitialiser les données. Réessayez.",
       "copyDetails": "Copier les détails",
       "cancel": "Annuler"
@@ -44,7 +44,7 @@
     "nextEpisode": "Épisode suivant",
     "previousEpisode": "Épisode précédent",
     "lock": {
-      "button": "Verrouiller l'écran",
+      "button": "Verrouiller l’écran",
       "holdToUnlock": "Maintenez pour déverrouiller"
     },
     "format": {
@@ -244,7 +244,7 @@
       "cantOpen": "La source n’a pas pu être ouverte.",
       "unsupportedFormat": "La source est dans un format que le lecteur ne sait pas lire.",
       "cantDecode": "Le lecteur n’a pas pu lire la vidéo ou le son de cette source.",
-      "audioOutput": "Impossible d'ouvrir la sortie audio. Vérifiez que les haut-parleurs, l'ampli ou le casque sont branchés et allumés.",
+      "audioOutput": "Impossible d’ouvrir la sortie audio. Vérifiez que les haut-parleurs, l’ampli ou le casque sont branchés et allumés.",
       "engineFailed": "Le lecteur s’est arrêté à cause d’une erreur.",
       "unavailable": "Le lecteur de Tortuga n’a pas pu démarrer car certains de ses fichiers sont manquants. Réinstallez Tortuga.",
       "notStarted": "Le lecteur de Tortuga n’a pas pu démarrer.",
@@ -260,11 +260,11 @@
       }
     },
     "errorVideo": {
-      "titleEpisode": "Ce n'est pas l'épisode",
-      "titleMovie": "Ce n'est pas le film",
-      "titleVideo": "Ce n'est pas la vidéo",
-      "sent": "L'add-on a envoyé une vidéo d'erreur à la place de la source.",
-      "byUrl": "Son lien est l'une des vidéos d'erreur d'un add-on.",
+      "titleEpisode": "Ce n’est pas l’épisode",
+      "titleMovie": "Ce n’est pas le film",
+      "titleVideo": "Ce n’est pas la vidéo",
+      "sent": "L’add-on a envoyé une vidéo d’erreur à la place de la source.",
+      "byUrl": "Son lien est l’une des vidéos d’erreur d’un add-on.",
       "bySize": "Le fichier fait ${served}, alors que la source annonçait ${size}.",
       "byDuration": "Elle dure ${length}, alors que cette vidéo durait ${known} lors de votre dernière lecture.",
       "kept": "Votre progression est conservée.",
@@ -309,8 +309,8 @@
       "unexpected": "Cette application a rencontré une erreur en ouvrant cette source"
     },
     "badge": {
-      "instant": "Instantané",
-      "notInstant": "Non instantané"
+      "instant": "Instantanée",
+      "notInstant": "Non instantanée"
     },
     "lastUsed": "Lue en dernier",
     "external": "S’ouvre hors de l’application",
@@ -342,10 +342,10 @@
       "title": "Trier",
       "addonOrder": "Ordre des add-ons",
       "resolution": "Résolution",
-      "source": "Qualité de la source",
-      "sizeLargest": "Plus gros fichiers d'abord",
-      "sizeSmallest": "Plus petits fichiers d'abord",
-      "cached": "Instantanées d'abord"
+      "source": "Origine (Blu-ray, WEB…)",
+      "sizeLargest": "Plus gros fichiers d’abord",
+      "sizeSmallest": "Plus petits fichiers d’abord",
+      "cached": "Instantanées d’abord"
     },
     "autoPlay": {
       "noMatch": "La lecture automatique n’a trouvé aucune source conforme à vos filtres.",
@@ -359,10 +359,10 @@
       "failed": "Impossible d’ajouter le téléchargement."
     },
     "suggested": {
-      "label": "Suggéré",
-      "reason": "Comme vos choix récents : ${features}",
-      "audio": "audio : ${language}",
-      "subtitles": "sous-titres : ${language}",
+      "label": "Suggérée",
+      "reason": "Comme vos choix récents : ${features}",
+      "audio": "audio : ${language}",
+      "subtitles": "sous-titres : ${language}",
       "smaller": "fichiers plus petits",
       "larger": "fichiers plus gros"
     }
@@ -372,9 +372,9 @@
     "notFound": "Aucun add-on ne fournit de détails pour ce titre.",
     "noAddons": "Aucun des add-ons installés ne fournit de détails pour ce titre.",
     "noAnimeAddon": "Aucun des add-ons installés ne fournit de détails pour cet anime. Installez un add-on d’anime pour l’ouvrir.",
-    "animeListsUnavailable": "Les listes d’anime ne se sont pas chargées : impossible d’associer cet anime à un titre. Vérifiez votre connexion et réessayez.",
+    "animeListsUnavailable": "Les listes d’anime ne se sont pas chargées : impossible d’associer cet anime à un titre. Vérifiez votre connexion et réessayez.",
     "findingAnime": "Recherche de cet anime dans les listes d’anime…",
-    "sourceError": "${addon} : ${error}",
+    "sourceError": "${addon} : ${error}",
     "infoJoin": "${first} · ${second}",
     "listSeparator": ", ",
     "runtime": {
@@ -548,7 +548,7 @@
       "notWatched": "Non vus d’abord"
     },
     "sortBy": "Trier par",
-    "sortByNamed": "Trier par : ${name}",
+    "sortByNamed": "Trier par : ${name}",
     "empty": "Rien pour l’instant. Ajoutez des titres à la bibliothèque depuis leur fiche.",
     "emptyContinueWatching": "Rien à reprendre. Les titres apparaissent ici dès que vous commencez à les regarder.",
     "emptyType": "Rien de ce type ici.",
@@ -635,7 +635,7 @@
       "configure": "Configurer",
       "remove": "Supprimer",
       "enabled": "Utiliser cet add-on",
-      "enabledOff": "Désactivé : Tortuga ne lui demande rien et n'affiche pas ses catalogues.",
+      "enabledOff": "Désactivé : Tortuga ne lui demande rien et n’affiche pas ses catalogues.",
       "shareTitle": "Lien de l’add-on",
       "shareWarning": "Ce lien peut contenir les clés des comptes avec lesquels cet add-on a été configuré. Ne le partagez qu’avec des personnes de confiance.",
       "revealLink": "Afficher le lien",
@@ -644,10 +644,10 @@
       "linkCopied": "Lien copié."
     },
     "watchActivity": {
-      "title": "Envoyer l'activité de visionnage",
-      "explanation": "Cet add-on reçoit votre activité de visionnage : ce que vous lancez, mettez en pause et arrêtez, ce que vous ajoutez à votre bibliothèque ou en retirez, et ce que vous marquez comme vu.",
-      "agree": "J'accepte que cet add-on reçoive mon activité de visionnage",
-      "notAllowed": "Ne reçoit aucune activité de visionnage tant que vous ne l'autorisez pas"
+      "title": "Envoyer l’activité de visionnage",
+      "explanation": "Cet add-on reçoit votre activité de visionnage : ce que vous lancez, mettez en pause et arrêtez, ce que vous ajoutez à votre bibliothèque ou en retirez, et ce que vous marquez comme vu.",
+      "agree": "J’accepte que cet add-on reçoive mon activité de visionnage",
+      "notAllowed": "Ne reçoit aucune activité de visionnage tant que vous ne l’autorisez pas"
     },
     "install": {
       "action": "Installer un add-on",
@@ -719,7 +719,7 @@
     },
     "sections": {
       "playback": "Lecture",
-      "playbackSummary": "Langues, seuil de visionnage, épisode suivant et passer les séquences",
+      "playbackSummary": "Langues, seuil de visionnage, épisode suivant et passage des séquences",
       "device": "Cet appareil",
       "deviceSummary": "Décodage, HDR, fréquence d’images, audio, cache et rapports de plantage",
       "subtitles": "Sous-titres",
@@ -759,7 +759,7 @@
       "traktCredit": "Tortuga utilise Trakt, mais n’est ni approuvé ni certifié par Trakt.",
       "notices": "Logiciels tiers",
       "noticeLink": "Page du projet",
-      "secretsInFile": "Aucun trousseau (Secret Service) n’a été trouvé : vos connexions sont donc conservées sans chiffrement dans ${path}, où tout programme exécuté sous votre compte peut les lire. Lancez un trousseau comme GNOME Keyring ou KWallet pour les conserver chiffrées."
+      "secretsInFile": "Aucun trousseau (Secret Service) n’a été trouvé : vos connexions sont donc conservées sans chiffrement dans ${path}, où tout programme exécuté sous votre compte peut les lire. Lancez un trousseau comme GNOME Keyring ou KWallet pour les conserver chiffrées."
     },
     "appearance": {
       "interfaceLanguage": "Langue de l’application",
@@ -771,11 +771,11 @@
       "hideWatchedHint": "Retirer des rangées de l’accueil et de Découvrir les films et séries que vous avez terminés. Une série revient dès qu’un nouvel épisode sort",
       "hidePosterCaptions": "Masquer les titres sous les affiches",
       "hidePosterCaptionsHint": "N’afficher que l’image. Continuer à regarder garde l’épisode et le temps restant",
-      "posterTemplate": "Modèle d'URL des affiches",
+      "posterTemplate": "Modèle d’URL des affiches",
       "posterTemplateHint": "{imdb_id}, {tmdb_id} et {tvdb_id} sont les identifiants de chaque titre, {type} vaut movie ou series",
-      "posterTemplateNone": "Affiches des addons",
+      "posterTemplateNone": "Affiches des add-ons",
       "posterTemplatePlaceholder": "https://example.com/{imdb_id}.jpg",
-      "posterTemplateInvalid": "Ce n'est pas une adresse http ou https, elle est donc ignorée"
+      "posterTemplateInvalid": "Ce n’est pas une adresse http ou https, elle est donc ignorée"
     },
     "home": {
       "note": "Choisissez les rangées affichées sur l’Accueil et leur ordre. Ces choix sont propres à ce profil et sont synchronisés sur vos autres appareils.",
@@ -794,7 +794,7 @@
       "exportCollections": "Exporter des collections",
       "edit": "Modifier",
       "delete": "Supprimer",
-      "deleteTitle": "Supprimer « ${title} » ?",
+      "deleteTitle": "Supprimer « ${title} » ?",
       "deleteMessage": "La collection est retirée de ce profil sur tous vos appareils."
     },
     "playback": {
@@ -811,10 +811,10 @@
       "subtitleLanguagesExplanation": "Les sous-titres dans la première de ces langues que propose une vidéo sont activés. Si aucune n’est choisie, les sous-titres restent désactivés, sauf si la vidéo les impose.",
       "secondSubtitleLanguage": "Langue des seconds sous-titres",
       "secondSubtitleLanguageHint": "Affichés en haut de l’image, avec les premiers",
-      "secondSubtitleLanguageExplanation": "Les sous-titres dans cette langue s’affichent en haut de l’image, avec les premiers sous-titres. Si aucune n’est choisie, aucun second sous-titre ne s’affiche, sauf s’il est choisi dans le lecteur.",
+      "secondSubtitleLanguageExplanation": "Les sous-titres dans cette langue s’affichent en haut de l’image, avec les premiers sous-titres. Si aucune n’est choisie, les seconds sous-titres ne s’affichent pas, sauf si vous les choisissez dans le lecteur.",
       "secondSubtitleLanguageNone": "Désactivés",
       "showSubtitles": "Afficher les sous-titres",
-      "showSubtitlesHint": "Toujours : sous-titres aussi dans la langue parlée, SDH d’abord",
+      "showSubtitlesHint": "Toujours : sous-titres aussi dans la langue parlée, SDH d’abord",
       "showSubtitlesFollowAudio": "Selon l’audio",
       "showSubtitlesAlways": "Toujours",
       "chosenHeader": "Vos langues",
@@ -846,7 +846,7 @@
       "dragToReorderNamed": "Réorganiser ${name}",
       "skipping": {
         "header": "Passer les séquences",
-        "footer": "Les intros, récapitulatifs et génériques sont repérés d’après les chapitres de la vidéo : seules les vidéos avec des chapitres proposent donc de les passer. Avant un passage automatique, un compte à rebours s’affiche sur le bouton, et toute action sur le lecteur l’annule.",
+        "footer": "Les intros, récapitulatifs et génériques sont repérés d’après les chapitres de la vidéo : seules les vidéos avec des chapitres proposent donc de les passer. Avant un passage automatique, un compte à rebours s’affiche sur le bouton, et toute action sur le lecteur l’annule.",
         "intros": "Intros",
         "introsHint": "Chansons d’ouverture et génériques de début",
         "recaps": "Récapitulatifs",
@@ -861,7 +861,7 @@
         "header": "Sources",
         "footer": "Les filtres s’appliquent à chaque liste de sources, qui indique combien de sources ils masquent et permet de les afficher quand même.",
         "autoPlay": "Lecture automatique",
-        "autoPlayHint": "Saute la liste de sources pour Lire, Reprendre, un épisode et l’épisode suivant ; avec un tri, attend la réponse de tous les add-ons",
+        "autoPlayHint": "Saute la liste de sources pour Lire, Reprendre, un épisode et l’épisode suivant ; avec un tri, attend la réponse de tous les add-ons",
         "suggestions": "Suggérer une source",
         "suggestionsHint": "Apprend quelles sources vous choisissez sur ce profil et en signale une dans la liste",
         "autoPlayOff": "Désactivée",
@@ -879,9 +879,9 @@
         "codecs": "Codecs vidéo",
         "codecsHint": "Codecs vidéo affichés dans les listes de sources",
         "minSize": "Taille minimale",
-        "minSizeHint": "Masque les sources de fichiers plus petits ; une source sans taille indiquée reste",
+        "minSizeHint": "Masque les sources de fichiers plus petits ; une source sans taille indiquée reste",
         "maxSize": "Taille maximale",
-        "maxSizeHint": "Masque les sources de fichiers plus gros ; une source sans taille indiquée reste",
+        "maxSizeHint": "Masque les sources de fichiers plus gros ; une source sans taille indiquée reste",
         "sizeAny": "Toute taille",
         "includePattern": "Uniquement les sources correspondant à",
         "includePatternHint": "Une expression régulière, comparée au nom, à la description et au nom de fichier de chaque source, sans tenir compte de la casse",
@@ -909,8 +909,8 @@
       "audioHeader": "Audio",
       "audioPassthrough": "Passthrough audio",
       "audioPassthroughHint": "Envoyer le son surround (Dolby Digital, DTS, TrueHD) à l’amplificateur sans le décoder",
-      "audioPassthroughHintApple": "Envoyer le Dolby Digital et le Dolby Digital Plus, Atmos compris, au décodeur Dolby du système ; le DTS et le TrueHD sont lus en PCM multicanal. Désactivez l’option s’il n’y a pas de son.",
-      "audioPassthroughHintAppleSpatial": "Envoyer le Dolby Digital et le Dolby Digital Plus, Atmos compris, au décodeur Dolby du système, et lire le TrueHD Atmos et le DTS:X en audio spatial ; les autres pistes DTS et TrueHD sont lues en PCM multicanal. Désactivez l’option s’il n’y a pas de son.",
+      "audioPassthroughHintApple": "Envoyer le Dolby Digital et le Dolby Digital Plus, Atmos compris, au décodeur Dolby du système ; le DTS et le TrueHD sont lus en PCM multicanal. Désactivez l’option s’il n’y a pas de son.",
+      "audioPassthroughHintAppleSpatial": "Envoyer le Dolby Digital et le Dolby Digital Plus, Atmos compris, au décodeur Dolby du système, et lire le TrueHD Atmos et le DTS:X en audio spatial ; les autres pistes DTS et TrueHD sont lues en PCM multicanal. Désactivez l’option s’il n’y a pas de son.",
       "audioPassthroughNormalized": "Désactivé tant que la normalisation du volume est activée",
       "gesturesHeader": "Gestes",
       "swipeGestures": "Balayer pour la luminosité et le volume",
@@ -923,7 +923,7 @@
       "discordPresenceHint": "Vos amis Discord voient le titre et l’épisode pendant la lecture d’une vidéo. Discord doit être ouvert sur cet ordinateur.",
       "privacyHeader": "Confidentialité",
       "crashReports": "Envoyer les rapports de plantage",
-      "crashReportsHint": "Envoie ce qui a échoué lors d’un plantage ou de la panne d’une partie de l’app, jamais les liens de vos add-ons ni vos comptes"
+      "crashReportsHint": "Envoie ce qui a échoué lors d’un plantage ou de la panne d’une partie de l’application, jamais les liens de vos add-ons ni vos comptes"
     },
     "subtitles": {
       "title": "Sous-titres",
@@ -1027,7 +1027,7 @@
         "message": "${name} est déconnecté et quitte les appareils du compte. Il pourra être associé de nouveau plus tard.",
         "messageThisDevice": "C’est l’appareil que vous utilisez. Il est déconnecté, et ses profils, add-ons, bibliothèque et téléchargements en sont supprimés. Tout sauf les téléchargements reste dans le compte.",
         "confirm": "Déconnecter l’appareil",
-        "confirmNamed": "Déconnecter l’appareil : ${name}"
+        "confirmNamed": "Déconnecter l’appareil : ${name}"
       },
       "unsynced": {
         "title": "Supprimer les modifications non synchronisées ?",
@@ -1047,7 +1047,7 @@
     },
     "trackers": {
       "title": "Services de suivi",
-      "note": "Les services connectés reçoivent ce que ce profil regarde : la progression de lecture et les titres marqués comme vus. Connecter ou déconnecter un service, ainsi que les options ci-dessous, s’appliquent à ce profil sur tous vos appareils.",
+      "note": "Les services connectés reçoivent ce que ce profil regarde : la progression de lecture et les titres marqués comme vus. Connecter ou déconnecter un service, ainsi que les options ci-dessous, s’appliquent à ce profil sur tous vos appareils.",
       "service": {
         "trakt": "Trakt",
         "simkl": "Simkl",
@@ -1068,7 +1068,7 @@
       "filtersHeader": "À envoyer",
       "movies": "Films",
       "series": "Séries",
-      "anime": "Animés",
+      "anime": "Anime",
       "queued": {
         "one": "${n} modification en attente d’envoi",
         "many": "${n} de modifications en attente d’envoi",
@@ -1150,7 +1150,7 @@
         "streamsHint": "La dernière source lue pour chaque vidéo"
       },
       "profilesHeader": "Profils",
-      "privateNote": "Le fichier contient les liens de vos add-ons et l’historique des sources, qui peuvent inclure des clés d’API. Gardez-le pour vous : toute personne qui a le fichier peut les utiliser.",
+      "privateNote": "Le fichier contient les liens de vos add-ons et l’historique des sources, qui peuvent inclure des clés d’API. Gardez-le pour vous : toute personne qui a le fichier peut les utiliser.",
       "exportNote": "Les codes PIN, les comptes des services de suivi, les téléchargements et les paramètres de cet appareil ne sont jamais inclus dans le fichier.",
       "exportAction": "Exporter dans un fichier",
       "saved": "${name} a été enregistré.",
@@ -1404,7 +1404,7 @@
         "blockedNone": "Aucun pour l’instant. Un parent bloque un titre depuis sa page.",
         "remove": "Retirer ${title}",
         "leaving": "Quitter ce profil demande le code PIN d’un parent.",
-        "off": "Les liens, les add-ons et la plupart des réglages sont désactivés.",
+        "off": "Les liens, les add-ons et la plupart des paramètres sont désactivés.",
         "addons": "Les vidéos viennent des add-ons de ce profil. Tortuga ne les vérifie pas."
       }
     },
@@ -1440,7 +1440,7 @@
       "allowThis": "Pour autoriser ce titre sur ce profil",
       "block": "Pour bloquer ${title} sur ce profil",
       "leave": "Pour quitter ce profil",
-      "settings": "Pour ouvrir ces réglages"
+      "settings": "Pour ouvrir ces paramètres"
     }
   },
   "browse": {
@@ -1460,8 +1460,8 @@
     },
     "board": {
       "seeAll": "Tout afficher",
-      "downloading": "Téléchargements en cours : ${count}, ${percent} %",
-      "downloadingUnsized": "Téléchargements en cours : ${count}",
+      "downloading": "Téléchargements en cours : ${count}, ${percent} %",
+      "downloadingUnsized": "Téléchargements en cours : ${count}",
       "empty": "Rien à afficher pour l’instant. Installez des add-ons avec des catalogues pour remplir cette page.",
       "allHidden": "Toutes les rangées de l’Accueil sont masquées. Vous pouvez les réafficher dans Paramètres → Accueil."
     },
@@ -1533,7 +1533,7 @@
     "qrFailed": "Ce lien ne peut pas être affiché sous forme de code QR.",
     "openOnPhone": {
       "title": "Ouvrir sur votre téléphone",
-      "message": "Cet appareil ne peut pas ouvrir ce lien. Scannez le code avec l'appareil photo de votre téléphone pour l'y ouvrir.",
+      "message": "Cet appareil ne peut pas ouvrir ce lien. Scannez le code avec l’appareil photo de votre téléphone pour l’y ouvrir.",
       "qrDescription": "Code QR du lien"
     },
     "player": {
@@ -1837,7 +1837,7 @@
       },
       "actionFailed": "Impossible de modifier la synchronisation automatique. Réessayez.",
       "lastRunFailed": "Échec de la dernière synchronisation ${time}",
-      "lastRunFailedBecause": "Échec de la dernière synchronisation ${time} : ${reason}",
+      "lastRunFailedBecause": "Échec de la dernière synchronisation ${time} : ${reason}",
       "failure": {
         "offline": "pas de connexion",
         "addons": "ses add-ons n’ont pas envoyé la série",
@@ -1856,7 +1856,7 @@
       "unsupported": "Cette source ne peut pas être téléchargée.",
       "locationUnavailable": "L’emplacement de téléchargement n’est pas disponible.",
       "fileMissing": "Le fichier téléchargé est introuvable.",
-      "storage": "Le stockage de l'appareil n'a pas répondu."
+      "storage": "Le stockage de l’appareil n’a pas répondu."
     },
     "notification": {
       "channel": "Téléchargements",
@@ -1958,7 +1958,7 @@
     "noProgrammes": "Aucune information sur le programme",
     "noChannels": "Ce guide n’a aucune chaîne pour ce jour.",
     "noGuide": "Aucun add-on installé ne propose de guide TV.",
-    "failed": "Impossible de charger le guide : ${reason}",
+    "failed": "Impossible de charger le guide : ${reason}",
     "cast": "Avec ${names}",
     "directors": "Réalisé par ${names}"
   },
@@ -1985,25 +1985,25 @@
   "watchlist": {
     "lists": "Listes des services de suivi",
     "hint": "Chaque liste est sur votre compte de ce service. Votre bibliothèque ne change pas.",
-    "add": "Ajouter à « ${list} »",
-    "remove": "Retirer de « ${list} »",
+    "add": "Ajouter à « ${list} »",
+    "remove": "Retirer de « ${list} »",
     "trakt": "Liste de suivi Trakt",
-    "simkl": "Simkl : À regarder",
+    "simkl": "Simkl : À regarder",
     "mdblist": "Liste de suivi MDBList",
-    "myAnimeList": "MyAnimeList : À regarder",
-    "aniList": "AniList : Prévus",
+    "myAnimeList": "MyAnimeList : À regarder",
+    "aniList": "AniList : Prévus",
     "saving": "Enregistrement…",
     "queued": "Pas encore envoyé, nouvel essai plus tard",
     "failed": "Non enregistré",
-    "addFailed": "Impossible d’ajouter ${title} à « ${list} ».",
-    "removeFailed": "Impossible de retirer ${title} de « ${list} »."
+    "addFailed": "Impossible d’ajouter ${title} à « ${list} ».",
+    "removeFailed": "Impossible de retirer ${title} de « ${list} »."
   },
   "collections": {
     "needsAddon": "Nécessite l’add-on ${name}",
     "needsCatalog": "${addon} n’a pas de catalogue ${catalog}",
     "needsFilter": "Nécessite un filtre que Tortuga ne peut pas définir",
     "traktUnavailable": "Les listes Trakt ne sont pas disponibles dans cette version de l’application",
-    "tooLarge": "« ${title} » est trop volumineuse pour être synchronisée",
+    "tooLarge": "« ${title} » est trop volumineuse pour être synchronisée",
     "kind": {
       "tmdbList": "Liste TMDB",
       "tmdbCollection": "Collection TMDB",
@@ -2013,7 +2013,7 @@
       "tmdbPerson": "Personne TMDB",
       "tmdbDirector": "Réalisateur TMDB",
       "letterboxd": "Letterboxd",
-      "unknown": "Fournisseur inconnu « ${name} »"
+      "unknown": "Fournisseur inconnu « ${name} »"
     },
     "summary": {
       "adds": {
@@ -2027,41 +2027,41 @@
         "other": "Remplace ${n} collections de mêmes identifiants"
       },
       "needsAddon": {
-        "one": "${n} source nécessite l’add-on ${name}",
-        "many": "${n} de sources nécessitent l’add-on ${name}",
-        "other": "${n} sources nécessitent l’add-on ${name}"
+        "one": "${n} catalogue nécessite l’add-on ${name}",
+        "many": "${n} de catalogues nécessitent l’add-on ${name}",
+        "other": "${n} catalogues nécessitent l’add-on ${name}"
       },
       "needsTracker": {
-        "one": "${n} source nécessite de connecter ${service}",
-        "many": "${n} de sources nécessitent de connecter ${service}",
-        "other": "${n} sources nécessitent de connecter ${service}"
+        "one": "${n} catalogue nécessite de connecter ${service}",
+        "many": "${n} de catalogues nécessitent de connecter ${service}",
+        "other": "${n} catalogues nécessitent de connecter ${service}"
       },
       "unsupported": {
-        "one": "${kind} : ${n} source ignorée",
-        "many": "${kind} : ${n} de sources ignorées",
-        "other": "${kind} : ${n} sources ignorées"
+        "one": "${kind} : ${n} catalogue ignoré",
+        "many": "${kind} : ${n} de catalogues ignorés",
+        "other": "${kind} : ${n} catalogues ignorés"
       },
-      "unsupportedHint": "Tortuga lit les catalogues d’add-ons et les listes des trackers, pas ces sources. Utilisez plutôt un catalogue d’add-on, comme ceux d’AIOMetadata ou de MDBList.",
-      "folderDropped": "Dossier « ${folder} » de « ${collection} » ignoré : aucune de ses sources n’est lisible",
-      "collectionDropped": "Collection « ${title} » ignorée : aucun de ses dossiers n’est lisible",
-      "tooLarge": "Collection « ${title} » non importée : elle est trop volumineuse pour être synchronisée"
+      "unsupportedHint": "Tortuga lit les catalogues d’add-ons et les listes des services de suivi, pas ce type de catalogue. Utilisez plutôt un catalogue d’add-on, comme ceux d’AIOMetadata ou de MDBList.",
+      "folderDropped": "Dossier « ${folder} » de « ${collection} » ignoré : aucun de ses catalogues n’est lisible",
+      "collectionDropped": "Collection « ${title} » ignorée : aucun de ses dossiers n’est lisible",
+      "tooLarge": "Collection « ${title} » non importée : elle est trop volumineuse pour être synchronisée"
     },
     "refused": {
-      "notJson": "Ce n’est pas un fichier de collections : ce n’est pas du JSON.",
-      "notList": "Ce n’est pas un fichier de collections : il ne contient aucune liste de collections.",
+      "notJson": "Ce n’est pas un fichier de collections : ce n’est pas du JSON.",
+      "notList": "Ce n’est pas un fichier de collections : il ne contient aucune liste de collections.",
       "empty": "Ce fichier ne contient aucune collection.",
       "collectionInvalid": "La collection ${position} du fichier est illisible.",
       "collectionNoId": "La collection ${position} du fichier n’a pas d’identifiant.",
       "collectionNoTitle": "La collection ${id} n’a pas de titre.",
       "duplicateCollection": "Deux collections du fichier ont l’identifiant ${id}.",
-      "noFolders": "La collection « ${collection} » n’a pas de liste de dossiers.",
-      "folderInvalid": "Le dossier ${position} de « ${collection} » est illisible.",
-      "folderNoId": "Le dossier ${position} de « ${collection} » n’a pas d’identifiant.",
-      "folderNoTitle": "Le dossier ${id} de « ${collection} » n’a pas de titre.",
-      "duplicateFolder": "Deux dossiers de « ${collection} » ont l’identifiant ${id}.",
-      "noSources": "Le dossier « ${folder} » de « ${collection} » n’a pas de liste de sources.",
-      "unknownShape": "Le dossier « ${folder} » de « ${collection} » a une forme de tuile inconnue : ${shape}.",
-      "sourceInvalid": "La source ${position} du dossier « ${folder} » de « ${collection} » est incomplète."
+      "noFolders": "La collection « ${collection} » n’a pas de liste de dossiers.",
+      "folderInvalid": "Le dossier ${position} de « ${collection} » est illisible.",
+      "folderNoId": "Le dossier ${position} de « ${collection} » n’a pas d’identifiant.",
+      "folderNoTitle": "Le dossier ${id} de « ${collection} » n’a pas de titre.",
+      "duplicateFolder": "Deux dossiers de « ${collection} » ont l’identifiant ${id}.",
+      "noSources": "Le dossier « ${folder} » de « ${collection} » n’a pas de liste de catalogues.",
+      "unknownShape": "Le dossier « ${folder} » de « ${collection} » a une forme de vignette inconnue : ${shape}.",
+      "sourceInvalid": "Le catalogue ${position} du dossier « ${folder} » de « ${collection} » est incomplet."
     },
     "row": "Collection",
     "rowSource": {
@@ -2077,7 +2077,7 @@
     },
     "importing": {
       "title": "Importer des collections",
-      "note": "Un fichier de collections de Nuvio ou d’AIOMetadata : saisissez son lien ou ouvrez le fichier. Une collection qui a le même identifiant qu’une des vôtres la remplace.",
+      "note": "Un fichier de collections de Nuvio ou d’AIOMetadata : saisissez son lien ou ouvrez le fichier. Une collection qui a le même identifiant qu’une des vôtres la remplace.",
       "urlLabel": "Lien",
       "urlHint": "https://…/collections.json",
       "fetch": "Récupérer",
@@ -2112,19 +2112,19 @@
       "editHeading": "Modifier la collection",
       "titleLabel": "Titre",
       "view": "Affichage",
-      "viewHint": "Comment un dossier présente ses sources",
+      "viewHint": "Comment un dossier présente ses catalogues",
       "viewTabs": "Onglets",
       "viewRows": "Rangées",
       "viewFollow": "Comme l’application",
-      "allTab": "Onglet « Tous »",
-      "allTabHint": "Un premier onglet avec les titres de toutes les sources",
+      "allTab": "Onglet « Tous »",
+      "allTabHint": "Un premier onglet avec les titres de tous les catalogues",
       "foldersHeader": "Dossiers",
       "addFolder": "Ajouter un dossier",
       "noFolders": "Aucun dossier pour l’instant",
       "sources": {
-        "one": "${n} source",
-        "many": "${n} de sources",
-        "other": "${n} sources"
+        "one": "${n} catalogue",
+        "many": "${n} de catalogues",
+        "other": "${n} catalogues"
       },
       "save": "Enregistrer",
       "newFolder": "Nouveau dossier",
@@ -2137,15 +2137,15 @@
       "coverHint": "https://…",
       "hideTitle": "Masquer le titre",
       "hideTitleHint": "La vignette n’affiche que sa couverture",
-      "sourcesHeader": "Sources",
-      "addSource": "Ajouter une source",
-      "noSources": "Aucune source pour l’instant",
+      "sourcesHeader": "Catalogues",
+      "addSource": "Ajouter un catalogue",
+      "noSources": "Aucun catalogue pour l’instant",
       "deleteNamed": "Supprimer ${name}",
       "removeNamed": "Retirer ${name}",
       "noTitle": "Donnez un titre à la collection.",
       "noFolder": "Ajoutez un dossier à la collection.",
       "folderNoTitle": "Donnez un titre au dossier ${position}.",
-      "folderNoSource": "Ajoutez une source à « ${folder} ».",
+      "folderNoSource": "Ajoutez un catalogue à « ${folder} ».",
       "saveFailed": "La collection n’a pas pu être enregistrée.",
       "discardTitle": "Abandonner les modifications ?",
       "discard": "Abandonner",
