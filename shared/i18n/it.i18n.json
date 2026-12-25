@@ -773,7 +773,7 @@
       "hidePosterCaptionsHint": "Mostra solo l'immagine. Continua a guardare mantiene l'episodio e il tempo rimanente",
       "posterTemplate": "Modello URL delle locandine",
       "posterTemplateHint": "{imdb_id}, {tmdb_id} e {tvdb_id} sono gli ID di ogni titolo, {type} è movie o series",
-      "posterTemplateNone": "Locandine degli addon",
+      "posterTemplateNone": "Locandine degli add-on",
       "posterTemplatePlaceholder": "https://example.com/{imdb_id}.jpg",
       "posterTemplateInvalid": "Non è un indirizzo http o https, quindi viene ignorato"
     },
@@ -917,7 +917,7 @@
       "swipeGesturesHint": "Scorri in su o in giù sulla metà sinistra del video per la luminosità, sulla metà destra per il volume.",
       "streamingHeader": "Streaming",
       "cacheSize": "Cache di lettura anticipata",
-      "cacheSizeHint": "Quanta parte di uno stream viene caricata prima della riproduzione",
+      "cacheSizeHint": "Quanta parte di uno stream viene caricata in anticipo durante la riproduzione",
       "discordHeader": "Discord",
       "discordPresence": "Mostra cosa stai guardando",
       "discordPresenceHint": "I tuoi amici su Discord vedono il titolo e l'episodio mentre un video è in riproduzione. Discord deve essere aperto su questo computer.",
@@ -1427,7 +1427,7 @@
     "blocked": {
       "title": "Non disponibile su questo profilo",
       "suggested": "Suggerito ${age}+",
-      "byAddon": "Il suo addon lo indica per un pubblico più grande",
+      "byAddon": "Il suo add-on lo indica per un pubblico di età superiore",
       "notRated": "Nessuna età suggerita",
       "byParent": "Bloccato da un genitore",
       "unchecked": "Non è stato possibile verificare la sua età suggerita. Riprova più tardi.",
@@ -2029,8 +2029,8 @@
         "other": "${n} fonti richiedono l'add-on ${name}"
       },
       "needsTracker": {
-        "one": "${n} fonte richiede di collegare ${service}",
-        "other": "${n} fonti richiedono di collegare ${service}"
+        "one": "${n} fonte richiede di connettere ${service}",
+        "other": "${n} fonti richiedono di connettere ${service}"
       },
       "unsupported": {
         "one": "${kind}: ${n} fonte esclusa",
@@ -2144,7 +2144,7 @@
         "addons": "Cataloghi degli add-on",
         "trackers": "Tracker",
         "noAddons": "Nessun add-on installato ha un catalogo da aggiungere.",
-        "noTrackers": "Collega un tracker in Impostazioni → Tracker per aggiungere le sue liste.",
+        "noTrackers": "Connetti un tracker in Impostazioni → Tracker per aggiungere le sue liste.",
         "listsFailed": "Al momento le liste di ${service} non sono leggibili.",
         "byLink": "Una lista di ${service} tramite link",
         "traktHint": "https://trakt.tv/users/…/lists/…",
