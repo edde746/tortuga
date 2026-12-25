@@ -30,7 +30,7 @@ internal object StreamLanguageReader {
         var multiAudio = false
         var multiSubtitles = false
         for (line in text.lineSequence()) {
-            val tokens = tokens(line)
+            val tokens = tokens(if (line.contains("dts", ignoreCase = true)) line.replace(dtsEs, "DTS") else line)
             var labelled = false
             var inSubtitles = false
             var i = 0
@@ -272,6 +272,9 @@ internal object StreamLanguageReader {
         "nl" to "nl", "pl" to "pl", "cz" to "cs", "hu" to "hu", "tr" to "tr", "jp" to "ja", "ja" to "ja", "kr" to "ko",
         "ko" to "ko", "cn" to "zh", "zh" to "zh", "ua" to "uk", "sv" to "sv", "da" to "da", "ar" to "ar", "hi" to "hi",
     ).mapValues { (_, tag) -> checkNotNull(LanguageTags.canonical(tag)) }
+
+    /** The sound format DTS-ES (`DTS-ES`, `DTS.ES`, `DTS ES 6.1`), whose ES is no Spanish; `DTS ES EN` names languages. */
+    private val dtsEs = Regex("(?<![A-Za-z0-9])DTS(?:[-.]ES(?![A-Za-z0-9])| ES(?=[ .][1-9][ .][0-2](?![0-9])))", RegexOption.IGNORE_CASE)
 
     /**
      * Words of a release name that are no title's (it splits at every non-alphanumeric character, so `DDP5.1` is

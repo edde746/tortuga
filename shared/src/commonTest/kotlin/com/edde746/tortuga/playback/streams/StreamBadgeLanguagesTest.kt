@@ -44,6 +44,12 @@ class StreamBadgeLanguagesTest {
     }
 
     @Test
+    fun theSoundFormatDtsEsIsNoSpanish() {
+        for (name in listOf("DTS-ES", "DTS.ES.6.1", "DTS ES 6.1")) assertEquals(emptyList(), languages("Example.Film.2001.1080p.BluRay.$name.x264").audio, name)
+        assertEquals(listOf("es", "en"), languages("Example Film 2001 1080p BluRay DTS ES EN x264").audio)
+    }
+
+    @Test
     fun releaseNameCodesAndNames() {
         assertEquals(listOf("it", "en"), languages("Example.Film.2023.iTA-ENG.1080p.BluRay.x265.10bit.AC3.5.1-ORBIT").audio)
         assertEquals(listOf("fr", "en"), languages("Les Exemples 1994 - 1080p FR EN x264 ac3 nova..mkv").audio)
