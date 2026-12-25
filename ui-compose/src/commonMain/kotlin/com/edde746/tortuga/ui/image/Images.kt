@@ -37,7 +37,8 @@ import coil3.decode.DataSource
 import coil3.filePath
 import coil3.intercept.Interceptor
 import coil3.network.ConnectivityChecker
-import coil3.network.ktor3.KtorNetworkFetcherFactory
+import coil3.network.DeDupeConcurrentRequestStrategy
+import coil3.network.NetworkFetcher
 import coil3.request.ErrorResult
 import coil3.request.ImageRequest
 import coil3.request.ImageResult
@@ -73,7 +74,7 @@ fun ProvideImageLoader(http: HttpClient, directory: File, artworkFolders: () -> 
 
 /**
  * [ProvideImageLoader]'s loader: its disk cache in [directory] ([openArtworkDiskCache]), not Coil's shared default, and
- * its addresses checked ([ArtworkAddresses]). It always asks the network: Coil's own check fails a request at once while
+ * its addresses checked ([ArtworkAddresses]) and what it stored renewed ([ArtworkFreshness]). It always asks the network: Coil's own check fails a request at once while
  * the active network doesn't claim to reach the internet, as Android 8 has it for a VPN that carries only some of the
  * traffic.
  */
@@ -82,7 +83,15 @@ internal fun artworkImageLoader(context: PlatformContext, http: HttpClient, dire
     ImageLoader.Builder(context)
         .components {
             add(ArtworkAddresses(artworkFolders))
-            add(KtorNetworkFetcherFactory(httpClient = { http }, connectivityChecker = { ConnectivityChecker.ONLINE }))
+            add(
+                NetworkFetcher.Factory(
+                    networkClient = { ArtworkClient(http) },
+                    cacheStrategy = { ArtworkFreshness() },
+                    connectivityChecker = { ConnectivityChecker.ONLINE },
+                    // Two cards of one picture: the second takes what the first stored.
+                    concurrentRequestStrategy = { DeDupeConcurrentRequestStrategy() },
+                ),
+            )
             addDecoders()
         }
         .diskCache { openArtworkDiskCache(directory) }
