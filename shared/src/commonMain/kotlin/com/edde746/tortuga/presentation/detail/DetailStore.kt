@@ -146,8 +146,9 @@ import kotlin.time.Instant
  *   [chooseStream] opens the list instead.
  * - An episode ([openEpisode]) plays the same way; while its stream is being found, the episode's info line says so.
  *   Its menu's Choose a stream opens its list instead.
- * - [videoAction] is done once, at once, on the title shown as soon as it is known (the addons' or, offline, the one
- *   saved with the downloads: [openVideo]), as its press here would do it: with a [videoId], its stream list opens, as
+ * - [videoAction] is done once, at once, on the title shown as soon as it is known (the addons', once those before the
+ *   one shown have answered where it doesn't list the video, or, offline, the one saved with the downloads:
+ *   [openVideo]), as its press here would do it: with a [videoId], its stream list opens, as
  *   Stremio's detail route does ([DetailVideoAction.STREAMS]); it plays as above once the profile's settings and library
  *   item are known too ([DetailVideoAction.PLAY]: Continue Watching, whose download plays offline); or, for a
  *   `?autoPlay=true` link ([DetailVideoAction.AUTO_PLAY_LINK]), it plays the same way except that with auto-play off it
@@ -1555,13 +1556,18 @@ class DetailStore internal constructor(
      * profile's settings, and [DetailVideoAction.PLAY] for the library item too (whether the video resumes). A card's
      * menu entry ([DetailVideoAction.PLAY_FROM_START] and the rest) waits for both, runs on [videoId] or else the video
      * Play plays, and for a movie's Trailer plays its first trailer. On a kids profile a [videoId] that isn't one of the
-     * title's counts as none, once every addon has answered: the page may yet show the answer of one that lists it.
+     * title's counts as none, once every addon has answered: the page may yet show the answer of one that lists it. A
+     * video the title shown doesn't list, or none, waits for the addons before the one shown, whose title it may be.
      */
     private fun openVideo(meta: MetaItem) {
         val profile = profile
         // A link names the title and the video apart, and a kids profile's rules judge the title only.
         val videoId = videoId?.takeIf { kids?.active?.value != true || it in meta.ids || meta.plays(it) }
         if (videoId == null && this.videoId != null && metaStates.any { it.state == Loadable.Loading }) return
+        // Up next is the played title's: where the video asked for isn't the shown one's, or none is, an addon before it
+        // that is still loading may be the one to go on with.
+        val lists = videoId != null && (videoId in meta.ids || meta.plays(videoId))
+        if (!lists && online && !showingSaved && metaStates.takeWhile { it.state !is Loadable.Ready }.any { it.state == Loadable.Loading }) return
         when (videoAction) {
             DetailVideoAction.STREAMS -> {
                 videoActionDone = true

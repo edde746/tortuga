@@ -140,6 +140,8 @@ class DetailStoreTest {
                     delay(5.seconds)
                     json("""{"meta":{"id":"tt7366338","type":"series","name":"Chernobyl (backup)","videos":[{"id":"tt7366338:1:1","title":"Episode one","season":1,"episode":1}]}}""")
                 }
+                // Its second episode alone.
+                "short.example.com" -> json("""{"meta":{"id":"tt7366338","type":"series","name":"Chernobyl","videos":[{"id":"tt7366338:1:2","title":"Episode two","season":1,"episode":2}]}}""")
                 // Chernobyl as an addon may list it: an episode with no title of its own (a blank one counts as none).
                 "untitled.example.com" -> json("""{"meta":{"id":"tt7366338","type":"series","name":"Chernobyl","videos":[{"id":"tt7366338:1:1","title":" ","season":1,"episode":1}]}}""")
                 "streams.example.com" -> {
@@ -761,6 +763,18 @@ class DetailStoreTest {
         advanceTimeBy(1.seconds)
         runCurrent()
         assertNull(store.state.value.primaryAction!!.noStreams)
+    }
+
+    /** The video asked for is the first addon's, still answering, and the title shown meanwhile doesn't list it. */
+    @Test
+    fun aVideoTheShownTitleDoesntListWaitsForTheAddonsBeforeIt() = runTest {
+        val f = Fixture(this, listOf(backup, metaAddon("short")))
+        f.store("series", "tt7366338", videoId = "tt7366338:1:1")
+        runCurrent()
+        assertEquals(emptyList(), f.host.streams)
+        advanceTimeBy(6.seconds)
+        runCurrent()
+        assertEquals(listOf("tt7366338/tt7366338:1:1"), f.host.streams)
     }
 
     @Test
