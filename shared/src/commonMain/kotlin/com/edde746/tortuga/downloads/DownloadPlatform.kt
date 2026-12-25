@@ -5,8 +5,9 @@ package com.edde746.tortuga.downloads
  * is, and how bytes move. The shared engine decides what downloads and when; the platform moves the bytes where it
  * must ([transport]). One per process, given to [installDownloads]. Apple TV has none: no downloads there.
  *
- * - Android: [KtorTransport] inside a WorkManager foreground `dataSync` worker ([onQueueActive] starts it); locations
- *   are the app's internal storage and the external volumes the system offers.
+ * - Android: [KtorTransport] inside a user-initiated data transfer job from Android 14, else a WorkManager foreground
+ *   `dataSync` worker ([onQueueActive] starts either); locations are the app's internal storage and the external volumes
+ *   the system offers.
  * - iPhone, iPad, Mac: a background `URLSession` ([DownloadTransport] in Swift, using [TransferFiles]); one location in
  *   Application Support, excluded from backups.
  * - Desktop: [KtorTransport] in-process; one location, a folder the user picks (default: Videos/Tortuga).
@@ -40,8 +41,8 @@ interface DownloadPlatform {
     val wifiOnlyDefault: Boolean?
 
     /**
-     * The queue has work to do ([active]) or none left. Android starts its foreground worker (with an unmetered
-     * network constraint when [wifiOnly]) and lets it end; elsewhere nothing happens. Main thread.
+     * The queue has work to do ([active]) or none left. Android starts its data transfer job or its worker (with an
+     * unmetered network constraint when [wifiOnly]) and lets it end; elsewhere nothing happens. Main thread.
      */
     fun onQueueActive(active: Boolean, wifiOnly: Boolean) {}
 

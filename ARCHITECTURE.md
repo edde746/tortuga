@@ -225,8 +225,9 @@ the chosen file at the room's position.
 ## Downloads
 
 `DownloadManager` keeps a per-device queue that is never synced. Each attempt resolves the stream again, resumes
-partial files and retries a few times. Android downloads in a WorkManager worker, iPhone, iPad and the Mac in a
-background `URLSession`, Windows and Linux in the app's process. Apple TV has no downloads.
+partial files and retries a few times. Android downloads in a user-initiated data transfer job from Android 14, else in
+a WorkManager worker, iPhone, iPad and the Mac in a background `URLSession`, Windows and Linux in the app's process.
+Apple TV has no downloads.
 
 ## Strings
 
