@@ -10,7 +10,8 @@ import XCTest
 /// - the time scrolls sideways (a swipe on iOS, the wheel sideways on the Mac) with the channel column fixed, and the
 ///   Now chip brings it back;
 /// - Tomorrow's chip shows tomorrow (nothing on now), the Now chip today again with the programme on now picked;
-/// - Play (iPhone: in the programme's sheet) plays the channel: the player plays its live stream.
+/// - Play (iPhone: in the programme's sheet) plays the channel: the player plays its live stream;
+/// - in Arabic the channels are named beside the programmes, as in English (`testChannelsShowInArabic`).
 final class GuideTests: TortugaUITestCase {
     func testGuideOpensOnNowPicksScrollsSwitchesDaysAndPlaysAChannel() throws {
         try launchDev(addon: true)
@@ -80,6 +81,25 @@ final class GuideTests: TortugaUITestCase {
         activate(require("guide.play", hasDetails ? "the details offer Play" : "\(Self.tapping) on the programme on now opens its sheet with Play"))
         requireChannelPlaying("Play on Tortuga One's programme on now")
         shot("playing")
+    }
+
+    /// In Arabic, laid out right to left, the time still runs from left to right, and the first channel's logo and name
+    /// are whole on screen at the left of the programmes, as the guide opens (shot as "guide in arabic").
+    func testChannelsShowInArabic() throws {
+        try launchDev(addon: true, languages: ["ar"])
+        let shortcut = require("board.shortcut.guide", timeout: 90, "Home shows the TV Guide shortcut")
+        scrollAlong(element("board.shortcuts"), toShow: shortcut)
+        activate(shortcut)
+        let channel = require("guide.channel.0", timeout: 30, "the guide lists its first channel")
+        let grid = require("guide.grid", "the guide shows its programmes")
+        // The grid scrolls to its opening time once laid out.
+        if !waitUntil(5, { channel.frame.minX >= windowFrame.minX && channel.frame.maxX <= windowFrame.maxX }) {
+            fail("in Arabic the first channel lies at \(channel.frame), off the window (\(windowFrame))")
+        }
+        if channel.frame.maxX > grid.frame.minX + 2 { fail("in Arabic the first channel (\(channel.frame)) isn't left of the programmes (\(grid.frame))") }
+        let cells = guideCells(channel: 0)
+        if cells.count < 2 || cells[0].frame.minX > cells[1].frame.minX { fail("in Arabic the programmes don't run from left to right: \(cells.prefix(2).map(\.frame))") }
+        shot("guide in arabic")
     }
 
     /// iPad and the Mac show the picked programme in the details over the channels; iPhone in a sheet.

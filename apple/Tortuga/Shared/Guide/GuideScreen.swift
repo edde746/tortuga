@@ -639,7 +639,8 @@ private struct GuideProgrammeSheet: View {
 /// ruler above it and the channel column beside it are drawn past that frame from inside the content, each held at its
 /// edge as the content scrolls (`visualEffect`), opaque over what scrolls under them, the grid clipped at their outer
 /// edges. The time shown opens half an hour before now on today, else at the first channel's first programme, and
-/// again on `backToNow`.
+/// again on `backToNow`. The time runs from left to right in every language, as the player's timeline does, the channel
+/// column on the left; the names and titles keep the interface's direction (`GuideText`).
 private struct GuideGrid: View {
     let state: GuideUiState
     let metrics: GuideMetrics
@@ -653,6 +654,7 @@ private struct GuideGrid: View {
     @State private var shownFrom: CGFloat = 0
     /// The programmes' area's width.
     @State private var visible: CGFloat = 0
+    @Environment(\.layoutDirection) private var layoutDirection
 
     var body: some View {
         let dayWidth = minutes(state.dayEndMillis) * metrics.minute
@@ -701,6 +703,13 @@ private struct GuideGrid: View {
                 let opening = min(max(minutes(state.openingMillis) * metrics.minute, 0), dayWidth - visible)
                 proxy.scrollTo(contentID, anchor: UnitPoint(x: opening / (dayWidth - visible), y: 0))
             }
+        }
+        .environment(\.guideTextDirection, layoutDirection)
+        .environment(\.layoutDirection, .leftToRight)
+        // The bar's side is the interface's: the same edge of the screen, named left to right.
+        .transformEnvironment(\.verticalBarEdge) { edge in
+            guard layoutDirection == .rightToLeft, let side = edge else { return }
+            edge = side == .leading ? .trailing : .leading
         }
     }
 
@@ -840,6 +849,7 @@ private struct GuideChannelLabel: View {
                 Text(channel.name)
                     .font(metrics.channelFont)
                     .lineLimit(2)
+                    .guideTextDirection()
             } else {
                 RemoteImage(url: channel.logo, contentMode: .fit) {
                     Text(channel.name)
@@ -919,6 +929,7 @@ private struct GuideCellButton: View {
                 .opacity(0.6)
             }
             .lineLimit(1)
+            .guideTextDirection()
             .padding(.leading, metrics.textInset + shift)
             .padding(.trailing, metrics.textInset)
             .opacity(room >= metrics.minText ? 1 : 0)
@@ -938,6 +949,20 @@ private struct GuideCellButton: View {
         if hovered { return onAir ? Palette.surfaceContainerHighest : Palette.surfaceContainerHigh }
         #endif
         return onAir ? Palette.surfaceContainerHigh : Palette.surfaceContainer
+    }
+}
+
+extension EnvironmentValues {
+    /// The interface's layout direction in the guide's grid, which lays out left to right itself (`GuideGrid`).
+    @Entry fileprivate var guideTextDirection: LayoutDirection = .leftToRight
+}
+
+/// Text of the guide's grid in the interface's direction (`guideTextDirection`).
+private struct GuideText: ViewModifier {
+    @Environment(\.guideTextDirection) private var direction
+
+    func body(content: Content) -> some View {
+        content.environment(\.layoutDirection, direction)
     }
 }
 
@@ -987,6 +1012,11 @@ extension View {
             .defaultFocus(focus, selected, priority: .userInitiated)
     }
     #endif
+
+    /// The interface's direction for the grid's text (`GuideText`).
+    fileprivate func guideTextDirection() -> some View {
+        modifier(GuideText())
+    }
 
     /// The cell's key in the guide's focus (tvOS; `guideFocus`).
     fileprivate func guideCellFocus(_ cell: GuideCell) -> some View {
