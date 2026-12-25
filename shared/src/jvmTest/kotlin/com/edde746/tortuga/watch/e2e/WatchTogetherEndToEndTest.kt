@@ -120,10 +120,13 @@ class WatchTogetherEndToEndTest {
             annaEpisodes.withIndex().associate { (index, file) -> "$SHOW:1:${index + 1}" to listOf(Offer(file, "1080p", bingeGroup = "group-$index")) },
     )
 
+    /** Jo's addon: the show's first episode only. */
+    private val joAddon = FakeAddon("jo", "Jo streams", metas, mapOf("$SHOW:1:1" to listOf(Offer(annaEpisodes[0], "1080p"))))
+
     private fun world(test: suspend WatchWorld.() -> Unit) = runBlocking {
         WatchWorld.start(
             listOf(movieHost, movieNear, movieMatch, movieFar, movieNoIndex) + movieSlow + hostEpisodes + annaEpisodes,
-            listOf(hostAddon, annaAddon, benAddon, cleoAddon, danaAddon, finnAddon, ivyAddon, hugoAddon, inaAddon),
+            listOf(hostAddon, annaAddon, benAddon, cleoAddon, danaAddon, finnAddon, ivyAddon, hugoAddon, inaAddon, joAddon),
         ).use { it.test() }
     }
 
@@ -1005,6 +1008,28 @@ class WatchTogetherEndToEndTest {
         until("Anna's film loading") { anna.plays(movieFar) }
         anna.leavePlayer()
         samPlaysOn("her film that never opened")
+    }
+
+    /** A new host with a file of the last episode but none of this one closes its empty player: the others play on. */
+    @Test
+    fun aNewHostWithoutAFileOfTheNextEpisodeLeavesItToTheOthers() = world {
+        val host = host()
+        val anna = anna()
+        val jo = app("Jo", listOf("jo"))
+        openRoom(host, WatchControlMode.HOST_ONLY, anna, jo)
+        val all = listOf(host, anna, jo)
+        host.play("series", SHOW, "$SHOW:1:1")
+        until("all on the first episode", 40.seconds) { all.all { it.playing() && it.attached() } && inSync(all) }
+
+        host.dispatch(PlayerCommand.NextEpisode)
+        until("Jo without a stream of the second", 40.seconds) { jo.party.match?.state == MatchState.UNAVAILABLE && jo.prompt() != null }
+        until("the others on it", 40.seconds) { anna.plays(annaEpisodes[1]) && listOf(host, anna).all { it.playing() && it.attached() } }
+        val epoch = host.room!!.epoch
+        handOver(host, jo)
+        jo.leavePlayer()
+        val from = anna.position()
+        until("the others playing on") { host.playing() && anna.playing() && anna.position() > from + 3 }
+        assertEquals(epoch, anna.room!!.epoch)
     }
 
     /** The next episode a new host picks for the series it watches beside the room plays by itself, as the last one did. */

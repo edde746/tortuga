@@ -320,7 +320,8 @@ internal class WatchPlayback(
         if (roomPlayback !== active) return
         val party = room.party
         val state = room.state.value
-        val inRoomsPlayback = attachedTo === active
+        // A player that looks for a file of new media is still attached with the last one's.
+        val inRoomsPlayback = attachedTo === active && !active.session.onlyProbes.value
         unfollow()
         if (party != null && state.inRoom) {
             party.detachPlayer(active.player)
