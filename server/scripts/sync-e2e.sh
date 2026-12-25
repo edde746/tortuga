@@ -16,7 +16,7 @@
 #
 # Extra Gradle arguments go in GRADLE_ARGS, e.g. GRADLE_ARGS=-Ptortuga.android=false on a host without an Android SDK.
 # Env: TRACKERS_PORT (default 18772), TORTUGA_HTTP_PORT (default 18180), DEX_HTTP_PORT (default 15656),
-# TRACKERS_HTTP_PORT (default 15658).
+# TRACKERS_HTTP_PORT (default 15658), GITHUB_HTTP_PORT (default 15657).
 set -euo pipefail
 
 server_dir=$(cd "$(dirname "$0")/.." && pwd)
@@ -29,6 +29,7 @@ POSTGRES_PASSWORD=$(openssl rand -hex 16)
 export POSTGRES_PASSWORD
 export TORTUGA_HTTP_PORT="${TORTUGA_HTTP_PORT:-18180}"
 export DEX_HTTP_PORT="${DEX_HTTP_PORT:-15656}"
+export GITHUB_HTTP_PORT="${GITHUB_HTTP_PORT:-15657}"
 export TRACKERS_HTTP_PORT="${TRACKERS_HTTP_PORT:-15658}"
 export TORTUGA_DEV_TRACKERS_URL="http://host.docker.internal:$trackers_port"
 server_url="http://127.0.0.1:$TORTUGA_HTTP_PORT"
