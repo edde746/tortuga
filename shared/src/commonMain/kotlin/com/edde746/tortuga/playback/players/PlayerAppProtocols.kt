@@ -67,10 +67,10 @@ class MpvIpcSession(private val local: Boolean) {
     }
 
     /**
-     * The connection closed: mpv quit, its process with an error when [failed]. The last event, unless mpv had gone on to
-     * another file.
+     * The connection closed: mpv quit, its process with an error when [failed]. The last event; null when it went out
+     * already, as mpv went on to another file.
      */
-    fun ended(failed: Boolean = false): PlayerAppEvent.Ended = progress.ended(failed)
+    fun ended(failed: Boolean = false): PlayerAppEvent.Ended? = if (over) null else progress.ended(failed)
 }
 
 /**

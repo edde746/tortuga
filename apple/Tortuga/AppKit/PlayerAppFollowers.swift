@@ -38,8 +38,8 @@ final class PlayerProcess: @unchecked Sendable {
 /// Follows one mpv, or IINA's, through its JSON IPC (`MpvIpcSession`): connects to the Unix socket mpv creates once it
 /// runs, writes the session's commands and passes every line it reads to the session, and the events on. A line longer
 /// than `maxLineBytes` means the stream can't be followed: the reading ends there. The session's `Ended` follows once
-/// the socket closed (or the reading ended) and the process exited (saying whether it failed), and the socket's private
-/// folder goes. One thread reads, so the session has one reader.
+/// the socket closed (or the reading ended) and the process exited (saying whether it failed), unless it went out as mpv
+/// went on to another file, and the socket's private folder goes. One thread reads, so the session has one reader.
 final class MpvIpcFollower: @unchecked Sendable {
     private let session: MpvIpcSession
     private let socketPath: String
@@ -85,7 +85,7 @@ final class MpvIpcFollower: @unchecked Sendable {
         let failed = failed
         lock.unlock()
         guard last else { return }
-        events.onEvent(event: session.ended(failed: failed))
+        if let ended = session.ended(failed: failed) { events.onEvent(event: ended) }
         try? FileManager.default.removeItem(at: directory)
     }
 

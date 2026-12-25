@@ -35,8 +35,8 @@ import java.util.concurrent.TimeUnit
  * mpv and VLC report live: mpv through its JSON IPC (a named pipe on Windows, a Unix socket in a private folder on
  * Linux; [MpvIpcSession]), VLC through its HTTP interface on 127.0.0.1 with a free port and a random password per launch,
  * polled once a second ([VlcHttpSession]). Each reports [PlayerAppEvent.Ended] once, when its process exits, after the
- * last of what it said was read (VLC also when its interface never answered). The others, and custom players, report
- * nothing.
+ * last of what it said was read (VLC also when its interface never answered), or as mpv goes on to another file. The
+ * others, and custom players, report nothing.
  *
  * On Windows a program gets its arguments as one command line, which it splits itself: each argument goes in as
  * [windowsArgument] writes it, so a title or header an addon wrote stays one argument, and a batch file
@@ -146,10 +146,10 @@ internal class DesktopPlayerApps(
 
     /**
      * Follows a live player on a thread of its own: [read] passes what it hears on until the player quit (or fails,
-     * logged by [name] only); then, once [process] exited, [ended] goes out, once and last, failed when the process's
-     * exit status is a failure (a crash's is too: its exception code on Windows, 128 + the signal on Linux).
+     * logged by [name] only); then, once [process] exited, [ended] goes out last (null: it did already), failed when the
+     * process's exit status is a failure (a crash's is too: its exception code on Windows, 128 + the signal on Linux).
      */
-    private fun watch(name: String, process: Process, events: PlayerAppEvents, ended: (failed: Boolean) -> PlayerAppEvent.Ended, read: () -> Unit) {
+    private fun watch(name: String, process: Process, events: PlayerAppEvents, ended: (failed: Boolean) -> PlayerAppEvent.Ended?, read: () -> Unit) {
         Thread({
             try {
                 read()
@@ -157,7 +157,7 @@ internal class DesktopPlayerApps(
                 Log.w(TAG) { "lost $name's progress: ${e.javaClass.simpleName}" }
             }
             process.onExit().join()
-            events.onEvent(ended(process.exitValue() != 0))
+            ended(process.exitValue() != 0)?.let(events::onEvent)
         }, "player-app-$name").apply { isDaemon = true }.start()
     }
 

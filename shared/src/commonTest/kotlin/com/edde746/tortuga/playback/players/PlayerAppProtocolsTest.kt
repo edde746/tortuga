@@ -5,6 +5,7 @@ import com.edde746.tortuga.playback.players.PlayerAppEvent.Position
 import com.edde746.tortuga.playback.players.PlayerAppEvent.Started
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class PlayerAppProtocolsTest {
@@ -62,7 +63,7 @@ class PlayerAppProtocolsTest {
 
     @Test
     fun mpvJustShortOfTheEndToleranceDidNotFinishAShortVideo() {
-        fun stoppedAt(position: String): Ended {
+        fun stoppedAt(position: String): Ended? {
             val session = MpvIpcSession(local = true)
             session.onLine(property("duration", "20"))
             session.onLine(property("time-pos", position))
@@ -75,7 +76,7 @@ class PlayerAppProtocolsTest {
 
     @Test
     fun mpvPastTheCreditsThresholdFinishedWhereItStopped() {
-        fun stoppedAt(position: String): Ended {
+        fun stoppedAt(position: String): Ended? {
             val session = MpvIpcSession(local = true)
             session.onLine(property("duration", "100"))
             session.onLine(property("time-pos", position))
@@ -110,7 +111,7 @@ class PlayerAppProtocolsTest {
     @Test
     fun mpvTakenBackFromTheEndItKeepsOpenDidNotFinish() {
         // keep-open: mpv stays at the end of the file; the user may seek back from there, then quit.
-        fun quitAfter(vararg lines: String): Ended {
+        fun quitAfter(vararg lines: String): Ended? {
             val session = MpvIpcSession(local = true)
             session.onLine(property("duration", "100"))
             session.onLine(property("eof-reached", "false"))
@@ -128,7 +129,7 @@ class PlayerAppProtocolsTest {
 
     @Test
     fun aStreamWhoseConnectionBrokeOffDidNotFinish() {
-        fun endedAt(position: String?, local: Boolean): Ended {
+        fun endedAt(position: String?, local: Boolean): Ended? {
             val session = MpvIpcSession(local)
             session.onLine(property("duration", "100"))
             position?.let { session.onLine(property("time-pos", it)) }
@@ -155,6 +156,7 @@ class PlayerAppProtocolsTest {
         assertEquals(listOf<PlayerAppEvent>(Ended(40_000, 100_000, completed = false)), session.onLine("""{"event":"start-file"}"""))
         assertEquals(emptyList(), session.onLine(property("duration", "50")))
         assertEquals(emptyList(), session.onLine(property("time-pos", "49")))
+        assertNull(session.ended(), "it ends once")
     }
 
     @Test
