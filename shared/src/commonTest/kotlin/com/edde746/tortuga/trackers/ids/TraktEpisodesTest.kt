@@ -89,4 +89,10 @@ class TraktEpisodesTest {
         time += TraktEpisodes.HOLD
         assertEquals(SeriesInfo(1, 1), failing.at(show(3), 1, 1))
     }
+
+    @Test
+    fun aShowTraktDoesntKnowGoesByTheDatasetsNotAsAFailure() = runTest {
+        status = HttpStatusCode.NotFound
+        assertEquals(SeriesInfo(1, 15), episodes(emptyMap()).at(show(12, 13), 2, 3, mapped = SeriesInfo(1, 15)))
+    }
 }

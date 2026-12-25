@@ -114,6 +114,9 @@ import kotlin.time.TimeSource
  *   for the rest of the pass; one the service can't name the item for is dropped; any other failure counts one of its
  *   5 attempts, and after the fifth the write is kept as failed ([TrackerWriteQueue.recordFailure]), which Trackers
  *   settings shows. Live reports are never queued, only logged.
+ * - **An anime episode's place** on Trakt and MDBList is read from Trakt's own list of the show ([TraktEpisodes]). While
+ *   that can't be had, none of the episode goes to them, live reports included (a stop can record a watch): its mark is
+ *   queued as [Unplaced], and the replay that gets the list places it before it is sent ([placeQueued]).
  * - **Rate limits:** a rate-limited service gets no request until the wait it asked for ends
  *   ([TrackerException.RateLimited.retryAfterSeconds]), or for [RATE_LIMIT_HOLD] when it didn't say: its live
  *   reports are skipped, its watched writes queued and its replays wait.
@@ -389,13 +392,15 @@ class TrackerCoordinator internal constructor(
         if (target.recorded) return
         val b = current(target.tracker)?.takeIf { it.takes(item.contentType) } ?: return
         val key = coalesceKey(target.tracker, item) ?: return
+        target.owedKey = key
         owed += target.service to key
-        enqueue(target.tracker, b, key, QueuedTrackerContent.Mark(item.on(target.service), watched = true, item.contentType), claim = null)
+        enqueue(target.tracker, b, key, queuedMark(item, target.service, watched = true), claim = null)
     }
 
     /** [target] has the watch, or takes none any more: the one [owe]d to it leaves the queue. */
     private suspend fun settled(target: PlaybackTarget, item: TrackedItem) {
         coalesceKey(target.tracker, item)?.let { invalidate(target.service, it, appliedProgress = null) }
+        unplacedKey(target.service, item)?.let { invalidate(target.service, it, appliedProgress = null) }
     }
 
     /** Ends [p], the open playback, at its last position: its stop, and the watch it recorded. */
@@ -428,7 +433,7 @@ class TrackerCoordinator internal constructor(
                         applyWrite(owner.tracker, listOf(p.item), watched = true)
                     }
                 } finally {
-                    coalesceKey(owner.tracker, p.item)?.let { owed -= owner.service to it }
+                    owner.owedKey?.let { owed -= owner.service to it }
                 }
             }
         }
@@ -453,6 +458,9 @@ class TrackerCoordinator internal constructor(
             if (!target.accepts(state, now)) continue
             target.record(state, now)
             channel(target.service).submitSend(state, target.tracker.writeSpacing) {
+                if (p.item.unplacedOn(target.service) != null) p.item = placed(p.item)
+                // Its session never opens then, and its watch goes as a history write at stop.
+                if (p.item.unplacedOn(target.service) != null) return@submitSend false
                 if (current(target.tracker) == null || held(target.service)) return@submitSend false
                 // A pause or stop of a session the service never took would only invent one; its watch goes as a
                 // history write at stop.
@@ -1008,6 +1016,10 @@ class TrackerCoordinator internal constructor(
 
     // Writes
 
+    /** [item]'s watched/unwatched write for [service], as the queue keeps it. */
+    private fun queuedMark(item: TrackedItem, service: TrackerService, watched: Boolean) =
+        QueuedTrackerContent.Mark(item.on(service), watched, item.contentType, item.unplacedOn(service))
+
     /** Queues a watched/unwatched write of [item] on each of [trackers] that takes it. */
     private fun dispatch(trackers: List<BoundTracker>, item: TrackedItem, watched: Boolean) {
         for (b in trackers) {
@@ -1021,11 +1033,14 @@ class TrackerCoordinator internal constructor(
      * as one request. A success drops queued writes it covers, except those of items the service answered it doesn't
      * know; a failure, or a service waiting out a rate limit, queues them for a retry, unless the account was signed
      * out or reconnected meanwhile. Progress on an entry whose set-back still waits is queued behind it: written first,
-     * it would change nothing on an entry that is further along.
+     * it would change nothing on an entry that is further along. Items whose place on the service can't be had yet are
+     * queued too.
      */
     private suspend fun applyWrite(tracker: Tracker, items: List<TrackedItem>, watched: Boolean): Boolean {
+        val known = items.map { if (it.unplacedOn(tracker.service) != null) placed(it) else it }
         val b = current(tracker) ?: return false
-        val taken = items.filter { b.takes(it.contentType) }
+        val (waiting, taken) = known.filter { b.takes(it.contentType) }.partition { it.unplacedOn(b.service) != null }
+        if (waiting.isNotEmpty()) retryLater(tracker, b, waiting, watched)
         if (taken.isEmpty()) return false
         val what = if (watched) "mark watched" else "mark unwatched"
         if (held(b.service)) {
@@ -1053,6 +1068,7 @@ class TrackerCoordinator internal constructor(
             if (context in rejected) continue
             val key = coalesceKey(tracker, context) ?: continue
             invalidate(b.service, key, if (watched) progressClaim(tracker, context) else null)
+            unplacedKey(b.service, item)?.let { invalidate(b.service, it, appliedProgress = null) }
         }
         return true
     }
@@ -1080,9 +1096,9 @@ class TrackerCoordinator internal constructor(
     /** Queues the writes of [items] that name a remote row for a retry under the sign-in [b]. */
     private suspend fun retryLater(tracker: Tracker, b: BoundTracker, items: List<TrackedItem>, watched: Boolean) {
         for (item in items) {
-            val context = item.on(b.service)
-            val key = coalesceKey(tracker, context) ?: continue
-            enqueue(tracker, b, key, QueuedTrackerContent.Mark(context, watched, item.contentType), if (watched) progressClaim(tracker, context) else null)
+            val key = coalesceKey(tracker, item) ?: continue
+            unplacedKey(b.service, item)?.takeIf { it != key }?.let { invalidate(b.service, it, appliedProgress = null) }
+            enqueue(tracker, b, key, queuedMark(item, b.service, watched), if (watched) progressClaim(tracker, item.on(b.service)) else null)
         }
     }
 
@@ -1173,9 +1189,10 @@ class TrackerCoordinator internal constructor(
         val sends = mutableListOf<Deferred<Boolean>>()
         // A history tracker's rows go out together per direction, as a season mark's do; a series entry's one by one.
         val batches = LinkedHashMap<Pair<Tracker, Boolean>, MutableList<Replay>>()
-        for (row in queue.pending(profileId)) {
-            val b = bound.firstOrNull { it.service == row.service } ?: continue
-            if (!b.switches.sending || (row.service to row.coalesceKey) in owed) continue
+        var rows = queue.pending(profileId)
+        if (placeQueued(rows)) rows = queue.pending(profileId)
+        for (row in rows) {
+            val b = sendsNow(row) ?: continue
             when (val content = row.content) {
                 is QueuedTrackerContent.Rate -> {
                     // A rating: one row, one request.
@@ -1188,7 +1205,7 @@ class TrackerCoordinator internal constructor(
                     }
                 }
                 is QueuedTrackerContent.Mark -> {
-                    if (!stillTakes(b, row, content.contentType)) continue
+                    if (!stillTakes(b, row, content.contentType) || content.unplaced != null) continue
                     if (b.tracker is EpisodeHistory) {
                         batches.getOrPut(b.tracker to content.watched) { mutableListOf() } += Replay(row, content)
                     } else {
@@ -1216,6 +1233,38 @@ class TrackerCoordinator internal constructor(
             }
         }
         sends.awaitAll()
+    }
+
+    /** The connection a replay sends [row] through; `null` while it waits: none that sends, or its playback records it itself. */
+    private fun sendsNow(row: QueuedTrackerWrite): BoundTracker? =
+        bound.firstOrNull { it.service == row.service }?.takeIf { it.switches.sending && (row.service to row.coalesceKey) !in owed }
+
+    /**
+     * Places the marks among [rows] queued without Trakt's list of their show ([Unplaced]), each by its title's details as
+     * the addons have them now; whether any was. What still can't be had leaves its marks waiting.
+     */
+    private suspend fun placeQueued(rows: List<QueuedTrackerWrite>): Boolean {
+        val lists = traktEpisodes ?: return false
+        val waiting = rows.mapNotNull { row ->
+            (row.content as? QueuedTrackerContent.Mark)?.takeIf { it.unplaced != null && sendsNow(row) != null }?.let { Replay(row, it) }
+        }
+        if (waiting.isEmpty()) return false
+        lists.retry()
+        var any = false
+        for ((title, marks) in waiting.groupBy { checkNotNull(it.mark.unplaced).type to it.mark.context.metaId }) {
+            // Trakt first: out of its reach, no addon is asked either.
+            if (marks.none { lists.has(checkNotNull(it.mark.context.ids.imdb)) }) continue
+            val meta = loadMeta(title.first, title.second) ?: continue
+            for ((row, mark) in marks) {
+                val tracker = sendsNow(row)?.tracker ?: continue
+                val item = placed(TrackedItem(mark.context, mark.contentType, unplaced = mark.unplaced, meta = meta))
+                if (item.unplaced != null) continue
+                val key = coalesceKey(tracker, item) ?: continue
+                queue.place(profileId, row, key, queuedMark(item, row.service, mark.watched))
+                any = true
+            }
+        }
+        return any
     }
 
     /** Whether [b] still takes [row]'s content [type]; a row it no longer does is dropped. */
@@ -1295,7 +1344,7 @@ class TrackerCoordinator internal constructor(
     }
 
     /** A queued watched write with its row. */
-    private class Replay(val row: QueuedTrackerWrite, val mark: QueuedTrackerContent.Mark)
+    private data class Replay(val row: QueuedTrackerWrite, val mark: QueuedTrackerContent.Mark)
 
     /** A failed write the queue couldn't store, as [TrackerWriteQueue.enqueue] takes it. */
     private class UnsavedWrite(
@@ -1368,19 +1417,30 @@ class TrackerCoordinator internal constructor(
             animeEpisode = resolved.animeEpisode,
             animeProgress = resolved.animeProgress ?: resolved.animeEpisode,
         )
-        val tmdb = if (episode && resolved.isAnime && season != null && number != null) onTmdb(item, resolved, SeriesInfo(season, number)) else null
-        return TrackedItem(context, if (resolved.isAnime || animeNamespace) TrackerContentType.ANIME else plain, tmdb)
+        val tracked = TrackedItem(context, if (resolved.isAnime || animeNamespace) TrackerContentType.ANIME else plain)
+        return if (episode && resolved.isAnime && season != null && number != null) onTmdb(tracked, item, resolved, SeriesInfo(season, number)) else tracked
     }
 
     /**
-     * Where the anime episode [item] lies on Trakt and MDBList, [place] on IMDb and TVDB: by Trakt's list of the show's
-     * seasons, else as the datasets say; null where neither does.
+     * [tracked], the anime episode [item], where it lies on Trakt and MDBList, [place] on IMDb and TVDB: by Trakt's list of
+     * the show's seasons, and [Unplaced] while that can't be had; as the datasets say where the list can't be asked for or
+     * has no say (a special).
      */
-    private suspend fun onTmdb(item: TrackerItem, resolved: ResolvedIds, place: SeriesInfo): SeriesInfo? {
-        val imdb = resolved.ids.imdb
-        if (traktEpisodes == null || imdb == null || place.season <= 0 || bound.none { it.service in TrackedItem.TMDB_NUMBERED }) return resolved.tmdb
+    private suspend fun onTmdb(tracked: TrackedItem, item: TrackerItem, resolved: ResolvedIds, place: SeriesInfo): TrackedItem {
+        if (traktEpisodes == null || resolved.ids.imdb == null || place.season <= 0 || bound.none { it.service in TrackedItem.TMDB_NUMBERED }) {
+            return tracked.copy(tmdb = resolved.tmdb)
+        }
         val own = if (item.stremioId is StremioId.Tmdb) resolved.tmdb ?: place else place
-        return traktEpisodes.place(imdb, item.meta, item.videoId, own, resolved.tmdb) ?: resolved.tmdb
+        return placed(tracked.copy(tmdb = own, unplaced = Unplaced(item.type, resolved.tmdb), meta = item.meta))
+    }
+
+    /** [item] with its place on Trakt and MDBList, where it is [Unplaced] and Trakt's list can be had now; else as it is. */
+    private suspend fun placed(item: TrackedItem): TrackedItem {
+        val unplaced = item.unplaced ?: return item
+        val context = item.context
+        val own = item.tmdb ?: SeriesInfo(checkNotNull(context.season), checkNotNull(context.episode))
+        val place = traktEpisodes?.place(checkNotNull(context.ids.imdb), item.meta, context.videoId, own, unplaced.mapped) ?: return item
+        return item.copy(tmdb = place, unplaced = null, meta = null)
     }
 
     // Bookkeeping
@@ -1412,7 +1472,8 @@ class TrackerCoordinator internal constructor(
      * video already watched.
      */
     private class Playback(
-        val item: TrackedItem,
+        /** Placed on Trakt and MDBList by a later report where it couldn't be at the start. */
+        var item: TrackedItem,
         private val thresholdPercent: Int,
         val targets: List<PlaybackTarget>,
         val resumedPastWatch: Boolean,
@@ -1453,6 +1514,9 @@ class TrackerCoordinator internal constructor(
 
         /** The service accepted the playback's stop, and so applied its own completion rule. */
         var stopConfirmed = false
+
+        /** The queue key of the watch [owe]d to it. */
+        var owedKey: String? = null
 
         /** The service recorded this playback's watch itself, from a stop or a pause ([RECORDED_PERCENT]). */
         var recorded = false
@@ -1539,7 +1603,19 @@ class TrackerCoordinator internal constructor(
         /** Failed writes kept in memory while the queue can't store them; past it the oldest is lost. */
         const val UNSAVED_LIMIT = 100
 
-        private fun coalesceKey(tracker: Tracker, item: TrackedItem): String? = coalesceKey(tracker, item.on(tracker.service))
+        private fun coalesceKey(tracker: Tracker, item: TrackedItem): String? =
+            if (item.unplacedOn(tracker.service) != null) unplacedKey(tracker.service, item) else coalesceKey(tracker, item.on(tracker.service))
+
+        /**
+         * The key [item]'s write waits under while it is [Unplaced] on [service], which a write of the placed episode covers
+         * too; `null` for what never is.
+         */
+        private fun unplacedKey(service: TrackerService, item: TrackedItem): String? =
+            if (service in TrackedItem.TMDB_NUMBERED && item.contentType == TrackerContentType.ANIME && !item.context.isMovie) {
+                "${service.id}|unplaced|${item.context.videoId}"
+            } else {
+                null
+            }
 
         /** The remote row a write changes on its service, which queued writes coalesce on. */
         fun coalesceKey(tracker: Tracker, context: TrackerContext): String? = when (tracker) {

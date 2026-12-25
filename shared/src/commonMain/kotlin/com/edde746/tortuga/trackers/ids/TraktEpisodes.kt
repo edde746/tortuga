@@ -46,12 +46,22 @@ internal class TraktEpisodes(
      * Trakt's number of [videoId], an episode of the show [imdb]. [own]: its place as the addon or the datasets number it;
      * [mapped]: its place on TMDB by the datasets, counted from 1 in each season. In turn: [own] where Trakt has the
      * addon's season with as many episodes; the one episode of the same title; the same position in the whole show where
-     * both have as many episodes; [mapped]; else [own]. Null when Trakt's list can't be had.
+     * both have as many episodes; [mapped]; else [own]. Of a show Trakt doesn't know: [mapped], else [own]. Null when
+     * Trakt's list can't be had: the datasets' place alone is often not how Trakt splits the show.
      */
     suspend fun place(imdb: String, meta: MetaItem?, videoId: String, own: SeriesInfo, mapped: SeriesInfo?): SeriesInfo? {
-        val seasons = seasons(imdb)?.takeIf { it.isNotEmpty() } ?: return null
+        val seasons = seasons(imdb) ?: return null
+        if (seasons.isEmpty()) return mapped ?: own
         val current = matcher?.takeIf { it.meta === meta && it.seasons === seasons } ?: Matcher(meta, seasons).also { matcher = it }
         return current.place(videoId, own, mapped)
+    }
+
+    /** Whether Trakt's list of the show [imdb] is at hand, asking for it where it isn't yet. */
+    suspend fun has(imdb: String): Boolean = seasons(imdb) != null
+
+    /** Lets the next request out at once: what made the last one fail may be over (the network is back). */
+    fun retry() {
+        failedAt = null
     }
 
     /** The regular episodes of [meta] against Trakt's [seasons]; made once for a season or show marked whole. */

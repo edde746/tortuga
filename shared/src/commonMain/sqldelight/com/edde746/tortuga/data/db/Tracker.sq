@@ -86,6 +86,10 @@ insertQueued:
 INSERT INTO tracker_write_queue(profile_id, service, coalesce_key, watched, context_json, progress_claim, watched_at, attempts, rating, watchlist)
 VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?);
 
+-- A mark that waited for its episode's place on the service has it.
+placeQueued:
+UPDATE tracker_write_queue SET coalesce_key = ?, context_json = ? WHERE id = ?;
+
 deleteQueued:
 DELETE FROM tracker_write_queue WHERE id = ?;
 

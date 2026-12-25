@@ -4,6 +4,7 @@ import com.edde746.tortuga.data.Db
 import com.edde746.tortuga.data.db.Tracker_write_queue
 import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.trackers.TrackerContentType
+import com.edde746.tortuga.trackers.Unplaced
 import com.edde746.tortuga.trackers.contentType
 import dev.edde746.trackers.RatingTarget
 import dev.edde746.trackers.TrackerContext
@@ -35,8 +36,16 @@ data class QueuedTrackerWrite(
 
 /** What a queued write sends. */
 sealed interface QueuedTrackerContent {
-    /** A watched write of [context] (ids, season, episode), or with [watched] `false` its removal. */
-    data class Mark(val context: TrackerContext, val watched: Boolean, val contentType: TrackerContentType = context.contentType) : QueuedTrackerContent
+    /**
+     * A watched write of [context] (ids, season, episode), or with [watched] `false` its removal. While it is [unplaced],
+     * [context] has the addon's own number and can't be sent ([TrackerWriteQueue.place]).
+     */
+    data class Mark(
+        val context: TrackerContext,
+        val watched: Boolean,
+        val contentType: TrackerContentType = context.contentType,
+        val unplaced: Unplaced? = null,
+    ) : QueuedTrackerContent
 
     /** A rating of [rating]'s title: [score], 1–10, or `null` to remove the rating (stored as 0). */
     data class Rate(val rating: QueuedRating, val score: Int?) : QueuedTrackerContent
@@ -172,6 +181,19 @@ class TrackerWriteQueue internal constructor(private val db: Db) {
         true
     }
 
+    /**
+     * The queued mark [row] has its place: it is [mark] now, under [coalesceKey], in its old turn. An older write for that
+     * key gives way to it, and it gives way to a newer one.
+     */
+    suspend fun place(profileId: String, row: QueuedTrackerWrite, coalesceKey: String, mark: QueuedTrackerContent.Mark) {
+        db.write {
+            q.trackerQueries.selectAttempts(row.id).executeAsOneOrNull() ?: return@write
+            val other = q.trackerQueries.selectQueuedByKey(profileId, row.service.id, coalesceKey).executeAsOneOrNull()
+            if (other != null) q.trackerQueries.deleteQueued(minOf(other.id, row.id))
+            if (other == null || other.id < row.id) q.trackerQueries.placeQueued(coalesceKey, markJson(mark), row.id)
+        }
+    }
+
     /** Whether a series entry's set-back waits under [coalesceKey]: no progress may be written to the entry before it. */
     suspend fun setBackWaits(profileId: String, service: TrackerService, coalesceKey: String): Boolean =
         db.read { trackerQueries.selectQueuedByKey(profileId, service.id, coalesceKey).executeAsOneOrNull()?.isSetBack == true }
@@ -229,22 +251,25 @@ class TrackerWriteQueue internal constructor(private val db: Db) {
         /**
          * The content's JSON in `context_json`: fields a later build added are skipped. A mark's is its context with the
          * [CONTENT_TYPE] beside its fields; one stored without has the type its context says
-         * ([com.edde746.tortuga.trackers.contentType]).
+         * ([com.edde746.tortuga.trackers.contentType]). [UNPLACED] is there while it is.
          */
         private val contentJson = Json { ignoreUnknownKeys = true }
         private const val CONTENT_TYPE = "contentType"
+        private const val UNPLACED = "unplaced"
 
         private fun markJson(mark: QueuedTrackerContent.Mark): String {
             val context = contentJson.encodeToJsonElement(TrackerContext.serializer(), mark.context).jsonObject
             val type = contentJson.encodeToJsonElement(TrackerContentType.serializer(), mark.contentType)
-            return JsonObject(context + (CONTENT_TYPE to type)).toString()
+            val unplaced = mark.unplaced?.let { UNPLACED to contentJson.encodeToJsonElement(Unplaced.serializer(), it) }
+            return JsonObject(context + listOfNotNull(CONTENT_TYPE to type, unplaced)).toString()
         }
 
         private fun mark(json: String, watched: Boolean): QueuedTrackerContent.Mark {
             val stored = contentJson.parseToJsonElement(json).jsonObject
             val context = contentJson.decodeFromJsonElement(TrackerContext.serializer(), stored)
             val type = stored[CONTENT_TYPE]?.let { contentJson.decodeFromJsonElement(TrackerContentType.serializer(), it) }
-            return QueuedTrackerContent.Mark(context, watched, type ?: context.contentType)
+            val unplaced = stored[UNPLACED]?.let { contentJson.decodeFromJsonElement(Unplaced.serializer(), it) }
+            return QueuedTrackerContent.Mark(context, watched, type ?: context.contentType, unplaced)
         }
 
         /** An unwatched write still waiting; of a series entry, where a watched one claims progress, its set-back. */
