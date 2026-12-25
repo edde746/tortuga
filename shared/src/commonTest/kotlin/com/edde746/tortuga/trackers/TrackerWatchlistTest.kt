@@ -212,6 +212,24 @@ class TrackerWatchlistTest {
         }
     }
 
+    @Test
+    fun whyATitleIsWhereItIsGoesOnceTheListReadAgainHasItElsewhere() = runTest {
+        val f = fixture(SIMKL)
+        val lines = f.lines()
+        f.watchlist(SIMKL).outcome = WatchlistOutcome.KEPT_SCORE
+        f.set(SIMKL, listed = false)
+        assertEquals(listOf("simkl true KEPT_SCORE"), lines.last())
+        f.readLists()
+        assertEquals(listOf("simkl false IDLE"), lines.last(), "taken off on the service's site")
+
+        f.watchlist(SIMKL).outcome = WatchlistOutcome.KEPT_PROGRESS
+        f.set(SIMKL, listed = true)
+        assertEquals(listOf("simkl false NOT_ADDED"), lines.last())
+        f.watchlist(SIMKL).titles += CatalogItem(type = CatalogType.MOVIE, name = "The Shawshank Redemption", ids = ExternalIds(imdb = "tt0111161"))
+        f.readLists()
+        assertEquals(listOf("simkl true IDLE"), lines.last(), "put on it there")
+    }
+
     /** An anime list keeps a title that has a score: the score has to be gone before the title is taken off. */
     @Test
     fun aScoreClearedBeforeTheTitleWasTakenOffTheListIsClearedFirstAtTheRetryToo() = runTest {

@@ -838,7 +838,14 @@ class TrackerCoordinator internal constructor(
                 combine(listers.map { (_, list) -> list.membership.changes } + watchlistSends) { _ ->
                     listers.map { (b, list) ->
                         val state = watchlistSends.value[watchlistKey(b.service, title.target)] ?: WatchlistState.IDLE
-                        WatchlistLine(b.service, list.membership.listed(title.keys), state)
+                        val listed = list.membership.listed(title.keys)
+                        // Why the title is where it is, until the list, read again since, has it elsewhere.
+                        val outdated = when (state) {
+                            WatchlistState.NOT_ADDED, WatchlistState.FULL -> listed == true
+                            WatchlistState.KEPT_PROGRESS, WatchlistState.KEPT_SCORE -> listed == false
+                            else -> false
+                        }
+                        WatchlistLine(b.service, listed, if (outdated) WatchlistState.IDLE else state)
                     }
                 }
             }.distinctUntilChanged(),
