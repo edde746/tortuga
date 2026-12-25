@@ -322,10 +322,12 @@ private struct DownloadRowView: View {
         }
         #if os(iOS)
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            // Only Delete takes the row out of the list, which the destructive role does at once; the others are red alone.
             ForEach(row.actions.filter(\.destructive), id: \.action) { item in
-                Button(role: .destructive) { store.perform(id: row.id, action: item.action) } label: {
+                Button(role: item.action == .delete ? .destructive : nil) { store.perform(id: row.id, action: item.action) } label: {
                     Label(item.label, systemImage: item.action.systemImage)
                 }
+                .tint(Palette.error)
             }
         }
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
