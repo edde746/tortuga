@@ -8,9 +8,11 @@ import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -127,11 +129,11 @@ class PlayerOptionsTest {
         runOnIdle { assertEquals(PlayerCommand.SetAudioChannels(AudioChannels.SURROUND_51), commands.last()) }
     }
 
-    /** On a touch screen a page has a back button beside its title, to the options. */
+    /** On a touch screen a page has a back button beside its title, a heading, to the options. */
     @Test
     fun aPageOnATouchScreenGoesBackByItsButton() = runComposeUiTest {
         player(FormFactor.HANDHELD, onCommand = { commands += it }) { testPlayerState(menu = PlayerMenu.VIDEO_FIT) }
-        onNodeWithText(text.videoFit).assertExists()
+        onNodeWithText(text.videoFit).assert(isHeading())
         onNodeWithContentDescription(T.nav.back).performClick()
         runOnIdle { assertEquals(listOf<PlayerCommand>(PlayerCommand.Back), commands) }
     }

@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -174,7 +175,7 @@ internal fun PlayerMenuPanel(
                     title,
                     style = MaterialTheme.typography.titleSmall,
                     color = TortugaColors.OnVideoMuted,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.semantics { heading() }.padding(horizontal = 12.dp, vertical = 8.dp),
                 )
             }
             PlayerMenuContent(menu, state, room, initial, pages, onCommand, Modifier.weight(1f, fill = false))
@@ -224,7 +225,7 @@ private class PageMemory {
 private fun PageHeader(title: String, style: TextStyle, onCommand: (PlayerCommand) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         PlayerButton(TortugaIcons.ArrowBack, T.nav.back, onClick = { onCommand(PlayerCommand.Back) }, probe = "player.menu.back")
-        Text(title, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(title, Modifier.semantics { heading() }, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
