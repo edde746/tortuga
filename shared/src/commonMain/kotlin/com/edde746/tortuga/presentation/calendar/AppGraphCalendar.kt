@@ -4,19 +4,21 @@ import com.edde746.tortuga.app.AppGraph
 import com.edde746.tortuga.data.library.LibraryItem
 import com.edde746.tortuga.model.Extras
 import com.edde746.tortuga.model.MetaItem
+import com.edde746.tortuga.net.asTimeSource
+import com.edde746.tortuga.net.delayWhileLeft
 import com.edde746.tortuga.presentation.board.installedAddonsFlow
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.transformLatest
 import kotlin.time.Instant
 
 fun AppGraph.calendarStore(profileId: String, host: CalendarHost): CalendarStore = CalendarStore(
     episodeFeed(profileId, Extras.CALENDAR_VIDEOS_IDS) { it.onCalendar }, data.library.observeLibrary(profileId), host, clock, scope,
-    kidsGate(profileId), data.settings.observe(profileId),
+    kidsGate(profileId), data.settings.observe(profileId), foreground,
 )
 
 /**
@@ -37,34 +39,39 @@ internal fun AppGraph.newEpisodesUpNext(profileId: String): Flow<List<LibraryIte
 
 /**
  * [of] the profile's library, the addons' last videos of its series ([EpisodeFeed]) and the time: again as either
- * changes, and when an episode they list ahead of its release comes out ([nextNewEpisode]).
+ * changes, as the app returns to the foreground, and while it is there when an episode they list ahead of its release
+ * comes out ([nextNewEpisode]).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 private fun <T> AppGraph.newEpisodes(profileId: String, of: (List<LibraryItem>, List<MetaItem>, Instant) -> T): Flow<T> {
     val library = data.library.observeLibrary(profileId)
     val feed = episodeFeed(profileId, Extras.LAST_VIDEOS_IDS) { it.followsNewEpisodes }
-    return combine(feed.state, library) { answers, items -> answers.metas to items }
-        .transformLatest { (metas, items) ->
+    return combine(feed.state, library, foreground) { answers, items, shown -> Triple(answers.metas, items, shown) }
+        .transformLatest { (metas, items, shown) ->
             while (true) {
                 val now = clock.now()
                 emit(of(items, metas, now))
-                val next = nextNewEpisode(items, metas, now) ?: break
-                delay(next - now)
+                val next = nextNewEpisode(items, metas, now)?.takeIf { shown } ?: break
+                delayWhileLeft { next - clock.now() }
             }
         }
 }
 
 /**
  * The profile's [EpisodeFeed] of [extraName] for the items of [library] (its library unless given) that it [follows],
- * one per [key] and profile: a feed of other items or rules takes a key of its own.
+ * in up to [parts] requests a catalog, one per [key] and profile: a feed of other items or rules takes a key of its own.
  */
 internal fun AppGraph.episodeFeed(
     profileId: String,
     extraName: String,
     library: Flow<List<LibraryItem>> = data.library.observeLibrary(profileId),
     key: String = extraName,
+    parts: Int = 1,
     follows: (LibraryItem) -> Boolean,
 ): EpisodeFeed =
     episodeFeeds.getOrPut(profileId to key) {
-        EpisodeFeed(extraName, follows, library, installedAddonsFlow(profileId), foreground, aggregator, scope)
+        EpisodeFeed(
+            extraName, follows, library, installedAddonsFlow(profileId), foreground, aggregator, scope, clock.asTimeSource(),
+            network.map { it.online }.distinctUntilChanged(), parts,
+        )
     }

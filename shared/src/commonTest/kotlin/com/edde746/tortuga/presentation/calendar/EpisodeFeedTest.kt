@@ -3,7 +3,10 @@
 package com.edde746.tortuga.presentation.calendar
 
 import com.edde746.tortuga.data.library.LibraryItem
+import com.edde746.tortuga.addons.AddonError
+import com.edde746.tortuga.model.Descriptor
 import com.edde746.tortuga.model.Extras
+import com.edde746.tortuga.model.transportUrl
 import com.edde746.tortuga.presentation.board.BrowseEnv
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
@@ -27,16 +30,19 @@ class EpisodeFeedTest {
         extraName: String = Extras.LAST_VIDEOS_IDS,
         follows: (LibraryItem) -> Boolean = LibraryItem::followsNewEpisodes,
         items: List<LibraryItem> = listOf(libraryItem("tt1", lastWatched = WATCHED), libraryItem("tt2", lastWatched = WATCHED)),
+        addons: List<Descriptor> = listOf(EPISODES),
+        parts: Int = 1,
     ) {
         var failing = false
         val env = BrowseEnv(scope) { request ->
-            if (failing) respond("", HttpStatusCode.InternalServerError) else episodesAnswer(request, RELEASED)
+            if (failing && request.url.host != "other.example.com") respond("", HttpStatusCode.InternalServerError) else episodesAnswer(request, RELEASED)
         }
         val library = MutableStateFlow(items)
         val foreground = MutableStateFlow(true)
+        val online = MutableStateFlow(true)
         val feed = EpisodeFeed(
-            extraName, follows, library, MutableStateFlow(listOf(EPISODES)), foreground, env.aggregator, scope.backgroundScope,
-            scope.testScheduler.timeSource,
+            extraName, follows, library, MutableStateFlow(addons), foreground, env.aggregator, scope.backgroundScope,
+            scope.testScheduler.timeSource, online, parts,
         )
         val states = mutableListOf<EpisodeFeedState>()
 
@@ -111,6 +117,52 @@ class EpisodeFeedTest {
         runCurrent()
         assertEquals(2, f.asked.size)
         assertEquals(answer, f.states.last(), "the failed refresh changes nothing")
+    }
+
+    @Test
+    fun whatFailedIsAskedAgainAloneAfterAWhileAndAsTheDeviceComesBackOnline() = runTest {
+        val other = Descriptor(EPISODES.manifest, "https://other.example.com/manifest.json".transportUrl())
+        val f = Fixture(this, addons = listOf(EPISODES, other))
+        fun hosts() = f.env.http.requests.map { it.url.host }
+        f.failing = true
+        f.online.value = false
+        f.show()
+        runCurrent()
+        assertEquals(AddonError.Http(500), f.states.last().failed)
+        assertEquals(listOf("episodes.example.com", "other.example.com"), hosts().sorted())
+
+        advanceTimeBy(EpisodeFeed.RETRY)
+        runCurrent()
+        assertEquals(3, hosts().size)
+        assertEquals("episodes.example.com", hosts().last(), "only the one that failed")
+        advanceTimeBy(EpisodeFeed.RETRY)
+        runCurrent()
+        assertEquals(3, hosts().size, "then twice as long")
+
+        f.failing = false
+        f.online.value = true
+        runCurrent()
+        assertEquals(4, hosts().size, "back online, at once")
+        assertEquals(null, f.states.last().failed)
+        advanceTimeBy(1.hours)
+        runCurrent()
+        assertEquals(4, hosts().size, "every addon has answered")
+    }
+
+    @Test
+    fun aFeedOfEveryTitleAsksForMoreThanARequestHoldsInMoreOfThem() = runTest {
+        val items = (1..250).map { libraryItem("tt$it", lastWatched = WATCHED) }
+        val f = Fixture(this, items = items, parts = 50)
+        f.show()
+        runCurrent()
+        val asked = f.asked.map { it.substringAfter('=').split(',') }
+        assertEquals(listOf(50, 100, 100), asked.map { it.size }.sorted())
+        assertEquals(items.map { it.id }.toSet(), asked.flatten().toSet())
+
+        // Watching one moves it to the front of the library, which asks for nothing again.
+        f.library.value = items.takeLast(1) + items.dropLast(1)
+        runCurrent()
+        assertEquals(3, f.asked.size)
     }
 
     @Test

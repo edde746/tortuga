@@ -1982,7 +1982,7 @@
     "emptyLibrary": "Ajoutez des séries à votre bibliothèque pour voir leurs épisodes ici.",
     "noAddon": "Aucun de vos add-ons n’a de calendrier pour les séries de votre bibliothèque.",
     "emptyMonth": "Aucun épisode.",
-    "failed": "Impossible de charger le calendrier : ${reason}",
+    "failed": "Impossible de charger le calendrier : ${reason}",
     "newEpisodes": {
       "one": "${n} nouvel épisode",
       "many": "${n} nouveaux épisodes",

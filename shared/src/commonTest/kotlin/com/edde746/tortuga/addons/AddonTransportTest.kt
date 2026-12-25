@@ -9,6 +9,7 @@ import com.edde746.tortuga.model.StreamSource
 import com.edde746.tortuga.model.TransportUrl
 import com.edde746.tortuga.model.transportUrl
 import com.edde746.tortuga.net.AddonResponseCache
+import com.edde746.tortuga.net.asTimeSource
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -29,8 +30,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 import kotlin.time.TestTimeSource
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -68,6 +71,24 @@ class AddonTransportTest {
         clock += 1.seconds
         assertEquals("https://cdn.example.com/v2.mkv", transport.resource(request).url())
         assertEquals(2, server.requests)
+    }
+
+    /** Entries age by the wall clock, which goes on while a device sleeps; one from after now is asked for again. */
+    @Test
+    fun anAnswerAgesByTheWallClockAndIsntKeptOnceThatIsSetBack() = runTest {
+        var now = Instant.parse("2026-10-26T12:00:00Z")
+        val clock = object : Clock {
+            override fun now() = now
+        }
+        val server = Server(""","cacheMaxAge":60""")
+        val transport = transport(server, AddonResponseCache(timeSource = clock.asTimeSource()))
+        transport.resource(request)
+        now += 59.seconds
+        assertEquals("https://cdn.example.com/v1.mkv", transport.resource(request).url())
+        now += 1.seconds
+        assertEquals("https://cdn.example.com/v2.mkv", transport.resource(request).url())
+        now -= 1.minutes
+        assertEquals("https://cdn.example.com/v3.mkv", transport.resource(request).url())
     }
 
     @Test

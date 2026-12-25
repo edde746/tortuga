@@ -5,7 +5,9 @@ package com.edde746.tortuga.presentation.calendar
 import com.edde746.tortuga.data.library.LibraryItem
 import com.edde746.tortuga.model.Extras
 import com.edde746.tortuga.presentation.board.BrowseEnv
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -15,13 +17,18 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 /** The Calendar's today moves on at the device's midnight while the screen is open. */
 class CalendarMidnightTest {
-    private fun TestScope.store(start: Instant): CalendarStore {
+    /** How long the device has slept: the wall clock went on, delays didn't. */
+    private var slept = Duration.ZERO
+
+    private fun TestScope.store(start: Instant, foreground: Flow<Boolean> = flowOf(true)): CalendarStore {
         val env = BrowseEnv(this) { request -> episodesAnswer(request, RELEASED) }
         val library = MutableStateFlow<List<LibraryItem>>(listOf(libraryItem("tt1")))
         val feed = EpisodeFeed(
@@ -29,12 +36,12 @@ class CalendarMidnightTest {
             env.aggregator, backgroundScope, testScheduler.timeSource,
         )
         val clock = object : Clock {
-            override fun now() = start + testScheduler.currentTime.milliseconds
+            override fun now() = start + slept + testScheduler.currentTime.milliseconds
         }
         val host = object : CalendarHost {
             override fun openEpisode(type: String, id: String, videoId: String) = Unit
         }
-        return CalendarStore(feed, library, host, clock, backgroundScope)
+        return CalendarStore(feed, library, host, clock, backgroundScope, foreground = foreground)
     }
 
     /** The device's next midnight after [instant] (no summer time change on the days these tests use). */
@@ -65,6 +72,26 @@ class CalendarMidnightTest {
         advanceTo(start, midnight)
         assertEquals(listOf(27), store.state.value.days.filter { it.today }.map { it.day })
         assertEquals(listOf("Monday, October 26", "Today", "Thursday, October 29"), labels())
+    }
+
+    @Test
+    fun aDeviceThatSleptPastMidnightShowsTheNewDayAsItWakesAndAsTheAppReturns() = runTest {
+        val start = Instant.parse("2026-10-26T12:00:00Z")
+        val foreground = MutableStateFlow(true)
+        val awake = store(start)
+        val left = store(start, foreground)
+        runCurrent()
+        fun CalendarStore.today() = state.value.days.single { it.today }.day
+        foreground.value = false
+        runCurrent()
+        slept = nextMidnight(start) - start
+        advanceTimeBy(1.minutes)
+        runCurrent()
+        assertEquals(27, awake.today(), "within a minute of waking")
+        assertEquals(26, left.today())
+        foreground.value = true
+        runCurrent()
+        assertEquals(27, left.today(), "at once as the app returns")
     }
 
     @Test

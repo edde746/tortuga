@@ -14,6 +14,7 @@ import com.edde746.tortuga.model.MetaItemPreview
 import com.edde746.tortuga.model.ResourceContent
 import com.edde746.tortuga.model.TransportUrl
 import com.edde746.tortuga.net.AddonResponseCache
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runCurrent
@@ -28,6 +29,7 @@ import kotlin.time.Instant
  * The Calendar of a library with a series of a thousand episodes, built again at every change (a month moved, an
  * answer, a kids verdict): its videos are gone through once, not at every change.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class LongSeriesCalendarTest {
     @Test
     fun movingThroughTheMonthsOfALongSeriesGoesThroughItsVideosOnce() = runTest {

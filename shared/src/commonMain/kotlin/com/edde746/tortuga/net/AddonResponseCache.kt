@@ -5,6 +5,7 @@ import com.edde746.tortuga.model.CacheHints
 import com.edde746.tortuga.model.ResourceContent
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -21,12 +22,13 @@ import kotlin.time.TimeSource
  * A response with hints, none of them positive, is not stored. A meta answer without any hint is kept as fresh for [RECENT_META_AGE], the [RECENT_METAS] most recent of them, so
  * Detail opened again (back and forth from Home) asks nothing. The cache is bounded by the total size of the stored
  * bodies ([maxBodyChars]), evicting the least recently used entry first. Keys are addon URLs, which are secrets
- * (configured addons embed API keys in them): the cache never leaves memory and is never logged. Safe to use from
+ * (configured addons embed API keys in them): the cache never leaves memory and is never logged. Ages go by the wall
+ * clock, which counts a device's sleep; an entry from after now (the clock was set back) has expired. Safe to use from
  * any coroutine.
  */
 class AddonResponseCache(
     private val maxBodyChars: Long = 16L * 1024 * 1024,
-    private val timeSource: TimeSource = TimeSource.Monotonic,
+    private val timeSource: TimeSource = Clock.System.asTimeSource(),
 ) {
     sealed interface Lookup {
         data class Fresh(val response: AddonResponse) : Lookup
@@ -86,7 +88,8 @@ class AddonResponseCache(
     /** The entry for [url] moved to the most recently used end, or null (expired entries are dropped). */
     private fun touch(url: String): Entry? {
         val entry = entries.remove(url) ?: return null
-        if (entry.stored.elapsedNow() >= entry.expiresAfter) {
+        val age = entry.stored.elapsedNow()
+        if (age.isNegative() || age >= entry.expiresAfter) {
             drop(entry)
             return null
         }

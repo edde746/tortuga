@@ -33,9 +33,15 @@ sealed interface AggrRequest {
      * ids whose type is its type and that its addon accepts: the manifest lists the type and the id matches the
      * manifest's prefixes, and the `catalog` resource accepts both (a full resource without types or prefixes accepts
      * any). It takes the newest ones up to the smaller of [limit] and the extra's `optionsLimit`, sorted by id (so the
-     * addon can cache the answer) and joined with commas; a catalog that accepts none is not asked.
+     * addon can cache the answer) and joined with commas; a catalog that accepts none is not asked. With [parts] a
+     * catalog is asked for more than that takes, in up to so many requests, each of the next ids by id.
      */
-    data class CatalogsFiltered(val extraName: String, val idTypes: List<Pair<String, String>>, val limit: Int? = null) : AggrRequest
+    data class CatalogsFiltered(
+        val extraName: String,
+        val idTypes: List<Pair<String, String>>,
+        val limit: Int? = null,
+        val parts: Int = 1,
+    ) : AggrRequest
 
     fun plan(addons: List<Descriptor>): List<PlannedRequest> = when (this) {
         is AllCatalogs -> addons.flatMap { addon ->
@@ -51,13 +57,15 @@ sealed interface AggrRequest {
         is CatalogsFiltered -> addons.flatMap { addon ->
             addon.manifest.catalogs
                 .filter { it.areExtraNamesSupported(listOf(extraName)) }
-                .mapNotNull { catalog ->
+                .flatMap { catalog ->
                     val accepted = idTypes.filter { (id, type) -> catalog.type == type && addon.manifest.acceptsCatalogId(id, type) }
                     val optionsLimit = catalog.extraProp(extraName)?.optionsLimit ?: Int.MAX_VALUE
-                    val ids = accepted.take(minOf(optionsLimit, limit ?: Int.MAX_VALUE)).map { it.first }.sorted()
-                    if (ids.isEmpty()) return@mapNotNull null
-                    val extra = listOf(ExtraValue(extraName, ids.joinToString(",")))
-                    PlannedRequest(addon, ResourceRequest(addon.transport, ResourcePath(Resources.CATALOG, catalog.type, catalog.id, extra)))
+                    val atOnce = minOf(optionsLimit, limit ?: Int.MAX_VALUE, accepted.size)
+                    if (atOnce == 0) return@flatMap emptyList()
+                    accepted.take(atOnce * parts).map { it.first }.sorted().chunked(atOnce).map { ids ->
+                        val extra = listOf(ExtraValue(extraName, ids.joinToString(",")))
+                        PlannedRequest(addon, ResourceRequest(addon.transport, ResourcePath(Resources.CATALOG, catalog.type, catalog.id, extra)))
+                    }
                 }
         }
     }

@@ -1,38 +1,43 @@
 package com.edde746.tortuga.presentation.calendar
 
+import com.edde746.tortuga.addons.message
 import com.edde746.tortuga.data.library.LibraryItem
 import com.edde746.tortuga.data.library.WatchedBitField
 import com.edde746.tortuga.data.settings.ProfileSettings
 import com.edde746.tortuga.kids.KidsGate
 import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.model.Video
+import com.edde746.tortuga.net.delayWhileLeft
 import com.edde746.tortuga.playback.session.episodeLine
 import com.edde746.tortuga.presentation.board.shownProgress
 import com.edde746.tortuga.presentation.detail.DetailText
 import com.edde746.tortuga.presentation.detail.hidesSpoilers
+import com.edde746.tortuga.strings.InterfaceLocale
 import com.edde746.tortuga.strings.T
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
+import kotlin.time.Instant
 
 /**
  * The Calendar screen (stremio-core `models/calendar.rs`): a month of the episodes the installed addons date for the
  * library's titles ([EpisodeFeed] on the calendar extra), this month here first. An episode is on the day of its UTC
  * release date, the day addons mean (Cinemeta dates every episode at 05:00 UTC); "today" is the device's, and moves on
- * at its midnight while the screen is open, the month shown with it when it showed this month. An episode two addons
+ * at its midnight while the screen is open in the [foreground], or as the app returns there, the month shown with it when
+ * it showed this month. An episode two addons
  * both list shows once, the first one's. On a kids profile ([kids]) a series' episodes show once its verdict is known
  * and it passes. With the profile's [settings] blurring unwatched episodes, an episode's still and description are
  * blurred while the episode is neither watched nor started ([hidesSpoilers]), as on Detail.
@@ -48,12 +53,17 @@ class CalendarStore internal constructor(
     private val kids: KidsGate? = null,
     /** The profile's settings, for [ProfileSettings.blurUnwatched]; without them no still is blurred. */
     settings: Flow<ProfileSettings>? = null,
+    foreground: Flow<Boolean> = flowOf(true),
 ) {
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
 
     private var answers: EpisodeFeedState? = null
     private var hasTitles: Boolean? = null
-    private var shown: Month = Month.of(today())
+
+    /** The library has a title on the calendar other than movies, which only an addon's calendar of them would show. */
+    private var hasSeries = false
+    private var today: Long = readToday()
+    private var shown: Month = Month.of(today)
 
     /** The answers' metas, each with its videos by release day ([byReleaseDay]): sorted once per meta while answered. */
     private var dated: List<Pair<MetaItem, List<Video>>> = emptyList()
@@ -66,10 +76,13 @@ class CalendarStore internal constructor(
 
     init {
         scope.launch {
-            library.map { items -> items.any { it.onCalendar } }.distinctUntilChanged().collect {
-                hasTitles = it
-                publish()
-            }
+            library.map { items -> items.filter { it.onCalendar }.let { titles -> titles.isNotEmpty() to titles.any { it.type != "movie" } } }
+                .distinctUntilChanged()
+                .collect { (titles, series) ->
+                    hasTitles = titles
+                    hasSeries = series
+                    publish()
+                }
         }
         scope.launch {
             feed.state.collect {
@@ -90,12 +103,18 @@ class CalendarStore internal constructor(
             }
         }
         scope.launch {
-            while (true) {
-                val now = clock.now().toEpochMilliseconds()
-                val month = Month.of(localDay(now, ::localUtcOffsetSeconds))
-                delay(nextLocalMidnight(now, ::localUtcOffsetSeconds) - now)
-                if (shown == month) shown = Month.of(today())
-                publish()
+            foreground.collectLatest { visible ->
+                while (visible) {
+                    val now = clock.now().toEpochMilliseconds()
+                    val before = today
+                    today = readToday()
+                    if (today != before) {
+                        if (shown == Month.of(before)) shown = Month.of(today)
+                        publish()
+                    }
+                    val midnight = Instant.fromEpochMilliseconds(nextLocalMidnight(now, ::localUtcOffsetSeconds))
+                    delayWhileLeft { midnight - clock.now() }
+                }
             }
         }
     }
@@ -112,7 +131,7 @@ class CalendarStore internal constructor(
 
     /** Back to this month here. */
     fun thisMonth() {
-        shown = Month.of(today())
+        shown = Month.of(today)
         publish()
     }
 
@@ -127,7 +146,6 @@ class CalendarStore internal constructor(
     }
 
     private fun buildState(): CalendarUiState {
-        val today = today()
         val first = shown.firstDay
         val end = shown.plus(1).firstDay
         val metas = answers?.metas.orEmpty()
@@ -166,16 +184,16 @@ class CalendarStore internal constructor(
         val loading = (answers?.loading ?: true) || (kids != null && metas.any { kids.verdictNow(it.type, it.id, it.preview) == null })
         return CalendarUiState(
             title = T.calendar.title,
-            month = localizedDate(first, "yMMMM", T.locale),
-            weekdays = (0 until 7).map { localizedDate(A_MONDAY + it, "EEE", T.locale) },
+            month = localizedDate(first, "yMMMM", InterfaceLocale.formats),
+            weekdays = (0 until 7).map { localizedDate(A_MONDAY + it, "EEE", InterfaceLocale.formats) },
             leadingDays = (first - A_MONDAY).mod(7L).toInt(),
             days = days,
             body = when {
                 agenda.isNotEmpty() -> CalendarBody.Agenda(agenda)
                 hasTitles == false -> CalendarBody.Empty(T.calendar.emptyLibrary)
-                answers?.asked == false -> CalendarBody.Empty(T.calendar.noAddon)
+                answers?.asked == false -> CalendarBody.Empty(if (hasSeries) T.calendar.noAddon else T.calendar.emptyLibrary)
                 loading -> CalendarBody.Loading
-                else -> CalendarBody.Empty(T.calendar.emptyMonth)
+                else -> CalendarBody.Empty(answers?.failed?.let { T.calendar.failed(it.message) } ?: T.calendar.emptyMonth)
             },
             currentMonth = shown == Month.of(today),
         )
@@ -215,11 +233,11 @@ class CalendarStore internal constructor(
     private fun dayLabel(day: Long, today: Long): String = when (day) {
         today -> T.calendar.today
         today + 1 -> T.calendar.tomorrow
-        else -> localizedDate(day, "MMMMEEEEd", T.locale)
+        else -> localizedDate(day, "MMMMEEEEd", InterfaceLocale.formats)
     }
 
     /** Today here: the device's date now, as days since 1970-01-01. */
-    private fun today(): Long = localDay(clock.now().toEpochMilliseconds(), ::localUtcOffsetSeconds)
+    private fun readToday(): Long = localDay(clock.now().toEpochMilliseconds(), ::localUtcOffsetSeconds)
 
     private data class Month(val year: Long, val month: Int) {
         val firstDay: Long get() = epochDay(year, month, 1)

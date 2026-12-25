@@ -6,10 +6,10 @@ import com.edde746.tortuga.data.library.WatchedBitField
 import com.edde746.tortuga.model.Extras
 import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.model.Video
+import com.edde746.tortuga.net.delayWhileLeft
 import com.edde746.tortuga.presentation.calendar.EpisodeFeedState
 import com.edde746.tortuga.presentation.calendar.episodeFeed
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -51,22 +51,23 @@ private fun Video.isOutBy(now: Instant): Boolean = released?.let { it <= now } ?
  * The titles Home's catalog and tracker rows and Discover leave out for [profileId]: while its "Hide watched titles"
  * switch is on ([com.edde746.tortuga.data.settings.ProfileSetting.HideWatched]), the titles it has finished
  * ([finishedTitles]); none while it is off. Its watched movies count at once; its watched series once the addons
- * answer for their last videos (an [com.edde746.tortuga.presentation.calendar.EpisodeFeed] of the profile's watched
- * series, in the library or not), and again as one of their episodes comes out.
+ * answer for their last videos (an [com.edde746.tortuga.presentation.calendar.EpisodeFeed] of all the profile's watched
+ * series, in the library or not), and again as one of their episodes comes out and as the app returns to the foreground.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal fun AppGraph.hiddenWatchedTitles(profileId: String): Flow<Set<String>> =
     data.settings.observe(profileId).map { it.hideWatched }.distinctUntilChanged().flatMapLatest { hide ->
         if (!hide) return@flatMapLatest flowOf(emptySet())
         val watched = data.library.observeWatched(profileId)
-        val feed = episodeFeed(profileId, Extras.LAST_VIDEOS_IDS, watched, key = FINISHED_FEED) { it.type != "movie" }
-        combine(feed.state.onStart { emit(EpisodeFeedState(emptyList(), asked = false, loading = true)) }, watched) { answers, items -> answers.metas to items }
-            .transformLatest { (metas, items) ->
+        val feed = episodeFeed(profileId, Extras.LAST_VIDEOS_IDS, watched, key = FINISHED_FEED, parts = FINISHED_PARTS) { it.type != "movie" }
+        val answered = feed.state.onStart { emit(EpisodeFeedState(emptyList(), asked = false, loading = true)) }
+        combine(answered, watched, foreground) { answers, items, shown -> Triple(answers.metas, items, shown) }
+            .transformLatest { (metas, items, shown) ->
                 while (true) {
                     val now = clock.now()
                     emit(finishedTitles(items, metas, now))
-                    val next = nextRelease(metas, now) ?: break
-                    delay(next - now)
+                    val next = nextRelease(metas, now)?.takeIf { shown } ?: break
+                    delayWhileLeft { next - clock.now() }
                 }
             }
             .distinctUntilChanged()
@@ -74,3 +75,6 @@ internal fun AppGraph.hiddenWatchedTitles(profileId: String): Flow<Set<String>> 
 
 /** The key of the feed of the profile's watched series' last videos ([AppGraph.episodeFeed]). */
 private const val FINISHED_FEED = "finished"
+
+/** That feed's requests at most: with the usual 100 series in each, 5,000 of them. */
+private const val FINISHED_PARTS = 50

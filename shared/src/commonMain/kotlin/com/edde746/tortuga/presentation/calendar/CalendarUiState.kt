@@ -26,9 +26,10 @@ data class CalendarUiState(
 
 /**
  * What shows under the month's grid, the first that applies: the days of the month with episodes, which stay while
- * another addon still answers ([Agenda]); why there are none: nothing on the calendar in the library, no installed
- * addon with a calendar for the library's series ([Empty]); a spinner while an addon (on a kids profile, a series'
- * verdict) has still to answer ([Loading]); else that the month has none ([Empty]).
+ * another addon still answers ([Agenda]); why there are none: nothing on the calendar in the library, or only movies
+ * nobody has a calendar for, no installed addon with a calendar for the library's series ([Empty]); a spinner while an
+ * addon (on a kids profile, a series' verdict) has still to answer ([Loading]); that an addon couldn't, else that the
+ * month has none ([Empty]).
  */
 sealed interface CalendarBody {
     data object Loading : CalendarBody

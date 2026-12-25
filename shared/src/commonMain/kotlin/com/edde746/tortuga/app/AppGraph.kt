@@ -28,6 +28,7 @@ import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.net.AddonResponseCache
 import com.edde746.tortuga.net.NetworkState
 import com.edde746.tortuga.net.TortugaHttpClient
+import com.edde746.tortuga.net.asTimeSource
 import com.edde746.tortuga.playback.SystemMediaAccessibility
 import com.edde746.tortuga.playback.follow
 import com.edde746.tortuga.playback.output.PlaybackOutput
@@ -155,7 +156,7 @@ class AppGraph internal constructor(
         clock: Clock = Clock.System,
     ) : this(LocalData(database), secrets, sync, flavor, device, appVersion, http, scope, clock)
 
-    val responseCache: AddonResponseCache = AddonResponseCache()
+    val responseCache: AddonResponseCache = AddonResponseCache(timeSource = clock.asTimeSource())
     val transport: AddonTransport = AddonTransport(http, responseCache, scope, parseDispatcher)
     val aggregator: AddonAggregator = AddonAggregator(transport)
     val streamResolver: StreamResolver = StreamResolver(http)

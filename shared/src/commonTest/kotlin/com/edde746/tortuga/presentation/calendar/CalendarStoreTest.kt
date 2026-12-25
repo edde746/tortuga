@@ -15,8 +15,10 @@ import com.edde746.tortuga.model.Video
 import com.edde746.tortuga.presentation.board.BrowseEnv
 import com.edde746.tortuga.presentation.board.catalogAddon
 import io.ktor.client.engine.mock.MockRequestHandleScope
+import io.ktor.client.engine.mock.respond
 import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.HttpResponseData
+import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -119,6 +121,8 @@ class CalendarStoreTest {
     fun eachEmptyCalendarSaysWhy() = runTest {
         val empty = Fixture(this, items = emptyList())
         val noCalendar = Fixture(this, addons = MutableStateFlow(listOf(catalogAddon("lists", """[{"type":"series","id":"top"}]"""))))
+        val movies = Fixture(this, items = listOf(libraryItem("tt3", type = "movie")))
+        val failed = Fixture(this) { respond("", HttpStatusCode.InternalServerError) }
         val quiet = Fixture(this)
         runCurrent()
         quiet.store.nextMonth()
@@ -126,6 +130,8 @@ class CalendarStoreTest {
 
         assertEquals(CalendarBody.Empty("Add series to your library to see their episodes here."), empty.store.state.value.body)
         assertEquals(CalendarBody.Empty("None of your addons has a calendar for the series in your library."), noCalendar.store.state.value.body)
+        assertEquals(CalendarBody.Empty("Add series to your library to see their episodes here."), movies.store.state.value.body, "a library of movies has no series")
+        assertEquals(CalendarBody.Empty("Couldn't load the calendar: The addon returned an error (HTTP 500)."), failed.store.state.value.body)
         assertEquals(CalendarBody.Empty("No episodes."), quiet.store.state.value.body)
         assertEquals("December 2026", quiet.store.state.value.month)
         assertEquals(emptyList(), empty.env.http.requests + noCalendar.env.http.requests, "nobody to ask")
