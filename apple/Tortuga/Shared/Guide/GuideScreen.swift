@@ -77,8 +77,7 @@ enum GuideChip: Hashable {
 ///   the programme focused last on the day shown, else the first channel's programme on now (on another day: its next,
 ///   else its first), never on whichever cell lies nearest the chip; a channel on the programme nearest in time to the
 ///   one left. The guide opens with focus on that programme, and coming back from the player on the one focused last.
-///   Select or Play/Pause plays the channel. No title over the chips (`RouteView`): the screen's height goes to the
-///   channels.
+///   Select plays the channel. No title over the chips (`RouteView`): the screen's height goes to the channels.
 /// - iPhone, iPad and the Mac: a programme is picked, drawn with the primary fill: the first channel's programme on now
 ///   as a day opens, then the one tapped or clicked. iPad and the Mac show it in the details over the channels, with
 ///   Play; a tap or a click on the picked one plays its channel too, and the Mac lightens the cell under the pointer.
@@ -216,7 +215,7 @@ struct GuideScreen: View {
                     pick(cell)
                 }
                 #if os(tvOS)
-                .guideFocus($focus, entry: entry) { cell in play(cell) }
+                .guideFocus($focus, entry: entry)
                 #endif
                 .padding(sides.insets)
                 #if os(tvOS)
@@ -1025,15 +1024,12 @@ private struct TimeLayout: Layout {
 
 extension View {
     #if os(tvOS)
-    /// The guide's cells' focus: each cell's key in `focus` (`guideCellFocus`), the grid a focus section that lands on
-    /// `entry`, and Play/Pause playing the focused programme's channel (`onPlay`).
-    fileprivate func guideFocus(_ focus: FocusState<GuideCell?>.Binding, entry: GuideCell?, onPlay: @escaping (GuideCell) -> Void) -> some View {
+    /// The guide's cells' focus: each cell's key in `focus` (`guideCellFocus`), and the grid a focus section that lands
+    /// on `entry`.
+    fileprivate func guideFocus(_ focus: FocusState<GuideCell?>.Binding, entry: GuideCell?) -> some View {
         environment(\.guideFocus, focus)
             .focusSection()
             .defaultFocus(focus, entry, priority: .userInitiated)
-            .onPlayPauseCommand {
-                if let cell = focus.wrappedValue { onPlay(cell) }
-            }
     }
 
     /// The chips' focus: each chip's key in `focus` (`chipFocusKey`), landing on `selected`.
