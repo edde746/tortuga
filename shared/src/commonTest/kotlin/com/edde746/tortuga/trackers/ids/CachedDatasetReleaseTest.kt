@@ -194,7 +194,8 @@ class CachedDatasetReleaseTest {
         assertEquals(listOf(LATEST), github.requests)
 
         github.redirects = true
-        assertEquals("ages v1", data.get()?.text, "an answer without a tag isn't an unusable file: the next lookup asks again")
+        clock.advance(CachedDataset.RETRY_INTERVAL)
+        assertEquals("ages v1", data.get()?.text, "an answer without a tag isn't an unusable file: a lookup asks again a minute later")
     }
 
     @Test

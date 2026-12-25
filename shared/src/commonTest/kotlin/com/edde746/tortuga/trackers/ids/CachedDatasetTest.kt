@@ -83,15 +83,17 @@ class CachedDatasetTest {
     }
 
     @Test
-    fun aFailedDownloadIsNotKeptSoTheNextLookupTriesAgain() = runTest {
+    fun aFailedDownloadIsTriedAgainAMinuteLater() = runTest {
         github.failing = true
         val data = dataset()
+        // A mark of many episodes looks each one up: only the first asks.
         assertNull(data.get())
         assertNull(data.get())
-        assertEquals(listOf(LATEST, LATEST), github.requests)
+        assertEquals(listOf(LATEST), github.requests)
         assertFalse(exists(FILE))
 
         github.failing = false
+        clock.advance(CachedDataset.RETRY_INTERVAL)
         assertEquals("rows v1", data.get())
     }
 

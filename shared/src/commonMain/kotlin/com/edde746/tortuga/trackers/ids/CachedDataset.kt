@@ -37,6 +37,7 @@ import kotlinx.serialization.json.Json
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -47,7 +48,8 @@ import kotlin.time.Duration.Companion.seconds
  * - [get] loads the disk copy, or downloads it when there is none, and opens it off the caller's thread
  *   ([parseDispatcher]); concurrent callers share one load, and later ones get the index at once. The load runs on
  *   [ioDispatcher] from start to end, never on [scope]'s own dispatcher (the app's main thread), so a busy main thread
- *   doesn't hold it up between its steps. No index (offline with no disk copy) isn't kept, so the next call tries again.
+ *   doesn't hold it up between its steps. No index (offline with no disk copy) isn't kept: a call tries again once
+ *   [RETRY_INTERVAL] has passed, so that a mark of many episodes doesn't wait out a dead connection for each.
  *   A load never checks a copy it has: it doesn't know whether the network is metered.
  * - [updateDiskCopy] brings the disk copy up to date without loading it: it downloads the file when there is none, else
  *   makes the check, opening a download only to check it (and to write its snapshot). A load that starts meanwhile
@@ -93,6 +95,9 @@ internal class CachedDataset<T : Any>(
     private val lock = Mutex()
     private var index: T? = null
     private var loading: Deferred<T?>? = null
+
+    /** When a load last failed to download the file; read and written by loads, which run one at a time. */
+    private var failedMillis: Long? = null
 
     /** Held while the disk copy is read or changed by a load or a check, so the two never download the same file. */
     private val disk = Mutex()
@@ -192,11 +197,13 @@ internal class CachedDataset<T : Any>(
             Log.d(TAG) { "$label: no copy on disk, and the last download was unusable; asking again $REFRESH_INTERVAL after it" }
             return null
         }
+        if (failedMillis?.let { now - it in 0..<RETRY_INTERVAL.inWholeMilliseconds } == true) return null
         Log.d(TAG) { "$label: no copy on disk, downloading" }
         return when (val outcome = download(state, inUse = false)) {
             // Seeds the daily check, so a relaunch the same day doesn't ask again.
             is Download.Fresh -> install(outcome, state, now, keep = true)?.also { Log.i(TAG) { "$label: downloaded (${summary(it)})" } }
             is Download.Failed -> {
+                failedMillis = clock.now().toEpochMilliseconds()
                 Log.w(TAG) { "$label: download failed (${outcome.reason})" }
                 null
             }
@@ -450,6 +457,9 @@ internal class CachedDataset<T : Any>(
     companion object {
         /** How often the disk copy is checked at most. */
         val REFRESH_INTERVAL: Duration = 1.days
+
+        /** How long a failed download keeps the next lookups from asking again. */
+        val RETRY_INTERVAL: Duration = 1.minutes
 
         /** One download or check. */
         val REQUEST_TIMEOUT: Duration = 60.seconds
