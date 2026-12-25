@@ -55,8 +55,7 @@ class ServerUrl private constructor(val value: String) {
  * Whether [host] (an IPv6 address in brackets, as Ktor gives it) is this device or on its network, judged as written,
  * never by what the name resolves to: a loopback, private (RFC 1918; IPv6 unique local), link-local or shared address
  * (RFC 6598's 100.64.0.0/10, where Tailscale puts its devices), `localhost`, a `.local` (mDNS) name or a name without
- * a dot. The names are the ones Apple's App Transport Security lets the app reach over plain http
- * (`NSAllowsLocalNetworking`).
+ * a dot. The names are the ones Apple's App Transport Security counts as local (`NSAllowsLocalNetworking`).
  */
 internal fun isLocalHost(host: String): Boolean {
     val name = host.lowercase().removeSuffix(".")

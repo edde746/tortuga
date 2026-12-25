@@ -6,14 +6,13 @@ The Top Shelf extension's keys the build settings cannot express; Xcode merges t
 
 NSExtension: a Top Shelf content provider (TopShelfProvider), which tvOS asks for the shelf above the app's icon.
 
-App Transport Security as the app's own (Tortuga/Shared/Info.plist): the posters an addon on the local network serves
-over plain HTTP load, everything on the internet stays HTTPS-only.
+App Transport Security as the app's own (Tortuga/Shared/Info.plist): the posters an addon serves over plain HTTP load.
 -->
 <plist version="1.0">
 <dict>
 	<key>NSAppTransportSecurity</key>
 	<dict>
-		<key>NSAllowsLocalNetworking</key>
+		<key>NSAllowsArbitraryLoads</key>
 		<true/>
 	</dict>
 	<key>NSExtension</key>
