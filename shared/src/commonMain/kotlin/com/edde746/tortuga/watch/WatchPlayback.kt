@@ -313,17 +313,18 @@ internal class WatchPlayback(
 
     /**
      * A playback ended. The host's leaving the player clears the room's media (not when another of its playbacks takes
-     * over at once, which shares its file next, nor while it had no file of another's media); a guest's player is
-     * detached.
+     * over at once, which shares its file next, nor another's media when this playback wasn't in it: a trailer or a film
+     * of its own, or one without a file yet); a guest's player is detached.
      */
     fun onStopped(active: RoomPlayback, replaced: Boolean) {
         if (roomPlayback !== active) return
         val party = room.party
         val state = room.state.value
+        val inRoomsPlayback = attachedTo === active
         unfollow()
         if (party != null && state.inRoom) {
             party.detachPlayer(active.player)
-            if (state.party.isHost && !replaced && (state.party.choice != null || !findsFile(state.party))) clearMedia(party)
+            if (state.party.isHost && !replaced && (inRoomsPlayback || !findsFile(state.party))) clearMedia(party)
         }
     }
 

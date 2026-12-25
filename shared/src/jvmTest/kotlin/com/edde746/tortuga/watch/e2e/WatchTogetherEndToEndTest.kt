@@ -2,6 +2,7 @@ package com.edde746.tortuga.watch.e2e
 
 import com.edde746.tortuga.input.PlayerCommand
 import com.edde746.tortuga.input.WatchCommand
+import com.edde746.tortuga.playback.session.PlayPurpose
 import com.edde746.tortuga.playback.session.PlayRequest
 import com.edde746.tortuga.presentation.navigation.Route
 import com.edde746.tortuga.presentation.player.PlayerCentre
@@ -112,10 +113,17 @@ class WatchTogetherEndToEndTest {
         streamsDelay = 6.seconds,
     )
 
+    /** Ina's addon: a file of the host's length, and the show's episodes in a binge group each, so each is picked by hand. */
+    private val inaAddon = FakeAddon(
+        "ina", "Ina streams", metas,
+        mapOf(MOVIE to listOf(Offer(movieMatch, "Ina match"))) +
+            annaEpisodes.withIndex().associate { (index, file) -> "$SHOW:1:${index + 1}" to listOf(Offer(file, "1080p", bingeGroup = "group-$index")) },
+    )
+
     private fun world(test: suspend WatchWorld.() -> Unit) = runBlocking {
         WatchWorld.start(
             listOf(movieHost, movieNear, movieMatch, movieFar, movieNoIndex) + movieSlow + hostEpisodes + annaEpisodes,
-            listOf(hostAddon, annaAddon, benAddon, cleoAddon, danaAddon, finnAddon, ivyAddon, hugoAddon),
+            listOf(hostAddon, annaAddon, benAddon, cleoAddon, danaAddon, finnAddon, ivyAddon, hugoAddon, inaAddon),
         ).use { it.test() }
     }
 
@@ -181,6 +189,12 @@ class WatchTogetherEndToEndTest {
     private fun inSync(apps: List<TestApp>) = apps.all { it.active != null } && spread(apps) <= TOLERANCE
 
     private fun WatchWorld.urls(vararg files: MediaFile) = files.map(::fileUrl)
+
+    /** Plays the movie's trailer, as its page does. */
+    private suspend fun TestApp.playTrailer() {
+        val (meta, streams) = title("movie", MOVIE, MOVIE)
+        on { session.playback.play(PlayRequest(meta, MOVIE, streams.first(), purpose = PlayPurpose.TRAILER)) }
+    }
 
     private suspend fun TestApp.dispatch(command: PlayerCommand) = on { store.dispatch(command) }
 
@@ -964,6 +978,57 @@ class WatchTogetherEndToEndTest {
         assertEquals(TITLE, host.party.media?.title)
     }
 
+    /** What a new host out of the room's player opens and closes again, a trailer or a film that never opened, doesn't end the room's film. */
+    @Test
+    fun whatANewHostClosesBesideTheRoomLeavesTheRoomsFilm() = world {
+        val host = host()
+        val anna = anna()
+        openRoom(host, WatchControlMode.HOST_ONLY, anna)
+        playMovieTogether(host, anna)
+        val epoch = host.room!!.epoch
+        anna.leavePlayer()
+        handOver(host, anna)
+
+        suspend fun samPlaysOn(what: String) {
+            val from = host.position()
+            until("Sam playing on after $what") { host.playing() && host.position() > from + 3 }
+            assertEquals(epoch, host.room!!.epoch)
+            assertEquals(TITLE, host.party.media?.title)
+        }
+        anna.playTrailer()
+        until("Anna's trailer playing") { anna.playing() }
+        anna.leavePlayer()
+        samPlaysOn("her trailer")
+
+        anna.openDelay = 30.seconds
+        anna.play("movie", OTHER, OTHER)
+        until("Anna's film loading") { anna.plays(movieFar) }
+        anna.leavePlayer()
+        samPlaysOn("her film that never opened")
+    }
+
+    /** The next episode a new host picks for the series it watches beside the room plays by itself, as the last one did. */
+    @Test
+    fun aNewHostsOwnSeriesPlaysOnBesideTheRoom() = world {
+        val host = host()
+        val ina = app("Ina", listOf("ina"))
+        openRoom(host, WatchControlMode.HOST_ONLY, ina)
+        playMovieTogether(host, ina)
+        val epoch = host.room!!.epoch
+        ina.leavePlayer()
+        ina.play("series", SHOW, "$SHOW:1:1")
+        until("Ina watching her series") { ina.plays(annaEpisodes[0]) && ina.playing() }
+        handOver(host, ina)
+
+        ina.dispatch(PlayerCommand.NextEpisode)
+        until("Ina asked for a stream") { ina.on { ina.session.navigator.layout.sheet } is Route.Streams }
+        ina.play("series", SHOW, "$SHOW:1:2")
+        until("Ina's next episode playing") { ina.plays(annaEpisodes[1]) && ina.playing() }
+        assertFalse(ina.attached())
+        assertEquals(epoch, host.room!!.epoch)
+        assertEquals(TITLE, host.party.media?.title)
+    }
+
     /** A guest made host while its app is out of sight is back in the playback once in sight. */
     @Test
     fun aGuestMadeHostOutOfSightRejoinsInSight() = world {
@@ -1085,6 +1150,25 @@ class WatchTogetherEndToEndTest {
         host.leavePlayer()
         restore(link, host)
         until("the film over for Anna") { anna.party.media == null && anna.active == null }
+    }
+
+    /** A trailer is never the room's: its controls work while the host's connection is down. */
+    @Test
+    fun aHostsTrailerObeysItWhileTheConnectionIsDown() = world {
+        val link = link()
+        val host = host(link)
+        openRoom(host, WatchControlMode.HOST_ONLY)
+        host.playTrailer()
+        until("Sam's trailer playing") { host.playing() }
+
+        drop(link, host)
+        host.dispatch(PlayerCommand.Pause)
+        until("the trailer paused") { host.paused() }
+        host.dispatch(PlayerCommand.Play)
+        until("the trailer playing again") { host.playing() }
+        host.dispatch(PlayerCommand.SeekTo(600.0))
+        until("the trailer ten minutes in") { host.position() >= 600 }
+        assertEquals(Connection.RECONNECTING, host.party.connection)
     }
 
     private companion object {

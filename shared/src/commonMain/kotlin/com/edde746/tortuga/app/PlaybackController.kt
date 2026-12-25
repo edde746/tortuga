@@ -255,7 +255,8 @@ class PlaybackController internal constructor(
             return
         }
         choosing = null
-        playback.session.start(toPlay)
+        // The room starts what plays in the playback it follows; one beside it plays by itself.
+        playback.session.start(if (playback.session.onEpisodeChange != null) toPlay else request)
         navigator.navigate(Route.Player)
     }
 

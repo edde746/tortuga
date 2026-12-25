@@ -49,15 +49,20 @@ internal class RoomPlayerWatch(
         playback.attached,
         playback.following,
         combine(playback.pickFailed, playback.away, playback.searchFailed, ::Triple),
-        combine(active.session.info.map { it.live }.distinctUntilChanged(), active.session.onlyProbes, ::Pair),
-    ) { state, _, _, (pickFailed, _, searchFailed), (live, onlyProbes) ->
-        build(state, playback.routes(active), playback.follows(active), pickFailed, searchFailed, playback.stoppedHere(active), live, onlyProbes)
+        combine(
+            active.session.info.map { it.live }.distinctUntilChanged(),
+            active.session.info.map { it.trailer }.distinctUntilChanged(),
+            active.session.onlyProbes,
+            ::Triple,
+        ),
+    ) { state, _, _, (pickFailed, _, searchFailed), (live, trailer, onlyProbes) ->
+        build(state, playback.routes(active), playback.follows(active), pickFailed, searchFailed, playback.stoppedHere(active), live, trailer, onlyProbes)
     }.stateIn(
         sharing,
         SharingStarted.WhileSubscribed(),
         build(
             watch.state.value, playback.routes(active), playback.follows(active), playback.pickFailed.value, playback.searchFailed.value,
-            playback.stoppedHere(active), active.session.info.value.live, active.session.onlyProbes.value,
+            playback.stoppedHere(active), active.session.info.value.live, active.session.info.value.trailer, active.session.onlyProbes.value,
         ),
     )
 
@@ -124,8 +129,8 @@ internal class RoomPlayerWatch(
          * follows the room (attached, or a guest's player looking for its file), [pickFailed] a file picked by hand
          * didn't open, [searchFailed] the search for a file met a failing addon, [stoppedHere] it paused here alone, out
          * of the room's playback ([WatchPlayback.stopHere]), [live] it plays a live stream, which can't start a room (its
-         * length isn't known), [onlyProbes] it holds nothing but files tried for the room's media: over anything of the
-         * viewer's own, a new host's film or a trailer, neither the search nor its question shows.
+         * length isn't known), [trailer] a trailer, [onlyProbes] it holds nothing but files tried for the room's media: over
+         * anything of the viewer's own, a new host's film or a trailer, neither the search nor its question shows.
          */
         fun build(
             state: WatchState,
@@ -135,6 +140,7 @@ internal class RoomPlayerWatch(
             searchFailed: Boolean,
             stoppedHere: Boolean,
             live: Boolean,
+            trailer: Boolean,
             onlyProbes: Boolean,
         ): PlayerWatchUi {
             val party = state.party
@@ -143,7 +149,8 @@ internal class RoomPlayerWatch(
             val hostName = host?.name?.let(::isolate) ?: "…"
             // A playback beside the room's (another title, the room's left behind) is the viewer's to control.
             val inRoom = room != null && following
-            val reconnecting = inRoom && party.connection == Connection.RECONNECTING
+            // Nor does the room's connection hold up a trailer or a live stream, which are never the room's.
+            val reconnecting = inRoom && (attached || !live && !trailer) && party.connection == Connection.RECONNECTING
             // The room takes no command while the connection is down: a pause is this device's alone meanwhile.
             val pausesHere = reconnecting && party.canControl
             val canControl = !inRoom || party.canControl && !reconnecting
