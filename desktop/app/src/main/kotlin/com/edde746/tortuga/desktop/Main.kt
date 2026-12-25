@@ -63,6 +63,7 @@ import com.edde746.tortuga.ui.probe.LocalLayoutProbe
 import com.edde746.tortuga.ui.probe.LocalStoreProbe
 import com.edde746.tortuga.ui.theme.TortugaTheme
 import dev.edde746.desktop.DesktopNetwork
+import dev.edde746.desktop.DialogParent
 import dev.edde746.desktop.DisplayAwake
 import dev.edde746.desktop.SingleInstance
 import dev.edde746.desktop.linux.Flatpak
@@ -433,7 +434,7 @@ private class DesktopApp(private val start: CoreStart, private val boot: AppBoot
     }
     private val displayAwake: DisplayAwake? = when {
         isWindows -> WindowsDisplayAwake(PlatformLog)
-        isLinux -> LinuxDisplayAwake(application = "Tortuga", reason = "Playing a video", log = PlatformLog)
+        isLinux -> LinuxDisplayAwake("Tortuga", "Playing a video", window.dialogParent as DialogParent.Wayland, PlatformLog)
         else -> null
     }
 
