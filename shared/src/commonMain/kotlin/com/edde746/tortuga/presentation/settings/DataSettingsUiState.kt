@@ -13,7 +13,8 @@ import com.edde746.tortuga.data.transfer.DataCategory
  * UTF-8 text). Parsing, checking and writing are shared.
  *
  * @param exportProfiles one row per profile; empty with a single profile, which every export holds.
- * @param privacyNote shown while the export holds addon links or stream history, which can carry API keys.
+ * @param privacyNote shown while the export holds anything: every category can carry an addon's or a stream's link or an
+ *   API key (Home's layout and a collection name addons by their link, a title's poster address can hold a key).
  * @param working an export or import is being built or written; the actions are disabled.
  */
 data class DataSettingsUiState(

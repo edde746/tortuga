@@ -1162,7 +1162,7 @@
         "streamsHint": "Naposledy přehraný stream u každého videa"
       },
       "profilesHeader": "Profily",
-      "privateNote": "Soubor obsahuje odkazy na vaše doplňky a historii streamů, které mohou obsahovat klíče API. Soubor nikomu nedávejte: kdokoli, kdo ho má, může tyto klíče použít.",
+      "privateNote": "Soubor může obsahovat odkazy na doplňky, odkazy na streamy a klíče API. Soubor nikomu nedávejte: kdokoli, kdo ho má, je může použít.",
       "exportNote": "Soubor nikdy neobsahuje PINy, účty sledovacích služeb, stažená videa ani nastavení tohoto zařízení.",
       "exportLocked": "Ostatní profily zamčené PINem v souboru nejsou. Chcete-li některý exportovat, nejprve ho otevřete.",
       "exportAction": "Exportovat do souboru",

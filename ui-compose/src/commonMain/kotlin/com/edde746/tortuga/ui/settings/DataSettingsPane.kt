@@ -103,7 +103,7 @@ internal fun DataSettingsRoute(store: DataSettingsStore) {
 
 /**
  * Export and import, as plain settings rows: the categories to export, then the profiles (with two or
- * more), then the warning that the file holds API keys (while addons or stream history are ticked) above Export, which
+ * more), then the warning that the file can hold links and API keys (while a category is ticked) above Export, which
  * shows a spinner while the file is built or written; the outcome of the last export or import (an error with the
  * error symbol) until dismissed, between Export and Import so that it shows beside the action just taken; Import, which
  * opens a file.

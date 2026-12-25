@@ -1162,7 +1162,7 @@
         "streamsHint": "Ultimul stream redat pentru fiecare videoclip"
       },
       "profilesHeader": "Profiluri",
-      "privateNote": "Fișierul conține linkurile extensiilor tale și istoricul stream-urilor, care pot include chei API. Păstrează-l privat: oricine are fișierul le poate folosi.",
+      "privateNote": "Acest fișier poate conține linkuri de extensii, linkuri de stream-uri și chei API. Păstrează-l privat: oricine are fișierul le poate folosi.",
       "exportNote": "PIN-urile, conturile de trackere, descărcările și setările acestui dispozitiv nu ajung niciodată în fișier.",
       "exportLocked": "Celelalte profiluri blocate cu PIN nu sunt incluse în fișier. Pentru a exporta unul, deschide-l mai întâi.",
       "exportAction": "Exportă într-un fișier",

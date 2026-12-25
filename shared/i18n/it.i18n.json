@@ -1162,7 +1162,7 @@
         "streamsHint": "L'ultimo stream riprodotto per ogni video"
       },
       "profilesHeader": "Profili",
-      "privateNote": "Il file contiene i link dei tuoi add-on e la cronologia degli stream, che possono includere chiavi API. Tienilo privato: chiunque abbia il file può usarle.",
+      "privateNote": "Questo file può contenere link di add-on, link di stream e chiavi API. Tienilo privato: chiunque abbia il file può usarli.",
       "exportNote": "PIN, account dei tracker, download e impostazioni di questo dispositivo non vengono mai inclusi nel file.",
       "exportLocked": "Gli altri profili protetti da PIN non sono inclusi nel file. Per esportarne uno, aprilo prima.",
       "exportAction": "Esporta in un file",

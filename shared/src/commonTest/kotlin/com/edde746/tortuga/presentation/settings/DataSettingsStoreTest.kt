@@ -238,6 +238,21 @@ class DataSettingsStoreTest {
         f.data.close()
     }
 
+    /** Home's layout, a collection and a poster's address carry the same links and keys as the addons do. */
+    @Test
+    fun theExportWarnsOfKeysWhateverItHolds() = runTest {
+        val f = Fixture(this)
+        f.data.profiles.create("Ana", null)
+        runCurrent()
+        for (kept in DataCategory.entries) {
+            DataCategory.entries.forEach { f.store.setExportCategory(it, it == kept) }
+            assertNotNull(f.state.privacyNote, "$kept alone")
+        }
+        DataCategory.entries.forEach { f.store.setExportCategory(it, false) }
+        assertNull(f.state.privacyNote, "nothing to export")
+        f.data.close()
+    }
+
     @Test
     fun anOpenedFileShowsWhatItHoldsAndImportsIntoTheChosenProfile() = runTest {
         val source = Fixture(this)

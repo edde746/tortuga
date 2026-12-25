@@ -1141,7 +1141,7 @@
         "streamsHint": "The stream last played for each video"
       },
       "profilesHeader": "Profiles",
-      "privateNote": "The file holds your addon links and stream history, which can include API keys. Keep it private: anyone with the file can use them.",
+      "privateNote": "This file can hold addon links, stream links and API keys. Keep it private: anyone with the file can use them.",
       "exportNote": "PINs, tracker accounts, downloads and this device's settings are never in the file.",
       "exportLocked": "Other profiles locked with a PIN aren't in the file. To export one, open it first.",
       "exportAction": "Export to a file",

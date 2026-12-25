@@ -1162,7 +1162,7 @@
         "streamsHint": "La dernière source lue pour chaque vidéo"
       },
       "profilesHeader": "Profils",
-      "privateNote": "Le fichier contient les liens de vos add-ons et l’historique des sources, qui peuvent inclure des clés d’API. Gardez-le pour vous : toute personne qui a le fichier peut les utiliser.",
+      "privateNote": "Ce fichier peut contenir des liens d’add-ons, des liens de sources et des clés d’API. Gardez-le pour vous : toute personne qui a le fichier peut les utiliser.",
       "exportNote": "Les codes PIN, les comptes des services de suivi, les téléchargements et les paramètres de cet appareil ne sont jamais inclus dans le fichier.",
       "exportLocked": "Les autres profils verrouillés par un code PIN ne sont pas inclus dans le fichier. Pour en exporter un, ouvrez-le d’abord.",
       "exportAction": "Exporter dans un fichier",

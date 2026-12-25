@@ -1141,7 +1141,7 @@
         "streamsHint": "De laatst afgespeelde stream van elke video"
       },
       "profilesHeader": "Profielen",
-      "privateNote": "Het bestand bevat de links van je add-ons en je streamgeschiedenis, waarin API-sleutels kunnen staan. Houd het privé: iedereen met het bestand kan ze gebruiken.",
+      "privateNote": "Dit bestand kan add-onlinks, streamlinks en API-sleutels bevatten. Houd het privé: iedereen met het bestand kan ze gebruiken.",
       "exportNote": "Pincodes, trackeraccounts, downloads en de instellingen van dit apparaat komen nooit in het bestand.",
       "exportLocked": "Andere profielen die met een pincode zijn vergrendeld, komen niet in het bestand. Open eerst het profiel zelf om het te exporteren.",
       "exportAction": "Exporteren naar bestand",

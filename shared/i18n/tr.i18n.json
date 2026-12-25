@@ -1141,7 +1141,7 @@
         "streamsHint": "Her video için en son oynatılan akış"
       },
       "profilesHeader": "Profiller",
-      "privateNote": "Dosya, eklenti bağlantılarınızı ve akış geçmişinizi içerir; bunlarda API anahtarları bulunabilir. Dosyayı gizli tutun: dosyaya sahip olan herkes bu anahtarları kullanabilir.",
+      "privateNote": "Bu dosya eklenti bağlantıları, akış bağlantıları ve API anahtarları içerebilir. Dosyayı gizli tutun: dosyaya sahip olan herkes bunları kullanabilir.",
       "exportNote": "PIN'ler, takip hizmeti hesapları, indirmeler ve bu cihazın ayarları asla dosyaya eklenmez.",
       "exportLocked": "PIN ile kilitli diğer profiller dosyaya eklenmez. Birini dışa aktarmak için önce o profili açın.",
       "exportAction": "Dosyaya dışa aktar",

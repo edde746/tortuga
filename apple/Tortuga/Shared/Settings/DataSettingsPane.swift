@@ -76,7 +76,7 @@ struct ExportFile: Transferable {
 }
 
 /// Export and import, as a native form: the categories to export, then the profiles (with two or more),
-/// then the warning that the file holds API keys (while addons or stream history are ticked) above Export; the outcome
+/// then the warning that the file can hold links and API keys (while a category is ticked) above Export; the outcome
 /// of the last export or import (an error in the error colour) until dismissed, between Export and Import so that it
 /// shows beside the action just taken (a notice at the top of this page, two screens tall on iPhone, would show off
 /// the screen); Import, which opens a file.
