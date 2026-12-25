@@ -70,6 +70,7 @@ import com.edde746.tortuga.presentation.settings.LinkApprovalUiState
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.sync.api.formatLinkCode
 import com.edde746.tortuga.sync.api.typedLinkCode
+import com.edde746.tortuga.ui.account.CodeText
 import com.edde746.tortuga.ui.account.providerIcon
 import com.edde746.tortuga.ui.account.providerLogo
 import com.edde746.tortuga.ui.components.Badge
@@ -384,7 +385,9 @@ private fun LinkApprovalOverlay(link: LinkApprovalUiState, intents: AccountSetti
                         }
                     }
                 }
-                Text(step.code, Modifier.fillMaxWidth().layoutProbe("settings.account.link.shownCode"), style = codeStyle(), textAlign = TextAlign.Center)
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    CodeText(step.code, Modifier.layoutProbe("settings.account.link.shownCode"))
+                }
                 Text(step.check, style = MaterialTheme.typography.bodyMedium)
                 Text(step.consequence, style = MaterialTheme.typography.bodyMedium)
                 OverlayActions {

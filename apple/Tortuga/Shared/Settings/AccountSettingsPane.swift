@@ -258,10 +258,8 @@ private struct LinkApprovalSheet: View {
                         } icon: {
                             Image(systemName: "laptopcomputer.and.iphone")
                         }
-                        Text(confirm.code)
-                            .font(.system(.title2, design: .monospaced).weight(.semibold))
+                        CodeText(code: confirm.code, id: "settings.account.link.shownCode")
                             .frame(maxWidth: .infinity)
-                            .accessibilityIdentifier("settings.account.link.shownCode")
                     } header: {
                         Text(confirm.question).textCase(nil)
                     } footer: {
