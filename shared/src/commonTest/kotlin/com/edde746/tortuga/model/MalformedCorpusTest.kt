@@ -146,6 +146,14 @@ class MalformedCorpusTest {
     }
 
     @Test
+    fun aTmdbLogoSentAsSvgIsReadAsItsPng() {
+        fun logo(url: String) =
+            (AddonResponse.decode("""{"meta":{"id":"tt1","type":"movie","name":"One","logo":"$url"}}""").content as ResourceContent.Meta).item.preview.logo
+        assertEquals("https://image.tmdb.org/t/p/original/a.png", logo("https://image.tmdb.org/t/p/original/a.svg"))
+        assertEquals("https://other.example/t/p/original/a.svg", logo("https://other.example/t/p/original/a.svg"))
+    }
+
+    @Test
     fun nullListIsEmpty() {
         val response = decode("metas-null.json")
         assertEquals(ResourceContent.Metas(emptyList()), response.content)

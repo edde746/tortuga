@@ -374,6 +374,12 @@ data class MetaItemBehaviorHints(
     val other: Map<String, JsonElement> = emptyMap(),
 )
 
+/** TMDB's image server's SVG logos, each of which it also serves as a PNG under the same name. */
+private val TMDB_SVG = Regex("""(https?://image\.tmdb\.org/t/p/[^?#]+)\.svg""", RegexOption.IGNORE_CASE)
+
+/** The logo at [url], one of TMDB's as the PNG in place of the SVG, which the apps' image loaders don't all draw. */
+private fun drawableLogo(url: String): String = TMDB_SVG.matchEntire(url)?.let { "${it.groupValues[1]}.png" } ?: url
+
 /** stremio-core `CINEMETA_URL`: the base of the genre links built for legacy items. */
 private const val CINEMETA_MANIFEST = "https://v3-cinemeta.strem.io/manifest.json"
 
@@ -392,7 +398,7 @@ internal object MetaItemPreviewSerializer : JsonTreeSerializer<MetaItemPreview>(
             name = o.optString("name").orEmpty(),
             poster = o.optUrlLenient("poster"),
             background = o.optUrlLenient("background"),
-            logo = o.optUrlLenient("logo"),
+            logo = o.optUrlLenient("logo")?.let(::drawableLogo),
             description = o.optString("description"),
             releaseInfo = o.optNumberAsString("releaseInfo"),
             runtime = o.optNumberAsString("runtime"),
