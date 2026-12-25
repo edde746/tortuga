@@ -308,7 +308,7 @@ session of the account and reaches only that account's connections:
   with the access tokens they came with, after about a month, so its tokens are refreshed once half their life is over;
   every 6 hours the server also does that for connections nobody has asked for, one after another, while their account
   has a signed-in device. A refusal by the service (or a
-  rejected AniList token, which doesn't refresh) deletes the connection: 410 `tracker_disconnected`, also for a
+  rejected or expired AniList token, which doesn't refresh) deletes the connection: 410 `tracker_disconnected`, also for a
   connection that is gone or replaced. A token endpoint that fails or can't be reached answers 502
   `upstream_unavailable` and the connection stays. An early refresh that is refused or fails changes nothing: devices
   get the token they have until it expires or the service rejects it.

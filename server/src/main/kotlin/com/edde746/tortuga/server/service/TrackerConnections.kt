@@ -165,9 +165,9 @@ class TrackerConnections(
 
     /**
      * The access token of the sign-in [request] names, refreshed first when it expires within the window or the service
-     * rejected it. 410 when the connection is gone or the service refused it (it is then deleted), 502 when the
-     * service's token endpoint failed (the stored session stays). A token renewed early that still works is handed out
-     * whatever the service answered.
+     * rejected it. 410 when the connection is gone, the service refused it or a token that doesn't refresh has expired
+     * (it is then deleted), 502 when the service's token endpoint failed (the stored session stays). A token renewed early
+     * that still works is handed out whatever the service answered.
      */
     suspend fun token(bearer: Bearer, request: TrackerTokenRequest): TrackerAccessToken {
         val service = TrackerService.fromId(request.service) ?: throw badRequest("Unknown service")
@@ -182,10 +182,10 @@ class TrackerConnections(
             if (!refreshDue(stored, provider, request.rejected)) return answer(stored.service, stored.session)
             val refresher = provider.refresher
             if (refresher == null) {
-                // The service refused a token that doesn't refresh (AniList): the sign-in is over.
+                // The service refused a token that doesn't refresh (AniList), or it has expired: the sign-in is over.
                 if (db.transaction { deleteUnchanged(accountId, session.sessionId, stored) }) {
                     log.atInfo().addKeyValue("accountId", accountId).addKeyValue("service", service.id)
-                        .log("Tracker token rejected and not refreshable; connection deleted")
+                        .log("Tracker token rejected or expired and not refreshable; connection deleted")
                 }
                 throw disconnected()
             }
@@ -382,10 +382,16 @@ class TrackerConnections(
         return now?.takeIf { it.connectedAtMillis == stored.connectedAtMillis }?.let { answer(it.service, it.session) }
     }
 
-    /** The token must be refreshed first: the service rejected it, or it is within the window of [renewAt] and refreshes. */
-    private fun refreshDue(stored: Stored, provider: TrackerProvider, rejected: String?): Boolean =
-        rejected == stored.session.accessToken ||
-            (provider.refresher != null && stored.session.copy(expiresAt = renewAt(stored.service, stored.session)).needsRefresh(clock.instant().epochSecond))
+    /**
+     * The token must be refreshed first: the service rejected it, or it is within the window of [renewAt]; one that
+     * doesn't refresh is good until it has expired.
+     */
+    private fun refreshDue(stored: Stored, provider: TrackerProvider, rejected: String?): Boolean {
+        if (rejected == stored.session.accessToken) return true
+        val now = clock.instant().epochSecond
+        if (provider.refresher == null) return stored.session.expired(now)
+        return stored.session.copy(expiresAt = renewAt(stored.service, stored.session)).needsRefresh(now)
+    }
 
     /** When a token has to be renewed by, in epoch seconds: at its expiry, MyAnimeList's at half its life. */
     private fun renewAt(service: TrackerService, session: TrackerSession): Long? = session.expiresAt?.let { expiresAt ->

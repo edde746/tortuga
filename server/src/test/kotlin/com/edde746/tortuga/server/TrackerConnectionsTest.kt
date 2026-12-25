@@ -393,6 +393,17 @@ class TrackerConnectionsTest {
     }
 
     @Test
+    fun anExpiredAniListTokenEndsTheConnection() = trackerTest {
+        val alice = signIn("alice").session.accessToken
+        val aniList = connect(alice, aniListSignIn(expiresIn = 600))
+        clock.advance(Duration.ofSeconds(599))
+        assertEquals("anilist-access-0", askToken(alice, aniList).ok<TrackerAccessToken>().accessToken, "good to its last second")
+        clock.advance(Duration.ofSeconds(1))
+        askToken(alice, aniList).assertError(HttpStatusCode.Gone, TrackerConnectionsApi.DISCONNECTED)
+        assertEquals(emptyList(), list(alice))
+    }
+
+    @Test
     fun disconnectRevokesWithTheStoredTokenAndClientId() = trackerTest { trackers ->
         val alice = signIn("alice").session.accessToken
         val trakt = connect(alice, traktSignIn(clientId = "trakt-client-b"))
