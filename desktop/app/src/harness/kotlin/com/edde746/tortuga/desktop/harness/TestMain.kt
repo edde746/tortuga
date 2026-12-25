@@ -145,8 +145,8 @@ private class HarnessLaunch(private val options: TestOptions) : TestLaunch {
 
     /**
      * `--exit-after`: closes the app [seconds] from now, as its window's close button does; while it is still starting
-     * (the splash, the startup failure screen), where that button does nothing, the window closes and the process ends.
-     * Halts it 30 s later should its shutdown hang.
+     * (the splash, where that button waits for the start, or the startup failure screen), the window closes and the
+     * process ends. Halts it 30 s later should its shutdown hang.
      */
     fun exitAfter(seconds: Double) {
         Thread({

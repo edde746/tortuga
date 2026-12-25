@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import dev.composedcomp.DirectCompositionCloseReason
 import org.junit.Assume.assumeTrue
 import java.lang.foreign.Arena
 import java.lang.foreign.FunctionDescriptor
@@ -26,6 +27,33 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class AppWindowTest {
+    /**
+     * The window closed while the core starts waits for the start, or for the database being set aside; on the startup
+     * failure screen it ends the app at once, and a window lost ends it at any time.
+     */
+    @Test
+    fun aCloseBeforeTheAppShowsWaitsForTheStartAndEndsAFailedOne() {
+        val ends = mutableListOf<DirectCompositionCloseReason>()
+        val user = DirectCompositionCloseReason.User
+
+        val whileStarting = StartingClose { ends += it }
+        whileStarting.close(user)
+        assertTrue(whileStarting.asked && ends.isEmpty(), "the start goes on")
+        whileStarting.failed()
+        assertEquals(listOf<DirectCompositionCloseReason>(user), ends, "the failed start ends as asked")
+
+        ends.clear()
+        val onFailure = StartingClose { ends += it }
+        onFailure.failed()
+        assertEquals(emptyList(), ends, "the failure screen stays")
+        onFailure.begin()
+        onFailure.close(user)
+        assertEquals(emptyList(), ends, "not while Reset data moves the database")
+        onFailure.failed()
+        onFailure.close(user)
+        assertEquals(listOf<DirectCompositionCloseReason>(user), ends, "once")
+    }
+
     /**
      * An exception in a frame of the open window is reported once, as an uncaught one, and the window goes on drawing.
      * Where compose-dcomp opens a window: Windows, or Linux in a Wayland session.

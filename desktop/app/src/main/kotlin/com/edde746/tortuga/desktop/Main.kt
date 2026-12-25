@@ -156,18 +156,14 @@ internal fun runApp(cli: Cli, test: TestLaunch?) {
     // account), and DesktopApp fills it once the core is up. The product's start begins first, so the splash can name
     // its steps.
     val startup = if (session != null) null else Startup(test?.slowStartMillis ?: 0)
-    // Until DesktopApp takes it, the user's close does nothing: the start goes on under the splash, or the startup
-    // failure screen stays. A window lost (the Wayland connection gone) or failed ends the process.
     val startupExit = AtomicInteger(-1)
-    val startingClose: (DirectCompositionCloseReason) -> Unit = { reason ->
-        if (reason != DirectCompositionCloseReason.User) {
-            test?.event("close", mapOf("starting" to true, "reason" to reason.toString()))
-            test?.finish("ok")
-            startupExit.set(reason.exitCode)
-            window.close()
-        }
+    val startingClose = StartingClose { reason ->
+        test?.event("close", mapOf("starting" to true, "reason" to reason.toString()))
+        test?.finish("ok")
+        startupExit.set(reason.exitCode)
+        window.close()
     }
-    window.onClose = startingClose
+    window.onClose = startingClose::close
     window.setContent { window.Scaled(test) { StartingScreen(startup?.state?.collectAsState()?.value?.status) } }
     test?.mark("bootstrap")
     val version = DesktopApp::class.java.`package`?.implementationVersion ?: "dev"
@@ -210,6 +206,42 @@ private fun refuseWithoutWayland(): Nothing {
     exitProcess(1)
 }
 
+/**
+ * What closing the window does while no app has it: until [DesktopApp] takes it, and again once [DesktopApp.restart] lets
+ * it go. While the core starts or Reset data sets the database aside, the user's close waits for the end of that: the
+ * app that starts closes at once ([asked]), a failure ends the process. On the startup failure screen nothing is open, so
+ * it ends the process there and then, as a window lost (the Wayland connection gone) or failed does at any time. [end]
+ * closes the window and ends the process, once. UI thread.
+ */
+internal class StartingClose(private val end: (DirectCompositionCloseReason) -> Unit) {
+    private var starting = true
+    private var ended = false
+
+    /** The user closed the window while the core started. */
+    var asked = false
+        private set
+
+    fun close(reason: DirectCompositionCloseReason) {
+        if (starting && reason == DirectCompositionCloseReason.User) {
+            asked = true
+        } else if (!ended) {
+            ended = true
+            end(reason)
+        }
+    }
+
+    /** The core starts again, or its database is being set aside. */
+    fun begin() {
+        starting = true
+    }
+
+    /** The start, or setting the database aside, failed: the startup failure screen shows. */
+    fun failed() {
+        starting = false
+        if (asked) close(DirectCompositionCloseReason.User)
+    }
+}
+
 /** What starting the shared core takes, again after a failed start ([startCore]). */
 private class CoreStart(
     val cli: Cli,
@@ -220,7 +252,7 @@ private class CoreStart(
     val version: String,
     val window: AppWindow,
     /** What closing the window does until [DesktopApp] takes it, and again once [DesktopApp.restart] lets it go. */
-    val startingClose: (DirectCompositionCloseReason) -> Unit,
+    val startingClose: StartingClose,
 ) {
     /**
      * The link the next app follows as it shows: the one the app started with ([Cli.link]); after [DesktopApp.restart],
@@ -252,7 +284,7 @@ private fun startCore(start: CoreStart) {
                             e.failure,
                             onRetry = { startCoreAgain(start) },
                             onReset = {
-                                withContext(Dispatchers.IO) { AppBootstrap.resetData(Bootstrap.database(test?.dataDir)) }
+                                setDataAside(start)
                                 startCoreAgain(start)
                             },
                             copy = { window.scope.setClipboardText(it) },
@@ -261,6 +293,7 @@ private fun startCore(start: CoreStart) {
                     }
                 }
             }
+            start.startingClose.failed()
         }
         return
     } catch (e: Exception) {
@@ -289,12 +322,27 @@ private fun startCore(start: CoreStart) {
     uiThread.execute {
         if (window.closing) return@execute
         test?.mark("edt")
-        app.show()
+        if (start.startingClose.asked) app.close(0) else app.show()
+    }
+}
+
+/**
+ * Sets the database aside ([AppBootstrap.resetData]) for the startup failure screen's Reset data, the window's close
+ * waiting meanwhile; a failure throws, and the screen says so. UI thread.
+ */
+private suspend fun setDataAside(start: CoreStart) {
+    start.startingClose.begin()
+    try {
+        withContext(Dispatchers.IO) { AppBootstrap.resetData(Bootstrap.database(start.test?.dataDir)) }
+    } catch (e: Exception) {
+        start.startingClose.failed()
+        throw e
     }
 }
 
 /** The splash in the window again (UI thread), and the core started anew on a thread of its own ([startCore]). */
 private fun startCoreAgain(start: CoreStart) {
+    start.startingClose.begin()
     start.window.setContent { start.window.Scaled(start.test) { StartingScreen(start.startup?.state?.collectAsState()?.value?.status) } }
     Thread({ startCore(start) }, "bootstrap").start()
 }
@@ -687,7 +735,8 @@ private class DesktopApp(private val start: CoreStart, private val boot: AppBoot
      */
     private suspend fun restart(resetData: Boolean) {
         if (closing.compareAndSet(false, true)) {
-            window.onClose = start.startingClose
+            start.startingClose.begin()
+            window.onClose = start.startingClose::close
             watching?.cancel()
             start.link = root?.waitingLink
             app?.close()
@@ -698,7 +747,7 @@ private class DesktopApp(private val start: CoreStart, private val boot: AppBoot
                 boot.close()
             }
         }
-        if (resetData) withContext(Dispatchers.IO) { AppBootstrap.resetData(Bootstrap.database(test?.dataDir)) }
+        if (resetData) setDataAside(start)
         startCoreAgain(start)
     }
 
