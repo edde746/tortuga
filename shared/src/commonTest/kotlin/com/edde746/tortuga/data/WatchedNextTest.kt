@@ -1,17 +1,21 @@
 package com.edde746.tortuga.data
 
+import com.edde746.tortuga.data.library.AskedMetas
 import com.edde746.tortuga.data.library.MetaSnapshot
 import com.edde746.tortuga.data.library.WatchedBitField
+import com.edde746.tortuga.data.sync.HybridClock
 import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.model.MetaItemPreview
 import com.edde746.tortuga.model.SeriesInfo
 import com.edde746.tortuga.model.Video
 import com.edde746.tortuga.presentation.board.toContinueWatchingCard
 import com.edde746.tortuga.strings.T
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -191,23 +195,42 @@ class WatchedNextTest {
     }
 
     @Test
-    fun aMetaNoAddonAnsweredIsAskedAgainWithTheNextChange() = runTest {
-        watchedThrough(5)
-        data.library.recordProgress(p, show.id, e(5), 1_332_748, duration, watched = true)
-        val firstAsked = CompletableDeferred<Unit>()
+    fun aMetaNoAddonAnsweredIsAskedAgainOnceTheAnswerMayDiffer() = runTest {
+        val data = LocalData(inMemoryDatabase(), { clock.now }, StandardTestDispatcher(testScheduler), HybridClock.DEFAULT_MAX_DRIFT_MILLIS)
+        data.library.markSeasonWatched(p, show, 1, watched = true)
+        data.library.recordProgress(p, show.id, e(6), 1_332_748, duration)
+        val online = MutableStateFlow(false)
         var asked = 0
-        // The first time no addon answers (offline, a timeout).
-        val settling = launch(Dispatchers.Default) {
-            data.library.settleContinueWatching(p) { _, _ -> (if (asked++ == 0) null else show).also { firstAsked.complete(Unit) } }
+        backgroundScope.launch {
+            data.library.settleContinueWatching(p, online) { _, _ ->
+                asked++
+                show.takeIf { online.value }
+            }
         }
-        withContext(Dispatchers.Default) { withTimeout(5_000) { firstAsked.await() } }
-        assertEquals(e(5), state().videoId)
+        runCurrent()
+        assertEquals(1, asked)
 
-        // The next change to the library asks again, and the item moves on.
-        data.library.upsertFromMeta(p, MetaSnapshot("tt0111161", "movie", "Another title", null, "poster"))
-        withContext(Dispatchers.Default) {
-            withTimeout(5_000) { data.library.observeContinueWatching(p, 10).first { items -> items.any { it.state.videoId == e(6) } } }
+        // Another title plays: its progress says nothing about this one.
+        data.library.upsertFromMeta(p, MOVIE)
+        repeat(5) {
+            clock.now += 15_000
+            data.library.recordProgress(p, MOVIE.id, MOVIE.id, 15_000L * (it + 1), duration)
+            runCurrent()
         }
-        settling.cancel()
+        assertEquals(1, asked)
+        clock.now += AskedMetas.RETRY.inWholeMilliseconds
+        data.library.recordProgress(p, MOVIE.id, MOVIE.id, 900_000, duration)
+        runCurrent()
+        assertEquals(2, asked, "a while later it is asked again")
+
+        online.value = true
+        runCurrent()
+        assertEquals(3, asked)
+        assertEquals(0, data.library.item(p, show.id)!!.state.timeOffset, "settled: S1E7 airs tomorrow")
+        data.close()
+    }
+
+    private companion object {
+        val MOVIE = MetaSnapshot("tt0111161", "movie", "Another title", null, "poster")
     }
 }

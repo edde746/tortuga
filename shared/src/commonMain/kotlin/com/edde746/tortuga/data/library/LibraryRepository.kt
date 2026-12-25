@@ -16,6 +16,8 @@ import com.edde746.tortuga.playback.session.isEpisode
 import com.edde746.tortuga.playback.session.nextUnwatched
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlin.time.Instant
 
@@ -397,17 +399,27 @@ class LibraryRepository internal constructor(private val db: Db) {
     /**
      * Holds Continue Watching to the one rule ([LibraryItemState.settled]) for what writers without the meta stored (a
      * sync from another device's older build, a file import, a state an older build left here): each of its episode
-     * items with watched marks is [settle]d with its meta from [metaOf], asked once per item it answers for; an item it
-     * has no meta for (no addon answered: offline, a timeout) is asked again with the next change. Runs until cancelled;
-     * a change whose settling throws is logged, and the next change settles what is left.
+     * items with watched marks is [settle]d with its meta from [metaOf], asked once per item it answers for. An item it
+     * has no meta for (no addon answered: offline, a timeout) is asked for again with a change of the episode it rests on
+     * or of its marks, as [answersMayDiffer] emits another value, or a while later ([AskedMetas]), not with each change of
+     * the library. Runs until cancelled; a change whose settling throws is logged, and the next change settles what is
+     * left.
      */
-    suspend fun settleContinueWatching(profileId: String, metaOf: suspend (type: String, id: String) -> MetaItem?) {
-        val metas = HashMap<String, MetaItem>()
-        db.observeList(db.database.libraryItemQueries.selectContinueWatching(profileId, Long.MAX_VALUE)).collect { rows ->
+    suspend fun settleContinueWatching(
+        profileId: String,
+        answersMayDiffer: Flow<Any?> = flowOf(null),
+        metaOf: suspend (type: String, id: String) -> MetaItem?,
+    ) {
+        val metas = AskedMetas(db.wallClock, metaOf)
+        val items = db.observeList(db.database.libraryItemQueries.selectContinueWatching(profileId, Long.MAX_VALUE))
+        var asOf: Any? = null
+        combine(items, answersMayDiffer, ::Pair).collect { (rows, answers) ->
+            if (answers != asOf) metas.forgetFailures()
+            asOf = answers
             try {
                 for (row in rows) {
                     if (row.video_id == null || row.video_id == row.item_id || row.watched == null) continue
-                    val meta = metas[row.item_id] ?: metaOf(row.type, row.item_id)?.also { metas[row.item_id] = it } ?: continue
+                    val meta = metas.meta(row.type, row.item_id, state = row.video_id to row.watched) ?: continue
                     val state = row.toModel().state
                     if (state.settled(meta, Instant.fromEpochMilliseconds(db.wallClock())) != state) settle(profileId, row.item_id, meta)
                 }
