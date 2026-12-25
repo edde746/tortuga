@@ -13,6 +13,7 @@ import com.edde746.tortuga.presentation.menu.FilterChip
 import com.edde746.tortuga.presentation.menu.MediaAction
 import com.edde746.tortuga.presentation.menu.MediaActions
 import com.edde746.tortuga.presentation.navigation.DetailVideoAction
+import com.edde746.tortuga.presentation.player.localeOrder
 import com.edde746.tortuga.strings.InterfaceLocale
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -227,6 +228,14 @@ class LibraryStoreTest {
         // Swedish puts Ö after Z.
         InterfaceLocale.showStrings("sv")
         assertEquals(listOf("b", "e", "z", "o"), order(LibrarySort.NAME))
+    }
+
+    @Test
+    fun aNameSortsAWordBeforeLongerOnes() {
+        val names = listOf("Starman", "Thea", "Star Wars", "The Boys", "Élite", "Star")
+        for (locale in listOf("en", "sv", "cs", "ja")) {
+            assertEquals(listOf("Élite", "Star", "Star Wars", "Starman", "The Boys", "Thea"), names.sortedWith(localeOrder(locale)), locale)
+        }
     }
 
     @Test

@@ -8,7 +8,8 @@ internal expect fun localizedDecimal(value: Double, minFractionDigits: Int, maxF
 
 /**
  * Text in the order readers of [locale] expect, by the platform's collation (JDK/ICU `Collator`, `NSString`):
- * "Čeština" among the C's, where code points put it after "Tiếng Việt".
+ * "Čeština" among the C's, where code points put it after "Tiếng Việt"; a word before longer ones, "Star Wars" before
+ * "Starman".
  */
 internal expect fun localeOrder(locale: String): Comparator<String>
 

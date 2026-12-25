@@ -1,7 +1,6 @@
 package com.edde746.tortuga.presentation.player
 
 import java.math.RoundingMode
-import java.text.Collator
 import java.text.Normalizer
 import java.text.NumberFormat
 import java.util.Locale
@@ -12,11 +11,6 @@ internal actual fun localizedDecimal(value: Double, minFractionDigits: Int, maxF
         maximumFractionDigits = maxFractionDigits
         roundingMode = RoundingMode.HALF_UP
     }.format(value)
-
-internal actual fun localeOrder(locale: String): Comparator<String> {
-    val collator = Collator.getInstance(Locale.forLanguageTag(locale))
-    return Comparator { a, b -> collator.compare(a, b) }
-}
 
 internal actual fun localeContains(text: String, needle: String, locale: String): Boolean {
     val language = Locale.forLanguageTag(locale)
