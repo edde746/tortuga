@@ -221,7 +221,7 @@ class StreamPickRepository internal constructor(private val db: Db) {
      * that no longer reads is logged and left out.
      */
     suspend fun picks(profileId: String): List<StreamPick> =
-        db.read { streamPickQueries.selectLive(profileId).executeAsList() }.mapNotNull { it.toModel() }
+        db.read { streamPickQueries.selectLive(profileId).executeAsList().mapNotNull { it.toModel() } }
 
     /**
      * Where [profileId]'s picks are at: it changes with any pick, outcome, prune or pulled pick, so what was learnt from
