@@ -25,6 +25,7 @@ import com.edde746.tortuga.playback.PlaybackFailure
 import com.edde746.tortuga.playback.displayText
 import com.edde746.tortuga.playback.resolve.OpenSubtitlesHash
 import com.edde746.tortuga.playback.resolve.ResolveFailure
+import com.edde746.tortuga.playback.resolve.headers
 import com.edde746.tortuga.playback.resolve.lcgBytes
 import com.edde746.tortuga.playback.resolve.redirect
 import com.edde746.tortuga.playback.resolve.serveFile
@@ -133,6 +134,27 @@ class PlaybackSessionTest {
         h.session.playNextStream()
         h.settle()
         assertNull(h.engine.loads.last().demuxerFormat, "another type leaves it to the probe")
+    }
+
+    /** FFmpeg takes no playlist by its text alone when its address has no `.m3u8`, so the player is told. */
+    @Test
+    fun aPlaylistAtAnAddressThatDoesntSaySoOpensAsHls() = runTest {
+        val h = SessionHarness(this)
+        h.routes["live.example"] = { request ->
+            when (request.url.segments.last()) {
+                "channel.m3u8" -> redirect("https://live.example/m.php?v=token")
+                "m.php" -> respond("#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXTINF:2,\n1.ts\n", headers = headers(HttpHeaders.ContentType to "text/html"))
+                else -> respond("#EXTM3U\n#EXTINF:120,A film\nfilm.mkv\n")
+            }
+        }
+        fun link(name: String) = choice(urlStream("https://live.example/$name"))
+        h.start(PlayRequest(MOVIE, MOVIE.id, link("channel.m3u8"), listOf(link("list.php"))))
+        assertEquals("https://live.example/m.php?v=token", h.engine.loads.single().url)
+        assertEquals("hls", h.engine.loads.single().demuxerFormat)
+
+        h.session.playNextStream()
+        h.settle()
+        assertNull(h.engine.loads.last().demuxerFormat, "a plain M3U list isn't HLS")
     }
 
     @Test

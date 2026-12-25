@@ -1100,7 +1100,11 @@ class PlaybackSession internal constructor(
             title = request.playerTitle(),
             headers = if (local != null) emptyMap() else file.resolved.playerHeaders(config.userAgent),
             startSeconds = startAt,
-            demuxerFormat = if (local != null) null else StreamHeaders.demuxerFormat(file.choice.stream.behaviorHints.proxyHeaders?.response.orEmpty()),
+            demuxerFormat = when {
+                local != null -> null
+                file.resolved.hls -> StreamHeaders.HLS
+                else -> StreamHeaders.demuxerFormat(file.choice.stream.behaviorHints.proxyHeaders?.response.orEmpty())
+            },
             liveStartIndex = liveStartIndex,
             live = request.meta.preview.isLive || file.live.detected,
         )

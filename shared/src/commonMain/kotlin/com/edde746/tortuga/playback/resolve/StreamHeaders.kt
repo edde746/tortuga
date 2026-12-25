@@ -14,6 +14,9 @@ package com.edde746.tortuga.playback.resolve
 internal object StreamHeaders {
     const val USER_AGENT = "User-Agent"
 
+    /** The lavf demuxer of HLS playlists (mpv's `demuxer-lavf-format`). */
+    const val HLS = "hls"
+
     private val dropped = setOf(
         "host", "range", "content-length", "transfer-encoding", "connection", "upgrade", "keep-alive", "te",
         "trailer", "proxy-connection",
@@ -38,12 +41,13 @@ internal object StreamHeaders {
      * streaming server sends these headers to the player in place of the origin's; Tortuga's mpv talks to the origin,
      * so only a header whose effect an option reproduces can count. That is `Content-Type`, for HLS alone: FFmpeg
      * refuses a playlist whose URL has no `.m3u8`/`.m3u` extension unless its type is an HLS one, and mpv then plays
-     * the playlist's entries as separate files. FFmpeg never reads `Content-Disposition` or `Access-Control-*`; the
+     * the playlist's entries as separate files. The resolve's first answer usually tells a playlist by itself
+     * ([ResolvedStream.hls]). FFmpeg never reads `Content-Disposition` or `Access-Control-*`; the
      * length, range and encoding headers describe what the origin really sends, which no option can change.
      */
     fun demuxerFormat(response: Map<String, String>): String? {
         val type = response.entries.lastOrNull { it.key.trim().equals("content-type", ignoreCase = true) }?.value
-        return "hls".takeIf { type?.substringBefore(';')?.trim()?.lowercase() in HLS_TYPES }
+        return HLS.takeIf { type?.substringBefore(';')?.trim()?.lowercase() in HLS_TYPES }
     }
 
     private fun String.isToken() = isNotEmpty() && all { it.isLetterOrDigit() && it.code < 128 || it in TOKEN_SYMBOLS }

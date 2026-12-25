@@ -33,6 +33,16 @@ data class LivePlaylist(val segmentSeconds: List<Double>, val targetSeconds: Dou
         const val JOIN_SEGMENTS = MpvLoad.LIVE_JOIN_SEGMENTS
 
         /**
+         * Whether a file starting with [head] is an HLS playlist, a master or a media one, by what FFmpeg's probe asks
+         * for (libavformat/hls.c `hls_probe`): the header and a tag only HLS has, which a plain M3U list lacks.
+         */
+        fun isHls(head: ByteArray): Boolean {
+            if (head.decodeToString(endIndex = minOf(HEADER.length, head.size)) != HEADER) return false
+            val text = head.decodeToString()
+            return HLS_TAGS.any { it in text }
+        }
+
+        /**
          * [text] as a media playlist, or null when it is none: no `#EXTM3U` header, no segment, or a segment's or the
          * target's duration that is no number of seconds (not a number, infinite or negative).
          */
@@ -78,6 +88,7 @@ data class LivePlaylist(val segmentSeconds: List<Double>, val targetSeconds: Dou
         private const val SEGMENT = "#EXTINF:"
         private const val END = "#EXT-X-ENDLIST"
         private const val VARIANT = "#EXT-X-STREAM-INF"
+        private val HLS_TAGS = listOf("$VARIANT:", TARGET, "#EXT-X-MEDIA-SEQUENCE:")
     }
 }
 

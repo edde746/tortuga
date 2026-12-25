@@ -21,6 +21,7 @@ import com.edde746.tortuga.playback.ErrorVideoSign
  *   segment when it looks like a file name.
  * @param errorVideo the server answered with an error video instead of the file, as the first answer shows (its final
  *   URL or its size, [ErrorVideoSign.ofResolve]); null when nothing says so.
+ * @param hls the first answer is an HLS playlist ([LivePlaylist.isHls]), whatever its URL and type say: the player is told.
  */
 data class ResolvedStream(
     val url: String,
@@ -29,11 +30,12 @@ data class ResolvedStream(
     val videoHash: String?,
     val filename: String?,
     val errorVideo: ErrorVideoSign? = null,
+    val hls: Boolean = false,
 ) {
     /** The `User-Agent` the addon asked for, if any. */
     val userAgent: String? get() = headers[StreamHeaders.USER_AGENT]
 
     override fun toString(): String =
         "ResolvedStream(url=<redacted>, headers=${headers.keys}, size=$size, videoHash=$videoHash, filename=$filename, " +
-            "errorVideo=$errorVideo)"
+            "errorVideo=$errorVideo, hls=$hls)"
 }

@@ -41,7 +41,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * once. Every request carries the stream's `proxyHeaders.request` (its credentials only to the stream's origin, below).
  * The hash is best-effort: when the server's answers don't allow it (no size, a range other than the one asked for, a
  * failed tail request), the stream still resolves, without a hash. The first answer also tells an error video sent in
- * place of the file ([ResolvedStream.errorVideo]).
+ * place of the file ([ResolvedStream.errorVideo]) and an HLS playlist ([ResolvedStream.hls]).
  *
  * Redirects: this class follows them itself, at most [MAX_REDIRECTS], through a copy of the client that follows none,
  * so one rule holds on every hop of a request for a stream (a download's too, in
@@ -102,6 +102,7 @@ class StreamResolver(
             videoHash = hintedHash,
             filename = request.filename ?: head.filename(),
             errorVideo = ErrorVideoSign.ofResolve(head.url, size, request.videoSize, head.body),
+            hls = head.bytesFrom(0)?.let(LivePlaylist::isHls) == true,
         )
         if (hintedHash != null || size == null || size == 0L) return ResolveResult.Resolved(stream)
         val length = OpenSubtitlesHash.chunkLength(size)
