@@ -281,8 +281,9 @@ private fun PlayerMenuContent(
         }
         PlayerMenu.SUBTITLE_LANGUAGE -> ChoiceList(pages.language?.subtitles.orEmpty(), state.selectedEntry, initial, onCommand, modifier, contentLabels = true)
         PlayerMenu.OPTIONS -> OptionList(state.options, state.infoVisible, state.lockLabel, pages.from, initial, onCommand, modifier)
+        // By the page itself: a sheet sliding away shows it still, when no option is open any more.
         PlayerMenu.VIDEO_FIT, PlayerMenu.ZOOM, PlayerMenu.SLEEP_TIMER, PlayerMenu.AUDIO_CHANNELS, PlayerMenu.AUDIO_OUTPUT -> ChoiceList(
-            state.openOption?.choices.orEmpty(),
+            state.option(menu)?.choices.orEmpty(),
             state.selectedEntry,
             initial,
             onCommand,
@@ -290,7 +291,7 @@ private fun PlayerMenuContent(
             // The outputs are the devices' own names (one someone gave a headset), "System output" aside.
             contentLabels = menu == PlayerMenu.AUDIO_OUTPUT,
         )
-        PlayerMenu.SHADERS -> ShaderList(state.openOption, state.selectedEntry, initial, onCommand, modifier)
+        PlayerMenu.SHADERS -> ShaderList(state.option(menu), state.selectedEntry, initial, onCommand, modifier)
         PlayerMenu.WATCH_TOGETHER -> WatchPanelContent(state.watch, room, initial, onCommand, modifier)
     }
 }

@@ -104,7 +104,10 @@ data class PlayerUiState(
     val hdrPicture: Boolean = false,
 ) {
     /** The option whose page [menu] is, if it is one. */
-    val openOption: PlayerOption? get() = menu?.let { open -> options.firstOrNull { it.page == open } }
+    val openOption: PlayerOption? get() = menu?.let(::option)
+
+    /** The option whose page [page] is, if it is one. */
+    fun option(page: PlayerMenu): PlayerOption? = options.firstOrNull { it.page == page }
 
     /**
      * [menu]'s title, the same in every view: a delay's name ([DelayState.title]), the language of a subtitle

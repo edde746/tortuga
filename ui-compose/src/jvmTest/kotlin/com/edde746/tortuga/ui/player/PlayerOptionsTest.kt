@@ -98,6 +98,19 @@ class PlayerOptionsTest {
         }
     }
 
+    /** A phone's sheet closed on an option's page keeps the page's choices as it slides away: it doesn't empty first. */
+    @Test
+    fun anOptionsPageKeepsItsChoicesWhileItsSheetSlidesAway() = runComposeUiTest {
+        var state by mutableStateOf(testPlayerState(menu = PlayerMenu.ZOOM))
+        player(FormFactor.HANDHELD) { state }
+        onNodeWithText("150%", useUnmergedTree = true).assertExists()
+        mainClock.autoAdvance = false
+        state = state.copy(menu = null)
+        // Within the 200 ms it slides away in.
+        mainClock.advanceTimeBy(64)
+        onNodeWithText("150%", useUnmergedTree = true).assertExists()
+    }
+
     /** On TV the options open in the side panel with focus on their first row, Playback info, for the remote. */
     @Test
     fun onTvTheOptionsOpenWithPlaybackInfoFocused() = runComposeUiTest {
