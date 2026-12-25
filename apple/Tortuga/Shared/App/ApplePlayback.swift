@@ -92,6 +92,9 @@ final class ApplePlayback: @preconcurrency PlatformPlayback {
         #if os(iOS) || os(tvOS)
         audio = PlaybackAudioSession(store: store) { [mpv] in mpv.reloadAudioOutput() }
         #endif
+        #if os(tvOS)
+        mpv.willPlay = { [weak audio] in audio?.willPlay() }
+        #endif
         attachedStore = store
         followVisibility()
         #if os(iOS) || os(macOS)

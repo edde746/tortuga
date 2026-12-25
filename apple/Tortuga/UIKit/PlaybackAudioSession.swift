@@ -14,6 +14,10 @@ private let log = Logger(subsystem: "com.edde746.tortuga", category: "player")
 /// nothing resumes it when the device comes back, nor when an interruption under way ends. The route is logged as the
 /// playback starts and at each change (`describeRoute`): what passthrough and multichannel audio reach depends on it.
 ///
+/// On Apple TV each play activates the session again (`willPlay`): the system takes it from a suspended app, and mpv's
+/// output there, an audio unit, activates it only as it opens (Apple's Audio Session Programming Guide: an app with an
+/// I/O unit reactivates its session itself).
+///
 /// A media-services reset (rare; Settings > Developer > Reset Media Services makes one) drops the session's setup and
 /// every audio object of the app (Apple's `mediaServicesWereResetNotification`): the category and mode are set again,
 /// and a playback under way pauses (Apple: nothing restarts until the user does), its session active again and mpv's
@@ -75,6 +79,7 @@ final class PlaybackAudioSession {
         self.store = store
         self.reloadAudioOutput = reloadAudioOutput
         activate()
+        logRoute()
         let center = NotificationCenter.default
         let session = AVAudioSession.sharedInstance()
         observers = [
@@ -112,6 +117,11 @@ final class PlaybackAudioSession {
     func leftTheScreen() {
         pausedByInterruption = false
     }
+
+    /// The playback is about to play. On an active session this changes nothing.
+    func willPlay() {
+        activate()
+    }
     #endif
 
     private func activate() {
@@ -120,6 +130,9 @@ final class PlaybackAudioSession {
         } catch {
             log.error("audio session activation: \(error.localizedDescription, privacy: .public)")
         }
+    }
+
+    private func logRoute() {
         log.notice("audio route: \(Self.describeRoute(), privacy: .public)")
     }
 
@@ -134,6 +147,7 @@ final class PlaybackAudioSession {
             pausedByInterruption = false
             guard resume else { return }
             activate()
+            logRoute()
             store.dispatch(command: PlayerCommandSystemResume.shared)
         default:
             break
@@ -147,6 +161,7 @@ final class PlaybackAudioSession {
         if !store.state.value.paused { store.dispatch(command: PlayerCommandSystemPause.shared) }
         Self.setCategory()
         activate()
+        logRoute()
         reloadAudioOutput()
     }
 

@@ -127,6 +127,10 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
     private var audioOutputDriver = ""
     /// Where the last absolute seek asked for goes, until mpv shows a frame after a seek (its `playback-restart`).
     private var seekTarget: Double?
+    #if os(tvOS)
+    /// Called before the playback plays, from the start or from pause.
+    @MainActor var willPlay: (() -> Void)?
+    #endif
     #if DEBUG
     let debug: EngineDebug
     #endif
@@ -208,6 +212,10 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
     }
 
     func setPaused(paused: Bool) {
+        #if os(tvOS)
+        // The shared code calls the engine on the main thread.
+        if !paused { MainActor.assumeIsolated { willPlay?() } }
+        #endif
         queue.async { [self] in
             if gate != nil {
                 // mpv stays paused behind the gate; openGate applies the latest request.
