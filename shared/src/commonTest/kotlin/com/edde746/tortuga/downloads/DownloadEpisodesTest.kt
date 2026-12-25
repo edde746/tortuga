@@ -138,6 +138,30 @@ class DownloadEpisodesTest {
     }
 
     @Test
+    fun keepSyncedLooksPastAnEpisodeNoAddonHasForALaterOneItFoundNoStreamFor() = downloadsTest(fake = true) { h ->
+        h.serveCdn(bytes)
+        var out = false
+        h.serveStreams { videoId -> if (out && !videoId.endsWith(":1:1")) releases(videoId) else emptyList() }
+        val manager = h.install()
+        fun status(videoId: String) = manager.all.value.firstOrNull { it.videoId == videoId }?.status
+        fun runAgain() {
+            h.wallClock.now += 31.minutes.inWholeMilliseconds
+            h.network(online = false)
+            h.network(online = true)
+        }
+        manager.keepSynced(h.profileId, SHOW, KeepSynced(1))
+        h.settle()
+        runAgain()
+        assertEquals(listOf<DownloadStatus?>(DownloadStatus.FAILED, DownloadStatus.FAILED), listOf(status("tt0903747:1:1"), status("tt0903747:1:2")))
+
+        out = true
+        runAgain()
+
+        assertEquals(DownloadStatus.DOWNLOADING, status("tt0903747:1:2"))
+        assertNull(status("tt0903747:1:3"), "the rule's one is there")
+    }
+
+    @Test
     fun keepSyncedTopsUpAfterAWatchAndWaitsBetweenRuns() = downloadsTest(fake = true) { h ->
         h.serveCdn(bytes)
         h.serveStreams { videoId -> releases(videoId) }

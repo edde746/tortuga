@@ -1137,7 +1137,8 @@ class DownloadManager internal constructor(
      * the ones already downloaded or queued (their owners gain [profileId]). Without a [reference] given, the series'
      * last download is it, and while that has no binge group each pick is the next one's, so a season keeps to one
      * release; a release's episode picked elsewhere (not ready there, or missing) leaves the rest in that release.
-     * The meta is saved once: with the first episode queued, or before for a Keep synced run ([runRule]).
+     * The meta is saved once: with the first episode queued, or before for a Keep synced run ([runRule]). It stops once
+     * [atMost] episodes were queued with a stream.
      */
     private suspend fun queueEpisodes(
         profileId: String,
@@ -1159,6 +1160,7 @@ class DownloadManager internal constructor(
             val existing = repo.byVideo(meta.id, video.id)
             if (existing != null && existing.status != DownloadStatus.FAILED && existing.status != DownloadStatus.CANCELLED) {
                 repo.addOwner(existing.id, profileId, byHand = !keepSynced)
+        atMost: Int = Int.MAX_VALUE,
                 continue
             }
             val choice = picker.stream(profileId, meta, video.id, last, addons, settings)
@@ -1170,6 +1172,7 @@ class DownloadManager internal constructor(
             } else {
                 withoutStream++
             }
+            if (queued >= atMost) break
         }
         return QueuedEpisodes(queued, withoutStream)
     }
@@ -1326,8 +1329,8 @@ class DownloadManager internal constructor(
         val candidates = picker.syncCandidates(meta, item, env.clock.now())
         // First the episodes an earlier run found no stream for (it looked before one was out, or an addon timed out) and
         // the ones whose file is gone; one still without a stream leaves its place to a later episode.
-        val again = candidates.filter { byVideo[it.id]?.failure?.kind in FETCHED_AGAIN }.take(missing)
-        val retried = queueEpisodes(profileId, meta, again, reference = null, keepSynced = true).queued
+        val again = candidates.filter { byVideo[it.id]?.failure?.kind in FETCHED_AGAIN }
+        val retried = queueEpisodes(profileId, meta, again, reference = null, keepSynced = true, atMost = missing).queued
         missing -= retried
         val wanted = mutableListOf<Video>()
         for (video in candidates) {
