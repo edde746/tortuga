@@ -18,6 +18,8 @@ import com.edde746.tortuga.data.streams.PickedStream
 import com.edde746.tortuga.data.streams.StreamPick
 import com.edde746.tortuga.data.streams.StreamPickRepository
 import com.edde746.tortuga.data.testData
+import com.edde746.tortuga.kids.KidsGate
+import com.edde746.tortuga.kids.KidsTitle
 import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.model.MetaItemPreview
 import com.edde746.tortuga.model.SeriesInfo
@@ -29,6 +31,7 @@ import com.edde746.tortuga.playback.streams.VideoCodecBadge
 import dev.edde746.trackers.TrackerService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -446,6 +449,51 @@ class SyncStoreTest {
         a.sync.applyRemote(listOf(RemoteRecord(later.recordId, 1, json(later.payload))))
         assertEquals(listOf("TV-MA"), a.library.item("p", "tt0111161")?.certifications)
         assertEquals(record.recordId, later.recordId)
+    }
+
+    /** Opening a title's page keeps its age ratings, which nobody changed: not over what was watched on a device offline. */
+    @Test
+    fun keptAgeRatingsDontUndoWhatADeviceRecordedOffline() = runTest {
+        val show = MetaItem(
+            MetaItemPreview(id = "tt0903747", type = "series", name = "Breaking Bad"),
+            (1..3).map { Video(id = "tt0903747:1:$it", seriesInfo = SeriesInfo(1, it)) },
+        )
+        a.library.addToLibrary("p", series())
+        syncBoth()
+
+        clockB.now += 1_000
+        b.library.recordProgress("p", show.id, "tt0903747:1:2", 600_000, 2_900_000)
+        clockA.now += 60_000
+        a.library.keepCertifications("p", show, listOf("TV-MA"))
+        repeat(2) { syncBoth() }
+
+        for (device in listOf(a, b)) {
+            val item = assertNotNull(device.library.item("p", show.id))
+            assertEquals("tt0903747:1:2", item.state.videoId)
+            assertEquals(600_000, item.state.timeOffset)
+            assertEquals(listOf("TV-MA"), item.certifications)
+        }
+    }
+
+    /** A kids profile's page teaches a parent's rule the title's other ids: not over a rule made on a device offline. */
+    @Test
+    fun whatAParentsRuleLearnsDoesntUndoABlockMadeOffline() = runTest {
+        fun gate(device: LocalData) =
+            KidsGate("p", flowOf(null), device.settings.observe("p"), device.settings, { null }, backgroundScope, testScheduler.timeSource)
+        gate(a).block(KidsTitle("tt0000002", "movie", "Blocked long ago"))
+        syncBoth()
+
+        clockB.now += 1_000
+        gate(b).block(KidsTitle("tt0000001", "movie", "Blocked offline"))
+        clockA.now += 60_000
+        val learned = KidsTitle("tt0000002", "movie", "Blocked long ago", listOf("tmdb:2"))
+        gate(a).learn(learned)
+        assertEquals(listOf(learned), a.settings.settings("p").kidsBlocked)
+        repeat(2) { syncBoth() }
+
+        for (device in listOf(a, b)) {
+            assertEquals(setOf("tt0000001", "tt0000002"), device.settings.settings("p").kidsBlocked.mapTo(HashSet()) { it.id })
+        }
     }
 
     @Test

@@ -5,6 +5,7 @@ import com.edde746.tortuga.data.Db
 import com.edde746.tortuga.data.Tx
 import com.edde746.tortuga.data.db.LibraryItemQueries
 import com.edde746.tortuga.data.db.Library_item
+import com.edde746.tortuga.data.sync.Hlc
 import com.edde746.tortuga.data.sync.RecordKey
 import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.model.ImdbId
@@ -295,14 +296,15 @@ class LibraryRepository internal constructor(private val db: Db) {
 
     /**
      * Keeps [certifications], the age ratings [meta]'s addon sent, with its title's item, if there is one: by them a kids
-     * profile judges it where only the library's copy is at hand. Not a change of the user's: `_mtime` stays.
+     * profile judges it where only the library's copy is at hand. Not a change of the user's: `_mtime` stays, and what
+     * another device recorded since the version kept here wins over it ([Tx.after]).
      */
     suspend fun keepCertifications(profileId: String, meta: MetaItem, certifications: List<String>) {
         if (certifications.isEmpty()) return
         db.write {
             val row = rowOf(profileId, meta.id, meta) ?: return@write
             val kept = row.copy(certifications = encodeCertifications(certifications))
-            if (kept != row) q.libraryItemQueries.upsert(kept.copy(hlc = tick().toString(), dirty = true))
+            if (kept != row) q.libraryItemQueries.upsert(kept.copy(hlc = after(Hlc.parse(row.hlc)).toString(), dirty = true))
         }
     }
 

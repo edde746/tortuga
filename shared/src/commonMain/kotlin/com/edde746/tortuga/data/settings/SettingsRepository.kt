@@ -3,6 +3,7 @@ package com.edde746.tortuga.data.settings
 import com.edde746.tortuga.data.Db
 import com.edde746.tortuga.data.Tx
 import com.edde746.tortuga.data.db.Setting
+import com.edde746.tortuga.data.sync.Hlc
 import com.edde746.tortuga.data.sync.RecordKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -41,7 +42,15 @@ class SettingsRepository internal constructor(private val db: Db) {
      * replaces it.
      */
     suspend fun <T> update(profileId: String, setting: ProfileSetting<T>, change: (T) -> T) {
-        edit(profileId) { update(setting, change) }
+        edit(profileId) { update(setting, change = change) }
+    }
+
+    /**
+     * [update] with what the app itself found out about the stored value, no change of the user's: one made since the
+     * version stored here, on another device too, wins over it ([Tx.after]).
+     */
+    internal suspend fun <T> annotate(profileId: String, setting: ProfileSetting<T>, change: (T) -> T) {
+        edit(profileId) { update(setting, byUser = false, change) }
     }
 
     /** Runs [block]'s reads and changes of [profileId]'s settings as one transaction: all of them are stored, or none. */
@@ -73,20 +82,23 @@ class SettingsRepository internal constructor(private val db: Db) {
             tx.q.settingQueries.upsert(stored.copy(hlc = tx.tick().toString(), dirty = true, deleted = true))
         }
 
-        /** [SettingsRepository.update] in this transaction. */
-        fun <T> update(setting: ProfileSetting<T>, change: (T) -> T) {
+        /** [SettingsRepository.update] in this transaction, or [SettingsRepository.annotate] when not [byUser]. */
+        fun <T> update(setting: ProfileSetting<T>, byUser: Boolean = true, change: (T) -> T) {
             val stored = row(setting.key)
             val current = setting.decodeSetting(stored?.takeUnless { it.deleted }?.value_json)
             val next = setting.normalize(change(current))
-            if (next != current) tx.store(profileId, setting.key, stored, setting.encodeSetting(next))
+            if (next != current) tx.store(profileId, setting.key, stored, setting.encodeSetting(next), byUser)
         }
 
         private fun row(key: String): Setting? = tx.q.settingQueries.select(profileId, key).executeAsOneOrNull()
     }
 }
 
-/** Writes [json] as the setting [key]'s value unless [stored] (its row, if any) already has it. */
-private fun Tx.store(profileId: String, key: String, stored: Setting?, json: String) {
+/**
+ * Writes [json] as the setting [key]'s value unless [stored] (its row, if any) already has it; [byUser] as for
+ * [SettingsRepository.SettingsEdit.update].
+ */
+private fun Tx.store(profileId: String, key: String, stored: Setting?, json: String, byUser: Boolean = true) {
     if (stored != null && !stored.deleted && stored.value_json == json) return
     q.settingQueries.upsert(
         Setting(
@@ -94,7 +106,7 @@ private fun Tx.store(profileId: String, key: String, stored: Setting?, json: Str
             setting_key = key,
             value_json = json,
             record_id = stored?.record_id ?: RecordKey.Setting(profileId, key).recordId(),
-            hlc = tick().toString(),
+            hlc = (if (byUser || stored == null) tick() else after(Hlc.parse(stored.hlc))).toString(),
             server_version = stored?.server_version,
             dirty = true,
             deleted = false,

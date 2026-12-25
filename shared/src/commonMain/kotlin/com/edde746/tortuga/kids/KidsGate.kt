@@ -329,7 +329,8 @@ internal class KidsGate(
     /**
      * [title] loaded: a parent's rule about it learns the ids it turned out to be known by, and one in `kids.allowed` its
      * name where its id is all it has for one (allowed before anything named it: opened from a link, nothing of it
-     * loaded).
+     * loaded). A list a parent changed on another device meanwhile stays as the parent left it
+     * ([SettingsRepository.annotate]).
      */
     suspend fun learn(title: KidsTitle) {
         val keys = title.keys
@@ -337,8 +338,8 @@ internal class KidsGate(
             if (rule.keys.none { it in keys }) return@map rule
             rule.knownAs(title).let { if (it.name == it.id && title.name.isNotBlank()) it.copy(name = title.name) else it }
         }
-        settingsRepository.update(profileId, ProfileSetting.KidsAllowed) { it.learned() }
-        settingsRepository.update(profileId, ProfileSetting.KidsBlocked) { it.learned() }
+        settingsRepository.annotate(profileId, ProfileSetting.KidsAllowed) { it.learned() }
+        settingsRepository.annotate(profileId, ProfileSetting.KidsBlocked) { it.learned() }
     }
 
     /**

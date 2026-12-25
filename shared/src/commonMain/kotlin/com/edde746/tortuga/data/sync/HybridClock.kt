@@ -76,6 +76,19 @@ internal class HybridClock(
         }
     }
 
+    /**
+     * A timestamp for a write that nobody made: what the app itself adds to the version stamped [base]. It comes right
+     * after [base], so the write wins over that version only, and any change made since, on whichever device, wins over
+     * it. This clock's next timestamps come after it.
+     */
+    fun after(base: Hlc): Hlc {
+        val next = next(base.wallMillis, base.counter + 1)
+        while (true) {
+            val prev = state.load()
+            if (prev >= next || ranAhead(next, wallNow()) || state.compareAndSet(prev, next)) return next
+        }
+    }
+
     /** [last] is further ahead of the wall clock reading [now] than other devices accept: this clock starts again. */
     private fun ranAhead(last: Hlc, now: Long): Boolean = last.wallMillis - now > maxDriftMillis
 

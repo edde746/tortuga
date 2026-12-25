@@ -103,6 +103,21 @@ class HybridClockTest {
     }
 
     @Test
+    fun whatTheAppAddsToAVersionLosesToEveryLaterChange() {
+        val base = Hlc(1_000_000, 0, remote)
+        val clock = clock(last = base)
+        wall += 60_000
+        val added = clock.after(base)
+        assertEquals(Hlc(1_000_000, 1, local), added)
+        assertTrue(clock.send() > added)
+
+        // Also here, while the wall clock is behind the version.
+        wall -= 120_000
+        val behind = clock(last = base)
+        assertTrue(behind.after(base) < behind.send())
+    }
+
+    @Test
     fun driftGuardRefusesAFarFutureTimestampAndKeepsTheClock() {
         val clock = clock(maxDrift = 60_000)
         val before = clock.send()

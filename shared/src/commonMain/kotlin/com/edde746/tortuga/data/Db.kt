@@ -179,6 +179,9 @@ internal class Tx(private val db: Db, private val clock: HybridClock, private va
     /** A fresh timestamp for a local write. */
     fun tick(): Hlc = clock.send()
 
+    /** A timestamp for what the app itself adds to the version stamped [base], no change of the user's; see [HybridClock.after]. */
+    fun after(base: Hlc): Hlc = clock.after(base)
+
     /** Folds in a remote timestamp; see [HybridClock.receive]. */
     fun receive(remote: Hlc): Hlc = clock.receive(remote)
 

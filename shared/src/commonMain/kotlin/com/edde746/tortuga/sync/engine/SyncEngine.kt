@@ -331,9 +331,10 @@ class SyncEngine internal constructor(
     private fun nextPullAt(): Long = lastPulledAt?.let { it + config.pullIntervalMillis } ?: clock()
 
     /**
-     * A push [SyncEngineConfig.pushDebounceMillis] after each new local change: each has a newer HLC than any before. A
-     * read of the changes that fails (the database reads again what finds it busy) is logged and ends the watching; the
-     * worker's cycles, which fail on the same read and are retried, push the changes from then on.
+     * A push [SyncEngineConfig.pushDebounceMillis] after each new local change
+     * ([com.edde746.tortuga.data.sync.SyncStore.observeNewestDirty]). A read of the changes that fails (the database
+     * reads again what finds it busy) is logged and ends the watching; the worker's cycles, which fail on the same read
+     * and are retried, push the changes from then on.
      */
     private suspend fun watchDirty() {
         try {

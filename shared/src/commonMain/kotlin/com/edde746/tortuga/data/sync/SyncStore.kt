@@ -89,7 +89,8 @@ data class RejectedRecord(val recordId: String, val reason: Reason, val message:
 class SyncStore internal constructor(private val db: Db) {
     /**
      * The HLC of the newest local change that awaits a push, or null when none does. Emits when it changes: on every
-     * new local change (each has a newer HLC than any before), also while older changes stay unpushed.
+     * new local change of the user's (each has a newer HLC than any before), also while older changes stay unpushed. What
+     * the app itself adds to a record ([Tx.after]) can be older than one that waits already, and is pushed with it.
      */
     fun observeNewestDirty(): Flow<Hlc?> = db.observeOne(db.database.syncStateQueries.newestDirty())
         .map { hlc -> hlc.takeIf { it.isNotEmpty() }?.let(Hlc::parse) }
