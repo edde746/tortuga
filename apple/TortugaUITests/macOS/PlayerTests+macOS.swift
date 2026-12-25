@@ -594,6 +594,42 @@ extension PlayerTests {
         }
     }
 
+    /// With the system's Keyboard navigation on, Still watching?'s Continue, reached by Shift-Tab over the playing remux,
+    /// keeps the keyboard as the controls hide: Space presses it, and the video plays on. With the card gone Space pauses.
+    func testKeyboardNavigationKeepsStillWatchingsContinue() throws {
+        try XCTSkipUnless(NSApplication.shared.isFullKeyboardAccessEnabled, "Keyboard navigation is off on this Mac")
+        try launchDev(addon: true, open: ["streams:movie:tt0111161:tt0111161"], settings: ["player.fastTimers=true"])
+        ready(require("streams.row.0", timeout: 60, "the Streams screen lists the remux")).click()
+        let video = require("player.video", "a click on the remux stream opens the player")
+        requirePlayback(2, timeout: 90)
+        pickOption("Sleep timer", "5 minutes", reads: "left", video: video)
+        // Back to the start by 0 before the 30 s remux ends, and once more under the card.
+        let card = element("player.stillWatching")
+        _ = waitUntil(60) {
+            if card.exists { return true }
+            if (playerPosition() ?? 0) > 15 { app.typeKey("0", modifierFlags: []) }
+            return false
+        }
+        if !card.exists { return fail("the sleep timer's 5 minutes don't run out into Still watching?") }
+        app.typeKey("0", modifierFlags: [])
+        // The pointer off the options button, over which the controls stay.
+        showControls(video)
+        let keepWatching = element("player.stillWatching.keepWatching")
+        func focused() -> Bool { keepWatching.exists && keepWatching.value(forKey: "hasKeyboardFocus") as? Bool == true }
+        for _ in 0..<20 where !focused() { app.typeKey(.tab, modifierFlags: .shift) }
+        if !focused() { return fail("Shift-Tab doesn't reach Continue") }
+        requireGone("player.playPause", timeout: 10, "the controls hide with Continue focused")
+        shot("still watching, Continue focused")
+        app.typeKey(" ", modifierFlags: [])
+        requireGone("player.stillWatching", timeout: 5, "Space presses Continue once the controls have hidden")
+        let before = playerPosition() ?? 0
+        if !waitUntil(5, { (playerPosition() ?? 0) > before }) { fail("Space on Continue paused the video") }
+        app.typeKey(" ", modifierFlags: [])
+        if !waitUntil(5, { element("player.playPause").exists && element("player.playPause").label == "Play" }) {
+            fail("once Continue has gone, Space doesn't pause")
+        }
+    }
+
     /// The H.264 file on the AVFoundation output, seeking by the arrows forward and back while it plays and back while
     /// paused: no seek moves the display layer's clock (`player.displayClock`, mpv's host clock, which only runs on).
     /// On media time each seek set it to the new position, and on macOS 27 a clock set back behind frames already taken

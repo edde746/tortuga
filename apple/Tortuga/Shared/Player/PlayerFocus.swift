@@ -37,7 +37,9 @@ enum PlayerFocus: Hashable {
     /// The Options tab's Playback info row, and its row of an option.
     case optionInfo
     case option(PlayerOptionId)
+    /// Still watching's Continue and Pause.
     case stillWatching
+    case stillWatchingPause
     /// The prompt button (skip, up next).
     case prompt
     /// The error's buttons (`ErrorState.buttons`), by what each does: the primary one takes focus.
@@ -100,6 +102,18 @@ enum PlayerFocus: Hashable {
         return new.stillWatching ? .stillWatching : new.prompt ? .prompt : .video
     }
 
+    #if os(macOS)
+    /// A button of the corner's, still watching's card or the prompt button, that shows: it stays as the controls hide,
+    /// and keeps the keyboard.
+    func isUpInTheCorner(_ state: PlayerUiState) -> Bool {
+        switch self {
+        case .stillWatching, .stillWatchingPause: state.stillWatching != nil
+        case .prompt: state.prompt != nil
+        default: false
+        }
+    }
+    #endif
+
     /// What a panel opening on `state` gives focus back to as it closes, as AVKit's transport bar does: its menu's
     /// button, the session indicator for the room panel; nil for the playback info (Down from the timeline, a swipe),
     /// which gives it back to the timeline.
@@ -116,7 +130,8 @@ enum PlayerFocus: Hashable {
         case .watchIndicator: state.watch?.indicator != nil
         case .menuButton(let tab): menuButtons.contains(tab)
         case .video, .scrub, .playPause, .goToLive, .previousEpisode, .nextEpisode, .infoPanelTab, .menuItem,
-             .watchItem, .delayDecrease, .moreSubtitles, .optionInfo, .option, .stillWatching, .prompt, .error, .watchPrompt:
+             .watchItem, .delayDecrease, .moreSubtitles, .optionInfo, .option, .stillWatching, .stillWatchingPause, .prompt,
+             .error, .watchPrompt:
             true
         }
     }

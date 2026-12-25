@@ -105,6 +105,7 @@ struct PlayerStillWatchingCard: View {
                     .accessibilityIdentifier("player.stillWatching.keepWatching")
                 Button(T.shared.player.stillWatching.pause) { store.dispatch(command: PlayerCommandPause.shared) }
                     .buttonStyle(CountdownButtonStyle(progress: Double(stillWatching.progress), insets: insets))
+                    .focused(focus, equals: .stillWatchingPause)
                     .accessibilityValue(stillWatching.countdown)
                     .accessibilityIdentifier("player.stillWatching.pause")
             }

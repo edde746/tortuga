@@ -234,6 +234,12 @@ struct PlayerScreen: View {
         .onKeyPress(phases: .all) { [focus = $focus] press in
             Self.handle(press, onControl: focus.wrappedValue != .video, to: store) ? .handled : .ignored
         }
+        // A button of the corner's that goes with the keyboard on it (Continue pressed, the countdown over) leaves it to
+        // the video, whether the controls are up or not.
+        .onChange(of: focus) { old, new in
+            guard new == nil, let old, [.stillWatching, .stillWatchingPause, .prompt].contains(old) else { return }
+            if !old.isUpInTheCorner(playback.state.state) { focus = .video }
+        }
         #endif
         #if os(iOS) || os(macOS)
         // The watch-together room panel (`PlayerMenu.watchTogether`), from the session indicator or the options menu. It
@@ -449,12 +455,14 @@ private struct PlayerInputLayer: View {
                 .focusedValue(\.playbackCommands, commands)
                 .onAppear { focus.wrappedValue = .video }
                 // Keys must keep reaching the store: the video takes focus back when the delay popover, which a click
-                // moved focus into, closes, and when the controls hide, a focused one with them. A system menu's
-                // button keeps the focus it was opened with.
+                // moved focus into, closes, and when the controls hide, a focused one with them; a button in the
+                // corner stays, and keeps it. A system menu's button keeps the focus it was opened with.
                 .onChange(of: state.menu) { old, menu in
                     if menu == nil, old?.isNativeMenu != true { focus.wrappedValue = .video }
                 }
-                .onChange(of: state.controlsVisible) { _, visible in if !visible { focus.wrappedValue = .video } }
+                .onChange(of: state.controlsVisible) { _, visible in
+                    if !visible, focus.wrappedValue?.isUpInTheCorner(state) != true { focus.wrappedValue = .video }
+                }
                 #else
                 // A pinch zooms the picture (the store's zoom from the pinch's start, by the pinch's scale), beside the
                 // taps.
