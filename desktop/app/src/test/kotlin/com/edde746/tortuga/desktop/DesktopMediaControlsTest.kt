@@ -8,17 +8,22 @@ import dev.edde746.desktop.MediaSession
 import dev.edde746.desktop.MediaState
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import dev.edde746.desktop.MediaCommand as OsCommand
 
 class DesktopMediaControlsTest {
     @Test
-    fun aLiveWindowStandsStillBehindTheEdgeAndKeepsItsSpeedAtIt() {
-        assertEquals(0.0, shownRate(positionSeconds = 80.0), "behind the edge the OS would move the position on")
-        assertEquals(1.0, shownRate(positionSeconds = 120.0), "at the edge the length holds it, and MPRIS allows no rate of 0")
+    fun aLiveWindowsPlaceStandsStillAtTheRealSpeed() {
+        val window = shown(live = true, durationSeconds = 120.0)
+        assertFalse(window.positionAdvances, "the OS would move the place in the window on")
+        assertEquals(1.0, window.rate)
+        assertTrue(shown(live = true, durationSeconds = 0.0).positionAdvances, "a channel without a window has no place to hold")
+        assertTrue(shown(live = false, durationSeconds = 120.0).positionAdvances)
     }
 
-    /** The rate the OS gets for a channel that plays at [positionSeconds] in a rewind window of 120 s. */
-    private fun shownRate(positionSeconds: Double): Double {
+    /** What the OS gets for a playback that plays at 80 s. */
+    private fun shown(live: Boolean, durationSeconds: Double): MediaState {
         val session = object : MediaSession {
             lateinit var state: MediaState
 
@@ -38,18 +43,18 @@ class DesktopMediaControlsTest {
                 title = "Channel",
                 subtitle = null,
                 artworkUrl = null,
-                durationSeconds = 120.0,
-                positionSeconds = positionSeconds,
+                durationSeconds = durationSeconds,
+                positionSeconds = 80.0,
                 rate = 1.0,
                 status = NowPlayingStatus.PLAYING,
                 canPlayPause = true,
                 canSeek = false,
                 canSkipNext = false,
                 canSkipPrevious = false,
-                live = true,
+                live = live,
             ),
             commands,
         )
-        return session.state.rate
+        return session.state
     }
 }
