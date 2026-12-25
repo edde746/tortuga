@@ -3,11 +3,13 @@ package com.edde746.tortuga.data.library
 import com.edde746.tortuga.data.db.Library_item
 import com.edde746.tortuga.data.sync.LibraryItemBody
 import com.edde746.tortuga.data.sync.LibraryStateBody
+import kotlinx.serialization.json.Json
 
 /**
  * Merges two versions of one library item: the one with the later HLC wins, except that progress
  * keeps the furthest `timeWatched` (of the same video; a newer pointer to another video restarts it), the latest
- * `lastWatched` and the larger `overallTimeWatched`, so time played on a device that lost the race still counts.
+ * `lastWatched` and the larger `overallTimeWatched`, so time played on a device that lost the race still counts, and
+ * the age ratings stay when the winner has none (a build before they were kept wrote it).
  */
 internal fun mergeLibraryItem(winner: LibraryItemBody, loser: LibraryItemBody): LibraryItemBody {
     val w = winner.state
@@ -17,8 +19,14 @@ internal fun mergeLibraryItem(winner: LibraryItemBody, loser: LibraryItemBody): 
         lastWatched = listOfNotNull(w.lastWatched, l.lastWatched).maxOrNull(),
         overallTimeWatched = maxOf(w.overallTimeWatched, l.overallTimeWatched),
     )
-    return winner.copy(state = state)
+    return winner.copy(state = state, certifications = winner.certifications ?: loser.certifications)
 }
+
+/** An item's age ratings as its column keeps them, a JSON list; null for none. */
+internal fun encodeCertifications(certifications: List<String>): String? =
+    certifications.takeIf { it.isNotEmpty() }?.let { Json.encodeToString(it) }
+
+internal fun decodeCertifications(stored: String?): List<String>? = stored?.let { Json.decodeFromString(it) }
 
 internal fun Library_item.toBody() = LibraryItemBody(
     type = type,
@@ -41,6 +49,7 @@ internal fun Library_item.toBody() = LibraryItemBody(
         watched = watched,
         noNotif = no_notif,
     ),
+    certifications = decodeCertifications(certifications),
 )
 
 internal fun LibraryItemBody.toRow(
@@ -76,4 +85,5 @@ internal fun LibraryItemBody.toRow(
     server_version = serverVersion,
     dirty = dirty,
     deleted = false,
+    certifications = encodeCertifications(certifications.orEmpty()),
 )

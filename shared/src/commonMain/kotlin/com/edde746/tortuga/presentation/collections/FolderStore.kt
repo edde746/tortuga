@@ -334,7 +334,7 @@ class FolderStore internal constructor(
         val ready = sources.filter { it.row != null }
         if (ready.isEmpty()) return FolderGrid(RowStatus.Ready(loadingMore = false), emptyList(), note(sources.first().state))
         val rows = ready.mapNotNull { it.row }
-        val items = merge(rows.map { it.shown() }).marked(marks, downloads, watchlists, captions)
+        val items = merge(rows.map { it.shown() }).marked(marks, downloads, watchlists, captions, kids?.active?.value == true)
         // Settled: every ready source showed it has no titles, or failed.
         val settled = ready.all { it.none || it.row?.status is RowStatus.Failed }
         val status = when {
@@ -350,7 +350,7 @@ class FolderStore internal constructor(
     private fun titlesOf(source: Source): Triple<RowStatus, List<MetaCard>, FolderNote?> {
         val row = source.row ?: return Triple(RowStatus.Ready(loadingMore = false), emptyList(), note(source.state))
         if (source.none) return Triple(RowStatus.Ready(loadingMore = false), emptyList(), emptyNote())
-        val items = row.shown().marked(marks, downloads, watchlists, captions)
+        val items = row.shown().marked(marks, downloads, watchlists, captions, kids?.active?.value == true)
         return Triple(row.shownStatus(items), items, null)
     }
 

@@ -5,17 +5,17 @@ import com.edde746.tortuga.data.settings.ProfileSettings
 
 /**
  * A kids profile's rules for one title, from its settings: the highest step it shows ([cap]), whether titles without a
- * suggested age show ([allowUnrated]), and the keys ([KidsTitle.key]) a parent [allowed] or [blocked] on it. A [cap] or
+ * suggested age show ([allowUnrated]), and the keys ([KidsTitle.keys]) a parent [allowed] or [blocked] on it. A [cap] or
  * [blocked] list that can't be read is null and fails closed: every title the parent's lists don't settle without it
  * is blocked as unchecked (a stand-in could open what the parent closed); unreadable allowed titles or unrated switch
  * read as their defaults, none and off, which only close.
  */
 internal data class KidsPolicy(val cap: AgeStep?, val allowUnrated: Boolean, val allowed: Set<String>, val blocked: Set<String>?) {
     /**
-     * The verdict on the title [key] ([KidsTitle.key]: its IMDb id when known, else its addon id within its type), a
-     * [live] channel or not, with its [rating] and the age ratings its addon sent ([addonCertifications]), in this order:
+     * The verdict on the title of [keys] ([KidsTitle.keyOf] of every id it is known by), a [live] channel or not, with
+     * its [rating] and the age ratings its addon sent ([addonCertifications]), in this order:
      * - the block list can't be read: blocked as unchecked;
-     * - blocked by a parent: blocked; allowed by a parent: allowed, whatever its ratings;
+     * - blocked by a parent under any of its keys: blocked; allowed by a parent under one: allowed, whatever its ratings;
      * - a live channel: not rated;
      * - the cap can't be read, or its suggested age couldn't be looked up: blocked as unchecked;
      * - suggested for an age above [cap]: blocked with that age;
@@ -23,8 +23,8 @@ internal data class KidsPolicy(val cap: AgeStep?, val allowUnrated: Boolean, val
      * - then any addon rating above [cap] blocks as the addon's. An addon's rating never allows a title its suggested
      *   age blocks, and never stands in for a suggested age the database hasn't.
      */
-    fun decide(key: String?, live: Boolean, rating: TitleRating, addonCertifications: List<String>): KidsVerdict {
-        settled(key, live)?.let { return it }
+    fun decide(keys: Set<String>, live: Boolean, rating: TitleRating, addonCertifications: List<String>): KidsVerdict {
+        settled(keys, live)?.let { return it }
         val cap = cap ?: return KidsVerdict.Blocked(KidsBlockReason.Unchecked)
         when (rating) {
             TitleRating.Failed -> return KidsVerdict.Blocked(KidsBlockReason.Unchecked)
@@ -36,10 +36,10 @@ internal data class KidsPolicy(val cap: AgeStep?, val allowUnrated: Boolean, val
     }
 
     /** The verdict no rating changes (a parent's lists, a live channel); null when it takes the title's rating. */
-    fun settled(key: String?, live: Boolean): KidsVerdict? = when {
+    fun settled(keys: Set<String>, live: Boolean): KidsVerdict? = when {
         blocked == null -> KidsVerdict.Blocked(KidsBlockReason.Unchecked)
-        key != null && key in blocked -> KidsVerdict.Blocked(KidsBlockReason.ByParent)
-        key != null && key in allowed -> KidsVerdict.Allowed
+        keys.any { it in blocked } -> KidsVerdict.Blocked(KidsBlockReason.ByParent)
+        keys.any { it in allowed } -> KidsVerdict.Allowed
         live -> KidsVerdict.Blocked(KidsBlockReason.NotRated)
         else -> null
     }
@@ -48,8 +48,8 @@ internal data class KidsPolicy(val cap: AgeStep?, val allowUnrated: Boolean, val
         fun of(settings: ProfileSettings) = KidsPolicy(
             cap = settings.kidsCap.takeUnless { ProfileSetting.KidsCap.key in settings.unreadable },
             allowUnrated = settings.kidsAllowUnrated,
-            allowed = settings.kidsAllowed.mapTo(HashSet()) { it.key },
-            blocked = settings.kidsBlocked.takeUnless { ProfileSetting.KidsBlocked.key in settings.unreadable }?.mapTo(HashSet()) { it.key },
+            allowed = settings.kidsAllowed.flatMapTo(HashSet()) { it.keys },
+            blocked = settings.kidsBlocked.takeUnless { ProfileSetting.KidsBlocked.key in settings.unreadable }?.flatMapTo(HashSet()) { it.keys },
         )
     }
 }

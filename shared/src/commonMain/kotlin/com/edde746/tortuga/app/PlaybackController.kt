@@ -3,6 +3,7 @@ package com.edde746.tortuga.app
 import dev.edde746.mpv.engine.PlayerEngine
 import com.edde746.tortuga.kids.KidsVerdict
 import com.edde746.tortuga.log.Log
+import com.edde746.tortuga.model.MetaItemPreview
 import com.edde746.tortuga.playback.output.PlaybackOutput
 import com.edde746.tortuga.playback.players.PlayerAppHandoff
 import com.edde746.tortuga.playback.session.PlayRequest
@@ -189,17 +190,18 @@ class PlaybackController internal constructor(
      * so over its screens instead.
      *
      * On a kids profile ([AppGraph.kidsGate]) the title plays only once its gate allows it: at once when its verdict is
-     * known, after the lookup otherwise; a title it blocks doesn't play.
+     * known, after the lookup otherwise; for a title it blocks, the title's page opens instead ([refuse]).
      */
     fun play(request: PlayRequest, playerId: String?) {
         if (closed) return
         val meta = request.meta.preview
-        when (kids.verdictNow(meta.type, meta.id, meta)) {
+        val ids = request.meta.ids
+        when (kids.verdictNow(meta.type, meta.id, meta, ids)) {
             KidsVerdict.Allowed -> start(request, playerId)
-            is KidsVerdict.Blocked -> Log.i(TAG) { "Not playing a title this kids profile doesn't allow" }
+            is KidsVerdict.Blocked -> refuse(meta)
             null -> scope.launch {
                 val verdict = try {
-                    kids.verdict(meta.type, meta.id, meta)
+                    kids.verdict(meta.type, meta.id, meta, ids)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -207,13 +209,17 @@ class PlaybackController internal constructor(
                     graph.notice(profileId, T.player.error.notReady)
                     throw e
                 }
-                if (verdict == KidsVerdict.Allowed) {
-                    start(request, playerId)
-                } else {
-                    Log.i(TAG) { "Not playing a title this kids profile doesn't allow" }
-                }
+                if (verdict == KidsVerdict.Allowed) start(request, playerId) else refuse(meta)
             }
         }
+    }
+
+    /** The kids profile doesn't allow [title]: its page, which says why and asks a parent; back to it when it is on the stack. */
+    private fun refuse(title: MetaItemPreview) {
+        if (closed) return
+        Log.i(TAG) { "Not playing a title this kids profile doesn't allow" }
+        val page = navigator.backStack.value.lastOrNull { it is Route.Detail && it.id == title.id } ?: Route.Detail(title.type, title.id)
+        if (navigator.current != page) navigator.navigate(page)
     }
 
     private fun start(request: PlayRequest, playerId: String?) {

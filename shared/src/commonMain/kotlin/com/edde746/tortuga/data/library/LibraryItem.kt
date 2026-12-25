@@ -27,6 +27,8 @@ data class LibraryItem(
     /** `_mtime`: the last change, which orders the library and Continue Watching. */
     val mtime: Long,
     val state: LibraryItemState,
+    /** The age ratings its addon sent, as far as they are known ([com.edde746.tortuga.model.MetaItemPreview.certifications]). */
+    val certifications: List<String> = emptyList(),
 ) {
     /** Stremio's `LibraryItem::is_in_continue_watching`, without live channels. */
     val isInContinueWatching: Boolean
@@ -101,10 +103,13 @@ data class MetaSnapshot(
     val name: String,
     val poster: String?,
     val posterShape: String,
+    /** The age ratings the addon sent; empty leaves the item the ones it has. */
+    val certifications: List<String> = emptyList(),
 )
 
 /** The library's copy of [MetaItem]'s fields. */
-fun MetaItem.librarySnapshot() = MetaSnapshot(id, type, name, preview.poster, preview.posterShape.libraryName)
+fun MetaItem.librarySnapshot() =
+    MetaSnapshot(id, type, name, preview.poster, preview.posterShape.libraryName, preview.certifications)
 
 /** A poster shape as the library stores it ([MetaSnapshot.posterShape]). */
 internal val PosterShape.libraryName: String

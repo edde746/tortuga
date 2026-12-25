@@ -32,6 +32,8 @@ CREATE TABLE library_item (
     server_version INTEGER,
     dirty INTEGER AS kotlin.Boolean NOT NULL,
     deleted INTEGER AS kotlin.Boolean NOT NULL,
+    -- The age ratings the title's addon sent, a JSON list of texts; NULL for none known.
+    certifications TEXT,
     PRIMARY KEY (profile_id, item_id)
 );
 

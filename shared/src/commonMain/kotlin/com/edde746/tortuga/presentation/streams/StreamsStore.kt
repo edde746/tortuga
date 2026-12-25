@@ -126,6 +126,8 @@ class StreamsStore internal constructor(
     private val picks: StreamPicks? = null,
     /** Streams may open outside the app ([com.edde746.tortuga.app.BuildFlavor.opensVideoInOtherApps]). */
     private val opensVideoInOtherApps: Boolean = true,
+    /** The profile is a kids profile: no web page opens there ([StreamPlayability.forProfile]). */
+    private val kids: () -> Boolean = { false },
 ) {
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
 
@@ -610,14 +612,14 @@ class StreamsStore internal constructor(
 
     /**
      * One addon's answer read for its rows, on the aggregator's parse dispatcher: each listed stream's tidied text and
-     * badges, less the ones the text already shows; unplayable sources are counted, not listed. In [downloadMode]
-     * streams that open outside the app are left out: they can't be downloaded.
+     * badges, less the ones the text already shows; unplayable sources (on a kids profile, web pages too) are counted,
+     * not listed. In [downloadMode] streams that open outside the app are left out: they can't be downloaded.
      */
     private fun prepare(addon: Descriptor, streams: List<Stream>): PreparedAnswer {
         val listed = mutableListOf<PreparedStream>()
         var unplayable = 0
         streams.forEachIndexed { index, stream ->
-            val playability = stream.playability.forBuild(opensVideoInOtherApps)
+            val playability = stream.playability.forBuild(opensVideoInOtherApps).forProfile(kids())
             if (playability is StreamPlayability.Unsupported) {
                 unplayable++
                 return@forEachIndexed

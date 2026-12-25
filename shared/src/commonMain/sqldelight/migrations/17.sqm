@@ -1,0 +1,4 @@
+-- Version 17 → 18: a library item keeps the age ratings its title's addon sent, by which a kids profile leaves it out of
+-- the lists made from the library. An item from before has none until its title is opened or added again.
+
+ALTER TABLE library_item ADD COLUMN certifications TEXT;

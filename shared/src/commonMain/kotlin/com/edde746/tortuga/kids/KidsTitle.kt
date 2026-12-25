@@ -10,11 +10,22 @@ import kotlinx.serialization.Serializable
  * @param id the title's IMDb id (`tt…`) when known, else its addon id as given; stored as `key`.
  * @param type the addon type (`movie`, `series`).
  * @param name the title's name when it was added, for the editor's lists.
+ * @param otherIds the other ids the title is known by (`tmdb:603` of `tt0133093`), as far as they were known: a catalog
+ *   can list it by any of them. A build before this field keeps to [id].
  */
 @Serializable
-data class KidsTitle(@SerialName("key") val id: String, val type: String, val name: String) {
-    /** Which titles the parent's rule is about: one per key ([keyOf]). */
+data class KidsTitle(@SerialName("key") val id: String, val type: String, val name: String, @SerialName("ids") val otherIds: List<String> = emptyList()) {
+    /** The rule's place in its list: one rule per key ([keyOf]). */
     val key: String get() = keyOf(type, id)
+
+    /** Which titles the parent's rule is about: any that goes by one of them. */
+    internal val keys: Set<String> get() = otherIds.mapTo(linkedSetOf(key)) { keyOf(type, it) }
+
+    /** This rule known by [other]'s ids too. */
+    internal fun knownAs(other: KidsTitle): KidsTitle {
+        val ids = (otherIds + other.id + other.otherIds).distinct() - id
+        return if (ids.size == otherIds.size) this else copy(otherIds = ids)
+    }
 
     companion object {
         /**

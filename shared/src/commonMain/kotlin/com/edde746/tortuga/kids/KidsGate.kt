@@ -101,14 +101,25 @@ internal class KidsGate(
     /**
      * Whether the title [id] of [type], with the catalog item [preview] when there is one, may be listed: false while
      * its verdict isn't known (the profile not read yet, its rating on its way, which this starts); true for every
-     * title on a profile that isn't a kids profile.
+     * title on a profile that isn't a kids profile. [certifications]: the age ratings its addon sent, [preview]'s unless
+     * they were kept without it.
      */
-    fun shows(type: String, id: String, preview: MetaItemPreview?): Boolean = verdictNow(type, id, preview) == KidsVerdict.Allowed
+    fun shows(type: String, id: String, preview: MetaItemPreview?, certifications: List<String> = preview?.certifications.orEmpty()): Boolean =
+        verdictNow(type, id, preview, certifications = certifications) == KidsVerdict.Allowed
 
-    /** The verdict on the title [id] of [type] as known now; null while it isn't (see [shows]). */
-    fun verdictNow(type: String, id: String, preview: MetaItemPreview?): KidsVerdict? {
+    /**
+     * The verdict on the title [id] of [type] as known now; null while it isn't (see [shows]). A parent's rule under any
+     * of the [ids] the title is known by counts too.
+     */
+    fun verdictNow(
+        type: String,
+        id: String,
+        preview: MetaItemPreview?,
+        ids: Set<String> = emptySet(),
+        certifications: List<String> = preview?.certifications.orEmpty(),
+    ): KidsVerdict? {
         val policy = (mutableRules.value ?: return null).kids ?: return KidsVerdict.Allowed
-        return judge(policy, type, id, preview)
+        return judge(policy, type, id, preview, ids, certifications)
     }
 
     /**
@@ -169,7 +180,7 @@ internal class KidsGate(
         var unchecked = false
         for (card in cards) {
             if (shown.size + pending >= reach.want) break
-            when (val verdict = judge(policy, card.type, card.id, card.preview)) {
+            when (val verdict = judge(policy, card.type, card.id, card.preview, emptySet(), card.preview?.certifications.orEmpty())) {
                 null -> pending++
                 KidsVerdict.Allowed -> shown += card
                 is KidsVerdict.Blocked -> if (verdict.reason == KidsBlockReason.Unchecked) unchecked = true
@@ -191,6 +202,9 @@ internal class KidsGate(
     class Paging<T : Card>(private val gate: KidsGate?) {
         private val reach = Reach()
 
+        /** The pages loaded after the first ([fill]'s `asked`) when the list last wanted more ([end]). */
+        private var reachedAt = 0
+
         /** What the last [walk] found; null without a gate, and before the first. */
         var walk: Walk<T>? = null
             private set
@@ -200,11 +214,16 @@ internal class KidsGate(
 
         /**
          * Loads the list's next page ([loadNext]) when the last walk asks to fill ([Walk.fills]), nothing holds the
-         * list up ([busy]: a page on its way, or the list not ready), and fewer than [FILL_PAGES] pages were [asked]
-         * after the first. True when it asked.
+         * list up ([busy]: a page on its way, or the list not ready), and fewer than [FILL_PAGES] pages were asked since
+         * the list last showed as many cards as it wanted, or since its first page. [asked]: the pages asked after the
+         * first, whatever for. True when it asked.
          */
-        fun fill(asked: Int, busy: Boolean, loadNext: () -> Boolean): Boolean =
-            walk?.fills == true && !busy && asked < FILL_PAGES && loadNext()
+        fun fill(asked: Int, busy: Boolean, loadNext: () -> Boolean): Boolean {
+            // The list was loaded again from its first page.
+            if (asked < reachedAt) reachedAt = 0
+            if (walk?.full == true) reachedAt = asked
+            return walk?.fills == true && !busy && asked - reachedAt < FILL_PAGES && loadNext()
+        }
 
         /**
          * The user reached the list's end: on a kids profile, a list showing as many cards as it wants wants more
@@ -234,23 +253,33 @@ internal class KidsGate(
      * [policy]'s verdict on the title [id] of [type] as known now; null while its rating isn't. Its rating is looked up
      * when one is due (never looked up, or its lookup failed [RETRY_FAILED] ago or more) and none is on its way.
      */
-    private fun judge(policy: KidsPolicy, type: String, id: String, preview: MetaItemPreview?): KidsVerdict? {
-        val key = keyOf(type, id, preview)
+    private fun judge(
+        policy: KidsPolicy,
+        type: String,
+        id: String,
+        preview: MetaItemPreview?,
+        ids: Set<String>,
+        certifications: List<String>,
+    ): KidsVerdict? {
+        val keys = keysOf(type, id, preview, ids)
         val live = preview?.isLive ?: (type == LIVE_TYPE)
-        policy.settled(key, live)?.let { return it }
+        policy.settled(keys, live)?.let { return it }
         val cacheKey = cacheKey(type, id, preview)
         val entry = known[cacheKey]
         val due = entry == null || entry.rating == TitleRating.Failed && timeSource.markNow() - entry.at >= RETRY_FAILED
         if (due && cacheKey !in asking) ask(cacheKey, type, id, preview)
-        return entry?.let { policy.decide(key, live, it.rating, preview?.certifications.orEmpty()) }
+        return entry?.let { policy.decide(keys, live, it.rating, certifications) }
     }
 
-    /** The verdict on the title [id] of [type] with the catalog item [preview], once the profile and its rating are known. */
-    suspend fun verdict(type: String, id: String, preview: MetaItemPreview?): KidsVerdict {
+    /**
+     * The verdict on the title [id] of [type] (known by [ids] too) with the catalog item [preview], once the profile and
+     * its rating are known.
+     */
+    suspend fun verdict(type: String, id: String, preview: MetaItemPreview?, ids: Set<String> = emptySet()): KidsVerdict {
         val policy = mutableRules.first { it != null }?.kids ?: return KidsVerdict.Allowed
-        val key = keyOf(type, id, preview)
+        val keys = keysOf(type, id, preview, ids)
         val live = preview?.isLive ?: (type == LIVE_TYPE)
-        policy.settled(key, live)?.let { return it }
+        policy.settled(keys, live)?.let { return it }
         val cacheKey = cacheKey(type, id, preview)
         val entry = known[cacheKey]
         val rating = if (entry != null && (entry.rating != TitleRating.Failed || timeSource.markNow() - entry.at < RETRY_FAILED)) {
@@ -260,36 +289,56 @@ internal class KidsGate(
         }
         // The rules as they are now: a parent may have changed them while the rating was on its way.
         val now = mutableRules.value?.kids ?: return KidsVerdict.Allowed
-        return now.decide(key, live, rating, preview?.certifications.orEmpty())
+        return now.decide(keys, live, rating, preview?.certifications.orEmpty())
     }
-
-    /** The title [id] of [type] as a parent's lists keep it ([KidsTitle.id]: its IMDb id when known). */
-    fun titleOf(type: String, id: String, preview: MetaItemPreview?, name: String): KidsTitle = KidsTitle(idOf(id, preview), type, name)
 
     /**
-     * A parent allowed [title] on this profile: it joins `kids.allowed` (and leaves `kids.blocked`). Each list is
-     * changed as stored ([SettingsRepository.update]): one that can't be read isn't rewritten unless the title changes it.
+     * The title [id] of [type] as a parent's lists keep it: under its IMDb id when known ([KidsTitle.id]), with [id] and
+     * the other [ids] it is known by.
      */
-    suspend fun allow(title: KidsTitle) {
-        settingsRepository.update(profileId, ProfileSetting.KidsBlocked) { blocked -> blocked.filterNot { it.key == title.key } }
-        settingsRepository.update(profileId, ProfileSetting.KidsAllowed) { allowed -> allowed.filterNot { it.key == title.key } + title }
+    fun titleOf(type: String, id: String, preview: MetaItemPreview?, name: String, ids: Set<String> = emptySet()): KidsTitle {
+        val main = ImdbId.parse(id)?.value ?: preview?.imdbId ?: ids.firstOrNull { ImdbId.parse(it) != null } ?: id
+        return KidsTitle(main, type, name, (ids + id + listOfNotNull(preview?.imdbId)).filter { it != main })
     }
+
+    /**
+     * A parent allowed [title] on this profile: it joins `kids.allowed` (and leaves `kids.blocked`), in place of a rule
+     * under any of its ids, whose ids it keeps. Each list is changed as stored ([SettingsRepository.update]): one that
+     * can't be read isn't rewritten unless the title changes it.
+     */
+    suspend fun allow(title: KidsTitle) = move(title, ProfileSetting.KidsBlocked, ProfileSetting.KidsAllowed)
 
     /** A parent blocked [title] on this profile: it joins `kids.blocked` (and leaves `kids.allowed`), as [allow] does. */
-    suspend fun block(title: KidsTitle) {
-        settingsRepository.update(profileId, ProfileSetting.KidsAllowed) { allowed -> allowed.filterNot { it.key == title.key } }
-        settingsRepository.update(profileId, ProfileSetting.KidsBlocked) { blocked -> blocked.filterNot { it.key == title.key } + title }
+    suspend fun block(title: KidsTitle) = move(title, ProfileSetting.KidsAllowed, ProfileSetting.KidsBlocked)
+
+    private suspend fun move(title: KidsTitle, from: ProfileSetting<List<KidsTitle>>, to: ProfileSetting<List<KidsTitle>>) {
+        val keys = title.keys
+        fun KidsTitle.isTitle() = this.keys.any { it in keys }
+        var moved = title
+        settingsRepository.update(profileId, from) { rules ->
+            val (same, others) = rules.partition { it.isTitle() }
+            moved = same.fold(title, KidsTitle::knownAs)
+            others
+        }
+        settingsRepository.update(profileId, to) { rules ->
+            val (same, others) = rules.partition { it.isTitle() }
+            others + same.fold(moved, KidsTitle::knownAs)
+        }
     }
 
     /**
-     * Gives [title]'s entry in `kids.allowed` its name where its key is all it has for one: a title a parent allowed
-     * before anything named it (opened from a link, nothing of it loaded).
+     * [title] loaded: a parent's rule about it learns the ids it turned out to be known by, and one in `kids.allowed` its
+     * name where its id is all it has for one (allowed before anything named it: opened from a link, nothing of it
+     * loaded).
      */
-    suspend fun nameAllowed(title: KidsTitle) {
-        if (title.name.isBlank()) return
-        settingsRepository.update(profileId, ProfileSetting.KidsAllowed) { allowed ->
-            allowed.map { if (it.key == title.key && it.name == it.id) it.copy(name = title.name) else it }
+    suspend fun learn(title: KidsTitle) {
+        val keys = title.keys
+        fun List<KidsTitle>.learned() = map { rule ->
+            if (rule.keys.none { it in keys }) return@map rule
+            rule.knownAs(title).let { if (it.name == it.id && title.name.isNotBlank()) it.copy(name = title.name) else it }
         }
+        settingsRepository.update(profileId, ProfileSetting.KidsAllowed) { it.learned() }
+        settingsRepository.update(profileId, ProfileSetting.KidsBlocked) { it.learned() }
     }
 
     /**
@@ -352,10 +401,13 @@ internal class KidsGate(
         /** Stremio's type of a live TV channel. */
         private const val LIVE_TYPE = "tv"
 
-        /** The id a parent's rule keeps for the title [id] ([KidsTitle.id]): its IMDb id when it or [preview] has one. */
-        private fun idOf(id: String, preview: MetaItemPreview?): String = if (ImdbId.parse(id) != null) id else preview?.imdbId ?: id
-
-        private fun keyOf(type: String, id: String, preview: MetaItemPreview?): String = KidsTitle.keyOf(type, idOf(id, preview))
+        /** The keys of every id the title is known by: [id], [preview]'s IMDb id and [ids]. */
+        private fun keysOf(type: String, id: String, preview: MetaItemPreview?, ids: Set<String>): Set<String> {
+            val key = KidsTitle.keyOf(type, id)
+            val imdbId = preview?.imdbId
+            if (ids.isEmpty() && (imdbId == null || imdbId == key)) return setOf(key)
+            return ids.mapTo(linkedSetOf(key)) { KidsTitle.keyOf(type, it) }.apply { imdbId?.let(::add) }
+        }
 
         /** A rating as it was looked up: by the title's type and id, and the IMDb id its [preview] adds ([AgeRatings.rating]). */
         private fun cacheKey(type: String, id: String, preview: MetaItemPreview?) = "$type/$id/${preview?.imdbId.orEmpty()}"

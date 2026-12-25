@@ -111,6 +111,31 @@ class KidsGateTest {
         assertEquals(KidsVerdict.Blocked(KidsBlockReason.ByParent), gate.verdict("series", "tmdb:123", null))
     }
 
+    /** A rule made on the page of one addon's id is about the title in every addon's lists, whichever id they use. */
+    @Test
+    fun aParentsRuleHoldsUnderEveryIdTheTitleIsKnownBy() = runTest {
+        val w = kidsWorld()
+        val gate = gate(w)
+        val byParent = KidsVerdict.Blocked(KidsBlockReason.ByParent)
+
+        gate.block(gate.titleOf("movie", "tmdb:862", null, TOY_STORY.name, setOf("tmdb:862", TOY_STORY.id)))
+        runCurrent()
+        assertEquals(byParent, gate.verdict("movie", "tmdb:862", null))
+        assertEquals(byParent, gate.verdict("movie", TOY_STORY.id, null))
+
+        gate.allow(gate.titleOf("movie", TOY_STORY.id, null, TOY_STORY.name))
+        runCurrent()
+        assertEquals(KidsVerdict.Allowed, gate.verdict("movie", "tmdb:862", null))
+        val settings = w.graph.data.settings.settings(w.kids.id)
+        assertEquals(emptyList(), settings.kidsBlocked)
+
+        // A rule from before the ids were kept learns them as the title's page loads.
+        gate.block(KidsTitle(DEADPOOL.id, "movie", DEADPOOL.name))
+        gate.learn(gate.titleOf("movie", DEADPOOL.id, null, DEADPOOL.name, setOf("tmdb:293660")))
+        runCurrent()
+        assertEquals(byParent, gate.verdict("movie", "tmdb:293660", null))
+    }
+
     /** A rating looked up without the IMDb id a title's catalog item adds is looked up again once it comes with it. */
     @Test
     fun aTitleSeenWithoutItsImdbIdIsLookedUpAgainWithIt() = runTest {

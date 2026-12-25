@@ -74,6 +74,7 @@ data class MetaCard(
  *   beginning.
  * @param newEpisodes the series' episodes out since it was last watched, as its addons list them (the badge).
  * @param watchlist the title's Watchlist entry, for its menu, as [MetaCard.watchlist].
+ * @param certifications the age ratings its addon sent, by which a kids profile leaves it out.
  */
 data class ContinueWatchingCard(
     val id: String,
@@ -90,6 +91,7 @@ data class ContinueWatchingCard(
     val resumes: Boolean = false,
     val newEpisodes: Int = 0,
     val watchlist: MenuWatchlist? = null,
+    val certifications: List<String> = emptyList(),
 ) {
     /** The bar over the artwork, 0 to 1; null before anything played ("Up next"), which shows no bar. */
     val shownProgress: Float?

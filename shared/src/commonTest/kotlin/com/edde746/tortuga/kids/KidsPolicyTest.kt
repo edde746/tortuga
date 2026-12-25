@@ -39,7 +39,7 @@ class KidsPolicyTest {
         KidsPolicy(cap, allowUnrated, allowed, blocked)
 
     private fun KidsPolicy.decide(row: Row, sent: List<String> = emptyList(), rating: TitleRating = row.rating) =
-        decide(row.key, row.live, rating, sent)
+        decide(setOfNotNull(row.key), row.live, rating, sent)
 
     @Test
     fun eachCapShowsTheSuggestedAgesUpToItAndBlocksTheRestWithTheirAge() {

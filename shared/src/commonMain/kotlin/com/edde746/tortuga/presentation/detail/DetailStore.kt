@@ -211,8 +211,9 @@ import kotlin.time.Instant
  * - On a kids profile ([kids]) nothing loads until the title's verdict is known: one it blocks shows only why
  *   ([DetailBody.Blocked]) and asks nothing (no title, streams or scores), and the page loads once a parent allows
  *   it ([askParent]); the meta's age ratings, once it loads, can block it still. An allowed title offers its blocking
- *   ([DetailUiState.kidsBlockAction], [blockOnProfile]). A title a parent allowed by its id alone (opened from a link,
- *   nothing of it loaded) takes the meta's name in the profile's allowed titles once the meta loads.
+ *   ([DetailUiState.kidsBlockAction], [blockOnProfile]). A parent's rule on the title takes the meta's ids once it loads,
+ *   so it holds in every addon's lists, and the meta's name where the title was allowed by its id alone (opened from a
+ *   link, nothing of it loaded). Nothing on the page opens a web page.
  *
  * Call everything on the main thread; [release] ends it.
  */
@@ -501,8 +502,8 @@ class DetailStore internal constructor(
     /** The kids gate's verdict on the title; null while it isn't known, [KidsVerdict.Allowed] without a gate. */
     private var kidsVerdict: KidsVerdict? = if (kids == null) KidsVerdict.Allowed else null
 
-    /** The meta the title's entry in the profile's allowed titles was last named from ([nameAllowed]). */
-    private var namedFrom: MetaItem? = null
+    /** The meta a kids profile's stored data on the title last learnt from ([teachRules]). */
+    private var taughtFrom: MetaItem? = null
 
     /** A screen covers this one: [publish] leaves the state [stale] until it shows again. */
     private var hidden = false
@@ -571,10 +572,14 @@ class DetailStore internal constructor(
         val blurUnwatched: Boolean,
     )
 
-    /** [lastHeader] built from [headerSource] with [headerScores] and [headerSourceFacts], its links [headerLinked] or not. */
+    /**
+     * [lastHeader] built from [headerSource] with [headerScores] and [headerSourceFacts], its links [headerLinked] or not,
+     * with those that open a web page or not ([headerWebLinks]).
+     */
     private var headerSource: MetaItemPreview? = null
     private var headerScores: List<TitleRating>? = null
     private var headerLinked = false
+    private var headerWebLinks = true
     private var headerSourceFacts: List<DetailFact> = emptyList()
     private var lastHeader: DetailHeader? = null
 
@@ -1057,7 +1062,7 @@ class DetailStore internal constructor(
 
     private fun playTrailer(meta: MetaItem, videoId: String, stream: Stream) {
         videoActionDone = true
-        when (val playability = stream.playability.forBuild(opensVideoInOtherApps)) {
+        when (val playability = playability(stream)) {
             is StreamPlayability.Playable -> {
                 cancelPick()
                 val addon = meta.addon
@@ -1222,7 +1227,7 @@ class DetailStore internal constructor(
         val kids = kids ?: return
         if (kidsVerdict !is KidsVerdict.Blocked) return
         val name = knownName()
-        val title = kids.titleOf(type, id, judged(), name ?: id)
+        val title = kids.titleOf(type, id, judged(), name ?: id, knownIds())
         host.askParent(ParentCheck.Allow(name)) { kids.allow(title) }
     }
 
@@ -1230,7 +1235,7 @@ class DetailStore internal constructor(
     fun blockOnProfile() {
         val kids = kids ?: return
         if (!kids.active.value || kidsVerdict != KidsVerdict.Allowed) return
-        val title = kids.titleOf(type, id, judged(), titleName())
+        val title = kids.titleOf(type, id, judged(), titleName(), knownIds())
         host.askParent(ParentCheck.Block(title.name)) { kids.block(title) }
     }
 
@@ -1250,7 +1255,7 @@ class DetailStore internal constructor(
      */
     private fun judge(): Boolean {
         val kids = kids ?: return false
-        val verdict = kids.verdictNow(type, id, judged()) ?: return false
+        val verdict = kids.verdictNow(type, id, judged(), knownIds()) ?: return false
         if (verdict == kidsVerdict) return false
         kidsVerdict = verdict
         if (loadJob == null) load()
@@ -1264,18 +1269,28 @@ class DetailStore internal constructor(
         return if (sent.isEmpty()) loaded else loaded.copy(certifications = (sent + loaded.certifications).distinct())
     }
 
+    /** The ids a parent's rule on the title goes by, besides [id]: those the answer carries. */
+    private fun knownIds(): Set<String> = meta?.ids.orEmpty()
+
     /** The title's name for a parent's PIN and lists: the meta's, the catalog item's, the library's, else its id. */
     private fun titleName(): String = knownName() ?: id
 
     /** The title's name as far as it is known: the meta's, the catalog item's or the library's; null before any loads. */
     private fun knownName(): String? = listOfNotNull(meta?.preview?.name, catalogItem?.name, item?.name).firstOrNull { it.isNotBlank() }
 
-    /** Names the title after [meta] in the profile's allowed titles, where a parent allowed it by its id alone. */
-    private fun nameAllowed(meta: MetaItem) {
-        namedFrom = meta
+    /**
+     * What a kids profile keeps of the title learns from [meta]: a parent's rule its ids and name ([KidsGate.learn]), the
+     * library's item its age ratings, by which Library and Continue Watching judge it.
+     */
+    private fun teachRules(meta: MetaItem) {
+        taughtFrom = meta
         val kids = kids?.takeIf { it.active.value } ?: return
-        val title = kids.titleOf(type, id, judged(), meta.preview.name)
-        scope.launch { kids.nameAllowed(title) }
+        val judged = judged()
+        val title = kids.titleOf(type, id, judged, meta.preview.name, meta.ids)
+        parentScope.launch {
+            kids.learn(title)
+            library.keepCertifications(profileId, meta, judged?.certifications.orEmpty())
+        }
     }
 
     /** Opens a "More like this" title ([DetailUiState.related]) on a Detail page of its own. */
@@ -1389,7 +1404,8 @@ class DetailStore internal constructor(
         }
         val shown = meta?.takeIf { kidsVerdict == KidsVerdict.Allowed }
         if (shown != null && shown !== ratingsMeta) loadRatings(shown)
-        if (shown != null && shown !== namedFrom) nameAllowed(shown)
+        // A blocked title's too: its rule then holds in every addon's lists, and its item leaves the library's.
+        meta?.takeIf { it !== taughtFrom }?.let(::teachRules)
         if (shown != null && scoresFor != shown.id) loadUserScores(shown)
         if (shown != null && watchlistFor != shown.id) loadWatchlist(shown)
         if (shown != null && relatedFor != shown.id) loadRelated(shown)
@@ -1462,11 +1478,13 @@ class DetailStore internal constructor(
      * addons as its press would). Opening [videoId]'s stream list needs only the title; playing it waits for the
      * profile's settings, and [DetailVideoAction.PLAY] for the library item too (whether the video resumes). A card's
      * menu entry ([DetailVideoAction.PLAY_FROM_START] and the rest) waits for both, runs on [videoId] or else the video
-     * Play plays, and for a movie's Trailer plays its first trailer.
+     * Play plays, and for a movie's Trailer plays its first trailer. On a kids profile a [videoId] that isn't one of the
+     * title's counts as none.
      */
     private fun openVideo(meta: MetaItem) {
         val profile = profile
-        val videoId = videoId
+        // A link names the title and the video apart, and a kids profile's rules judge the title only.
+        val videoId = videoId?.takeIf { kids?.active?.value != true || it in meta.ids || meta.plays(it) }
         when (videoAction) {
             DetailVideoAction.STREAMS -> {
                 videoActionDone = true
@@ -1572,7 +1590,13 @@ class DetailStore internal constructor(
                 DetailRelated(
                     T.detail.related.title,
                     loading = cards.isEmpty() && walk?.judging == true,
-                    cards = cards.marked(libraryMarks, downloads = null, relatedWatchlists, caption = profile?.hidePosterCaptions != true),
+                    cards = cards.marked(
+                        libraryMarks,
+                        downloads = null,
+                        relatedWatchlists,
+                        caption = profile?.hidePosterCaptions != true,
+                        kids = kids?.active?.value == true,
+                    ),
                     emptyText = if (cards.isEmpty() && walk?.judging != true) T.detail.related.noneFound else null,
                 )
             }
@@ -1996,28 +2020,36 @@ class DetailStore internal constructor(
      */
     private fun header(preview: MetaItemPreview, linked: Boolean, sourceFacts: List<DetailFact>): DetailHeader {
         val cached = lastHeader
-        if (cached != null && headerSource === preview && headerScores === trackerScores && headerLinked == linked && headerSourceFacts == sourceFacts) {
+        val webLinks = kids?.active?.value != true
+        if (cached != null && headerSource === preview && headerScores === trackerScores && headerLinked == linked && headerWebLinks == webLinks &&
+            headerSourceFacts == sourceFacts
+        ) {
             return cached
         }
-        return buildHeader(preview, linked, sourceFacts).also {
+        return buildHeader(preview, linked, webLinks, sourceFacts).also {
             lastHeader = it
             headerSource = preview
             headerScores = trackerScores
             headerLinked = linked
+            headerWebLinks = webLinks
             headerSourceFacts = sourceFacts
         }
     }
 
     /**
      * [streams] as trailers to offer (the title's, or an episode's), in the addon's order: those that play (HTTP) or,
-     * where the build may ([opensVideoInOtherApps]), open outside the app (YouTube, a web page).
+     * where the build and the profile may ([playability]), open outside the app (YouTube, a web page).
      */
     internal fun trailers(streams: List<Stream>): List<DetailTrailer> {
-        val offered = streams.withIndex().filter { it.value.playability.forBuild(opensVideoInOtherApps) !is StreamPlayability.Unsupported }
+        val offered = streams.withIndex().filter { playability(it.value) !is StreamPlayability.Unsupported }
         return offered.mapIndexed { position, (index, _) ->
             DetailTrailer(TRAILER_PREFIX + index, if (offered.size == 1) T.detail.trailer else T.detail.trailerNumbered((position + 1).toString()))
         }
     }
+
+    /** What comes of [trailer] in this build ([opensVideoInOtherApps]) and on this profile (no web page on a kids profile). */
+    private fun playability(trailer: Stream): StreamPlayability =
+        trailer.playability.forBuild(opensVideoInOtherApps).forProfile(kids?.active?.value == true)
 
     companion object {
         /** Its key on the navigator, under its route (test reports read it there). */

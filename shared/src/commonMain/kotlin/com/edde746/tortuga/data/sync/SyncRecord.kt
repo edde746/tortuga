@@ -195,6 +195,8 @@ internal data class LibraryItemBody(
     @SerialName("_ctime") val ctime: Long? = null,
     @SerialName("_mtime") val mtime: Long,
     val state: LibraryStateBody,
+    /** The age ratings the title's addon sent; null for none known, and from builds before them. */
+    val certifications: List<String>? = null,
 ) : RecordBody() {
     override fun matches(key: RecordKey) = key is RecordKey.LibraryItem
 }

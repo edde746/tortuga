@@ -11,14 +11,15 @@ import dev.edde746.trackers.ratings.RatingSource
 import dev.edde746.trackers.ratings.TitleRating
 import kotlinx.coroutines.flow.map
 
-internal fun DetailStore.buildHeader(preview: MetaItemPreview, linked: Boolean, sourceFacts: List<DetailFact>): DetailHeader {
+/** The header of [preview]; without [webLinks] (a kids profile) nothing on it opens a web page. */
+internal fun DetailStore.buildHeader(preview: MetaItemPreview, linked: Boolean, webLinks: Boolean, sourceFacts: List<DetailFact>): DetailHeader {
     var imdbLink: String? = null
     val addonImdb = TitleRating.of(RatingSource.IMDB, preview.imdbRating, votes = null, origin = null)
     val groups = LinkedHashMap<String, MutableList<DetailLink>>()
     val linksByKind = HashMap<LinkKind, MutableList<DetailLink>>()
     for ((index, link) in preview.links.withIndex()) {
         val name = link.name.trim()
-        if (name.isEmpty() || !isRoutable(link.url)) continue
+        if (name.isEmpty() || !isRoutable(link.url, webLinks)) continue
         when (link.category) {
             Link.IMDB -> if (imdbLink == null) imdbLink = LINK_PREFIX + index
             Link.SHARE -> {}
@@ -29,7 +30,7 @@ internal fun DetailStore.buildHeader(preview: MetaItemPreview, linked: Boolean, 
             }
         }
     }
-    preview.website?.takeIf(WebUrl::isWeb)?.let { website ->
+    preview.website?.takeIf { webLinks && WebUrl.isWeb(it) }?.let { website ->
         groups.getOrPut(T.detail.links.website) { mutableListOf() }.add(DetailLink(WEBSITE_LINK, websiteLabel(website)))
     }
     val runtime = DetailText.runtime(preview.runtime)
@@ -74,7 +75,7 @@ internal const val WEBSITE_LINK = "website"
 /** The website as its link reads: `hbo.com/the-last-of-us`, without the scheme, `www.` or a closing slash. */
 private fun websiteLabel(url: String) = url.substringAfter("://").removePrefix("www.").trimEnd('/')
 
-private fun isRoutable(url: String) = DeepLink.parse(url) != null || WebUrl.isWeb(url)
+private fun isRoutable(url: String, webLinks: Boolean) = DeepLink.parse(url) != null || webLinks && WebUrl.isWeb(url)
 
 /** Genres shown in the header's info line. */
 private const val INFO_LINE_GENRES = 2

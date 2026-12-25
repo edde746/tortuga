@@ -293,6 +293,19 @@ class LibraryRepository internal constructor(private val db: Db) {
         return marks
     }
 
+    /**
+     * Keeps [certifications], the age ratings [meta]'s addon sent, with its title's item, if there is one: by them a kids
+     * profile judges it where only the library's copy is at hand. Not a change of the user's: `_mtime` stays.
+     */
+    suspend fun keepCertifications(profileId: String, meta: MetaItem, certifications: List<String>) {
+        if (certifications.isEmpty()) return
+        db.write {
+            val row = rowOf(profileId, meta.id, meta) ?: return@write
+            val kept = row.copy(certifications = encodeCertifications(certifications))
+            if (kept != row) q.libraryItemQueries.upsert(kept.copy(hlc = tick().toString(), dirty = true))
+        }
+    }
+
     /** Stores Stremio's watched-videos bitfield ([LibraryItemState.watchedVideos]) as given. */
     suspend fun setWatchedVideos(profileId: String, itemId: String, watchedVideos: String?) {
         mutate(profileId, itemId) { it.copy(watched = watchedVideos) }
@@ -414,7 +427,13 @@ class LibraryRepository internal constructor(private val db: Db) {
 
     /** [row] with [meta]'s fields, its poster as [keptPoster] keeps it. */
     private fun Tx.withMeta(row: Library_item, meta: MetaSnapshot) =
-        row.copy(type = meta.type, name = meta.name, poster = keptPoster(meta, row.poster), poster_shape = meta.posterShape)
+        row.copy(
+            type = meta.type,
+            name = meta.name,
+            poster = keptPoster(meta, row.poster),
+            poster_shape = meta.posterShape,
+            certifications = encodeCertifications(meta.certifications) ?: row.certifications,
+        )
 
     /**
      * The poster the item keeps of [meta]: its own, unless it is a file on this device (the artwork a download saved,
@@ -464,6 +483,7 @@ class LibraryRepository internal constructor(private val db: Db) {
             server_version = tombstone?.server_version,
             dirty = true,
             deleted = false,
+            certifications = encodeCertifications(meta.certifications),
         )
     }
 
@@ -592,4 +612,5 @@ internal fun Library_item.toModel() = LibraryItem(
         watchedVideos = watched,
         noNotif = no_notif,
     ),
+    certifications = decodeCertifications(certifications).orEmpty(),
 )

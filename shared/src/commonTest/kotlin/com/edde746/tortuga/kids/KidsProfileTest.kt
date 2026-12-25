@@ -37,7 +37,6 @@ import com.edde746.tortuga.strings.isolate
 import com.edde746.tortuga.trackers.ids.FixtureMappings
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.days
@@ -126,6 +125,23 @@ class KidsProfileTest {
             w.addonPaths.filter { "family" in it },
             "its first page and five more",
         )
+        app.close()
+    }
+
+    @Test
+    fun aRowTheUserScrolledFarStillFillsWhenItRunsShort() = runTest {
+        val w = kidsWorld()
+        // Seven pages of films that all pass, then pages of which four in ten do.
+        for (n in 0..9) w.catalog(if (n == 0) "movie/family" else "movie/family/skip=${n * 10}", *page(n, rated = if (n < 7) 10 else 4).toTypedArray())
+        val app = w.open()
+        val board = app.boardStore()
+        runCurrent()
+        val row = board.state.value.rows.indexOfFirst { it.title.startsWith("\u2068Family\u2069") }
+        repeat(7) {
+            board.loadNextPage(row)
+            runCurrent()
+        }
+        assertEquals(80, board.ids("Family")?.size, "the short pages fill as the first ones would")
         app.close()
     }
 
@@ -419,12 +435,67 @@ class KidsProfileTest {
             app.playback.play(DEADPOOL.playRequest(), playerId = null)
             runCurrent()
             assertEquals(emptyList(), w.platform.playbacks)
-            assertNotEquals<Route>(Route.Player, app.navigator.current)
+            assertEquals<Route>(Route.Detail("movie", DEADPOOL.id), app.navigator.current, "its page says why")
         }
+        assertEquals(listOf(Route.Board, Route.Detail("movie", DEADPOOL.id)), app.navigator.backStack.value)
         app.playback.play(TOY_STORY.playRequest(), playerId = null)
         runCurrent()
         assertEquals(1, w.platform.playbacks.size)
         assertEquals(Route.Player, app.navigator.current)
+        app.close()
+    }
+
+    /** A link names the title and the video apart: one that pairs an allowed title with another title's video. */
+    @Test
+    fun aLinksVideoThatIsntTheTitlesOwnDoesntOpen() = runTest {
+        val w = kidsWorld()
+        val app = w.open()
+        app.openLink(DeepLink.Detail("movie", TOY_STORY.id, videoId = DEADPOOL.id))
+        val detail = app.detailStore(app.navigator.current as Route.Detail)
+        runCurrent()
+        assertEquals(TOY_STORY.name, (detail.state.value.body as? DetailBody.Page)?.header?.title)
+        assertTrue(w.addonPaths.none { DEADPOOL.id in it }, "nothing asked for the other title: ${w.addonPaths}")
+        assertTrue(app.navigator.backStack.value.none { it is Route.Streams && it.videoId == DEADPOOL.id })
+        app.close()
+    }
+
+    @Test
+    fun aKidsProfilesTitleOpensNoWebPage() = runTest {
+        val w = kidsWorld()
+        w.fields[TOY_STORY.id] = """"links":[{"name":"Pixar","category":"Studios","url":"https://www.pixar.example/"}],"website":"https://toystory.example/",
+            "trailerStreams":[{"title":"Trailer","ytId":"v-PjgYDrg70"}]"""
+        fun links(app: AppSession): Int {
+            val detail = app.detailStore(Route.Detail("movie", TOY_STORY.id))
+            runCurrent()
+            val header = (detail.state.value.body as DetailBody.Page).header
+            return header.linkGroups.sumOf { it.links.size } + detail.state.value.trailers.size
+        }
+        val adult = w.open(w.parent)
+        assertEquals(3, links(adult), "a studio, the website and a YouTube trailer")
+        adult.close()
+        val kids = w.open()
+        assertEquals(0, links(kids))
+        kids.close()
+    }
+
+    /** An age rating only the addon sends decides in Library too, where the catalog item isn't at hand. */
+    @Test
+    fun aTitleItsAddonRatesTooOldLeavesTheLibraryOnceItsPageLoaded() = runTest {
+        val w = kidsWorld()
+        w.graph.data.settings.set(w.kids.id, ProfileSetting.KidsAllowUnrated, true)
+        w.sent[TWELVE_ANGRY_MEN.id] = "TV-MA"
+        w.graph.data.library.addToLibrary(w.kids.id, TWELVE_ANGRY_MEN.snapshot())
+        val app = w.open()
+        val library = app.libraryStore()
+        runCurrent()
+        assertEquals(ids(TWELVE_ANGRY_MEN), library.state.value.items.map { it.id }, "nothing rates it yet")
+
+        app.openLink(DeepLink.Detail("movie", TWELVE_ANGRY_MEN.id))
+        val detail = app.detailStore(app.navigator.current as Route.Detail)
+        runCurrent()
+        assertTrue(detail.state.value.body is DetailBody.Blocked)
+        assertEquals(emptyList(), library.state.value.items.map { it.id })
+        assertEquals(listOf("TV-MA"), w.graph.data.library.item(w.kids.id, TWELVE_ANGRY_MEN.id)?.certifications)
         app.close()
     }
 

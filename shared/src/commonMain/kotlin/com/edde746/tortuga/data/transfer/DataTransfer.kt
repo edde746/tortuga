@@ -327,6 +327,7 @@ internal fun mergeItem(local: LibraryItemBody, file: LibraryItemBody, fileNewer:
             ctime = file.ctime ?: local.ctime,
             removed = if (local.inLibrary) local.removed else file.removed,
             temp = if (local.inLibrary) local.temp else file.temp,
+            certifications = file.certifications ?: local.certifications,
         )
     }
     if (takeProgress) {

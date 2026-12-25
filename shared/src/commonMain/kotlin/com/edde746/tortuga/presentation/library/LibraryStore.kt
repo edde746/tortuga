@@ -181,7 +181,7 @@ class LibraryStore internal constructor(
     }
 
     private fun buildState(): LibraryUiState {
-        val visible = if (kids == null) all else all.filter { kids.shows(it.type, it.id, preview = null) }
+        val visible = if (kids == null) all else all.filter { kids.shows(it.type, it.id, preview = null, it.certifications) }
         // A kids profile's items waiting for their verdicts.
         val judging = kids != null && all.any { kids.verdictNow(it.type, it.id, preview = null) == null }
         val filtered = visible.filter { type == null || it.type == type }

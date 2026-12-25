@@ -109,6 +109,9 @@ internal class KidsWorld(private val scope: TestScope, val platform: FakeAppPlat
     /** The age rating the addon sends with a title, by id. */
     val sent = mutableMapOf<String, String>()
 
+    /** More JSON fields of a title's catalog items and meta, by id (`"trailerStreams":[…]`). */
+    val fields = mutableMapOf<String, String>()
+
     /** The release dates of each series' episodes, by id, as the addon's calendar catalog dates them. */
     val episodes = mutableMapOf<String, List<String>>()
 
@@ -158,7 +161,8 @@ internal class KidsWorld(private val scope: TestScope, val platform: FakeAppPlat
 
     private fun RatedTitle.item(): String {
         val certification = sent[id]?.let { ""","certification":"$it"""" }.orEmpty()
-        return """{"id":"$id","type":"$type","name":"$name","poster":"https://img.example/$id.jpg"$certification}"""
+        val more = fields[id]?.let { ",$it" }.orEmpty()
+        return """{"id":"$id","type":"$type","name":"$name","poster":"https://img.example/$id.jpg"$certification$more}"""
     }
 }
 

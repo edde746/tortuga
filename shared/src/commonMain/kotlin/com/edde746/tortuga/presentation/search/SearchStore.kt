@@ -395,7 +395,7 @@ class SearchStore internal constructor(
                     val more = pages[index]
                     val walk = paging[index].walk
                     // On a kids profile, the results its walk shows.
-                    val items = (walk?.shown ?: more.after(state.content)).marked(titleMarks, downloads, watchlists, captions)
+                    val items = (walk?.shown ?: more.after(state.content)).marked(titleMarks, downloads, watchlists, captions, kids?.active?.value == true)
                     when {
                         walk == null || items.isNotEmpty() ->
                             SearchGroup(keys[index], titles[index], name, SearchGroupStatus.Ready(more.loading), items = items)

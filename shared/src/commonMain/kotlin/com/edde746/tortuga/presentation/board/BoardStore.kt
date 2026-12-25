@@ -649,11 +649,11 @@ class BoardStore internal constructor(
                 )
             }
             // Kept marked, so an unchanged first page stays the same list.
-            row.items = row.items.marked(marks, downloads, watchlists, captions)
+            row.items = row.items.marked(marks, downloads, watchlists, captions, kids = false)
             val feed = row.feed
             val service = row.lists?.source?.service
             // On a kids profile, the cards its walk shows ([FeedRow.emptyAfterFill]); the titles left out stay out.
-            val items = row.shown().marked(marks, downloads, watchlists, captions)
+            val items = row.shown().marked(marks, downloads, watchlists, captions, kids?.active?.value == true)
             BoardRow(
                 key = row.key,
                 title = when (feed) {
@@ -680,7 +680,7 @@ class BoardStore internal constructor(
         // Every row left out has answered empty or is hidden, so an empty list with nothing in progress is final.
         val settled = addonsKnown && layout != null && collectionsKnown && continueWatchingKnown && trackers.none { it.listing }
         continueWatching = continueWatching.withMenuMarks(downloads, watchlists)
-        val continueCards = if (kids == null) continueWatching else continueWatching.filter { kids.shows(it.type, it.id, preview = null) }
+        val continueCards = if (kids == null) continueWatching else continueWatching.filter { kids.shows(it.type, it.id, preview = null, it.certifications) }
         val empty = settled && boardRows.isEmpty() && continueCards.isEmpty()
         return BoardUiState(
             continueWatching = continueCards,

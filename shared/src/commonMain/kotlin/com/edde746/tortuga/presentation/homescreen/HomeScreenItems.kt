@@ -47,6 +47,7 @@ interface HomeScreen {
  * @param link what selecting it opens: its video resuming, as its Continue Watching card does ([HomeScreenLink.Play]),
  *   or the title's Detail when the library doesn't know the video.
  * @param detailLink the title's Detail ([HomeScreenLink.Detail]).
+ * @param certifications the age ratings its addon sent, by which a kids profile leaves it out ([passing]).
  */
 data class HomeScreenItem(
     val profileId: String,
@@ -65,6 +66,7 @@ data class HomeScreenItem(
     val lastEngagedMillis: Long,
     val link: String,
     val detailLink: String,
+    val certifications: List<String> = emptyList(),
 ) {
     enum class Kind { MOVIE, EPISODE }
 }
@@ -97,7 +99,7 @@ fun AppGraph.homeScreenItems(profileId: String): Flow<List<HomeScreenItem>> =
  * whenever a verdict may have changed.
  */
 internal fun Flow<List<HomeScreenItem>>.passing(kids: KidsGate): Flow<List<HomeScreenItem>> =
-    combine(this, kids.changes) { items, _ -> items.filter { kids.shows(it.type, it.id, preview = null) } }.distinctUntilChanged()
+    combine(this, kids.changes) { items, _ -> items.filter { kids.shows(it.type, it.id, preview = null, it.certifications) } }.distinctUntilChanged()
 
 internal fun LibraryItem.toHomeScreenItem(profileId: String): HomeScreenItem {
     val videoId = state.videoId
@@ -120,5 +122,6 @@ internal fun LibraryItem.toHomeScreenItem(profileId: String): HomeScreenItem {
         lastEngagedMillis = state.lastWatched ?: mtime,
         link = videoId?.let { HomeScreenLink.Play(profileId, type, id, it).toUrl() } ?: detailLink,
         detailLink = detailLink,
+        certifications = certifications,
     )
 }

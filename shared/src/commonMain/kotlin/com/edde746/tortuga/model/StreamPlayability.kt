@@ -36,6 +36,14 @@ sealed interface StreamPlayability {
     fun forBuild(opensVideoInOtherApps: Boolean): StreamPlayability =
         if (opensVideoInOtherApps || this is Playable || this is Unsupported) this else Unsupported(UnsupportedSource.OTHER)
 
+    /**
+     * This, on a profile that is a kids profile ([kids]) or not: no web page opens on a kids profile
+     * (`AppSession.openUrl`), so one of those ([YouTube], an [External] page) can't be played there; a `stremio:` link
+     * the app routes can.
+     */
+    fun forProfile(kids: Boolean): StreamPlayability =
+        if (kids && (this is YouTube || this is External && deepLink == null)) Unsupported(UnsupportedSource.OTHER) else this
+
     companion object {
         fun of(source: StreamSource): StreamPlayability = when (source) {
             is StreamSource.Url -> when (WebUrl.scheme(source.url)) {
@@ -68,7 +76,7 @@ sealed interface StreamPlayability {
  * Why a stream can't be played. [OTHER]: a URL scheme other than HTTP(S) (`rtmp:`, `file:`), an external link that is
  * neither HTTP(S) nor `stremio:` (`file:`, a Windows path, another app's scheme), an external link only for another
  * platform (`androidTvUrl`, `tizenUrl`, `webosUrl`), or a stream that opens outside the player in a build that opens no
- * video in other apps ([StreamPlayability.forBuild]). [PEER_TO_PEER] includes a peer-to-peer link. [REGION]: its
- * `countryWhitelist` leaves out the device's region.
+ * video in other apps ([StreamPlayability.forBuild]) or on a kids profile ([StreamPlayability.forProfile]).
+ * [PEER_TO_PEER] includes a peer-to-peer link. [REGION]: its `countryWhitelist` leaves out the device's region.
  */
 enum class UnsupportedSource { PEER_TO_PEER, NNTP, ARCHIVE, OTHER, REGION }

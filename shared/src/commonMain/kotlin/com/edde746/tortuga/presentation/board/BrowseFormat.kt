@@ -112,14 +112,15 @@ internal fun List<MetaItemPreview>.toCards(opensVideoInOtherApps: Boolean): List
 /**
  * The cards with their titles' library state from [marks] ([MetaCard.watched], [MetaCard.inLibrary]), their
  * downloads' from [downloads] ([MetaCard.download]), their Watchlist entries from [watchlists]
- * ([MetaCard.watchlist]) and [caption] ([MetaCard.caption]); the same list when no card's differs, the same card where
- * it doesn't.
+ * ([MetaCard.watchlist]) and [caption] ([MetaCard.caption]); on a kids profile ([kids]) without a trailer that opens a
+ * web page ([MetaCard.trailer]). The same list when no card's differs, the same card where it doesn't.
  */
 internal fun List<MetaCard>.marked(
     marks: Map<String, TitleMark>,
     downloads: DownloadMarks?,
     watchlists: WatchlistMarks?,
     caption: Boolean,
+    kids: Boolean,
 ): List<MetaCard> {
     fun MetaCard.marked(): MetaCard {
         val mark = marks[id]
@@ -127,10 +128,13 @@ internal fun List<MetaCard>.marked(
         val inLibrary = mark?.inLibrary == true
         val download = downloads.menuDownload(type, id, videoId = null)
         val watchlist = watchlists?.menu(type, id)
-        if (this.watched == watched && this.inLibrary == inLibrary && this.download == download && this.watchlist == watchlist && this.caption == caption) {
+        val trailer = trailer && (!kids || preview?.trailerStreams.orEmpty().any { it.playability.forProfile(kids) !is StreamPlayability.Unsupported })
+        if (this.watched == watched && this.inLibrary == inLibrary && this.download == download && this.watchlist == watchlist &&
+            this.caption == caption && this.trailer == trailer
+        ) {
             return this
         }
-        return copy(watched = watched, inLibrary = inLibrary, download = download, watchlist = watchlist, caption = caption)
+        return copy(watched = watched, inLibrary = inLibrary, download = download, trailer = trailer, watchlist = watchlist, caption = caption)
     }
     return if (all { it.marked() === it }) this else map { it.marked() }
 }
@@ -149,7 +153,8 @@ internal fun List<ContinueWatchingCard>.withMenuMarks(downloads: DownloadMarks?,
 }
 
 /** What the library keeps of the card's title ([com.edde746.tortuga.presentation.menu.MediaActions]). */
-internal fun MetaCard.snapshot() = MetaSnapshot(id, type, title, posterUrl, posterShape.libraryName)
+internal fun MetaCard.snapshot() =
+    MetaSnapshot(id, type, title, posterUrl, posterShape.libraryName, preview?.certifications.orEmpty())
 
 internal fun ContinueWatchingCard.snapshot() = MetaSnapshot(id, type, title, posterUrl, posterShape.libraryName)
 
@@ -175,6 +180,7 @@ internal fun LibraryItem.toContinueWatchingCard(): ContinueWatchingCard {
         watched = videoWatched(),
         inLibrary = !removed,
         resumes = resumes(),
+        certifications = certifications,
     )
 }
 

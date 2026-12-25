@@ -628,7 +628,7 @@ class DiscoverStore internal constructor(
         val waiting = pendingLink?.let(::waitsForTracker) == true
         val walk = paging.walk
         // On a kids profile, the cards its walk shows.
-        val items = (walk?.shown ?: cards()).marked(titleMarks, downloads, watchlists, captions)
+        val items = (walk?.shown ?: cards()).marked(titleMarks, downloads, watchlists, captions, kids?.active?.value == true)
         // A kids profile's cards waiting for their verdicts.
         val judging = walk?.judging == true
         return DiscoverUiState(
