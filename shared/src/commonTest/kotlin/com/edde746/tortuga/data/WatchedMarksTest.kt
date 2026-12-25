@@ -6,6 +6,7 @@ import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.model.MetaItemPreview
 import com.edde746.tortuga.model.SeriesInfo
 import com.edde746.tortuga.model.Video
+import com.edde746.tortuga.presentation.board.finishedSeries
 import com.edde746.tortuga.watch.media.RoomMedia
 import com.edde746.tortuga.watch.media.minimalMeta
 import kotlinx.coroutines.test.runTest
@@ -151,6 +152,23 @@ class WatchedMarksTest {
         assertEquals(emptyList(), watched())
         assertEquals(null to 0L, state.videoId to state.timeOffset, "it rests on no episode: Play offers the first")
         assertEquals(0, state.timeWatched)
+    }
+
+    /** No addon answers for the series' last videos: its item alone says whether an episode is left. */
+    @Test
+    fun aSeriesMarkedToItsEndCountsAsWatchedWithoutAnAnswer() = runTest {
+        suspend fun finished() = finishedSeries(listOfNotNull(data.library.item(p, "tt9")), emptyList(), Instant.fromEpochMilliseconds(clock.now))
+        data.library.upsertFromMeta(p, MetaSnapshot("tt9", "series", "Show", null, "poster"))
+        data.library.recordProgress(p, "tt9", "tt9:1:2", 40_000, 100_000, show)
+        assertEquals(emptySet(), finished())
+        data.library.markAllWatched(p, show, watched = true)
+        assertEquals(setOf("tt9"), finished())
+
+        data.library.markVideoWatched(p, show, "tt9:2:2", watched = false)
+        assertEquals(emptySet(), finished(), "S2E2 is left")
+        data.library.recordProgress(p, "tt9", "tt9:2:2", 40_000, 100_000, show)
+        data.library.markVideoWatched(p, show, "tt9:2:2", watched = true)
+        assertEquals(setOf("tt9"), finished(), "marked by hand; S2E3 isn't out")
     }
 
     @Test

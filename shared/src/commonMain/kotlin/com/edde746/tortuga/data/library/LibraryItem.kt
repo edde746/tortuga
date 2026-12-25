@@ -95,19 +95,20 @@ data class TitleMark(
  * position. An episode pointer whose video [meta]'s marks have watched moves past the watched videos to the next one out
  * by [now], at its start (Up next, as stremio-core's `advance_to_video` leaves it), or with none out the position
  * clears and the series leaves Continue Watching until its next episode is out
- * ([com.edde746.tortuga.presentation.calendar.newEpisodesUpNext]). A movie keeps its position (resumable until its
- * credits), and a pointer without a position stays as it is.
+ * ([com.edde746.tortuga.presentation.calendar.newEpisodesUpNext]), flagged watched as after playing that episode to its
+ * end, however it was marked. A movie keeps its position (resumable until its credits), and a pointer without a position
+ * stays where it is.
  *
  * Every library write that knows the meta ends with it ([LibraryRepository]), Continue Watching applies it to what
  * writers without the meta stored ([LibraryRepository.settleContinueWatching]), and Detail reads through it.
  */
 internal fun LibraryItemState.settled(meta: MetaItem, now: Instant): LibraryItemState {
     val current = videoId ?: return this
-    if (timeOffset <= 0 || !meta.isEpisode(current)) return this
+    if (!meta.isEpisode(current)) return this
     val marks = WatchedBitField.of(watchedVideos, meta)
     if (!marks.isWatched(current)) return this
-    val next = meta.nextUnwatched(current, marks, now) ?: return copy(timeOffset = 0)
-    return copy(videoId = next.id, timeWatched = 0, flaggedWatched = 0, timeOffset = 1)
+    val next = meta.nextUnwatched(current, marks, now) ?: return copy(timeOffset = 0, flaggedWatched = 1)
+    return if (timeOffset <= 0) this else copy(videoId = next.id, timeWatched = 0, flaggedWatched = 0, timeOffset = 1)
 }
 
 /** What the library needs from a meta: enough to list the item before its meta is fetched again. */

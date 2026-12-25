@@ -231,7 +231,8 @@ class LibraryRepository internal constructor(private val db: Db) {
      * Marks one video of [meta] watched or unwatched ([WatchedBitField]; stremio-core `MarkVideoAsWatched`), creating
      * the item (not in the library) to mark one watched. Marking watched moves `lastWatched` up to the video's
      * release date if that is later; an item that rests on a video now watched moves on ([LibraryItemState.settled]).
-     * Unmarking the video the item rests on clears its watched flag too, so playing it again counts as a watch.
+     * Unmarking one clears the watched flag of the video the item rests on, unless that is watched with nothing out left
+     * after it: playing it again counts as a watch, and the series has an episode left.
      * Returns whether the video's mark changed: never over a stored field that can't be read ([marksToChange]).
      * [played]: the video was played to its end where nothing recorded it (a player app that reports nothing): an item
      * without a position moves on from it, as after a playback here ([movedOnFrom]).
@@ -250,7 +251,7 @@ class LibraryRepository internal constructor(private val db: Db) {
         marks.set(videoId, watched)
         var next = row.copy(watched = marks.serialize())
         if (watched) next = next.copy(last_watched = laterOf(next.last_watched, video.released))
-        if (!watched && row.video_id == videoId) next = next.copy(flagged_watched = 0)
+        if (!watched) next = next.copy(flagged_watched = 0)
         if (played) next = movedOnFrom(next, meta, videoId)
         save(next, meta)
         changed
@@ -260,7 +261,7 @@ class LibraryRepository internal constructor(private val db: Db) {
      * Marks the videos of [season] (0 for specials) watched or unwatched (stremio-core `MarkSeasonAsWatched`). Unlike
      * Stremio, marking watched leaves videos released after now unmarked, so an episode doesn't arrive already
      * watched. An item that rests on a video now watched moves on past the watched videos ([LibraryItemState.settled]);
-     * one resting on a video now unwatched loses its watched flag ([markVideoWatched]).
+     * unmarking clears its watched flag as [markVideoWatched] does.
      * Returns the videos whose mark changed, in the season's order: none over a stored field that can't be read
      * ([marksToChange]).
      */
@@ -273,7 +274,7 @@ class LibraryRepository internal constructor(private val db: Db) {
         videos.forEach { marks.set(it.id, watched) }
         var next = row.copy(watched = marks.serialize())
         if (watched) next = next.copy(last_watched = laterOf(next.last_watched, videos.last().released))
-        if (!watched && videos.any { it.id == row.video_id }) next = next.copy(flagged_watched = 0)
+        if (!watched) next = next.copy(flagged_watched = 0)
         save(next, meta)
         changed
     }

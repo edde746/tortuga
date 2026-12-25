@@ -51,9 +51,12 @@ internal fun finishedSeries(items: List<LibraryItem>, metas: List<MetaItem>, now
     }
 }
 
-/** Counted as watched, at no position, and on no episode but one played to its end ([com.edde746.tortuga.data.library.settled]). */
+/**
+ * At no position, and on a watched episode with none out left after it ([com.edde746.tortuga.data.library.settled]), or
+ * counted as watched without one.
+ */
 private val LibraryItem.restsFinished: Boolean
-    get() = isWatched && state.timeOffset == 0L && (state.videoId == null || state.flaggedWatched == 1L)
+    get() = state.timeOffset == 0L && if (state.videoId == null) isWatched else state.flaggedWatched == 1L
 
 /** The first of [metas] with each id and videos. */
 private class Answers(metas: List<MetaItem>) {
