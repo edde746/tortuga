@@ -8,6 +8,7 @@ import com.edde746.tortuga.model.SeriesInfo
 import com.edde746.tortuga.model.Video
 import com.edde746.tortuga.playback.session.PlaybackPosition
 import com.edde746.tortuga.trackers.ids.AnimeListEntry
+import com.edde746.tortuga.trackers.ids.FixtureMappings
 import com.edde746.tortuga.trackers.ids.FribbRow
 import com.edde746.tortuga.trackers.ids.SeasonRef
 import com.edde746.tortuga.trackers.ids.StremioTrackerIdResolver
@@ -533,6 +534,22 @@ class TrackerCoordinatorTest {
         f.drain()
         assertEquals(0 to 1, places(MDBLIST).last())
         assertEquals(1, places(SIMKL).size)
+    }
+
+    /** Simkl reads a season as TVDB's unless it is told: also of a mark that waited in the queue. */
+    @Test
+    fun aTmdbAddonsNumbersAreSentAsTmdbs() = runTest {
+        val f = TrackerFixture(this, idResolver = StremioTrackerIdResolver(FixtureMappings())).also { fixture = it }
+        f.connect(SIMKL)
+        val show = seriesMeta("tt0944947", 2).let { it.copy(preview = it.preview.copy(id = "tmdb:1399")) }
+        f.tracker(SIMKL).failNext("watched", TrackerException.Api(SIMKL, 503))
+        f.coordinator.marks.onMarked(WatchedMark.Video(show, "tt0944947:1:2", watched = true))
+        f.drain()
+        f.coordinator.replayQueuedWrites()
+        f.drain()
+        f.coordinator.marks.onMarked(WatchedMark.Video(show, "tt0944947:1:2", watched = false))
+        f.drain()
+        assertEquals(listOf(true, true, true), f.log.map { it.context?.tmdbNumbers })
     }
 
     /** A card carries no details, and its anime id alone names a film to none of the services that take IMDb ids. */

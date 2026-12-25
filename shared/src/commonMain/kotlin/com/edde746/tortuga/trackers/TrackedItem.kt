@@ -7,9 +7,10 @@ import dev.edde746.trackers.TrackerService
 import kotlinx.serialization.Serializable
 
 /**
- * The item a tracker write is about, for every service: [context] numbers an episode as IMDb and TVDB do, [tmdb] is its
- * place on Trakt and MDBList where the two differ, and [contentType] decides which accounts take it. While it is
- * [unplaced], [tmdb] is the addon's own number and nothing of it may go to those two; [meta] is the title to place it by.
+ * The item a tracker write is about, for every service: [context] numbers an episode as IMDb and TVDB do, or as TMDB
+ * where nothing else is known ([TrackerContext.tmdbNumbers]), [tmdb] is its place on Trakt and MDBList where the two
+ * differ, and [contentType] decides which accounts take it. While it is [unplaced], [tmdb] is the addon's own number and
+ * nothing of it may go to those two; [meta] is the title to place it by.
  */
 internal data class TrackedItem(
     val context: TrackerContext,
@@ -20,7 +21,11 @@ internal data class TrackedItem(
 ) {
     /** The item as [service] numbers it. */
     fun on(service: TrackerService): TrackerContext =
-        if (tmdb == null || service !in TMDB_NUMBERED) context else context.copy(season = tmdb.season, episode = tmdb.episode)
+        if (tmdb == null || service !in TMDB_NUMBERED) {
+            context
+        } else {
+            context.copy(season = tmdb.season, episode = tmdb.episode, tmdbNumbers = unplaced == null)
+        }
 
     /** [unplaced], where [service] is one that has to wait for the place. */
     fun unplacedOn(service: TrackerService): Unplaced? = unplaced.takeIf { service in TMDB_NUMBERED }

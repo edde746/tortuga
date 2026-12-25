@@ -32,7 +32,7 @@ class StremioTrackerIdResolverTest {
     fun catalogIdsPassThroughAndNeverTouchTheDatasetsWithoutAnAnimeTracker() = runTest {
         assertEquals(ResolvedIds(ExternalIds(imdb = "tt0944947"), season = 1, episode = 2), resolve("tt0944947:1:2", animeIds = false))
         assertEquals(ResolvedIds(ExternalIds(imdb = "tt0111161")), resolve("tt0111161", "movie", animeIds = false))
-        assertEquals(ResolvedIds(ExternalIds(tmdb = 1399), season = 3, episode = 10), resolve("tmdb:1399:3:10", animeIds = false))
+        assertEquals(ResolvedIds(ExternalIds(tmdb = 1399), season = 3, episode = 10, tmdbNumbers = true), resolve("tmdb:1399:3:10", animeIds = false))
         assertEquals(ResolvedIds(ExternalIds(imdb = "tt5626028"), season = 2, episode = 5), resolve("tt5626028:2:5", animeIds = false))
         assertEquals(0, mappings.loads)
     }
@@ -41,7 +41,7 @@ class StremioTrackerIdResolverTest {
     fun theMetaFillsTheOtherCatalogId() = runTest {
         val thrones = meta("tmdb:1399", imdbId = "tt0944947")
         assertEquals(
-            ResolvedIds(ExternalIds(imdb = "tt0944947", tmdb = 1399), season = 1, episode = 2),
+            ResolvedIds(ExternalIds(imdb = "tt0944947", tmdb = 1399), season = 1, episode = 2, tmdbNumbers = true),
             resolve("tmdb:1399:1:2", meta = thrones, animeIds = false),
         )
         // Links: an IMDb title page, and a TMDB page in the item's own namespace only.
@@ -219,6 +219,28 @@ class StremioTrackerIdResolverTest {
             assertEquals(2 to 1, found.episodeAt(), videoId)
             assertEquals(SeriesInfo(1, 29), found?.tmdb, videoId)
         }
+    }
+
+    /** Which numbering season and episode are in, whatever ids the episode has. */
+    @Test
+    fun aPlaceOnlyTmdbHasIsMarkedAsTmdbs() = runTest {
+        val onTmdbAlone = StremioTrackerIdResolver(
+            InlineMappings(FribbRow(type = "TV", anidb = 90001, mal = 90001, imdb = "tt9000001", tmdbTv = 900001, tmdbSeason = 2)),
+        )
+        suspend fun numbers(metaId: String, videoId: String, meta: MetaItem? = null, of: StremioTrackerIdResolver = onTmdbAlone) =
+            of.resolve(TrackerItem(metaId, "series", videoId, meta), animeIds = true)?.let { it.episodeAt() to it.tmdbNumbers }
+        assertEquals((1 to 2) to true, numbers("tmdb:1399", "tt0944947:1:2"), "a TMDB addon's episode under IMDb's id")
+        assertEquals((1 to 2) to false, numbers("tt0944947", "tt0944947:1:2"))
+        val own = meta(
+            "myaddon:got",
+            links = listOf(Link("TMDB", "other", "https://www.themoviedb.org/tv/1399")),
+            videos = listOf(Video("myaddon:got-1-3", seriesInfo = SeriesInfo(1, 3))),
+        )
+        assertEquals((1 to 3) to true, numbers("myaddon:got", "myaddon:got-1-3", own), "an addon's own id with a TMDB link")
+        assertEquals((2 to 4) to true, numbers("mal:90001", "mal:90001:4"), "a list entry with no place on TVDB")
+        assertEquals((2 to 4) to false, numbers("kitsu:12268", "kitsu:12268:4", of = resolver), "one with a place there")
+        val addons = meta("mal:90001", videos = listOf(Video("mal:90001:4", imdb = ImdbEpisode("tt9000001", 1, 16))))
+        assertEquals((1 to 16) to false, numbers("mal:90001", "mal:90001:4", addons), "the addon's IMDb episode")
     }
 
     @Test

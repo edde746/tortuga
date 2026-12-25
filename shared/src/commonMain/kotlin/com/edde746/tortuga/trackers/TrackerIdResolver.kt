@@ -36,6 +36,7 @@ data class TrackerItem(
  * @param episode as [season].
  * @param animeEpisode the episode's number on the anime list entry, for MyAnimeList and AniList.
  * @param animeProgress episodes watched on the entry, this one included, when known (otherwise [animeEpisode]).
+ * @param tmdbNumbers [season] and [episode] are TMDB's: a TMDB addon's own, or the datasets' where only TMDB has a place.
  * @param tmdb an anime's episode on TMDB's seasons, as the datasets count it: from 1 in each season.
  * @param isAnime the title is an anime, also where no single list entry is it ([anime] is null): a whole show of several
  *   seasons, a special, one of a series of films.
@@ -47,6 +48,7 @@ data class ResolvedIds(
     val episode: Int? = null,
     val animeEpisode: Int? = null,
     val animeProgress: Int? = null,
+    val tmdbNumbers: Boolean = false,
     val tmdb: SeriesInfo? = null,
     val isAnime: Boolean = anime != null,
 )

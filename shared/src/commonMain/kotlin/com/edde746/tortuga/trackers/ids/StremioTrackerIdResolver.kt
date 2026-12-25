@@ -69,7 +69,7 @@ class StremioTrackerIdResolver internal constructor(private val mappings: AnimeM
         if (meta != null) ids = ids.copy(imdb = ids.imdb ?: meta.imdb, tmdb = ids.tmdb ?: meta.tmdb(movie))
         val season = id.season
         val episode = id.episode
-        val plain = ResolvedIds(ids, season = season, episode = episode)
+        val plain = ResolvedIds(ids, season = season, episode = episode, tmdbNumbers = season != null && numbering == AnimeListProvider.TMDB)
         if (!animeIds) return plain
 
         val fribb = mappings.fribb() ?: return plain
@@ -108,6 +108,7 @@ class StremioTrackerIdResolver internal constructor(private val mappings: AnimeM
             season = tvdb?.season ?: season,
             episode = tvdb?.episode ?: episode,
             animeEpisode = number,
+            tmdbNumbers = numbering == AnimeListProvider.TMDB && tvdb == null,
             tmdb = tmdb,
             isAnime = true,
         )
@@ -153,6 +154,7 @@ class StremioTrackerIdResolver internal constructor(private val mappings: AnimeM
         val named = if (entryEpisode != null) meta?.video != null else meta != null && (meta.imdb != null || meta.tmdb(movie) != null)
         val row = if (animeIds || !named) mappings.fribb()?.byEntry(id)?.firstOrNull() else null
         var tmdb: SeriesInfo? = null
+        var tmdbNumbers = false
         if (row != null) {
             anime = AnimeIds(
                 mal = anime.mal ?: row.mal,
@@ -166,9 +168,11 @@ class StremioTrackerIdResolver internal constructor(private val mappings: AnimeM
                 val lists = if (row.anidb != null) mappings.animeLists() else null
                 fun placed(provider: AnimeListProvider) = row.episodeOn(provider, entryEpisode, lists, anidbNumber = id.list == StremioId.AnimeList.ANIDB)
                 val onTmdb = placed(AnimeListProvider.TMDB)
-                val place = placed(AnimeListProvider.TVDB) ?: onTmdb
+                val onTvdb = placed(AnimeListProvider.TVDB)
+                val place = onTvdb ?: onTmdb
                 season = place?.season
                 episode = place?.episode
+                tmdbNumbers = onTvdb == null && onTmdb != null
                 tmdb = onTmdb?.let { SeriesInfo(it.season, it.episode) }
             }
         }
@@ -182,9 +186,19 @@ class StremioTrackerIdResolver internal constructor(private val mappings: AnimeM
                 ids = ids.copy(imdb = video.id)
                 season = video.season
                 episode = video.episode
+                tmdbNumbers = false
             }
         }
-        return ResolvedIds(ids, anime.takeUnless { it.isEmpty }, season, episode, animeEpisode = entryEpisode, tmdb = tmdb, isAnime = true)
+        return ResolvedIds(
+            ids = ids,
+            anime = anime.takeUnless { it.isEmpty },
+            season = season,
+            episode = episode,
+            animeEpisode = entryEpisode,
+            tmdbNumbers = tmdbNumbers,
+            tmdb = tmdb,
+            isAnime = true,
+        )
     }
 
     /** A film: the first `MOVIE` row, else any (TMDB lists some OVAs and specials as films). */

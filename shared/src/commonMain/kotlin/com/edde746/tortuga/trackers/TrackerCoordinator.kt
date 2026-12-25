@@ -1439,6 +1439,7 @@ class TrackerCoordinator internal constructor(
             episode = number,
             animeEpisode = resolved.animeEpisode,
             animeProgress = resolved.animeProgress ?: resolved.animeEpisode,
+            tmdbNumbers = resolved.tmdbNumbers,
         )
         val tracked = TrackedItem(context, if (resolved.isAnime || animeNamespace) TrackerContentType.ANIME else plain)
         return if (episode && resolved.isAnime && season != null && number != null) onTmdb(tracked, item, resolved, SeriesInfo(season, number)) else tracked
