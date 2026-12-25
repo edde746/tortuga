@@ -494,6 +494,9 @@
         "other": "Đã thêm ${n} tập vào mục Tải xuống"
       },
       "nothingQueued": "Mọi tập đều đã được tải xuống hoặc đang chờ tải xuống.",
+      "withoutStream": {
+        "other": "Không tìm thấy nguồn phát cho ${n} tập"
+      },
       "failedToQueue": "Không thể thêm các tập vào mục Tải xuống.",
       "episode": {
         "download": "Tải xuống tập",

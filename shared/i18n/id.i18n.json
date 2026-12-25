@@ -494,6 +494,9 @@
         "other": "${n} episode ditambahkan ke Unduhan"
       },
       "nothingQueued": "Semua episode sudah diunduh atau dalam antrean.",
+      "withoutStream": {
+        "other": "Tidak ada stream untuk ${n} episode"
+      },
       "failedToQueue": "Tidak dapat menambahkan unduhan.",
       "episode": {
         "download": "Unduh episode",

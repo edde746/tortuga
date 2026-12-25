@@ -3,6 +3,7 @@ package com.edde746.tortuga.presentation.downloads
 import com.edde746.tortuga.downloads.DownloadStatus
 import com.edde746.tortuga.downloads.DownloadStorage
 import com.edde746.tortuga.downloads.FILM
+import com.edde746.tortuga.downloads.QueuedEpisodes
 import com.edde746.tortuga.downloads.SHOW
 import com.edde746.tortuga.downloads.SeasonPick
 import com.edde746.tortuga.downloads.cdnChoice
@@ -247,7 +248,7 @@ class DownloadsStoreTest {
     fun anEpisodeNoStreamWasPickedForPicksOneAndTheStorageFollowsTheDisk() = downloadsTest(fake = true) { h ->
         h.serveStreams { emptyList() }
         val manager = h.install()
-        assertEquals(0, manager.enqueueEpisodes(h.profileId, SHOW, season = 2, SeasonPick.ALL, reference = null))
+        assertEquals(QueuedEpisodes(0, withoutStream = 2), manager.enqueueEpisodes(h.profileId, SHOW, season = 2, SeasonPick.ALL, reference = null))
         h.settle()
         val host = Host()
         val store = assertNotNull(h.graph.downloadsStore(h.profileId, host))

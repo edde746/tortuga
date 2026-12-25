@@ -35,7 +35,7 @@ class LongSeriesDownloadsTest {
         val queued = manager.enqueueEpisodes(h.profileId, show, season = 1, SeasonPick.ALL, reference = null)
         saved.removeListener(listener)
 
-        assertEquals(100, queued)
+        assertEquals(QueuedEpisodes(100, 0), queued)
         assertEquals(1, writes, "the saved details are written once for the whole season")
         assertEquals(show.name, manager.savedMeta(show.type, show.id)?.name)
     }
@@ -53,7 +53,7 @@ class LongSeriesDownloadsTest {
         val queued = manager.enqueueEpisodes(h.profileId, show, season = null, SeasonPick.NEXT_5, reference = null)
         h.settle()
 
-        assertEquals(5, queued)
+        assertEquals(QueuedEpisodes(5, 0), queued)
         assertEquals((500..504).map { "tt0388629:1:$it" }, manager.downloads(h.profileId).first().map { it.videoId }.sorted())
         assertTrue(videos.reads <= 20 * 1_000, "${videos.reads} reads of 1000 videos")
     }
@@ -107,7 +107,7 @@ class LongSeriesDownloadsTest {
         serveCdn(ByteArray(1_000) { it.toByte() })
         serveStreams { videoId -> listOf(urlStream("https://cdn.example/$videoId.mkv")) }
         val manager = install()
-        assertEquals(20, manager.enqueueEpisodes(profileId, SEASON, season = 1, SeasonPick.ALL, reference = null))
+        assertEquals(QueuedEpisodes(20, 0), manager.enqueueEpisodes(profileId, SEASON, season = 1, SeasonPick.ALL, reference = null))
         settle()
         assertTrue(manager.all.value.all { it.status == DownloadStatus.COMPLETED }, "${manager.all.value.map { it.status }}")
     }

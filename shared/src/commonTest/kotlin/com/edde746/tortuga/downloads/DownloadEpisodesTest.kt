@@ -27,7 +27,7 @@ class DownloadEpisodesTest {
 
         val queued = manager.enqueueEpisodes(h.profileId, SHOW, season = 1, SeasonPick.ALL, reference = cdnChoice("x.mkv", bingeGroup = "rel-1080"))
 
-        assertEquals(3, queued)
+        assertEquals(QueuedEpisodes(3, 0), queued)
         assertEquals(listOf("1-1-1080", "1-2-1080", "1-3-1080"), (1..3).map { picked(h, "tt0903747:1:$it") })
     }
 
@@ -40,7 +40,7 @@ class DownloadEpisodesTest {
 
         val queued = manager.enqueueEpisodes(h.profileId, SHOW, season = 1, SeasonPick.ALL, reference = null)
 
-        assertEquals(2, queued, "the episode already queued is skipped")
+        assertEquals(QueuedEpisodes(2, 0), queued, "the episode already queued is skipped")
         assertEquals(listOf("1-2-1080", "1-3-1080"), (2..3).map { picked(h, "tt0903747:1:$it") })
     }
 
@@ -56,7 +56,7 @@ class DownloadEpisodesTest {
 
         val queued = manager.enqueueEpisodes(h.profileId, SHOW, season = 1, SeasonPick.ALL, reference = null)
 
-        assertEquals(2, queued)
+        assertEquals(QueuedEpisodes(2, 0), queued)
         assertEquals(listOf("1-2-720", "1-3-1080"), (2..3).map { picked(h, "tt0903747:1:$it") })
     }
 
@@ -73,7 +73,7 @@ class DownloadEpisodesTest {
         val queued = manager.enqueueEpisodes(h.profileId, SHOW, season = 1, SeasonPick.ALL, reference = null)
         h.settle()
 
-        assertEquals(2, queued)
+        assertEquals(QueuedEpisodes(2, withoutStream = 1), queued)
         assertEquals("1-1-ready", picked(h, "tt0903747:1:1"))
         assertEquals("1-3-ready", picked(h, "tt0903747:1:3"))
         val failed = manager.downloads(h.profileId).first().single { it.videoId == "tt0903747:1:2" }
@@ -92,7 +92,7 @@ class DownloadEpisodesTest {
         val queued = manager.enqueueEpisodes(h.profileId, SHOW, season = null, SeasonPick.UNWATCHED, reference = null)
         h.settle()
 
-        assertEquals(4, queued)
+        assertEquals(QueuedEpisodes(4, 0), queued)
         assertEquals(
             listOf("tt0903747:1:2", "tt0903747:1:3", "tt0903747:2:1", "tt0903747:2:2"),
             manager.downloads(h.profileId).first().sortedBy { it.addedAt * 100 + it.id }.map { it.videoId },
@@ -112,8 +112,29 @@ class DownloadEpisodesTest {
         val queued = manager.enqueueEpisodes(h.profileId, show, season = null, SeasonPick.NEXT_5, reference = null)
         h.settle()
 
-        assertEquals(3, queued)
+        assertEquals(QueuedEpisodes(3, 0), queued)
         assertEquals(setOf("tt0903747:1:3", "tt0903747:2:1", "tt0903747:2:2"), manager.downloads(h.profileId).first().map { it.videoId }.toSet())
+    }
+
+    /** The rule ran the evening the episode came out, before any addon had it. */
+    @Test
+    fun keepSyncedLooksAgainForAnEpisodeItFoundNoStreamFor() = downloadsTest(fake = true) { h ->
+        h.serveCdn(bytes)
+        var out = false
+        h.serveStreams { videoId -> if (out || !videoId.endsWith(":1:1")) releases(videoId) else emptyList() }
+        val manager = h.install()
+        manager.keepSynced(h.profileId, SHOW, KeepSynced(2))
+        h.settle()
+        fun status(videoId: String) = manager.all.value.firstOrNull { it.videoId == videoId }?.status
+        assertEquals(DownloadStatus.FAILED, status("tt0903747:1:1"))
+
+        out = true
+        h.wallClock.now += 31.minutes.inWholeMilliseconds
+        h.network(online = false)
+        h.network(online = true)
+
+        assertEquals(setOf<DownloadStatus?>(DownloadStatus.QUEUED, DownloadStatus.DOWNLOADING), setOf(status("tt0903747:1:1"), status("tt0903747:1:2")))
+        assertNull(status("tt0903747:1:3"), "the rule's two are there")
     }
 
     @Test

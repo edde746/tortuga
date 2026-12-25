@@ -514,6 +514,11 @@
         "other": "${n} épisodes ajoutés aux téléchargements"
       },
       "nothingQueued": "Tous les épisodes sont déjà téléchargés ou en file d’attente.",
+      "withoutStream": {
+        "one": "Aucune source trouvée pour ${n} épisode",
+        "many": "Aucune source trouvée pour ${n} d’épisodes",
+        "other": "Aucune source trouvée pour ${n} épisodes"
+      },
       "failedToQueue": "Impossible d’ajouter les téléchargements.",
       "episode": {
         "download": "Télécharger l’épisode",

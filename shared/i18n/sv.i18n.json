@@ -504,6 +504,10 @@
         "other": "${n} avsnitt tillagda i Nedladdningar"
       },
       "nothingQueued": "Alla avsnitt är redan nedladdade eller i kö.",
+      "withoutStream": {
+        "one": "Ingen ström hittades för ${n} avsnitt",
+        "other": "Ingen ström hittades för ${n} avsnitt"
+      },
       "failedToQueue": "Kunde inte lägga till nedladdningarna.",
       "episode": {
         "download": "Ladda ned avsnittet",

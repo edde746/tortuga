@@ -514,6 +514,11 @@
         "other": "${n} epizod přidáno do fronty stahování"
       },
       "nothingQueued": "Všechny epizody už jsou stažené nebo ve frontě.",
+      "withoutStream": {
+        "one": "Pro ${n} epizodu se nenašel žádný stream",
+        "few": "Pro ${n} epizody se nenašel žádný stream",
+        "other": "Pro ${n} epizod se nenašel žádný stream"
+      },
       "failedToQueue": "Stahování se nepodařilo přidat.",
       "episode": {
         "download": "Stáhnout epizodu",

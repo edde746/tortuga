@@ -514,6 +514,11 @@
         "other": "${n} de episoade adăugate la Descărcări"
       },
       "nothingQueued": "Toate episoadele sunt deja descărcate sau în coadă.",
+      "withoutStream": {
+        "one": "Nu s-a găsit niciun stream pentru ${n} episod",
+        "few": "Nu s-a găsit niciun stream pentru ${n} episoade",
+        "other": "Nu s-a găsit niciun stream pentru ${n} de episoade"
+      },
       "failedToQueue": "Descărcările nu au putut fi adăugate.",
       "episode": {
         "download": "Descarcă episodul",

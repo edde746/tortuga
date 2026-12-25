@@ -504,6 +504,10 @@
         "other": "${n} Folgen zu den Downloads hinzugefügt"
       },
       "nothingQueued": "Alle Folgen sind bereits heruntergeladen oder in der Warteschlange.",
+      "withoutStream": {
+        "one": "Für ${n} Folge wurde kein Stream gefunden",
+        "other": "Für ${n} Folgen wurde kein Stream gefunden"
+      },
       "failedToQueue": "Die Downloads konnten nicht hinzugefügt werden.",
       "episode": {
         "download": "Folge herunterladen",

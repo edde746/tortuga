@@ -216,10 +216,10 @@ class DownloadManager internal constructor(
      * "Download season…": queues [pick] of [season]'s episodes of [meta] (every season's when [season] is null), each
      * episode's stream picked automatically: the same addon and `bingeGroup` as [reference] when given (and as the last
      * download of the series otherwise), else the profile's auto-play rule with its filters; streams an addon marks not
-     * ready are never picked. An episode with no pick is a failed download with
-     * [DownloadFailureKind.NO_STREAM]. Episodes already downloaded or queued are skipped. Returns how many it queued.
+     * ready are never picked. An episode with no pick is a failed download with [DownloadFailureKind.NO_STREAM].
+     * Episodes already downloaded or queued are skipped.
      */
-    suspend fun enqueueEpisodes(profileId: String, meta: MetaItem, season: Int?, pick: SeasonPick, reference: StreamChoice?): Int {
+    suspend fun enqueueEpisodes(profileId: String, meta: MetaItem, season: Int?, pick: SeasonPick, reference: StreamChoice?): QueuedEpisodes {
         started.await()
         userActed()
         val item = env.library.item(profileId, meta)
@@ -985,16 +985,22 @@ class DownloadManager internal constructor(
      * the ones already downloaded or queued (their owners gain [profileId]). Without a [reference] given, the series'
      * last download is it, and while that has no binge group each pick is the next one's, so a season keeps to one
      * release; a release's episode picked elsewhere (not ready there, or missing) leaves the rest in that release.
-     * Returns how many it queued with a stream. The meta is saved once: with the first episode queued, or before for a
-     * Keep synced run ([runRule]).
+     * The meta is saved once: with the first episode queued, or before for a Keep synced run ([runRule]).
      */
-    private suspend fun queueEpisodes(profileId: String, meta: MetaItem, videos: List<Video>, reference: StreamChoice?, keepSynced: Boolean): Int {
-        if (videos.isEmpty()) return 0
+    private suspend fun queueEpisodes(
+        profileId: String,
+        meta: MetaItem,
+        videos: List<Video>,
+        reference: StreamChoice?,
+        keepSynced: Boolean,
+    ): QueuedEpisodes {
+        if (videos.isEmpty()) return QueuedEpisodes(0, 0)
         val addons = env.addons(profileId)
         val settings = env.settings.settings(profileId)
         // A last download whose stream can't be read gives no reference: the picks follow the profile's rules.
         var last = reference ?: (repo.lastWithStream(meta.id)?.stream as? DownloadStream.Picked)?.choice
         var queued = 0
+        var withoutStream = 0
         var keepSavedMeta = keepSynced
         for (video in videos) {
             val existing = repo.byVideo(meta.id, video.id)
@@ -1008,9 +1014,11 @@ class DownloadManager internal constructor(
             if (choice != null) {
                 queued++
                 if (reference == null && last?.stream?.behaviorHints?.bingeGroup == null) last = choice
+            } else {
+                withoutStream++
             }
         }
-        return queued
+        return QueuedEpisodes(queued, withoutStream)
     }
 
     // ---- Extras -------------------------------------------------------------------------------------------------------
@@ -1150,8 +1158,14 @@ class DownloadManager internal constructor(
         var missing = target - kept
         if (missing <= 0) return ran(RuleRun(0, meta.name), failed)
         val byVideo = rows.associateBy { it.videoId }
+        val candidates = picker.syncCandidates(meta, item, env.clock.now())
+        // First the episodes an earlier run found no stream for (it looked before one was out, or an addon timed out) and
+        // the ones whose file is gone; one still without a stream leaves its place to a later episode.
+        val again = candidates.filter { byVideo[it.id]?.failure?.kind in FETCHED_AGAIN }.take(missing)
+        val retried = queueEpisodes(profileId, meta, again, reference = null, keepSynced = true).queued
+        missing -= retried
         val wanted = mutableListOf<Video>()
-        for (video in picker.syncCandidates(meta, item, env.clock.now())) {
+        for (video in candidates) {
             if (missing <= 0) break
             val existing = byVideo[video.id]
             if (existing != null && existing.status != DownloadStatus.CANCELLED) {
@@ -1164,9 +1178,9 @@ class DownloadManager internal constructor(
             wanted += video
             missing--
         }
-        val queued = queueEpisodes(profileId, meta, wanted, reference = null, keepSynced = true)
+        val queued = retried + queueEpisodes(profileId, meta, wanted, reference = null, keepSynced = true).queued
         wake()
-        val full = KeepSyncedFailureKind.DISK_FULL.takeIf { wanted.isNotEmpty() && stopped.value == QueueStop.DISK_FULL }
+        val full = KeepSyncedFailureKind.DISK_FULL.takeIf { (again.isNotEmpty() || wanted.isNotEmpty()) && stopped.value == QueueStop.DISK_FULL }
         return ran(RuleRun(queued, meta.name), failed ?: full)
     }
 
@@ -1295,6 +1309,12 @@ class DownloadManager internal constructor(
 
     internal companion object {
         const val MAX_FAILURE_STREAK = 3
+        const val BACKGROUND_AHEAD = 3
+        val UNREACHABLE_PAUSE: Duration = 1.minutes
+        val MAX_UNREACHABLE_PAUSE: Duration = 30.minutes
+        val HAND_OVER_LIMIT: Duration = 20.seconds
+        /** Why an episode Keep synced wants failed, when its next run looks for it again. */
+        private val FETCHED_AGAIN = setOf(DownloadFailureKind.NO_STREAM, DownloadFailureKind.FILE_MISSING)
         private val META_TIMEOUT: Duration = 30.seconds
         private val REATTACH_TIMEOUT: Duration = 30.seconds
         private const val TAG = "downloads"

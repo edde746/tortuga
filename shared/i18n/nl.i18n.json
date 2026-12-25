@@ -504,6 +504,10 @@
         "other": "${n} afleveringen toegevoegd aan Downloads"
       },
       "nothingQueued": "Elke aflevering is al gedownload of staat in de wachtrij.",
+      "withoutStream": {
+        "one": "Geen stream gevonden voor ${n} aflevering",
+        "other": "Geen stream gevonden voor ${n} afleveringen"
+      },
       "failedToQueue": "Kan de downloads niet toevoegen.",
       "episode": {
         "download": "Aflevering downloaden",

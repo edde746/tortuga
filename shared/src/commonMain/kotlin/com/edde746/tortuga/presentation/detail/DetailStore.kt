@@ -903,13 +903,16 @@ class DetailStore internal constructor(
 
     private fun pick(name: String): SeasonPick? = SeasonPick.entries.firstOrNull { it.name == name }
 
-    /** "Download season…": queues [pick] of [season]'s episodes (every season's for null), and says how many. */
+    /** "Download season…": queues [pick] of [season]'s episodes (every season's for null), and says how many, and how many had no stream. */
     private fun queueEpisodes(meta: MetaItem, season: Int?, pick: SeasonPick) {
         val downloads = downloads ?: return
         parentScope.launch {
             downloadNotice = try {
-                val queued = downloads.enqueueEpisodes(profileId, meta, season, pick, reference(meta))
-                if (queued > 0) T.detail.download.queuedEpisodes(queued) else T.detail.download.nothingQueued
+                val text = T.detail.download
+                val did = downloads.enqueueEpisodes(profileId, meta, season, pick, reference(meta))
+                val queued = if (did.queued > 0) text.queuedEpisodes(did.queued) else null
+                val withoutStream = if (did.withoutStream > 0) text.withoutStream(did.withoutStream) else null
+                listOfNotNull(queued, withoutStream).reduceOrNull(T.detail::infoJoin) ?: text.nothingQueued
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

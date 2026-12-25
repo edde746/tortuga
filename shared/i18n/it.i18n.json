@@ -514,6 +514,11 @@
         "other": "${n} episodi aggiunti ai Download"
       },
       "nothingQueued": "Tutti gli episodi sono già scaricati o in coda.",
+      "withoutStream": {
+        "one": "Nessuno stream trovato per ${n} episodio",
+        "many": "Nessuno stream trovato per ${n} di episodi",
+        "other": "Nessuno stream trovato per ${n} episodi"
+      },
       "failedToQueue": "Impossibile aggiungere i download.",
       "episode": {
         "download": "Scarica l'episodio",

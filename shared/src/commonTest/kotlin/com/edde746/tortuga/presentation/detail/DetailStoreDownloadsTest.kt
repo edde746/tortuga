@@ -15,6 +15,7 @@ import com.edde746.tortuga.playback.resolve.lcgBytes
 import com.edde746.tortuga.playback.session.PlayRequest
 import com.edde746.tortuga.playback.session.STREAM_ADDON
 import com.edde746.tortuga.playback.session.json
+import com.edde746.tortuga.playback.session.urlStream
 import com.edde746.tortuga.presentation.downloads.DownloadDeleteDialog
 import com.edde746.tortuga.presentation.downloads.META_ADDON
 import com.edde746.tortuga.presentation.downloads.downloaded
@@ -70,6 +71,28 @@ class DetailStoreDownloadsTest {
         override fun openDetail(type: String, id: String, videoId: String?, action: DetailVideoAction) = Unit
 
         override fun askParent(check: ParentCheck, onUnlocked: suspend () -> Unit) = Unit
+    }
+
+    @Test
+    fun aSeasonsNoticeSaysHowManyEpisodesHadNoStream() = downloadsTest(fake = true) { h ->
+        h.serveCdn(bytes)
+        h.serveMeta(SHOW)
+        h.installMetaAddon()
+        val without = setOf("tt0903747:1:2", "tt0903747:2:1", "tt0903747:2:2")
+        h.serveStreams { videoId -> if (videoId in without) emptyList() else listOf(urlStream("https://cdn.example/$videoId.mkv")) }
+        h.install()
+        val store = h.graph.detailStore(h.profileId, "series", SHOW.id, videoId = null, Host())
+        h.settle()
+        val text = T.detail.download
+
+        store.downloadAction("season:ALL")
+        h.settle()
+        assertEquals(T.detail.infoJoin(text.queuedEpisodes(2), text.withoutStream(1)), store.state.value.downloadNotice)
+
+        store.selectSeason(2)
+        store.downloadAction("season:ALL")
+        h.settle()
+        assertEquals(text.withoutStream(2), store.state.value.downloadNotice)
     }
 
     @Test

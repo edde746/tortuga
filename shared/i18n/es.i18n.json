@@ -514,6 +514,11 @@
         "other": "Se agregaron ${n} episodios a Descargas"
       },
       "nothingQueued": "Todos los episodios ya están descargados o en cola.",
+      "withoutStream": {
+        "one": "No se encontró ninguna transmisión para ${n} episodio",
+        "many": "No se encontró ninguna transmisión para ${n} de episodios",
+        "other": "No se encontró ninguna transmisión para ${n} episodios"
+      },
       "failedToQueue": "No se pudieron agregar las descargas.",
       "episode": {
         "download": "Descargar episodio",

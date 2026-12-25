@@ -504,6 +504,10 @@
         "other": "${n} bölüm İndirilenler'e eklendi"
       },
       "nothingQueued": "Tüm bölümler zaten indirilmiş veya sırada.",
+      "withoutStream": {
+        "one": "${n} bölüm için akış bulunamadı",
+        "other": "${n} bölüm için akış bulunamadı"
+      },
       "failedToQueue": "İndirmeler eklenemedi.",
       "episode": {
         "download": "Bölümü indir",

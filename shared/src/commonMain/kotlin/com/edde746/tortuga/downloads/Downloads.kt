@@ -138,6 +138,9 @@ enum class SeasonPick {
     NEXT_10,
 }
 
+/** What "Download season…" did: [queued] episodes with a stream, and [withoutStream] no stream could be picked for. */
+data class QueuedEpisodes(val queued: Int, val withoutStream: Int)
+
 /**
  * Keep synced: a series kept at [episodes] unwatched episodes downloaded; [episodes] null keeps
  * every unwatched episode. Choices: 1, 3, 5, 10, all.

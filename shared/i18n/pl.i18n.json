@@ -524,6 +524,12 @@
         "other": "Dodano ${n} odcinków do pobranych"
       },
       "nothingQueued": "Wszystkie odcinki są już pobrane lub w kolejce.",
+      "withoutStream": {
+        "one": "Nie znaleziono źródła dla ${n} odcinka",
+        "few": "Nie znaleziono źródła dla ${n} odcinków",
+        "many": "Nie znaleziono źródła dla ${n} odcinków",
+        "other": "Nie znaleziono źródła dla ${n} odcinka"
+      },
       "failedToQueue": "Nie udało się dodać do pobranych.",
       "episode": {
         "download": "Pobierz odcinek",

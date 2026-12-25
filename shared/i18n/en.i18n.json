@@ -504,6 +504,10 @@
         "other": "${n} episodes added to Downloads"
       },
       "nothingQueued": "Every episode is already downloaded or queued.",
+      "withoutStream": {
+        "one": "No stream found for ${n} episode",
+        "other": "No stream found for ${n} episodes"
+      },
       "failedToQueue": "Couldn't add the downloads.",
       "episode": {
         "download": "Download episode",
