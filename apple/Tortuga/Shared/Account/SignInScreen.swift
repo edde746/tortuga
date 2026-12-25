@@ -96,7 +96,7 @@ struct SignInScreen: View {
                     ActionButton(
                         title: " ",
                         id: "",
-                        prominence: index == 0 ? .primary : .secondary,
+                        prominence: .primary,
                         enabled: false,
                         icon: ProviderIcon(provider: hosted[min(index, hosted.count - 1)], fallbackSymbol: "person.crop.circle.badge.checkmark")
                     ) {}
@@ -111,11 +111,12 @@ struct SignInScreen: View {
                 if state.optionsLoading {
                     if state.optionsRoom == 0 { ProgressLine(text: signIn.loadingOptions) }
                 } else {
-                    ForEach(Array(state.options.enumerated()), id: \.element.provider) { index, option in
+                    ForEach(state.options, id: \.provider) { option in
                         ActionButton(
                             title: option.label,
                             id: "signIn.option.\(option.provider)",
-                            prominence: index == 0 ? .primary : .secondary,
+                            // Each provider's alike, as their branding rules ask.
+                            prominence: .primary,
                             icon: ProviderIcon(provider: option.provider, fallbackSymbol: "person.crop.circle.badge.checkmark")
                         ) {
                             store.signIn(provider: option.provider)

@@ -83,7 +83,7 @@ private fun Buttons(options: List<SignInOptionUi>, onLink: (provider: String) ->
             option.label,
             { onLink(option.provider) },
             Modifier.layoutProbe("identityLink.option.${option.provider}").then(if (index == 0) Modifier.focusRequester(first) else Modifier),
-            style = if (index == 0) ButtonStyle.PRIMARY else ButtonStyle.SECONDARY,
+            style = ButtonStyle.PRIMARY,
             icon = providerIcon(option.provider),
             logo = providerLogo(option.provider),
             fill = true,

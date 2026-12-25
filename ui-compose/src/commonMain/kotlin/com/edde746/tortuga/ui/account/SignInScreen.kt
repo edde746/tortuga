@@ -183,7 +183,8 @@ private fun Choices(state: SignInUiState, error: String?, intents: SignInIntents
                         option.label,
                         { intents.signIn(option.provider) },
                         Modifier.layoutProbe("signIn.option.${option.provider}").then(if (index == 0) Modifier.focusRequester(first) else Modifier),
-                        style = if (index == 0) ButtonStyle.PRIMARY else ButtonStyle.SECONDARY,
+                        // Each provider's alike, as their branding rules ask.
+                        style = ButtonStyle.PRIMARY,
                         icon = providerIcon(option.provider),
                         logo = providerLogo(option.provider),
                         fill = true,

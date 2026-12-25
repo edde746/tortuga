@@ -57,11 +57,11 @@ struct IdentityLinkScreen: View {
                 case .empty(let empty):
                     Text(empty.text).foregroundStyle(Palette.onSurfaceVariant)
                 case .buttons(let buttons):
-                    ForEach(Array(buttons.options.enumerated()), id: \.element.provider) { index, option in
+                    ForEach(buttons.options, id: \.provider) { option in
                         ActionButton(
                             title: option.label,
                             id: "identityLink.option.\(option.provider)",
-                            prominence: index == 0 ? .primary : .secondary,
+                            prominence: .primary,
                             icon: ProviderIcon(provider: option.provider, fallbackSymbol: "person.crop.circle.badge.plus")
                         ) {
                             store.link(provider: option.provider)
