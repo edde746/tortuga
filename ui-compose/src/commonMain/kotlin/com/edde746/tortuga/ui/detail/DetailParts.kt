@@ -511,11 +511,17 @@ internal fun DownloadMenu(download: DetailDownload, expanded: Boolean, onDismiss
  * Search, a page the browser). Each category's links are one focus group as wide as the column ([focusEntry]): Up and
  * Down go through its lines, then on to the next category, landing on the link that had focus in it last, else its
  * first, whatever the names' widths and wrap (a category of one short name could lose to the one after it). Harness
- * names of the links: `detail.link.<group>.<index>`.
+ * names of the links: `detail.link.<group>.<index>`. The first link takes [firstLink].
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun Information(header: DetailHeader, focus: FocusMemory, onOpenLink: (String) -> Unit, modifier: Modifier = Modifier) {
+internal fun Information(
+    header: DetailHeader,
+    focus: FocusMemory,
+    onOpenLink: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    firstLink: Modifier = Modifier,
+) {
     if (!header.hasInformation) return
     val dimens = LocalTortugaDimens.current
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -538,7 +544,7 @@ internal fun Information(header: DetailHeader, focus: FocusMemory, onOpenLink: (
                             link.label,
                             separator = if (index < group.links.lastIndex) T.detail.listSeparator else null,
                             onClick = { onOpenLink(link.id) },
-                            modifier = Modifier.rememberFocus(focus, link.id).layoutProbe("detail.link.$groupIndex.$index"),
+                            modifier = (if (groupIndex == 0 && index == 0) firstLink else Modifier).rememberFocus(focus, link.id).layoutProbe("detail.link.$groupIndex.$index"),
                         )
                     }
                 }

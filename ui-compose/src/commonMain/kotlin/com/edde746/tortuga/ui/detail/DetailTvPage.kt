@@ -5,9 +5,12 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,6 +56,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusEnterExitScope
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
@@ -65,10 +69,17 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -130,10 +141,12 @@ import com.edde746.tortuga.ui.theme.contentDirection
 import kotlin.math.max
 import kotlin.math.roundToInt
 import dev.edde746.focus.FocusMemory
+import dev.edde746.focus.focusGrowth
 import dev.edde746.focus.focusRing
 import dev.edde746.focus.overlayOpener
 import dev.edde746.focus.rememberFocus
 import dev.edde746.focus.rememberFocusMemory
+import dev.edde746.focus.scrollPastControls
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import coil3.size.Size as ImageSize
@@ -994,25 +1007,76 @@ private fun TvCastRow(header: DetailHeader, focus: FocusMemory, intents: DetailI
 /**
  * The rest of the title's information in the side panel (`detail.morePanel`), opened by More: the whole description,
  * then the information block ([Information]: the facts, the genres, cast, directors and writers as links). The panel
- * scrolls its content; focus starts on its first link without moving the description out of view ([StayInViewSpec]).
+ * scrolls its content, all of it within the remote's reach ([scrollPastControls]), and opens at its top: focus starts on
+ * its first link where that is in view without moving the description out of it ([StayInViewSpec]), else on the
+ * description itself, whose Down scrolls the panel until the description has been read ([PanelReading]).
  * Opening a link closes the panel ([onOpenLink]); Back closes it, focus going back to More.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TvMorePanel(header: DetailHeader, onDismiss: () -> Unit, onOpenLink: (String) -> Unit) {
-    TortugaSheet(onDismiss = onDismiss, title = header.title, probe = "detail.morePanel", contentTitle = true) {
+    val description = remember { FocusRequester() }
+    TortugaSheet(onDismiss = onDismiss, title = header.title, initialFocus = description, probe = "detail.morePanel", contentTitle = true) {
         val panelFocus = rememberFocusMemory()
+        val scroll = rememberScrollState()
+        val scope = rememberCoroutineScope()
+        val reading = remember(scroll) { PanelReading(scroll) }
         val platformScroll = LocalBringIntoViewSpec.current
         val stayInView = remember(platformScroll) { StayInViewSpec(platformScroll) }
         CompositionLocalProvider(LocalBringIntoViewSpec provides stayInView) {
             Column(
-                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(vertical = LocalTortugaDimens.current.sectionSpacing / 2),
+                Modifier
+                    .weight(1f, fill = false)
+                    .scrollPastControls(scroll)
+                    .verticalScroll(scroll)
+                    .onPlaced { reading.content = it }
+                    .padding(vertical = LocalTortugaDimens.current.sectionSpacing / 2),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
-                header.overview?.let { Text(it, style = MaterialTheme.typography.bodyMedium.contentDirection(), color = TortugaColors.TextMuted) }
-                Information(header, panelFocus, onOpenLink)
+                header.overview?.let {
+                    Text(
+                        it,
+                        Modifier
+                            .layoutProbe("detail.morePanel.description")
+                            .onPlaced { text -> reading.description = text }
+                            .focusRequester(description)
+                            .focusProperties { canFocus = reading.descriptionIsStop }
+                            .onKeyEvent { event ->
+                                val reads = event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown && reading.descriptionRunsOn
+                                if (reads) scope.launch { scroll.animateScrollBy(scroll.viewportSize / 2f) }
+                                reads
+                            }
+                            .focusGrowth(MaterialTheme.shapes.small, ring = true, grows = false)
+                            .focusable(),
+                        style = MaterialTheme.typography.bodyMedium.contentDirection(),
+                        color = TortugaColors.TextMuted,
+                    )
+                }
+                Information(header, panelFocus, onOpenLink, firstLink = Modifier.onPlaced { reading.firstLink = it })
             }
         }
+    }
+}
+
+/** Where the parts of the More panel's [content] lie: whether its description is a stop for the remote, and has been read. */
+private class PanelReading(private val scroll: ScrollState) {
+    var content: LayoutCoordinates? = null
+    var description: LayoutCoordinates? = null
+
+    /** Null where the panel has no link. */
+    var firstLink: LayoutCoordinates? = null
+
+    /** The panel scrolls and its top shows no link: focus on one would scroll the description's start away. */
+    val descriptionIsStop: Boolean
+        get() = scroll.maxValue > 0 && firstLink.let { it == null || end(it) > scroll.viewportSize }
+
+    /** The description goes on under the panel's room. */
+    val descriptionRunsOn: Boolean get() = description?.let { end(it) > scroll.value + scroll.viewportSize } == true
+
+    /** [part]'s end in the content, px. */
+    private fun end(part: LayoutCoordinates): Float {
+        val content = content?.takeIf { it.isAttached && part.isAttached } ?: return 0f
+        return content.localBoundingBoxOf(part, clipBounds = false).bottom
     }
 }
 

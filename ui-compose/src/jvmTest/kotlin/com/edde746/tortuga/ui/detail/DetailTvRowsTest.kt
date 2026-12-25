@@ -10,6 +10,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
@@ -26,6 +29,7 @@ import com.edde746.tortuga.presentation.detail.DetailEpisode
 import com.edde746.tortuga.presentation.detail.DetailEpisodeRange
 import com.edde746.tortuga.presentation.detail.DetailHeader
 import com.edde746.tortuga.presentation.detail.DetailLink
+import com.edde746.tortuga.presentation.detail.DetailLinkGroup
 import com.edde746.tortuga.presentation.detail.DetailPlayerApp
 import com.edde746.tortuga.presentation.detail.DetailPrimaryAction
 import com.edde746.tortuga.presentation.detail.DetailRating
@@ -500,5 +504,50 @@ class DetailTvRowsTest {
         }
         press(Key.DirectionUp)
         assertEquals("detail.range.21", probe.focused, "Up from the episodes")
+    }
+
+    /**
+     * The More panel of a title whose description is taller than the panel opens at the description's start, and Down
+     * shows it to its end, then goes to the links where the title has some; Up comes back to its start.
+     */
+    @Test
+    fun onTvTheMorePanelShowsALongDescriptionWhole() {
+        val overview = List(300) { "word$it" }.joinToString(" ")
+        val cast = DetailLinkGroup("Cast", names.mapIndexed { index, name -> DetailLink("link:$index", name) })
+        for (links in listOf(listOf(cast), emptyList())) runComposeUiTest {
+            val probe = FocusedProbe()
+            page(probe) {
+                series.copy(body = DetailBody.Loaded((series.body as DetailBody.Page).header.copy(overview = overview, linkGroups = links)))
+            }
+            press(Key.DirectionUp)
+            assertEquals("detail.more", probe.focused)
+            press(Key.Enter)
+            val case = if (links.isEmpty()) "without links" else "with links"
+            fun text() = onAllNodesWithText(overview).onLast().getUnclippedBoundsInRoot()
+            val top = text().top
+            assertTrue(top > 0.dp && text().bottom > 540.dp, "$case: the panel opens with its description at ${text()}")
+            assertEquals("detail.morePanel.description", probe.focused, case)
+            var presses = 0
+            while (text().bottom > 540.dp && presses++ < 12) {
+                assertEquals("detail.morePanel.description", probe.focused, "$case: focus left the description before its end")
+                press(Key.DirectionDown)
+            }
+            assertTrue(text().bottom <= 540.dp, "$case: Down never shows the description's end (${text()})")
+            press(Key.DirectionDown)
+            assertEquals(if (links.isEmpty()) "detail.morePanel.description" else "detail.link.0.0", probe.focused, case)
+            repeat(12) { press(Key.DirectionUp) }
+            assertTrue(text().top >= top, "$case: Up doesn't come back to the description's start (${text()})")
+        }
+    }
+
+    /** A short description's More panel opens on its first link. */
+    @Test
+    fun onTvTheMorePanelOfAShortDescriptionOpensOnItsFirstLink() = runComposeUiTest {
+        val probe = FocusedProbe()
+        val header = (series.body as DetailBody.Page).header
+        page(probe) { series.copy(body = DetailBody.Loaded(header.copy(linkGroups = listOf(DetailLinkGroup("Cast", header.castAndCrew))))) }
+        press(Key.DirectionUp)
+        press(Key.Enter)
+        assertEquals("detail.link.0.0", probe.focused)
     }
 }
