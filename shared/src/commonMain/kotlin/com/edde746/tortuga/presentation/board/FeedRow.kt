@@ -65,7 +65,8 @@ internal open class FeedRow(
     /**
      * Requests its first page again, dropping what it loaded: nothing without a [feed]. With [keepShown] (a reload the
      * user didn't ask for) what it shows stays until the answer replaces it, and a failed answer, logged where it
-     * failed, leaves it as it was; the pages after the first stay, so a row scrolled along isn't cut back to its start.
+     * failed, leaves it as it was; the pages after the first stay while they show a card, so a row scrolled along isn't
+     * cut back to its start, and one that shows nothing after a page that failed asks for it again ([fillLeftOut]).
      */
     fun load(keepShown: Boolean = false) {
         cancel()
@@ -81,7 +82,7 @@ internal open class FeedRow(
                     empty = (state as? Loadable.Error)?.error == AddonError.EmptyContent
                     items = if (state is Loadable.Ready) state.content else emptyList()
                     firstSize = (state as? Loadable.Ready)?.sent ?: 0
-                    if (!keepShown || empty) more.clear()
+                    if (!keepShown || empty || !more.shows(leftOut())) more.clear()
                     onChange()
                 }
             }
@@ -102,7 +103,7 @@ internal open class FeedRow(
                     items = emptyList()
                     next = null
                 }
-                if (!keepShown || empty) more.clear()
+                if (!keepShown || empty || !more.shows(leftOut())) more.clear()
                 onChange()
             }
         }

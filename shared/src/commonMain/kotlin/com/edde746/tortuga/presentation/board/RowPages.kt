@@ -78,6 +78,9 @@ internal class RowPages(
     fun hiddenPages(leftOut: Set<String>): Int =
         if (failed) 0 else added.takeLastWhile { page -> page.all { it.id in leftOut } }.size
 
+    /** The pages loaded show a card, one not in [leftOut]. */
+    fun shows(leftOut: Set<String>): Boolean = cards.any { it.id !in leftOut }
+
     /** [planned]'s catalog, whose first page had [firstSize] items as the addon sent them, has a page after those loaded. */
     fun hasNext(planned: PlannedRequest, firstSize: Int): Boolean {
         val catalog = planned.catalog() ?: return false

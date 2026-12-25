@@ -127,6 +127,20 @@ class BoardStoreTest {
         assertEquals(listOf("n0", "n1", "n2", "n3"), f.store.state.value.rows.single().items.map { it.id })
     }
 
+    @Test
+    fun aRowLeftOutAfterAPageThatFailedComesBackAsItIsReadAgain() = runTest {
+        for (failing in listOf(2, 4)) {
+            val f = Fixture(this, listOf(deep), hidden = setOf("n0", "n1", "n2", "n3"))
+            f.deepFailsAt = failing
+            runCurrent()
+            assertEquals(emptyList(), f.store.state.value.rows, "a row with nothing to show is left out")
+            f.deepFailsAt = null
+            f.stale.tryEmit(Unit)
+            runCurrent()
+            assertEquals(listOf("n4", "n5"), f.store.state.value.rows.single().items.map { it.id }, "the page from $failing failed")
+        }
+    }
+
     private class Fixture(
         scope: TestScope,
         addons: List<Descriptor>,
@@ -138,6 +152,9 @@ class BoardStoreTest {
     ) {
         /** lists' trending catalog answers with a server error. */
         var trendingFails = false
+
+        /** The `skip` whose page of deep's catalog answers with a server error. */
+        var deepFailsAt: Int? = null
         val env = BrowseEnv(scope) { request ->
             when (request.url.host) {
                 "lists.example.com" -> when (request.catalogPath) {
@@ -155,7 +172,7 @@ class BoardStoreTest {
                 }
                 // Two titles a page without end: n0 and n1, then n2 and n3, …
                 "deep.example.com" -> request.catalogPath.substringAfter("skip=", "0").toInt().let { skip ->
-                    json("""{"metas":[${(skip..skip + 1).joinToString(",") { """{"id":"n$it","type":"movie","name":"N$it"}""" }}]}""")
+                    if (skip == deepFailsAt) respond("", HttpStatusCode.InternalServerError) else json("""{"metas":[${(skip..skip + 1).joinToString(",") { """{"id":"n$it","type":"movie","name":"N$it"}""" }}]}""")
                 }
                 "v3-cinemeta.strem.io" -> json(cinemeta("catalog-movie-top.json"))
                 else -> respond("", HttpStatusCode.NotFound)
