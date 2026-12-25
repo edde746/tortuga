@@ -3,7 +3,11 @@ package com.edde746.tortuga.ui.account
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
@@ -13,12 +17,18 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import com.edde746.tortuga.model.FormFactor
+import com.edde746.tortuga.presentation.account.IdentityLinkOptions
 import com.edde746.tortuga.presentation.account.IdentityLinkStep
 import com.edde746.tortuga.presentation.account.IdentityLinkUiState
+import com.edde746.tortuga.presentation.account.SignInOptionUi
 import com.edde746.tortuga.presentation.account.SignInServerUiState
 import com.edde746.tortuga.presentation.account.SignInStep
 import com.edde746.tortuga.presentation.account.SignInUiState
@@ -27,7 +37,11 @@ import com.edde746.tortuga.presentation.profiles.KidsSectionUiState
 import com.edde746.tortuga.presentation.profiles.ProfileAvatars
 import com.edde746.tortuga.presentation.profiles.ProfileEditorUiState
 import com.edde746.tortuga.strings.T
+import com.edde746.tortuga.sync.account.signin.SignInMethod
 import com.edde746.tortuga.ui.adaptive.AdaptiveLayout
+import com.edde746.tortuga.ui.components.OverlayHostBox
+import com.edde746.tortuga.ui.components.OverlayPage
+import com.edde746.tortuga.ui.components.TortugaButton
 import com.edde746.tortuga.ui.profiles.ProfileEditorIntents
 import com.edde746.tortuga.ui.profiles.ProfileEditorScreen
 import com.edde746.tortuga.ui.theme.TortugaTheme
@@ -68,6 +82,40 @@ class AccountBackTest {
         assertOnlyWayOutIsBack()
         backButton().assertIsFocused().performClick()
         assertEquals(listOf("cancel"), calls)
+    }
+
+    /**
+     * Adding a sign-in method on TV, over the settings: the page has focus from the start, on its back button while the
+     * providers load, on Retry when loading them failed, on the first of them once they are there.
+     */
+    @Test
+    fun onTvAddingASignInMethodHasFocusWhateverTheProvidersDo() = runComposeUiTest {
+        var options by mutableStateOf<IdentityLinkOptions>(IdentityLinkOptions.Loading)
+        val failed = IdentityLinkOptions.Failed("The server didn't answer.")
+        var open by mutableStateOf(false)
+        page(FormFactor.TV) {
+            OverlayHostBox {
+                TortugaButton("Sign out", {})
+                if (open) OverlayPage {
+                    IdentityLinkScreen(
+                        IdentityLinkUiState(IdentityLinkStep.Choose(options, error = null)),
+                        onLink = {}, onOpenPageAgain = {}, onCancel = {}, onRetry = { options = IdentityLinkOptions.Loading }, onClose = {},
+                    )
+                }
+            }
+        }
+        onNodeWithText("Sign out").requestFocus()
+        open = true
+        waitForIdle()
+        backButton().assertIsFocused()
+        options = failed
+        waitForIdle()
+        onNodeWithText(T.nav.retry).assertIsFocused().performKeyInput { pressKey(Key.Enter) }
+        waitForIdle()
+        backButton().assertIsFocused()
+        options = IdentityLinkOptions.Buttons(listOf(SignInOptionUi("github", SignInMethod.GITHUB_WEB, "GitHub")))
+        waitForIdle()
+        onNodeWithText("GitHub").assertIsFocused()
     }
 
     private fun ComposeUiTest.backButton() = onNodeWithContentDescription(T.nav.back)

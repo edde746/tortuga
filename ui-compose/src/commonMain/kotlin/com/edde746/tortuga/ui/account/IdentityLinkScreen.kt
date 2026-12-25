@@ -39,7 +39,9 @@ fun IdentityLinkRoute(app: AppSession) {
 
 /**
  * Linking another provider to the account: the providers not linked yet (or why there are none), a running flow's
- * progress or device code (the header's back button cancels it), and the last attempt's error. Every text comes from [state] or `T`.
+ * progress or device code (the header's back button cancels it), and the last attempt's error. The back button has focus
+ * as the page opens and while the providers load, then the first of them, or Retry when loading them failed. Every text
+ * comes from [state] or `T`.
  */
 @Composable
 fun IdentityLinkScreen(
@@ -59,12 +61,14 @@ fun IdentityLinkScreen(
             ProgressLine(step.progress)
             if (step.page != null) OpenPageButton(onOpenPageAgain, Modifier.layoutProbe("identityLink.openPage"))
         }
-        is IdentityLinkStep.Choose -> AccountPage(title, intro, modifier, onBack = onClose, backProbe = "identityLink.back", focusBack = false) {
+        is IdentityLinkStep.Choose -> AccountPage(title, intro, modifier, onBack = onClose, backProbe = "identityLink.back", focusBack = true) {
             when (val options = step.options) {
                 IdentityLinkOptions.Loading -> ProgressLine(null)
                 is IdentityLinkOptions.Failed -> {
                     Text(options.text, style = MaterialTheme.typography.bodyMedium, color = TortugaColors.TextMuted)
-                    TortugaButton(T.nav.retry, onRetry, Modifier.layoutProbe("identityLink.retry"), style = ButtonStyle.SECONDARY, icon = TortugaIcons.Refresh)
+                    val retry = remember { FocusRequester() }
+                    TortugaButton(T.nav.retry, onRetry, Modifier.focusRequester(retry).layoutProbe("identityLink.retry"), style = ButtonStyle.SECONDARY, icon = TortugaIcons.Refresh)
+                    LaunchedEffect(Unit) { retry.requestFocus() }
                 }
                 is IdentityLinkOptions.Empty -> Text(options.text, style = MaterialTheme.typography.bodyMedium, color = TortugaColors.TextMuted)
                 is IdentityLinkOptions.Buttons -> Buttons(options.options, onLink)
