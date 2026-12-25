@@ -746,6 +746,41 @@ class SyncEngineTest {
     }
 
     @Test
+    fun playingOnThroughAnOutageWaitsForTheRetryAndTheNetworksReturnEndsTheWait() = runTest {
+        val (phone, tv) = pair()
+        phone.use {
+            tv.close()
+            val profile = phone.data.profiles.create("Wednesday", null)
+            phone.data.library.upsertFromMeta(profile.id, movie())
+            phone.sync()
+            phone.engine.start()
+            phone.engine.setPlaying(true)
+            runCurrent()
+            server.down = true
+            server.requests.clear()
+            for (second in 10..3_600 step 10) {
+                phone.data.library.recordProgress(profile.id, "tt0111161", "tt0111161", second * 1_000L, 8_520_000)
+                advanceTimeBy(10_000)
+            }
+            // Waits of up to 5, 10, 20, … s, then of up to five minutes; without them one after each of the 330 saves.
+            assertTrue(server.requests.size in 5..60, "${server.requests.size} requests in an hour's outage")
+
+            server.down = false
+            phone.engine.onForeground()
+            runCurrent()
+            server.down = true
+            server.endStreams()
+            advanceTimeBy(60 * 60_000)
+            assertEquals(SyncStatus.Kind.Offline, phone.engine.status.value.kind)
+            server.down = false
+            phone.engine.onNetworkRestored()
+            advanceTimeBy(3_100)
+            assertEquals(SyncStatus.Kind.Idle, phone.engine.status.value.kind)
+            assertEquals(1, server.openStreams().size)
+        }
+    }
+
+    @Test
     fun aStaleWriteWhoseCurrentRecordIsRefusedIsPushedOncePerCycle() = runTest {
         val (phone, tv) = pair()
         val laptop = laptopAhead()

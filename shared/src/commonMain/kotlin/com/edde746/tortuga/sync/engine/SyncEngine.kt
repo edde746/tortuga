@@ -25,6 +25,7 @@ import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -42,6 +43,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -74,6 +76,11 @@ data class SyncEngineConfig(
      * stream that failed or ended early, up to [maxRetryMillis].
      */
     val noticeRetryMillis: Long = 10_000,
+    /**
+     * Bound of the random wait after the network returned ([SyncEngine.onNetworkRestored]), so that the devices behind
+     * one router that restarted don't all ask at once.
+     */
+    val networkReturnSpreadMillis: Long = 3_000,
     /** Changes per pull page. */
     val pullLimit: Int = SyncProtocol.DEFAULT_PULL_LIMIT,
     /** Rounds of push → stale → merge → push in one cycle before the rest waits for the next cycle. */
@@ -119,19 +126,20 @@ data class SyncEngineConfig(
  *
  * **Scheduling.** Pulls happen only in the foreground: when the account becomes ready, on [onForeground] (unless the
  * last pull is under [SyncEngineConfig.foregroundPullAfterMillis] old), every [SyncEngineConfig.pullIntervalMillis]
- * after the last one, on [syncNow], and when the server says the account changed. While the app is in the foreground
- * and the account ready, the engine holds the account's notice stream ([SyncPaths.SYNC_EVENTS]) open and pulls each
- * time it opens (what changed while it was closed) and on each `changed` notice; notices that come before the pull
- * starts or while one runs make one more pull, not one each. The background, a sign-out and an account change close
- * the stream ([listen] has its retries, after any failure). Every other wake only pushes, and only when something is
- * dirty: a push [SyncEngineConfig.pushDebounceMillis] after each new local change (at most once per
- * [SyncEngineConfig.playingPushIntervalMillis] while [setPlaying] is on), on [flushNow] (the playback session's pause,
- * seek, stop and exit) and on [onBackground]. A cycle that pulls also pushes. Failures retry with exponential backoff
- * and full jitter (in the background, only to push); a 429's `Retry-After` is honoured, spread over up to twice as
- * long, before any further cycle. A push the server refuses as too large or over the account's quota (413) is not sent
- * again on a timer: until [syncNow], an [onForeground] that pulls or a restart, cycles only pull and the status keeps
- * the failure. Newer local writes don't retry it, since pushes go oldest first and they queue behind the refused batch.
- * The engine starts in the background, until the platform's first [onForeground].
+ * after the last one, when the network returns ([onNetworkRestored]), on [syncNow], and when the server says the account
+ * changed. While the app is in the foreground and the account ready, the engine holds the account's notice stream
+ * ([SyncPaths.SYNC_EVENTS]) open and pulls each time it opens (what changed while it was closed) and on each `changed`
+ * notice; notices that come before the pull starts or while one runs make one more pull, not one each. The background,
+ * a sign-out and an account change close the stream ([listen] has its retries, after any failure). Every other wake only
+ * pushes, and only when something is dirty: a push [SyncEngineConfig.pushDebounceMillis] after each new local change (at
+ * most once per [SyncEngineConfig.playingPushIntervalMillis] while [setPlaying] is on), on [flushNow] (the playback
+ * session's pause, seek, stop and exit) and on [onBackground]. A cycle that pulls also pushes. Failures retry with
+ * exponential backoff and full jitter (in the background, only to push), and local changes wait for a pending retry
+ * instead of trying again themselves, so playing on through an outage doesn't ask more often; a 429's `Retry-After` is
+ * honoured, spread over up to twice as long, before any further cycle. A push the server refuses as too large or over
+ * the account's quota (413) is not sent again on a timer: until [syncNow], an [onForeground] that pulls or a restart,
+ * cycles only pull and the status keeps the failure. Newer local writes don't retry it, since pushes go oldest first and
+ * they queue behind the refused batch. The engine starts in the background, until the platform's first [onForeground].
  *
  * [status] combines the account's state and the engine's. Every write to local data happens under the account's data
  * lock, so a sign-out or account change never interleaves with a sync write.
@@ -153,14 +161,23 @@ class SyncEngine internal constructor(
     private val engine = MutableStateFlow<SyncStatus.Kind>(SyncStatus.Kind.Idle)
     private val playing = MutableStateFlow(false)
     private val wake = Channel<Unit>(Channel.CONFLATED)
+
+    /** The [wake] pending is more than local changes to push, which wait for a pending retry ([retryAt]). */
+    private val urgent = AtomicBoolean(false)
     private val cycleLock = Mutex()
     private val json = SyncProtocol.json
 
     /** The app is in the foreground ([onForeground]); the engine starts in the background. */
     private val foreground = MutableStateFlow(false)
 
+    /** Counts the returns of the network ([onNetworkRestored]); each opens the notice stream again. */
+    private val networkReturns = MutableStateFlow(0)
+
     /** The server that answered the notice stream with 404 (it predates it): this process only polls it. */
     @Volatile private var noNotices: String? = null
+
+    /** A server that asked to wait before its notice stream is opened again, and until when. */
+    @Volatile private var noticesBlocked: Pair<String, Long>? = null
 
     /** A sync completed at [at] for the account and data generation it ran for. */
     private class Synced(val accountId: String, val generation: Long, val at: Long)
@@ -173,6 +190,9 @@ class SyncEngine internal constructor(
     @Volatile private var lastPushAt: Long = 0
     @Volatile private var failures = 0
     @Volatile private var notBefore: Long = 0
+
+    /** When the failed cycle is tried again; null once a cycle worked. */
+    @Volatile private var retryAt: Long? = null
 
     /**
      * A push the server refused as too large or over the account's quota (413): the same batch would get the same
@@ -213,6 +233,7 @@ class SyncEngine internal constructor(
     private var acceptedAccount: String? = null
     private var acceptedGeneration = -1L
     private var job: Job? = null
+    private var networkReturn: Job? = null
 
     /** The engine's status in the user's language; [SyncStatus.Kind.SignedOut] follows the account. */
     val status: StateFlow<SyncStatus> = combine(account.state, engine, ::statusOf)
@@ -229,7 +250,7 @@ class SyncEngine internal constructor(
                 account.state.map { it is AccountState.SignedIn }.distinctUntilChanged().collect { ready ->
                     if (ready) {
                         pullWanted.store(true)
-                        wake.trySend(Unit)
+                        wakeNow()
                     }
                 }
             }
@@ -239,11 +260,14 @@ class SyncEngine internal constructor(
     fun stop() {
         job?.cancel()
         job = null
+        networkReturn?.cancel()
+        networkReturn = null
     }
 
     /**
      * Pushes as soon as possible, without the debounce or the playing interval (no pull): the playback session calls it
-     * on pause, seek, stop and exit. Returns at once; safe from any thread.
+     * on pause, seek, stop and exit. While a failed cycle's retry is pending, that retry pushes. Returns at once; safe
+     * from any thread.
      */
     override fun flushNow() {
         wake.trySend(Unit)
@@ -267,12 +291,33 @@ class SyncEngine internal constructor(
             refused = null
             pullWanted.store(true)
         }
-        wake.trySend(Unit)
+        wakeNow()
     }
 
     /** The app went to the background: push what is pending; no pulls and no notice stream until [onForeground]. */
     fun onBackground() {
         foreground.value = false
+        wakeNow()
+    }
+
+    /**
+     * The network is back after the device was offline: within [SyncEngineConfig.networkReturnSpreadMillis], a cycle
+     * instead of the pending retry (in the foreground with a pull) and the notice stream opened again. A wait the server
+     * asked for still holds.
+     */
+    fun onNetworkRestored() {
+        networkReturn?.cancel()
+        networkReturn = scope.launch {
+            delay(Random.nextLong(config.networkReturnSpreadMillis + 1))
+            pullWanted.store(true)
+            wakeNow()
+            networkReturns.update { it + 1 }
+        }
+    }
+
+    /** A cycle now, also while a failed one's retry is pending. */
+    private fun wakeNow() {
+        urgent.store(true)
         wake.trySend(Unit)
     }
 
@@ -306,17 +351,16 @@ class SyncEngine internal constructor(
     // ---- Scheduling ---------------------------------------------------------------------------------------------
 
     private suspend fun worker() {
-        var retryAt = Long.MAX_VALUE
         var ready = true
         while (true) {
             val deadline = when {
                 !ready -> Long.MAX_VALUE
-                retryAt != Long.MAX_VALUE -> retryAt
-                foreground.value -> nextPullAt()
-                else -> Long.MAX_VALUE
+                else -> retryAt ?: if (foreground.value) nextPullAt() else Long.MAX_VALUE
             }
             val wait = deadline - clock()
             if (wait > 0) withTimeoutOrNull(wait) { wake.receive() }
+            val retry = retryAt
+            if (!urgent.exchange(false) && retry != null && clock() < retry) continue
             val blocked = notBefore - clock()
             if (blocked > 0) delay(blocked)
             // In the background a wish to pull waits for the foreground; only pushes go out.
@@ -324,7 +368,7 @@ class SyncEngine internal constructor(
             if (pull) lastPullStartedAt = clock()
             val result = runCycle(pull)
             ready = result != null
-            retryAt = if (result == false) clock() + backoff() else Long.MAX_VALUE
+            retryAt = if (result == false) clock() + backoff() else null
             if (pull && result != true) pullWanted.store(true)
         }
     }
@@ -363,23 +407,27 @@ class SyncEngine internal constructor(
 
     /** Holds the notice stream open while the app is in the foreground and the account is ready, for that account. */
     private suspend fun watchNotices() {
-        combine(foreground, account.state) { front, state -> (state as? AccountState.SignedIn)?.takeIf { front } }
+        combine(foreground, account.state, networkReturns) { front, state, returns -> (state as? AccountState.SignedIn)?.takeIf { front } to returns }
             .distinctUntilChanged()
-            .collectLatest { signedIn -> if (signedIn != null && signedIn.serverUrl.value != noNotices) listen(signedIn.serverUrl.value) }
+            .collectLatest { (signedIn, _) ->
+                if (signedIn != null && signedIn.serverUrl.value != noNotices) listen(signedIn.serverUrl.value)
+            }
     }
 
     /**
      * The notice stream's loop. Each open and each notice ask for a pull ([noticed]). A stream that ends or fails opens
      * again after [Backoff.equalJitter] of [SyncEngineConfig.noticeRetryMillis], whose bound doubles per stream that
      * failed or lasted under [STABLE_NOTICES_MILLIS], up to [SyncEngineConfig.maxRetryMillis]; a 429's or 503's
-     * `Retry-After` takes its place. The server's own 404 (one older than the stream) stops it for [server] until the process
-     * restarts. A session the server ended signs the account out, which ends it too.
+     * `Retry-After` takes its place, also when the app or the network returns meanwhile. The server's own 404 (one older
+     * than the stream) stops it for [server] until the process restarts. A session the server ended signs the account
+     * out, which ends it too.
      */
     private suspend fun listen(server: String) {
         var failures = 0
         while (true) {
+            noticesBlocked?.let { (blocking, until) -> if (blocking == server) delay(until - clock()) }
             var openedAt: Long? = null
-            var asked: Long? = null
+            var asked = false
             try {
                 account.sessions.authorized { url, token ->
                     account.api.events(url, token, onOpen = {
@@ -400,7 +448,10 @@ class SyncEngine internal constructor(
                         return
                     }
                     AccountError.SessionEnded, AccountError.NotSignedIn -> return
-                    is AccountError.RateLimited -> asked = error.retryAfterMillis
+                    is AccountError.RateLimited -> {
+                        asked = true
+                        noticesBlocked = server to clock() + Backoff.afterRetryAfter(error.retryAfterMillis)
+                    }
                     else -> Log.i(TAG) { "The notice stream failed: $error" }
                 }
             } catch (e: Exception) {
@@ -409,14 +460,14 @@ class SyncEngine internal constructor(
             }
             val stable = openedAt?.let { clock() - it >= STABLE_NOTICES_MILLIS } == true
             failures = if (stable) 1 else failures + 1
-            delay(asked?.let { Backoff.afterRetryAfter(it) } ?: Backoff.equalJitter(failures, config.noticeRetryMillis, config.maxRetryMillis))
+            if (!asked) delay(Backoff.equalJitter(failures, config.noticeRetryMillis, config.maxRetryMillis))
         }
     }
 
     /** The account changed elsewhere: a pull, one for however many notices come before it starts. */
     private fun noticed() {
         pullWanted.store(true)
-        wake.trySend(Unit)
+        wakeNow()
     }
 
     // ---- One cycle ----------------------------------------------------------------------------------------------
@@ -434,6 +485,7 @@ class SyncEngine internal constructor(
             engine.value = SyncStatus.Kind.Syncing
             sync(target, pull, pushing = refusal == null)
             failures = 0
+            retryAt = null
             lastSynced = Synced(target.accountId, target.generation, clock())
             val clockWrong = drift?.takeIf { it.accountId == target.accountId && it.generation == target.generation }
             engine.value = (refusal ?: clockWrong)?.let { SyncStatus.Kind.Error(it.failure) } ?: SyncStatus.Kind.Idle
@@ -447,6 +499,7 @@ class SyncEngine internal constructor(
             null
         } catch (e: RecordsTooLarge) {
             failures = 0
+            retryAt = null
             lastSynced = Synced(target.accountId, target.generation, clock())
             engine.value = SyncStatus.Kind.Error(e.failure)
             true

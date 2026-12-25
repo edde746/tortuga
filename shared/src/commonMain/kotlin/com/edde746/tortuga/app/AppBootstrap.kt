@@ -83,13 +83,16 @@ class AppBootstrap private constructor(
     /**
      * The device's network changed ([AppGraph.network]): [online] when some network is up, [metered] when it costs per
      * byte. The idle connections close, since they went out on the old network. Coming back online replays the trackers'
-     * queued writes.
+     * queued writes, and sync pulls and pushes again.
      */
     fun onNetworkChanged(online: Boolean, metered: Boolean) {
         graph.http.closeIdleConnections()
         val wasOnline = graph.network.value.online
         graph.setNetwork(NetworkState(online, metered))
-        if (graph.network.value.online && !wasOnline) graph.trackers?.onNetworkRestored()
+        if (graph.network.value.online && !wasOnline) {
+            graph.trackers?.onNetworkRestored()
+            sync?.onNetworkRestored()
+        }
     }
 
     /** Stops sync and closes the graph (its HTTP client and database). */
