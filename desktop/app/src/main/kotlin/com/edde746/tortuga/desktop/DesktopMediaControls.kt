@@ -62,8 +62,10 @@ internal class DesktopMediaControls(
         artworkUrl = artworkUrl,
         durationSeconds = durationSeconds,
         positionSeconds = positionSeconds,
-        // The OS moves the position on at this rate while the status is playing.
-        rate = if (status == NowPlayingStatus.PLAYING && !advances) 0.0 else rate,
+        // The OS moves the position on at this rate while the status is playing, up to the length: at a live window's
+        // edge it stands still by itself. MPRIS allows no rate of 0 (Plasma shows the speed as "0x"), so only a place
+        // behind the edge, which would creep, gets one.
+        rate = if (status == NowPlayingStatus.PLAYING && !advances && positionSeconds < durationSeconds) 0.0 else rate,
         status = when (status) {
             NowPlayingStatus.BUFFERING -> PlaybackStatus.BUFFERING
             NowPlayingStatus.PLAYING -> PlaybackStatus.PLAYING
