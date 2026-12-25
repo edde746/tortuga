@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.database.Cursor
 import android.media.tv.TvContract.WatchNextPrograms
+import com.edde746.tortuga.watchnext.WatchNext
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -13,15 +14,19 @@ import org.json.JSONObject
  * Android TV's Watch Next table ([WatchNextPrograms]) to that app and the launchers only, so the shell's `content query`
  * sees none of them. `am broadcast -n com.edde746.tortuga.dev/com.edde746.tortuga.WatchNextQuery` (the shell holds
  * DUMP, which guards it) answers in the broadcast's result data with a JSON array of this app's rows, each [COLUMNS]
- * as its strings (null where the row has none); "[]" where it has none, or where the device has no TV provider.
+ * as its strings (null where the row has none), "[]" where it has none; "null" where the app keeps none: a device
+ * that isn't an Android TV ([WatchNext.create]) or has no TV provider.
  */
 class WatchNextQuery : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val rows = JSONArray()
-        context.contentResolver.query(WatchNextPrograms.CONTENT_URI, COLUMNS, null, null, null)?.use { cursor ->
-            while (cursor.moveToNext()) rows.put(cursor.row())
+        resultData = rows(context).toString()
+    }
+
+    private fun rows(context: Context): JSONArray? {
+        if (WatchNext.create(context) == null) return null
+        return context.contentResolver.query(WatchNextPrograms.CONTENT_URI, COLUMNS, null, null, null)?.use { cursor ->
+            JSONArray().apply { while (cursor.moveToNext()) put(cursor.row()) }
         }
-        resultData = rows.toString()
     }
 
     private fun Cursor.row(): JSONObject = JSONObject().apply {
