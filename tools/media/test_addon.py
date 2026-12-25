@@ -57,11 +57,19 @@ Routes (the addon protocol; ids are URL-decoded):
                                      h264-sdr.mkv through /headers/; each request's headers logged as /headers/ logs them
   /meta/movie/tortuga-hls-fail.json  tortuga-hls with a failing segment: each /stream answer mints a token (?fail=<n>,
   /stream/movie/tortuga-hls-fail.json  carried from the playlists to the segment), and the segment's first request
-                                     with it answers 502, so mpv's HLS open fails and it falls back to the playlist's
-                                     entries; later requests are served (the proxy-header tests)
+                                     with it answers 404, so mpv's HLS open fails and it falls back to the playlist's
+                                     entry; later requests are served (the proxy-header tests)
+  /meta/movie/tortuga-hls-dead.json  an HLS master with parts that are gone: its first quality's and its German sound's
+  /stream/movie/tortuga-hls-dead.json  segments answer 404, while its second quality (h264-sdr.mkv) and its English
+                                     sound (/hls/sound.wav, silence) are served: it plays with two sound tracks, the
+                                     quality's own and the English one
+  /meta/movie/tortuga-hls-outage.json  h264-sdr.m3u8's ten segments (/hls/<n>.ts), whose server is away for a moment:
+  /stream/movie/tortuga-hls-outage.json  from the first request for its fifth segment on (?outage=<n>, a token per
+                                     /stream answer) every segment answers 503 for OUTAGE_SECONDS
   /proxied.json                      every request to /headers/ and /hls/ so far, as {"requests": [{file,
                                      X-Tortuga-Test ("missing" when not sent), User-Agent, Range, headers (the names
-                                     sent), status (502, for one failed on purpose)}]}: the proxy-header tests read it
+                                     sent), status (404 or 503, for one failed on purpose)}]}: the proxy-header
+                                     tests read it
   /handoff?url=<url>                 a small page that shows <url>, its query logged ("handoff <query>"): a custom
                                      URL-template player app's hand-off (the iOS proof's template: http://<lan>:<port>/handoff?url={url})
   /catalog/movie/tortuga.json        with --catalog: a "Tortuga Test" catalog listing the movie, so a Board shows a row
@@ -446,6 +454,7 @@ import functools
 import hashlib
 import html
 import http.server
+import io
 import itertools
 import json
 import math
@@ -458,6 +467,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import wave
 import zlib
 
 # The addon's manifest id (a collection pack's addon sources name it).
@@ -521,9 +531,16 @@ QUOTED_TITLE = 'Tortuga \\"Quoted\\" Test\\'
 QUOTED_HEADERS = {TEST_HEADER[0]: 'proxy"headers', "User-Agent": 'TortugaProxyHeaders/1.0 (proxy\\"headers")'}
 # A movie whose stream is HLS at an extensionless URL, its type given in proxyHeaders.response (StreamHeaders.kt).
 HLS_ID = "tortuga-hls"
-# The same stream whose one segment answers 502 to its first request (a fresh token per /stream answer, so each play
-# fails once): mpv's HLS open fails and it opens the playlist's entries as files of their own (the proxy-header tests).
+# The same stream whose one segment answers 404 to its first request (a fresh token per /stream answer, so each play
+# fails once): mpv's HLS open fails and it opens the playlist's entry as a file of its own (the proxy-header tests).
 HLS_FAIL_ID = "tortuga-hls-fail"
+# A master whose first quality and one of whose languages have no segment that loads: the rest plays.
+HLS_DEAD_ID = "tortuga-hls-dead"
+# A playlist of ten segments whose server answers 503 for OUTAGE_SECONDS, from the first request for the one numbered
+# OUTAGE_FROM on: the player asks again and skips nothing.
+HLS_OUTAGE_ID = "tortuga-hls-outage"
+OUTAGE_FROM = 4
+OUTAGE_SECONDS = 4
 # A movie whose stream's link holds for the latest /stream answer alone (/fresh/<n>/), as a hosted link bound to the
 # address that asked for it does: an older link plays the error video, another file (the desktop stale-link test).
 STALE_LINK_ID = "tortuga-stale-link"
@@ -1821,14 +1838,13 @@ def headers_stream(base, request=None):
     }
 
 
-def hls_stream(base, fail=None):
-    """The /hls/ playlist, with the headers stream's request headers and an HLS Content-Type as its response header;
-    with [fail] (a token), its segment's first request answers 502."""
-    query = f"?fail={fail}" if fail is not None else ""
+def hls_stream(base, playlist="master", note=""):
+    """The /hls/ [playlist] (its query with it), with the headers stream's request headers and an HLS Content-Type as its
+    response header."""
     return {
         "name": "Tortuga Test\nHLS",
-        "description": "h264-sdr.mkv as HLS\nproxyHeaders request and response" + ("\nIts segment fails once" if query else ""),
-        "url": f"{base}/hls/master{query}",
+        "description": "h264-sdr as HLS\nproxyHeaders request and response" + (f"\n{note}" if note else ""),
+        "url": f"{base}/hls/{playlist}",
         "behaviorHints": {
             "notWebReady": True,
             "proxyHeaders": {
@@ -1840,13 +1856,31 @@ def hls_stream(base, fail=None):
 
 
 def hls_playlist(base, name, fail=None):
-    """The master playlist (one 1080p variant) or its media playlist (h264-sdr.mkv's 20 s as one segment), each link
-    carrying [fail] (the failing segment's token) when given."""
+    """A playlist of /hls/: the master (one 1080p variant), HLS_DEAD_ID's master (dead), or a media playlist of one
+    segment of 20 s: h264-sdr.mkv (media), the silent sound (sound) or a file that isn't there (gone). Each link carries
+    [fail] (the failing segment's token) when given."""
     query = f"?fail={fail}" if fail is not None else ""
     if name == "master":
         return f"#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=2000000,RESOLUTION=1920x1080\n{base}/hls/media{query}\n"
+    if name == "dead":
+        return (f'#EXTM3U\n#EXT-X-VERSION:4\n'
+                f'#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="sound",NAME="German",LANGUAGE="de",AUTOSELECT=YES,URI="{base}/hls/gone"\n'
+                f'#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="sound",NAME="English",LANGUAGE="en",DEFAULT=YES,AUTOSELECT=YES,URI="{base}/hls/sound"\n'
+                f'#EXT-X-STREAM-INF:BANDWIDTH=4000000,RESOLUTION=1920x1080,AUDIO="sound"\n{base}/hls/gone\n'
+                f'#EXT-X-STREAM-INF:BANDWIDTH=2000000,RESOLUTION=1280x720,AUDIO="sound"\n{base}/hls/media\n')
+    segment = {"media": f"/headers/h264-sdr.mkv{query}", "sound": "/hls/sound.wav", "gone": "/hls/gone.mkv"}[name]
     return (f"#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:20\n#EXT-X-MEDIA-SEQUENCE:0\n"
-            f"#EXTINF:20.0,\n{base}/headers/h264-sdr.mkv{query}\n#EXT-X-ENDLIST\n")
+            f"#EXTINF:20.0,\n{base}{segment}\n#EXT-X-ENDLIST\n")
+
+
+@functools.cache
+def silence():
+    """20 s of silence as WAV (8 kHz mono): /hls/sound's segment."""
+    out = io.BytesIO()
+    with wave.open(out, "wb") as w:
+        w.setparams((1, 2, 8000, 0, "NONE", None))
+        w.writeframes(bytes(2 * 8000 * 20))
+    return out.getvalue()
 
 
 def live_meta(base, item_id):
@@ -2555,9 +2589,18 @@ def main():
     routes[f"/stream/movie/{HLS_ID}.json"] = lambda base: {"streams": [hls_stream(base)]}
     routes[f"/meta/movie/{HLS_FAIL_ID}.json"] = lambda base: meta(
         base, HLS_FAIL_ID, "Tortuga HLS Failing Segment Test",
-        "The HLS movie whose one segment answers 502 the first time: the player falls back to the playlist's entries.")
+        "The HLS movie whose one segment answers 404 the first time: the player falls back to the playlist's entry.")
     fail_tokens = itertools.count(1)
-    routes[f"/stream/movie/{HLS_FAIL_ID}.json"] = lambda base: {"streams": [hls_stream(base, next(fail_tokens))]}
+    routes[f"/stream/movie/{HLS_FAIL_ID}.json"] = lambda base: {
+        "streams": [hls_stream(base, f"master?fail={next(fail_tokens)}", "Its segment fails once")]}
+    routes[f"/meta/movie/{HLS_DEAD_ID}.json"] = lambda base: meta(
+        base, HLS_DEAD_ID, "Tortuga HLS Dead Parts Test", "A 20-second HLS movie; one quality and one language are gone.")
+    routes[f"/stream/movie/{HLS_DEAD_ID}.json"] = lambda base: {
+        "streams": [hls_stream(base, "dead", "One quality and one language are gone")]}
+    routes[f"/meta/movie/{HLS_OUTAGE_ID}.json"] = lambda base: meta(
+        base, HLS_OUTAGE_ID, "Tortuga HLS Outage Test", f"A 20-second HLS movie whose server is away for {OUTAGE_SECONDS} s.")
+    routes[f"/stream/movie/{HLS_OUTAGE_ID}.json"] = lambda base: {
+        "streams": [hls_stream(base, f"outage?outage={next(fail_tokens)}", "Its server goes away for a moment")]}
     if a.guide:
         routes[f"/catalog/tv/{GUIDE_CATALOG_ID}.json"] = lambda base: {
             "metas": [guide_channel(base, i, n) for i, n, _ in GUIDE_CHANNELS], "cacheMaxAge": 300}
@@ -2616,6 +2659,14 @@ def main():
     # The failing segment's tokens already failed once, and every /headers/ and /hls/ request's headers (/proxied.json).
     failed = set()
     failed_lock = threading.Lock()
+    # HLS_OUTAGE_ID's tokens whose outage began, each with its time (time.monotonic()).
+    outages = {}
+
+    @functools.cache
+    def segmented():
+        """h264-sdr.m3u8: the VOD playlist of ten byte ranges in h264-sdr.ts."""
+        with urllib.request.urlopen(f"{relay_media}/h264-sdr.m3u8", timeout=30) as source:
+            return source.read().decode()
     proxied = []
     # The watch-activity addon's events so far, each its path after ACTIVITY_PATH.
     activity = []
@@ -2708,11 +2759,31 @@ def main():
                 self.reply(200, "image/png", logos[found.group(1)])
                 return
             found = re.fullmatch(r"/headers/([A-Za-z0-9._-]+)", path)
-            fail = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("fail", [None])[0]
+            query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            fail, outage = (query.get(name, [None])[0] for name in ("fail", "outage"))
             if found:
                 self.proxy_media(found.group(1), fail)
                 return
-            found = re.fullmatch(r"/hls/(master|media)", path)
+            if path == "/hls/outage":
+                self.log_headers("hls/outage")
+                numbers = itertools.count()
+                listed = re.sub(r"#EXT-X-BYTERANGE:.*\nh264-sdr\.ts", lambda _: f"{base}/hls/{next(numbers)}.ts?outage={outage}",
+                                segmented())
+                self.reply(200, "application/octet-stream", listed.encode())
+                return
+            found = re.fullmatch(r"/hls/(\d+)\.ts", path)
+            if found:
+                self.hls_segment(int(found.group(1)), outage)
+                return
+            if path == "/hls/gone.mkv":
+                self.log_headers("hls/gone.mkv", 404)
+                self.reply(404, "text/plain", b"gone\n")
+                return
+            if path == "/hls/sound.wav":
+                self.log_headers("hls/sound.wav")
+                self.reply(200, "audio/wav", silence())
+                return
+            found = re.fullmatch(r"/hls/(master|dead|media|sound|gone)", path)
             if found:
                 self.log_headers(f"hls/{found.group(1)}")
                 self.reply(200, "application/octet-stream", hls_playlist(base, found.group(1), fail).encode())
@@ -2865,17 +2936,32 @@ def main():
             self.log_message("proxied %s: %s %s, User-Agent %s, Range %s%s", name, TEST_HEADER[0], sent[TEST_HEADER[0]],
                              sent["User-Agent"], sent["Range"], "" if status is None else f", answered {status}")
 
+        def hls_segment(self, number, outage):
+            """HLS_OUTAGE_ID's segment, or 503 while the server of [outage] (a token) is away."""
+            with failed_lock:
+                if number >= OUTAGE_FROM:
+                    outages.setdefault(outage, time.monotonic())
+                away = time.monotonic() - outages.get(outage, -math.inf) < OUTAGE_SECONDS
+            self.log_headers(f"hls/{number}.ts", 503 if away else None)
+            if away:
+                self.reply(503, "text/plain", b"away for a moment\n")
+                return
+            length, start = map(int, re.findall(r"#EXT-X-BYTERANGE:(\d+)@(\d+)", segmented())[number])
+            asked = urllib.request.Request(f"{relay_media}/h264-sdr.ts", headers={"Range": f"bytes={start}-{start + length - 1}"})
+            with urllib.request.urlopen(asked, timeout=30) as source:
+                self.reply(200, "video/mp2t", source.read())
+
         def proxy_media(self, name, fail=None):
             """--media's [name] with the Range asked for, the request's headers logged first (the proxyHeaders proofs:
             a player's own requests ask for an open-ended Range, the app's resolver for the first 64 KiB). The first
-            request carrying a [fail] token answers 502 (HLS_FAIL_ID's segment)."""
+            request carrying a [fail] token answers 404 (HLS_FAIL_ID's segment)."""
             if fail is not None:
                 with failed_lock:
                     first = fail not in failed
                     failed.add(fail)
                 if first:
-                    self.log_headers(name, 502)
-                    self.reply(502, "text/plain", b"the failing segment's first request\n")
+                    self.log_headers(name, 404)
+                    self.reply(404, "text/plain", b"the failing segment's first request\n")
                     return
             self.log_headers(name)
             self.relay(name)
