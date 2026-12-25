@@ -158,8 +158,8 @@ class TrackerCoordinator internal constructor(
     private var replay: Job? = null
     private var replayAgain = false
 
-    /** Per service, when the wait its last rate limit asked for ends. */
-    private val holds = mutableMapOf<TrackerService, ComparableTimeMark>()
+    /** Per service, the wait its last rate limit asked for. */
+    private val holds = mutableMapOf<TrackerService, Hold>()
 
     /**
      * Failed writes the queue couldn't store (its database failing: a full disk), oldest first, queued again at the
@@ -1503,12 +1503,18 @@ class TrackerCoordinator internal constructor(
 
     /** Logs a failed request; a rate limit holds [service]'s requests for the wait it asked for, else [RATE_LIMIT_HOLD]. */
     private fun failed(service: TrackerService, what: String, e: Exception) {
-        if (e is TrackerException.RateLimited) holds[service] = timeSource.markNow() + (e.retryAfterSeconds?.seconds ?: RATE_LIMIT_HOLD)
+        if (e is TrackerException.RateLimited) holds[service] = clock.now().let { Hold(it, it + (e.retryAfterSeconds?.seconds ?: RATE_LIMIT_HOLD)) }
         if (e is TrackerException) Log.w(TAG) { "${service.id}: $what failed: ${e.message}" } else Log.w(TAG, e) { "${service.id}: $what failed" }
     }
 
     /** Whether [service] is waiting out a rate limit. */
-    private fun held(service: TrackerService): Boolean = holds[service]?.hasNotPassedNow() == true
+    private fun held(service: TrackerService): Boolean = holds[service]?.let { clock.now() in it.since..<it.until } == true
+
+    /**
+     * A wait by the time of day: one for a daily quota lasts for hours, and the monotonic clocks of Android and Linux
+     * stand still while the device sleeps. A clock set back to before [since] ends it.
+     */
+    private class Hold(val since: Instant, val until: Instant)
 
     /**
      * The playback in progress, with the realtime trackers pinned when it began; [resumedPastWatch]: it only finishes a

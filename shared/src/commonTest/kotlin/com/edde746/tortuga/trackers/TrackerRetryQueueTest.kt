@@ -15,6 +15,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
 
 /** Failed watched/unwatched writes: queued, coalesced per remote row, replayed. */
@@ -216,6 +217,23 @@ class TrackerRetryQueueTest {
         f.replay()
         assertEquals(listOf("watched tt0903747:1:1", "watched tt0903747:1:1, tt0903747:1:2"), f.undated(TRAKT))
         assertEquals(emptyList(), f.queued())
+    }
+
+    /** A daily quota's wait, over a night in which the device's monotonic clock stood still, or with the clock set back. */
+    @Test
+    fun aRateLimitEndsByTheTimeOfDay() = runTest {
+        for (moved in listOf(9.hours, (-1).hours)) {
+            val f = fixture()
+            f.connect(SIMKL)
+            f.tracker(SIMKL).failNext("watched", TrackerException.RateLimited(SIMKL, 8.hours.inWholeSeconds))
+            f.mark("tt0903747:1:1", watched = true)
+            f.replay()
+            assertEquals(1, f.calls(SIMKL).size, "still waiting")
+            f.wallClock.now += moved.inWholeMilliseconds
+            f.replay()
+            assertEquals(2, f.calls(SIMKL).size, "moved by $moved")
+            assertEquals(emptyList(), f.queued())
+        }
     }
 
     @Test
