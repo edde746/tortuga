@@ -77,7 +77,10 @@ data class TrackerQueueCounts(val queued: Int, val failed: Int, val lastFailure:
  * - a history write ("watched" or "not watched"), a rating or a watchlist write replaces any write queued or failed for
  *   the same key, so a failed watched write never replays over a later un-watch, nor an earlier score over a later one;
  * - a progress claim ("at least episode N") is dropped when a higher claim for the key is queued, so the list never
- *   walks backwards.
+ *   walks backwards;
+ * - a claim made while the entry's own set-back (its unwatched write) waits is queued behind it, under a key of its own
+ *   ([AFTER]): the claim alone would leave an entry that is further along where it is. [setBackWaits] says whether one
+ *   does; a write that covers everything covers both.
  *
  * A write given up on ([TrackerWriteFailure]) stays as a failed write: [observeCounts] counts it until a newer write
  * for its key replaces it, a write that went through covers it ([invalidate]), or its account's writes are dropped.
@@ -139,12 +142,16 @@ class TrackerWriteQueue internal constructor(private val db: Db) {
         val account = q.trackerQueries.selectAccount(profileId, service.id).executeAsOneOrNull()
         if (account?.connected_at != connectedAt) return@write false
         val queued = q.trackerQueries.selectQueuedByKey(profileId, service.id, coalesceKey).executeAsOneOrNull()
-        val queuedClaim = queued?.takeIf { it.failure == null }?.progress_claim
-        if (progressClaim != null && queuedClaim != null && queuedClaim > progressClaim) return@write false
-        q.trackerQueries.deleteQueuedByKey(profileId, service.id, coalesceKey)
+        val behind = q.trackerQueries.selectQueuedByKey(profileId, service.id, coalesceKey + AFTER).executeAsOneOrNull()
+        val setBack = progressClaim != null && queued?.isSetBack == true
+        val claims = listOfNotNull(queued, behind).mapNotNull { row -> row.progress_claim.takeIf { row.failure == null } }
+        if (progressClaim != null && claims.any { it > progressClaim }) return@write false
+        if (!setBack) q.trackerQueries.deleteQueuedByKey(profileId, service.id, coalesceKey)
+        q.trackerQueries.deleteQueuedByKey(profileId, service.id, coalesceKey + AFTER)
+        val key = if (setBack) coalesceKey + AFTER else coalesceKey
         when (content) {
             is QueuedTrackerContent.Mark -> q.trackerQueries.insertQueued(
-                profileId, service.id, coalesceKey, content.watched, markJson(content),
+                profileId, service.id, key, content.watched, markJson(content),
                 progressClaim, watchedAt, null, false,
             )
             is QueuedTrackerContent.Rate -> q.trackerQueries.insertQueued(
@@ -158,6 +165,10 @@ class TrackerWriteQueue internal constructor(private val db: Db) {
         }
         true
     }
+
+    /** Whether a series entry's set-back waits under [coalesceKey]: no progress may be written to the entry before it. */
+    suspend fun setBackWaits(profileId: String, service: TrackerService, coalesceKey: String): Boolean =
+        db.read { trackerQueries.selectQueuedByKey(profileId, service.id, coalesceKey).executeAsOneOrNull()?.isSetBack == true }
 
     /** Whether the write [id] is still queued (a newer write for its key replaces or covers it; a failed one isn't). */
     suspend fun isQueued(id: Long): Boolean = db.read { trackerQueries.selectAttempts(id).executeAsOneOrNull() != null }
@@ -183,19 +194,25 @@ class TrackerWriteQueue internal constructor(private val db: Db) {
     /**
      * Drops queued and failed writes for the key that a completed direct write covers: all of them when
      * [appliedProgress] is `null` (a history write or a removal), otherwise claims up to [appliedProgress] and writes
-     * that claim nothing.
+     * that claim nothing, but no set-back ([setBackWaits]).
      */
     suspend fun invalidate(profileId: String, service: TrackerService, coalesceKey: String, appliedProgress: Long?) {
         db.write {
-            val queued = q.trackerQueries.selectQueuedByKey(profileId, service.id, coalesceKey).executeAsOneOrNull() ?: return@write
-            val claim = queued.progress_claim
-            if (appliedProgress == null || claim == null || claim <= appliedProgress) q.trackerQueries.deleteQueued(queued.id)
+            for (key in listOf(coalesceKey, coalesceKey + AFTER)) {
+                val queued = q.trackerQueries.selectQueuedByKey(profileId, service.id, key).executeAsOneOrNull() ?: continue
+                val claim = queued.progress_claim
+                val covered = appliedProgress == null || if (claim == null) !queued.isSetBack else claim <= appliedProgress
+                if (covered) q.trackerQueries.deleteQueued(queued.id)
+            }
         }
     }
 
     companion object {
         /** The most attempts a write gets. */
         const val MAX_ATTEMPTS: Int = 5
+
+        /** Ends the key of a claim queued behind its entry's set-back. */
+        private const val AFTER = "|after"
 
         private const val TAG = "trackers"
 
@@ -223,6 +240,10 @@ class TrackerWriteQueue internal constructor(private val db: Db) {
             val type = stored[CONTENT_TYPE]?.let { contentJson.decodeFromJsonElement(TrackerContentType.serializer(), it) }
             return QueuedTrackerContent.Mark(context, watched, type ?: context.contentType)
         }
+
+        /** An unwatched write still waiting; of a series entry, where a watched one claims progress, its set-back. */
+        private val Tracker_write_queue.isSetBack: Boolean
+            get() = failure == null && !watched && rating == null && !watchlist && progress_claim == null
 
         /** @throws IllegalArgumentException when the row's content doesn't decode. */
         private fun Tracker_write_queue.toModel(service: TrackerService) = QueuedTrackerWrite(

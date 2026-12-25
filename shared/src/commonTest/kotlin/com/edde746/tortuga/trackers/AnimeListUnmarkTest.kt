@@ -184,6 +184,25 @@ class AnimeListUnmarkTest {
         }
     }
 
+    /** A series started over while the service is out of reach, then watched: the entry goes back first, then forward. */
+    @Test
+    fun aSetBackThatWaitsGoesOutBeforeTheEpisodeWatchedAfterIt() = runTest {
+        for (episodeFailsToo in listOf(false, true)) {
+            val list = MalList(this, mutableMapOf(HUNTER_X_HUNTER to 100))
+            val f = connected(list)
+            list.failNextRead = { throw IOException("offline") }
+            f.coordinator.marks.onMarked(WatchedMark.Title(hunterXHunter.id, "series", hunterXHunter, watched = false))
+            f.drain()
+            if (episodeFailsToo) list.failNextRead = { throw IOException("offline") }
+            f.coordinator.marks.onMarked(WatchedMark.Video(hunterXHunter, "tt2098220:1:1", watched = true))
+            f.drain()
+            f.coordinator.replayQueuedWrites()
+            f.drain()
+            assertEquals(listOf("$HUNTER_X_HUNTER=0", "$HUNTER_X_HUNTER=1"), list.writes)
+            assertEquals(emptyList(), f.queued())
+        }
+    }
+
     @Test
     fun anEpisodeMarkedOnACompletedEntryThatCanNotBeReadIsReplayedAsARewatch() = runTest {
         val list = MalList(this, mutableMapOf(HERO_ACADEMIA_2 to 25), completed = setOf(HERO_ACADEMIA_2))

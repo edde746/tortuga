@@ -1018,7 +1018,8 @@ class TrackerCoordinator internal constructor(
      * One watched/unwatched write of [items], run in its service's channel: several only for a history tracker,
      * as one request. A success drops queued writes it covers, except those of items the service answered it doesn't
      * know; a failure, or a service waiting out a rate limit, queues them for a retry, unless the account was signed
-     * out or reconnected meanwhile.
+     * out or reconnected meanwhile. Progress on an entry whose set-back still waits is queued behind it: written first,
+     * it would change nothing on an entry that is further along.
      */
     private suspend fun applyWrite(tracker: Tracker, items: List<TrackedItem>, watched: Boolean): Boolean {
         val b = current(tracker) ?: return false
@@ -1028,6 +1029,11 @@ class TrackerCoordinator internal constructor(
         if (held(b.service)) {
             Log.i(TAG) { "${b.service.id}: $what not sent, the service asked to wait" }
             retryLater(tracker, b, taken, watched)
+            return false
+        }
+        if (watched && taken.any { setBackWaits(tracker, it.context) }) {
+            retryLater(tracker, b, taken, watched = true)
+            replayQueuedWrites()
             return false
         }
         val rejected = try {
@@ -1062,6 +1068,13 @@ class TrackerCoordinator internal constructor(
         return emptyList()
     }
 
+    /** Whether a set-back of [context]'s entry on [tracker] waits, in the queue or in memory for it. */
+    private suspend fun setBackWaits(tracker: Tracker, context: TrackerContext): Boolean {
+        if (tracker !is SeriesProgress) return false
+        val key = coalesceKey(tracker, context) ?: return false
+        return unsaved.any { it.service == tracker.service && it.key == key && it.isSetBack } || queue.setBackWaits(profileId, tracker.service, key)
+    }
+
     /** Queues the writes of [items] that name a remote row for a retry under the sign-in [b]. */
     private suspend fun retryLater(tracker: Tracker, b: BoundTracker, items: List<TrackedItem>, watched: Boolean) {
         for (item in items) {
@@ -1085,6 +1098,8 @@ class TrackerCoordinator internal constructor(
         val write = UnsavedWrite(b.service, b.account.connectedAt, key, content, claim, clock.now().toEpochMilliseconds())
         forgetUnsaved(b.service, key, claim)
         val queued = try {
+            // Older ones first: the queue holds a claim behind the set-back made before it.
+            restoreUnsaved()
             store(write)
         } catch (e: CancellationException) {
             throw e
@@ -1124,10 +1139,11 @@ class TrackerCoordinator internal constructor(
 
     /**
      * Drops the writes for [key] waiting in memory that a newer one covers: all of them when its [claim] is `null`,
-     * otherwise claims up to it and writes that claim nothing (the queue's rule, [TrackerWriteQueue.invalidate]).
+     * otherwise claims up to it and writes that claim nothing but a set-back (the queue's rule,
+     * [TrackerWriteQueue.invalidate]).
      */
     private fun forgetUnsaved(service: TrackerService, key: String, claim: Long?) {
-        unsaved.removeAll { it.service == service && it.key == key && (claim == null || it.claim == null || it.claim <= claim) }
+        unsaved.removeAll { it.service == service && it.key == key && (claim == null || if (it.claim == null) !it.isSetBack else it.claim <= claim) }
     }
 
     /** Drops the queued writes for [key] that a write which went through covers ([TrackerWriteQueue.invalidate]). */
@@ -1211,6 +1227,8 @@ class TrackerCoordinator internal constructor(
         val live = replays.filter { queue.isQueued(it.row.id) }
         if (live.isEmpty()) return false
         val watched = live.first().mark.watched
+        // Behind a set-back of its entry that didn't go through this pass.
+        if (watched && live.any { setBackWaits(tracker, it.mark.context) }) return false
         return replay(tracker, live.map { it.row }, deferred) {
             val rejected = write(tracker, live.map { HistoryItem(it.mark.context, if (watched) Instant.fromEpochMilliseconds(it.row.watchedAt) else null) }, watched)
             if (rejected.isNotEmpty()) Log.w(TAG) { "${tracker.service.id}: ${rejected.size} queued write(s) dropped, the service doesn't know the item" }
@@ -1278,7 +1296,10 @@ class TrackerCoordinator internal constructor(
         val content: QueuedTrackerContent,
         val claim: Long?,
         val watchedAt: Long,
-    )
+    ) {
+        /** A series entry's unwatched write; asked only of keys whose watched writes claim progress. */
+        val isSetBack: Boolean get() = claim == null && content is QueuedTrackerContent.Mark && !content.watched
+    }
 
     /** One tracker's rating write: what it came to, `null` once the tracker left the list; until it ran, failed. */
     private class RatingSend(val service: TrackerService) {
