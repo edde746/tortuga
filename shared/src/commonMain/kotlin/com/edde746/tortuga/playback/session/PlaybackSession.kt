@@ -128,10 +128,11 @@ import kotlin.time.TimeSource
  *   playback. Any other failure is surfaced in [SessionInfo.failure] without a URL in it; [retry] resolves the stream
  *   again and [playNextStream] moves to the next alternative, both at the last position.
  * - An end of the file is the stream failing, not the video's end, when the stream was cut short ([cutShort]): the
- *   engine logged an HTTP error for it, or it ended short of [CREDITS_THRESHOLD] of its length. [engineState] and
- *   every rule here then see the engine's failure ([EngineErrorKind.CUT_SHORT]) instead of the end, which [ExpiryPolicy]
- *   recovers from as from an expiry: nothing counts the video watched, tells observers it ended or plays the next
- *   episode, and the progress saved is where it stopped.
+ *   engine logged an HTTP error for it, it ended short of [CREDITS_THRESHOLD] of its length, or short of its length
+ *   after a fault of its connection. [engineState] and every rule here then see the engine's failure
+ *   ([EngineErrorKind.CUT_SHORT]) instead of the end, which [ExpiryPolicy] recovers from as from an expiry: nothing
+ *   counts the video watched, tells observers it ended or plays the next episode, and the progress saved is where it
+ *   stopped.
  * - An error video (an addon's clip of a message, sent instead of the video: [ErrorVideoSign]) is never played
  *   or recorded as the video. One the resolve tells (its final URL or its size) doesn't load; one the engine tells
  *   (its length against the length recorded for the video) is paused once the engine reports its length, which can be
@@ -929,18 +930,20 @@ class PlaybackSession internal constructor(
      * comes (a seek the dead link refused ends at the length), is the stream failing. So is one short of
      * [CREDITS_THRESHOLD] of the length: a length a container gets wrong runs past the last frame by seconds (a
      * subtitle or audio track that ends later), by a few percent where it is estimated from the bitrate, and past that
-     * threshold the video counts as finished anyway (a movie left there starts over). An unknown length says nothing,
-     * and a file that ended without an HTTP error within [ENDED_AT_START_SECONDS] of where it started ends there,
-     * whatever its length says: the fresh link's reload at the point where the last one stopped found the file's real
-     * end. A download has no link to fail, an error video opened for its message plays to its own end, and a live
-     * stream's end is the stream's.
+     * threshold the video counts as finished anyway (a movie left there starts over). Past the threshold too, an end
+     * more than [LENGTH_PAST_END_SECONDS] short of the length is the stream failing once its connection failed
+     * ([EngineState.transportFault]). An unknown length says nothing, and a file that ended without an HTTP error within
+     * [ENDED_AT_START_SECONDS] of where it started ends there, whatever its length says: the fresh link's reload at the
+     * point where the last one stopped found the file's real end. A download has no link to fail, an error video opened
+     * for its message plays to its own end, and a live stream's end is the stream's.
      */
     private fun cutShort(file: EngineFile, state: EngineState): Boolean {
         if (file.local != null || file.errorVideo != null || live(file)) return false
         if (state.httpErrorStatus != null) return true
         val at = state.positionSeconds
-        if (file.startAt > 0 && at - file.startAt < ENDED_AT_START_SECONDS) return false
-        return state.durationSeconds > 0 && at < state.durationSeconds * CREDITS_THRESHOLD
+        val length = state.durationSeconds
+        if (length <= 0 || file.startAt > 0 && abs(at - file.startAt) < ENDED_AT_START_SECONDS) return false
+        return at < length * CREDITS_THRESHOLD || state.transportFault && at < length - LENGTH_PAST_END_SECONDS
     }
 
     private fun onEngineState(state: EngineState) {
@@ -1601,6 +1604,9 @@ class PlaybackSession internal constructor(
 
         /** A file whose end comes this soon after where it started ended there ([cutShort]). */
         private const val ENDED_AT_START_SECONDS = 5.0
+
+        /** A container's length runs at most this far past the last frame of a file whose connection failed ([cutShort]). */
+        private const val LENGTH_PAST_END_SECONDS = 5.0
 
         /** Seeks closer together than this push once, after the last. */
         private val SEEK_FLUSH_DELAY = 2.seconds

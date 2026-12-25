@@ -121,6 +121,44 @@ class CutShortTest {
         assertTrue(heard.events.none { it.startsWith("ended") }, "the trackers hear no end: ${heard.events}")
     }
 
+    /** The connection failed on the way: the last minutes are missing, however close the end. */
+    @Test
+    fun anEndInTheLastTenthAfterAConnectionFaultPlaysOnFromAFreshLink() = runTest {
+        val h = SessionHarness(this)
+        val heard = h.playFirstEpisode(to = 2250.0)
+        h.engine.report { it.copy(transportFault = true) }
+        h.endAt(2250.0)
+        assertFalse(h.session.engineState.value.eof)
+        assertEquals(listOf(2, 2250.0), listOf(h.engine.loads.size, h.engine.loads.last().startSeconds))
+        assertTrue(heard.events.none { it.startsWith("ended") }, "the trackers hear no end: ${heard.events}")
+
+        // A fault that recovered says nothing of an end where the length says.
+        h.engine.open(duration = LENGTH)
+        h.engine.report { it.copy(transportFault = true) }
+        h.settle()
+        h.playTo(LENGTH - 2.0, step = 5.0)
+        h.endAt(LENGTH - 2.0)
+        assertTrue(h.session.engineState.value.eof)
+        assertEquals(2, h.engine.loads.size)
+    }
+
+    /** Resumed at 20:00, then back to 10:00, where the stream dies: nowhere near where the file started. */
+    @Test
+    fun anEndWellBeforeTheResumePointIsTheStreamCutShort() = runTest {
+        val h = SessionHarness(this)
+        h.freshLinks()
+        h.start(PlayRequest(SERIES, "tt1:1:1", choice(urlStream("https://addon.example/e1")), startPositionSeconds = 1200.0))
+        h.engine.open(duration = LENGTH)
+        h.settle()
+        h.session.onSeek(600.0)
+        h.engine.seek(600.0, exact = true)
+        h.settle()
+        h.playTo(620.0)
+        h.endAt(620.0)
+        assertFalse(h.watched("tt1:1:1"))
+        assertEquals(listOf(2, 620.0), listOf(h.engine.loads.size, h.engine.loads.last().startSeconds), "a fresh link, where it stopped")
+    }
+
     @Test
     fun aFreshLinkCutShortTooShowsTheErrorAndRetryPlaysOnFromThere() = runTest {
         val h = SessionHarness(this)
