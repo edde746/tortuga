@@ -104,7 +104,10 @@ private struct EditorForm: View {
                     #endif
                     .focused($nameFocused, equals: true)
                     .accessibilityIdentifier("editor.name")
+                    // Elsewhere the keyboard's Done only puts it away: the rest of the form lies under it.
+                    #if os(macOS)
                     .onSubmit { if state.canSave { store.save() } }
+                    #endif
                     .onChange(of: name) { _, text in store.setName(text: text) }
                 if let error = state.nameError { ErrorLine(text: error) }
             }

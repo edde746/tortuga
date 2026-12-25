@@ -44,6 +44,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.edde746.tortuga.app.AppGraph
 import com.edde746.tortuga.kids.AgeStep
+import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.profiles.KidsSectionUiState
 import com.edde746.tortuga.presentation.profiles.KidsTitleRow
 import com.edde746.tortuga.presentation.profiles.ProfileEditorHost
@@ -55,6 +56,7 @@ import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.ui.account.AccountPage
 import com.edde746.tortuga.ui.account.ErrorLine
 import com.edde746.tortuga.ui.account.ProgressLine
+import com.edde746.tortuga.ui.adaptive.LocalWindowLayout
 import com.edde746.tortuga.ui.components.ButtonStyle
 import com.edde746.tortuga.ui.components.GroupHeader
 import com.edde746.tortuga.ui.components.GroupRow
@@ -192,6 +194,7 @@ fun ProfileEditorScreen(state: ProfileEditorUiState, intents: ProfileEditorInten
     // The field keeps its own text and cursor (the cursor a remote leaves the field by), the store hears each change.
     val name = remember { TextFieldState(state.name) }
     val keyboard = rememberKeyboardOnSelect()
+    val desktop = LocalWindowLayout.current.formFactor == FormFactor.DESKTOP
     AccountPage(state.title, null, modifier, onBack = intents.cancel, backProbe = "editor.back") {
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             ProfileAvatarTile(state.initial, state.avatar, 72.dp)
@@ -203,7 +206,11 @@ fun ProfileEditorScreen(state: ProfileEditorUiState, intents: ProfileEditorInten
                 isError = state.nameError != null,
                 supportingText = state.nameError?.let { { Text(it) } },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
-                onKeyboardAction = { if (state.canSave) intents.save() },
+                // On a desktop Enter saves; a software keyboard's Done only puts it away, as the rest of the form lies
+                // under it.
+                onKeyboardAction = { putAway ->
+                    if (!desktop) putAway() else if (state.canSave) intents.save()
+                },
                 modifier = Modifier
                     .weight(1f)
                     .focusRequester(nameFocus)
