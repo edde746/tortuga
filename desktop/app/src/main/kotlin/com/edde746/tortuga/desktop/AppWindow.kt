@@ -255,6 +255,9 @@ internal class AppWindow(private val test: TestLaunch?) {
         ready.thenAccept { it.runOnUiThread(state::close) }
     }
 
+    /** [run] has returned: the window and its UI thread are gone. */
+    val isGone: Boolean get() = ended.count == 0L
+
     /** Waits until [run] has returned: the window is gone. Off the UI thread. */
     fun awaitClosed() = ended.await()
 

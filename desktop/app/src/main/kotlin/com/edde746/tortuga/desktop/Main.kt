@@ -73,6 +73,7 @@ import dev.edde746.desktop.windows.WindowsDisplayAwake
 import dev.edde746.desktop.windows.WindowsDisplayChanges
 import dev.edde746.desktop.windows.WindowsMediaControls
 import io.sentry.Sentry
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -82,6 +83,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
@@ -369,7 +371,8 @@ private fun AppWindow.Scaled(test: TestLaunch?, textScale: Float = 1f, content: 
  * ([DesktopDiscordPresence]). A playing video keeps the display awake ([WindowsDisplayAwake], [LinuxDisplayAwake])
  * while the window isn't minimized. The app follows the link it started with ([Cli.link]) and the ones later starts hand
  * it ([SingleInstance]), bringing its window forward. Closing releases the playback and waits for mpv before the window
- * goes (Linux's video plane lives under the window's surface) and puts the display back, then exits. A start whose
+ * goes (Linux's video plane lives under the window's surface) and puts the display back, then exits; the end of the
+ * session, which closes no window, still saves what a close does ([sessionEnd]). A start whose
  * database couldn't be opened after all shows the startup failure screen, whose Retry and Reset data release the app
  * and start the core again in the window ([restart]).
  */
@@ -629,6 +632,7 @@ private class DesktopApp(private val start: CoreStart, private val boot: AppBoot
 
         // Closing is the app's from now on, no longer the start's.
         window.onClose = { reason -> close(reason.exitCode) }
+        Runtime.getRuntime().addShutdownHook(sessionEnd)
         val state = window.state
         watching = boot.graph.scope.launch(Dispatchers.Main) {
             // Minimized, the app is in the background (sync stops its periodic pulls, playback still pushes) and the
@@ -695,10 +699,39 @@ private class DesktopApp(private val start: CoreStart, private val boot: AppBoot
         textScale = WindowsAccessibility.textScale()
     }
 
+    /** What a quit owes has run ([shutdown]), or nothing is owed ([restart]). */
+    private val settled = CompletableDeferred<Unit>()
+
+    /** The playback's last progress and the trackers' stop (bounded: [RootSession.shutdown], [AppSession.shutdown]). */
+    private suspend fun shutdown() {
+        try {
+            app?.shutdown()
+            root?.shutdown()
+        } finally {
+            settled.complete(Unit)
+        }
+    }
+
+    /**
+     * The JVM's shutdown hook. The end of the session (Windows' sign-out, shutdown and restart, which compose-dcomp
+     * turns into a TERM, or a TERM itself) asks no window to close, so what a quit owes runs here, on the UI thread,
+     * which goes on meanwhile: for 4 s, as Windows gives an app about 5. [close]'s own exit finds it done.
+     */
+    private val sessionEnd = Thread({
+        // Without its UI thread nothing can run any more.
+        if (!window.isGone) {
+            if (closing.compareAndSet(false, true)) {
+                test?.event("sessionEnd")
+                boot.graph.scope.launch { shutdown() }
+            }
+            runBlocking { withTimeoutOrNull(4.seconds) { settled.await() } }
+            test?.finish("ok")
+        }
+    }, "session-end")
+
     /**
      * Ends the playback (the engine terminates on its own thread; the display restore is queued), waits for mpv, the
-     * display, and what the quit owes first, the playback's last progress and the trackers' stop (bounded:
-     * [RootSession.shutdown], [AppSession.shutdown]), then exits with [code].
+     * display, and what the quit owes first ([shutdown]), then exits with [code].
      */
     fun close(code: Int) {
         if (!closing.compareAndSet(false, true)) return
@@ -706,16 +739,13 @@ private class DesktopApp(private val start: CoreStart, private val boot: AppBoot
         // A start from now on waits for this process to end and is the next app.
         instance?.stop()
         // Undispatched: the playback stops now, before the engines are awaited.
-        val teardown = boot.graph.scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            app?.shutdown()
-            root?.shutdown()
-        }
+        boot.graph.scope.launch(start = CoroutineStart.UNDISPATCHED) { shutdown() }
         Thread({
             val began = System.nanoTime()
             val released = releasePlayback()
             test?.event("released", mapOf("terminated" to released, "engines" to playbacks, "ms" to (System.nanoTime() - began) / 1_000_000))
             test?.finish(if (released) "ok" else "terminate-timeout")
-            runBlocking { teardown.join() }
+            runBlocking { settled.await() }
             // An engine that never let go (ABANDONED, or still PENDING) leaves its video output on the window, so the
             // window stays as it is, showing, until the process ends: on Wayland closing or hiding it destroys the
             // surface the video plane is attached to. Only a window every engine let go of is closed, and before the
@@ -745,6 +775,7 @@ private class DesktopApp(private val start: CoreStart, private val boot: AppBoot
             start.link = root?.waitingLink
             app?.close()
             root?.close()
+            settled.complete(Unit)
             withContext(Dispatchers.IO) {
                 releasePlayback()
                 network.close()
