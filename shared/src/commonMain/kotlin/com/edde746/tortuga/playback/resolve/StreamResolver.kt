@@ -41,7 +41,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  * once. Every request carries the stream's `proxyHeaders.request` (its credentials only to the stream's origin, below).
  * The hash is best-effort: when the server's answers don't allow it (no size, a range other than the one asked for, a
  * failed tail request), the stream still resolves, without a hash. The first answer also tells an error video sent in
- * place of the file ([ResolvedStream.errorVideo]) and an HLS playlist ([ResolvedStream.hls]).
+ * place of the file ([ResolvedStream.errorVideo]) and an HLS playlist the player wouldn't recognize
+ * ([ResolvedStream.needsHlsDemuxer]).
  *
  * Redirects: this class follows them itself, at most [MAX_REDIRECTS], through a copy of the client that follows none,
  * so one rule holds on every hop of a request for a stream (a download's too, in
@@ -102,7 +103,7 @@ class StreamResolver(
             videoHash = hintedHash,
             filename = request.filename ?: head.filename(),
             errorVideo = ErrorVideoSign.ofResolve(head.url, size, request.videoSize, head.body),
-            hls = head.bytesFrom(0)?.let(LivePlaylist::isHls) == true,
+            needsHlsDemuxer = !head.probedAsHls() && (request.hls || head.bytesFrom(0)?.let(LivePlaylist::isHls) == true),
         )
         if (hintedHash != null || size == null || size == 0L) return ResolveResult.Resolved(stream)
         val length = OpenSubtitlesHash.chunkLength(size)
@@ -246,6 +247,7 @@ class StreamResolver(
             range = range,
             contentLength = length,
             disposition = response.headers[HttpHeaders.ContentDisposition],
+            contentType = response.headers[HttpHeaders.ContentType],
             body = body,
         )
     }
@@ -285,6 +287,7 @@ class StreamResolver(
         val range: ContentRange?,
         val contentLength: Long?,
         val disposition: String?,
+        val contentType: String?,
         val body: ByteArray,
     ) {
         /** Complete length: `Content-Range`'s on a 206, `Content-Length` on a 200. */
@@ -302,6 +305,10 @@ class StreamResolver(
         }
 
         fun filename(): String? = filenameFromDisposition(disposition) ?: filenameFromPath(url)
+
+        /** FFmpeg's HLS probe takes a playlist from here: by its path's extension or its type (libavformat/hls.c `hls_probe`). */
+        fun probedAsHls(): Boolean =
+            url.encodedPath.substringAfterLast('.').lowercase() in PLAYLIST_EXTENSIONS || StreamHeaders.isHlsType(contentType)
     }
 
     private sealed interface Hop<out T> {
@@ -336,6 +343,7 @@ class StreamResolver(
         private const val PARTIAL = 206
         private const val RANGE_NOT_SATISFIABLE = 416
         private val REDIRECTS = setOf(301, 302, 303, 307, 308)
+        private val PLAYLIST_EXTENSIONS = setOf("m3u8", "m3u")
         private val VIDEO_EXTENSIONS = setOf(
             "mkv", "mp4", "m4v", "avi", "mov", "webm", "ts", "m2ts", "mts", "wmv", "flv", "mpg", "mpeg", "ogv", "3gp",
         )

@@ -21,7 +21,11 @@ import com.edde746.tortuga.playback.ErrorVideoSign
  *   segment when it looks like a file name.
  * @param errorVideo the server answered with an error video instead of the file, as the first answer shows (its final
  *   URL or its size, [ErrorVideoSign.ofResolve]); null when nothing says so.
- * @param hls the first answer is an HLS playlist ([LivePlaylist.isHls]), whatever its URL and type say: the player is told.
+ * @param needsHlsDemuxer an HLS playlist, by the first answer's text ([LivePlaylist.isHls]) or by the addon's word
+ *   ([StreamRequest.hls]), which FFmpeg's probe refuses: [url]'s path doesn't end in `.m3u8` or `.m3u` and the answer's
+ *   type is no HLS one. mpv then plays the playlist's entries as separate files unless it is told the demuxer
+ *   (`demuxer-lavf-format`). False for every playlist the probe takes: mpv's option holds for the subtitle files added
+ *   to the video too, and the HLS demuxer refuses those.
  */
 data class ResolvedStream(
     val url: String,
@@ -30,12 +34,12 @@ data class ResolvedStream(
     val videoHash: String?,
     val filename: String?,
     val errorVideo: ErrorVideoSign? = null,
-    val hls: Boolean = false,
+    val needsHlsDemuxer: Boolean = false,
 ) {
     /** The `User-Agent` the addon asked for, if any. */
     val userAgent: String? get() = headers[StreamHeaders.USER_AGENT]
 
     override fun toString(): String =
         "ResolvedStream(url=<redacted>, headers=${headers.keys}, size=$size, videoHash=$videoHash, filename=$filename, " +
-            "errorVideo=$errorVideo, hls=$hls)"
+            "errorVideo=$errorVideo, needsHlsDemuxer=$needsHlsDemuxer)"
 }

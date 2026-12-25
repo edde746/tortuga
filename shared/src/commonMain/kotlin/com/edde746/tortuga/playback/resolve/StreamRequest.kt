@@ -12,6 +12,7 @@ package com.edde746.tortuga.playback.resolve
  * @param videoSize `behaviorHints.videoSize`, in bytes (above 0): the size when the server reports none. The hash still
  *   needs the file, and is computed from the size the server reports.
  * @param filename `behaviorHints.filename` (never blank).
+ * @param hls `behaviorHints.proxyHeaders.response` declares an HLS playlist ([StreamHeaders.declareHls]).
  */
 data class StreamRequest(
     val url: String,
@@ -19,8 +20,9 @@ data class StreamRequest(
     val videoHash: String? = null,
     val videoSize: Long? = null,
     val filename: String? = null,
+    val hls: Boolean = false,
 ) {
     override fun toString(): String =
         "StreamRequest(url=<redacted>, requestHeaders=${requestHeaders.keys}, videoHash=$videoHash, " +
-            "videoSize=$videoSize, filename=$filename)"
+            "videoSize=$videoSize, filename=$filename, hls=$hls)"
 }

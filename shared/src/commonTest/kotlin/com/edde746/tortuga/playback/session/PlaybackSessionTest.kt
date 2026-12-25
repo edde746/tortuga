@@ -157,6 +157,25 @@ class PlaybackSessionTest {
         assertNull(h.engine.loads.last().demuxerFormat, "a plain M3U list isn't HLS")
     }
 
+    /** mpv would open the subtitles added to the video with the demuxer it is told too, and find none in them. */
+    @Test
+    fun aPlaylistThePlayerRecognizesIsLeftToItsProbe() = runTest {
+        val h = SessionHarness(this)
+        h.routes["live.example"] = { request ->
+            val type = if (request.url.segments.last() == "typed") "application/x-mpegURL; charset=utf-8" else "text/plain"
+            respond("#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXTINF:2,\n1.ts\n", headers = headers(HttpHeaders.ContentType to type))
+        }
+        val plain = urlStream("https://live.example/channel.m3u8?token=1")
+        val declared = plain.copy(
+            behaviorHints = plain.behaviorHints.copy(proxyHeaders = StreamProxyHeaders(response = mapOf("Content-Type" to "application/x-mpegurl"))),
+        )
+        for (stream in listOf(plain, declared, urlStream("https://live.example/typed"))) {
+            h.start(PlayRequest(MOVIE, MOVIE.id, choice(stream)))
+            assertNull(h.engine.loads.last().demuxerFormat, "$stream")
+        }
+        assertEquals(3, h.engine.loads.size)
+    }
+
     @Test
     fun aFailedResolveIsShownAndRetryResolvesAgain() = runTest {
         val h = SessionHarness(this)

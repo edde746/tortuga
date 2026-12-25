@@ -37,23 +37,21 @@ internal object StreamHeaders {
     }
 
     /**
-     * The lavf demuxer `proxyHeaders.response` asks for (mpv's per-file `demuxer-lavf-format`), or null. Stremio's
-     * streaming server sends these headers to the player in place of the origin's; Tortuga's mpv talks to the origin,
-     * so only a header whose effect an option reproduces can count. That is `Content-Type`, for HLS alone: FFmpeg
-     * refuses a playlist whose URL has no `.m3u8`/`.m3u` extension unless its type is an HLS one, and mpv then plays
-     * the playlist's entries as separate files. The resolve's first answer usually tells a playlist by itself
-     * ([ResolvedStream.hls]). FFmpeg never reads `Content-Disposition` or `Access-Control-*`; the
-     * length, range and encoding headers describe what the origin really sends, which no option can change.
+     * Whether `proxyHeaders.response` declares an HLS playlist ([StreamRequest.hls]). Stremio's streaming server sends
+     * these headers to the player in place of the origin's; Tortuga's mpv talks to the origin, so only a header whose
+     * effect an option reproduces can count. That is `Content-Type`, for HLS alone ([ResolvedStream.needsHlsDemuxer]).
+     * FFmpeg never reads `Content-Disposition` or `Access-Control-*`; the length, range and encoding headers describe
+     * what the origin really sends, which no option can change.
      */
-    fun demuxerFormat(response: Map<String, String>): String? {
-        val type = response.entries.lastOrNull { it.key.trim().equals("content-type", ignoreCase = true) }?.value
-        return HLS.takeIf { type?.substringBefore(';')?.trim()?.lowercase() in HLS_TYPES }
-    }
+    fun declareHls(response: Map<String, String>): Boolean =
+        isHlsType(response.entries.lastOrNull { it.key.trim().equals("content-type", ignoreCase = true) }?.value)
+
+    /** [contentType] is one FFmpeg's HLS probe accepts in place of the extension (libavformat/hls.c `hls_probe`). */
+    fun isHlsType(contentType: String?): Boolean = contentType?.substringBefore(';')?.trim()?.lowercase() in HLS_TYPES
 
     private fun String.isToken() = isNotEmpty() && all { it.isLetterOrDigit() && it.code < 128 || it in TOKEN_SYMBOLS }
 
     private const val TOKEN_SYMBOLS = "!#$%&'*+-.^_`|~"
 
-    /** The types FFmpeg's HLS probe accepts in place of the extension (libavformat/hls.c `hls_probe`). */
     private val HLS_TYPES = setOf("application/vnd.apple.mpegurl", "audio/mpegurl", "application/x-mpegurl", "audio/x-mpegurl")
 }

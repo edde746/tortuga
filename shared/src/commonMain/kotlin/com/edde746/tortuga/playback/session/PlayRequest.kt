@@ -6,6 +6,7 @@ import com.edde746.tortuga.model.AddonJson
 import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.model.Stream
 import com.edde746.tortuga.model.StreamPlayability
+import com.edde746.tortuga.playback.resolve.StreamHeaders
 import com.edde746.tortuga.playback.resolve.StreamRequest
 
 /**
@@ -87,6 +88,7 @@ data class StreamChoice(val stream: Stream, val addonUrl: String, val addonName:
             videoHash = hints.videoHash,
             videoSize = hints.videoSize,
             filename = hints.filename,
+            hls = StreamHeaders.declareHls(hints.proxyHeaders?.response.orEmpty()),
         )
     }
 

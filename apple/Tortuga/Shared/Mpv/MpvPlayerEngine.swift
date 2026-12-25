@@ -813,7 +813,8 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
             startedLoad = entries.loadOf(entry: KotlinLong(value: entry))
             _ = lifecycle.startFileOf(load: startedLoad)
         case .fileLoaded:
-            _ = lifecycle.fileLoadedOf(load: startedLoad)
+            // The demuxer was this file's: a subtitle added to it opens by its own (the HLS one refuses it).
+            if lifecycle.fileLoadedOf(load: startedLoad) { setProperty("demuxer-lavf-format", "") }
         case .playbackRestart:
             // A seek's target is the current load's file's: a replaced file's restart leaves it.
             if startedLoad?.int64Value == lifecycle.state.loadId { seekTarget = nil }
