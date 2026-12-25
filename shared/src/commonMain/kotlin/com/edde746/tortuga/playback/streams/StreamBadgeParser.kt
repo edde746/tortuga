@@ -169,18 +169,27 @@ object StreamBadgeParser {
 
     private fun token(pattern: String, vararg keys: String, end: String = END) = Rule("$START(?:$pattern)$end", keys.toList())
 
+    /** The pixel counts release names give, before their `p` or `i`. */
+    private const val PIXELS = "4320|2160|1440|1080|720|576|480|360|240|144"
+
     /** Letters may come right before the pixel count (`BD1080P`, `848x480p`), digits not. */
-    private val pixelResolution = rule("(?<![0-9])(2160|1440|1080|720|480)[pi]$END", "0p", "0i")
+    private val pixelResolution = rule("(?<![0-9])($PIXELS)[pi]$END", "0p", "0i", "6p", "6i", "4p", "4i")
     private val pixels = mapOf(
+        "4320" to ResolutionBadge.UHD_4320,
         "2160" to ResolutionBadge.UHD_2160,
         "1440" to ResolutionBadge.QHD_1440,
         "1080" to ResolutionBadge.FHD_1080,
         "720" to ResolutionBadge.HD_720,
+        "576" to ResolutionBadge.SD_576,
         "480" to ResolutionBadge.SD_480,
+        "360" to ResolutionBadge.SD_360,
+        "240" to ResolutionBadge.SD_240,
+        "144" to ResolutionBadge.SD_144,
     )
 
     /** Addons write `4k`, `✨ 4K`, `🔥4K UHD`, `📀 2K`, `🚀 FHD`. */
     private val resolutionWords = listOf(
+        ResolutionBadge.UHD_4320 to token("8k", "8k"),
         ResolutionBadge.UHD_2160 to token("4k|uhd", "4k", "uhd"),
         ResolutionBadge.QHD_1440 to token("2k|qhd", "2k", "qhd"),
         ResolutionBadge.FHD_1080 to token("fhd", "fhd"),
@@ -201,7 +210,7 @@ object StreamBadgeParser {
     )
 
     /** A source tag may run into the resolution after it (`BD1080P`, `WEBDL1080p`). */
-    private const val SOURCE_END = "(?:(?![A-Za-z0-9])|(?=(?:2160|1440|1080|720|576|480)[pi](?![A-Za-z0-9])))"
+    private const val SOURCE_END = "(?:(?![A-Za-z0-9])|(?=(?:$PIXELS)[pi](?![A-Za-z0-9])))"
 
     private fun source(pattern: String, vararg keys: String) = token(pattern, *keys, end = SOURCE_END)
 
@@ -219,7 +228,7 @@ object StreamBadgeParser {
         SourceBadge.HDRIP to source("f?hd[ ._-]?rip", "rip"),
         SourceBadge.WEB_DL to rule(
             "$START(?:web(?:[ ._-]?(?:dl|hd))?(?:[ ._-]?mux)?|dl[ ._-]?mux)" +
-                "(?:(?![A-Za-z0-9]|[ ._-]?(?:dl|rip)(?![A-Za-z]))|(?=(?:2160|1440|1080|720|576|480)[pi](?![A-Za-z0-9])))",
+                "(?:(?![A-Za-z0-9]|[ ._-]?(?:dl|rip)(?![A-Za-z]))|(?=(?:$PIXELS)[pi](?![A-Za-z0-9])))",
             "web", "mux",
         ),
         SourceBadge.DVDRIP to source("dvd[ ._-]?rip", "dvd"),

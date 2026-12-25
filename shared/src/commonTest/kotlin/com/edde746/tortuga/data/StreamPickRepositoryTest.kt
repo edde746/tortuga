@@ -8,6 +8,9 @@ import com.edde746.tortuga.data.streams.StreamPick
 import com.edde746.tortuga.data.streams.StreamPickRepository
 import com.edde746.tortuga.playback.streams.ResolutionBadge
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -47,6 +50,16 @@ class StreamPickRepositoryTest {
         assertEquals((1..StreamPickRepository.KEEP).map { "p$it" }, kept.filter { it.context.deviceClass == DeviceClass.HANDHELD }.map { it.id })
         assertEquals(emptyList(), kept.filter { it.context.deviceClass == DeviceClass.TV }.map { it.id }, "a year old on the TV too")
         assertEquals(true, kept.first().context.metered)
+    }
+
+    /** 1.0 refuses a synced pick with a resolution it doesn't know. */
+    @Test
+    fun everyResolutionIsStoredUnderANameTheFirstVersionReads() {
+        val known = setOf("UHD_2160", "QHD_1440", "FHD_1080", "HD_720", "SD_480")
+        val stored = ResolutionBadge.entries.associateWith { Json.encodeToJsonElement(PickedStream.serializer(), PickedStream(it)).jsonObject.getValue("r").jsonPrimitive.content }
+        assertEquals(emptyMap(), stored.filterValues { it !in known })
+        assertEquals("UHD_2160", stored[ResolutionBadge.UHD_4320])
+        assertEquals("SD_480", stored[ResolutionBadge.SD_576])
     }
 
     @Test

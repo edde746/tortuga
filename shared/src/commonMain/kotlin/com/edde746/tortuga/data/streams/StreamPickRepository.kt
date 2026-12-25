@@ -16,10 +16,15 @@ import com.edde746.tortuga.playback.streams.StreamBadges
 import com.edde746.tortuga.playback.streams.VideoCodecBadge
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
 
 /** The kind of device a pick was made on: a profile picks differently on a phone, a TV and a desktop. */
@@ -79,7 +84,7 @@ enum class PickOutcome(val key: String) {
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class PickedStream(
-    @SerialName("r") val resolution: ResolutionBadge? = null,
+    @SerialName("r") @Serializable(with = StoredResolution::class) val resolution: ResolutionBadge? = null,
     @SerialName("h") @EncodeDefault(EncodeDefault.Mode.NEVER) val hdr: List<HdrBadge> = emptyList(),
     @SerialName("v") val videoCodec: VideoCodecBadge? = null,
     @SerialName("s") val source: SourceBadge? = null,
@@ -108,6 +113,26 @@ data class PickedStream(
             multiAudio = badges.languages.multiAudio,
             multiSubtitles = badges.languages.multiSubtitles,
         )
+    }
+}
+
+/**
+ * A pick's resolution under a name every released version reads: 1.0 knows five of them and refuses a pick with any
+ * other, so the rest are stored as the nearest of those, which teaches suggestions the same.
+ */
+private object StoredResolution : KSerializer<ResolutionBadge> {
+    override val descriptor = PrimitiveSerialDescriptor("com.edde746.tortuga.StoredResolution", PrimitiveKind.STRING)
+
+    override fun serialize(encoder: Encoder, value: ResolutionBadge) = encoder.encodeString(
+        when (value) {
+            ResolutionBadge.UHD_4320 -> ResolutionBadge.UHD_2160
+            ResolutionBadge.SD_576, ResolutionBadge.SD_360, ResolutionBadge.SD_240, ResolutionBadge.SD_144 -> ResolutionBadge.SD_480
+            else -> value
+        }.name,
+    )
+
+    override fun deserialize(decoder: Decoder): ResolutionBadge = decoder.decodeString().let { name ->
+        ResolutionBadge.entries.firstOrNull { it.name == name } ?: throw SerializationException("Unknown resolution $name")
     }
 }
 

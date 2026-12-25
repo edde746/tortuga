@@ -29,6 +29,8 @@ class StreamFilterTest {
         assertEquals(listOf(false, true, true, true, false), listOf(uhd, fhd, hd, sd, unknown).map(filter::accepts))
         val sdOnly = StreamFilter(setOf(StreamQuality.SD), "", "")
         assertEquals(listOf(true, true, true, false, true), listOf(uhd, fhd, hd, sd, unknown).map(sdOnly::accepts))
+        for (low in listOf("576p", "480p", "360p", "240p", "144p")) assertFalse(sdOnly.accepts(stream("Example.Show.1985.$low.DVDRip.x264")), low)
+        for (high in listOf("4320p", "8K")) assertFalse(filter.accepts(stream("Example.Film.2020.$high.HDR")), high)
         assertEquals(StreamQuality.QHD_1440, StreamFilter.qualityOf(ResolutionBadge.QHD_1440))
         assertEquals(StreamQuality.UNKNOWN, StreamFilter.qualityOf(null))
     }

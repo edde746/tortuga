@@ -1,5 +1,6 @@
 package com.edde746.tortuga.playback.suggest
 
+import com.edde746.tortuga.data.settings.StreamQuality
 import com.edde746.tortuga.data.settings.StreamSortKey
 import com.edde746.tortuga.data.streams.DeviceClass
 import com.edde746.tortuga.data.streams.PickContext
@@ -10,8 +11,8 @@ import com.edde746.tortuga.lang.LanguageTags
 import com.edde746.tortuga.playback.streams.AudioBadge
 import com.edde746.tortuga.playback.streams.ChannelsBadge
 import com.edde746.tortuga.playback.streams.HdrBadge
-import com.edde746.tortuga.playback.streams.ResolutionBadge
 import com.edde746.tortuga.playback.streams.SourceBadge
+import com.edde746.tortuga.playback.streams.StreamFilter
 import com.edde746.tortuga.playback.streams.VideoCodecBadge
 import kotlin.math.exp
 import kotlin.math.ln
@@ -626,13 +627,14 @@ class StreamScorer private constructor(
             fun set(feature: StreamFeature, value: Double = 1.0) {
                 x[feature.ordinal] = value
             }
-            when (stream.resolution) {
-                ResolutionBadge.UHD_2160 -> set(StreamFeature.RES_4K)
-                ResolutionBadge.QHD_1440 -> set(StreamFeature.RES_1440)
-                ResolutionBadge.FHD_1080 -> set(StreamFeature.RES_1080)
-                ResolutionBadge.HD_720 -> set(StreamFeature.RES_720)
-                ResolutionBadge.SD_480 -> set(StreamFeature.RES_SD)
-                null -> {}
+            val quality = StreamFilter.qualityOf(stream.resolution)
+            when (quality) {
+                StreamQuality.UHD_4K -> set(StreamFeature.RES_4K)
+                StreamQuality.QHD_1440 -> set(StreamFeature.RES_1440)
+                StreamQuality.FHD_1080 -> set(StreamFeature.RES_1080)
+                StreamQuality.HD_720 -> set(StreamFeature.RES_720)
+                StreamQuality.SD -> set(StreamFeature.RES_SD)
+                StreamQuality.UNKNOWN -> {}
             }
             val dv = HdrBadge.DOLBY_VISION in stream.hdr
             val hdr = stream.hdr.any { it != HdrBadge.DOLBY_VISION }
@@ -668,9 +670,9 @@ class StreamScorer private constructor(
                 if (options.sizeCurve) set(StreamFeature.BITRATE_SQUARED, bitrate * bitrate / 4)
                 if (context.metered) set(StreamFeature.BITRATE_METERED, bitrate)
             }
-            if (context.metered && stream.resolution == ResolutionBadge.UHD_2160) set(StreamFeature.RES_4K_METERED)
-            if (options.interactions && context.metered && stream.resolution == ResolutionBadge.FHD_1080) set(StreamFeature.RES_1080_METERED)
-            if (options.interactions && context.metered && stream.resolution == ResolutionBadge.HD_720) set(StreamFeature.RES_720_METERED)
+            if (context.metered && quality == StreamQuality.UHD_4K) set(StreamFeature.RES_4K_METERED)
+            if (options.interactions && context.metered && quality == StreamQuality.FHD_1080) set(StreamFeature.RES_1080_METERED)
+            if (options.interactions && context.metered && quality == StreamQuality.HD_720) set(StreamFeature.RES_720_METERED)
             if (languages.audio.isNotEmpty() && stream.audioLanguages.isNotEmpty()) {
                 val match = stream.audioLanguages.any { lang -> languages.audio.any { LanguageTags.match(it, lang) > 0 } }
                 if (match) set(StreamFeature.AUDIO_MATCH) else if (!stream.multiAudio) set(StreamFeature.AUDIO_OTHER)

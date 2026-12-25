@@ -36,8 +36,8 @@ enum class AutoPlayMode {
 
 /**
  * A resolution bucket of the stream filter, read from a stream's text by `StreamBadgeParser` ([key] is how
- * `ProfileSetting.HiddenStreamQualities` stores it). [SD] is 480p and below; [UNKNOWN] is a stream whose text names no
- * resolution.
+ * `ProfileSetting.HiddenStreamQualities` stores it). [UHD_4K] is 4K and above, [SD] below 720p; [UNKNOWN] is a stream
+ * whose text names no resolution.
  */
 enum class StreamQuality(val key: String) {
     UHD_4K("4k"),
@@ -58,7 +58,7 @@ enum class StreamQuality(val key: String) {
  * (`StreamBadgeParser`); a stream whose text doesn't say goes after the ones that do.
  */
 enum class StreamSortKey(val key: String) {
-    /** Highest first: 4K, 1440p, 1080p, 720p, SD. */
+    /** Highest first: 8K, 4K, 1440p, 1080p, 720p, SD. */
     RESOLUTION("resolution"),
 
     /** Best first: remux, Blu-ray, WEB-DL, WEBRip, HDTV, HDRip, DVD, DVDRip, TV rip. */

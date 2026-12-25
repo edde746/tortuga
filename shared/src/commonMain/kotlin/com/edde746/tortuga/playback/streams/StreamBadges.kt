@@ -41,13 +41,18 @@ data class StreamLanguages(
     val multiSubtitles: Boolean = false,
 )
 
-/** Technical labels stay as release names write them in every language. */
+/** Highest first, as the lists' sort ranks them. Technical labels stay as release names write them in every language. */
 enum class ResolutionBadge(val label: String) {
+    UHD_4320("8K"),
     UHD_2160("4K"),
     QHD_1440("1440p"),
     FHD_1080("1080p"),
     HD_720("720p"),
+    SD_576("576p"),
     SD_480("480p"),
+    SD_360("360p"),
+    SD_240("240p"),
+    SD_144("144p"),
 }
 
 enum class HdrBadge(val label: String) {

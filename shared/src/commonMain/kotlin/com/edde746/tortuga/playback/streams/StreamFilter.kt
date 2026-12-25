@@ -89,11 +89,11 @@ class StreamFilter(
 
         /** The quality bucket of a resolution read from a stream's text; none read is [StreamQuality.UNKNOWN]. */
         fun qualityOf(resolution: ResolutionBadge?): StreamQuality = when (resolution) {
-            ResolutionBadge.UHD_2160 -> StreamQuality.UHD_4K
+            ResolutionBadge.UHD_4320, ResolutionBadge.UHD_2160 -> StreamQuality.UHD_4K
             ResolutionBadge.QHD_1440 -> StreamQuality.QHD_1440
             ResolutionBadge.FHD_1080 -> StreamQuality.FHD_1080
             ResolutionBadge.HD_720 -> StreamQuality.HD_720
-            ResolutionBadge.SD_480 -> StreamQuality.SD
+            ResolutionBadge.SD_576, ResolutionBadge.SD_480, ResolutionBadge.SD_360, ResolutionBadge.SD_240, ResolutionBadge.SD_144 -> StreamQuality.SD
             null -> StreamQuality.UNKNOWN
         }
 
