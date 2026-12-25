@@ -120,6 +120,8 @@ struct PinPad<Header: View>: View {
                         .accessibilityIdentifier("pin.backspace")
                     }
                 }
+                // 1 2 3 from the left in every language, as on the system's own pads: a PIN is typed by its keys' places.
+                .environment(\.layoutDirection, .leftToRight)
                 .focusSectionIfAvailable()
                 #if !os(tvOS)
                 ActionButton(title: T.shared.profiles.pin.cancel, id: "pin.cancel", prominence: .plain, fullWidth: false, action: onCancel)
