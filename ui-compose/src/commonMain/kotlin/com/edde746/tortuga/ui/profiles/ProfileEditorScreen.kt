@@ -274,7 +274,7 @@ private fun PinSection(state: ProfileEditorUiState, intents: ProfileEditorIntent
                 Text(state.pinStatus, style = MaterialTheme.typography.titleMedium, modifier = Modifier.layoutProbe("editor.pin.status"))
             }
             Text(T.profiles.editor.pinNote, style = MaterialTheme.typography.bodyMedium, color = TortugaColors.TextMuted)
-            Row(Modifier.focusEntry(focus), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(Modifier.focusEntry(focus), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 TortugaButton(
                     if (state.hasPin) T.profiles.editor.changePin else T.profiles.editor.setPin,
                     intents.startPinSetup,
