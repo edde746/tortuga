@@ -253,9 +253,9 @@ class DownloadsStoreTest {
         manager.enqueue(h.profileId, SHOW, "tt0903747:1:1", cdnChoice("1.mkv"))
         manager.enqueue(h.profileId, SHOW, "tt0903747:1:2", cdnChoice("2.mkv"))
         manager.enqueue(h.profileId, FILM, FILM.id, cdnChoice())
-        val store = assertNotNull(h.graph.downloadsStore(h.profileId, Host()))
+        val first = assertNotNull(h.graph.downloadsStore(h.profileId, Host()))
         h.settle()
-        fun blurred() = store.state.value.groups().flatMap { group -> group.seasons.flatMap { it.episodes } + listOfNotNull(group.movie) }
+        fun blurred(store: DownloadsStore = first) = store.state.value.groups().flatMap { group -> group.seasons.flatMap { it.episodes } + listOfNotNull(group.movie) }
             .filter { it.blurred }.map { it.videoId }
         assertEquals(emptyList(), blurred())
 
@@ -266,6 +266,16 @@ class DownloadsStoreTest {
         h.data.library.markVideoWatched(h.profileId, SHOW, "tt0903747:1:1", true)
         h.settle()
         assertEquals(listOf("tt0903747:1:2"), blurred())
+        first.release()
+
+        // Opened again: the list is there before the setting and the watch states are read.
+        h.database.held = true
+        val reopened = assertNotNull(h.graph.downloadsStore(h.profileId, Host()))
+        h.settle()
+        assertEquals(setOf("tt0903747:1:1", "tt0903747:1:2"), blurred(reopened).toSet())
+        h.database.held = false
+        h.settle()
+        assertEquals(listOf("tt0903747:1:2"), blurred(reopened))
     }
 
     @Test

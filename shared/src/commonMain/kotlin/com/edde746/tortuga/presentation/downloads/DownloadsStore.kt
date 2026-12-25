@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 
 /**
@@ -87,8 +88,11 @@ class DownloadsStore internal constructor(
     /** The queue stopped after failures in a row ([DownloadManager.stoppedByFailures]). */
     private var stopped = false
 
-    /** The downloads whose still the profile may see, watched or started, while it blurs the others; null while it blurs none. */
-    private var revealed: Set<Long>? = null
+    /**
+     * The downloads whose still the profile may see, watched or started, while it blurs the others; null once it is known
+     * to blur none. Empty until the setting and the watch states are read: no still shows before.
+     */
+    private var revealed: Set<Long>? = emptySet()
 
     /** How many Keep synced rules the profile has. */
     private var rules = 0
@@ -138,7 +142,7 @@ class DownloadsStore internal constructor(
                 .map { list -> list.filter { it.thumbnail != null }.map { Episode(it.id, it.type, it.metaId, it.videoId) } }
                 .distinctUntilChanged()
             settings.map { it.blurUnwatched }.distinctUntilChanged()
-                .flatMapLatest { on -> if (on) videos.flatMapLatest { seen(it) } else flowOf(null) }
+                .flatMapLatest { on -> if (on) videos.flatMapLatest { seen(it) }.onStart { emit(emptySet()) } else flowOf(null) }
                 .distinctUntilChanged()
                 .collect {
                     revealed = it
