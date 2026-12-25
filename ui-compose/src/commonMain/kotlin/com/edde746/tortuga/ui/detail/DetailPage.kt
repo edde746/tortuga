@@ -373,7 +373,7 @@ private fun WideBackdrop(url: String?, infoEnd: Dp, softEdge: Dp, dim: Boolean, 
     val black = TortugaColors.Background
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     NavigationBackdrop(modifier) {
-        RemoteImage(url, contentDescription = null, modifier = Modifier.matchParentSize())
+        RemoteImage(url, contentDescription = null, modifier = Modifier.matchParentSize(), growing = true)
         // The scrims in one layer, each drawn only where it isn't clear.
         Box(
             Modifier.matchParentSize().drawWithCache {

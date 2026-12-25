@@ -3,10 +3,12 @@ package com.edde746.tortuga.ui.image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -14,7 +16,10 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.isUnspecified
 import androidx.compose.ui.graphics.painter.ColorPainter
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
 import coil3.Bitmap
 import coil3.ComponentRegistry
 import coil3.ImageLoader
@@ -24,6 +29,7 @@ import coil3.compose.AsyncImagePainter
 import coil3.compose.CrossfadePainter
 import coil3.compose.LocalPlatformContext
 import coil3.compose.setSingletonImageLoaderFactory
+import coil3.compose.useExistingImageAsPlaceholder
 import coil3.disk.DiskCache
 import coil3.PlatformContext
 import coil3.Uri
@@ -40,6 +46,8 @@ import coil3.request.transformations
 import coil3.toUri
 import com.edde746.tortuga.ui.probe.perfImage
 import io.ktor.client.HttpClient
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import okio.Path.Companion.toOkioPath
 import java.io.File
 import java.nio.channels.FileChannel
@@ -153,8 +161,10 @@ internal expect fun ComponentRegistry.Builder.addDecoders()
  * same). [fallback] shows while there is no URL, while it loads and when it fails, so a card is never an empty box;
  * [blank] (a card's own fill) fills the bounds under it. A loaded image fades in over [blank] ([fadingIn]), which goes
  * when the fade ends: nothing is drawn under an image once it is in. [blurred] shows [url]'s image blurred past
- * recognition ([StillBlur]); [fallbackUrl]'s stays sharp. Its first successful load marks `image` to the perf probe
- * ([perfImage]); each gives [onAspect] the image's width over height.
+ * recognition ([StillBlur]); [fallbackUrl]'s stays sharp. An image is made at the size it first shows at; a [growing]
+ * one (a picture as large as the window) is made again once its bounds have grown and settled, the one before showing
+ * until then. Its first successful load marks `image` to the perf probe ([perfImage]); each gives [onAspect] the
+ * image's width over height.
  */
 @Composable
 fun RemoteImage(
@@ -166,6 +176,7 @@ fun RemoteImage(
     blank: Color = Color.Unspecified,
     fallbackUrl: String? = null,
     blurred: Boolean = false,
+    growing: Boolean = false,
     onAspect: ((Float) -> Unit)? = null,
     fallback: @Composable () -> Unit = {},
 ) {
@@ -173,33 +184,61 @@ fun RemoteImage(
     val shown = if (failed || url == null) fallbackUrl else url
     val blur = blurred && shown == url
     var loaded by remember(shown) { mutableStateOf(false) }
-    Box(if (loaded || blank.isUnspecified) modifier.perfImage(loaded) else modifier.perfImage(loaded).background(blank)) {
+    // A growing image's bounds, the size it is made at, and the last one made.
+    var bounds by remember { mutableStateOf(IntSize.Zero) }
+    var target by remember { mutableStateOf(IntSize.Zero) }
+    var made by remember(shown) { mutableStateOf<Painter?>(null) }
+    if (growing) {
+        LaunchedEffect(Unit) {
+            snapshotFlow { bounds }.collectLatest {
+                if (it.width <= target.width && it.height <= target.height) return@collectLatest
+                if (target != IntSize.Zero) delay(GROWTH_SETTLE_MS)
+                target = it
+            }
+        }
+    }
+    val placed = if (growing) modifier.onSizeChanged { bounds = it } else modifier
+    Box(if (loaded || blank.isUnspecified) placed.perfImage(loaded) else placed.perfImage(loaded).background(blank)) {
         if (!loaded) fallback()
-        if (shown != null) {
+        if (shown != null && (!growing || target != IntSize.Zero)) {
             // Coil's crossfade fades an image in over nothing, whatever is behind the card: fadingIn's is over the blank.
             val context = LocalPlatformContext.current
-            val request = remember(shown, context, blur) {
-                ImageRequest.Builder(context).data(shown).crossfade(false).apply { if (blur) transformations(StillBlur) }.build()
+            val request = remember(shown, context, blur, target) {
+                ImageRequest.Builder(context).data(shown).crossfade(false).apply {
+                    if (blur) transformations(StillBlur)
+                    if (growing) size(target.width, target.height).useExistingImageAsPlaceholder(made != null)
+                }.build()
             }
             AsyncImage(
                 model = request,
                 contentDescription = contentDescription,
                 modifier = Modifier.matchParentSize(),
-                transform = { it.fadingIn(blank, contentScale) },
+                transform = {
+                    val before = made
+                    when {
+                        before == null -> it.fadingIn(blank, contentScale)
+                        it is AsyncImagePainter.State.Error -> it.copy(painter = before)
+                        else -> it
+                    }
+                },
                 alignment = alignment,
                 contentScale = contentScale,
                 onState = {
-                    loaded = it is AsyncImagePainter.State.Success
+                    if (growing && it is AsyncImagePainter.State.Success) made = it.painter
+                    loaded = it is AsyncImagePainter.State.Success || made != null
                     if (it is AsyncImagePainter.State.Success && onAspect != null) {
                         val image = it.result.image
                         if (image.width > 0 && image.height > 0) onAspect(image.width.toFloat() / image.height)
                     }
-                    if (it is AsyncImagePainter.State.Error && !failed && fallbackUrl != null && fallbackUrl != url) failed = true
+                    if (it is AsyncImagePainter.State.Error && made == null && !failed && fallbackUrl != null && fallbackUrl != url) failed = true
                 },
             )
         }
     }
 }
+
+/** How long a [RemoteImage]'s bounds must hold still before it is made again for them: a window's edge being dragged. */
+private const val GROWTH_SETTLE_MS = 300L
 
 /**
  * An image just loaded from the network or the disk fading in over 200 ms over [blank], which stays whole under it
