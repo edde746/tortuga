@@ -105,7 +105,7 @@ sealed interface TrackerConnectStep {
      */
     data class Link(val link: TrackerLinkUiState, override val message: String, val canOpenInBrowser: Boolean) : TrackerConnectStep
 
-    /** The code expired before the user approved it. `retryConnect` gets a new one. */
+    /** The code or the sign-in link expired before the user approved it. `retryConnect` gets a new one. */
     data class Expired(override val message: String) : TrackerConnectStep
 
     /** The user declined on the service's page. */

@@ -1071,6 +1071,7 @@
       "linkScan": "Ya da QR kodunu telefonunuzla tarayıp orada giriş yapın.",
       "openInBrowser": "Tarayıcıda aç",
       "expired": "Kodun süresi, kod kullanılmadan doldu.",
+      "linkExpired": "Oturum açma bağlantısının süresi doldu.",
       "declined": "${service} bağlantıya izin vermedi.",
       "unreachable": "${service} hizmetine ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyin.",
       "serverUnreachable": "Tortuga sunucunuza ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyin.",

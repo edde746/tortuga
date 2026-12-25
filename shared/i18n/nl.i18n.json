@@ -1071,6 +1071,7 @@
       "linkScan": "Of scan de QR-code met je telefoon en log daar in.",
       "openInBrowser": "Openen in browser",
       "expired": "De code is verlopen voordat hij werd gebruikt.",
+      "linkExpired": "De inloglink is verlopen.",
       "declined": "${service} heeft de koppeling niet toegestaan.",
       "unreachable": "Kan ${service} niet bereiken. Controleer de verbinding en probeer het opnieuw.",
       "serverUnreachable": "Kan je Tortuga-server niet bereiken. Controleer de verbinding en probeer het opnieuw.",

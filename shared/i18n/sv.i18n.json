@@ -1071,6 +1071,7 @@
       "linkScan": "Eller skanna QR-koden med telefonen och logga in där.",
       "openInBrowser": "Öppna i webbläsaren",
       "expired": "Koden gick ut innan den användes.",
+      "linkExpired": "Inloggningslänken har gått ut.",
       "declined": "${service} tillät inte anslutningen.",
       "unreachable": "Kunde inte nå ${service}. Kontrollera anslutningen och försök igen.",
       "serverUnreachable": "Kunde inte nå din Tortuga-server. Kontrollera anslutningen och försök igen.",

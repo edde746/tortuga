@@ -1091,6 +1091,7 @@
       "linkScan": "Ou scannez le code QR avec votre téléphone et connectez-vous depuis celui-ci.",
       "openInBrowser": "Ouvrir dans le navigateur",
       "expired": "Le code a expiré avant d’être utilisé.",
+      "linkExpired": "Le lien de connexion a expiré.",
       "declined": "${service} n’a pas autorisé la connexion.",
       "unreachable": "Impossible de joindre ${service}. Vérifiez la connexion et réessayez.",
       "serverUnreachable": "Impossible de joindre votre serveur Tortuga. Vérifiez la connexion et réessayez.",

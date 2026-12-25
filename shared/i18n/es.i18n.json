@@ -1091,6 +1091,7 @@
       "linkScan": "O escanea el código QR con tu teléfono e inicia sesión allí.",
       "openInBrowser": "Abrir en el navegador",
       "expired": "El código caducó antes de usarse.",
+      "linkExpired": "El enlace de inicio de sesión caducó.",
       "declined": "${service} no permitió la conexión.",
       "unreachable": "No se pudo conectar con ${service}. Comprueba la conexión e inténtalo de nuevo.",
       "serverUnreachable": "No se pudo conectar con tu servidor de Tortuga. Comprueba la conexión e inténtalo de nuevo.",

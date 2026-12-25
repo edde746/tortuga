@@ -72,7 +72,7 @@ class OAuthRelayClientTest {
     }
 
     @Test
-    fun aDeclineIsNullAndOtherEndingsAreSignInFailures() = runTest {
+    fun aDeclineIsNullAnEndedSessionSaysSoAndOtherEndingsAreSignInFailures() = runTest {
         var answer = """{"error":"access_denied"}"""
         var status = HttpStatusCode.OK
         val relay = client { json(answer, status) }
@@ -84,7 +84,7 @@ class OAuthRelayClientTest {
         }
         answer = """{"code":"not_found","message":"No such sign-in, or it ended"}"""
         status = HttpStatusCode.Gone
-        assertFailsWith<TrackerException.SignIn> { relay.poll(TrackerService.ANILIST, "tto_x") }
+        assertFailsWith<RelaySessionEnded> { relay.poll(TrackerService.ANILIST, "tto_x") }
         status = HttpStatusCode.OK
         answer = """{"expiresInSeconds":1}"""
         assertFailsWith<TrackerException.SignIn> { relay.poll(TrackerService.ANILIST, "tto_x") }
@@ -112,7 +112,7 @@ class OAuthRelayClientTest {
         assertEquals(RelayResult("access-fixture"), relay.collect(TrackerService.MYANIMELIST, start.session, "ttp_proof"))
         assertEquals("""{"session":"tto_poll","proof":"ttp_proof"}""", (requests.last().body as TextContent).text)
         status = HttpStatusCode.Gone
-        assertFailsWith<TrackerException.SignIn> { relay.collect(TrackerService.MYANIMELIST, start.session, "ttp_other") }
+        assertFailsWith<RelaySessionEnded> { relay.collect(TrackerService.MYANIMELIST, start.session, "ttp_other") }
     }
 
     @Test

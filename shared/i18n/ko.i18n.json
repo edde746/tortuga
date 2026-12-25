@@ -1051,6 +1051,7 @@
       "linkScan": "또는 휴대폰으로 QR 코드를 스캔해 휴대폰에서 로그인하세요.",
       "openInBrowser": "브라우저에서 열기",
       "expired": "코드가 사용되기 전에 만료되었습니다.",
+      "linkExpired": "로그인 링크가 만료되었습니다.",
       "declined": "${service}에서 연결을 허용하지 않았습니다.",
       "unreachable": "${service}에 연결할 수 없습니다. 연결을 확인하고 다시 시도해 주세요.",
       "serverUnreachable": "사용 중인 Tortuga 서버에 연결할 수 없습니다. 연결을 확인하고 다시 시도해 주세요.",

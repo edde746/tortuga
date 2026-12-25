@@ -27,6 +27,9 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
+/** The sign-in session ended before anyone signed in through it: its link expired, or was already used. */
+class RelaySessionEnded(service: TrackerService) : Exception("${service.id}: the relay session expired or was already used")
+
 /**
  * The app's side of the OAuth relay ([OAuthRelayApi]) at [baseUrl], over the app's
  * [http] client, for the device named [device] (the confirmation page on another device shows it).
@@ -38,7 +41,7 @@ import kotlin.time.TimeSource
  * transport failures [RETRY_DELAY] at first, then longer with jitter up to [MAX_RETRY_DELAY], both only while the relay
  * session can still succeed ([OAuthRelayApi.SESSION_TTL_MILLIS] from the start of the poll). An answer is read as it
  * streams in, at most [MAX_ANSWER_BYTES] of it; a longer one (not the relay's: a proxy's or a captive portal's) fails
- * as [TrackerException.Network].
+ * as [TrackerException.Network]. A session that is over (410) fails as [RelaySessionEnded].
  */
 class OAuthRelayClient(
     private val http: HttpClient,
@@ -71,6 +74,7 @@ class OAuthRelayClient(
         return when {
             response.status == HttpStatusCode.OK.value ->
                 result(service, response.text) ?: throw TrackerException.SignIn(service, "the relay answered a decline to a proof")
+            response.status == HttpStatusCode.Gone.value -> throw RelaySessionEnded(service)
             comeBackLater(response) -> throw TrackerException.RateLimited(service, retryAfterSeconds(response))
             else -> throw TrackerException.SignIn(service, "relay HTTP ${response.status} for the proof")
         }
@@ -95,7 +99,7 @@ class OAuthRelayClient(
             when {
                 response.status == HttpStatusCode.NoContent.value -> delay(MIN_POLL_GAP - sent.elapsedNow())
                 response.status == HttpStatusCode.OK.value -> return result(service, response.text)
-                response.status == HttpStatusCode.Gone.value -> throw TrackerException.SignIn(service, "the relay session expired or was already used")
+                response.status == HttpStatusCode.Gone.value -> throw RelaySessionEnded(service)
                 comeBackLater(response) -> {
                     if (deadline.hasPassedNow()) throw TrackerException.RateLimited(service, retryAfterSeconds(response))
                     val wait = retryAfterSeconds(response)?.takeIf { it > 0 }?.seconds ?: RETRY_DELAY

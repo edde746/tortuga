@@ -18,6 +18,7 @@ import com.edde746.tortuga.trackers.SignInPrompt
 import com.edde746.tortuga.trackers.TrackerAccounts
 import com.edde746.tortuga.trackers.TrackerContentType
 import com.edde746.tortuga.trackers.accountError
+import com.edde746.tortuga.trackers.relay.RelaySessionEnded
 import dev.edde746.trackers.DeviceCodeGrant
 import dev.edde746.trackers.RelayStart
 import dev.edde746.trackers.TrackerException
@@ -94,7 +95,11 @@ class TrackersSettingsStore internal constructor(
 
         class Link(val start: RelayStart) : ConnectPhase
 
+        /** The code ran out. */
         data object Expired : ConnectPhase
+
+        /** The sign-in link ran out. */
+        data object LinkExpired : ConnectPhase
 
         data object Declined : ConnectPhase
 
@@ -150,6 +155,10 @@ class TrackersSettingsStore internal constructor(
                 stopTicking()
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: RelaySessionEnded) {
+                if (connect !== flow) return@launch
+                Log.i(TAG) { "${service.id} sign-in link expired" }
+                flow.phase = ConnectPhase.LinkExpired
             } catch (e: Exception) {
                 if (connect !== flow) return@launch
                 Log.w(TAG, e) { "${service.id} sign-in failed" }
@@ -190,7 +199,7 @@ class TrackersSettingsStore internal constructor(
                     host.openUrl(link.url)
                 }
             }
-            ConnectPhase.Starting, ConnectPhase.Expired, ConnectPhase.Declined, is ConnectPhase.Failed -> Unit
+            ConnectPhase.Starting, ConnectPhase.Expired, ConnectPhase.LinkExpired, ConnectPhase.Declined, is ConnectPhase.Failed -> Unit
         }
     }
 
@@ -408,6 +417,7 @@ class TrackersSettingsStore internal constructor(
                 canOpenInBrowser = opensBrowser,
             )
             ConnectPhase.Expired -> TrackerConnectStep.Expired(text.expired)
+            ConnectPhase.LinkExpired -> TrackerConnectStep.Expired(text.linkExpired)
             ConnectPhase.Declined -> TrackerConnectStep.Declined(text.declined(name))
             is ConnectPhase.Failed -> TrackerConnectStep.Failed(phase.error)
         }

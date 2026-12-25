@@ -19,6 +19,7 @@ import com.edde746.tortuga.trackers.catalog.WatchlistMembership
 import com.edde746.tortuga.trackers.connections.TrackerConnectRequest
 import com.edde746.tortuga.trackers.connections.TrackerTokenRequest
 import com.edde746.tortuga.trackers.relay.OAuthRelayApi
+import com.edde746.tortuga.trackers.relay.RelaySessionEnded
 import dev.edde746.trackers.DeviceCodeGrant
 import dev.edde746.trackers.DeviceCodePoller
 import dev.edde746.trackers.DevicePoll
@@ -131,8 +132,9 @@ class TrackerAccounts internal constructor(
      * @throws TrackerException the service or the relay failed (a [TrackerException.SignIn] when it refused), or
      *   the account server couldn't take the connection ([TrackerException.Credentials], also without an account
      *   session, before anything starts).
+     * @throws RelaySessionEnded nobody signed in through the relay's link before it expired.
      */
-    @Throws(TrackerException::class, CancellationException::class)
+    @Throws(TrackerException::class, RelaySessionEnded::class, CancellationException::class)
     suspend fun signIn(
         profileId: String,
         service: TrackerService,

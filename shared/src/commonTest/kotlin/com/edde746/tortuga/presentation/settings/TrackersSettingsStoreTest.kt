@@ -18,6 +18,7 @@ import com.edde746.tortuga.trackers.TrackerFixture
 import com.edde746.tortuga.trackers.WatchedMark
 import com.edde746.tortuga.trackers.connections.TrackerConnectRequest
 import com.edde746.tortuga.trackers.movieMark
+import com.edde746.tortuga.trackers.relay.RelaySessionEnded
 import com.edde746.tortuga.trackers.seriesMeta
 import dev.edde746.trackers.DeviceCodeGrant
 import dev.edde746.trackers.DevicePoll
@@ -240,6 +241,22 @@ class TrackersSettingsStoreTest {
         assertNull(s.state.connect)
         assertEquals("Connected as \u2068kai\u2069", s.row().status)
         assertEquals(1, phone.closed)
+    }
+
+    @Test
+    fun aSignInLinkNobodyUsedInTimeSaysItExpiredAndANewOneStarts() = runTest {
+        val relay = FakeRelay()
+        val s = setup(TrackerFixture(this, listOf(MYANIMELIST), relay))
+        s.f.providers.getValue(MYANIMELIST).relaySignIn = FakeRelaySignIn
+        s.store.connect(MYANIMELIST)
+        s.f.settle()
+        relay.result.completeExceptionally(RelaySessionEnded(MYANIMELIST))
+        s.f.settle()
+        assertEquals(TrackerConnectStep.Expired("The sign-in link expired."), s.state.connect?.step)
+
+        s.store.retryConnect()
+        s.f.settle()
+        assertEquals(2, relay.returns.size)
     }
 
     @Test

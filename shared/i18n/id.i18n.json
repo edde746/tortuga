@@ -1051,6 +1051,7 @@
       "linkScan": "Atau pindai kode QR dengan ponsel Anda dan masuk di sana.",
       "openInBrowser": "Buka di browser",
       "expired": "Kode kedaluwarsa sebelum digunakan.",
+      "linkExpired": "Tautan masuk telah kedaluwarsa.",
       "declined": "${service} tidak mengizinkan koneksi.",
       "unreachable": "Tidak dapat terhubung ke ${service}. Periksa koneksi dan coba lagi.",
       "serverUnreachable": "Tidak dapat terhubung ke server Tortuga Anda. Periksa koneksi dan coba lagi.",

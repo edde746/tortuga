@@ -1111,6 +1111,7 @@
       "linkScan": "Możesz też zeskanować kod QR telefonem i zalogować się na nim.",
       "openInBrowser": "Otwórz w przeglądarce",
       "expired": "Kod wygasł, zanim został użyty.",
+      "linkExpired": "Link do logowania wygasł.",
       "declined": "Serwis ${service} nie zezwolił na połączenie.",
       "unreachable": "Nie udało się połączyć z serwisem ${service}. Sprawdź połączenie i spróbuj ponownie.",
       "serverUnreachable": "Nie udało się połączyć z twoim serwerem Tortuga. Sprawdź połączenie i spróbuj ponownie.",

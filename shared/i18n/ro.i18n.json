@@ -1091,6 +1091,7 @@
       "linkScan": "Sau scanează codul QR cu telefonul și conectează-te acolo.",
       "openInBrowser": "Deschide în browser",
       "expired": "Codul a expirat înainte de a fi folosit.",
+      "linkExpired": "Linkul de conectare a expirat.",
       "declined": "${service} nu a permis conexiunea.",
       "unreachable": "${service} nu a putut fi accesat. Verifică conexiunea și încearcă din nou.",
       "serverUnreachable": "Serverul tău Tortuga nu a putut fi accesat. Verifică conexiunea și încearcă din nou.",

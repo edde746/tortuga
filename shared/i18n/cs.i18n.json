@@ -1091,6 +1091,7 @@
       "linkScan": "Nebo naskenujte QR kód telefonem a přihlaste se tam.",
       "openInBrowser": "Otevřít v prohlížeči",
       "expired": "Platnost kódu vypršela dřív, než byl použit.",
+      "linkExpired": "Platnost přihlašovacího odkazu vypršela.",
       "declined": "Služba ${service} připojení nepovolila.",
       "unreachable": "Službu ${service} se nepodařilo kontaktovat. Zkontrolujte připojení a zkuste to znovu.",
       "serverUnreachable": "Nepodařilo se spojit s vaším serverem Tortuga. Zkontrolujte připojení a zkuste to znovu.",

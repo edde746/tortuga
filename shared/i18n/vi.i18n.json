@@ -1051,6 +1051,7 @@
       "linkScan": "Hoặc quét mã QR bằng điện thoại và đăng nhập trên đó.",
       "openInBrowser": "Mở trong trình duyệt",
       "expired": "Mã đã hết hạn trước khi được sử dụng.",
+      "linkExpired": "Liên kết đăng nhập đã hết hạn.",
       "declined": "${service} không cho phép kết nối.",
       "unreachable": "Không thể kết nối với ${service}. Hãy kiểm tra kết nối mạng và thử lại.",
       "serverUnreachable": "Không thể kết nối với máy chủ Tortuga của bạn. Hãy kiểm tra kết nối mạng và thử lại.",

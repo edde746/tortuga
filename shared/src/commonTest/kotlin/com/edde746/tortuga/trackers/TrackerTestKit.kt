@@ -16,6 +16,7 @@ import com.edde746.tortuga.secrets.MemorySecretStore
 import com.edde746.tortuga.sync.FailingSecretStore
 import com.edde746.tortuga.trackers.ids.AnimeEntryTitles
 import com.edde746.tortuga.trackers.ids.FixtureMappings
+import com.edde746.tortuga.trackers.relay.RelaySessionEnded
 import dev.edde746.trackers.AnimeIds
 import dev.edde746.trackers.DeviceCodeGrant
 import dev.edde746.trackers.DevicePoll
@@ -329,7 +330,7 @@ internal class FakeRelay : OAuthRelay {
     /** Ends the session, as the relay does: a poll still open fails before the proof has its answer. */
     override suspend fun collect(service: TrackerService, session: String, proof: String): RelayResult {
         collected += proof
-        result.completeExceptionally(TrackerException.SignIn(service, "the relay session was already used"))
+        result.completeExceptionally(RelaySessionEnded(service))
         delay(1.seconds)
         return proofResult
     }

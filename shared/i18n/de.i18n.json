@@ -1071,6 +1071,7 @@
       "linkScan": "Oder scannen Sie den QR-Code mit Ihrem Smartphone und melden Sie sich dort an.",
       "openInBrowser": "Im Browser öffnen",
       "expired": "Der Code ist abgelaufen, bevor er verwendet wurde.",
+      "linkExpired": "Der Anmeldelink ist abgelaufen.",
       "declined": "${service} hat die Verbindung nicht zugelassen.",
       "unreachable": "${service} ist nicht erreichbar. Prüfen Sie die Verbindung und versuchen Sie es erneut.",
       "serverUnreachable": "Ihr Tortuga-Server ist nicht erreichbar. Prüfen Sie die Verbindung und versuchen Sie es erneut.",
