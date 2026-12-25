@@ -55,7 +55,8 @@ final class PlayerTests: TortugaUITestCase {
         requireNowPlaying("rate=0.0", "Now Playing follows the pause: no rate")
         shot("paused")
         requireEpisodeButtons(nil, "a movie's transport bar")
-        if element("player.infoTab").exists { fail("the transport bar has an Info tab under the timeline: Playback info belongs in the options menu") }
+        // The playback info panel's tab, or a tab of the system's transport bar.
+        if element("player.panel.info").exists || app.buttons["Info"].exists { fail("the transport bar has an Info tab under the timeline: Playback info belongs in the options menu") }
 
         let subtitle = pick(from: "player.subtitles", label: "French", "the French subtitles")
         shot("subtitles: \(subtitle)")
