@@ -49,6 +49,21 @@ class RedactorTest {
         for (line in notHomes) assertEquals(line, Redactor.redact(line))
     }
 
+    /** mpv logs the headers an addon sends with a stream; the engines' log hides their credentials and the app's own secrets. */
+    @Test
+    fun theEnginesLogKeepsNoCredentialHeader() {
+        val lines = listOf(
+            "Setting option 'http-header-fields' = 'Cookie: login=joe; pw=hunter2; uid=12345'",
+            "Authorization: a8f3k2m9q7",
+            "Set-Cookie: PHPSESSID=q7a8f3k2m9; path=/",
+            "Opening /Users/jane/Movies/a.mkv",
+        )
+        for (line in lines) {
+            val redacted = appEngineLog.redact(line)
+            for (secret in listOf("hunter2", "joe", "a8f3k2m9q7", "q7a8f3k2m9", "jane")) assertFalse(secret in redacted, redacted)
+        }
+    }
+
     /** mpv's and FFmpeg's log lines as the engines get them (mpv `stream.c`, `loadfile.c`; FFmpeg `hls.c`, `http.c`). */
     @Test
     fun mpvLogLinesKeepNoKey() {
