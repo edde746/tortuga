@@ -1,0 +1,188 @@
+package com.edde746.tortuga.downloads
+
+import com.edde746.tortuga.data.downloads.NewDownload
+import com.edde746.tortuga.data.settings.DeviceSetting
+import com.edde746.tortuga.playback.resolve.lcgBytes
+import com.edde746.tortuga.playback.session.urlStream
+import kotlinx.io.buffered
+import kotlinx.io.files.Path
+import kotlinx.io.files.SystemFileSystem
+import kotlinx.io.writeString
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** Downloads whose storage went away or lost its files: moved, found missing, and what they left deleted. */
+class DownloadLocationsTest {
+    private val bytes = lcgBytes(100_000, seed = 19)
+
+    private val DownloadsHarness.card get() = DownloadLocation("volume:1", Path(root, "card").toString(), "SD card", removable = true)
+    private val DownloadsHarness.device get() = DownloadLocation(DownloadLocation.INTERNAL, Path(root, "device").toString(), "Internal storage", removable = false)
+
+    /** The film completed on a card, which was then taken out. */
+    private suspend fun DownloadsHarness.filmOnAnAbsentCard(): Long {
+        serveCdn(bytes)
+        platform.locationList = listOf(device, card)
+        data.deviceSettings.set(DeviceSetting.DownloadLocation, card.id)
+        val id = install().enqueue(profileId, FILM, FILM.id, cdnChoice()).id
+        settle()
+        complete(fakeTransport.started.single())
+        assertEquals(DownloadStatus.COMPLETED, download(id)?.status)
+        platform.locationList = listOf(device)
+        return id
+    }
+
+    private fun touch(path: Path) {
+        path.parent?.let { SystemFileSystem.createDirectories(it) }
+        SystemFileSystem.sink(path).buffered().use { it.writeString("x") }
+    }
+
+    @Test
+    fun aTitleDeletedWithItsCardGoneDownloadsAgainAndTheOldFileGoesOnceTheCardIsBack() = downloadsTest(fake = true) { h ->
+        val id = h.filmOnAnAbsentCard()
+        val old = Path(h.fakeTransport.started.single().partPath.removeSuffix(DownloadNames.PART))
+        h.manager.delete(h.profileId, id)
+        h.settle()
+
+        h.manager.enqueue(h.profileId, FILM, FILM.id, cdnChoice())
+        h.settle()
+        h.complete(h.fakeTransport.started.last())
+        val local = assertNotNull(h.manager.localVideo(h.profileId, FILM.id, FILM.id))
+        assertTrue(local.path.startsWith(h.device.path), local.path)
+        assertTrue(SystemFileSystem.exists(old))
+
+        h.platform.locationList = listOf(h.device, h.card)
+        h.manager.refreshStorage()
+        h.settle()
+        assertFalse(SystemFileSystem.exists(old))
+        assertTrue(SystemFileSystem.exists(Path(local.path)))
+    }
+
+    @Test
+    fun retryingADownloadWhoseCardIsGoneStartsOverAtTheLocationChosenNow() = downloadsTest(fake = true) { h ->
+        val id = h.filmOnAnAbsentCard()
+        val old = Path(h.fakeTransport.started.single().partPath.removeSuffix(DownloadNames.PART))
+        assertNull(h.manager.localVideo(h.profileId, FILM.id, FILM.id, failIfGone = true))
+        h.settle()
+        assertEquals(DownloadFailure(DownloadFailureKind.LOCATION_UNAVAILABLE), h.download(id)?.failure)
+
+        h.manager.retry(id)
+        h.settle()
+        val request = h.fakeTransport.started.last()
+        assertTrue(request.partPath.startsWith(h.device.path), request.partPath)
+        assertEquals(0L, request.offset)
+        h.complete(request)
+        assertEquals(DownloadStatus.COMPLETED, h.download(id)?.status)
+
+        h.platform.locationList = listOf(h.device, h.card)
+        h.manager.refreshStorage()
+        h.settle()
+        assertFalse(SystemFileSystem.exists(old))
+    }
+
+    @Test
+    fun retryingAFileTooLargeForItsVolumeMovesItToTheLocationChosenSince() = downloadsTest(fake = true) { h ->
+        h.serveCdn(bytes)
+        h.platform.locationList = listOf(h.device, h.card)
+        h.platform.largestFile = bytes.size - 1L
+        val manager = h.install()
+        val id = manager.enqueue(h.profileId, FILM, FILM.id, cdnChoice()).id
+        h.settle()
+        assertEquals(DownloadFailure(DownloadFailureKind.FILE_TOO_LARGE), h.download(id)?.failure)
+
+        h.platform.largestFile = null
+        manager.setLocation(h.card.id)
+        h.settle()
+        manager.retry(id)
+        h.settle()
+
+        assertTrue(h.fakeTransport.started.single().partPath.startsWith(h.card.path))
+    }
+
+    /** A folder picked on a PC can hold another program's downloads, or another PC's Tortuga's. */
+    @Test
+    fun aFolderTheUserPicksKeepsThePartFilesOfOthersAndLosesTheOnesOfThisDevice() = downloadsTest(fake = true) { h ->
+        h.serveCdn(bytes)
+        h.platform.choosesFolder = true
+        val folder = DownloadLocation.folder(Path(h.root, "media").toString())
+        h.data.deviceSettings.set(DeviceSetting.DownloadLocation, folder.id)
+        val others = Path(folder.path, "Movies", "Another film [0a1b2c3d].mkv.part")
+        touch(others)
+        val manager = h.install()
+        val id = manager.enqueue(h.profileId, FILM, FILM.id, cdnChoice()).id
+        h.settle()
+        val request = h.fakeTransport.started.single()
+        writePart(request, 1000)
+        manager.pause(id)
+        h.settle()
+
+        // Cancelled while the drive is away.
+        val away = Path(h.root, "away")
+        SystemFileSystem.atomicMove(Path(folder.path), away)
+        manager.cancel(h.profileId, id)
+        h.settle()
+        SystemFileSystem.atomicMove(away, Path(folder.path))
+        assertTrue(SystemFileSystem.exists(Path(request.partPath)))
+        manager.refreshStorage()
+        h.settle()
+
+        assertFalse(SystemFileSystem.exists(Path(request.partPath)))
+        assertTrue(SystemFileSystem.exists(others))
+    }
+
+    @Test
+    fun theLaunchDeletesWhatAResetLeftInTheDevicesOwnStorageAlone() = downloadsTest(fake = true) { h ->
+        h.platform.locationList = listOf(h.device, h.card)
+        fun files(location: DownloadLocation) = listOf(
+            Path(location.path, "Movies", "A film", "A film [0a1b2c3d].mkv"),
+            Path(location.path, "Movies", "A film", "A film [0a1b2c3d]_subs", "0123456789abcdef.en.srt"),
+            Path(location.path, "artwork", "0123456789abcdef.jpg"),
+        )
+        (files(h.device) + files(h.card)).forEach(::touch)
+        val own = Path(h.device.path, "Movies", "Home video.mkv")
+        touch(own)
+
+        h.install()
+
+        assertEquals(emptyList(), files(h.device).filter(SystemFileSystem::exists))
+        assertTrue(SystemFileSystem.exists(own), "not named by the app")
+        assertEquals(files(h.card), files(h.card).filter(SystemFileSystem::exists))
+    }
+
+    /** A device set up from a backup has the list of downloads, but not the files, which are left out of it. */
+    @Test
+    fun theLaunchFindsCompletedDownloadsWithoutTheirFileAndKeepSyncedFetchesThemAgain() = downloadsTest(fake = true) { h ->
+        h.serveCdn(bytes)
+        h.serveStreams { videoId -> listOf(urlStream("https://cdn.example/$videoId.mkv")) }
+        h.platform.locationList = listOf(h.device, h.card)
+        val repo = h.data.downloads
+        suspend fun completed(metaId: String, videoId: String, locationId: String): Long {
+            val meta = if (metaId == SHOW.id) SHOW else FILM
+            val new = NewDownload(
+                type = meta.type, metaId = metaId, videoId = videoId, title = meta.name, year = null, episodeTitle = null, season = null,
+                episode = null, poster = null, thumbnail = null, stream = cdnChoice("$videoId.mkv"), locationId = locationId, keepSynced = metaId == SHOW.id,
+            )
+            val id = repo.enqueue(h.profileId, new, meta).id
+            repo.setPath(id, "Movies/$videoId.mkv")
+            repo.complete(id, 1000, null)
+            return id
+        }
+        val episode = completed(SHOW.id, "tt0903747:1:1", h.device.id)
+        val film = completed(FILM.id, FILM.id, h.card.id)
+        repo.setRule(h.profileId, SHOW.id, "series", 1, SHOW.name, null)
+        h.network(online = false)
+
+        val manager = h.install()
+
+        assertEquals(DownloadFailure(DownloadFailureKind.FILE_MISSING), h.download(episode)?.failure)
+        assertEquals(0L, h.download(episode)?.bytes)
+        assertEquals(DownloadStatus.COMPLETED, h.download(film)?.status, "the card isn't in: nothing can be told of its files")
+
+        h.network(online = true)
+        assertEquals(DownloadStatus.DOWNLOADING, h.download(episode)?.status)
+        assertEquals(2, manager.all.value.size)
+    }
+}

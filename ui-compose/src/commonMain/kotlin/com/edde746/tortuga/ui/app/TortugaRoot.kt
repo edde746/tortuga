@@ -49,6 +49,7 @@ fun TortugaRoot(root: RootSession, platform: TortugaPlatform, onRetry: suspend (
             is RootScreen.Failed -> StartupFailureScreen(
                 shown.failure, onRetry, onReset,
                 copy = if (platform.formFactor == FormFactor.TV) null else { text -> platform.setClipboardText(text) },
+                deletesDownloads = platform.formFactor != FormFactor.DESKTOP,
             )
         }
     }

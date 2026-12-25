@@ -11,6 +11,7 @@
       "newerTitle": "Tortuga deve essere aggiornato",
       "newerBody": "Una versione più recente di Tortuga ha salvato i dati su questo dispositivo. Aggiorna Tortuga per aprirli.",
       "resetExplanation": "L’azzeramento mette da parte i dati salvati e ricomincia da capo. Ciò che è stato sincronizzato torna; le modifiche non sincronizzate e l’elenco dei download vanno persi.",
+      "resetExplanationDownloads": "L’azzeramento mette da parte i dati salvati e ricomincia da capo. Ciò che è stato sincronizzato torna; le modifiche non sincronizzate vanno perse e i download nella memoria interna vengono eliminati.",
       "reset": "Azzera dati",
       "resetConfirm": "Azzerare i dati di Tortuga su questo dispositivo?",
       "resetFailed": "Impossibile azzerare i dati. Riprova.",

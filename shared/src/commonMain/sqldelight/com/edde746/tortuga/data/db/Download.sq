@@ -109,6 +109,16 @@ CREATE TABLE download_sync_rule (
     PRIMARY KEY (profile_id, meta_id)
 );
 
+-- Files no download has any more, to delete once they can be: their location wasn't there (a card taken out, a drive
+-- gone), or something held them.
+CREATE TABLE download_leftover (
+    -- As in download: a DownloadLocation id and a path under it, a video's (its part file and its subtitles go with it)
+    -- or an artwork file's.
+    location_id TEXT NOT NULL,
+    relative_path TEXT NOT NULL,
+    PRIMARY KEY (location_id, relative_path)
+);
+
 -- Every download with its owners (comma-separated profile ids, empty for none) and its meta's saved artwork.
 selectDownloads:
 SELECT download.*,
@@ -175,6 +185,18 @@ UPDATE download SET relative_path = NULL, total_bytes = NULL, downloaded_bytes =
     filename = NULL
 WHERE id = ?;
 
+-- Its location isn't there: the next attempt goes to another, where nothing of it is yet (with resetFile).
+move:
+UPDATE download SET status = 'FAILED', failure = 'LOCATION_UNAVAILABLE', http_status = NULL, location_id = :locationId,
+    completed_at = NULL, artwork_saved = 0, subtitles_saved = 0
+WHERE id = :id;
+
+-- A completed download's file is gone from its location.
+setFileMissing:
+UPDATE download SET status = 'FAILED', failure = 'FILE_MISSING', http_status = NULL, downloaded_bytes = 0,
+    artwork_saved = 0, subtitles_saved = 0
+WHERE id = ?;
+
 setStream:
 UPDATE download SET stream_json = :streamJson, addon_url = :addonUrl, addon_name = :addonName WHERE id = :id;
 
@@ -207,6 +229,9 @@ UPDATE download SET artwork_saved = :saved WHERE id = :id;
 -- The addresses a download shows its pictures from.
 setPictures:
 UPDATE download SET poster = :poster, thumbnail = :thumbnail WHERE id = :id;
+
+setTitleArtworkMissing:
+UPDATE download SET artwork_saved = 0 WHERE meta_id = ?;
 
 setSubtitlesSaved:
 UPDATE download SET subtitles_saved = :saved WHERE id = :id;
@@ -258,6 +283,12 @@ INSERT OR REPLACE INTO download_meta VALUES ?;
 setArtwork:
 UPDATE download_meta SET artwork_json = :artworkJson WHERE meta_id = :metaId;
 
+selectTitleArtwork:
+SELECT meta_id, location_id, artwork_json FROM download_meta WHERE meta_id = ?;
+
+setMetaLocation:
+UPDATE download_meta SET location_id = :locationId WHERE meta_id = :metaId;
+
 deleteMeta:
 DELETE FROM download_meta WHERE meta_id = ?;
 
@@ -269,6 +300,22 @@ INSERT OR REPLACE INTO download_subtitle VALUES ?;
 
 deleteSubtitles:
 DELETE FROM download_subtitle WHERE download_id = ?;
+
+selectLeftovers:
+SELECT * FROM download_leftover;
+
+insertLeftover:
+INSERT OR IGNORE INTO download_leftover(location_id, relative_path) VALUES (?, ?);
+
+deleteLeftover:
+DELETE FROM download_leftover WHERE location_id = ? AND relative_path = ?;
+
+-- A download has its file there again.
+deleteClaimedLeftovers:
+DELETE FROM download_leftover WHERE EXISTS (
+    SELECT 1 FROM download
+    WHERE download.location_id = download_leftover.location_id AND download.relative_path = download_leftover.relative_path
+);
 
 -- A profile's rules, by the series' name, with the artwork saved with the series' downloads.
 selectRules:

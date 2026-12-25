@@ -310,7 +310,7 @@ class DownloadManagerTest {
     }
 
     @Test
-    fun aDownloadWhoseFileCantBeDeletedStaysUntilItIs() = downloadsTest { h ->
+    fun aFileThatCantBeDeletedWithItsDownloadIsDeletedLater() = downloadsTest { h ->
         h.serveCdn(bytes)
         val manager = h.install()
         val id = manager.enqueue(h.profileId, FILM, FILM.id, cdnChoice()).id
@@ -322,13 +322,14 @@ class DownloadManagerTest {
 
         manager.delete(h.profileId, id)
         h.settle()
-        assertNotNull(h.data.downloads.download(id), "kept, so its files can still be deleted")
+        assertNull(h.data.downloads.download(id))
+        assertTrue(SystemFileSystem.exists(video))
 
         SystemFileSystem.delete(Path(video, "held"))
         manager.enqueue(h.profileId, SHOW, "tt0903747:1:1", cdnChoice("1.mkv"))
         h.settle()
-        assertNull(h.data.downloads.download(id), "deleted with its files by the next purge")
-        assertFalse(SystemFileSystem.exists(video))
+        assertFalse(SystemFileSystem.exists(video), "tried again with the next change")
+        assertEquals(emptyList(), h.data.downloads.leftovers())
     }
 
     @Test

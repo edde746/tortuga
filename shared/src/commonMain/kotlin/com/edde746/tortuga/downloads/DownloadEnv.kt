@@ -15,6 +15,7 @@ import io.ktor.client.HttpClient
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
+import kotlinx.io.files.Path
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.Clock
 
@@ -54,6 +55,19 @@ internal class DownloadEnv(
     /** The directory of the location [id] now; null when it's gone (an SD card removed). Asks the platform on [io]. */
     suspend fun locationPath(id: String): String? =
         withContext(io) { platform.locations() }.firstOrNull { it.id == id }?.path ?: DownloadLocation.folderPath(id)
+
+    /**
+     * The directory of the location [id] when it can be told there which files it has; null otherwise. The device's own
+     * storage always is (a device set up from a backup has none of the files, nor their folders); a card or a picked
+     * folder, whose empty mount folder can outlast the volume, while the top folder of [relativePath] is in it (null:
+     * while the folder itself is there).
+     */
+    suspend fun presentPath(id: String, relativePath: String?): String? = withContext(io) {
+        val location = platform.locations().firstOrNull { it.id == id }
+        val directory = location?.path ?: DownloadLocation.folderPath(id) ?: return@withContext null
+        val shows = if (relativePath == null) Path(directory) else child(directory, relativePath.substringBefore('/'))
+        directory.takeIf { location?.removable == false || files.exists(shows) }
+    }
 
     /** Runs a file operation on [io]. */
     suspend fun <T> io(block: DownloadFiles.() -> T): T = withContext(io) { files.block() }

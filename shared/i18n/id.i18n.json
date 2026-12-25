@@ -11,6 +11,7 @@
       "newerTitle": "Tortuga perlu diperbarui",
       "newerBody": "Versi Tortuga yang lebih baru menyimpan data di perangkat ini. Perbarui Tortuga untuk membukanya.",
       "resetExplanation": "Menyetel ulang akan menyisihkan data yang tersimpan dan memulai dari awal. Yang sudah disinkronkan akan kembali; perubahan yang belum disinkronkan dan daftar unduhan akan hilang.",
+      "resetExplanationDownloads": "Menyetel ulang akan menyisihkan data yang tersimpan dan memulai dari awal. Yang sudah disinkronkan akan kembali; perubahan yang belum disinkronkan akan hilang dan unduhan di penyimpanan internal akan dihapus.",
       "reset": "Setel ulang data",
       "resetConfirm": "Setel ulang data Tortuga di perangkat ini?",
       "resetFailed": "Tidak dapat menyetel ulang data. Coba lagi.",

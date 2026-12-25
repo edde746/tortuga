@@ -254,6 +254,7 @@ class MigrationTest {
                     "profile", "addon", "addon_list", "library_item", "tracker_account", "tracker_write_queue",
                     "stream_history", "setting", "device_setting", "sync_state", "hlc_state",
                     "download", "download_owner", "download_meta", "download_subtitle", "download_sync_rule",
+                    "download_leftover",
                 ),
             ),
             "Tables: $tables",

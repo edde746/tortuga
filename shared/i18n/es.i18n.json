@@ -11,6 +11,7 @@
       "newerTitle": "Tortuga necesita una actualización",
       "newerBody": "Una versión más reciente de Tortuga guardó los datos en este dispositivo. Actualiza Tortuga para abrirlos.",
       "resetExplanation": "Al restablecer, los datos guardados se apartan y se empieza de nuevo. Lo sincronizado vuelve; los cambios sin sincronizar y la lista de descargas se pierden.",
+      "resetExplanationDownloads": "Al restablecer, los datos guardados se apartan y se empieza de nuevo. Lo sincronizado vuelve; los cambios sin sincronizar se pierden y las descargas del almacenamiento interno se eliminan.",
       "reset": "Restablecer datos",
       "resetConfirm": "¿Restablecer los datos de Tortuga en este dispositivo?",
       "resetFailed": "No se pudieron restablecer los datos. Inténtalo de nuevo.",

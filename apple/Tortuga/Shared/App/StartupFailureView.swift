@@ -16,6 +16,15 @@ struct StartupFailureView: View {
 
     private enum Focus { case retry, reset }
 
+    /// What a reset removes: with the list of downloads their files too, but on Apple TV, which has none.
+    private var explanation: String {
+        #if os(tvOS)
+        T.shared.app.startupFailure.resetExplanation
+        #else
+        T.shared.app.startupFailure.resetExplanationDownloads
+        #endif
+    }
+
     @FocusState private var focus: Focus?
     @State private var confirming: Confirmation?
     @State private var resetting = false
@@ -55,7 +64,7 @@ struct StartupFailureView: View {
                 .foregroundStyle(Palette.onSurfaceVariant)
                 .multilineTextAlignment(.center)
             if failure.fault != nil {
-                Text(T.shared.app.startupFailure.resetExplanation)
+                Text(explanation)
                     .font(.callout)
                     .foregroundStyle(Palette.onSurfaceVariant)
                     .multilineTextAlignment(.center)
@@ -107,7 +116,7 @@ struct StartupFailureView: View {
         ActionButton(title: T.shared.app.startupFailure.reset, id: "startup.reset", prominence: prominence, systemImage: "trash", enabled: !resetting) {
             confirming = Confirmation(
                 title: T.shared.app.startupFailure.resetConfirm,
-                message: T.shared.app.startupFailure.resetExplanation,
+                message: explanation,
                 confirmLabel: T.shared.app.startupFailure.reset,
                 cancelLabel: T.shared.app.startupFailure.cancel,
                 confirmId: "startup.resetConfirm",

@@ -96,6 +96,9 @@ internal data class SavedMeta(
 /** The artwork files a title saved under [locationId] (addon URL → path). */
 internal data class SavedArtwork(val metaId: String, val locationId: String, val artwork: Map<String, String>)
 
+/** A file no download has any more, to delete once it can be: a video's path (its part file and subtitles too) or an artwork file's. */
+internal data class LeftoverFile(val locationId: String, val relativePath: String)
+
 /** The pictures a download of [videoId] saves as files: the title's poster, background and logo, and the video's thumbnail. */
 internal fun MetaItem.pictureUrls(videoId: String): List<String> =
     listOfNotNull(preview.poster, preview.background, preview.logo, video(videoId)?.thumbnail)
@@ -283,6 +286,46 @@ internal class DownloadRepository(private val db: Db) {
         db.write { q.downloadQueries.resetFile(id) }
     }
 
+    /** [id]'s location isn't there: it fails so, at [locationId] and with nothing of its file, which [leftovers] keeps. */
+    suspend fun move(id: Long, locationId: String) {
+        db.write {
+            val row = q.downloadQueries.select(id).executeAsOneOrNull() ?: return@write
+            row.relative_path?.let { q.downloadQueries.insertLeftover(row.location_id, it) }
+            q.downloadQueries.move(locationId, id)
+            q.downloadQueries.resetFile(id)
+            q.downloadQueries.deleteSubtitles(id)
+        }
+    }
+
+    /** The file of the completed [id], with its subtitles, is gone from its location. */
+    suspend fun setFileMissing(id: Long) {
+        db.write {
+            q.downloadQueries.setFileMissing(id)
+            q.downloadQueries.deleteSubtitles(id)
+        }
+    }
+
+    /** The files to delete once they can be, but those a download or a title has again. */
+    suspend fun leftovers(): List<LeftoverFile> {
+        if (db.read { downloadQueries.selectLeftovers().executeAsList() }.isEmpty()) return emptyList()
+        val artwork = savedArtwork().flatMapTo(hashSetOf()) { saved -> saved.artwork.values.map { LeftoverFile(saved.locationId, it) } }
+        return db.write {
+            q.downloadQueries.deleteClaimedLeftovers()
+            val (claimed, left) = q.downloadQueries.selectLeftovers().executeAsList().map { LeftoverFile(it.location_id, it.relative_path) }.partition { it in artwork }
+            claimed.forEach { q.downloadQueries.deleteLeftover(it.locationId, it.relativePath) }
+            left
+        }
+    }
+
+    suspend fun addLeftovers(files: Collection<LeftoverFile>) {
+        if (files.isEmpty()) return
+        db.write { files.forEach { q.downloadQueries.insertLeftover(it.locationId, it.relativePath) } }
+    }
+
+    suspend fun removeLeftover(file: LeftoverFile) {
+        db.write { q.downloadQueries.deleteLeftover(file.locationId, file.relativePath) }
+    }
+
     suspend fun setStream(id: Long, choice: StreamChoice) {
         db.write { q.downloadQueries.setStream(choice.streamJson(), choice.addonUrl, choice.addonName, id) }
     }
@@ -334,10 +377,12 @@ internal class DownloadRepository(private val db: Db) {
 
     /**
      * Deletes [id] with its owners and saved subtitles, and its meta's saved meta when no other download of the meta is
-     * left. Returns that saved meta when it went (its artwork files go too).
+     * left. Returns that saved meta when it went (its artwork files go too). With [leavesFiles] its files are still
+     * there, for [leftovers].
      */
-    suspend fun delete(id: Long): SavedMeta? = db.write {
+    suspend fun delete(id: Long, leavesFiles: Boolean): SavedMeta? = db.write {
         val row = q.downloadQueries.select(id).executeAsOneOrNull() ?: return@write null
+        if (leavesFiles) row.relative_path?.let { q.downloadQueries.insertLeftover(row.location_id, it) }
         q.downloadQueries.delete(id)
         q.downloadQueries.deleteOwners(id)
         q.downloadQueries.deleteSubtitles(id)
@@ -386,6 +431,29 @@ internal class DownloadRepository(private val db: Db) {
     /** Every title's saved artwork, without reading its meta. */
     suspend fun savedArtwork(): List<SavedArtwork> = db.read {
         downloadQueries.selectArtwork().executeAsList().map { SavedArtwork(it.meta_id, it.location_id, ArtworkJson.decode(it.meta_id, it.artwork_json)) }
+    }
+
+    /** [metaId]'s saved artwork, without reading its meta; null when it has no saved meta. */
+    suspend fun savedArtwork(metaId: String): SavedArtwork? = db.read {
+        downloadQueries.selectTitleArtwork(metaId).executeAsOneOrNull()
+            ?.let { SavedArtwork(it.meta_id, it.location_id, ArtworkJson.decode(it.meta_id, it.artwork_json)) }
+    }
+
+    /** [metaId]'s artwork is saved at [locationId] from now on, all of it anew; the files where it was are [leftovers]. */
+    suspend fun moveArtwork(metaId: String, locationId: String) {
+        db.write {
+            val before = q.downloadQueries.selectMeta(metaId).executeAsOneOrNull() ?: return@write
+            ArtworkJson.decode(metaId, before.artwork_json).values.forEach { q.downloadQueries.insertLeftover(before.location_id, it) }
+            q.downloadQueries.setMetaLocation(locationId, metaId)
+            q.downloadQueries.setArtwork(ArtworkJson.encode(emptyMap()), metaId)
+            q.downloadQueries.setTitleArtworkMissing(metaId)
+        }
+    }
+
+    /** The files of [urls] are gone: the title's downloads miss artwork. */
+    suspend fun setArtworkMissing(metaId: String, urls: Set<String>) {
+        removeArtwork(metaId, urls)
+        db.write { q.downloadQueries.setTitleArtworkMissing(metaId) }
     }
 
     /** Adds [saved] (addon URL → path) to [metaId]'s saved artwork. */

@@ -136,6 +136,7 @@ internal class FakeDownloadPlatform(
 ) : DownloadPlatform {
     var free: Long? = 1L shl 40
     var largestFile: Long? = null
+    override var choosesFolder = false
     var locationList: List<DownloadLocation> = listOf(DownloadLocation(DownloadLocation.INTERNAL, root.toString(), "Internal storage", removable = false))
     var locationFailures = 0
     val queueActive = mutableListOf<Pair<Boolean, Boolean>>()

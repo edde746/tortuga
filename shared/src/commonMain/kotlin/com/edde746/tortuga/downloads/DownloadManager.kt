@@ -5,6 +5,7 @@ import com.edde746.tortuga.app.addonRegistry
 import com.edde746.tortuga.data.downloads.DownloadRow
 import com.edde746.tortuga.data.downloads.DownloadStream
 import com.edde746.tortuga.data.downloads.Enqueued
+import com.edde746.tortuga.data.downloads.LeftoverFile
 import com.edde746.tortuga.data.downloads.NewDownload
 import com.edde746.tortuga.data.downloads.SavedMeta
 import com.edde746.tortuga.data.downloads.SyncRule
@@ -236,6 +237,7 @@ class DownloadManager internal constructor(
         require(!meta.preview.isLive) { "a live title can't be downloaded" }
         started.await()
         userActed()
+        chooseLocation(meta.id)
         val id = insert(profileId, withAddonPictures(meta), videoId, choice, keepSynced = false).id
         wake()
         return download(id) ?: error("download $id vanished")
@@ -336,11 +338,17 @@ class DownloadManager internal constructor(
         wake()
     }
 
-    /** Queues a failed or cancelled [id] again (an episode without a stream needs [enqueue] with a pick instead). */
+    /**
+     * Queues a failed or cancelled [id] again, at the location new downloads use when its own isn't there ([moveIfGone])
+     * (an episode without a stream needs [enqueue] with a pick instead).
+     */
     fun retry(id: Long): Deferred<Unit> = act("retrying download $id") {
         userActed()
         val row = repo.download(id) ?: return@act
-        if (row.status == DownloadStatus.FAILED || row.status == DownloadStatus.CANCELLED) repo.requeue(id)
+        if (row.status == DownloadStatus.FAILED || row.status == DownloadStatus.CANCELLED) {
+            chooseLocation(row.metaId)
+            retryNow(row)
+        }
         wake()
     }
 
@@ -370,7 +378,10 @@ class DownloadManager internal constructor(
         userActed()
         for (row in repo.downloads().filter { profileId in it.owners }) {
             when {
-                row.status == DownloadStatus.FAILED -> repo.requeue(row.id)
+                row.status == DownloadStatus.FAILED -> {
+                    chooseLocation(row.metaId)
+                    retryNow(row)
+                }
                 row.status == DownloadStatus.PAUSED || row.id in running -> resumeNow(row.id)
             }
         }
@@ -379,7 +390,7 @@ class DownloadManager internal constructor(
 
     /**
      * Deletes every download on this device, for every profile (Settings → Downloads → Delete all): every one loses its
-     * owners and Keep synced rules, and each is purged; one whose location isn't there stays, ownerless, until it is.
+     * owners and Keep synced rules, and each is purged.
      */
     fun deleteAll(): Deferred<Unit> = act("deleting every download") {
         userActed()
@@ -393,6 +404,7 @@ class DownloadManager internal constructor(
     fun refreshStorage() {
         scope.launch {
             logFailures("reading the download locations") { refreshLocations() }
+            logFailures("deleting files left behind") { deleteLeftovers() }
             logFailures("measuring the downloads' storage") { refreshStorageNow() }
         }
     }
@@ -407,8 +419,8 @@ class DownloadManager internal constructor(
      *
      * [failIfGone] (the Downloads screen's plays): a completed download whose file is gone fails with why, so its row says
      * so and offers Retry (which downloads it again) and Delete: [DownloadFailureKind.LOCATION_UNAVAILABLE] while its
-     * location, or the location's folder, can't be found (a card or drive removed), [DownloadFailureKind.FILE_MISSING]
-     * when the folder is there without the file (deleted outside the app; what arrived counts as nothing again).
+     * location isn't there ([DownloadEnv.presentPath]: a card or drive removed), [DownloadFailureKind.FILE_MISSING] when
+     * it is, without the file (deleted outside the app; what arrived counts as nothing again).
      */
     suspend fun localVideo(profileId: String, metaId: String, videoId: String, failIfGone: Boolean = false): LocalVideo? {
         val row = repo.byVideo(metaId, videoId)?.takeIf { it.status == DownloadStatus.COMPLETED } ?: return null
@@ -419,11 +431,13 @@ class DownloadManager internal constructor(
         val size = file?.let { withContext(env.io) { env.files.size(it) } }
         if (directory == null || file == null || size == null) {
             if (failIfGone) {
-                val folder = directory != null && withContext(env.io) { env.files.exists(Path(directory)) }
-                val kind = if (folder) DownloadFailureKind.FILE_MISSING else DownloadFailureKind.LOCATION_UNAVAILABLE
-                Log.w(TAG) { "download ${row.id}: its file is gone ($kind)" }
-                repo.setStatus(row.id, DownloadStatus.FAILED, DownloadFailure(kind))
-                if (kind == DownloadFailureKind.FILE_MISSING) repo.setProgress(row.id, 0)
+                val present = env.presentPath(row.locationId, path) != null
+                Log.w(TAG) { "download ${row.id}: its ${if (present) "file" else "location"} is gone" }
+                if (present) {
+                    repo.setFileMissing(row.id)
+                } else {
+                    repo.setStatus(row.id, DownloadStatus.FAILED, DownloadFailure(DownloadFailureKind.LOCATION_UNAVAILABLE))
+                }
             }
             return null
         }
@@ -521,9 +535,10 @@ class DownloadManager internal constructor(
 
     /**
      * Picks up where the last process left the queue: downloads without owners go, transfers still running are
-     * reattached and the rest queued again, part files nothing refers to go; then the queue runs. A step that throws is
-     * logged and the rest run, so the queue starts and actions never wait for a launch that can't end: the followers
-     * read the settings and the locations again and purge downloads without owners; the next launch reconciles the rest.
+     * reattached and the rest queued again, completed downloads without their file fail ([checkFiles]), files nothing
+     * refers to go ([sweepOwnStorage], [deleteLeftovers]); then the queue runs. A step that throws is logged and the
+     * rest run, so the queue starts and actions never wait for a launch that can't end: the followers read the settings
+     * and the locations again and purge downloads without owners; the next launch reconciles the rest.
      */
     internal fun start() {
         scope.launch {
@@ -534,7 +549,9 @@ class DownloadManager internal constructor(
             }
             logFailures("reattaching the transfers still running") { reattach() }
             logFailures("queueing interrupted downloads again") { repo.requeueInterrupted() }
-            logFailures("deleting part files nothing refers to") { sweepOrphanParts() }
+            logFailures("looking for the files of completed downloads") { checkFiles() }
+            logFailures("deleting files nothing refers to") { sweepOwnStorage() }
+            logFailures("deleting files left behind") { deleteLeftovers() }
             ready = true
             started.complete(Unit)
             follow()
@@ -583,6 +600,7 @@ class DownloadManager internal constructor(
                 logFailures("purging downloads without owners") {
                     list.filter { it.owners.isEmpty() && it.id !in purging }.forEach { purge(it.id) }
                 }
+                logFailures("deleting files left behind") { deleteLeftovers() }
                 logFailures("measuring the downloads' storage") {
                     val completed = list.count { it.status == DownloadStatus.COMPLETED }
                     if (completed == measured) {
@@ -943,75 +961,143 @@ class DownloadManager internal constructor(
     }
 
     /**
-     * Deletes [id]'s files (video, part, subtitles; its meta's artwork with its meta's last download) and its row. A
-     * download with files whose location isn't there (a card taken out, a picked folder's drive gone), or whose files
-     * can't all be deleted (no permission, a volume gone read-only, a file another process holds), keeps its row,
-     * without owners and so on no screen, until a later purge deletes them (the next change to the downloads, the next
-     * launch): its files are never left on the volume with nothing that knows them. Its extras still being saved are
-     * stopped first, or they would come after. The purge ends either way: one that throws leaves the row, which the next
-     * change to the downloads purges again.
+     * Deletes [id]'s files (video, part, subtitles; its meta's artwork with its meta's last download) and its row. Files
+     * whose location isn't there (a card taken out, a picked folder's drive gone), or that can't be deleted (no
+     * permission, a volume gone read-only, a file another process holds), go once they can be ([deleteLeftovers]): they
+     * are never left on the volume with nothing that knows them. Its extras still being saved are stopped first, or they
+     * would come after. The purge ends either way: one that throws leaves the row, without owners and so on no screen,
+     * which the next change to the downloads purges again.
      */
     private suspend fun deleteFiles(id: Long) {
         try {
             savingExtras?.takeIf { it.first == id }?.second?.cancelAndJoin()
             val row = repo.download(id) ?: return
             val path = row.relativePath
-            if (path != null) {
-                val directory = env.locationPath(row.locationId)?.takeIf { env.io { exists(Path(it)) } }
-                if (directory == null) {
-                    Log.i(TAG) { "download $id: its location isn't there, so its files are deleted once it is" }
-                    return
-                }
-                val deleted = withContext(env.io) {
-                    val video = child(directory, path)
-                    val files = listOf(
-                        env.files.delete(video),
-                        env.files.deletePart(video),
-                        env.files.deleteRecursively(child(directory, DownloadNames.subtitlesDirectory(path))),
-                    ).all { it }
-                    env.files.deleteEmptyParents(video.parent, Path(directory))
-                    files
-                }
-                if (!deleted) {
-                    Log.w(TAG) { "download $id: some of its files can't be deleted, so it stays until they are" }
-                    return
-                }
-            }
-            repo.delete(id)?.let { extras.deleteArtwork(it.locationId, it.artwork.values) }
+            val leavesFiles = path != null && env.presentPath(row.locationId, path)?.let { env.io { deleteVideo(it, path) } } != true
+            if (leavesFiles) Log.i(TAG) { "download $id: its files can't be deleted now, so they are once they can be" }
+            repo.delete(id, leavesFiles)?.let { extras.deleteArtwork(it.locationId, it.artwork.values) }
         } finally {
             purging -= id
         }
     }
 
     private suspend fun discardPart(row: DownloadRow) {
-        val directory = env.locationPath(row.locationId) ?: return
         val path = row.relativePath ?: return
-        withContext(env.io) { env.files.deletePart(child(directory, path)) }
+        discardPart(row.locationId, path)
         repo.resetFile(row.id)
     }
 
-    /** At launch: part files (and what a platform keeps next to them) no download refers to. */
-    private suspend fun sweepOrphanParts() {
+    /** Deletes the part file of the video at [path]: now, or once it can be ([deleteLeftovers]). */
+    private suspend fun discardPart(locationId: String, path: String) {
+        val directory = env.presentPath(locationId, path)
+        if (directory == null || !env.io { deletePart(child(directory, path)) }) repo.addLeftovers(listOf(LeftoverFile(locationId, path)))
+    }
+
+    /** Deletes the files a download left behind while they couldn't be deleted, once their location is there. */
+    private suspend fun deleteLeftovers() {
+        for ((place, files) in repo.leftovers().groupBy { it.locationId to it.relativePath.substringBefore('/') }) {
+            val directory = env.presentPath(place.first, files.first().relativePath) ?: continue
+            for (file in files) {
+                val deleted = env.io {
+                    if (place.second == DownloadNames.ARTWORK) delete(child(directory, file.relativePath)) else deleteVideo(directory, file.relativePath)
+                }
+                if (deleted) repo.removeLeftover(file)
+            }
+        }
+    }
+
+    /**
+     * At launch: a completed download whose file is gone though its location is there fails as missing (a device set up
+     * from a backup has the list without the files, which are left out of it), which offers Retry and lets Keep synced
+     * queue it again; artwork likewise is missing again.
+     */
+    private suspend fun checkFiles() {
+        // Asked once per location and top folder.
+        val directories = HashMap<Pair<String, String>, String?>()
+        suspend fun gone(locationId: String, path: String): Boolean {
+            val place = locationId to path.substringBefore('/')
+            if (place !in directories) directories[place] = env.presentPath(locationId, path)
+            val directory = directories[place] ?: return false
+            return env.io { missing(child(directory, path)) }
+        }
+        for (row in repo.withStatus(listOf(DownloadStatus.COMPLETED))) {
+            if (row.relativePath == null || !gone(row.locationId, row.relativePath)) continue
+            Log.w(TAG) { "download ${row.id}: its file is gone" }
+            repo.setFileMissing(row.id)
+        }
+        for (title in repo.savedArtwork()) {
+            val urls = title.artwork.filterValues { gone(title.locationId, it) }.keys
+            if (urls.isNotEmpty()) repo.setArtworkMissing(title.metaId, urls)
+        }
+    }
+
+    /**
+     * At launch, in the device's own storage, which is this app's alone: deletes the files no download refers to, which a
+     * reset of the data or a process that ended in the middle left. They are part files, finished videos and subtitles
+     * that carry a download's tag ([DownloadNames.tagOf]), and artwork. Never on a card or in a folder the user picked,
+     * which can hold another device's or program's files.
+     */
+    private suspend fun sweepOwnStorage() {
+        if (env.platform.choosesFolder) return
         val rows = repo.downloads()
-        val known = rows.mapNotNull { row -> row.relativePath?.let { row.locationId to it } }.toSet()
-        val locations = (withContext(env.io) { env.platform.locations() }.map { it.id to it.path } +
-            rows.mapNotNull { row -> DownloadLocation.folderPath(row.locationId)?.let { row.locationId to it } }).distinct()
+        val tags = rows.flatMapTo(hashSetOf()) { listOfNotNull(DownloadNames.tag(it.type, it.metaId, it.videoId), it.relativePath?.let(DownloadNames::tagOf)) }
+        val saved = repo.savedArtwork()
         val suffixes = listOf(DownloadNames.PART) + DownloadNames.PART_SIDECARS
         withContext(env.io) {
-            for ((id, directory) in locations) {
-                val root = Path(directory).toString()
-                for (top in listOf(DownloadNames.MOVIES, DownloadNames.SHOWS)) {
-                    for (file in env.files.findFiles(child(directory, top), suffixes)) {
-                        val relative = file.toString().removePrefix(root).trimStart('/', '\\').replace('\\', '/')
-                        val video = suffixes.firstOrNull { relative.endsWith(it) }?.let { relative.removeSuffix(it) } ?: continue
-                        if ((id to video) !in known) env.files.delete(file)
+            for (location in env.platform.locations().filter { !it.removable }) {
+                val videos = rows.mapNotNullTo(hashSetOf()) { row -> row.relativePath?.takeIf { row.locationId == location.id } }
+                val artwork = saved.filter { it.locationId == location.id }.flatMapTo(hashSetOf()) { it.artwork.values }
+                val root = Path(location.path)
+                for (file in listOf(DownloadNames.MOVIES, DownloadNames.SHOWS, DownloadNames.ARTWORK).flatMap { env.files.filesUnder(Path(root, it)) }) {
+                    val path = file.toString().removePrefix(root.toString()).trimStart('/', '\\').replace('\\', '/')
+                    val part = suffixes.firstOrNull(path::endsWith)
+                    val known = when {
+                        path.startsWith("${DownloadNames.ARTWORK}/") -> path in artwork
+                        part != null -> path.removeSuffix(part) in videos
+                        else -> DownloadNames.tagOf(path)?.let { it in tags } ?: true
                     }
+                    if (known) continue
+                    env.files.delete(file)
+                    env.files.deleteEmptyParents(file.parent, root)
                 }
             }
         }
     }
 
     // ---- Queueing ------------------------------------------------------------------------------------------------------
+
+    private suspend fun retryNow(row: DownloadRow) {
+        moveIfGone(row)
+        repo.requeue(row.id)
+    }
+
+    /**
+     * Moves [row], about to be queued, to the location new downloads use when its own isn't there (a card that died, a
+     * drive left elsewhere) or can't hold so large a file: it starts over there, and what is left at the old location
+     * goes once that is back ([deleteLeftovers]).
+     */
+    private suspend fun moveIfGone(row: DownloadRow) {
+        if (row.id in running) return
+        val selected = mutableLocations.value.selected
+        if (row.locationId == selected) return
+        if (row.failure?.kind != DownloadFailureKind.FILE_TOO_LARGE && env.presentPath(row.locationId, row.relativePath) != null) return
+        Log.i(TAG) { "download ${row.id}: moved from its location to the one chosen now" }
+        repo.move(row.id, selected)
+    }
+
+    /**
+     * Downloads of [metaId] are about to be queued: reads the locations again, as a card may be gone since, and has the
+     * title's artwork saved at the one chosen now when its own is gone.
+     */
+    private suspend fun chooseLocation(metaId: String) {
+        logFailures("choosing the download location for $metaId") {
+            refreshLocations()
+            val saved = repo.savedArtwork(metaId) ?: return
+            val selected = mutableLocations.value.selected
+            if (saved.locationId == selected || env.presentPath(saved.locationId, saved.artwork.values.firstOrNull()) != null) return
+            repo.moveArtwork(metaId, selected)
+        }
+    }
 
     /** Queues [videoId] of [meta] ([DownloadRepository.enqueue], whose [keepSavedMeta] it passes on). */
     private suspend fun insert(
@@ -1022,6 +1108,7 @@ class DownloadManager internal constructor(
         keepSynced: Boolean,
         keepSavedMeta: Boolean = false,
     ): Enqueued {
+        if (choice != null) repo.byVideo(meta.id, videoId)?.let { moveIfGone(it) }
         val video = meta.video(videoId)
         val episode = video?.seriesInfo
         val new = NewDownload(
@@ -1040,10 +1127,7 @@ class DownloadManager internal constructor(
             keepSynced = keepSynced,
         )
         val result = repo.enqueue(profileId, new, meta, keepSavedMeta)
-        if (result is Enqueued.Owned && result.discarded != null) {
-            val directory = result.locationId?.let { env.locationPath(it) }
-            if (directory != null) withContext(env.io) { env.files.deletePart(child(directory, result.discarded)) }
-        }
+        if (result is Enqueued.Owned && result.discarded != null && result.locationId != null) discardPart(result.locationId, result.discarded)
         return result
     }
 
@@ -1062,6 +1146,7 @@ class DownloadManager internal constructor(
         keepSynced: Boolean,
     ): QueuedEpisodes {
         if (videos.isEmpty()) return QueuedEpisodes(0, 0)
+        chooseLocation(meta.id)
         val addons = env.addons(profileId)
         val settings = env.settings.settings(profileId)
         // A last download whose stream can't be read gives no reference: the picks follow the profile's rules.

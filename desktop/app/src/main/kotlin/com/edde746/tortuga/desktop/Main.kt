@@ -256,6 +256,7 @@ private fun startCore(start: CoreStart) {
                                 startCoreAgain(start)
                             },
                             copy = { window.scope.setClipboardText(it) },
+                            deletesDownloads = false,
                         )
                     }
                 }

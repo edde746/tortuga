@@ -264,13 +264,13 @@ internal class DownloadWorker(private val env: DownloadEnv, private val transfer
     }
 
     /**
-     * Nothing of the file is kept: the part goes, and the next attempt starts from zero. A part that can't be deleted
-     * fails it as the location unavailable.
+     * Nothing of the file is kept: the part goes, and the next attempt starts from zero. A part that can't be deleted, or
+     * whose location went, fails it as the location unavailable.
      */
     private suspend inline fun restart(row: DownloadRow, fail: (Outcome) -> Nothing): DownloadRow {
-        val directory = env.locationPath(row.locationId)
-        if (directory != null && row.relativePath != null && !env.io { deletePart(child(directory, row.relativePath)) }) {
-            fail(Outcome.Failed(DownloadFailureKind.LOCATION_UNAVAILABLE))
+        if (row.relativePath != null) {
+            val directory = env.locationPath(row.locationId) ?: fail(Outcome.Failed(DownloadFailureKind.LOCATION_UNAVAILABLE))
+            if (!env.io { deletePart(child(directory, row.relativePath)) }) fail(Outcome.Failed(DownloadFailureKind.LOCATION_UNAVAILABLE))
         }
         env.repo.resetFile(row.id)
         return env.repo.download(row.id) ?: fail(Outcome.Gone)

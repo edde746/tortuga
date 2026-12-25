@@ -51,13 +51,20 @@ import kotlin.coroutines.cancellation.CancellationException
  * ([StartupFailure.fault]) the screen says so and what a reset removes, and offers Reset data, which asks first: before
  * Retry and focused for data the app can't read, after it for data a later version wrote (updating the app opens it).
  * [onReset] resets the data and starts again; a reset that fails says so here. The buttons wait while either runs.
+ * [deletesDownloads]: the reset deletes the downloaded files too (all but a PC's, which are in the user's own folder).
  *
  * Harness names: `startup.failure` (the screen), `startup.retry`, `startup.reset`, `startup.resetConfirm`,
  * `startup.resetCancel`, `startup.copy`.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun StartupFailureScreen(failure: StartupFailure, onRetry: suspend () -> Unit, onReset: suspend () -> Unit, copy: ((String) -> Unit)?) {
+fun StartupFailureScreen(
+    failure: StartupFailure,
+    onRetry: suspend () -> Unit,
+    onReset: suspend () -> Unit,
+    copy: ((String) -> Unit)?,
+    deletesDownloads: Boolean,
+) {
     val scope = rememberCoroutineScope()
     val first = remember { FocusRequester() }
     var confirming by remember { mutableStateOf(false) }
@@ -82,8 +89,9 @@ fun StartupFailureScreen(failure: StartupFailure, onRetry: suspend () -> Unit, o
     }
     val fault = failure.fault
     val strings = T.app.startupFailure
+    val explanation = if (deletesDownloads) strings.resetExplanationDownloads else strings.resetExplanation
     val (title, body) = when {
-        confirming -> strings.resetConfirm to strings.resetExplanation
+        confirming -> strings.resetConfirm to explanation
         fault == DataFault.UNREADABLE -> strings.unreadableTitle to strings.unreadableBody
         fault == DataFault.NEWER -> strings.newerTitle to strings.newerBody
         else -> strings.failedTitle to strings.failedBody
@@ -104,7 +112,7 @@ fun StartupFailureScreen(failure: StartupFailure, onRetry: suspend () -> Unit, o
             Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
             Text(body, style = MaterialTheme.typography.bodyLarge, color = TortugaColors.TextMuted, textAlign = TextAlign.Center)
             if (fault != null && !confirming) {
-                Text(strings.resetExplanation, style = MaterialTheme.typography.bodyMedium, color = TortugaColors.TextMuted, textAlign = TextAlign.Center)
+                Text(explanation, style = MaterialTheme.typography.bodyMedium, color = TortugaColors.TextMuted, textAlign = TextAlign.Center)
             }
             Text(
                 failure.error,

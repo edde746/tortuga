@@ -71,6 +71,9 @@ internal object DownloadNames {
 
     fun tag(type: String, metaId: String, videoId: String): String = hex32(fnv32("$type:$metaId:$videoId"))
 
+    /** The tag in a video's or its subtitle's [path]; null for a file this app didn't name. */
+    fun tagOf(path: String): String? = TAG.find(path)?.groupValues?.get(1)
+
     /**
      * A name safe as one path component on every platform, at most [MAX_COMPONENT_BYTES] bytes of UTF-8 cut between
      * characters: with the episode code, the tag, the extension and a part file's suffixes around it, a file's name
@@ -128,6 +131,7 @@ internal object DownloadNames {
 
     private fun hex64(value: ULong) = value.toString(16).padStart(16, '0')
 
+    private val TAG = Regex("""\[([0-9a-f]{8})\](?=\.[^./]+$|_subs/)""")
     private const val MAX_COMPONENT_BYTES = 120
     private val INVALID = Regex("""[\\/*?"<>|\u0000-\u001F\u007F]""")
     private val SPACES = Regex("""\s+""")
@@ -151,6 +155,13 @@ internal class DownloadFiles(private val fileSystem: FileSystem) {
 
     fun exists(path: Path): Boolean = try {
         fileSystem.exists(path)
+    } catch (_: IOException) {
+        false
+    }
+
+    /** [path] isn't there; false too when that can't be told. */
+    fun missing(path: Path): Boolean = try {
+        fileSystem.metadataOrNull(path) == null
     } catch (_: IOException) {
         false
     }
@@ -189,6 +200,14 @@ internal class DownloadFiles(private val fileSystem: FileSystem) {
     /** The part file of the video at [video], with what a platform transport keeps next to it; false as [delete]. */
     fun deletePart(video: Path): Boolean =
         (listOf(DownloadNames.PART) + DownloadNames.PART_SIDECARS).map { delete(Path("$video$it")) }.all { it }
+
+    /** Deletes the video at [relativePath] under [directory] with its part file, its subtitles and the folders left empty; false as [delete]. */
+    fun deleteVideo(directory: String, relativePath: String): Boolean {
+        val video = child(directory, relativePath)
+        val deleted = listOf(delete(video), deletePart(video), deleteRecursively(child(directory, DownloadNames.subtitlesDirectory(relativePath)))).all { it }
+        deleteEmptyParents(video.parent, Path(directory))
+        return deleted
+    }
 
     /** The first [count] bytes of [path] (all of a shorter file); null when it can't be read. */
     fun head(path: Path, count: Int): ByteArray? = try {
@@ -238,8 +257,8 @@ internal class DownloadFiles(private val fileSystem: FileSystem) {
         }
     }
 
-    /** Every file under [directory] whose name ends with one of [suffixes], at any depth. */
-    fun findFiles(directory: Path, suffixes: List<String>): List<Path> = list(directory).flatMap { child ->
+    /** Every file under [directory], at any depth. */
+    fun filesUnder(directory: Path): List<Path> = list(directory).flatMap { child ->
         val metadata = try {
             fileSystem.metadataOrNull(child)
         } catch (_: IOException) {
@@ -247,9 +266,8 @@ internal class DownloadFiles(private val fileSystem: FileSystem) {
         }
         when {
             metadata == null -> emptyList()
-            metadata.isDirectory -> findFiles(child, suffixes)
-            suffixes.any { child.name.endsWith(it) } -> listOf(child)
-            else -> emptyList()
+            metadata.isDirectory -> filesUnder(child)
+            else -> listOf(child)
         }
     }
 

@@ -11,6 +11,7 @@
       "newerTitle": "Tortuga moet worden bijgewerkt",
       "newerBody": "Een nieuwere versie van Tortuga heeft de gegevens op dit apparaat opgeslagen. Werk Tortuga bij om ze te openen.",
       "resetExplanation": "Resetten zet de opgeslagen gegevens opzij en begint opnieuw. Wat is gesynchroniseerd, komt terug; niet-gesynchroniseerde wijzigingen en de lijst met downloads gaan verloren.",
+      "resetExplanationDownloads": "Resetten zet de opgeslagen gegevens opzij en begint opnieuw. Wat is gesynchroniseerd, komt terug; niet-gesynchroniseerde wijzigingen gaan verloren en de downloads in de interne opslag worden verwijderd.",
       "reset": "Gegevens resetten",
       "resetConfirm": "Gegevens van Tortuga op dit apparaat resetten?",
       "resetFailed": "De gegevens konden niet worden gereset. Probeer het opnieuw.",

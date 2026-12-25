@@ -11,6 +11,7 @@
       "newerTitle": "O Tortuga precisa ser atualizado",
       "newerBody": "Uma versão mais recente do Tortuga salvou os dados neste dispositivo. Atualize o Tortuga para abri-los.",
       "resetExplanation": "Redefinir deixa os dados salvos de lado e começa do zero. O que foi sincronizado volta; as alterações não sincronizadas e a lista de downloads são perdidas.",
+      "resetExplanationDownloads": "Redefinir deixa os dados salvos de lado e começa do zero. O que foi sincronizado volta; as alterações não sincronizadas são perdidas e os downloads no armazenamento interno são excluídos.",
       "reset": "Redefinir dados",
       "resetConfirm": "Redefinir os dados do Tortuga neste dispositivo?",
       "resetFailed": "Não foi possível redefinir os dados. Tente novamente.",

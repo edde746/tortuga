@@ -8,18 +8,19 @@ private let log = Logger(subsystem: "com.edde746.tortuga", category: "downloads"
 /// The shared core's `DownloadPlatform` on iPhone, iPad and the Mac (Apple TV has none: its storage is a cache the
 /// system purges). One location, `internal`: `Application Support/Downloads` (on the Mac, whose Application Support
 /// every app shares, in the app's own folder there), excluded from backups. The background `URLSession` moves the bytes
-/// (`BackgroundTransport`). One per process, given to `AppGraph.installDownloads`.
+/// (`BackgroundTransport`). One per process, given to `AppGraph.installDownloads`. A `--dev` session has a folder of its
+/// own (`folder`), so its database, which has none of the product's downloads, never meets their files.
 final class AppleDownloadPlatform: DownloadPlatform {
     let transport: any DownloadTransport = BackgroundTransport.shared
     private let root: String
 
-    init() {
+    init(folder: String = "Downloads") {
         let support = NSSearchPathForDirectoriesInDomains(.applicationSupportDirectory, .userDomainMask, true).first
             ?? NSHomeDirectory() + "/Library/Application Support"
         #if os(macOS)
-        root = support + "/" + (Bundle.main.bundleIdentifier ?? "com.edde746.tortuga") + "/Downloads"
+        root = support + "/" + (Bundle.main.bundleIdentifier ?? "com.edde746.tortuga") + "/" + folder
         #else
-        root = support + "/Downloads"
+        root = support + "/" + folder
         #endif
         do {
             try FileManager.default.createDirectory(atPath: root, withIntermediateDirectories: true)

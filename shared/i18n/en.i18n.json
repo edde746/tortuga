@@ -11,6 +11,7 @@
       "newerTitle": "Tortuga needs an update",
       "newerBody": "A newer version of Tortuga saved the data on this device. Update Tortuga to open it.",
       "resetExplanation": "Resetting sets the saved data aside and starts over. What has synced comes back; changes that hadn’t synced and the list of downloads are lost.",
+      "resetExplanationDownloads": "Resetting sets the saved data aside and starts over. What has synced comes back; changes that hadn’t synced are lost, and the downloads in this device’s storage are deleted.",
       "reset": "Reset data",
       "resetConfirm": "Reset Tortuga’s data on this device?",
       "resetFailed": "Couldn’t reset the data. Try again.",

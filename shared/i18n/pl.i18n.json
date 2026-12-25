@@ -11,6 +11,7 @@
       "newerTitle": "Tortuga wymaga aktualizacji",
       "newerBody": "Dane na tym urządzeniu zapisała nowsza wersja aplikacji Tortuga. Zaktualizuj Tortugę, aby je otworzyć.",
       "resetExplanation": "Resetowanie odkłada zapisane dane na bok i zaczyna od nowa. To, co zostało zsynchronizowane, wróci; niezsynchronizowane zmiany i lista pobranych plików zostaną utracone.",
+      "resetExplanationDownloads": "Resetowanie odkłada zapisane dane na bok i zaczyna od nowa. To, co zostało zsynchronizowane, wróci; niezsynchronizowane zmiany zostaną utracone, a pobrane pliki w pamięci wewnętrznej usunięte.",
       "reset": "Zresetuj dane",
       "resetConfirm": "Zresetować dane aplikacji Tortuga na tym urządzeniu?",
       "resetFailed": "Nie udało się zresetować danych. Spróbuj ponownie.",

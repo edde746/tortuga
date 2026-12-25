@@ -2,6 +2,7 @@ package com.edde746.tortuga.downloads
 
 import com.edde746.tortuga.data.downloads.DownloadRow
 import com.edde746.tortuga.data.downloads.DownloadStream
+import com.edde746.tortuga.data.downloads.LeftoverFile
 import com.edde746.tortuga.data.downloads.SavedMeta
 import com.edde746.tortuga.data.downloads.SavedSubtitle
 import com.edde746.tortuga.data.downloads.pictureUrls
@@ -59,12 +60,17 @@ internal class DownloadExtras(private val env: DownloadEnv) {
         }
     }
 
-    /** Deletes the artwork files [paths] at [locationId], but those another saved title there names too (one address, one file). */
+    /**
+     * Deletes the artwork files [paths] at [locationId], but those another saved title there names too (one address, one
+     * file); the ones that can't be deleted now are left for later ([com.edde746.tortuga.data.downloads.DownloadRepository.leftovers]).
+     */
     suspend fun deleteArtwork(locationId: String, paths: Collection<String>) {
         if (paths.isEmpty()) return
-        val directory = env.locationPath(locationId) ?: return
         val used = env.repo.savedArtwork().filter { it.locationId == locationId }.flatMapTo(hashSetOf()) { it.artwork.values }
-        env.io { paths.filter { it !in used }.forEach { delete(child(directory, it)) } }
+        val unused = paths.filter { it !in used }
+        val directory = env.presentPath(locationId, "${DownloadNames.ARTWORK}/")
+        val left = if (directory == null) unused else env.io { unused.filterNot { delete(child(directory, it)) } }
+        env.repo.addLeftovers(left.map { LeftoverFile(locationId, it) })
     }
 
     private suspend fun saveArtwork(row: DownloadRow, metas: MutableMap<String, SavedMeta?>): Boolean {

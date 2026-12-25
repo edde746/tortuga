@@ -11,6 +11,7 @@
       "newerTitle": "Tortuga'nın güncellenmesi gerekiyor",
       "newerBody": "Bu cihazdaki veriler Tortuga'nın daha yeni bir sürümüyle kaydedilmiş. Açmak için Tortuga'yı güncelleyin.",
       "resetExplanation": "Sıfırlama, kayıtlı verileri bir kenara koyar ve baştan başlar. Eşitlenenler geri gelir; eşitlenmemiş değişiklikler ve indirilenler listesi kaybolur.",
+      "resetExplanationDownloads": "Sıfırlama, kayıtlı verileri bir kenara koyar ve baştan başlar. Eşitlenenler geri gelir; eşitlenmemiş değişiklikler kaybolur ve dahili depolamadaki indirilenler silinir.",
       "reset": "Verileri sıfırla",
       "resetConfirm": "Bu cihazdaki Tortuga verileri sıfırlansın mı?",
       "resetFailed": "Veriler sıfırlanamadı. Tekrar deneyin.",

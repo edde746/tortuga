@@ -11,6 +11,7 @@
       "newerTitle": "Tortuga behöver uppdateras",
       "newerBody": "En nyare version av Tortuga har sparat data på den här enheten. Uppdatera Tortuga för att öppna dem.",
       "resetExplanation": "Nollställningen lägger sparade data åt sidan och börjar om. Det som har synkroniserats kommer tillbaka; ändringar som inte har hunnit synkroniseras och listan över nedladdningar försvinner.",
+      "resetExplanationDownloads": "Nollställningen lägger sparade data åt sidan och börjar om. Det som har synkroniserats kommer tillbaka; ändringar som inte har hunnit synkroniseras försvinner och nedladdningarna i den interna lagringen raderas.",
       "reset": "Nollställ data",
       "resetConfirm": "Nollställa Tortugas data på den här enheten?",
       "resetFailed": "Det gick inte att nollställa data. Försök igen.",

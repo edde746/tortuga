@@ -11,6 +11,7 @@
       "newerTitle": "Tortuga trebuie actualizat",
       "newerBody": "O versiune mai nouă de Tortuga a salvat datele de pe acest dispozitiv. Actualizează Tortuga pentru a le deschide.",
       "resetExplanation": "Resetarea pune deoparte datele salvate și o ia de la capăt. Ce s-a sincronizat revine; modificările nesincronizate și lista descărcărilor se pierd.",
+      "resetExplanationDownloads": "Resetarea pune deoparte datele salvate și o ia de la capăt. Ce s-a sincronizat revine; modificările nesincronizate se pierd, iar descărcările din stocarea internă se șterg.",
       "reset": "Resetează datele",
       "resetConfirm": "Resetezi datele Tortuga de pe acest dispozitiv?",
       "resetFailed": "Datele nu au putut fi resetate. Încearcă din nou.",

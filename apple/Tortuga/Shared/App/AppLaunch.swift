@@ -326,7 +326,9 @@ final class AppLaunch {
         #if !os(tvOS)
         // Offline downloads (none on Apple TV), product and dev alike: the queue picks up where the last process left it,
         // the background session's transfers reattached (the session itself exists since the app finished launching).
-        let downloads = boot.graph.installDownloads(platform: AppleDownloadPlatform())
+        // A dev session's core has no account.
+        let platform = boot.account == nil ? AppleDownloadPlatform(folder: "Dev Downloads") : AppleDownloadPlatform()
+        let downloads = boot.graph.installDownloads(platform: platform)
         #if os(iOS)
         DownloadHandOver.downloads = downloads
         #endif
