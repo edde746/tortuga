@@ -256,7 +256,10 @@ class StreamScorer private constructor(
             from: StreamScorer? = null,
         ): StreamScorer? {
             val pooled = if (options.pooling == Pooling.CLASS_ONLY) picks.filter { it.context.deviceClass == deviceClass } else picks
-            val usable = pooled.filter { options.weightOf(it.outcome) > 0 || (options.badWeight > 0 && it.outcome == PickOutcome.BAD) }
+            // A pick from a list of one chose nothing.
+            val usable = pooled.filter {
+                it.candidates.size > 1 && (options.weightOf(it.outcome) > 0 || (options.badWeight > 0 && it.outcome == PickOutcome.BAD))
+            }
             if (usable.count { it.outcome != PickOutcome.BAD } < options.minPicks) return null
             val layout = Layout(options, prior)
             val lists = ArrayList<Training>()

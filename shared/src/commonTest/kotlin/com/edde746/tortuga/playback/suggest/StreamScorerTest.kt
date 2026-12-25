@@ -53,6 +53,8 @@ class StreamScorerTest {
     @Test
     fun suggestsNothingFromTooFewPicks() {
         assertNull(StreamScorer.train(picks(StreamScorer.MIN_PICKS - 1), english, phone.deviceClass))
+        // Picks from a list of one chose nothing.
+        assertNull(StreamScorer.train(picks(20).map { it.copy(candidates = listOf(web1080), chosen = 0) }, english, phone.deviceClass))
         // Picks that went wrong teach nothing.
         assertNull(StreamScorer.train(picks(20, PickOutcome.BAD), english, phone.deviceClass))
     }
