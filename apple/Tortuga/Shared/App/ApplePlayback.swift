@@ -94,6 +94,7 @@ final class ApplePlayback: @preconcurrency PlatformPlayback {
         #endif
         #if os(tvOS)
         mpv.willPlay = { [weak audio] in audio?.willPlay() }
+        nowPlaying.scrubbing = { [weak store] in store?.state.value.scrubbing ?? false }
         #endif
         attachedStore = store
         followVisibility()

@@ -24,7 +24,8 @@ private let log = Logger(subsystem: "com.edde746.tortuga", category: "player")
 /// On tvOS the Siri Remote's Play/Pause reaches the app either way: as the command center's play, pause or toggle, or
 /// as the press the player's screen takes (`remotePlayPause`), and one press can arrive both ways at once: a second one
 /// within 0.2 s of one that changed something is the same press. Play only plays and Pause only pauses, as another remote
-/// or a home automation sends them.
+/// or a home automation sends them, but while the viewer picks a place on the timeline (`scrubbing`): there each is the
+/// remote's press, which plays from that place.
 @MainActor
 @Observable
 final class NowPlayingCenter: @preconcurrency MediaControlsHost {
@@ -46,6 +47,8 @@ final class NowPlayingCenter: @preconcurrency MediaControlsHost {
     #if os(tvOS)
     /// When the last play, pause or toggle that changed something was taken (`deliver`), on the system's uptime clock.
     @ObservationIgnored private var lastPlayPause: TimeInterval = -.infinity
+    /// Whether the viewer is picking a place on the timeline, which the playback's store knows.
+    @ObservationIgnored var scrubbing: () -> Bool = { false }
     #endif
 
     #if os(iOS)
@@ -161,12 +164,14 @@ final class NowPlayingCenter: @preconcurrency MediaControlsHost {
 
     /// Hands `command` to the playback; on tvOS a play, pause or toggle within 0.2 s of one that changed something is
     /// dropped. A play while it plays (the system may send one for a press while the video buffers, its rate 0) or a pause
-    /// while paused changes nothing, so the press it may have come with still counts.
+    /// while paused changes nothing, so the press it may have come with still counts. During a scrub each is a toggle.
     private func deliver(_ command: any MediaCommand) {
         #if os(tvOS)
+        var command = command
         if command is MediaCommandPlay || command is MediaCommandPause || command is MediaCommandTogglePause {
             let now = ProcessInfo.processInfo.systemUptime
             guard now - lastPlayPause >= 0.2 else { return }
+            if scrubbing() { command = MediaCommandTogglePause.shared }
             let playing = current?.status == .playing || current?.status == .buffering
             let changesNothing = playing ? command is MediaCommandPlay : command is MediaCommandPause
             if !changesNothing { lastPlayPause = now }
