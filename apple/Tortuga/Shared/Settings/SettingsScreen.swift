@@ -432,10 +432,10 @@ private struct ProfileSection: View {
         let text = T.shared.settings.profile
         return HStack(spacing: Self.buttonSpacing) {
             if profile == nil || profile?.editLabel != nil {
-                button("pencil", label: profile?.editLabel ?? text.edit, id: "settings.profile.edit", action: onEdit)
+                button(systemImage: "pencil", label: profile?.editLabel ?? text.edit, id: "settings.profile.edit", action: onEdit)
             }
             if canManage {
-                button("arrow.left.arrow.right", label: profile?.manageLabel ?? text.manage, id: "settings.profile.manage", action: onManage)
+                button(systemImage: "arrow.left.arrow.right", label: profile?.manageLabel ?? text.manage, id: "settings.profile.manage", action: onManage)
             }
         }
         #if os(tvOS)
@@ -447,7 +447,7 @@ private struct ProfileSection: View {
     /// A plain symbol, its whole 44 pt square taking the tap or click; on tvOS, which has no plain buttons, a glass
     /// circle (`IconButton`).
     @ViewBuilder
-    private func button(_ systemImage: String, label: String, id: String, action: @escaping () -> Void) -> some View {
+    private func button(systemImage: String, label: String, id: String, action: @escaping () -> Void) -> some View {
         #if os(tvOS)
         IconButton(systemImage: systemImage, label: label, id: id, action: action)
         #else

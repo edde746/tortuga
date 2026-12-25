@@ -369,8 +369,8 @@ private struct CalendarMonthBar: View {
                     .fixedSize()
                     .accessibilityIdentifier("calendar.today")
             }
-            chevron("chevron.backward", T.shared.calendar.previousMonth, "calendar.previous", intents.previousMonth)
-            chevron("chevron.forward", T.shared.calendar.nextMonth, "calendar.next", intents.nextMonth)
+            chevron(symbol: "chevron.backward", T.shared.calendar.previousMonth, "calendar.previous", intents.previousMonth)
+            chevron(symbol: "chevron.forward", T.shared.calendar.nextMonth, "calendar.next", intents.nextMonth)
             #endif
         }
         .padding(.bottom, 8)
@@ -381,7 +381,7 @@ private struct CalendarMonthBar: View {
     }
 
     #if !os(tvOS)
-    private func chevron(_ symbol: String, _ label: String, _ id: String, _ action: @escaping () -> Void) -> some View {
+    private func chevron(symbol: String, _ label: String, _ id: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.title3.weight(.semibold))
