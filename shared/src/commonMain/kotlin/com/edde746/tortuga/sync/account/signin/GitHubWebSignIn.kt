@@ -20,7 +20,7 @@ import kotlin.coroutines.cancellation.CancellationException
  * 1. A random verifier; [SyncPaths.GITHUB_START] issues the `state` for its challenge and the receiver's
  *    [RedirectReceiver.redirectUri].
  * 2. The browser opens `<issuer>/login/oauth/authorize` with the client ID, that `state`, `redirect_uri` = the server's
- *    [SyncPaths.GITHUB_RETURN] and `scope=user:email`.
+ *    [SyncPaths.GITHUB_RETURN], `scope=user:email` and the server's PKCE challenge, when it gave one.
  * 3. GitHub sends the browser to the return page, which keeps the code and sends the browser back to the receiver with
  *    the `state` and a one-time `proof`; the app collects once at [SyncPaths.GITHUB_HANDOFF] with the verifier and the
  *    proof, and the server hands over the access token it exchanged the code for.
@@ -47,17 +47,23 @@ class GitHubWebSignIn internal constructor(
         val github = attempt.provider(IdentityProvider.GITHUB) ?: throw AccountException(AccountError.ProviderNotEnabled)
         val verifier = OAuth.randomToken()
         openReceiver().use { receiver ->
-            val state = api.githubStart(attempt.serverUrl.value, HandoffStartRequest(OAuth.sha256Base64Url(verifier), receiver.redirectUri)).state
+            val returnPage = attempt.serverUrl.value + SyncPaths.GITHUB_RETURN
+            val start = api.githubStart(
+                attempt.serverUrl.value,
+                HandoffStartRequest(OAuth.sha256Base64Url(verifier), receiver.redirectUri, returnPage),
+            )
+            val state = start.state
+            val pkce = start.codeChallenge?.let { listOf("code_challenge" to it, "code_challenge_method" to "S256") }.orEmpty()
             browser.open(
                 OAuth.url(
                     github.issuer.trimEnd('/') + GitHubOAuth.AUTHORIZE_PATH,
                     listOf(
                         "client_id" to clientId,
-                        "redirect_uri" to attempt.serverUrl.value + SyncPaths.GITHUB_RETURN,
+                        "redirect_uri" to returnPage,
                         "scope" to GitHubOAuth.SCOPE,
                         "state" to state,
                         "allow_signup" to "true",
-                    ),
+                    ) + pkce,
                 ),
             )
             val redirect = OAuth.awaitRedirect(receiver, state, timeoutMillis)

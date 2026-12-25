@@ -9,6 +9,7 @@ import com.edde746.tortuga.sync.account.SignInAttempt
 import com.edde746.tortuga.sync.account.SyncApi
 import com.edde746.tortuga.sync.api.HandoffCollectRequest
 import com.edde746.tortuga.sync.api.HandoffStartRequest
+import com.edde746.tortuga.sync.api.HandoffStartResponse
 import com.edde746.tortuga.sync.api.IdentityProvider
 import com.edde746.tortuga.sync.api.ProviderInfo
 import com.edde746.tortuga.sync.api.ServerInfo
@@ -131,7 +132,8 @@ class SignInFlowsTest {
 
     /**
      * The sync server's side of a web flow ([HandoffStartRequest]), on the test's scheduler: [startPath] issues the
-     * state `state-1`, [collectPath] answers [collectBody] with [collectStatus]; [handoff] records both.
+     * state `state-1` (with [codeChallenge], if any), [collectPath] answers [collectBody] with [collectStatus]; [handoff]
+     * records both.
      */
     private fun TestScope.handoffServer(
         handoff: Handoff,
@@ -139,6 +141,7 @@ class SignInFlowsTest {
         collectPath: String,
         collectBody: String,
         collectStatus: HttpStatusCode = HttpStatusCode.OK,
+        codeChallenge: String? = null,
     ) = HttpClient(
         MockEngine.create {
             dispatcher = StandardTestDispatcher(testScheduler)
@@ -147,7 +150,7 @@ class SignInFlowsTest {
                 when (request.url.encodedPath) {
                     startPath -> {
                         handoff.start = Json.decodeFromString(HandoffStartRequest.serializer(), body)
-                        json("""{"state":"state-1","expiresInMillis":600000}""")
+                        json(Json.encodeToString(HandoffStartResponse("state-1", 600_000, codeChallenge)))
                     }
                     collectPath -> {
                         handoff.collect = Json.decodeFromString(HandoffCollectRequest.serializer(), body)
@@ -359,7 +362,23 @@ class SignInFlowsTest {
         assertEquals("https://sync.test${SyncPaths.GITHUB_RETURN}", url.parameters["redirect_uri"])
         assertEquals("user:email", url.parameters["scope"])
         assertEquals("state-1", url.parameters["state"])
+        // A server from before PKCE gives no challenge.
+        assertNull(url.parameters["code_challenge"])
+        assertNull(url.parameters["code_challenge_method"])
         assertCollectedWithTheVerifier(handoff, browser)
+    }
+
+    @Test
+    fun theGitHubWebFlowPassesOnTheServersCodeChallenge() = runTest {
+        val handoff = Handoff()
+        val http = handoffServer(handoff, SyncPaths.GITHUB_START, SyncPaths.GITHUB_HANDOFF, """{"accessToken":"gho_web"}""", codeChallenge = "cha11enge")
+        val browser = ScriptedBrowser { mapOf(SyncPaths.RETURN_STATE to it.getValue("state"), SyncPaths.RETURN_PROOF to "pr00f") }
+        GitHubWebSignIn(SyncApi(http), browser) { browser }.signIn(githubAttempt, clientId = "gh-client")
+
+        val url = assertNotNull(browser.opened)
+        assertEquals("cha11enge", url.parameters["code_challenge"])
+        assertEquals("S256", url.parameters["code_challenge_method"])
+        assertEquals(url.parameters["redirect_uri"], handoff.start?.providerRedirectUri)
     }
 
     /**

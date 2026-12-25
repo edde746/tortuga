@@ -1,5 +1,6 @@
 package com.edde746.tortuga.server.support
 
+import com.edde746.tortuga.server.auth.Secrets
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -35,7 +36,7 @@ import kotlinx.serialization.json.putJsonObject
  * the browser's trip through GitHub (an auto-approved authorization) and [token] for a device flow or another app.
  */
 class FakeGitHub {
-    private class Token(val login: String, val clientId: String, val scopes: List<String>)
+    private class Token(val login: String, val clientId: String, val scopes: List<String>, val challenge: String? = null)
 
     private val lock = Any()
     private val ids = HashMap<String, Long>()
@@ -55,11 +56,14 @@ class FakeGitHub {
 
     fun userId(login: String): Long = synchronized(lock) { ids.getOrPut(login) { nextId++ } }
 
-    /** The code GitHub's redirect hands the return page once [login] has authorized [clientId] (scope `user:email`). */
-    fun authorize(login: String, clientId: String = CLIENT_ID): String = synchronized(lock) {
+    /**
+     * The code GitHub's redirect hands the return page once [login] has authorized [clientId] (scope `user:email`), at an
+     * authorize URL with the PKCE [challenge], if any: it then exchanges only with its verifier.
+     */
+    fun authorize(login: String, clientId: String = CLIENT_ID, challenge: String? = null): String = synchronized(lock) {
         grant(login, clientId)
         "code${UUID.randomUUID().toString().replace("-", "")}".also {
-            codes[it] = Token(login, clientId, listOf(SCOPE))
+            codes[it] = Token(login, clientId, listOf(SCOPE), challenge)
             issued += it
         }
     }
@@ -97,7 +101,8 @@ class FakeGitHub {
                         when {
                             clients[clientId] == null || clients[clientId] != form["client_secret"] ->
                                 buildJsonObject { put("error", "incorrect_client_credentials") }
-                            code == null || code.clientId != clientId -> buildJsonObject { put("error", "bad_verification_code") }
+                            code == null || code.clientId != clientId ||
+                                code.challenge != null && code.challenge != Secrets.sha256Base64Url(form["code_verifier"].orEmpty()) -> buildJsonObject { put("error", "bad_verification_code") }
                             else -> buildJsonObject {
                                 put("access_token", issue(code))
                                 put("token_type", "bearer")

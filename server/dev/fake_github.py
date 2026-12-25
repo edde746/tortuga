@@ -17,7 +17,7 @@ Users: a login names one. Its numeric id comes from the login (the same in every
 <login>@users.noreply.fake, primary and verified. Logins are letters, digits, '.', '_' and '-', at most 64.
 
 Web flow
-    GET  /login/oauth/authorize?client_id=&redirect_uri=&scope=&state=[&login=<name>]
+    GET  /login/oauth/authorize?client_id=&redirect_uri=&scope=&state=[&code_challenge=&code_challenge_method=S256][&login=<name>]
          Approves at once (GitHub's already-authorized case) and redirects (302) to redirect_uri?code=…&state=…. The
          user: the `login` query when given; else the login the cookie fake_github_user names (set by an earlier
          authorize in that browser; a login this fake doesn't know yet becomes a user, so a browser that kept the
@@ -26,10 +26,11 @@ Web flow
          redirect_uri?error=access_denied&error_description=…&state=…. An unknown client_id gets a 404 page, a
          missing redirect_uri a 400 page. A code lasts 10 minutes and exchanges once; the approval starts the user's
          grant of the app.
-    POST /login/oauth/access_token   form client_id, client_secret, code (redirect_uri optional, must then match):
+    POST /login/oauth/access_token   form client_id, client_secret, code (redirect_uri optional, must then match;
+         code_verifier when the authorize URL had a code_challenge, must match it):
          {"access_token": "gho_…", "token_type": "bearer", "scope": "user:email"}. Refusals are 200s, as GitHub's:
          {"error": "incorrect_client_credentials"} for a wrong secret, "bad_verification_code" for a code unknown,
-         used, expired or of another app, "redirect_uri_mismatch". JSON when Accept names it, else form-encoded.
+         used, expired, of another app or without its verifier, "redirect_uri_mismatch". JSON when Accept names it, else form-encoded.
 
 Device flow (no secret)
     POST /login/device/code   form client_id, scope → {"device_code", "user_code" (like ABCD-1234),
@@ -126,6 +127,10 @@ def end_grant(login, client_id):
     grants.discard((login, client_id))
     for token in [t for t, entry in tokens.items() if entry["login"] == login and entry["client_id"] == client_id]:
         del tokens[token]
+
+
+def pkce_challenge(verifier):
+    return base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
 
 
 def new_user_code():
@@ -288,7 +293,8 @@ class Handler(BaseHTTPRequestHandler):
                 grants.add((login, client_id))
                 code = secrets.token_hex(10)
                 codes[code] = {"login": login, "client_id": client_id, "scopes": scope_list(q.get("scope")),
-                               "redirect_uri": redirect_uri, "expires": time.time() + CODE_TTL}
+                               "redirect_uri": redirect_uri, "challenge": q.get("code_challenge"),
+                               "expires": time.time() + CODE_TTL}
             params = {"code": code}
         if "state" in q:
             params["state"] = q["state"]
@@ -305,7 +311,8 @@ class Handler(BaseHTTPRequestHandler):
                                       "error_description": "The client_id and/or client_secret passed are incorrect."})
         with lock:
             entry = codes.pop(form.get("code", ""), None)
-            if entry is None or entry["client_id"] != client_id or entry["expires"] <= time.time():
+            if (entry is None or entry["client_id"] != client_id or entry["expires"] <= time.time()
+                    or entry["challenge"] and entry["challenge"] != pkce_challenge(form.get("code_verifier", ""))):
                 answer = {"error": "bad_verification_code",
                           "error_description": "The code passed is incorrect or expired."}
             elif form.get("redirect_uri") and form["redirect_uri"] != entry["redirect_uri"]:

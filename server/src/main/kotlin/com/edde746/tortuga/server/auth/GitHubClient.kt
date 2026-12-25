@@ -47,10 +47,12 @@ class GitHubClient(private val http: HttpClient, private val config: GitHubConfi
     class ResetToken(val token: String, val userId: Long)
 
     /**
-     * Exchanges a web-flow [code] for an access token at [GitHubConfig.tokenUrl]. GitHub refusing the code (expired,
-     * used, not this app's) is 401 [ApiErrorCode.INVALID_ID_TOKEN]; GitHub unreachable or failing is 502.
+     * Exchanges a web-flow [code] for an access token at [GitHubConfig.tokenUrl], with the PKCE verifier (RFC 7636) and
+     * the `redirect_uri` its authorize URL was made for; null both for an app that sent neither. GitHub refusing the code
+     * (expired, used, not this app's, issued to another flow) is 401 [ApiErrorCode.INVALID_ID_TOKEN]; GitHub unreachable
+     * or failing is 502.
      */
-    suspend fun exchangeCode(code: String): String {
+    suspend fun exchangeCode(code: String, codeVerifier: String?, redirectUri: String?): String {
         val answer = send("code exchange") {
             http.prepareForm(
                 url = config.tokenUrl,
@@ -58,6 +60,8 @@ class GitHubClient(private val http: HttpClient, private val config: GitHubConfi
                     append("client_id", config.clientId)
                     append("client_secret", config.clientSecret)
                     append("code", code)
+                    codeVerifier?.let { append("code_verifier", it) }
+                    redirectUri?.let { append("redirect_uri", it) }
                 },
             ) { header(HttpHeaders.Accept, ContentType.Application.Json.toString()) }
         } ?: throw unavailable()

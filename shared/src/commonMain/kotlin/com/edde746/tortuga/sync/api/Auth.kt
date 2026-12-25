@@ -112,7 +112,8 @@ data class RefreshRequest(val refreshToken: String)
  * 2. The app opens the provider's authorize URL with that `state` and `redirect_uri` = the server's
  *    [SyncPaths.APPLE_RETURN] (`response_type=code id_token`, `response_mode=form_post`, `scope=name email` and the
  *    `nonce` from [SyncPaths.AUTH_NONCE], which Apple's token must carry) or [SyncPaths.GITHUB_RETURN]
- *    (`client_id` = the GitHub [ProviderInfo.clientIds]' one, `scope=user:email`).
+ *    (`client_id` = the GitHub [ProviderInfo.clientIds]' one, `scope=user:email`, and `code_challenge` =
+ *    [HandoffStartResponse.codeChallenge] with `code_challenge_method=S256` when the answer has one).
  * 3. The provider sends the browser to the return page. For a `state` the server issued and that hasn't returned yet,
  *    it keeps the result with a fresh one-time proof and redirects the browser (303) to [redirectUri] with `state`
  *    and `proof`, or with `state` and `error` when the user declined (nothing is kept then). Any other `state` gets a
@@ -126,13 +127,22 @@ data class RefreshRequest(val refreshToken: String)
  * @property challenge unpadded base64url of SHA-256 of the verifier's UTF-8 bytes.
  * @property redirectUri `http://127.0.0.1:<port><path>` (the loopback receiver of Android and desktop) or
  *   [SyncPaths.HANDOFF_APP_RETURN] (Apple's web authentication session); no query or fragment.
+ * @property providerRedirectUri for GitHub, the `redirect_uri` the app puts in the authorize URL (the server's
+ *   [SyncPaths.GITHUB_RETURN] under the address the app reaches it at), which the server repeats when it exchanges the
+ *   code. An app that sends it also passes on [HandoffStartResponse.codeChallenge]; one from before it sends neither.
  */
 @Serializable
-data class HandoffStartRequest(val challenge: String, val redirectUri: String)
+data class HandoffStartRequest(val challenge: String, val redirectUri: String, val providerRedirectUri: String? = null)
 
-/** Response to [HandoffStartRequest]: the `state` for the authorize URL, valid for [expiresInMillis]. */
+/**
+ * Response to [HandoffStartRequest]: the `state` for the authorize URL, valid for [expiresInMillis].
+ *
+ * @property codeChallenge the PKCE challenge (RFC 7636, S256) for the authorize URL, whose verifier the server keeps: a
+ *   code GitHub issued to another flow doesn't exchange in this one. Null for Apple, whose nonce does that, for an app
+ *   that sent no [HandoffStartRequest.providerRedirectUri] and from a server from before it.
+ */
 @Serializable
-data class HandoffStartResponse(val state: String, val expiresInMillis: Long)
+data class HandoffStartResponse(val state: String, val expiresInMillis: Long, val codeChallenge: String? = null)
 
 /**
  * [SyncPaths.APPLE_HANDOFF] or [SyncPaths.GITHUB_HANDOFF]: collects a web flow's result ([HandoffStartRequest]) once.

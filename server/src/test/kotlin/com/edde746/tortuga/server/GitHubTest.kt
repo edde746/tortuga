@@ -41,6 +41,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
@@ -56,13 +57,17 @@ class GitHubTest {
     private val device = DeviceDescriptor("Pixel", "android")
 
     /** An app's web flow: its verifier, and the state the server issued for it. */
-    private class WebFlow(val verifier: String, val state: String)
+    private class WebFlow(val verifier: String, val state: String, val codeChallenge: String? = null)
 
-    /** The app starts a web flow that returns to its loopback receiver. */
-    private suspend fun ServerTestContext.start(): WebFlow {
+    /**
+     * The app starts a web flow that returns to its loopback receiver; one from before PKCE ([pkce] false) says nothing
+     * of the authorize URL.
+     */
+    private suspend fun ServerTestContext.start(pkce: Boolean = true): WebFlow {
         val verifier = Secrets.generate("")
-        val start = post(SyncPaths.GITHUB_START, HandoffStartRequest(Secrets.sha256Base64Url(verifier), LOOPBACK))
-        return WebFlow(verifier, start.ok<HandoffStartResponse>().state)
+        val returnPage = "https://sync.test${SyncPaths.GITHUB_RETURN}".takeIf { pkce }
+        val start = post(SyncPaths.GITHUB_START, HandoffStartRequest(Secrets.sha256Base64Url(verifier), LOOPBACK, returnPage)).ok<HandoffStartResponse>()
+        return WebFlow(verifier, start.state, start.codeChallenge)
     }
 
     /** GitHub's redirect of the browser to the return page. */
@@ -74,7 +79,7 @@ class GitHubTest {
     /** GitHub's redirect with [login]'s code, then the app's pickup: the token the app signs in with. */
     private suspend fun ServerTestContext.webFlow(login: String): String {
         val flow = start()
-        val proof = returnPage("code=${github.authorize(login)}&state=${flow.state}").proof(flow)
+        val proof = returnPage("code=${github.authorize(login, challenge = flow.codeChallenge)}&state=${flow.state}").proof(flow)
         return handoff(flow, proof).ok<GitHubHandoff>().accessToken
     }
 
@@ -128,6 +133,23 @@ class GitHubTest {
         val again = signInWith(github.token("octocat")).ok<SignInResponse>()
         assertFalse(again.accountCreated)
         assertEquals(signedIn.account.accountId, again.account.accountId)
+    }
+
+    @Test
+    fun aCodeIssuedToAnotherFlowDoesntExchange() = serverTest(configure = { c, _ -> withGitHub(c) }) {
+        // Mallory learns the code of Alice's sign-in and hands it to the return page as his own flow's.
+        val alices = start()
+        val code = github.authorize("alice", challenge = assertNotNull(alices.codeChallenge))
+        val mallorys = start()
+        val proof = returnPage("code=$code&state=${mallorys.state}").proof(mallorys)
+        handoff(mallorys, proof).assertError(HttpStatusCode.Unauthorized, ApiErrorCode.INVALID_ID_TOKEN)
+        assertTrue(github.liveTokens("alice").isEmpty())
+
+        // An app from before the challenge gets none, and its codes exchange as they did.
+        val old = start(pkce = false)
+        assertNull(old.codeChallenge)
+        val oldProof = returnPage("code=${github.authorize("octocat")}&state=${old.state}").proof(old)
+        handoff(old, oldProof).ok<GitHubHandoff>()
     }
 
     @Test

@@ -6,6 +6,7 @@ import com.edde746.tortuga.server.crypto.RecordCipher
 import com.edde746.tortuga.server.crypto.RecordCipher.Companion.NO_ACCOUNT
 import com.edde746.tortuga.server.crypto.RecordCipher.Field
 import com.edde746.tortuga.server.db.Database
+import com.edde746.tortuga.server.http.badRequest
 import com.edde746.tortuga.server.http.notFound
 import com.edde746.tortuga.server.service.AppleHandoffs.Companion.PROOF_PREFIX
 import com.edde746.tortuga.server.service.AppleHandoffs.Companion.appReturn
@@ -33,17 +34,26 @@ class GitHubHandoffs(
     private val cipher: RecordCipher,
     private val clock: Clock,
 ) {
-    /** Issues the state of a flow for [request]'s challenge and return. */
+    /**
+     * Issues the state of a flow for [request]'s challenge and return, and for an app that says which `redirect_uri` its
+     * authorize URL carries, the PKCE challenge of a verifier kept here.
+     */
     suspend fun start(request: HandoffStartRequest): HandoffStartResponse {
         checkStart(request)
+        if ((request.providerRedirectUri?.length ?: 0) > MAX_REDIRECT_URI_LENGTH) throw badRequest("providerRedirectUri too long")
         val state = Secrets.generate("")
+        val codeVerifier = request.providerRedirectUri?.let { Secrets.generate("") }
         db.transaction {
             update(
-                "INSERT INTO github_handoffs (state, challenge, redirect_uri, expires_at) VALUES (?, ?, ?, ?)",
-                state, request.challenge, request.redirectUri, clock.instant() + TTL.toJavaDuration(),
+                """
+                INSERT INTO github_handoffs (state, challenge, redirect_uri, provider_redirect_uri, code_verifier, expires_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                state, request.challenge, request.redirectUri, request.providerRedirectUri, codeVerifier,
+                clock.instant() + TTL.toJavaDuration(),
             )
         }
-        return HandoffStartResponse(state, TTL.inWholeMilliseconds)
+        return HandoffStartResponse(state, TTL.inWholeMilliseconds, codeVerifier?.let(Secrets::sha256Base64Url))
     }
 
     /**
@@ -83,27 +93,32 @@ class GitHubHandoffs(
      */
     suspend fun collect(request: HandoffCollectRequest): GitHubHandoff {
         checkCollect(request)
-        val sealed = db.transaction {
+        val result = db.transaction {
             queryOne(
                 """
                 DELETE FROM github_handoffs WHERE state = ? AND challenge = ? AND proof_hash = ? AND expires_at > ?
-                RETURNING sealed_code
+                RETURNING sealed_code, code_verifier, provider_redirect_uri
                 """,
                 request.state, Secrets.sha256Base64Url(request.verifier), Secrets.sha256Base64Url(request.proof),
                 clock.instant(),
-            ) { it.getBytes("sealed_code") }
+            ) { Result(it.getBytes("sealed_code"), it.getString("code_verifier"), it.getString("provider_redirect_uri")) }
         } ?: throw notFound("Nothing to collect")
-        val code = cipher.open(Field.GITHUB_HANDOFF, NO_ACCOUNT, request.state.encodeToByteArray(), sealed) ?: run {
+        val code = cipher.open(Field.GITHUB_HANDOFF, NO_ACCOUNT, request.state.encodeToByteArray(), result.sealedCode) ?: run {
             log.warn("A web sign-in's result doesn't open with the data key; treated as gone")
             throw notFound("Nothing to collect")
         }
-        return GitHubHandoff(github.exchangeCode(code.decodeToString()))
+        return GitHubHandoff(github.exchangeCode(code.decodeToString(), result.codeVerifier, result.providerRedirectUri))
     }
+
+    /** What a flow's row holds for the exchange. */
+    private class Result(val sealedCode: ByteArray, val codeVerifier: String?, val providerRedirectUri: String?)
 
     private companion object {
         val log = LoggerFactory.getLogger(GitHubHandoffs::class.java)
 
         /** How long a flow may take, from its start to the app's pickup. */
         val TTL = 10.minutes
+
+        const val MAX_REDIRECT_URI_LENGTH = 2048
     }
 }

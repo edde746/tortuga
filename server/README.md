@@ -188,15 +188,18 @@ The web flows, protocol in `shared/src/commonMain/kotlin/com/edde746/tortuga/syn
 isn't used (Android, Windows and Linux with the hosted instance; all of them with yours). The app draws a secret
 verifier and starts the flow (`POST /v2/auth/github/start` or `/v2/auth/apple/start`) with its hash and where it
 listens: its loopback receiver, or `tortuga://signin` on iPhone, iPad and Mac. The server answers a fresh `state`,
-kept ten minutes, and the browser goes to the provider with it. The provider sends the browser to the server's return
-page (`GET /v2/auth/github/return` with a code, or Apple's form post to `POST /v2/auth/apple/return`). For a `state`
+kept ten minutes, and for GitHub a PKCE challenge whose verifier it keeps, and the browser goes to the provider with
+them. The provider sends the browser to the server's return page
+(`GET /v2/auth/github/return` with a code, or Apple's form post to `POST /v2/auth/apple/return`). For a `state`
 the server issued that hasn't returned yet, the page keeps the result, sealed with the data key, with a one-time proof
 and redirects the browser (303) to the app on its own device; any other request gets a static error page without
 script and writes nothing.
 The return pages take 20 requests a minute per client address. The app collects the result once
 (`POST /v2/auth/github/handoff` or `/v2/auth/apple/handoff`) with its verifier and the proof: a link someone else
 started brings the browser back to the device it runs on, so its result never reaches them. For GitHub the server
-then exchanges the code with the client secret and hands the app the access token. TVs get GitHub's token from its
+then exchanges the code with the client secret, the verifier and the return address, so a code GitHub issued to another
+flow is refused (an app from before PKCE sends no challenge, and its codes exchange without), and hands the app the
+access token. TVs get GitHub's token from its
 device flow directly. The app then signs in (or links) with that token: the server resets it at GitHub
 (`PATCH /applications/{client_id}/token`), which refuses another app's token and ends the one the app sent, reads the
 primary verified email, and keys the identity on GitHub's numeric user id. It keeps only the token the reset issued,
