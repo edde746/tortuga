@@ -45,7 +45,7 @@ import java.nio.channels.FileChannel
 import java.nio.channels.OverlappingFileLockException
 import java.nio.file.Files
 import java.nio.file.InvalidPathException
-import java.nio.file.Path
+import java.nio.file.Paths
 import java.nio.file.StandardOpenOption
 import java.nio.file.attribute.PosixFilePermissions
 
@@ -99,10 +99,10 @@ private class ArtworkAddresses(private val folders: () -> Set<String>) : Interce
         else -> false
     }
 
-    /** [path], as Coil would open it, lies in one of [folders]. */
+    /** [path], as Coil would open it, lies in one of [folders]. `Path.of` needs Android 14. */
     private fun saved(path: String): Boolean = try {
-        val file = Path.of(path).normalize()
-        folders().any { file.startsWith(Path.of(it).normalize()) }
+        val file = Paths.get(path).normalize()
+        folders().any { file.startsWith(Paths.get(it).normalize()) }
     } catch (_: InvalidPathException) {
         false
     }
