@@ -9,14 +9,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
@@ -24,12 +29,17 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.model.MetaItemPreview
@@ -37,6 +47,7 @@ import com.edde746.tortuga.presentation.guide.GuideBody
 import com.edde746.tortuga.presentation.guide.GuideCatalogChoice
 import com.edde746.tortuga.presentation.guide.GuideChannel
 import com.edde746.tortuga.presentation.guide.GuideDay
+import com.edde746.tortuga.presentation.guide.GuideMark
 import com.edde746.tortuga.presentation.guide.GuideProgramme
 import com.edde746.tortuga.presentation.guide.GuideUiState
 import com.edde746.tortuga.strings.T
@@ -197,6 +208,36 @@ class GuideScreenTest {
         shown = catalogGuide(catalog = 1, channels = 60)
         waitForIdle()
         assertTrue(shows(0) && !shows(30), "the other catalog didn't open at its top")
+    }
+
+    /** At the largest text size a programme's title and times, one over the other, and the ruler's times are whole, none over another. */
+    @Test
+    fun rowsAndTheRulerHoldTheirLinesAtTheLargestTextSize() = runComposeUiTest {
+        val shown = twoChannels(secondHasProgrammes = false).copy(marks = listOf(GuideMark(0, "10:00 PM"), GuideMark(HOUR / 2, "10:30 PM"), GuideMark(HOUR, "11:00 PM")))
+        setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 2f)) {
+                TortugaTheme {
+                    Box(Modifier.size(411.dp, 914.dp)) {
+                        AdaptiveLayout(FormFactor.HANDHELD) { GuideScreen(shown, GuideIntents({}, {}, {}, {}, {}), onBack = null) }
+                    }
+                }
+            }
+        }
+        // The time's own text, then the shorter one laid out only where it doesn't fit.
+        val title = onAllNodesWithText("second", useUnmergedTree = true).onLast()
+        val time = onAllNodesWithText(T.guide.noProgrammes, useUnmergedTree = true).onFirst()
+        for (text in listOf(title, time, onNodeWithText("10:00 PM", useUnmergedTree = true))) {
+            val layouts = mutableListOf<TextLayoutResult>()
+            text.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            assertFalse(layouts.single().didOverflowHeight, "${layouts.single().layoutInput.text} is cut off")
+        }
+        val (above, under) = title.getUnclippedBoundsInRoot() to time.getUnclippedBoundsInRoot()
+        assertTrue(under.top >= above.bottom, "the title ends at ${above.bottom}, the time starts at ${under.top}")
+        onNodeWithText("10:30 PM", useUnmergedTree = true).assertIsNotDisplayed()
+        onNodeWithText("11:00 PM", useUnmergedTree = true).assertIsDisplayed()
+        val mark = onNodeWithText("10:00 PM", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val first = onNodeWithText("first 0", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue(first.top >= mark.bottom, "the ruler's times end at ${mark.bottom}, the first title starts at ${first.top}")
     }
 
     /** On TV Down from the last channel reaches the Retry under a guide some of which failed to load. */

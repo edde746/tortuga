@@ -98,6 +98,7 @@ struct GuideScreen: View {
     let isTop: Bool
 
     @Environment(\.formFactor) private var formFactor
+    @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.screenSides) private var sides
     /// The programme focused last (tvOS) or picked (elsewhere).
     @State private var shown: GuideCell?
@@ -114,7 +115,7 @@ struct GuideScreen: View {
     #endif
 
     var body: some View {
-        let metrics = GuideMetrics(formFactor)
+        let metrics = GuideMetrics(formFactor, textSize: textSize)
         VStack(alignment: .leading, spacing: metrics.spacing) {
             chips
             content(metrics)
@@ -324,19 +325,20 @@ struct GuideScreen: View {
 }
 
 /// The guide's sizes for a form factor: Apple TV's are Android TV's at 2 pt per dp (its 1920-point screen),
-/// iPad's and the Mac's the tablet's at 1 pt per dp; iPhone's channel column is the logo alone, on 3 pt a minute.
+/// iPad's and the Mac's the tablet's at 1 pt per dp; iPhone's channel column is the logo alone, on 3 pt a minute. On
+/// iPhone and iPad a row and the ruler grow with their lines at the text size (the others have one).
 private struct GuideMetrics {
     /// Points per minute of the time axis.
     let minute: CGFloat
     /// A channel's row, its cells and the gap under them.
-    let row: CGFloat
+    private(set) var row: CGFloat
     /// Between two cells, sideways and down.
     let gap: CGFloat
     /// The channel column: the logo and the name (iPhone: the logo alone).
     let channel: CGFloat
     let logo: CGFloat
     let showsNames: Bool
-    let ruler: CGFloat
+    private(set) var ruler: CGFloat
     /// The details show over the grid; on iPhone a sheet has them.
     let showsDetails: Bool
     let radius: CGFloat
@@ -348,7 +350,7 @@ private struct GuideMetrics {
     /// Between the chips, the details and the grid.
     let spacing: CGFloat
 
-    init(_ formFactor: FormFactor) {
+    init(_ formFactor: FormFactor, textSize: DynamicTypeSize = .large) {
         switch formFactor {
         case .tv:
             (minute, row, gap, channel, logo, showsNames, ruler) = (8, 120, 8, 352, 80, true, 56)
@@ -360,6 +362,13 @@ private struct GuideMetrics {
             (minute, row, gap, channel, logo, showsNames, ruler) = (3, 60, 4, 56, 40, false, 28)
             (showsDetails, radius, textInset, minText, nowLine, spacing) = (false, Radius.small, 10, 48, 2, 8)
         }
+        #if os(iOS)
+        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(textSize))
+        func line(_ style: UIFont.TextStyle) -> CGFloat { UIFont.preferredFont(forTextStyle: style, compatibleWith: traits).lineHeight }
+        // Two lines of a channel's name, or a programme's title over its times.
+        row = max(row, (max(line(.subheadline) * 2, line(.subheadline) + 1 + line(.caption2)) + gap).rounded(.up))
+        ruler = max(ruler, line(.caption1).rounded(.up))
+        #endif
     }
 
     var titleFont: Font { minute == 8 ? .title3.weight(.semibold) : .title2.weight(.semibold) }
@@ -871,7 +880,8 @@ private struct GuideChannelLabel: View {
                         .multilineTextAlignment(.center)
                         .lineLimit(3)
                 }
-                .frame(maxWidth: .infinity, maxHeight: metrics.logo)
+                // Grows with the row, for the name.
+                .frame(maxWidth: .infinity, maxHeight: metrics.logo + metrics.row - 60)
             }
         }
         .padding(.trailing, metrics.textInset)
@@ -989,19 +999,25 @@ private struct TimeSpan: LayoutValueKey {
 }
 
 /// Lays its views out on the time axis, each at its `TimeSpan` from the leading edge, as tall as the layout (a label
-/// of its own width centred in it); the layout takes the size it is offered.
+/// of its own width centred in it, left out where the label before it takes its room: large text); the layout takes the
+/// size it is offered.
 private struct TimeLayout: Layout {
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         proposal.replacingUnspecifiedDimensions()
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        // Where the last label placed ends.
+        var end = -CGFloat.infinity
         for subview in subviews {
             let span = subview[TimeSpan.self]
             if let width = span.width {
                 subview.place(at: CGPoint(x: bounds.minX + span.x, y: bounds.minY), anchor: .topLeading, proposal: ProposedViewSize(width: width, height: bounds.height))
             } else {
-                subview.place(at: CGPoint(x: bounds.minX + span.x, y: bounds.midY), anchor: .leading, proposal: .unspecified)
+                // A layout can't leave a view out: a label without room goes far off the grid, which is clipped.
+                let shows = span.x >= end
+                if shows { end = span.x + subview.sizeThatFits(.unspecified).width + 4 }
+                subview.place(at: CGPoint(x: shows ? bounds.minX + span.x : -100_000, y: bounds.midY), anchor: .leading, proposal: .unspecified)
             }
         }
     }

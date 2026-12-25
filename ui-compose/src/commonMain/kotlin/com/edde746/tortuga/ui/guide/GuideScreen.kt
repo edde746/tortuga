@@ -499,10 +499,20 @@ private fun Grid(
     }
 }
 
-/** The half hours' times over the channels' programmes, moving with them. */
+/** A channel's row: [ROW_HEIGHT], or as tall as its channel's name (two lines) and its programmes' titles over their times take. */
+@Composable
+private fun rowHeight(): Dp {
+    val type = MaterialTheme.typography
+    val lines = with(LocalDensity.current) {
+        maxOf(type.titleSmall.lineHeight.toDp() * 2, type.bodyMedium.lineHeight.toDp() + type.labelSmall.lineHeight.toDp())
+    }
+    return maxOf(ROW_HEIGHT, lines + CELL_GAP)
+}
+
+/** The half hours' times over the channels' programmes, moving with them: every one that has room beside the last. */
 @Composable
 private fun Ruler(state: GuideUiState, form: GuideForm, time: () -> Float) {
-    Row(Modifier.fillMaxWidth().height(RULER_HEIGHT)) {
+    Row(Modifier.fillMaxWidth().height(maxOf(RULER_HEIGHT, with(LocalDensity.current) { MaterialTheme.typography.labelMedium.lineHeight.toDp() }))) {
         Spacer(Modifier.width(form.channelWidth))
         Layout(
             content = {
@@ -515,9 +525,14 @@ private fun Ruler(state: GuideUiState, form: GuideForm, time: () -> Float) {
             val minute = form.minute.toPx()
             val placeables = measurables.map { it.measure(Constraints()) }
             layout(constraints.maxWidth, constraints.maxHeight) {
-                val start = time()
+                val start = time() * minute
+                // Where the last time shown ends: one starting before it (large text) is left out.
+                var end = 0f
                 placeables.forEachIndexed { i, placeable ->
-                    val x = (minutes(state, state.marks[i].millis) - start) * minute
+                    val at = minutes(state, state.marks[i].millis) * minute
+                    if (at < end) return@forEachIndexed
+                    end = at + placeable.width + CELL_GAP.toPx()
+                    val x = at - start
                     if (x > -placeable.width && x < constraints.maxWidth) placeable.place(x.roundToInt(), (constraints.maxHeight - placeable.height) / 2)
                 }
             }
@@ -544,7 +559,7 @@ private fun ChannelRow(
     onPress: (GuideProgramme?) -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().height(ROW_HEIGHT).padding(vertical = CELL_GAP / 2).layoutProbe("guide.channel.$index", reportsFocus = false),
+        Modifier.fillMaxWidth().height(rowHeight()).padding(vertical = CELL_GAP / 2).layoutProbe("guide.channel.$index", reportsFocus = false),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
