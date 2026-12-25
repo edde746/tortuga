@@ -18,11 +18,13 @@ import com.edde746.tortuga.playback.session.PlayRequest
 import com.edde746.tortuga.playback.session.StreamAutoPicker
 import com.edde746.tortuga.presentation.navigation.DetailVideoAction
 import com.edde746.tortuga.presentation.profiles.ParentCheck
+import com.edde746.tortuga.trackers.InlineMappings
 import com.edde746.tortuga.trackers.ids.AnimeEntryTitles
 import com.edde746.tortuga.trackers.ids.AnimeListsIndex
 import com.edde746.tortuga.trackers.ids.AnimeMappingSource
 import com.edde746.tortuga.trackers.ids.FixtureMappings
 import com.edde746.tortuga.trackers.ids.FribbIndex
+import com.edde746.tortuga.trackers.ids.FribbRow
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.decodeURLPart
@@ -49,7 +51,7 @@ import kotlin.time.Instant
  * (as Anime Kitsu does: `kitsu`, `mal`, `anilist` and `anidb`).
  */
 class DetailStoreAnimeEntryTest {
-    private val catalog = metaAddon("catalog", types = """["movie","series"]""", prefixes = """["tt"]""")
+    private val catalog = metaAddon("catalog", types = """["movie","series"]""", prefixes = """["tt","tmdb:"]""")
     private val anime = metaAddon("anime", types = """["anime","movie","series"]""", prefixes = """["kitsu","mal","anilist","anidb"]""")
 
     private fun metaAddon(name: String, types: String, prefixes: String) = Descriptor(
@@ -159,6 +161,18 @@ class DetailStoreAnimeEntryTest {
     fun anEpisodeTheTitleDoesntListOpensTheTitleAlone() = runTest {
         // The catalog's My Hero Academia lists no third season yet.
         assertEquals("series/tt5626028/null", opened("series", "anilist:100166"))
+    }
+
+    /** The IMDb title ends before the sequel's season; the TMDB title has it, its episodes under IMDb's id. */
+    @Test
+    fun aTitleThatListsTheEpisodeComesBeforeOneThatDoesnt() = runTest {
+        val sequel = InlineMappings(
+            FribbRow(type = "TV", anidb = 15449, mal = 41467, imdb = "tt0434665", tmdbTv = 30984, tvdb = 74796, tvdbSeason = 17, tmdbSeason = 2),
+        )
+        val f = fixture(catalog, mappings = sequel)
+        f.store("series", "mal:41467")
+        runCurrent()
+        assertEquals(listOf("mal:41467 → series/tmdb:30984/tt0434665:2:1"), f.host.shown)
     }
 
     @Test
@@ -296,6 +310,8 @@ class DetailStoreAnimeEntryTest {
         val CATALOG = mapOf(
             "/meta/series/tt5626028.json" to series("tt5626028", "My Hero Academia", seasons = mapOf(1 to 13, 2 to 25)),
             "/meta/series/tt0962826.json" to series("tt0962826", "Black Lagoon", seasons = mapOf(1 to 24)),
+            "/meta/series/tt0434665.json" to series("tt0434665", "Bleach", seasons = mapOf(1 to 20)),
+            "/meta/series/tmdb:30984.json" to series("tmdb:30984", "Bleach", seasons = mapOf(1 to 20, 2 to 13), videoIds = "tt0434665"),
             "/meta/movie/tt5311514.json" to """{"meta":{"id":"tt5311514","type":"movie","name":"Your Name."}}""",
         )
 
@@ -304,9 +320,9 @@ class DetailStoreAnimeEntryTest {
             "/meta/series/mal:61603.json" to series("kitsu:49883", "Ao Ashi 2nd Season", seasons = mapOf(1 to 12)),
         )
 
-        fun series(id: String, name: String, seasons: Map<Int, Int>): String {
+        fun series(id: String, name: String, seasons: Map<Int, Int>, videoIds: String = id): String {
             val videos = seasons.flatMap { (season, count) ->
-                (1..count).map { """{"id":"$id:$season:$it","title":"Episode $it","season":$season,"episode":$it}""" }
+                (1..count).map { """{"id":"$videoIds:$season:$it","title":"Episode $it","season":$season,"episode":$it}""" }
             }
             return """{"meta":{"id":"$id","type":"series","name":"$name","videos":[${videos.joinToString(",")}]}}"""
         }

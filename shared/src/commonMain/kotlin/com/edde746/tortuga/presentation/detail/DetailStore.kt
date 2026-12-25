@@ -1395,16 +1395,28 @@ class DetailStore internal constructor(
 
     /**
      * Shows, in this screen's place, the first of [titles] (an entry's, [AnimeEntryTitles]) that an installed addon has
-     * details for, a series at the entry's episode (or [videoId]'s) when that title lists it; false when no addon has
-     * any of them.
+     * details for and that lists the entry's episode (or [videoId]'s), at that episode; without one, the first an addon
+     * has details for. False when no addon has any of them.
      */
     private suspend fun openEntryTitle(titles: List<EntryTitle>): Boolean {
+        var first: Pair<EntryTitle, MetaItem>? = null
         for (title in titles) {
             val found = aggregator.firstMeta(addons, title.type, title.id) ?: continue
-            host.showTitle(id, title.type, title.id, title.videoId?.takeIf { video -> found.video(video) != null }, found.preview)
-            return true
+            val video = title.videoId?.let { found.entryVideo(it) }
+            if (title.videoId == null || video != null) {
+                host.showTitle(id, title.type, title.id, video?.id, found.preview)
+                return true
+            }
+            if (first == null) first = title to found
         }
-        return false
+        val (title, found) = first ?: return false
+        host.showTitle(id, title.type, title.id, null, found.preview)
+        return true
+    }
+
+    /** The video [videoId] names: by its id, else by its season and episode, as an addon can name its videos by another id. */
+    private fun MetaItem.entryVideo(videoId: String): Video? = video(videoId) ?: (StremioId.parse(videoId) as? StremioId.Catalog)?.let { place ->
+        videos.firstOrNull { it.seriesInfo != null && it.seriesInfo.season == place.season && it.seriesInfo.episode == place.episode }
     }
 
     private fun publish() {
