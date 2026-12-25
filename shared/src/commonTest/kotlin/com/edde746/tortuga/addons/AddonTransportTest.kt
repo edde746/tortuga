@@ -1,6 +1,7 @@
 package com.edde746.tortuga.addons
 
 import com.edde746.tortuga.model.AddonResponse
+import com.edde746.tortuga.model.ExtraValue
 import com.edde746.tortuga.model.ResourceContent
 import com.edde746.tortuga.model.ResourcePath
 import com.edde746.tortuga.model.ResourceRequest
@@ -131,6 +132,39 @@ class AddonTransportTest {
         val staying = async { transport.resource(request) }
         assertEquals("https://cdn.example.com/v2.mkv", staying.await().url())
         assertEquals(2, server.requests)
+    }
+
+    /** A search nobody waits for any more (the next letters typed) is given up on, so it doesn't hold up the next. */
+    @Test
+    fun aSearchEndsWithItsLastCaller() = runTest {
+        var asked = 0
+        var answered = 0
+        val transport = AddonTransport(
+            mockClient {
+                asked++
+                delay(6_000)
+                answered++
+                json("""{"metas":[]}""")
+            },
+            scope = backgroundScope,
+            parseDispatcher = StandardTestDispatcher(testScheduler),
+        )
+        val search = request.copy(path = ResourcePath("catalog", "movie", "top", listOf(ExtraValue("search", "tort"))))
+        val first = async { transport.resource(search) }
+        val second = async { transport.resource(search) }
+        advanceTimeBy(1_000)
+        first.cancel()
+        second.await()
+        assertEquals(1 to 1, asked to answered, "one caller left, the other still waited")
+
+        val left = async { transport.resource(search) }
+        advanceTimeBy(1_000)
+        left.cancel()
+        runCurrent()
+        val again = async { transport.resource(search) }
+        advanceTimeBy(5_500)
+        assertEquals(3 to 1, asked to answered, "the one nobody waited for is gone, and asking again asks anew")
+        again.await()
     }
 
     /**

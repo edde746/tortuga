@@ -4,6 +4,7 @@ import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.log.Redactor
 import com.edde746.tortuga.model.AddonResponse
 import com.edde746.tortuga.model.DropCounter
+import com.edde746.tortuga.model.Extras
 import com.edde746.tortuga.model.Manifest
 import com.edde746.tortuga.model.ResourceRequest
 import com.edde746.tortuga.model.Resources
@@ -24,6 +25,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -41,7 +43,7 @@ data class FetchedManifest(val manifest: Manifest, val json: String)
 /**
  * The addon HTTP transport (stremio-core `AddonHTTPTransport`) over the app's [client]. Resource responses go through
  * [cache] when given. With a [scope], a stale-while-revalidate hit is refreshed there, and each resource request runs
- * there to its answer, which every caller asking for it meanwhile gets ([flight]); without one, stale entries are
+ * there to its answer, which every caller asking for it meanwhile gets ([shared]); without one, stale entries are
  * refetched in the foreground and each caller makes its own request. Bodies are read and decoded on [parseDispatcher],
  * off the caller's (main) thread; the result comes back in the caller's context, and a cached response never leaves
  * it. Failures are [AddonException]s. A list answer whose every element is malformed is [AddonError.InvalidResponse],
@@ -55,13 +57,13 @@ data class FetchedManifest(val manifest: Manifest, val json: String)
 class AddonTransport(
     private val client: HttpClient,
     private val cache: AddonResponseCache? = null,
-    /** Where stale entries are refreshed and requests run to their answer ([flight]): the app's lifetime. */
+    /** Where stale entries are refreshed and requests run to their answer ([shared]): the app's lifetime. */
     private val scope: CoroutineScope? = null,
     /** Where answers are read, decoded and prepared ([AddonAggregator] and [AddonRegistry] work there too). */
     internal val parseDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
-    /** The resource requests on their way, by URL ([flight]). */
-    private val inFlight = mutableMapOf<String, CompletableDeferred<AddonResponse>>()
+    /** The resource requests on their way, by URL ([shared]). */
+    private val inFlight = mutableMapOf<String, Flight>()
     private val inFlightLock = Mutex()
 
     /** Fetches and decodes the manifest at [transportUrl]. */
@@ -128,41 +130,66 @@ class AddonTransport(
     private fun revalidate(url: String, request: ResourceRequest, scope: CoroutineScope) {
         scope.launch {
             try {
-                flight(url, request, scope).await()
+                shared(url, request, scope)
             } catch (e: AddonException) {
                 Log.d(TAG) { "revalidating $url failed: ${e.error}" }
             }
         }
     }
 
-    /** [url]'s answer: the request's on its way in [scope] ([flight]), or without one the caller's own. */
+    /** [url]'s answer: the request's on its way in [scope] ([shared]), or without one the caller's own. */
     private suspend fun answer(url: String, request: ResourceRequest): AddonResponse {
         val scope = scope ?: return fetch(url, request)
-        return flight(url, request, scope).await()
+        return shared(url, request, scope)
+    }
+
+    /** A request on its way: the coroutine making it, its answer and how many callers wait for that. */
+    private class Flight(val job: Job, val answer: Deferred<AddonResponse>) {
+        var waiting = 0
     }
 
     /**
-     * The request for [url] on its way, or [request] launched in [scope], on [parseDispatcher] where [fetch] works (no
-     * hop through the scope's main thread on the way). It runs to its answer even when the caller that started it gives
-     * up: Detail stops its own ask as the Streams list opens, and the list then gets that answer rather than asking a
-     * slow addon again, so the addon answers once (its links stay good, one request of an addon's rate limit
-     * spent). Every caller asking meanwhile gets that answer or failure.
+     * The answer of the request for [url] on its way, or of [request] launched in [scope] ([launchFlight]). It runs to
+     * its answer even when the caller that started it gives up: Detail stops its own ask as the Streams list opens, and
+     * the list then gets that answer rather than asking a slow addon again, so the addon answers once (its links stay
+     * good, one request of an addon's rate limit spent). Every caller asking meanwhile gets that answer or failure.
+     *
+     * A search ends with its last caller instead: each pause in typing starts one, and the ones left behind would keep
+     * the addon's server, and the few connections open to it, from the one wanted.
      */
-    private suspend fun flight(url: String, request: ResourceRequest, scope: CoroutineScope): Deferred<AddonResponse> = inFlightLock.withLock {
-        inFlight.getOrPut(url) {
-            CompletableDeferred<AddonResponse>().also { answer ->
-                scope.launch(parseDispatcher) {
-                    // Kept for the callers waiting, whose await throws it.
-                    val result = try {
-                        Result.success(fetch(url, request))
-                    } catch (e: Throwable) {
-                        Result.failure(e)
+    private suspend fun shared(url: String, request: ResourceRequest, scope: CoroutineScope): AddonResponse {
+        val flight = inFlightLock.withLock {
+            inFlight.getOrPut(url) { launchFlight(url, request, scope) }.also { it.waiting++ }
+        }
+        try {
+            return flight.answer.await()
+        } finally {
+            withContext(NonCancellable) {
+                inFlightLock.withLock {
+                    flight.waiting--
+                    if (flight.waiting == 0 && inFlight[url] === flight && request.path.extra.any { it.name == Extras.SEARCH }) {
+                        inFlight.remove(url)
+                        flight.job.cancel()
                     }
-                    withContext(NonCancellable) { inFlightLock.withLock { inFlight.remove(url) } }
-                    result.fold({ answer.complete(it) }, { answer.completeExceptionally(it) })
                 }
             }
         }
+    }
+
+    /** [request] launched in [scope], on [parseDispatcher] where [fetch] works (no hop through the scope's main thread on the way). */
+    private fun launchFlight(url: String, request: ResourceRequest, scope: CoroutineScope): Flight {
+        val answer = CompletableDeferred<AddonResponse>()
+        val job = scope.launch(parseDispatcher) {
+            // Kept for the callers waiting, whose await throws it.
+            val result = try {
+                Result.success(fetch(url, request))
+            } catch (e: Throwable) {
+                Result.failure(e)
+            }
+            withContext(NonCancellable) { inFlightLock.withLock { if (inFlight[url]?.answer === answer) inFlight.remove(url) } }
+            result.fold({ answer.complete(it) }, { answer.completeExceptionally(it) })
+        }
+        return Flight(job, answer)
     }
 
     private suspend fun fetch(url: String, request: ResourceRequest): AddonResponse = withContext(parseDispatcher) {
