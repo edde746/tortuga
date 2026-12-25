@@ -1,19 +1,27 @@
 package com.edde746.tortuga.presentation.calendar
 
 import com.edde746.tortuga.app.AppGraph
+import com.edde746.tortuga.data.library.AskedMetas
 import com.edde746.tortuga.data.library.LibraryItem
 import com.edde746.tortuga.model.Extras
 import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.net.asTimeSource
 import com.edde746.tortuga.net.delayWhileLeft
 import com.edde746.tortuga.presentation.board.installedAddonsFlow
+import com.edde746.tortuga.trackers.firstMeta
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlin.time.Instant
 
 fun AppGraph.calendarStore(profileId: String, host: CalendarHost): CalendarStore = CalendarStore(
@@ -32,10 +40,30 @@ internal fun AppGraph.newEpisodeCounts(profileId: String): Flow<Map<String, Int>
 /**
  * The library series that new episodes bring back to Continue Watching, on their Up next ([newEpisodesUpNext]); none
  * until the addons answer. Collecting it asks what [newEpisodeCounts] asks, and a series comes back as its episode's
- * release passes, as the badge counts it.
+ * release passes, as the badge counts it. A series the last videos have [leftBehind] is asked for whole, one at a time,
+ * and comes back once that answers ([AppGraph.wholeTitles]).
  */
-internal fun AppGraph.newEpisodesUpNext(profileId: String): Flow<List<LibraryItem>> =
-    newEpisodes(profileId) { items, metas, now -> newEpisodesUpNext(items, metas, now) }.onStart { emit(emptyList()) }.distinctUntilChanged()
+internal fun AppGraph.newEpisodesUpNext(profileId: String): Flow<List<LibraryItem>> = channelFlow {
+    class Answered(val items: List<LibraryItem>, val metas: List<MetaItem>, val now: Instant)
+    val answered = MutableStateFlow<Answered?>(null)
+    val whole = MutableStateFlow(emptyMap<String, MetaItem>())
+    val asked = wholeTitles.getOrPut(profileId) {
+        AskedMetas({ clock.now().toEpochMilliseconds() }) { type, id -> firstMeta(profileId, type, id) }
+    }
+    launch {
+        answered.filterNotNull().collect { last ->
+            for ((item, meta) in leftBehind(last.items, last.metas, last.now)) {
+                // A title kept from before serves until an episode it doesn't list comes out.
+                val newest = meta.videos.filter { it.released != null && it.released <= last.now }.maxBy { it.released ?: Instant.DISTANT_PAST }.id
+                val title = asked.meta(item.type, item.id, state = newest) { it.video(newest) != null } ?: continue
+                whole.update { if (it[item.id] === title) it else it + (item.id to title) }
+            }
+        }
+    }
+    combine(newEpisodes(profileId, ::Answered).onEach { answered.value = it }, whole) { last, titles ->
+        newEpisodesUpNext(last.items, last.metas, last.now, titles)
+    }.onStart { emit(emptyList()) }.distinctUntilChanged().collect(::send)
+}
 
 /**
  * [of] the profile's library, the addons' last videos of its series ([EpisodeFeed]) and the time: again as either

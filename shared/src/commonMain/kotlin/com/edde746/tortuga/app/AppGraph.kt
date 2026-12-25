@@ -15,6 +15,7 @@ import com.edde746.tortuga.addons.AddonRegistry
 import com.edde746.tortuga.addons.AddonTransport
 import com.edde746.tortuga.data.DatabaseFactory
 import com.edde746.tortuga.data.LocalData
+import com.edde746.tortuga.data.library.AskedMetas
 import com.edde746.tortuga.data.profile.Profile
 import com.edde746.tortuga.data.settings.DeviceSetting
 import com.edde746.tortuga.data.streams.DeviceClass
@@ -171,6 +172,9 @@ class AppGraph internal constructor(
 
     /** Each profile's [EpisodeFeed]s by extra, kept for the app's life. */
     internal val episodeFeeds = mutableMapOf<Pair<String, String>, EpisodeFeed>()
+
+    /** Each profile's series whose last videos don't say which episode comes next, whole, kept for the app's life. */
+    internal val wholeTitles = mutableMapOf<String, AskedMetas>()
 
     /**
      * Each profile's last notice, by profile id, until its session has shown it ([AppSessionState.menuNotice]): what

@@ -119,6 +119,21 @@ class EpisodeFeedTest {
         assertEquals(answer, f.states.last(), "the failed refresh changes nothing")
     }
 
+    /** All series go into one request: with another one it is a new request, whose answer isn't there yet. */
+    @Test
+    fun aSeriesThatComesOrGoesLeavesTheOthersTheirEpisodes() = runTest {
+        val f = Fixture(this)
+        f.show()
+        runCurrent()
+
+        f.failing = true
+        f.states.clear()
+        f.library.value = f.library.value.drop(1) + libraryItem("tt3", lastWatched = WATCHED)
+        runCurrent()
+        assertEquals("series/last-videos/lastVideosIds=tt2,tt3", f.asked.last())
+        assertEquals(setOf(listOf("tt2:1:1")), f.states.map { state -> state.metas.flatMap { meta -> meta.videos.map { it.id } } }.toSet())
+    }
+
     @Test
     fun whatFailedIsAskedAgainAloneAfterAWhileAndAsTheDeviceComesBackOnline() = runTest {
         val other = Descriptor(EPISODES.manifest, "https://other.example.com/manifest.json".transportUrl())

@@ -8,6 +8,7 @@ import com.edde746.tortuga.data.inMemoryDatabase
 import com.edde746.tortuga.data.library.LibraryItem
 import com.edde746.tortuga.data.library.LibraryItemState
 import com.edde746.tortuga.data.library.MetaSnapshot
+import com.edde746.tortuga.data.library.WatchedBitField
 import com.edde746.tortuga.data.sync.HybridClock
 import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.model.MetaItemBehaviorHints
@@ -51,6 +52,16 @@ class NewEpisodesTest {
     fun anEpisodeNotOutYetIsNotNew() {
         assertEquals(1, newEpisodeCount(item(), meta(), Instant.parse("2020-01-10T00:00:00Z")), "episode 6")
         assertEquals(Instant.parse("2020-01-15T00:00:00Z"), nextNewEpisode(listOf(item()), listOf(meta()), Instant.parse("2020-01-10T00:00:00Z")))
+    }
+
+    /** Episode 6 was watched ahead of its listed release, four days after the last watch. */
+    @Test
+    fun anEpisodeWatchedBeforeItsReleaseIsNotNew() {
+        val marks = WatchedBitField.of(null, meta()).apply { set("tt1:1:6", true) }.serialize()
+        val watched = item().let { it.copy(state = it.state.copy(watchedVideos = marks)) }
+        assertEquals(1, newEpisodeCount(watched, meta(), now), "episode 7 alone")
+        assertEquals(0, newEpisodeCount(watched, meta(), Instant.parse("2020-01-10T00:00:00Z")))
+        assertEquals(Instant.parse("2020-01-15T00:00:00Z"), nextNewEpisode(listOf(watched), listOf(meta()), Instant.parse("2020-01-02T00:00:00Z")))
     }
 
     @Test

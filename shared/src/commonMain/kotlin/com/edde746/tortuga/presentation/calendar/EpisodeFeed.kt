@@ -43,9 +43,10 @@ import kotlin.time.TimeSource
  * It asks only while something collects [state] and the app is in the foreground: at once, then every [REFRESH]
  * (stremio-core's interval for the last videos), and again as soon as the request changes (a series added or removed, an
  * addon installed or removed). The answers outlive their collectors for [REFRESH], so a screen opened again asks
- * nothing; an addon whose new answer fails keeps its last one. What failed is no answer: it is asked again, alone, as
- * the device is [online] again, as the app returns or a screen opens, and after [RETRY], twice as long each time it
- * fails again, up to [RETRY_AT_MOST]. Nothing runs in the background.
+ * nothing; an addon whose new answer is on its way or fails keeps its last one, of the titles still asked for
+ * ([known]). What failed is no answer: it is asked again, alone, as the device is [online] again, as the app returns or a
+ * screen opens, and after [RETRY], twice as long each time it fails again, up to [RETRY_AT_MOST]. Nothing runs in the
+ * background.
  *
  * @param library the profile's library, most recently changed first.
  * @param timeSource counts the answers' age, the time the device sleeps included ([asTimeSource]).
@@ -108,7 +109,7 @@ class EpisodeFeed internal constructor(
             // While the other answers hold, only what failed is asked again.
             val holding = kept?.takeIf { it.failed.isNotEmpty() && it.left().isPositive() }
             val asked = if (holding != null) plan.filter { it.request in holding.failed } else plan
-            val previous = last?.metas.orEmpty()
+            val previous = known(plan)
             var answers = Answers(plan, holding?.at ?: timeSource.markNow(), emptyMap(), emptyMap())
             aggregator.load(asked, ContentKind.METAS_DETAILED).collect { states ->
                 val metas = states.mapNotNull { answer ->
@@ -124,6 +125,26 @@ class EpisodeFeed internal constructor(
             last = answers
             failures = if (answers.failed.isEmpty()) 0 else failures + 1
         }
+    }
+
+    /**
+     * What the last answers hold for [plan]'s requests: the request's own answer, else, a title having come or gone since
+     * (all of a catalog's go into one request), what the catalog answered of the titles asked for now.
+     */
+    private fun known(plan: List<PlannedRequest>): Map<ResourceRequest, List<MetaItem>> {
+        val last = last ?: return emptyMap()
+        if (last.plan == plan) return last.metas
+        fun ResourceRequest.catalog() = copy(path = path.copy(extra = emptyList()))
+        val byCatalog = HashMap<ResourceRequest, HashMap<String, MetaItem>>()
+        for ((request, metas) in last.metas) {
+            val ofCatalog = byCatalog.getOrPut(request.catalog()) { HashMap() }
+            metas.forEach { ofCatalog.getOrPut(it.id) { it } }
+        }
+        return plan.mapNotNull { (_, request) ->
+            val metas = last.metas[request] ?: request.path.extra.first { it.name == extraName }.value.split(',')
+                .mapNotNull { byCatalog[request.catalog()]?.get(it) }.ifEmpty { return@mapNotNull null }
+            request to metas
+        }.toMap()
     }
 
     /** Waits until what failed, [failures] times in a row now, is worth another try: the device back online, or a while. */

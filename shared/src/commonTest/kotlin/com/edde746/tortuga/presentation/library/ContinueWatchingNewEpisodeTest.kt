@@ -2,6 +2,7 @@
 
 package com.edde746.tortuga.presentation.library
 
+import com.edde746.tortuga.addons.json
 import com.edde746.tortuga.app.AppSession
 import com.edde746.tortuga.app.FakeAppPlatform
 import com.edde746.tortuga.app.FakeHomeScreen
@@ -17,6 +18,7 @@ import com.edde746.tortuga.kids.AgeStep
 import com.edde746.tortuga.kids.BLUEY
 import com.edde746.tortuga.kids.BREAKING_BAD
 import com.edde746.tortuga.kids.FakeAges
+import com.edde746.tortuga.model.AddonJson
 import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.model.MetaItemPreview
 import com.edde746.tortuga.model.SeriesInfo
@@ -61,7 +63,23 @@ class ContinueWatchingNewEpisodeTest {
 
         /** Each series' episodes (`<id>:1:<n>`) by their release times, as the addon lists them. */
         val releases = mutableMapOf<String, List<Instant>>()
-        private val addon = FakeHttp(scope) { request -> episodesAnswer(request, releases.mapValues { (_, times) -> times.map { it.toString() } }) }
+
+        /** The addon lists only this many of each series' last videos, the whole series only as its details. */
+        var latest: Int? = null
+        var wholeAsked = 0
+        private val addon = FakeHttp(scope) { request ->
+            val asked = latest
+            when {
+                request.url.encodedPath.startsWith("/meta/") -> {
+                    wholeAsked++
+                    json("""{"meta":${encoded(meta(request.url.segments.last().removeSuffix(".json")))}}""")
+                }
+                asked != null -> json("""{"metasDetailed":[${releases.keys.joinToString(",") { id -> encoded(meta(id).let { it.copy(videos = it.videos.takeLast(asked)) }) }}]}""")
+                else -> episodesAnswer(request, releases.mapValues { (_, times) -> times.map { it.toString() } })
+            }
+        }
+
+        private fun encoded(meta: MetaItem) = AddonJson.encodeToString(MetaItem.serializer(), meta)
         private val graph = scope.testGraph(data, addon.client, clock)
         val home = FakeHomeScreen()
         lateinit var profileId: String
@@ -70,11 +88,11 @@ class ContinueWatchingNewEpisodeTest {
         lateinit var continueWatching: LibraryStore
 
         /** The profile, a kids profile capped at [AgeStep.KIDS] with [kids], and its addon. */
-        suspend fun start(kids: Boolean = false) {
+        suspend fun start(kids: Boolean = false, manifest: String = MANIFEST) {
             graph.ageRatings = AgeRatings(FakeAges(), FixtureMappings())
             profileId = data.profiles.create("Mia", null, kids = kids).id
             if (kids) data.settings.set(profileId, ProfileSetting.KidsCap, AgeStep.KIDS)
-            data.addons.install(profileId, "https://episodes.example.com/manifest.json", MANIFEST)
+            data.addons.install(profileId, "https://episodes.example.com/manifest.json", manifest)
             graph.setForeground(true)
         }
 
@@ -132,6 +150,27 @@ class ContinueWatchingNewEpisodeTest {
         advanceTimeBy(1.hours)
         w.data.library.recordProgress(w.profileId, MOVIE.id, MOVIE.id, 900_000, 6_000_000)
         assertEquals(listOf(MOVIE.id, "tt1"), w.shown(), "behind the movie watched since")
+        w.app.close()
+    }
+
+    /** The last videos no longer reach back to the episode the item rests on: the whole title says what comes next. */
+    @Test
+    fun aSeriesLeftFarBehindComesBackOnTheEpisodeAfterTheLastOneWatched() = runTest {
+        val w = World(this)
+        w.start(manifest = MANIFEST.replace("[\"catalog\"]", "[\"catalog\",\"meta\"]"))
+        w.releases["tt1"] = listOf(START - 2.days, START - 1.days)
+        w.watch("tt1", 2)
+        w.releases["tt1"] = w.releases.getValue("tt1") + List(5) { START + (it + 1).hours }
+        w.latest = 3
+        advanceTimeBy(6.hours)
+        w.open()
+        assertEquals(listOf("tt1"), w.shown())
+        assertEquals("tt1:1:3", w.board.state.value.continueWatching.single().videoId)
+
+        w.data.library.upsertFromMeta(w.profileId, MOVIE)
+        w.data.library.recordProgress(w.profileId, MOVIE.id, MOVIE.id, 600_000, 6_000_000)
+        assertEquals(setOf("tt1", MOVIE.id), w.shown().toSet())
+        assertEquals(1, w.wholeAsked, "asked for once")
         w.app.close()
     }
 

@@ -22,14 +22,11 @@ internal val LibraryItem.followsNewEpisodes: Boolean
 
 /**
  * How many videos of [meta] are new to [item] (stremio-core `update_notification_items`): released after the item was
- * last watched and by [now], the first of each id ([MetaItem.releases]). None when the item was never watched, isn't
- * [followsNewEpisodes], or [meta] is a live channel's or names a default video (a title of one video).
+ * last watched and by [now], the first of each id ([MetaItem.releases]); unlike there, not one marked watched, which was
+ * watched before its release date. None when the item was never watched, isn't [followsNewEpisodes], or [meta] is a live
+ * channel's or names a default video (a title of one video).
  */
-internal fun newEpisodeCount(item: LibraryItem, meta: MetaItem, now: Instant): Int {
-    val releases = newReleases(item, meta) ?: return 0
-    val first = releases.firstNew(item)
-    return (releases.countUntil(now) - first).coerceAtLeast(0)
-}
+internal fun newEpisodeCount(item: LibraryItem, meta: MetaItem, now: Instant): Int = newReleases(item, meta).countUntil(now)
 
 /**
  * The count of new episodes ([newEpisodeCount]) of each of [items] that has any, from the first of [metas] with its id
@@ -46,8 +43,8 @@ internal fun newEpisodeCounts(items: List<LibraryItem>, metas: List<MetaItem>, n
  */
 internal fun nextNewEpisode(items: List<LibraryItem>, metas: List<MetaItem>, now: Instant): Instant? =
     withMetas(items, metas).mapNotNull { (item, meta) ->
-        val releases = newReleases(item, meta) ?: return@mapNotNull null
-        releases.getOrNull(maxOf(releases.firstNew(item), releases.countUntil(now)))
+        val releases = newReleases(item, meta)
+        releases.getOrNull(releases.countUntil(now))
     }.minOrNull()
 
 /**
@@ -61,16 +58,39 @@ internal fun nextNewEpisode(items: List<LibraryItem>, metas: List<MetaItem>, now
  * ([nextUnwatched]), and for an item resting on none, the first not watched after the last one marked watched. A series
  * whose episodes are all watched has none. Removing the item from Continue Watching moves its last watched time to that
  * moment ([com.edde746.tortuga.data.library.LibraryRepository.rewind]), so it stays out until another episode comes out.
+ * One [leftBehind] by its answer goes by its title in [whole], by item id, once that is there.
  */
-internal fun newEpisodesUpNext(items: List<LibraryItem>, metas: List<MetaItem>, now: Instant): List<LibraryItem> =
-    withMetas(items, metas).mapNotNull { (item, meta) -> upNext(item, meta, now) }
+internal fun newEpisodesUpNext(
+    items: List<LibraryItem>,
+    metas: List<MetaItem>,
+    now: Instant,
+    whole: Map<String, MetaItem> = emptyMap(),
+): List<LibraryItem> = withMetas(items, metas).mapNotNull { (item, meta) ->
+    upNext(item, if (leftBehind(item, meta, now)) whole[item.id] ?: return@mapNotNull null else meta, now)
+}
+
+/**
+ * [item] has new episodes in [meta], what an addon answers for its last videos (Cinemeta: the latest twenty), but neither
+ * the episode it rests on nor any it has marked: which comes next, only the whole title says.
+ */
+internal fun leftBehind(item: LibraryItem, meta: MetaItem, now: Instant): Boolean {
+    if (item.isInContinueWatching || newEpisodeCount(item, meta, now) == 0) return false
+    val current = item.state.videoId
+    if (current != null && meta.isEpisode(current)) return false
+    val marked = item.state.watchedVideos?.takeIf(WatchedBitField::marksAny)
+    return if (marked == null) current != null else !WatchedBitField.isOf(marked, meta)
+}
+
+/** Each of [items] that the addons' last videos [metas] have left behind ([leftBehind]), with its answer. */
+internal fun leftBehind(items: List<LibraryItem>, metas: List<MetaItem>, now: Instant): List<Pair<LibraryItem, MetaItem>> =
+    withMetas(items, metas).filter { (item, meta) -> leftBehind(item, meta, now) }
 
 /** [item] as [newEpisodesUpNext] lists it, or null when it doesn't. */
 private fun upNext(item: LibraryItem, meta: MetaItem, now: Instant): LibraryItem? {
     if (item.isInContinueWatching) return null
-    val releases = newReleases(item, meta) ?: return null
+    val releases = newReleases(item, meta)
     val out = releases.countUntil(now)
-    if (out <= releases.firstNew(item)) return null
+    if (out == 0) return null
     val marks = WatchedBitField.of(item.state.watchedVideos, meta)
     val current = item.state.videoId?.takeIf { meta.isEpisode(it) }
     val next = if (current != null && item.state.flaggedWatched == 0L && !marks.isWatched(current)) {
@@ -85,17 +105,20 @@ private fun upNext(item: LibraryItem, meta: MetaItem, now: Instant): LibraryItem
     )
 }
 
-/** [meta]'s releases ([MetaItem.releases]) when its videos can be new to [item] ([newEpisodeCount]), else null. */
-private fun newReleases(item: LibraryItem, meta: MetaItem): List<Instant>? {
-    if (item.state.lastWatched == null || !item.followsNewEpisodes) return null
-    if (meta.preview.isLive || meta.preview.behaviorHints.defaultVideoId != null) return null
-    return meta.releases
-}
-
-/** The index of the first of these releases (oldest first) after [item] was last watched. */
-private fun List<Instant>.firstNew(item: LibraryItem): Int {
-    val lastWatched = item.state.lastWatched ?: return size
-    return countWhile { it.toEpochMilliseconds() <= lastWatched }
+/**
+ * [meta]'s releases ([MetaItem.releases], oldest first) that are or will be new to [item] ([newEpisodeCount]): after it
+ * was last watched, without the videos marked watched; none when its videos can't be new to it.
+ */
+private fun newReleases(item: LibraryItem, meta: MetaItem): List<Instant> {
+    val lastWatched = item.state.lastWatched ?: return emptyList()
+    if (!item.followsNewEpisodes || meta.preview.isLive || meta.preview.behaviorHints.defaultVideoId != null) return emptyList()
+    val releases = meta.releases
+    val later = releases.subList(releases.countWhile { it.toEpochMilliseconds() <= lastWatched }, releases.size)
+    if (later.isEmpty() || item.state.watchedVideos == null) return later
+    val marks = WatchedBitField.of(item.state.watchedVideos, meta)
+    val watched = meta.videos.filter { it.released != null && it.released >= later.first() && marks.isWatched(it.id) }.distinctBy { it.id }
+    if (watched.isEmpty()) return later
+    return later.toMutableList().apply { watched.forEach { remove(it.released) } }
 }
 
 /** How many of these releases (oldest first) are out by [now]. */
