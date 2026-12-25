@@ -5,6 +5,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -47,5 +50,31 @@ class ReorderTest {
         val drawn = onNodeWithTag("row0").getBoundsInRoot().top
         onNodeWithTag("handle0").performTouchInput { up() }
         assertEquals(listOf("row0" to heights.lastIndex), moves, "dropped with the row drawn $drawn down")
+    }
+
+    /** Sync adds a row while one is dragged: every row is drawn at its place again, and the drop moves nothing. */
+    @Test
+    fun aListThatChangesDuringADragLeavesNoRowOutOfPlace() = runSkikoComposeUiTest(size = Size(400f, 800f), density = Density(1f)) {
+        var count by mutableStateOf(3)
+        val moves = mutableListOf<Pair<String, Int>>()
+        setContent {
+            val reorder = rememberReorderState(0.dp)
+            Column {
+                repeat(count) { index ->
+                    Box(Modifier.fillMaxWidth().height(40.dp).reorderItem(reorder, "row$index", index).testTag("row$index")) {
+                        Box(Modifier.size(24.dp).testTag("handle$index").reorderHandle(reorder, "row$index", index, count) { key, to -> moves += key to to })
+                    }
+                }
+            }
+        }
+        onNodeWithTag("handle0").performTouchInput {
+            down(center)
+            repeat(5) { moveBy(Offset(0f, 12f)) }
+        }
+        count = 4
+        waitForIdle()
+        assertEquals(listOf(0.dp, 40.dp, 80.dp, 120.dp), (0..3).map { onNodeWithTag("row$it").getBoundsInRoot().top })
+        onNodeWithTag("handle0").performTouchInput { up() }
+        assertEquals(emptyList(), moves)
     }
 }

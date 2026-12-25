@@ -485,18 +485,26 @@ internal fun Modifier.reorderItem(state: ReorderState, key: String, index: Int):
         .zIndex(if (state.dragging == key) 1f else 0f)
         .graphicsLayer { translationY = state.shift(key, index) }
 
-/** The drag handle of the item [key] at [index] of [count]; dropping calls [onMove] with its new index. */
+/**
+ * The drag handle of the item [key] at [index] of [count]; dropping calls [onMove] with its new index. A drag whose list
+ * changes under it (sync adds or moves an item) or whose item goes away ends without a move.
+ */
 internal fun Modifier.reorderHandle(state: ReorderState, key: String, index: Int, count: Int, onMove: (key: String, toIndex: Int) -> Unit): Modifier =
     pointerHoverIcon(PointerIcon.Hand).pointerInput(state, key, index, count) {
-        detectDragGestures(
-            onDragStart = { state.start(key, index, count) },
-            onDragEnd = { state.end(onMove) },
-            onDragCancel = { state.cancel() },
-            onDrag = { change, amount ->
-                change.consume()
-                state.drag(amount.y)
-            },
-        )
+        try {
+            detectDragGestures(
+                onDragStart = { state.start(key, index, count) },
+                onDragEnd = { state.end(onMove) },
+                onDragCancel = { state.cancel() },
+                onDrag = { change, amount ->
+                    change.consume()
+                    state.drag(amount.y)
+                },
+            )
+        } finally {
+            // The gesture's coroutine is cancelled as [index], [count] or the item changes, with neither call above.
+            if (state.dragging == key) state.cancel()
+        }
     }
 
 /**
