@@ -39,7 +39,7 @@ class DownloadLocationsTest {
         return id
     }
 
-    /** A download of [videoId] an earlier session completed at [locationId], as `Movies/<videoId>.mkv`. */
+    /** A download of [videoId] an earlier session completed at [locationId], as [fileName] in `Movies`. */
     private suspend fun DownloadsHarness.completed(metaId: String, videoId: String, locationId: String): Long {
         val repo = data.downloads
         val meta = if (metaId == SHOW.id) SHOW else FILM
@@ -48,10 +48,13 @@ class DownloadLocationsTest {
             episode = null, poster = null, thumbnail = null, stream = cdnChoice("$videoId.mkv"), locationId = locationId, keepSynced = metaId == SHOW.id,
         )
         val id = repo.enqueue(profileId, new, meta).id
-        repo.setPath(id, "Movies/$videoId.mkv")
+        repo.setPath(id, "Movies/${fileName(videoId)}")
         repo.complete(id, 1000, null)
         return id
     }
+
+    /** Without the colon of an episode's id, which a Windows file name can't hold. */
+    private fun fileName(videoId: String) = "${videoId.replace(':', '-')}.mkv"
 
     private fun touch(path: Path) {
         path.parent?.let { SystemFileSystem.createDirectories(it) }
@@ -159,7 +162,7 @@ class DownloadLocationsTest {
         h.platform.locationList = listOf(folder)
         val film = h.completed(FILM.id, FILM.id, folder.id)
         val episode = h.completed(SHOW.id, "tt0903747:1:1", folder.id)
-        val files = listOf(FILM.id, "tt0903747:1:1").map { Path(folder.path, "Movies", "$it.mkv") }
+        val files = listOf(FILM.id, "tt0903747:1:1").map { Path(folder.path, "Movies", fileName(it)) }
         files.forEach(::touch)
         val away = Path(h.root, "away")
         SystemFileSystem.atomicMove(Path(folder.path), away)
@@ -184,7 +187,7 @@ class DownloadLocationsTest {
             h.platform.choosesFolder = true
             h.platform.locationList = listOf(folder)
             val ids = listOf(h.completed(FILM.id, FILM.id, folder.id), h.completed(SHOW.id, "tt0903747:1:1", folder.id))
-            listOf(FILM.id, "tt0903747:1:1").forEach { touch(Path(folder.path, "Movies", "$it.mkv")) }
+            listOf(FILM.id, "tt0903747:1:1").forEach { touch(Path(folder.path, "Movies", fileName(it))) }
 
             h.io.held = true
             h.install()
