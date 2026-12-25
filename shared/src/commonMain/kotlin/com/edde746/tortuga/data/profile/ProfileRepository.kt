@@ -147,14 +147,7 @@ class ProfileRepository internal constructor(private val db: Db) {
             val row = q.profileQueries.selectLive(profileId).executeAsOneOrNull() ?: return@write
             val hlc = tick().toString()
             q.profileQueries.upsert(row.copy(hlc = hlc, dirty = true, deleted = true))
-            q.addonQueries.selectList(profileId).executeAsOneOrNull()?.takeIf { !it.deleted }?.let {
-                q.addonQueries.upsertList(it.copy(hlc = hlc, dirty = true, deleted = true))
-            }
-            q.libraryItemQueries.tombstoneProfile(hlc, profileId)
-            q.streamHistoryQueries.tombstoneProfile(hlc, profileId)
-            q.settingQueries.tombstoneProfile(hlc, profileId)
-            q.streamPickQueries.tombstoneProfile(hlc, profileId)
-            dropProfileLocalData(profileId)
+            dropProfileLocalData(profileId, hlc)
         }
     }
 
@@ -169,16 +162,14 @@ class ProfileRepository internal constructor(private val db: Db) {
 }
 
 /**
- * Removes what this device keeps for a deleted profile. Runs for a local delete and for a profile tombstone pulled
- * from another device; the synced records arrive as their own tombstones. Stream picks the other device didn't have
- * when it deleted the profile (made here meanwhile) become tombstones here, so their records don't outlive the profile
- * on the server. Downloads it owned alone go with their files once the download manager sees them without owners.
+ * Removes what this device keeps for a deleted profile, its synced records included ([tombstoneProfileRecords]). Runs
+ * for a local delete and for a profile tombstone pulled from another device. Downloads it owned alone go with their
+ * files once the download manager sees them without owners.
  */
-internal fun Tx.dropProfileLocalData(profileId: String) {
-    q.addonQueries.deleteAddons(profileId)
+internal fun Tx.dropProfileLocalData(profileId: String, hlc: String = tick().toString()) {
+    tombstoneProfileRecords(profileId, hlc)
     q.trackerQueries.deleteAccountsForProfile(profileId)
     q.trackerQueries.deleteQueuedForProfile(profileId)
-    q.streamPickQueries.tombstoneProfile(tick().toString(), profileId)
     dropProfileDownloads(profileId)
     clearActiveProfileIf(profileId)
     forgetRecentSearches(profileId)
@@ -186,6 +177,21 @@ internal fun Tx.dropProfileLocalData(profileId: String) {
     forgetSavedNavigation(profileId)
     forgetManifestChecks(profileId)
     forgetProfilePinAndPrompts(profileId)
+}
+
+/**
+ * Tombstones every live record a deleted profile still owns here: all of them for a local delete; for one from another
+ * device, those it didn't have (made here meanwhile), so that none outlives the profile on the server.
+ */
+internal fun Tx.tombstoneProfileRecords(profileId: String, hlc: String = tick().toString()) {
+    q.addonQueries.selectList(profileId).executeAsOneOrNull()?.takeIf { !it.deleted }?.let {
+        q.addonQueries.upsertList(it.copy(hlc = hlc, dirty = true, deleted = true))
+    }
+    q.addonQueries.deleteAddons(profileId)
+    q.libraryItemQueries.tombstoneProfile(hlc, profileId)
+    q.streamHistoryQueries.tombstoneProfile(hlc, profileId)
+    q.settingQueries.tombstoneProfile(hlc, profileId)
+    q.streamPickQueries.tombstoneProfile(hlc, profileId)
 }
 
 internal fun ProfileRow.toModel() =

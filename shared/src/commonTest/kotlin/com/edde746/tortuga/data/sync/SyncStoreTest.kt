@@ -68,12 +68,16 @@ class SyncStoreTest {
         var version = 0L
         val records = linkedMapOf<String, Pair<Long, JsonObject>>()
 
+        /** The ids of the records that aren't tombstones. */
+        val live = mutableSetOf<String>()
+
         /** Stores [record] and returns its version, or returns the current record when the push is stale. */
         fun push(record: DirtyRecord): Any {
             val current = records[record.recordId]
             if (current?.first != record.baseVersion) return RemoteRecord(record.recordId, current!!.first, current.second)
             version += 1
             records[record.recordId] = version to json(record.payload)
+            if (record.deleted) live -= record.recordId else live += record.recordId
             return version
         }
 
@@ -399,6 +403,30 @@ class SyncStoreTest {
         assertEquals(emptyList(), b.profiles.profiles())
         assertNull(b.library.item(profile.id, "tt0111161"))
         assertEquals(emptyList(), b.trackerAccounts.accounts(profile.id))
+    }
+
+    @Test
+    fun whatAnotherDeviceRecordedForADeletedProfileGoesFromTheServerToo() = runTest {
+        val profile = a.profiles.create("Kids", null)
+        syncBoth()
+
+        // B records for the profile while A, which never sees those records, deletes it.
+        b.library.addToLibrary(profile.id, movie())
+        b.streamHistory.record(profile.id, "tt1", "tt1", "{}", "https://addon.example/manifest.json")
+        b.settings.set(profile.id, ProfileSetting.BingeWatching, false)
+        b.addons.install(profile.id, "https://addon.example/manifest.json", "{}")
+        clockA.now += 1_000
+        a.profiles.delete(profile.id)
+        repeat(2) { syncBoth() }
+        assertEquals(emptySet(), server.live)
+
+        // A device from before this left a live record there: whoever has the profile's tombstone deletes it.
+        clockB.now += 60_000
+        b.streamHistory.record(profile.id, "tt2", "tt2", "{}", "https://addon.example/manifest.json")
+        b.syncOnce()
+        repeat(2) { syncBoth() }
+        assertEquals(emptySet(), server.live)
+        for (device in listOf(a, b)) assertEquals(emptyList(), device.sync.dirtyRecords(null, 10))
     }
 
     @Test

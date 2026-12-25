@@ -17,6 +17,7 @@ import com.edde746.tortuga.data.library.toRow
 import com.edde746.tortuga.data.profile.decodeHomeCatalogs
 import com.edde746.tortuga.data.profile.dropProfileLocalData
 import com.edde746.tortuga.data.profile.encodeHomeCatalogs
+import com.edde746.tortuga.data.profile.tombstoneProfileRecords
 import com.edde746.tortuga.data.settings.DeviceSetting
 import com.edde746.tortuga.data.settings.forgetAllManifestChecks
 import com.edde746.tortuga.data.settings.forgetAllPinsAndPrompts
@@ -146,12 +147,17 @@ class SyncStore internal constructor(private val db: Db) {
      * change. Returns the records it didn't apply for what the server sent: one this build can't read, of a newer
      * format, under another id, or too far ahead of this device's clock; the others still apply. A local row that a
      * record merges with and that can't be read (its HLC, its content) fails the call with its exception and stores
-     * nothing: that is this device's fault, not the record's. Profiles that picks arrived for are pruned to what they
-     * keep ([prunePicks]).
+     * nothing: that is this device's fault, not the record's. A live record of a profile that is deleted here (another
+     * device wrote it before it learned of the deletion) becomes a tombstone to push; one that comes before its profile
+     * is kept. Profiles that picks arrived for are pruned to what they keep ([prunePicks]).
      */
     suspend fun applyRemote(records: List<RemoteRecord>): List<RejectedRecord> = db.write {
+        val owners = mutableSetOf<String>()
         val picked = mutableSetOf<String>()
-        val rejected = records.mapNotNull { remote -> applyOne(remote, picked) }
+        val rejected = records.mapNotNull { remote -> applyOne(remote, owners, picked) }
+        for (profileId in owners) {
+            if (q.profileQueries.select(profileId).executeAsOneOrNull()?.deleted == true) tombstoneProfileRecords(profileId)
+        }
         picked.forEach { prunePicks(it) }
         rejected
     }
@@ -205,8 +211,8 @@ class SyncStore internal constructor(private val db: Db) {
         }
     }
 
-    /** Applies [remote]; adds the profile of a pick it stores to [picked]. */
-    private fun Tx.applyOne(remote: RemoteRecord, picked: MutableSet<String>): RejectedRecord? {
+    /** Applies [remote]; adds the profile that owns a live record to [owners], and that of a pick it stores to [picked]. */
+    private fun Tx.applyOne(remote: RemoteRecord, owners: MutableSet<String>, picked: MutableSet<String>): RejectedRecord? {
         val record = try {
             SyncRecord.decode(remote.payload)
         } catch (e: NewerFormatException) {
@@ -222,6 +228,7 @@ class SyncStore internal constructor(private val db: Db) {
         } catch (e: ClockDriftException) {
             return RejectedRecord(remote.recordId, RejectedRecord.Reason.CLOCK_DRIFT, e.message ?: "Clock drift", e.acceptedFromMillis)
         }
+        if (record.body != null && record.key !is RecordKey.Profile) owners += record.key.profileId
         when (val key = record.key) {
             is RecordKey.Profile -> applyProfile(key, record, remote)
             is RecordKey.AddonList -> applyAddonList(key, record, remote)
