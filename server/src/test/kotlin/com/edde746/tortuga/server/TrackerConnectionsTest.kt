@@ -286,6 +286,56 @@ class TrackerConnectionsTest {
     }
 
     @Test
+    fun aRateLimitedRefreshKeepsTheConnection() = trackerTest { trackers ->
+        val alice = signIn("alice").session.accessToken
+        val simkl = connect(alice, simklSignIn())
+        trackers.simklStatus = HttpStatusCode.TooManyRequests
+        askToken(alice, simkl, rejected = "simkl-access-0").assertError(HttpStatusCode.BadGateway, ApiErrorCode.UPSTREAM_UNAVAILABLE)
+        assertEquals(listOf(simkl), list(alice))
+    }
+
+    @Test
+    fun aMyAnimeListTokenIsRenewedOnceHalfItsLifeIsOver() = trackerTest { trackers ->
+        val alice = signIn("alice").session.accessToken
+        val mal = connect(alice, malSignIn())
+        // The device is told to ask again by the renewal, not by the expiry, when the refresh token is dead too.
+        assertEquals(TrackerAccessToken("mal-access-0", MAL_EXPIRES_IN / 2).fields(), askToken(alice, mal).ok<TrackerAccessToken>().fields())
+        assertTrue(trackers.refreshes.isEmpty())
+
+        clock.advance(Duration.ofSeconds(MAL_EXPIRES_IN / 2))
+        val later = signIn("alice", deviceName = "TV").session.accessToken
+        // MyAnimeList is down: the token still works, and the device asks again soon.
+        trackers.malStatus = HttpStatusCode.ServiceUnavailable
+        assertEquals(TrackerAccessToken("mal-access-0", 3600).fields(), askToken(later, mal).ok<TrackerAccessToken>().fields())
+        // Unless MyAnimeList has just rejected it.
+        askToken(later, mal, rejected = "mal-access-0").assertError(HttpStatusCode.BadGateway, ApiErrorCode.UPSTREAM_UNAVAILABLE)
+
+        trackers.malStatus = HttpStatusCode.OK
+        assertEquals("mal-access-1", askToken(later, mal).ok<TrackerAccessToken>().accessToken)
+        assertEquals("mal-refresh-0", trackers.refreshes.last().fields["refresh_token"])
+        assertEquals(listOf(mal), list(later))
+    }
+
+    @Test
+    fun theMyAnimeListTokensOfPeopleWhoAreAwayAreRenewed() = trackerTest { trackers ->
+        val alice = connect(signIn("alice").session.accessToken, malSignIn(refresh = "alice-refresh"))
+        val bob = signIn("bob").session
+        connect(bob.accessToken, malSignIn(refresh = "bob-refresh"))
+        connect(signIn("carol").session.accessToken, traktSignIn())
+        services.trackerConnections.renewIdle()
+        assertTrue(trackers.refreshes.isEmpty())
+
+        // Two weeks on nobody has opened the app, and Bob's account has no signed-in device left.
+        assertEquals(HttpStatusCode.NoContent, delete("${SyncPaths.DEVICES}/${bob.deviceId}", bob.accessToken).status)
+        clock.advance(Duration.ofSeconds(MAL_EXPIRES_IN / 2))
+        services.trackerConnections.renewIdle()
+        assertEquals(listOf("alice-refresh"), trackers.refreshes.map { it.fields["refresh_token"] })
+        val back = signIn("alice", deviceName = "TV").session.accessToken
+        assertEquals("mal-access-1", askToken(back, alice).ok<TrackerAccessToken>().accessToken)
+        assertEquals(1, trackers.refreshes.size)
+    }
+
+    @Test
     fun aTokenAnswerPastTheCapFailsAsAFailingTokenEndpoint() = trackerTest { trackers ->
         val alice = signIn("alice").session.accessToken
         val trakt = connect(alice, traktSignIn(expiresIn = 60))
@@ -572,6 +622,12 @@ private fun aniListSignIn(expiresIn: Long? = 31_536_000) =
 
 private fun simklSignIn() = TrackerConnectRequest(PROFILE, "simkl", "simkl-client", "simkl-access-0", "simkl-refresh-0", null, "alice-simkl")
 
+/** How long MyAnimeList's access tokens last: 31 days. */
+private const val MAL_EXPIRES_IN = 2_678_400L
+
+private fun malSignIn(refresh: String = "mal-refresh-0") =
+    TrackerConnectRequest(PROFILE, "mal", "mal-client", "mal-access-0", refresh, MAL_EXPIRES_IN, "alice-mal")
+
 /** A profile's record id, as the apps write it. */
 private fun profileRecord(profileId: String) = SyncProtocol.recordId(listOf(SyncProtocol.PROFILE_RECORD, profileId))
 
@@ -596,13 +652,18 @@ private suspend fun ServerTestContext.push(token: String, vararg writes: RecordW
 /** A request a fake token or revoke endpoint received: the service and the fields of its body. */
 private class Received(val service: String, val fields: Map<String, String>)
 
-/** Trakt's token and revoke endpoints, and Simkl's token endpoint refusing every refresh with 400. */
+/** Trakt's token and revoke endpoints, MyAnimeList's token endpoint, and Simkl's, refusing every refresh with [simklStatus]. */
 private class FakeTrackers {
     val refreshes = CopyOnWriteArrayList<Received>()
     val revocations = CopyOnWriteArrayList<Received>()
 
     /** What Trakt's token endpoint answers; 200 is a new pair of tokens. */
     @Volatile var refreshStatus: HttpStatusCode = HttpStatusCode.OK
+
+    @Volatile var simklStatus: HttpStatusCode = HttpStatusCode.BadRequest
+
+    /** What MyAnimeList's token endpoint answers; 200 is a new pair of tokens. */
+    @Volatile var malStatus: HttpStatusCode = HttpStatusCode.OK
 
     /** Trakt's new tokens come padded with spaces to this many bytes; null: unpadded. */
     @Volatile var refreshAnswerBytes: Int? = null
@@ -643,7 +704,18 @@ private class FakeTrackers {
             routing {
                 post("/oauth2/token") {
                     refreshes += Received("simkl", call.receiveParameters().entries().associate { it.key to it.value.single() })
-                    call.respondText("""{"error":"invalid_grant"}""", ContentType.Application.Json, HttpStatusCode.BadRequest)
+                    call.respondText("""{"error":"invalid_grant"}""", ContentType.Application.Json, simklStatus)
+                }
+            }
+        }
+        services.hosts("https://myanimelist.net") {
+            routing {
+                post("/v1/oauth2/token") {
+                    refreshes += Received("mal", call.receiveParameters().entries().associate { it.key to it.value.single() })
+                    if (malStatus != HttpStatusCode.OK) return@post call.respondText("", status = malStatus)
+                    val n = issued.incrementAndGet()
+                    val tokens = """{"token_type":"Bearer","expires_in":$MAL_EXPIRES_IN,"access_token":"mal-access-$n","refresh_token":"mal-refresh-$n"}"""
+                    call.respondText(tokens, ContentType.Application.Json)
                 }
             }
         }

@@ -1,10 +1,12 @@
 package com.edde746.tortuga.server.service
 
 import com.edde746.tortuga.server.crypto.RecordCipher
+import com.edde746.tortuga.server.crypto.RecordCipher.Companion.NO_ACCOUNT
 import com.edde746.tortuga.server.crypto.RecordCipher.Field
 import com.edde746.tortuga.server.db.Database
 import com.edde746.tortuga.server.db.Tx
 import com.edde746.tortuga.server.db.instant
+import com.edde746.tortuga.server.db.uuid
 import com.edde746.tortuga.server.http.ApiException
 import com.edde746.tortuga.server.http.Bearer
 import com.edde746.tortuga.server.http.MAX_TOKEN_ANSWER_BYTES
@@ -31,12 +33,18 @@ import java.time.Clock
 import java.time.temporal.ChronoUnit
 import java.util.UUID
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.toJavaDuration
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -61,6 +69,11 @@ import org.slf4j.LoggerFactory
  * so the apps list the connections only when they changed, and once that commits the account's notice streams hear of
  * it, but the one of the session that asked ([SyncEvents]); the push that deletes a profile's connections tells them
  * itself. Writes lock the account row before connection rows.
+ *
+ * MyAnimeList's refresh tokens live as long as the access tokens they come with, about a month, so a refresh near the
+ * access token's expiry comes too late. Its tokens are renewed once half their life is over ([renewAt]): by the first
+ * request for one, whose answers tell the devices to ask again by then, and for people who are away by a round
+ * ([renewIdle]) every [RENEW_INTERVAL].
  *
  * Logs name the account and the service only: never tokens, usernames or client ids.
  */
@@ -165,11 +178,11 @@ class TrackerConnections(
         while (true) {
             val stored = current?.takeIf { it.connectedAtMillis == request.connectedAtMillis } ?: throw disconnected()
             val provider = trackerProvider(trackerSetup(http, MAX_TOKEN_ANSWER_BYTES), service, stored.clientId)
-            if (!refreshDue(stored, provider, request.rejected)) return answer(stored.session)
+            if (!refreshDue(stored, provider, request.rejected)) return answer(stored.service, stored.session)
             val refresher = provider.refresher
             if (refresher == null) {
                 // The service refused a token that doesn't refresh (AniList): the sign-in is over.
-                if (db.transaction { deleteUnchanged(session, stored) }) {
+                if (db.transaction { deleteUnchanged(accountId, session.sessionId, stored) }) {
                     log.atInfo().addKeyValue("accountId", accountId).addKeyValue("service", service.id)
                         .log("Tracker token rejected and not refreshable; connection deleted")
                 }
@@ -178,7 +191,7 @@ class TrackerConnections(
             // Not cancellable from the claim on: once the service has answered, the old refresh token may be spent
             // (Trakt), so the new session is stored, and the claim let go, even when the request has gone.
             val refreshed = withContext(NonCancellable) {
-                if (db.transaction { claim(accountId, stored) }) refreshClaimed(session, stored, refresher) ?: throw disconnected() else null
+                if (db.transaction { claim(accountId, stored) }) refreshClaimed(accountId, session.sessionId, stored, refresher, request.rejected) ?: throw disconnected() else null
             }
             if (refreshed != null) return refreshed
             // Another request holds the claim: its result is read once it has stored it.
@@ -249,27 +262,91 @@ class TrackerConnections(
         }
     }
 
+    /** Runs [renewIdle] every [RENEW_INTERVAL], the first soon after the start. */
+    fun start(scope: CoroutineScope): Job = scope.launch {
+        delay(FIRST_RENEWAL)
+        while (isActive) {
+            try {
+                renewIdle()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log.warn("Renewing tracker connections failed", e)
+            }
+            delay(RENEW_INTERVAL)
+        }
+    }
+
     /**
-     * Refreshes [stored], which this request of [session] has claimed, at its service and stores the result; null when
-     * the service refused it (the row is then gone) or the connection was signed in again meanwhile.
+     * Renews every MyAnimeList connection past half its token's life whose account still has a session, one at a time.
+     * One that fails for now waits for the next round, which [RENEW_FAILURES] in a row end this one for: the service is
+     * down or limits this server.
      */
-    private suspend fun refreshClaimed(session: Session, stored: Stored, refresher: TokenRefresher): TrackerAccessToken? {
-        val accountId = session.accountId
+    suspend fun renewIdle() {
+        var failures = 0
+        var after = NO_ACCOUNT to ""
+        while (true) {
+            val rows = db.transaction {
+                query(
+                    """
+                    SELECT account_id, $COLUMNS FROM tracker_connections t
+                    WHERE service = ? AND (account_id, profile_id) > (?, ?)
+                        AND EXISTS (SELECT 1 FROM sessions s WHERE s.account_id = t.account_id)
+                    ORDER BY account_id, profile_id LIMIT ?
+                    """,
+                    TrackerService.MYANIMELIST.id, after.first, after.second, RENEW_PAGE,
+                ) { row ->
+                    val accountId = row.uuid("account_id")
+                    Triple(accountId, row.getString("profile_id"), row.toStored(accountId))
+                }
+            }
+            for ((accountId, _, stored) in rows) {
+                if (stored == null) continue
+                val provider = trackerProvider(trackerSetup(http, MAX_TOKEN_ANSWER_BYTES), stored.service, stored.clientId)
+                val refresher = provider.refresher ?: continue
+                if (!refreshDue(stored, provider, rejected = null)) continue
+                try {
+                    withContext(NonCancellable) {
+                        if (db.transaction { claim(accountId, stored) }) refreshClaimed(accountId, from = null, stored, refresher, rejected = null)
+                    }
+                    failures = 0
+                } catch (_: ApiException) {
+                    // Logged where it failed ([unavailable]).
+                    if (++failures == RENEW_FAILURES) return
+                }
+            }
+            val last = rows.lastOrNull() ?: return
+            after = last.first to last.second
+        }
+    }
+
+    /**
+     * Refreshes [stored], which this request of session [from] (null: the server's own round) has claimed, at its
+     * service and stores the result; null when the service refused it (the row is then gone) or the connection was
+     * signed in again meanwhile. A service that fails for now is a 502, unless the stored token still works: renewed
+     * early and not [rejected], it is handed out a while longer.
+     */
+    private suspend fun refreshClaimed(
+        accountId: UUID,
+        from: UUID?,
+        stored: Stored,
+        refresher: TokenRefresher,
+        rejected: String?,
+    ): TrackerAccessToken? {
         val refreshed = try {
             refresher.refresh(stored.session)
-        } catch (e: TrackerException.Auth) {
-            if (!e.permanent) {
-                db.transaction { release(accountId, stored) }
-                throw unavailable(accountId, e)
-            }
-            db.transaction { deleteUnchanged(session, stored) }
-            log.atInfo().addKeyValue("accountId", accountId).addKeyValue("service", stored.service.id)
-                .addKeyValue("status", e.status).log("Tracker refresh refused; connection deleted")
-            return null
         } catch (e: Throwable) {
+            if (e is TrackerException.Auth && e.permanent) {
+                db.transaction { deleteUnchanged(accountId, from, stored) }
+                log.atInfo().addKeyValue("accountId", accountId).addKeyValue("service", stored.service.id)
+                    .addKeyValue("status", e.status).log("Tracker refresh refused; connection deleted")
+                return null
+            }
             db.transaction { release(accountId, stored) }
-            if (e is TrackerException.Network) throw unavailable(accountId, e)
-            throw e
+            if (e !is TrackerException || !e.transient) throw e
+            val failure = unavailable(accountId, e)
+            if (from == null || rejected == stored.session.accessToken || stored.session.needsRefresh(clock.instant().epochSecond)) throw failure
+            return answer(stored.service, stored.session)
         }
         val sealed = seal(accountId, stored.profileId, stored.service, SealedSession(stored.clientId, refreshed))
         // The old refresh token may be spent: the new session is stored, or revoked below, however busy the pool is.
@@ -284,7 +361,7 @@ class TrackerConnections(
         }
         if (kept) {
             log.atInfo().addKeyValue("accountId", accountId).addKeyValue("service", stored.service.id).log("Tracker token refreshed")
-            return answer(refreshed)
+            return answer(stored.service, refreshed)
         }
         // The row changed while the service answered. Disconnected or deleted with its profile or account: their
         // revocation had the old tokens, so this one revokes the new. Signed in again: those tokens are the new
@@ -293,18 +370,30 @@ class TrackerConnections(
         if (now == null) {
             revoke(accountId, listOf(Stored(stored.profileId, stored.service, stored.connectedAtMillis, stored.clientId, refreshed, sealed)))
         }
-        return now?.takeIf { it.connectedAtMillis == stored.connectedAtMillis }?.let { answer(it.session) }
+        return now?.takeIf { it.connectedAtMillis == stored.connectedAtMillis }?.let { answer(it.service, it.session) }
     }
 
-    /** The token must be refreshed first: the service rejected it, or it expires within the window and refreshes. */
+    /** The token must be refreshed first: the service rejected it, or it is within the window of [renewAt] and refreshes. */
     private fun refreshDue(stored: Stored, provider: TrackerProvider, rejected: String?): Boolean =
         rejected == stored.session.accessToken ||
-            (provider.refresher != null && stored.session.needsRefresh(clock.instant().epochSecond))
+            (provider.refresher != null && stored.session.copy(expiresAt = renewAt(stored.service, stored.session)).needsRefresh(clock.instant().epochSecond))
 
-    private fun answer(session: TrackerSession) = TrackerAccessToken(
-        accessToken = session.accessToken,
-        expiresInSeconds = session.expiresAt?.let { (it - clock.instant().epochSecond).coerceAtLeast(0) },
-    )
+    /** When a token has to be renewed by, in epoch seconds: at its expiry, MyAnimeList's at half its life. */
+    private fun renewAt(service: TrackerService, session: TrackerSession): Long? = session.expiresAt?.let { expiresAt ->
+        if (service == TrackerService.MYANIMELIST) session.createdAt + (expiresAt - session.createdAt) / 2 else expiresAt
+    }
+
+    /**
+     * What the devices get: the token, and its time left until [renewAt], when they ask again. A token kept past that,
+     * because its service failed, has its own time left, at most [LATE_ANSWER].
+     */
+    private fun answer(service: TrackerService, session: TrackerSession): TrackerAccessToken {
+        val now = clock.instant().epochSecond
+        val left = session.expiresAt?.let { (it - now).coerceAtLeast(0) }
+        val untilRenewal = renewAt(service, session)?.let { it - now }
+        val early = untilRenewal != null && untilRenewal > TrackerSession.REFRESH_WINDOW_SECONDS
+        return TrackerAccessToken(session.accessToken, if (early) untilRenewal else left?.coerceAtMost(LATE_ANSWER.inWholeSeconds))
+    }
 
     private fun validate(request: TrackerConnectRequest): TrackerService {
         val service = TrackerService.fromId(request.service) ?: throw badRequest("Unknown service")
@@ -353,16 +442,16 @@ class TrackerConnections(
         )
     }
 
-    /** Deletes [stored] if the row still holds it, for a request of [session]; true if it did. */
-    private fun Tx.deleteUnchanged(session: Session, stored: Stored): Boolean {
-        val account = lockAccount(session.accountId)
+    /** Deletes [stored] if the row still holds it, for a request of session [from] (null: the server's own); true if it did. */
+    private fun Tx.deleteUnchanged(accountId: UUID, from: UUID?, stored: Stored): Boolean {
+        val account = lockAccount(accountId)
         val deleted = update(
             "DELETE FROM tracker_connections WHERE account_id = ? AND profile_id = ? AND service = ? AND sealed_session = ?",
-            session.accountId, stored.profileId, stored.service.id, stored.sealed,
+            accountId, stored.profileId, stored.service.id, stored.sealed,
         ) == 1
         if (deleted) {
-            bumpVersion(session.accountId)
-            afterCommit { events.changed(session.accountId, session.sessionId, account.syncVersion) }
+            bumpVersion(accountId)
+            afterCommit { events.changed(accountId, from, account.syncVersion) }
         }
         return deleted
     }
@@ -431,5 +520,14 @@ class TrackerConnections(
 
         /** How often a request waiting for another one's refresh reads the row again. */
         val CLAIM_POLL = 100.milliseconds
+
+        /** How long a device keeps a token whose renewal is due but failed, before it asks again. */
+        val LATE_ANSWER = 1.hours
+
+        /** The first [renewIdle] after a start, and the time between two. */
+        val FIRST_RENEWAL = 5.minutes
+        val RENEW_INTERVAL = 6.hours
+        const val RENEW_PAGE = 100
+        const val RENEW_FAILURES = 3
     }
 }

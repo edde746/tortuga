@@ -197,7 +197,10 @@ fun Application.tortugaServer(services: Services) {
         trackerOAuthRoutes(services.trackerOAuth)
     }
 
-    if (config.janitorInterval.isPositive()) services.janitor.start(this)
+    if (config.janitorInterval.isPositive()) {
+        services.janitor.start(this)
+        services.trackerConnections.start(this)
+    }
     services.events.start(this)
 }
 

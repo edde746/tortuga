@@ -297,7 +297,10 @@ session of the account and reaches only that account's connections:
   account's connections counter (`version`). Adding, replacing or removing a connection moves the counter, and every
   pull reports it (`trackersVersion`), so a device lists the connections again only when it moved.
 - `POST /v2/trackers/token`: the access token of one connection (`Cache-Control: no-store`), refreshed at the service
-  first when it expires within 5 minutes or the device says the service rejected it. A refusal by the service (or a
+  first when it expires within 5 minutes or the device says the service rejected it. MyAnimeList's refresh tokens end
+  with the access tokens they came with, after about a month, so its tokens are refreshed once half their life is over;
+  every 6 hours the server also does that for connections nobody has asked for, one after another, while their account
+  has a signed-in device. A refusal by the service (or a
   rejected AniList token, which doesn't refresh) deletes the connection: 410 `tracker_disconnected`, also for a
   connection that is gone or replaced. A token endpoint that fails or can't be reached answers 502
   `upstream_unavailable` and the connection stays.

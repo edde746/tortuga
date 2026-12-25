@@ -139,8 +139,11 @@ class SyncEvents(val maxStreams: Int, private val keepalive: Duration = SyncProt
         admitted.decrementAndGet()
     }
 
-    /** [accountId]'s sync version is [version] after a change that session [from] committed: its other streams hear. */
-    fun changed(accountId: UUID, from: UUID, version: Long) {
+    /**
+     * [accountId]'s sync version is [version] after a change that session [from] committed (null: the server itself): its
+     * other streams hear.
+     */
+    fun changed(accountId: UUID, from: UUID?, version: Long) {
         byAccount[accountId]?.forEach { if (it.sessionId != from) it.changed(version) }
     }
 
