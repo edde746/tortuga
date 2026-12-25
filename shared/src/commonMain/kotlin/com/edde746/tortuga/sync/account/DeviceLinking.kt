@@ -123,7 +123,8 @@ class PendingDeviceLink internal constructor(
             } catch (e: AccountException) {
                 when (val error = e.error) {
                     AccountError.NotFound -> return DeviceLinkOutcome.EXPIRED
-                    AccountError.Network, is AccountError.Server -> null.also { wait = Backoff.poll(++errors, pollIntervalMillis, MAX_ERROR_WAIT_MILLIS) }
+                    AccountError.Network, AccountError.ClockWrong, is AccountError.Server ->
+                        null.also { wait = Backoff.poll(++errors, pollIntervalMillis, MAX_ERROR_WAIT_MILLIS) }
                     is AccountError.RateLimited -> null.also { wait = maxOf(wait, error.retryAfterMillis) }
                     else -> throw e
                 }

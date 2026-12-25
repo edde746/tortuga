@@ -123,6 +123,9 @@ internal class FakeSyncServer {
     /** Every request fails as if the network were down. */
     var down = false
 
+    /** What a request fails with while [down]. */
+    var downFailure: () -> Throwable = { IOException("Network is unreachable") }
+
     /** Answer the next N requests with 429 and this `Retry-After` (seconds). */
     var rateLimitNext = 0
     var rateLimitSeconds = 1L
@@ -227,7 +230,7 @@ internal class FakeSyncServer {
     private suspend fun MockRequestHandleScope.handle(request: HttpRequestData): HttpResponseData {
         val path = request.url.encodedPath
         requests += "${request.method.value} $path"
-        if (down) throw IOException("Network is unreachable")
+        if (down) throw downFailure()
         if (rateLimitNext > 0) {
             rateLimitNext--
             return respond(
