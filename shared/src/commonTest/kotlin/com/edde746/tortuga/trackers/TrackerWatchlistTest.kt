@@ -236,8 +236,8 @@ class TrackerWatchlistTest {
         val f = fixture(MYANIMELIST)
         val film = movieMeta("tt0245429")
         f.resolver.animeTt[film.id] = 199
-        f.tracker(MYANIMELIST).failNext("unrate", TrackerException.Api(MYANIMELIST, 503))
-        f.watchlist(MYANIMELIST).failNext("remove", TrackerException.Api(MYANIMELIST, 503))
+        // Down for the score's removal, and still when the title's own goes out behind it.
+        f.tracker(MYANIMELIST).failNext("unrate", TrackerException.Api(MYANIMELIST, 503), TrackerException.Api(MYANIMELIST, 503))
         f.coordinator.rate(film, null)
         f.drain()
         assertEquals(WatchlistState.QUEUED, f.set(MYANIMELIST, listed = false, meta = film))
@@ -247,6 +247,45 @@ class TrackerWatchlistTest {
         f.drain()
         assertEquals(listOf("unrate movie 199", "watchlist remove entry=199"), f.calls(MYANIMELIST))
         assertEquals(emptyList(), f.queued())
+    }
+
+    @Test
+    fun aTitleTakenOffTheListWhileItsClearedScoreWaitsGoesOutBehindIt() = runTest {
+        val f = fixture(MYANIMELIST)
+        val film = movieMeta("tt0245429")
+        f.resolver.animeTt[film.id] = 199
+        f.tracker(MYANIMELIST).failNext("unrate", TrackerException.Api(MYANIMELIST, 503))
+        f.coordinator.rate(film, null)
+        f.drain()
+
+        f.log.clear()
+        f.set(MYANIMELIST, listed = false, meta = film)
+        assertEquals(listOf("unrate movie 199", "watchlist remove entry=199"), f.calls(MYANIMELIST))
+        assertEquals(emptyList(), f.queued())
+        assertEquals(listOf("mal false IDLE"), f.lines(film).last())
+    }
+
+    @Test
+    fun aScoreClearedIsNoLongerWhyTheTitleIsOnTheList() = runTest {
+        for (queuedFirst in listOf(false, true)) {
+            val f = fixture(MYANIMELIST)
+            val film = movieMeta("tt0245429")
+            f.resolver.animeTt[film.id] = 199
+            val lines = f.lines(film)
+            f.watchlist(MYANIMELIST).outcome = WatchlistOutcome.KEPT_SCORE
+            f.set(MYANIMELIST, listed = false, meta = film)
+            assertEquals(listOf("mal true KEPT_SCORE"), lines.last())
+
+            if (queuedFirst) f.tracker(MYANIMELIST).failNext("unrate", TrackerException.Api(MYANIMELIST, 503))
+            f.coordinator.rate(film, null)
+            f.drain()
+            if (queuedFirst) {
+                assertEquals(listOf("mal true KEPT_SCORE"), lines.last(), "the score is still there")
+                f.coordinator.replayQueuedWrites()
+                f.drain()
+            }
+            assertEquals(listOf("mal true IDLE"), lines.last())
+        }
     }
 
     @Test

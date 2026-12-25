@@ -784,8 +784,15 @@ class TrackerCoordinator internal constructor(
             return true
         }
         invalidate(b.service, key, appliedProgress = null)
+        if (score == null) scoreCleared(b.service, rating.target)
         send.state = UserScoreState.SAVED
         return true
+    }
+
+    /** [target]'s score is gone from [service]: it is no longer why the title was kept on the list there. */
+    private fun scoreCleared(service: TrackerService, target: RatingTarget) {
+        val key = watchlistKey(service, WatchlistTarget(target.kind == RatingKind.MOVIE, target.ids, target.anime))
+        watchlistSends.update { if (it[key] == WatchlistState.KEPT_SCORE) it - key else it }
     }
 
     /** Whether a mark of [target]'s entry on the list [tracker] keeps waits in the queue. */
@@ -899,7 +906,8 @@ class TrackerCoordinator internal constructor(
 
     /**
      * [send]'s write of [listed] for [title] to [list], run in its service's channel; whether a request went out. Queued
-     * for a retry when it fails or the service asked to wait.
+     * for a retry when it fails or the service asked to wait, and a removal behind a rating of the title that waits: a
+     * service that keeps a title for its score would keep it for one the user has cleared.
      */
     private suspend fun applyWatchlist(tracker: Tracker, list: BoundWatchlist, title: WatchlistTitle, key: String, listed: Boolean, send: WatchlistSend): Boolean {
         val b = current(tracker)?.takeIf { it.takes(title.contentType) }
@@ -912,6 +920,11 @@ class TrackerCoordinator internal constructor(
         if (held(b.service)) {
             Log.i(TAG) { "${b.service.id}: watchlist write not sent, the service asked to wait" }
             send.state = retryWatchlist(b, list, title, key, listed)
+            return false
+        }
+        if (!listed && ratingWaits(b.service, title.target)) {
+            send.state = retryWatchlist(b, list, title, key, listed)
+            replayQueuedWrites()
             return false
         }
         val outcome = try {
@@ -936,6 +949,12 @@ class TrackerCoordinator internal constructor(
         invalidate(b.service, key, appliedProgress = null)
         send.state = watchlistAnswered(list, title.factKeys, key, listed, outcome)
         return true
+    }
+
+    /** Whether a rating of [target], or its removal, waits in the queue for [service]. */
+    private suspend fun ratingWaits(service: TrackerService, target: WatchlistTarget): Boolean {
+        val key = ratingKey(service, RatingTarget(if (target.isMovie) RatingKind.MOVIE else RatingKind.SHOW, target.ids, target.anime))
+        return queue.pending(profileId).any { it.service == service && it.coalesceKey == key }
     }
 
     /**
@@ -1377,7 +1396,10 @@ class TrackerCoordinator internal constructor(
         if (!replaying(tracker, deferred) || !queue.isQueued(row.id)) return false
         return replay(tracker, listOf(row), deferred) {
             when (val score = rate.score) {
-                null -> tracker.clearRating(rate.rating.target)
+                null -> {
+                    tracker.clearRating(rate.rating.target)
+                    scoreCleared(tracker.service, rate.rating.target)
+                }
                 else -> tracker.rate(rate.rating.target, score)
             }
         }
