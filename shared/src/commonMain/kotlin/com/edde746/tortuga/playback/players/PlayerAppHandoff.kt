@@ -17,7 +17,6 @@ import com.edde746.tortuga.playback.PlaybackFailure
 import com.edde746.tortuga.playback.displayText
 import com.edde746.tortuga.playback.resolve.ResolveFailure
 import com.edde746.tortuga.playback.resolve.ResolveResult
-import com.edde746.tortuga.playback.resolve.ResolvedStream
 import com.edde746.tortuga.playback.resolve.StreamResolver
 import com.edde746.tortuga.playback.session.LanguagePreferences
 import com.edde746.tortuga.playback.session.LocalVideos
@@ -42,6 +41,7 @@ import com.edde746.tortuga.playback.session.startPosition
 import com.edde746.tortuga.playback.session.startSeek
 import com.edde746.tortuga.playback.session.subtitleRequest
 import com.edde746.tortuga.playback.session.video
+import com.edde746.tortuga.playback.subtitles.ExternalSubtitle
 import com.edde746.tortuga.playback.subtitles.SubtitleResolver
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
@@ -58,10 +58,12 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlin.math.abs
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
@@ -72,8 +74,8 @@ import kotlin.time.TimeSource
  *
  * - A hand-off resolves the stream with the same [StreamResolver] as the player (the player app gets the final URL,
  *   never the addon's resolve link), with the addon's headers and Tortuga's `User-Agent` when it set none, the addons'
- *   subtitles where the app takes them (looked up as the player does; the one to show marked as the player would
- *   choose it), the title the player would show, and the start: the request's, else the resume point. A download
+ *   subtitles where the app takes them (looked up as the player does, for a few seconds at most; the one to show
+ *   marked as the player would choose it), the title the player would show, and the start: the request's, else the resume point. A download
  *   hands off its file and its saved subtitles, nothing resolved.
  * - Meanwhile the banner says "Opening in VLC…" with Cancel ([dismiss]); a resolve failure, and an error video the
  *   resolve tells (`ErrorVideoSign`: nothing is handed off), are worded as the player words them; a player that isn't
@@ -303,7 +305,8 @@ class PlayerAppHandoff internal constructor(
     /** What [app] is handed for [request], and the start's seek; null after a failure the banner shows. */
     private suspend fun prepare(request: PlayRequest, app: PlayerApp): Prepared? {
         val local = request.local
-        val stream = if (local != null) local.resolved() else resolve(request) ?: return null
+        val resolved = if (local != null) ResolveResult.Resolved(local.resolved()) else resolve(request) ?: return null
+        val stream = resolved.stream
         val stored = settings.settings(profileId)
         val profile = LanguagePreferences.of(stored)
         val item = library.item(profileId, request.meta)
@@ -312,8 +315,8 @@ class PlayerAppHandoff internal constructor(
         val handed = when {
             local != null -> local.subtitles.map { PlayerAppSubtitle(it.path, local = true, it.title, it.language) }
             // A player app takes its subtitles up front: what Tortuga's player adds as the file opens.
-            app.capabilities.subtitles -> subtitles.resolve(request.subtitleRequest(request.stream, stream), readingAddons(TAG) { installedAddons() }.orEmpty(), profile.subtitleWanted)
-                .added.map { PlayerAppSubtitle(it.url, local = false, it.title, it.language) }
+            app.capabilities.subtitles -> findSubtitles(request, resolved, profile.subtitleWanted)
+                .map { PlayerAppSubtitle(it.url, local = false, it.title, it.language) }
             else -> emptyList()
         }
         val shown = TrackChooser.external(handed.map { it.language }, profile.subtitles)
@@ -331,12 +334,22 @@ class PlayerAppHandoff internal constructor(
         return Prepared(media, startSeek(item, request.videoId, start), knownDuration, stored.watchedThresholdPercent, watched)
     }
 
+    /**
+     * The subtitles Tortuga's player would add for [resolved], by its hash where the server tells it in time, from the
+     * addons that answer within [SUBTITLES_WAIT]: a slow one doesn't hold the player up.
+     */
+    private suspend fun findSubtitles(request: PlayRequest, resolved: ResolveResult.Resolved, wanted: List<String>): List<ExternalSubtitle> {
+        val hash = resolved.stream.videoHash ?: resolved.pendingHash?.let { withTimeoutOrNull(HASH_WAIT) { it() } }
+        val query = request.subtitleRequest(request.stream, resolved.stream.copy(videoHash = hash))
+        return subtitles.resolve(query, readingAddons(TAG) { installedAddons() }.orEmpty(), wanted, within = SUBTITLES_WAIT).added
+    }
+
     /** [request]'s stream resolved as the player resolves it; null after a failure, shown as the player words it. */
-    private suspend fun resolve(request: PlayRequest): ResolvedStream? {
-        val result = request.stream.request()?.let { resolver.resolve(it) } ?: ResolveResult.Failed(ResolveFailure.UnsupportedUrl)
+    private suspend fun resolve(request: PlayRequest): ResolveResult.Resolved? {
+        val result = request.stream.request()?.let { resolver.resolveHead(it) } ?: ResolveResult.Failed(ResolveFailure.UnsupportedUrl)
         return when (result) {
             is ResolveResult.Resolved -> {
-                val errorVideo = result.stream.errorVideo ?: return result.stream
+                val errorVideo = result.stream.errorVideo ?: return result
                 // Tortuga's player shows the same error, with the message to watch.
                 val failure = PlaybackFailure.ErrorVideo(errorVideo, request.meta.isEpisode(request.videoId), request.meta.type == "movie")
                 failed(request, failure.displayText)
@@ -768,6 +781,10 @@ class PlayerAppHandoff internal constructor(
 
         /** The prompts kept on this device, the oldest dropped first. */
         const val MAX_PROMPTS = 50
+
+        /** How long a hand-off waits for the stream's hash, then for the subtitle addons. */
+        val HASH_WAIT = 2.seconds
+        val SUBTITLES_WAIT = 4.seconds
 
         /** How long a kept launch waits for its player's answer after a restart. */
         val PENDING_LIFETIME = 24.hours

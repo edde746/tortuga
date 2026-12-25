@@ -2,6 +2,7 @@ package com.edde746.tortuga.playback.subtitles
 
 import com.edde746.tortuga.addons.AddonAggregator
 import com.edde746.tortuga.addons.AddonError
+import com.edde746.tortuga.addons.AddonLoadable
 import com.edde746.tortuga.addons.Loadable
 import com.edde746.tortuga.lang.LanguageTags
 import com.edde746.tortuga.log.Log
@@ -13,7 +14,8 @@ import com.edde746.tortuga.model.Subtitles
 import com.edde746.tortuga.model.withExtra
 import com.edde746.tortuga.net.WebUrl
 import com.edde746.tortuga.strings.T
-import kotlinx.coroutines.flow.last
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration
 
 /**
  * An external subtitle for the player (`PlayerEngine.addSubtitle`). [url] can carry a key, so [toString] leaves it out.
@@ -56,9 +58,9 @@ data class SubtitleRequest(
  *
  * - Order: the stream's own first (they are made for that file), then each addon's in installed order, each list in
  *   the order the addon sent it (OpenSubtitles puts hash matches first).
+ * - An address on Stremio's own streaming server becomes the file's it converts ([subtitleFileUrl]).
  * - Duplicates (the same URL twice) are dropped, and so is an address that is neither a web nor a `data:` one.
  * - Languages: the addon's code becomes a BCP 47 tag ([LanguageTags]: `eng` → `en`, `pob` → `pt-BR`). A `lang` that
- * - An address on Stremio's own streaming server becomes the file's it converts ([subtitleFileUrl]).
  *   is no code ("English") is kept without a language and named by its text, as the SDK has clients show it.
  * - [FoundSubtitles.added]: up to [maxPerLanguage] per wanted language, most wanted language first, exact tags
  *   (`pt-BR`) before the bare language (`pt`), then the stream's own in every other language. Adding every result
@@ -78,10 +80,18 @@ class SubtitleResolver(
     /**
      * @param addons the installed addons in order; those serving subtitles for the video are asked.
      * @param wanted canonical language tags, most wanted first.
+     * @param within how long to wait for the addons: what they answered by then counts.
      */
-    suspend fun resolve(request: SubtitleRequest, addons: List<Descriptor>, wanted: List<String>): FoundSubtitles {
+    suspend fun resolve(
+        request: SubtitleRequest,
+        addons: List<Descriptor>,
+        wanted: List<String>,
+        within: Duration = Duration.INFINITE,
+    ): FoundSubtitles {
         var complete = true
-        val fromAddons = aggregator.subtitles(addons, request.type, request.videoId, extra(request)).last()
+        var answers = emptyList<AddonLoadable<List<Subtitles>>>()
+        withTimeoutOrNull(within) { aggregator.subtitles(addons, request.type, request.videoId, extra(request)).collect { answers = it } }
+        val fromAddons = answers
             .flatMap { loadable ->
                 when (val state = loadable.state) {
                     is Loadable.Ready -> state.content.map { Candidate(it, loadable.addon.manifest.name, own = false) }
@@ -90,7 +100,10 @@ class SubtitleResolver(
                         if (transient(state.error)) complete = false
                         emptyList()
                     }
-                    Loadable.Loading -> emptyList()
+                    Loadable.Loading -> {
+                        complete = false
+                        emptyList()
+                    }
                 }
             }
         return pick(request.streamSubtitles.map { Candidate(it, request.streamAddonName, own = true) } + fromAddons, wanted).copy(complete = complete)

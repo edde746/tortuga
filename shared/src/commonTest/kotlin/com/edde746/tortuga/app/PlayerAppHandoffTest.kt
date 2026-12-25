@@ -36,6 +36,7 @@ import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
 import com.edde746.tortuga.trackers.TrackerFixture
 import dev.edde746.trackers.TrackerService
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -124,6 +125,24 @@ class PlayerAppHandoffTest {
         app.playback.play(w.movie(), VLC.id)
         w.settle()
         assertEquals(2, w.platform.playbacks.size, "a room follows Tortuga's player")
+        app.close()
+    }
+
+    @Test
+    fun aSubtitleAddonThatDoesntAnswerHoldsThePlayerUpForSecondsOnly() = runTest {
+        val w = PlayerAppsWorld(this)
+        w.serveHostedLinks()
+        w.routes["subs.example.com"] = { json("""{"subtitles":[{"id":"1","url":"https://subs.example.com/file/1.srt","lang":"eng"}]}""") }
+        w.routes["slow.example.com"] = { awaitCancellation() }
+        fun manifest(name: String) = """{"id":"org.example.$name","version":"1.0.0","name":"$name","types":["movie"],"resources":["subtitles"]}"""
+        w.data.addons.install(w.profileId, SUBTITLE_ADDON.transportUrl, manifest("subs"))
+        w.data.addons.install(w.profileId, "https://slow.example.com/manifest.json", manifest("slow"))
+        w.data.settings.set(w.profileId, ProfileSetting.SubtitleLanguages, listOf("en"))
+        val app = w.open()
+
+        app.playback.play(w.movie(), VLC.id)
+        w.advance(6.seconds)
+        assertEquals(listOf("https://subs.example.com/file/1.srt"), w.launcher.media.subtitles.map { it.url }, "what the other addon sent")
         app.close()
     }
 
