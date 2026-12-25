@@ -246,6 +246,7 @@
 	}
 	.policy-grid {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: 2.5rem;
 	}
 	.toc ol {
@@ -346,7 +347,7 @@
 		padding: 0.1em 0.4em;
 		border-radius: 6px;
 		background: var(--fill);
-		white-space: nowrap;
+		overflow-wrap: anywhere;
 	}
 	article a {
 		color: var(--teal);

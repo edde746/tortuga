@@ -77,6 +77,7 @@
 		text-decoration: none;
 	}
 	.brand :global(.brand-mark) {
+		flex: none;
 		width: 1.15em;
 		height: auto;
 		color: var(--cream);
@@ -108,6 +109,32 @@
 		}
 		nav a {
 			padding-inline: 0.6em;
+		}
+	}
+	/* The mark, the name and three links in one row down to 320 px. */
+	@media (max-width: 479px) {
+		.bar {
+			gap: 0.5rem;
+		}
+		.site-header .brand {
+			gap: 0.4rem;
+			font-size: 1.25rem;
+		}
+		nav ul {
+			gap: 0;
+		}
+		nav a {
+			padding-inline: 0.45em;
+			font-size: 0.875rem;
+		}
+	}
+	@media (max-width: 359px) {
+		.site-header .brand {
+			font-size: 1.125rem;
+		}
+		nav a {
+			padding-inline: 0.3em;
+			font-size: 0.8125rem;
 		}
 	}
 
