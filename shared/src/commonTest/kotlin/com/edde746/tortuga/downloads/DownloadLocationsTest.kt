@@ -2,8 +2,12 @@ package com.edde746.tortuga.downloads
 
 import com.edde746.tortuga.data.downloads.NewDownload
 import com.edde746.tortuga.data.settings.DeviceSetting
+import com.edde746.tortuga.playback.resolve.headers
 import com.edde746.tortuga.playback.resolve.lcgBytes
 import com.edde746.tortuga.playback.session.urlStream
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
 import kotlinx.io.buffered
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
@@ -170,6 +174,27 @@ class DownloadLocationsTest {
         h.settle()
         assertEquals(files.drop(1), files.filter(SystemFileSystem::exists))
         assertNotNull(manager.localVideo(h.profileId, SHOW.id, "tt0903747:1:1"))
+    }
+
+    @Test
+    fun anEpisodeQueuedFromTheSavedTitleKeepsTheAddonsPicturesWhenItsCardIsGone() = downloadsTest(fake = true) { h ->
+        h.serveCdn(bytes)
+        h.routes["img.example"] = { respond(ByteArray(10), HttpStatusCode.OK, headers(HttpHeaders.ContentType to "image/jpeg")) }
+        h.platform.locationList = listOf(h.device, h.card)
+        h.data.deviceSettings.set(DeviceSetting.DownloadLocation, h.card.id)
+        val manager = h.install()
+        manager.enqueue(h.profileId, SHOW, "tt0903747:1:1", cdnChoice("1.mkv"))
+        h.settle()
+        h.complete(h.fakeTransport.started.single())
+        val saved = assertNotNull(manager.savedMeta("series", SHOW.id))
+        assertTrue(assertNotNull(saved.preview.poster).startsWith("file:"), saved.preview.poster)
+        h.platform.locationList = listOf(h.device)
+
+        manager.enqueue(h.profileId, saved, "tt0903747:1:2", cdnChoice("2.mkv"))
+
+        val meta = assertNotNull(h.data.downloads.savedMeta(SHOW.id)?.meta)
+        assertEquals("https://img.example/bb.jpg", meta.preview.poster)
+        assertEquals("https://img.example/1-1.jpg", meta.video("tt0903747:1:1")?.thumbnail)
     }
 
     @Test

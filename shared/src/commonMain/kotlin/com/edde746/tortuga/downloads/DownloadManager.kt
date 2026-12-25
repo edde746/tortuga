@@ -245,8 +245,10 @@ class DownloadManager internal constructor(
         require(!meta.preview.isLive) { "a live title can't be downloaded" }
         started.await()
         userActed()
+        // Before the location: a title whose artwork's own is gone loses the addresses with it.
+        val known = withAddonPictures(meta)
         chooseLocation(meta.id)
-        val id = insert(profileId, withAddonPictures(meta), videoId, choice, keepSynced = false).id
+        val id = insert(profileId, known, videoId, choice, keepSynced = false).id
         wake()
         return download(id) ?: error("download $id vanished")
     }
