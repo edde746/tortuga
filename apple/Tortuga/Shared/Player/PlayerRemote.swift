@@ -32,9 +32,10 @@ struct VideoLayerButtonStyle: ButtonStyle {
 /// Swipes on the Siri Remote's touch surface, as the system player takes them. Horizontal: a drag along the timeline
 /// once the finger has clearly travelled (`SurfaceSwipe`'s dead zone, so the roll of a finger clicking the surface
 /// never scrubs), the preview following the finger from where the bar stands (a swipe across the whole surface crosses
-/// the whole video), until Select commits it or Back drops it, as the store's scrub does; only while `scrubs`. A click
-/// while the finger is down makes the rest of the touch the click's: it scrubs no more. Down: the playback info (the
-/// panel's Info tab); only while `opensInfo`. Everything else stays with the focus engine.
+/// the whole video), until Select or Play/Pause commits it or Back drops it, as the store's scrub does; only one that
+/// begins while `scrubs`, which then runs to its end: its first step brings the controls up, and `scrubs` is false until
+/// the timeline has focus. A click while the finger is down makes the rest of the touch the click's: it scrubs no more.
+/// Down: the playback info (the panel's Info tab); only while `opensInfo`. Everything else stays with the focus engine.
 struct RemoteSwipe: UIViewRepresentable {
     let store: PlayerStore
     let scrubs: Bool
@@ -51,8 +52,8 @@ struct RemoteSwipe: UIViewRepresentable {
 
     func updateUIView(_ view: SwipeHost, context: Context) {
         context.coordinator.store = store
-        context.coordinator.scrub.isEnabled = scrubs
-        context.coordinator.info.isEnabled = opensInfo
+        context.coordinator.scrubs = scrubs
+        context.coordinator.opensInfo = opensInfo
     }
 
     static func dismantleUIView(_ view: SwipeHost, coordinator: Coordinator) {
@@ -104,6 +105,10 @@ struct RemoteSwipe: UIViewRepresentable {
         let info = UISwipeGestureRecognizer()
         let clicks = ClickWatch()
         var store: PlayerStore?
+        /// Whether a swipe that begins now scrubs, and one down opens the info. Asked as one begins, rather than turning
+        /// the recognizers off, which cancels a swipe under way.
+        var scrubs = false
+        var opensInfo = false
         private let swipe = SurfaceSwipe()
 
         override init() {
@@ -147,7 +152,9 @@ struct RemoteSwipe: UIViewRepresentable {
         }
 
         func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            if gestureRecognizer === info { return opensInfo }
             guard let pan = gestureRecognizer as? UIPanGestureRecognizer else { return true }
+            guard scrubs else { return false }
             let velocity = pan.velocity(in: pan.view)
             return abs(velocity.x) > abs(velocity.y)
         }
