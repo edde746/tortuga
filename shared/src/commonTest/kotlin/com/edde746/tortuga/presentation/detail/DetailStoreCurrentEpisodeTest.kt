@@ -281,6 +281,30 @@ class DetailStoreCurrentEpisodeTest {
         assertEquals(episode(3, 1), state.shownEpisode, "brought to the season's first too: the list was elsewhere")
     }
 
+    /** An episode skipped before, finished: Play keeps leading to the one after the last watched, and the list goes there. */
+    @Test
+    fun anEarlierEpisodeFinishedBringsTheListBackToWherePlayLeads() = runTest {
+        val f = fixture()
+        f.leaveAt(episode(2, 7))
+        val covered = MutableStateFlow(false)
+        val store = f.store(videoId = episode(1, 3), covered = covered)
+        runCurrent()
+        assertEquals(episode(1, 3), store.state.value.currentEpisode)
+        store.episodeShown()
+        covered.value = true
+        runCurrent()
+        f.data.library.upsertFromMeta("p", SNAPSHOT)
+        f.data.library.markVideoWatched("p", META, episode(1, 3), true)
+        runCurrent()
+        covered.value = false
+        runCurrent()
+        val state = store.state.value
+        assertEquals(episode(2, 7), state.primaryAction?.videoId)
+        assertEquals(2, state.selectedSeason)
+        assertEquals(episode(2, 7), state.currentEpisode)
+        assertEquals(episode(2, 7), state.shownEpisode)
+    }
+
     @Test
     fun anotherSeasonChosenStaysAsTheCurrentEpisodeMovesOnAndItsSeasonBringsItBack() = runTest {
         val f = fixture()

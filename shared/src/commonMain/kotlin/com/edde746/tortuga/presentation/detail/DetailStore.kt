@@ -492,6 +492,9 @@ class DetailStore internal constructor(
     /** The primary action's video in the state built last, to see it move on. */
     private var seenPrimary: String? = null
 
+    /** [currentEpisode] as a screen covered the page, where it wasn't watched then; null while the page shows. */
+    private var leftUnwatched: String? = null
+
     /** The season and the list follow [currentEpisode] as it moves on: not after a mark made here, until the page is covered. */
     private var followsCurrent = true
 
@@ -667,6 +670,7 @@ class DetailStore internal constructor(
                 hidden = it
                 if (it) {
                     followsCurrent = true
+                    leftUnwatched = currentEpisode?.takeIf { episode -> marks?.isWatched(episode) == false }
                     // The user is elsewhere: an action not done yet, or a stream still being found, never runs later.
                     videoActionDone = true
                     cancelPick()
@@ -674,6 +678,7 @@ class DetailStore internal constructor(
                 if (!it) {
                     showEntryTitle()
                     if (stale) publish()
+                    leftUnwatched = null
                 }
             }
         }
@@ -1749,7 +1754,7 @@ class DetailStore internal constructor(
         val sums = watchedSums(meta, seasonVideos, marks, released, now)
         val watched = if (hasEpisodes) sums.watched else item?.isWatched == true
         val seasons = seasonVideos.keys.toList()
-        followCurrent(meta, seasonVideos, primary?.videoId)
+        followCurrent(meta, seasonVideos, primary?.videoId, marks)
         val selected = selectedSeason(meta, seasons)
         val episodes = if (selected != null) seasonVideos[selected].orEmpty() else meta.episodes
         val trailers = trailers(meta.preview.trailerStreams).reusing(previous?.trailers)
@@ -2071,10 +2076,11 @@ class DetailStore internal constructor(
 
     /**
      * Sets [currentEpisode] as the page opens, the list brought to it unless it is its season's first, then moves it on
-     * with the primary action's video, [primary] now: the season and the list following it ([followsCurrent]) unless
-     * another season was chosen, else the season shown kept.
+     * with the primary action's video, [primary] now, as that moves on or once the current episode was watched while a
+     * screen covered the page ([leftUnwatched]: one skipped before, which leaves [primary] where it was): the season and
+     * the list following it ([followsCurrent]) unless another season was chosen, else the season shown kept.
      */
-    private fun followCurrent(meta: MetaItem, seasonVideos: Map<Int, List<Video>>, primary: String?) {
+    private fun followCurrent(meta: MetaItem, seasonVideos: Map<Int, List<Video>>, primary: String?, marks: WatchedBitField) {
         val seen = seenPrimary
         seenPrimary = primary
         val current = currentEpisode
@@ -2089,7 +2095,8 @@ class DetailStore internal constructor(
             }
             return
         }
-        if (primary == null || seen == null || primary == seen || primary == current) return
+        val finished = current == leftUnwatched && marks.isWatched(current)
+        if (primary == null || seen == null || primary == current || primary == seen && !finished) return
         val season = meta.seasonOf(primary)
         val shown = chosenSeason ?: keptSeason ?: meta.seasonOf(current)
         currentEpisode = primary
