@@ -3,6 +3,7 @@ package com.edde746.tortuga.ui.library
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -37,6 +38,9 @@ import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.platform.Font
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.edde746.tortuga.downloads.DownloadStatus
@@ -55,6 +59,7 @@ import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
 import com.edde746.tortuga.ui.adaptive.AdaptiveLayout
 import com.edde746.tortuga.ui.components.OverlayHostBox
+import com.edde746.tortuga.ui.interfaceLanguages
 import com.edde746.tortuga.ui.probe.FocusedProbe
 import com.edde746.tortuga.ui.probe.LocalLayoutProbe
 import com.edde746.tortuga.ui.theme.TortugaColors
@@ -291,6 +296,32 @@ class DownloadsScreenTest {
         assertEquals("downloads.keepSynced", probe.focused, "back from Keep synced")
     }
 
+    /**
+     * On a 360 dp phone, in Android's font (Roboto) and every language, the storage line keeps to one line with Pause all
+     * and Resume all both there, and both buttons show their labels whole.
+     */
+    @Test
+    fun onAPhoneTheStorageLineKeepsItsWidthBesideBothButtonsInEveryLanguage() {
+        val wrong = mutableListOf<String>()
+        try {
+            for (language in interfaceLanguages) {
+                T.locale = language
+                val downloads = T.downloads
+                val both = loaded.copy(storage = downloads.storage("7.6 GB", "40 GB"), pauseAllText = downloads.pauseAll, resumeAllText = downloads.resumeAll)
+                runComposeUiTest {
+                    downloads(FormFactor.HANDHELD, 360, font = roboto) { both }
+                    for (text in listOfNotNull(both.storage, both.pauseAllText, both.resumeAllText)) {
+                        val layout = layout(text)
+                        if (layout.lineCount > 1 || layout.isLineEllipsized(0)) wrong += "\"$text\" takes ${layout.lineCount} lines or is cut ($language)"
+                    }
+                }
+            }
+        } finally {
+            T.locale = "en"
+        }
+        assertTrue(wrong.isEmpty(), wrong.joinToString("\n"))
+    }
+
     /** On TV, with rules but nothing downloaded, the section opens with focus on the Keep synced row. */
     @Test
     fun onTvWithNothingDownloadedTheSectionOpensOnTheKeepSyncedRow() = runComposeUiTest {
@@ -403,10 +434,12 @@ class DownloadsScreenTest {
     }
 
     /** Whether [text]'s lines run past its line limit or its box. */
-    private fun ComposeUiTest.cut(text: String): Boolean {
+    private fun ComposeUiTest.cut(text: String): Boolean = layout(text).didOverflowHeight
+
+    private fun ComposeUiTest.layout(text: String): TextLayoutResult {
         val layouts = mutableListOf<TextLayoutResult>()
         onNode(hasText(text), useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
-        return layouts.single().didOverflowHeight
+        return layouts.single()
     }
 
     private fun ComposeUiTest.downloads(
@@ -418,16 +451,23 @@ class DownloadsScreenTest {
         onPlayWith: (Long, String) -> Unit = { _, _ -> },
         height: Int = 800,
         fontScale: Float = 1f,
+        font: FontFamily? = null,
         state: () -> DownloadsUiState,
     ) = setContent {
         CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
             TortugaTheme {
-                Box(Modifier.size(width.dp, height.dp)) {
-                    AdaptiveLayout(formFactor) { screen(state(), onOpen, onPerform, onPauseAll, onPlayWith) }
+                val type = MaterialTheme.typography
+                val typography = if (font == null) type else type.copy(bodyMedium = type.bodyMedium.copy(fontFamily = font), labelLarge = type.labelLarge.copy(fontFamily = font))
+                MaterialTheme(typography = typography) {
+                    Box(Modifier.size(width.dp, height.dp)) {
+                        AdaptiveLayout(formFactor) { screen(state(), onOpen, onPerform, onPauseAll, onPlayWith) }
+                    }
                 }
             }
         }
     }
+
+    private val roboto = FontFamily(Font("fonts/Roboto-Medium.ttf", FontWeight.Medium))
 
     @Composable
     private fun screen(

@@ -5,6 +5,7 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -247,45 +248,50 @@ private fun KeepSyncedLinkRow(link: KeepSyncedLink, focus: FocusMemory, onOpen: 
 }
 
 /**
- * The storage used and free, then Pause all and Resume all while they apply, at the end. Down from them lands on what
- * is under them ([below]): the Keep synced row, else the first title when it is a film (its row, not the ⋮ beside it
- * that a wider label would put under them); else a series' heading by Compose's own pick, its ⋮ being the heading's
- * one stop ([GroupHeading]).
+ * The storage used and free, then Pause all and Resume all while they apply, at the end, or on the lines under it where
+ * they don't fit beside it (a phone, by the language). Down from them lands on what is under them ([below]): the Keep
+ * synced row, else the first title when it is a film (its row, not the ⋮ beside it that a wider label would put under
+ * them); else a series' heading by Compose's own pick, its ⋮ being the heading's one stop ([GroupHeading]).
  */
 @Composable
 private fun Toolbar(state: DownloadsUiState, focus: FocusMemory, intents: DownloadsIntents, below: String?) {
-    Row(
+    FlowRow(
         Modifier
             .fillMaxWidth()
             .padding(bottom = 8.dp)
             .focusProperties { onExit = { if (requestedFocusDirection == FocusDirection.Down && below != null) focus.focus(below) } }
             .focusGroup(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             state.storage,
             style = MaterialTheme.typography.bodyMedium,
             color = TortugaColors.TextMuted,
-            modifier = Modifier.weight(1f).padding(start = RowInset).layoutProbe("downloads.storage"),
+            modifier = Modifier.padding(start = RowInset, end = 8.dp).layoutProbe("downloads.storage"),
         )
-        state.pauseAllText?.let {
-            TortugaButton(
-                it,
-                intents.pauseAll,
-                Modifier.rememberFocus(focus, FOCUS_PAUSE_ALL).layoutProbe("downloads.pauseAll"),
-                style = ButtonStyle.SECONDARY,
-                icon = TortugaIcons.Pause,
-            )
-        }
-        state.resumeAllText?.let {
-            TortugaButton(
-                it,
-                intents.resumeAll,
-                Modifier.rememberFocus(focus, FOCUS_RESUME_ALL).layoutProbe("downloads.resumeAll"),
-                style = ButtonStyle.SECONDARY,
-                icon = TortugaIcons.PlayArrow,
-            )
+        if (state.pauseAllText != null || state.resumeAllText != null) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                state.pauseAllText?.let {
+                    TortugaButton(
+                        it,
+                        intents.pauseAll,
+                        Modifier.rememberFocus(focus, FOCUS_PAUSE_ALL).layoutProbe("downloads.pauseAll"),
+                        style = ButtonStyle.SECONDARY,
+                        icon = TortugaIcons.Pause,
+                    )
+                }
+                state.resumeAllText?.let {
+                    TortugaButton(
+                        it,
+                        intents.resumeAll,
+                        Modifier.rememberFocus(focus, FOCUS_RESUME_ALL).layoutProbe("downloads.resumeAll"),
+                        style = ButtonStyle.SECONDARY,
+                        icon = TortugaIcons.PlayArrow,
+                    )
+                }
+            }
         }
     }
 }
