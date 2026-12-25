@@ -4,6 +4,7 @@ import com.edde746.tortuga.data.settings.ProfileSetting
 import com.edde746.tortuga.downloads.DownloadStatus
 import com.edde746.tortuga.downloads.DownloadStorage
 import com.edde746.tortuga.downloads.FILM
+import com.edde746.tortuga.downloads.KeepSynced
 import com.edde746.tortuga.downloads.QueuedEpisodes
 import com.edde746.tortuga.downloads.SHOW
 import com.edde746.tortuga.downloads.SeasonPick
@@ -11,9 +12,11 @@ import com.edde746.tortuga.downloads.TransferResult
 import com.edde746.tortuga.downloads.cdnChoice
 import com.edde746.tortuga.downloads.complete
 import com.edde746.tortuga.downloads.downloadsTest
+import com.edde746.tortuga.kids.KidsTitle
 import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.playback.resolve.lcgBytes
 import com.edde746.tortuga.playback.session.PlayRequest
+import com.edde746.tortuga.playback.session.urlStream
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
 import kotlinx.io.files.Path
@@ -115,6 +118,26 @@ class DownloadsStoreTest {
         state = store.state.value
         assertEquals(DownloadsBody.Empty(T.downloads.empty), state.body)
         assertNull(manager.localVideo(h.profileId, FILM.id, FILM.id))
+    }
+
+    @Test
+    fun aKidsProfileListsOnlyTheDownloadsItsRulesAllowAndKeepsNoOtherSynced() = downloadsTest(fake = true) { h ->
+        h.serveCdn(bytes)
+        h.serveStreams { videoId -> listOf(urlStream("https://cdn.example/${videoId.replace(':', '-')}.mkv")) }
+        h.data.settings.set(h.profileId, ProfileSetting.KidsAllowed, listOf(KidsTitle(FILM.id, "movie", FILM.name)))
+        h.data.settings.set(h.profileId, ProfileSetting.KidsBlocked, listOf(KidsTitle(SHOW.id, "series", SHOW.name)))
+        h.data.profiles.setKids(h.profileId, kids = true, homeCatalogs = emptyList())
+        val manager = h.install()
+        manager.enqueue(h.profileId, FILM, FILM.id, cdnChoice())
+        manager.enqueue(h.profileId, SHOW, "tt0903747:1:1", cdnChoice("pilot.mkv"))
+        manager.keepSynced(h.profileId, SHOW, KeepSynced(2))
+        h.settle()
+
+        val store = assertNotNull(h.graph.downloadsStore(h.profileId, Host()))
+        h.settle()
+        assertEquals(FILM.name, store.state.value.groups().single().title)
+        assertEquals(2, manager.all.value.size, "the rule of the blocked series queued nothing")
+        store.release()
     }
 
     @Test

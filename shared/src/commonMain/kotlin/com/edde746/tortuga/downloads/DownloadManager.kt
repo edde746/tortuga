@@ -13,6 +13,7 @@ import com.edde746.tortuga.data.downloads.WatchState
 import com.edde746.tortuga.data.library.WatchedBitField
 import com.edde746.tortuga.data.settings.DeviceSetting
 import com.edde746.tortuga.data.settings.DeviceSettings
+import com.edde746.tortuga.kids.KidsVerdict
 import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.model.Stream
@@ -1278,9 +1279,9 @@ class DownloadManager internal constructor(
 
     /**
      * Tops [profileId]'s rule for [metaId] up to its count of unwatched episodes downloaded ([topUp]). A paused rule
-     * doesn't run; unless [force]d, a rule run less than [ruleSpacing] ago waits. A run that throws is saved on the rule
-     * as failed ([KeepSyncedFailureKind.OTHER]) before the exception goes on. Returns what it queued; null when it
-     * didn't run.
+     * doesn't run, nor one of a title the kids profile doesn't allow; unless [force]d, a rule run less than
+     * [ruleSpacing] ago waits. A run that throws is saved on the rule as failed ([KeepSyncedFailureKind.OTHER]) before
+     * the exception goes on. Returns what it queued; null when it didn't run.
      */
     private suspend fun runRule(profileId: String, metaId: String, force: Boolean, known: MetaItem? = null): RuleRun? = syncLock.withLock {
         val rule = repo.rule(profileId, metaId)?.takeIf { !it.paused } ?: return@withLock null
@@ -1289,6 +1290,7 @@ class DownloadManager internal constructor(
         val now = env.clock.now().toEpochMilliseconds()
         val last = rule.lastRun
         if (!force && last != null && now - last < ruleSpacing(network).inWholeMilliseconds) return@withLock null
+        if (!env.allows(profileId, rule.type, metaId)) return@withLock null
         repo.setRuleRun(profileId, metaId, now)
         try {
             topUp(rule, known, now)
@@ -1553,6 +1555,7 @@ internal fun AppGraph.installDownloads(
         library = data.library,
         streamHistory = data.streamHistory,
         addons = { profileId -> addonRegistry(profileId).load() },
+        allows = { profileId, type, metaId -> kidsGate(profileId).verdict(type, metaId, preview = null) == KidsVerdict.Allowed },
         network = network,
         foreground = foreground,
         userAgent = TortugaHttpClient.userAgent(appVersion),

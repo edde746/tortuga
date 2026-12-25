@@ -7,6 +7,7 @@ import com.edde746.tortuga.downloads.KeepSyncedFailure
 import com.edde746.tortuga.downloads.KeepSyncedFailureKind
 import com.edde746.tortuga.downloads.KeepSyncedNotice
 import com.edde746.tortuga.downloads.KeepSyncedRule
+import com.edde746.tortuga.kids.KidsGate
 import com.edde746.tortuga.net.NetworkState
 import com.edde746.tortuga.presentation.settings.AccountText
 import com.edde746.tortuga.strings.T
@@ -33,6 +34,8 @@ import kotlinx.coroutines.launch
  * - [stop] asks first ([KeepSyncedUiState.stopDialog]); [confirmStop] stops the rule and, when asked, deletes the
  *   downloads it queued, the one playing once it ends ([DownloadManager.stopKeepSynced]); [dismissStop] keeps it.
  * - An action that fails says so ([KeepSyncedUiState.notice]).
+ * - On a kids profile ([kids]) the rule of a title it doesn't allow isn't listed; it stays, and queues nothing meanwhile
+ *   ([DownloadManager]).
  *
  * Call everything on the main thread; [release] ends it.
  */
@@ -43,10 +46,14 @@ class KeepSyncedStore internal constructor(
     private val host: DownloadsHost,
     private val now: () -> Long,
     parentScope: CoroutineScope,
+    /** The profile's kids rules; without them every rule is listed. */
+    private val kids: KidsGate? = null,
 ) {
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
 
+    /** The rules listed: [all] but those of titles a kids profile doesn't allow. */
     private var rules: List<KeepSyncedRule> = emptyList()
+    private var all: List<KeepSyncedRule> = emptyList()
     private var rulesKnown = false
     private var list: List<Download> = emptyList()
     private var online = network.value.online
@@ -65,11 +72,12 @@ class KeepSyncedStore internal constructor(
     init {
         scope.launch {
             downloads.keepSyncedRules(profileId).collect {
-                rules = it
+                all = it
                 rulesKnown = true
                 publish()
             }
         }
+        kids?.let { gate -> scope.launch { gate.changes.collect { publish() } } }
         scope.launch {
             downloads.downloads(profileId).collect {
                 list = it
@@ -141,6 +149,7 @@ class KeepSyncedStore internal constructor(
     }
 
     private fun publish() {
+        rules = if (kids == null) all else all.filter { kids.shows(it.type, it.metaId, preview = null) }
         mutableState.value = buildState()
         followAgo()
     }
@@ -167,12 +176,14 @@ class KeepSyncedStore internal constructor(
         // A rule gone meanwhile (stopped on another screen) is no longer asked about.
         val asked = stopping?.let { metaId -> rules.firstOrNull { it.metaId == metaId } }
         if (asked == null) stopping = null
+        // On a kids profile, rules waiting for their titles' verdicts.
+        val judging = kids != null && all.any { kids.verdictNow(it.type, it.metaId, preview = null) == null }
         val time = now()
         return KeepSyncedUiState(
             title = text.title,
             note = text.note.takeIf { rules.isNotEmpty() },
             body = when {
-                !rulesKnown -> KeepSyncedBody.Loading
+                !rulesKnown || rules.isEmpty() && judging -> KeepSyncedBody.Loading
                 rules.isEmpty() -> KeepSyncedBody.Empty(text.empty)
                 else -> KeepSyncedBody.Rules(rules.map { row(it, bySeries[it.metaId].orEmpty(), time) })
             },

@@ -7,6 +7,8 @@ import com.edde746.tortuga.downloads.Download
 import com.edde746.tortuga.downloads.DownloadManager
 import com.edde746.tortuga.downloads.DownloadStatus
 import com.edde746.tortuga.downloads.DownloadStorage
+import com.edde746.tortuga.downloads.KeepSyncedRule
+import com.edde746.tortuga.kids.KidsGate
 import com.edde746.tortuga.net.NetworkState
 import com.edde746.tortuga.playback.players.PlayerApp
 import com.edde746.tortuga.playback.session.localPlayRequest
@@ -54,6 +56,8 @@ import kotlinx.coroutines.launch
  * - [cacheWording]: failures may speak of instant (cached) streams; Apple builds never do.
  * - While the profile has Keep synced rules, a row leads to their screen ([DownloadsUiState.keepSynced],
  *   [openKeepSynced]).
+ * - On a kids profile ([kids]) the downloads and rules of a title it doesn't allow aren't listed; the files stay, and
+ *   count as storage used.
  *
  * With the profile's settings blurring unwatched episodes, a row that shows an episode's still blurs it while its
  * title's library item has the episode neither watched nor started ([hidesSpoilers]), as Detail and the Calendar do.
@@ -70,13 +74,17 @@ class DownloadsStore internal constructor(
     parentScope: CoroutineScope,
     /** This device's player apps as they're found, where they can open the downloads' files; null otherwise. */
     private val playerApps: Flow<List<PlayerApp>>? = null,
+    /** The profile's kids rules; without them every download is listed. */
+    private val kids: KidsGate?,
     settings: Flow<ProfileSettings>,
     /** The profile's library item of a title, by its id. */
     private val libraryItem: (metaId: String) -> Flow<LibraryItem?>,
 ) {
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
 
+    /** The downloads listed: [all] but those of titles a kids profile doesn't allow. */
     private var list: List<Download> = emptyList()
+    private var all: List<Download> = emptyList()
     private var listKnown = false
     private var storage: DownloadStorage? = null
     private var online = network.value.online
@@ -94,8 +102,7 @@ class DownloadsStore internal constructor(
      */
     private var revealed: Set<Long>? = emptySet()
 
-    /** How many Keep synced rules the profile has. */
-    private var rules = 0
+    private var rules: List<KeepSyncedRule> = emptyList()
 
     /** The group [deleteGroup] asks about; null while nothing is asked. */
     private var deleting: String? = null
@@ -106,7 +113,7 @@ class DownloadsStore internal constructor(
     init {
         scope.launch {
             downloads.downloads(profileId).collect {
-                list = it
+                all = it
                 listKnown = true
                 publish()
             }
@@ -151,10 +158,11 @@ class DownloadsStore internal constructor(
         }
         scope.launch {
             downloads.keepSyncedRules(profileId).collect {
-                rules = it.size
+                rules = it
                 publish()
             }
         }
+        kids?.let { gate -> scope.launch { gate.changes.collect { publish() } } }
         downloads.refreshStorage()
     }
 
@@ -299,6 +307,7 @@ class DownloadsStore internal constructor(
     }
 
     private fun publish() {
+        list = if (kids == null) all else all.filter { kids.shows(it.type, it.metaId, preview = null) }
         mutableState.value = buildState()
     }
 
@@ -312,10 +321,13 @@ class DownloadsStore internal constructor(
         val waiting = stopped && list.any { it.status == DownloadStatus.QUEUED }
         val seen = revealed
         val blurs = { download: Download -> hidesSpoilers(blurUnwatched = seen != null, watched = seen != null && download.id in seen, started = false) }
+        // On a kids profile, downloads waiting for their verdicts.
+        val judging = kids != null && all.any { kids.verdictNow(it.type, it.metaId, preview = null) == null }
+        val rules = if (kids == null) rules.size else rules.count { kids.shows(it.type, it.metaId, preview = null) }
         return DownloadsUiState(
             title = text.title,
             body = when {
-                !listKnown -> DownloadsBody.Loading
+                !listKnown || list.isEmpty() && judging -> DownloadsBody.Loading
                 list.isEmpty() -> DownloadsBody.Empty(text.empty)
                 else -> DownloadsBody.Groups(DownloadRows.groups(list, online, cacheWording, playsWith = playWith != null, blurs))
             },
