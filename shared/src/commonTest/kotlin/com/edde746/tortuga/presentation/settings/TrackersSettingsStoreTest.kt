@@ -235,7 +235,7 @@ class TrackersSettingsStoreTest {
         s.store.openInBrowser()
         assertEquals(listOf("https://relay.example/v1/trackers/oauth/mal/own"), phone.opened)
         assertTrue(s.host.opened.isEmpty())
-        s.f.settle()
+        s.f.advance(2.seconds)
         assertEquals(listOf("ttp_proof"), relay.collected)
         assertNull(s.state.connect)
         assertEquals("Connected as \u2068kai\u2069", s.row().status)

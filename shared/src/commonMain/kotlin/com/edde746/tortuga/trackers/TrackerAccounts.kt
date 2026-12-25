@@ -185,9 +185,16 @@ class TrackerAccounts internal constructor(
             // Each side's failure ends only its own wait until the select takes it: a supervisor scope.
             supervisorScope {
                 val elsewhere = async { relay.poll(service, start.session) }
-                val here = async { browserProof(service, receiver, openReceiver, state)?.let { relay.collect(service, start.session, it) } }
+                val here = async { browserProof(service, receiver, openReceiver, state) }
                 try {
-                    select { elsewhere.onAwait { it }; here.onAwait { it } }
+                    select {
+                        elsewhere.onAwait { it }
+                        here.onAwait { proof ->
+                            // Collecting ends the session, which a poll still open would hear as its failure.
+                            elsewhere.cancel()
+                            proof?.let { relay.collect(service, start.session, it) }
+                        }
+                    }
                 } finally {
                     elsewhere.cancel()
                     here.cancel()

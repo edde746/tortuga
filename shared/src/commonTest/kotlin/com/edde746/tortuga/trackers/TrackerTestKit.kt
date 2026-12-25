@@ -326,8 +326,11 @@ internal class FakeRelay : OAuthRelay {
 
     override suspend fun poll(service: TrackerService, session: String): RelayResult? = result.await()
 
+    /** Ends the session, as the relay does: a poll still open fails before the proof has its answer. */
     override suspend fun collect(service: TrackerService, session: String, proof: String): RelayResult {
         collected += proof
+        result.completeExceptionally(TrackerException.SignIn(service, "the relay session was already used"))
+        delay(1.seconds)
         return proofResult
     }
 }
