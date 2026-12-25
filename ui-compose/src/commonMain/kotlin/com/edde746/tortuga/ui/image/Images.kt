@@ -26,11 +26,17 @@ import coil3.compose.LocalPlatformContext
 import coil3.compose.setSingletonImageLoaderFactory
 import coil3.disk.DiskCache
 import coil3.PlatformContext
+import coil3.Uri
 import coil3.decode.DataSource
+import coil3.filePath
+import coil3.intercept.Interceptor
 import coil3.network.ktor3.KtorNetworkFetcherFactory
+import coil3.request.ErrorResult
 import coil3.request.ImageRequest
+import coil3.request.ImageResult
 import coil3.request.crossfade
 import coil3.request.transformations
+import coil3.toUri
 import com.edde746.tortuga.ui.probe.perfImage
 import io.ktor.client.HttpClient
 import okio.Path.Companion.toOkioPath
@@ -38,31 +44,69 @@ import java.io.File
 import java.nio.channels.FileChannel
 import java.nio.channels.OverlappingFileLockException
 import java.nio.file.Files
+import java.nio.file.InvalidPathException
+import java.nio.file.Path
 import java.nio.file.StandardOpenOption
 import java.nio.file.attribute.PosixFilePermissions
 
 /**
  * Makes Coil load images through the app's [http] client (`AppGraph.http`: its User-Agent, proxy and TLS settings)
  * and decode them through the platform's [addDecoders], with a short crossfade ([RemoteImage] fades its own in), keeping
- * them on disk in [directory] ([artworkImageLoader]). Call once, at the root of the app, before any [RemoteImage].
+ * them on disk in [directory] ([artworkImageLoader]). Files are read only from [artworkFolders], the folders artwork is
+ * saved in with downloads. Call once, at the root of the app, before any [RemoteImage].
  */
 // setSingletonImageLoaderFactory is Coil's documented Compose Multiplatform setup; it is marked experimental.
 @OptIn(ExperimentalCoilApi::class)
 @Composable
-fun ProvideImageLoader(http: HttpClient, directory: File) {
-    setSingletonImageLoaderFactory { context -> artworkImageLoader(context, http, directory) }
+fun ProvideImageLoader(http: HttpClient, directory: File, artworkFolders: () -> Set<String>) {
+    setSingletonImageLoaderFactory { context -> artworkImageLoader(context, http, directory, artworkFolders) }
 }
 
-/** [ProvideImageLoader]'s loader: its disk cache in [directory] ([openArtworkDiskCache]), not Coil's shared default. */
-internal fun artworkImageLoader(context: PlatformContext, http: HttpClient, directory: File): ImageLoader =
+/**
+ * [ProvideImageLoader]'s loader: its disk cache in [directory] ([openArtworkDiskCache]), not Coil's shared default, and
+ * its addresses checked ([ArtworkAddresses]).
+ */
+internal fun artworkImageLoader(context: PlatformContext, http: HttpClient, directory: File, artworkFolders: () -> Set<String>): ImageLoader =
     ImageLoader.Builder(context)
         .components {
+            add(ArtworkAddresses(artworkFolders))
             add(KtorNetworkFetcherFactory(httpClient = http))
             addDecoders()
         }
         .diskCache { openArtworkDiskCache(directory) }
         .crossfade(true)
         .build()
+
+/**
+ * Lets only web addresses, `data:` ones and files in [folders] through to Coil's fetchers. An image's address is an
+ * addon's text, and Coil also opens files: on Windows a path such as `file:////host/share/x.png` names another
+ * computer, which Windows signs in to with the user's credentials as it opens it. The check never touches the file.
+ */
+private class ArtworkAddresses(private val folders: () -> Set<String>) : Interceptor {
+    override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
+        val request = chain.request
+        val uri = when (val data = request.data) {
+            is String -> data.toUri()
+            is Uri -> data
+            else -> return chain.proceed()
+        }
+        return if (allows(uri)) chain.proceed() else ErrorResult(null, request, IllegalArgumentException("Not an image address the app opens"))
+    }
+
+    private fun allows(uri: Uri): Boolean = when (uri.scheme?.lowercase()) {
+        "http", "https", "data" -> true
+        null, "file" -> uri.filePath?.let(::saved) == true
+        else -> false
+    }
+
+    /** [path], as Coil would open it, lies in one of [folders]. */
+    private fun saved(path: String): Boolean = try {
+        val file = Path.of(path).normalize()
+        folders().any { file.startsWith(Path.of(it).normalize()) }
+    } catch (_: InvalidPathException) {
+        false
+    }
+}
 
 /**
  * Coil's disk cache in [directory] (the app's own, never the system's shared temporary folder, where other users could

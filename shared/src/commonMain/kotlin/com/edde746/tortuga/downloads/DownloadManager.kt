@@ -179,6 +179,13 @@ class DownloadManager internal constructor(
         wake()
     }
 
+    /** The folders [savedUrl] gave artwork from: a download's may be one the user has since changed from. */
+    private val shownArtworkFolders = MutableStateFlow<Set<String>>(emptySet())
+
+    /** The folders saved artwork is shown from: every location's now, and those of the `file://` URLs given out so far. */
+    val artworkFolders: Set<String>
+        get() = mutableLocations.value.locations.mapTo(HashSet()) { it.path } + shownArtworkFolders.value
+
     /** Where downloads can go now ([DownloadPlatform.locations]), and the one new downloads use. */
     val locations: StateFlow<DownloadLocations> = mutableLocations.asStateFlow()
 
@@ -1243,8 +1250,9 @@ class DownloadManager internal constructor(
     /** [url] as saved on the device: a `file://` URL where [artwork] has it under [locationId]'s directory, else [url]. */
     private fun savedUrl(url: String?, artwork: Map<String, String>, locationId: String?, locations: DownloadLocations): String? {
         val path = url?.let(artwork::get) ?: return url
-        val directory = locationId?.let { id -> locations.locations.firstOrNull { it.id == id }?.path ?: DownloadLocation.folderPath(id) }
-        return directory?.let { fileUrl(child(it, path).toString()) } ?: url
+        val directory = locationId?.let { id -> locations.locations.firstOrNull { it.id == id }?.path ?: DownloadLocation.folderPath(id) } ?: return url
+        if (directory !in shownArtworkFolders.value) shownArtworkFolders.update { it + directory }
+        return fileUrl(child(directory, path).toString())
     }
 
     /** A run of the queue: its coroutine and, once asked to stop, why; then its end being written ([finish]). */

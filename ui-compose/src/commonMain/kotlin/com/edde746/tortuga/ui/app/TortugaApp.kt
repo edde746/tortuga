@@ -146,7 +146,7 @@ internal fun TortugaFrame(graph: AppGraph, platform: TortugaPlatform, modifier: 
     ) {
         key(language) {
             TortugaTheme {
-                ProvideImageLoader(graph.http, platform.artworkCacheDirectory)
+                ProvideImageLoader(graph.http, platform.artworkCacheDirectory) { graph.downloads?.artworkFolders.orEmpty() }
                 // Any key-down shows focus and, on the desktop, puts Compose back in keyboard mode: Enter on a day the
                 // screen placed focus on after a click goes on to its episode, an arrow after Escape moves on from the
                 // element focus came back to, and Shift shows where a click left focus. The kit's trackFocusVisibility
