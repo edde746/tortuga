@@ -143,6 +143,7 @@ import sqlite3
 import threading
 import time
 import urllib.parse
+import zlib
 
 from test_addon import art_png
 
@@ -345,7 +346,8 @@ def watchlist_get(path, query, base, lists):
         return 200, {**listed, "pagination": {"has_more": False}}, {}
     if len(parts) == 5 and parts[:3] == ["simkl", "sync", "all-items"] and parts[4] == "plantowatch":
         node = "movie" if parts[3] == "movies" else "show"
-        return 200, {parts[3]: [{node: listed_media(e)} for e in lists["simkl"] if e["kind"] == parts[3]]}, {}
+        entries = [(listed_media(e), e["ids"]["simkl"]) for e in lists["simkl"] if e["kind"] == parts[3]]
+        return 200, {parts[3]: [{node: {**shown, "ids": {**shown["ids"], "simkl": simkl}}} for shown, simkl in entries]}, {}
     if urllib.parse.unquote(path) == "/mal/v2/users/@me/animelist":
         return 200, mal_planning(lists["mal"], base), {}
     if len(parts) == 4 and parts[:3] == ["mal", "v2", "anime"] and "my_list_status" in query:
@@ -567,9 +569,11 @@ class State:
                         entries[:] = [e for e in entries if e != item] + ([item] if op == "add" else [])
                 else:
                     kind, ids = item
-                    title = ids.get("imdb") or json.dumps(ids, sort_keys=True)
+                    same = [e for e in entries if e["kind"] == kind and ids_match(e["ids"], ids)]
+                    # A title taken off Simkl's list is named by its Simkl id alone.
+                    title = next((i["imdb"] for i in [ids, *(e["ids"] for e in same)] if i.get("imdb")), json.dumps(ids, sort_keys=True))
                     if not failing:
-                        kept = [e for e in entries if not (e["kind"] == kind and ids_match(e["ids"], ids))]
+                        kept = [e for e in entries if e not in same]
                         entries[:] = kept + ([{"kind": kind, "ids": ids}] if op == "add" else [])
                 self.watchlist_writes.append({"service": service, "op": op, "title": title,
                                               "status": self.fail_status if failing else 200, "at": time.time()})
@@ -967,8 +971,9 @@ def main():
                 service, op = watchlist
                 items = watchlist_items(body)
                 if path == "/simkl/sync/add-to-list":
-                    items = [(kind, item.get("ids", {})) for kind in ("movies", "shows")
-                             for item in body.get(kind, []) if item.get("to") == "plantowatch"]
+                    # Every entry of Simkl's has its Simkl id, whatever ids it was added by.
+                    items = [(kind, {"simkl": zlib.crc32(json.dumps(item["ids"], sort_keys=True).encode()) % 1000000, **item["ids"]})
+                             for kind in ("movies", "shows") for item in body.get(kind, []) if item.get("to") == "plantowatch"]
                 failing = state.watchlist_write(service, op, items)
                 if failing:
                     return self.reply(failing, {"error": "service unavailable" if failing == 503 else "refused"})
