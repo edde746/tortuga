@@ -298,10 +298,14 @@ compose.desktop.application {
         vendor = "edde746"
         description = "A video player that works with Stremio addons"
         // Beyond Compose's defaults: what `./gradlew :app-desktop:suggestRuntimeModules` lists (java.sql for the
-        // SQLite driver, jdk.unsupported, java.management, java.instrument), and on Windows jdk.crypto.mscapi for its
-        // certificate store (the HTTP client's trusted roots). Run it again when dependencies change: a missing module
-        // fails only at run time.
+        // SQLite driver, jdk.unsupported, java.management, java.instrument), and the modules it can't list, as the code
+        // reaches them only as a service: on Windows jdk.crypto.mscapi for its certificate store (the HTTP client's
+        // trusted roots). Run it again when dependencies change: a missing module fails only at run time.
         modules("java.instrument", "java.management", "java.sql", "jdk.unsupported")
+        // Dates, times, numbers, sorting and language names in every language but English: without it the packaged app
+        // alone shows English ones. Whole, not cut to the interface's languages (about 8 MB of the download): a track is
+        // known by its language's own name too ("Suomi"), in any language a preference can name.
+        modules("jdk.localedata")
         // Not Compose's java.desktop: nothing reaches AWT under compose-dcomp's window (Skiko's AWT layers and the JBR
         // API, which only reference it, are never loaded).
         modules.remove("java.desktop")
