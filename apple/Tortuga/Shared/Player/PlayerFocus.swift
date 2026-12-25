@@ -173,7 +173,8 @@ struct PlayerFocusContext: Equatable {
     var error: PlayerFocus?
     /// What the watch-together room panel shows while it is open in the panel; nil while it isn't.
     var watch: WatchPanelFocus?
-    /// A watch-together guest's prompt, by its message, while it shows: another takes focus to its first action.
+    /// A watch-together guest's prompt with buttons, by its message, while it shows: another takes focus to its first
+    /// action.
     var watchPrompt: String?
     /// The episode buttons that are on (`.previousEpisode`, `.nextEpisode`): the ones focus may rest on.
     var episodeButtons: Set<PlayerFocus>
@@ -190,7 +191,7 @@ struct PlayerFocusContext: Equatable {
         prompt = state.prompt.map { !$0.withControls } ?? false
         error = state.error.map { PlayerFocus.error($0.primary.action) }
         watch = state.menu == .watchTogether ? state.watch.map(WatchPanelFocus.init) : nil
-        watchPrompt = (state.centre as? PlayerCentrePrompt)?.prompt.message
+        watchPrompt = state.asksGuest ? (state.centre as? PlayerCentrePrompt)?.prompt.message : nil
         episodeButtons = []
         if state.episodes?.previous == true { episodeButtons.insert(.previousEpisode) }
         if state.episodes?.next == true { episodeButtons.insert(.nextEpisode) }

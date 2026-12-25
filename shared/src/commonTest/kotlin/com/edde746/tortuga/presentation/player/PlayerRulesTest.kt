@@ -5,9 +5,11 @@ import dev.edde746.mpv.engine.Track
 import dev.edde746.mpv.engine.TrackKind
 import com.edde746.tortuga.input.PlayerCommand
 import com.edde746.tortuga.input.PlayerMenu
+import com.edde746.tortuga.input.WatchCommand
 import com.edde746.tortuga.playback.PlaybackFailure
 import com.edde746.tortuga.playback.session.NextEpisode
 import com.edde746.tortuga.presentation.watch.PlayerWatchUi
+import com.edde746.tortuga.presentation.watch.WatchActionUi
 import com.edde746.tortuga.presentation.watch.WatchPromptUi
 import kotlinx.coroutines.flow.update
 import kotlin.test.Test
@@ -24,7 +26,11 @@ import kotlin.time.Duration.Companion.milliseconds
  * video, what holds a TV remote.
  */
 class PlayerRulesTest {
-    private val prompt = WatchPromptUi("Your file is 2 minutes shorter than Sam's", detail = null, actions = emptyList())
+    private val prompt = WatchPromptUi(
+        "Your file is 2 minutes shorter than Sam's",
+        detail = null,
+        actions = listOf(WatchActionUi("Play anyway", WatchCommand.PlayAnyway)),
+    )
 
     private fun PlayerHarness.room(watch: FakeWatch, change: (PlayerWatchUi) -> PlayerWatchUi) {
         watch.state.update { it?.let(change) }
@@ -136,7 +142,8 @@ class PlayerRulesTest {
     /**
      * What holds a TV remote over the video, each with buttons of its own: the open menu, the playback info, the error,
      * the prompt button by itself, the sleep timer's question and a guest's prompt. The controls alone, with the prompt
-     * button beside them too, a guest's search and the spinner leave it to the video and the timeline.
+     * button beside them too, a guest's prompt without buttons, its search and the spinner leave it to the video and the
+     * timeline.
      */
     @Test
     fun theMenusCardsAndPromptsHoldTheRemoteAndTheControlsDoNot() = playerTest {
@@ -158,6 +165,7 @@ class PlayerRulesTest {
         )
         for ((what, held) in holders) assertTrue(held.remoteHeld, what)
         assertFalse(shown.copy(prompt = upNext(withControls = true)).remoteHeld, "the prompt button beside the controls")
+        assertFalse(shown.copy(watch = room.copy(prompt = prompt.copy(actions = emptyList()))).remoteHeld, "a prompt without buttons")
         assertFalse(shown.copy(watch = room.copy(matching = "Finding a file that matches Sam's (2 of 4)…")).remoteHeld, "a guest's search")
         assertFalse(shown.copy(status = PlaybackStatus.BUFFERING).remoteHeld, "the spinner")
     }

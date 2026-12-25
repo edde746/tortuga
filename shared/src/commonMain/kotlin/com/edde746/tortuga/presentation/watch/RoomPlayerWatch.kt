@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import party.openwatch.Connection
 import party.openwatch.MatchState
 import party.openwatch.Phase
 import party.openwatch.PlayerState
@@ -71,11 +72,14 @@ internal class RoomPlayerWatch(
 
     override val roomRate: Double? get() = watch.state.value.party.room?.takeIf { routesControls }?.rate
 
-    override val away: Boolean
+    override val roomPlays: Boolean
         get() {
             val phase = watch.state.value.party.room?.phase
-            return playback.follows(active) && (phase == Phase.WAITING || phase == Phase.PLAYING) && playback.away.value.isNotEmpty()
+            val info = active.session.info.value
+            return playback.follows(active) && !info.trailer && !info.live && (phase == Phase.WAITING || phase == Phase.PLAYING)
         }
+
+    override val away: Boolean get() = roomPlays && playback.away.value.isNotEmpty()
 
     override val stoppedHere: Boolean get() = playback.stoppedHere(active)
 
@@ -137,9 +141,11 @@ internal class RoomPlayerWatch(
             val hostName = host?.name?.let(::isolate) ?: "…"
             // A playback beside the room's (another title, the room's left behind) is the viewer's to control.
             val inRoom = room != null && following
-            val canControl = !inRoom || party.canControl
+            val reconnecting = inRoom && party.connection == Connection.RECONNECTING
+            // The room takes no command while the connection is down: a pause is this device's alone meanwhile.
+            val pausesHere = reconnecting && party.canControl
+            val canControl = !inRoom || party.canControl && !reconnecting
             val media = state.media
-            val guest = room != null && following && !party.isHost && media != null
             return PlayerWatchUi(
                 title = T.watch.title,
                 room = WatchText.room(state, attached, searchFailed),
@@ -154,18 +160,25 @@ internal class RoomPlayerWatch(
                         syncing = it.phase == Phase.WAITING,
                     )
                 },
-                pill = if (room != null && attached) pill(state) else null,
-                matching = if (guest && party.choice == null && party.mismatch == null && party.match?.state == MatchState.SEARCHING) {
-                    T.watch.player.matchingStart(hostName)
+                pill = if (reconnecting) T.watch.room.reconnecting else if (room != null && attached) pill(state) else null,
+                // A host's own media has its file: only one who finds a file of another's searches or is asked.
+                matching = if (inRoom && media != null && party.choice == null && party.mismatch == null && party.match?.state == MatchState.SEARCHING) {
+                    if (party.isHost) T.watch.status.matching else T.watch.player.matchingStart(hostName)
                 } else {
                     null
                 },
-                prompt = if (guest) prompt(state, hostName, pickFailed, searchFailed) else null,
+                prompt = if (inRoom && media != null) prompt(state, hostName, pickFailed, searchFailed) else null,
                 offset = if (room != null && attached && media != null) offset(party.offsetMs) else null,
                 canControl = canControl,
                 canChangeEpisode = !inRoom || party.isHost,
-                controlsLocked = if (canControl) null else if (host != null) T.watch.player.hostControls(hostName) else T.watch.player.hostControlsUnnamed,
+                controlsLocked = when {
+                    canControl -> null
+                    pausesHere -> T.watch.room.reconnecting
+                    host != null -> T.watch.player.hostControls(hostName)
+                    else -> T.watch.player.hostControlsUnnamed
+                },
                 pausedHere = if (stoppedHere) T.watch.player.pausedHere else null,
+                pausesHere = pausesHere,
                 busy = WatchText.busy(state.activity),
                 failure = state.failure?.let(WatchText::failure),
                 dismissLabel = T.watch.dismiss,
@@ -201,10 +214,11 @@ internal class RoomPlayerWatch(
                     actions = listOf(WatchActionUi(T.watch.player.chooseStream, WatchCommand.ChooseStream)),
                 )
                 mismatch != null -> WatchPromptUi(
-                    message = if (mismatch.deltaMs >= 0) {
-                        T.watch.player.longer(WatchText.delta(mismatch.deltaMs), hostName)
-                    } else {
-                        T.watch.player.shorter(WatchText.delta(mismatch.deltaMs), hostName)
+                    message = when {
+                        // Host by now itself, of the media another shared.
+                        party.isHost -> WatchText.lengthDifference(mismatch.deltaMs)
+                        mismatch.deltaMs >= 0 -> T.watch.player.longer(WatchText.delta(mismatch.deltaMs), hostName)
+                        else -> T.watch.player.shorter(WatchText.delta(mismatch.deltaMs), hostName)
                     },
                     detail = T.watch.player.mismatchDetail,
                     actions = listOf(
@@ -220,6 +234,8 @@ internal class RoomPlayerWatch(
                     detail = null,
                     actions = listOf(WatchActionUi(T.watch.player.chooseStream, WatchCommand.ChooseStream)),
                 )
+                // Another app's video without an id addons take: no stream list to choose from either.
+                state.media.metaId.isEmpty() -> WatchPromptUi(T.watch.player.notInAddons(title), detail = null, actions = emptyList())
                 else -> WatchPromptUi(
                     message = if (searchFailed) T.watch.player.searchFailed(title) else T.watch.player.noStream(title),
                     detail = null,

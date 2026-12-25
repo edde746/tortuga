@@ -244,7 +244,8 @@ class FakeSession(title: String = "Big Buck Bunny") : PlayerSession {
  * [presses] the plays and pauses it was asked for while the player [routesControls], [here] the player's stops on this
  * device alone and their ends ("stop", "resume"). A stop detaches the player (it no longer routes its controls) and
  * shows [PlayerWatchUi.pausedHere]; its end attaches it again, and [onResume] is the room catching it up. [outOfSight]
- * the app can't be seen, which detaches the player as well, and keeps it detached when a stop ends.
+ * the app can't be seen, which detaches the player as well, and keeps it detached when a stop ends. The room plays while
+ * the player is out of its playback, and otherwise as [plays] says.
  */
 class FakeWatch(canControl: Boolean, canChangeEpisode: Boolean) : PlayerWatch {
     val seeks = mutableListOf<Double>()
@@ -256,7 +257,9 @@ class FakeWatch(canControl: Boolean, canChangeEpisode: Boolean) : PlayerWatch {
     override var roomRate: Double? = null
     override var stoppedHere = false
     var outOfSight = false
+    var plays = false
     override val away get() = outOfSight || stoppedHere
+    override val roomPlays get() = plays || away
     override val state = MutableStateFlow<PlayerWatchUi?>(
         PlayerWatchUi(
             title = "Watch together",

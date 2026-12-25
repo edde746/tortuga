@@ -26,6 +26,7 @@ import com.edde746.tortuga.playback.session.PlayRequest
 import com.edde746.tortuga.playback.session.RecordingObserver
 import com.edde746.tortuga.playback.session.StreamChoice
 import com.edde746.tortuga.playback.session.SyncTrigger
+import com.edde746.tortuga.presentation.navigation.Route
 import com.edde746.tortuga.presentation.player.PlayerConfig
 import com.edde746.tortuga.presentation.player.PlayerStore
 import com.edde746.tortuga.presentation.settings.DeviceFeatures
@@ -65,9 +66,12 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.net.Socket
 import java.net.URI
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
+import kotlin.concurrent.thread
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -81,8 +85,8 @@ internal class MediaFile(val name: String, val size: Int, val durationSeconds: D
     val bytes: ByteArray = lcgBytes(size, seed)
 }
 
-/** A stream a fake addon offers for a video: [file], named [title], with [file]'s size and name as its hints. */
-internal class Offer(val file: MediaFile, val title: String)
+/** A stream a fake addon offers for a video: [file], named [title], with [file]'s size and name as its hints, in [bingeGroup]. */
+internal class Offer(val file: MediaFile, val title: String, val bingeGroup: String? = null)
 
 /**
  * A fake Stremio addon at `/<id>/manifest.json`: [metas] (JSON objects) and the [streams] of each video id; with
@@ -116,6 +120,7 @@ internal class WatchWorld private constructor(
     }
     private val apps = CopyOnWriteArrayList<TestApp>()
     private val others = CopyOnWriteArrayList<OtherApp>()
+    private val links = CopyOnWriteArrayList<RelayLink>()
 
     /** The fake addons' and files' server. */
     val baseUrl: String = "http://$LOOPBACK:${server.address.port}"
@@ -186,11 +191,18 @@ internal class WatchWorld private constructor(
     }
 
     private fun streamJson(offer: Offer): String =
-        """{"url":"${fileUrl(offer.file)}","name":"${offer.title}","behaviorHints":{"videoSize":${offer.file.size},"filename":"${offer.file.name}"}}"""
+        """{"url":"${fileUrl(offer.file)}","name":"${offer.title}","behaviorHints":{${offer.bingeGroup?.let { """"bingeGroup":"$it",""" }.orEmpty()}""" +
+            """"videoSize":${offer.file.size},"filename":"${offer.file.name}"}}"""
 
-    /** Starts the app of [name] (its profile's name): an in-memory database, [addons] installed, the relay as its relay. */
-    suspend fun app(name: String, addons: List<String>, openDelay: Duration = 300.milliseconds): TestApp {
-        val app = TestApp(name, this, openDelay)
+    /** A connection to the relay of an app's own, to cut. */
+    fun link(): RelayLink = RelayLink(relayUrl).also { links += it }
+
+    /**
+     * Starts the app of [name] (its profile's name): an in-memory database, [addons] installed, the relay (over [link] when
+     * given) as its relay.
+     */
+    suspend fun app(name: String, addons: List<String>, openDelay: Duration = 300.milliseconds, link: RelayLink? = null): TestApp {
+        val app = TestApp(name, this, openDelay, link?.url ?: relayUrl)
         apps += app
         app.start(addons.map(::addonUrl))
         return app
@@ -223,6 +235,7 @@ internal class WatchWorld private constructor(
         } finally {
             for (app in apps.asReversed()) app.close()
             for (other in others) other.close()
+            for (link in links) link.close()
             server.stop(0)
             serverThreads.shutdownNow()
         }
@@ -257,12 +270,74 @@ internal class WatchWorld private constructor(
     }
 }
 
+/** A way to the relay at [relayUrl] through a port of its own ([url]), whose connections can be [cut] until it is [mend]ed. */
+internal class RelayLink(relayUrl: String) : AutoCloseable {
+    private val relay = URI(relayUrl)
+    private val listening = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
+    private val open = CopyOnWriteArrayList<Socket>()
+
+    @Volatile private var up = true
+
+    val url: String = "http://127.0.0.1:${listening.localPort}"
+
+    init {
+        thread(isDaemon = true, name = "relay-link") {
+            while (true) {
+                val client = try {
+                    listening.accept()
+                } catch (e: IOException) {
+                    return@thread
+                }
+                if (!up) {
+                    client.close()
+                    continue
+                }
+                val server = Socket(relay.host, relay.port)
+                open += client
+                open += server
+                // A cut between the check and here.
+                if (!up) cut()
+                pump(client, server)
+                pump(server, client)
+            }
+        }
+    }
+
+    private fun pump(from: Socket, to: Socket) = thread(isDaemon = true, name = "relay-link-pump") {
+        try {
+            from.getInputStream().copyTo(to.getOutputStream(), 1024)
+        } catch (e: IOException) {
+            // Cut, or closed by the other side.
+        } finally {
+            from.close()
+            to.close()
+        }
+    }
+
+    /** Ends every connection and refuses new ones. */
+    fun cut() {
+        up = false
+        for (socket in open) socket.close()
+        open.clear()
+    }
+
+    /** Takes connections again. */
+    fun mend() {
+        up = true
+    }
+
+    override fun close() {
+        cut()
+        listening.close()
+    }
+}
+
 /**
  * One app, as a device runs it: its graph and profile session on a main thread of its own ([on]), the app's HTTP client
- * (OkHttp), and simulated players, each opening a file [openDelay] after its load. [observer] hears every playback
- * session of the app as the trackers would; [events] are the room's events.
+ * (OkHttp), [relayUrl] as its relay, and simulated players, each opening a file [openDelay] after its load. [observer]
+ * hears every playback session of the app as the trackers would; [events] are the room's events.
  */
-internal class TestApp(val name: String, private val world: WatchWorld, openDelay: Duration) {
+internal class TestApp(val name: String, private val world: WatchWorld, openDelay: Duration, private val relayUrl: String) {
     private val executor = Executors.newSingleThreadExecutor { Thread(it, "app-$name").apply { isDaemon = true } }
     private val dispatcher: ExecutorCoroutineDispatcher = executor.asCoroutineDispatcher()
     internal val failures = ScopeFailures()
@@ -307,7 +382,7 @@ internal class TestApp(val name: String, private val world: WatchWorld, openDela
         boot(addonUrls)
         // The relay setting reaches the room's state through the settings' flow: no room before it did, so nothing here
         // ever goes to the public relays.
-        val relay = checkNotNull(WatchRelayEndpoint.parse(world.relayUrl)) { "${world.relayUrl} isn't a relay base URL" }
+        val relay = checkNotNull(WatchRelayEndpoint.parse(relayUrl)) { "$relayUrl isn't a relay base URL" }
         checkNotNull(withTimeoutOrNull(10.seconds) { watch.state.first { it.relay == relay } }) { "$name's relay setting didn't take" }
     }
 
@@ -327,7 +402,7 @@ internal class TestApp(val name: String, private val world: WatchWorld, openDela
         profileId = data.profiles.create(name, avatar = null).id
         val registry = graph.addonRegistry(profileId)
         for (url in addonUrls) registry.install(url.transportUrl())
-        data.deviceSettings.set(DeviceSetting.WatchRelay, world.relayUrl)
+        data.deviceSettings.set(DeviceSetting.WatchRelay, relayUrl)
         session = AppSession(graph, profileId, Platform(), start = null, profileAccount = null)
         // As the trackers do: each playback session of the app is observed from its start.
         scope.launch { session.state.map { it.playback }.distinctUntilChanged().collect { it?.session?.observe(observer) } }
@@ -383,6 +458,12 @@ internal class TestApp(val name: String, private val world: WatchWorld, openDela
 
     /** The player's question to a guest (a file of another length, none found), or null. */
     fun prompt(): WatchPromptUi? = active?.store?.state?.value?.watch?.prompt
+
+    /** The viewer leaves the player. */
+    suspend fun leavePlayer() {
+        on { session.navigator.pop(Route.Player) }
+        world.until("$name out of the player") { active == null }
+    }
 
     /** Whether the room told this app that [by] did [kind] (`play`, `pause`, `seek`, `rate`, ...). */
     fun heard(kind: String, by: String): Boolean = events.any { it is PartyEvent.Action && it.kind == kind && it.by?.name == by }

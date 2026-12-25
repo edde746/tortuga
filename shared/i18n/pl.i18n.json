@@ -1745,6 +1745,7 @@
       "chooseStream": "Wybierz inne źródło",
       "noStream": "Żaden z twoich dodatków nie ma źródła dla „${title}”.",
       "searchFailed": "Nie udało się przeszukać niektórych twoich dodatków pod kątem „${title}”.",
+      "notInAddons": "Nie można znaleźć „${title}” za pomocą dodatków.",
       "chooseAStream": "Wybierz źródło",
       "pickFailed": "Nie udało się otworzyć tego źródła.",
       "hostControls": "Tylko ${name} steruje odtwarzaniem w tym pokoju",

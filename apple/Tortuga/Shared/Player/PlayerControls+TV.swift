@@ -94,8 +94,8 @@ struct TVControls: View {
             }
             // Under a menu and a guest's prompt only their own controls take focus (over the error the bar is the title
             // alone, above); under a menu the bar keeps its strength.
-            .disabled(PlayerPanelTab(state) != nil || state.centre is PlayerCentrePrompt)
-            .environment(\.playerControlsAside, PlayerPanelTab(state) != nil && !(state.centre is PlayerCentrePrompt))
+            .disabled(PlayerPanelTab(state) != nil || state.asksGuest)
+            .environment(\.playerControlsAside, PlayerPanelTab(state) != nil && !state.asksGuest)
             .transition(.opacity)
         }
     }

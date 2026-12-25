@@ -159,10 +159,11 @@ data class PlayerUiState(
     val canSeek: Boolean get() = seekable && canControl
 
     /**
-     * Play/pause is this device's to press: where it may control playback, and for a guest whose player paused here
-     * alone ([PlayerWatchUi.pausedHere]), whose Play catches up with the room.
+     * Play/pause is this device's to press: where it may control playback, where its player paused here alone
+     * ([PlayerWatchUi.pausedHere]), whose Play catches up with the room, and where a pause would be this device's alone
+     * ([PlayerWatchUi.pausesHere]).
      */
-    val canPlayPause: Boolean get() = canControl || watch?.pausedHere != null
+    val canPlayPause: Boolean get() = canControl || watch?.pausedHere != null || watch?.pausesHere == true
 
     /** The audio menu's button shows: the video has an audio track. */
     val showsAudioMenu: Boolean get() = audioTracks.isNotEmpty()
@@ -193,12 +194,14 @@ data class PlayerUiState(
     /**
      * Something over the video holds a TV remote, with buttons of its own to focus: the open menu or the playback info,
      * the error, the prompt button while it shows by itself (beside the controls, [PlayerPrompt.withControls], the
-     * timeline keeps the remote), the sleep timer's question or a guest's prompt ([PlayerCentre.Prompt]). The video takes
-     * no press and a swipe on the remote's touch surface neither scrubs nor opens the info meanwhile.
+     * timeline keeps the remote), the sleep timer's question or a guest's question ([asksGuest]). The video takes no
+     * press and a swipe on the remote's touch surface neither scrubs nor opens the info meanwhile.
      */
     val remoteHeld: Boolean
-        get() = menu != null || infoVisible || error != null || prompt?.withControls == false || stillWatching != null ||
-            centre is PlayerCentre.Prompt
+        get() = menu != null || infoVisible || error != null || prompt?.withControls == false || stillWatching != null || asksGuest
+
+    /** A watch-together guest's prompt shows ([PlayerCentre.Prompt]) with buttons to focus; one without only says something. */
+    val asksGuest: Boolean get() = (centre as? PlayerCentre.Prompt)?.prompt?.actions?.isNotEmpty() == true
 }
 
 /**

@@ -271,7 +271,7 @@ fun PlayerScreen(
         return when {
             now.error != null -> focus.error.requestFocus() || rootFocus.requestFocus()
             now.menu != null && formFactor != FormFactor.DESKTOP -> false
-            now.centre is PlayerCentre.Prompt -> focus.watchPrompt.requestFocus() || rootFocus.requestFocus()
+            now.asksGuest -> focus.watchPrompt.requestFocus() || rootFocus.requestFocus()
             tv && now.stillWatching != null -> focus.stillWatching.requestFocus()
             tv && now.prompt != null && !now.controlsVisible -> focus.prompt.requestFocus() || rootFocus.requestFocus()
             tv && now.controlsVisible -> focus.playPause.requestFocus() || focus.menuButtons.focus(PlayerMenu.OPTIONS).requestFocus()
@@ -378,7 +378,7 @@ fun PlayerScreen(
     var promptWasShown by remember { mutableStateOf(false) }
     val stillWatchingShown = state.stillWatching != null
     val promptShown = state.prompt != null
-    val watchPromptShown = state.centre is PlayerCentre.Prompt
+    val watchPromptShown = state.asksGuest
     val canPlayPause = state.canPlayPause
     LaunchedEffect(state.controlsVisible, state.menu, state.error?.primary?.action, stillWatchingShown, promptShown, watchPromptShown, canPlayPause) {
         val closed = openMenu.takeIf { state.menu == null }

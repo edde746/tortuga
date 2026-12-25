@@ -149,7 +149,8 @@ internal object WatchText {
         }
     }
 
-    private fun lengthDifference(deltaMs: Long): String =
+    /** "12 s longer", "2 min 5 s shorter": a file against the room's. */
+    fun lengthDifference(deltaMs: Long): String =
         if (deltaMs >= 0) T.watch.status.longer(delta(deltaMs)) else T.watch.status.shorter(delta(deltaMs))
 
     /**

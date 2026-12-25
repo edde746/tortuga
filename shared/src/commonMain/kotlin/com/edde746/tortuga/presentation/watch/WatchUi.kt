@@ -174,7 +174,8 @@ data class WatchActionUi(val label: String, val command: WatchCommand)
 
 /**
  * What waits for the viewer in a guest's player: [message] ("Your file is 12 s longer than Sam's"), [detail], and
- * its [actions] (Play anyway, Choose another stream, Don't play).
+ * its [actions] (Play anyway, Choose another stream, Don't play); none where there is nothing to do about it (a video
+ * the addons can't be asked for).
  */
 data class WatchPromptUi(val message: String, val detail: String?, val actions: List<WatchActionUi>)
 
@@ -197,12 +198,13 @@ data class WatchIndicatorUi(val count: Int, val label: String, val isHost: Boole
  * @param room the room, once in one; [startChoices] start one from what plays while not, under [startTitle]. A live
  *   stream can't start a room: no choices, and [startTitle] says so ("A live stream can't be watched together").
  * @param indicator the session indicator, in a room.
- * @param pill "Waiting for Anna, Ben…" or "Syncing…", over the video.
+ * @param pill "Waiting for Anna, Ben…", "Syncing…" or, while the connection to the room is down, "Reconnecting…", over
+ *   the video.
  * @param matching "Finding a file that matches Sam's…" while a guest looks for its file.
  * @param prompt what waits for the viewer (a guest's mismatch, no stream, a declined file, a pick that failed).
  * @param offset this device's offset, while it plays the room's media.
  * @param canControl play, pause, seek and speed are this device's to change; false for a guest in a host-only room,
- *   whose controls show disabled.
+ *   whose controls show disabled, and for anyone while the connection to the room is down.
  * @param canChangeEpisode the next episode is this device's to start (the host's only, in a room).
  * @param controlsLocked why the controls are disabled ("Only Sam controls playback in this room"), while
  *   [canControl] is false: the line above them, and the message a refused command shows.
@@ -210,6 +212,8 @@ data class WatchIndicatorUi(val count: Int, val label: String, val isHost: Boole
  *   plays on (a guest's call, its sleep timer, headphones gone while out of sight: [com.edde746.tortuga.presentation.player.PlayerWatch.stopHere]):
  *   the line above the controls in [controlsLocked]'s place, and play/pause enabled, whose Play catches up with the
  *   room. Null otherwise.
+ * @param pausesHere this device controls the room's playback but the connection to the room is down: its pause is
+ *   this device's alone ([pausedHere] then), and [controlsLocked] ("Reconnecting…") answers whatever else it asks.
  * @param busy what is in progress ("Starting a room…"), with the panel's actions disabled; null when idle.
  * @param failure the last failure ("Couldn't reach the relay"); [dismissLabel] clears it ([WatchCommand.DismissFailure]).
  */
@@ -227,10 +231,11 @@ data class PlayerWatchUi(
     val canChangeEpisode: Boolean,
     val controlsLocked: String?,
     val pausedHere: String?,
+    val pausesHere: Boolean = false,
     val busy: String?,
     val failure: String?,
     val dismissLabel: String,
 ) {
-    /** The line above the controls: [pausedHere], else [controlsLocked]. */
-    val lockLine: String? get() = pausedHere ?: controlsLocked
+    /** The line above the controls: [pausedHere], else [controlsLocked] unless [pill] says it already ([pausesHere]). */
+    val lockLine: String? get() = pausedHere ?: controlsLocked.takeUnless { pausesHere }
 }

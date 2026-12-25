@@ -6,6 +6,7 @@ import com.edde746.tortuga.playback.ErrorVideoSign
 import com.edde746.tortuga.playback.PlaybackFailure
 import com.edde746.tortuga.playback.session.NextEpisode
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -100,6 +101,27 @@ class RoomStopTest {
         }
     }
 
+    /** A call while the room waits for someone, its players paused: the room, ready, doesn't play this device over the call. */
+    @Test
+    fun theSystemsPauseWhileTheRoomWaitsKeepsThePlayerPaused() {
+        guest { watch ->
+            watch.plays = true
+            player.engineState { it.copy(paused = true) }
+            os(MediaCommand.SystemPause)
+            assertEquals(listOf("stop"), watch.here)
+        }
+        runTest {
+            val watch = FakeWatch(canControl = true, canChangeEpisode = false)
+            watch.plays = true
+            watch.routesControls = true
+            Fixture(this, watch).run {
+                player.engineState { it.copy(paused = true) }
+                os(MediaCommand.SystemPause)
+            }
+            assertEquals(listOf("pause"), watch.presses)
+        }
+    }
+
     /** Android's engine pauses by itself for its lost Surface; the headphones gone by the time the app is back keep it so. */
     @Test
     fun theSystemsPauseReachesAnEngineThatPausedByItself() = runTest {
@@ -180,6 +202,28 @@ class RoomStopTest {
         assertEquals(emptyList(), watch.here)
     }
 
+    /** With the connection down no command reaches the room: Pause is this device's alone, and nothing else moves the player. */
+    @Test
+    fun whileTheRoomReconnectsAPauseIsThisDevicesAloneAndSeeksAreRefused() = runTest {
+        val watch = FakeWatch(canControl = false, canChangeEpisode = true)
+        watch.state.update { it?.copy(pausesHere = true, controlsLocked = "Reconnecting…") }
+        Fixture(this, watch).run {
+            assertTrue(player.state.canPlayPause)
+            player.dispatch(PlayerCommand.SeekTo(300.0))
+            assertEquals("Reconnecting…", player.state.osd)
+            assertEquals(emptyList(), player.engine.seeks)
+            player.dispatch(PlayerCommand.TogglePause)
+            assertEquals(listOf(true), player.engine.paused)
+            player.dispatch(PlayerCommand.TogglePause)
+            assertEquals(listOf(true, false), player.engine.paused)
+            player.dispatch(PlayerCommand.Pause)
+            assertEquals(listOf(true, false, true), player.engine.paused)
+        }
+        assertEquals(listOf("stop", "resume", "stop"), watch.here)
+        assertEquals(emptyList(), watch.presses)
+        assertEquals(emptyList(), watch.seeks)
+    }
+
     @Test
     fun outOfSightTheseStopsAreThisDevicesAloneWhoeverControlsTheRoom() = runTest {
         val stops = listOf<Fixture.() -> Unit>({ os(MediaCommand.SystemPause) }, { sleepTimerRunsOut() })
@@ -210,6 +254,34 @@ class RoomStopTest {
             assertEquals(listOf("stop", "resume"), watch.here, "$resume")
             assertEquals(emptyList(), watch.presses, "the room hears nothing")
         }
+    }
+
+    /** An iPhone locked, its sound going on, whose connection to the room drops: a call's end still plays it again. */
+    @Test
+    fun outOfSightTheResumePlaysTheDeviceAlsoWhileTheRoomReconnects() = runTest {
+        val watch = FakeWatch(canControl = false, canChangeEpisode = false)
+        watch.state.update { it?.copy(pausesHere = true, controlsLocked = "Reconnecting…") }
+        Fixture(this, watch).run {
+            watch.outOfSight = true
+            watch.routesControls = false
+            os(MediaCommand.SystemPause)
+            os(MediaCommand.SystemResume)
+            assertEquals(listOf(true, false), player.engine.paused)
+        }
+        assertEquals(listOf("stop", "resume"), watch.here)
+    }
+
+    /** The room is paused already as the connection drops: a Pause then leaves the player in it, which follows its next Play. */
+    @Test
+    fun aPauseOfAPausedPlayerWhileTheRoomReconnectsLeavesTheRoomAsItIs() = runTest {
+        val watch = FakeWatch(canControl = false, canChangeEpisode = false)
+        watch.state.update { it?.copy(pausesHere = true, controlsLocked = "Reconnecting…") }
+        Fixture(this, watch).run {
+            player.engineState { it.copy(paused = true) }
+            player.dispatch(PlayerCommand.Pause)
+        }
+        assertEquals(emptyList(), watch.here)
+        assertEquals(emptyList(), watch.presses)
     }
 
     @Test

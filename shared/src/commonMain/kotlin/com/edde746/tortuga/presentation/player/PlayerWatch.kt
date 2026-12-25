@@ -24,9 +24,15 @@ interface PlayerWatch {
     val roomRate: Double?
 
     /**
+     * The room this player follows plays, or waits to: a player of it that is paused (its file opening, the others not
+     * ready, the connection down) plays again by itself. Never with a trailer or a live stream beside the room.
+     */
+    val roomPlays: Boolean
+
+    /**
      * This player follows a room that plays on without it for now, whoever controls it: the app is out of sight, the
-     * player paused here alone ([stoppedHere]), or its file failed. Never while the room is paused or has nothing to
-     * play, as beside a host's live stream: nothing plays on then, and a pause here is a plain one.
+     * player paused here alone ([stoppedHere]), or its file failed. Never unless [roomPlays]: nothing plays on without it
+     * then, and a pause here is a plain one.
      */
     val away: Boolean
 

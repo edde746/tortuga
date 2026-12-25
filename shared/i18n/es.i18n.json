@@ -1709,6 +1709,7 @@
       "chooseStream": "Elegir otra transmisión",
       "noStream": "Ninguno de tus complementos tiene una transmisión de ${title}.",
       "searchFailed": "No se pudo buscar ${title} en algunos de tus complementos.",
+      "notInAddons": "No se puede encontrar ${title} mediante complementos.",
       "chooseAStream": "Elegir una transmisión",
       "pickFailed": "No se pudo abrir esa transmisión.",
       "hostControls": "Solo ${name} controla la reproducción en esta sala",
