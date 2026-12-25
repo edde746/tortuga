@@ -34,6 +34,24 @@ class PlayerKeysTest {
         runOnIdle { assertEquals(listOf(InputEvent.KeyDown(InputKey.BRACKET_LEFT), InputEvent.KeyUp(InputKey.BRACKET_LEFT)), keys) }
     }
 
+    /**
+     * A digit's key that types a sign is the digit, as the row's other keys are (a French layout's 6 types `-`, a Czech
+     * one's 1 `+`); with Ctrl held it is the sign, for the audio delay.
+     */
+    @Test
+    fun aDigitKeyThatTypesASignIsTheDigit() = runComposeUiTest {
+        val keys = mutableListOf<InputKey>()
+        player(FormFactor.DESKTOP, onInput = { event ->
+            if (event is InputEvent.KeyDown) keys += event.key
+            true
+        }) { testPlayerState() }
+        for ((key, typed, ctrl) in listOf(Triple(Key.Six, '-', false), Triple(Key.One, '+', false), Triple(Key.Six, '-', true), Triple(Key.Minus, '-', false))) {
+            onRoot().performKeyPress(KeyEvent(key, KeyEventType.KeyDown, codePoint = typed.code, isCtrlPressed = ctrl))
+            onRoot().performKeyPress(KeyEvent(key, KeyEventType.KeyUp))
+        }
+        runOnIdle { assertEquals(listOf(InputKey.digit(6), InputKey.digit(1), InputKey.MINUS, InputKey.MINUS), keys) }
+    }
+
     /** A remote's or headset's skip forward and back buttons seek as its fast-forward and rewind do. */
     @Test
     fun skipButtonsSeekAsFastForwardAndRewind() = runComposeUiTest {

@@ -37,10 +37,16 @@ internal expect val KeyEvent.isRightAltPressed: Boolean
  * The platform-neutral key for a Compose key event (shared keymaps decide what it does), or null for keys the
  * player has no use for. The player's punctuation goes by the character typed, first, so `[`/`]` work on layouts where
  * they sit on other keys (German and Nordic layouts: AltGr 8 and 9, which the key alone reads as a digit); letters,
- * digits and the rest go by the layout's key (Compose reports it). A key-up may type nothing: the player gives it the
- * key its press had.
+ * digits and the rest go by the layout's key (Compose reports it). A digit's key that types `-`, `+` or `=` (6 on a
+ * French layout, 1 on a Czech one) is the digit unless Ctrl or Alt is held: those keys do nothing alone. A key-up may
+ * type nothing: the player gives it the key its press had.
  */
-internal fun KeyEvent.toInputKey(): InputKey? = typedPunctuation() ?: KEYS[key]
+internal fun KeyEvent.toInputKey(): InputKey? {
+    val typed = typedPunctuation()
+    val sign = typed == InputKey.MINUS || typed == InputKey.PLUS
+    if (sign && key in DIGITS && !isCtrlPressed && !isAltPressed && !isMetaPressed) return KEYS[key]
+    return typed ?: KEYS[key]
+}
 
 private fun KeyEvent.typedPunctuation(): InputKey? = when (utf16CodePoint.toChar()) {
     '[' -> InputKey.BRACKET_LEFT
