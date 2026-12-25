@@ -9,6 +9,10 @@ import coil3.size.Size
 import com.sun.net.httpserver.Headers
 import com.sun.net.httpserver.HttpServer
 import io.ktor.client.HttpClient
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
 import okio.Path.Companion.toOkioPath
 import org.jetbrains.skia.Bitmap
@@ -27,6 +31,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.TestTimeSource
 
 /** The artwork disk cache: in the app's folder, readable by its owner alone, one writer at a time, renewed as it ages. */
 class ArtworkCacheTest {
@@ -75,20 +81,48 @@ class ArtworkCacheTest {
     @Test
     fun aStoredPicturePastItsLifetimeIsRenewedAndKeptWhereThatFails() = withServer { address, answers, asked ->
         val expired = mapOf("Cache-Control" to "max-age=0", "ETag" to "\"1\"")
-        val loader = artworkImageLoader(PlatformContext.INSTANCE, HttpClient(), directory.toFile()) { emptySet() }
+        val clock = TestTimeSource()
+        val loader = artworkImageLoader(PlatformContext.INSTANCE, HttpClient(), directory.toFile(), clock) { emptySet() }
+        // A picture just asked about isn't again.
+        suspend fun widthLater(): Int? {
+            clock += 1.minutes
+            return loader.width(address)
+        }
         answers += Answer(200, picture(2), expired)
-        assertEquals(2, loader.width(address))
+        assertEquals(2, widthLater())
         answers += Answer(304, null, expired)
-        assertEquals(2, loader.width(address))
+        assertEquals(2, widthLater())
         assertEquals("\"1\"", asked.last()["If-None-Match"]?.single())
         answers += Answer(200, picture(3), expired)
-        assertEquals(3, loader.width(address))
+        assertEquals(3, widthLater())
         answers += Answer(404, null, expired)
-        assertEquals(3, loader.width(address), "the server lost it")
+        assertEquals(3, widthLater(), "the server lost it")
         answers += Answer(503, null, emptyMap())
-        assertEquals(3, loader.width(address))
+        assertEquals(3, widthLater())
         stopServer()
-        assertEquals(3, loader.width(address), "no connection")
+        assertEquals(3, widthLater(), "no connection")
+        loader.diskCache?.shutdown()
+        loader.shutdown()
+    }
+
+    /** A stored picture past its lifetime shows on every card that has it at once where its server can't be reached or lost it, asked once. */
+    @Test
+    fun everyCardOfAStoredPictureShowsItWhereItsServerFails() = withServer { address, answers, asked ->
+        val clock = TestTimeSource()
+        val loader = artworkImageLoader(PlatformContext.INSTANCE, HttpClient(), directory.toFile(), clock) { emptySet() }
+        // Large enough that one card still reads it as the next asks.
+        val stored = picture(1200, 1200)
+        suspend fun cards() = coroutineScope { List(8) { async(Dispatchers.Default) { loader.width(address) } }.awaitAll() }
+        answers += Answer(200, stored, mapOf("Cache-Control" to "max-age=0"))
+        assertEquals(1200, loader.width(address))
+        answers += Answer(404, null, emptyMap())
+        assertEquals(List(8) { 1200 }, cards(), "the server lost it")
+        assertEquals(2, asked.size)
+        stopServer()
+        repeat(3) {
+            clock += 1.minutes
+            assertEquals(List(8) { 1200 }, cards(), "no connection")
+        }
         loader.diskCache?.shutdown()
         loader.shutdown()
     }
@@ -99,18 +133,20 @@ class ArtworkCacheTest {
         val loader = artworkImageLoader(PlatformContext.INSTANCE, HttpClient(), directory.toFile()) { emptySet() }
         answers += Answer(404, null, mapOf("Cache-Control" to "public, max-age=0"))
         assertNull(loader.width(address), "not there yet")
+        answers += Answer(503, null, emptyMap())
+        assertNull(loader.width(address), "a failure that isn't stored")
         // A lifetime that can't be read is over.
         answers += Answer(200, picture(2), mapOf("Expires" to "soon"))
         assertEquals(2, loader.width(address))
         answers += Answer(200, picture(3), mapOf("Cache-Control" to "public, max-age=600"))
         assertEquals(3, loader.width(address))
         assertEquals(3, loader.width(address))
-        assertEquals(3, asked.size)
+        assertEquals(4, asked.size)
         // Without a lifetime of its own it has some days.
         answers += Answer(200, picture(4), emptyMap())
         assertEquals(4, loader.width("$address?plain"))
         assertEquals(4, loader.width("$address?plain"))
-        assertEquals(4, asked.size)
+        assertEquals(5, asked.size)
         loader.diskCache?.shutdown()
         loader.shutdown()
     }
@@ -154,8 +190,8 @@ class ArtworkCacheTest {
         test("http://127.0.0.1:${started.address.port}/art", answers, asked)
     }
 
-    /** A picture [width] pixels wide. */
-    private fun picture(width: Int): ByteArray = Bitmap().apply { allocN32Pixels(width, 2) }.let { Image.makeFromBitmap(it).encodeToData()!!.bytes }
+    /** A picture of [width] × [height] pixels. */
+    private fun picture(width: Int, height: Int = 2): ByteArray = Bitmap().apply { allocN32Pixels(width, height) }.let { Image.makeFromBitmap(it).encodeToData()!!.bytes }
 
     /** The width of the picture at [address], loaded past the memory cache; null where it fails. */
     private suspend fun ImageLoader.width(address: String): Int? = execute(

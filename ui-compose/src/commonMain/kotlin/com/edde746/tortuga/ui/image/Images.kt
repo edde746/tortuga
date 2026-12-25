@@ -36,9 +36,6 @@ import coil3.Uri
 import coil3.decode.DataSource
 import coil3.filePath
 import coil3.intercept.Interceptor
-import coil3.network.ConnectivityChecker
-import coil3.network.DeDupeConcurrentRequestStrategy
-import coil3.network.NetworkFetcher
 import coil3.request.ErrorResult
 import coil3.request.ImageRequest
 import coil3.request.ImageResult
@@ -58,6 +55,7 @@ import java.nio.file.InvalidPathException
 import java.nio.file.Paths
 import java.nio.file.StandardOpenOption
 import java.nio.file.attribute.PosixFilePermissions
+import kotlin.time.TimeSource
 
 /**
  * Makes Coil load images through the app's [http] client (`AppGraph.http`: its User-Agent, proxy and TLS settings)
@@ -69,29 +67,26 @@ import java.nio.file.attribute.PosixFilePermissions
 @OptIn(ExperimentalCoilApi::class)
 @Composable
 fun ProvideImageLoader(http: HttpClient, directory: File, artworkFolders: () -> Set<String>) {
-    setSingletonImageLoaderFactory { context -> artworkImageLoader(context, http, directory, artworkFolders) }
+    setSingletonImageLoaderFactory { context -> artworkImageLoader(context, http, directory, artworkFolders = artworkFolders) }
 }
 
 /**
  * [ProvideImageLoader]'s loader: its disk cache in [directory] ([openArtworkDiskCache]), not Coil's shared default, and
- * its addresses checked ([ArtworkAddresses]) and what it stored renewed ([ArtworkFreshness]). It always asks the network: Coil's own check fails a request at once while
- * the active network doesn't claim to reach the internet, as Android 8 has it for a VPN that carries only some of the
- * traffic.
+ * its addresses checked ([ArtworkAddresses]) and what it stored renewed ([artworkFetcher], by [clock]). It always asks the
+ * network: Coil's own check fails a request at once while the active network doesn't claim to reach the internet, as
+ * Android 8 has it for a VPN that carries only some of the traffic.
  */
-@OptIn(ExperimentalCoilApi::class)
-internal fun artworkImageLoader(context: PlatformContext, http: HttpClient, directory: File, artworkFolders: () -> Set<String>): ImageLoader =
+internal fun artworkImageLoader(
+    context: PlatformContext,
+    http: HttpClient,
+    directory: File,
+    clock: TimeSource = TimeSource.Monotonic,
+    artworkFolders: () -> Set<String>,
+): ImageLoader =
     ImageLoader.Builder(context)
         .components {
             add(ArtworkAddresses(artworkFolders))
-            add(
-                NetworkFetcher.Factory(
-                    networkClient = { ArtworkClient(http) },
-                    cacheStrategy = { ArtworkFreshness() },
-                    connectivityChecker = { ConnectivityChecker.ONLINE },
-                    // Two cards of one picture: the second takes what the first stored.
-                    concurrentRequestStrategy = { DeDupeConcurrentRequestStrategy() },
-                ),
-            )
+            add(artworkFetcher(http, clock))
             addDecoders()
         }
         .diskCache { openArtworkDiskCache(directory) }
