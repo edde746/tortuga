@@ -34,6 +34,7 @@ import com.edde746.tortuga.presentation.navigation.LibrarySection
 import com.edde746.tortuga.presentation.navigation.Route
 import com.edde746.tortuga.presentation.navigation.TopLevelDestination
 import com.edde746.tortuga.presentation.player.EpisodeButtons
+import com.edde746.tortuga.presentation.player.PlayerOptionId
 import com.edde746.tortuga.presentation.settings.SettingsSection
 import com.edde746.tortuga.strings.T
 import io.ktor.client.engine.mock.respond
@@ -49,7 +50,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
-import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
@@ -198,14 +198,19 @@ class AppSessionTest {
         assertSame(first, app.state.value.playback, "the player stays under the sheet")
         // The stream list's item came along with its route.
         app.streamsStore(streams).release()
+        first.store.dispatch(PlayerCommand.ToggleFullscreen)
+        first.store.dispatch(PlayerCommand.SetSleepTimer(30))
 
-        // A stream picked there plays in the same player.
-        app.playback.play(EPISODE_1.copy(videoId = "tt1:1:2"))
+        // A stream picked there plays in the same player, which stays as it is.
+        app.playback.play(downloaded("tt1:1:2"))
         runCurrent()
         assertEquals(listOf(Route.Board, Route.Player), app.navigator.backStack.value)
-        assertNotSame(first, assertNotNull(app.state.value.playback))
-        assertTrue(platform.playbacks[0].scripted.released)
-        assertEquals(2, platform.playbacks.size)
+        assertSame(first, app.state.value.playback)
+        assertEquals("/videos/tt1:1:2.mkv", platform.playbacks.single().scripted.loads.last().url)
+        assertFalse(platform.playbacks.single().scripted.state.paused)
+        assertTrue(first.store.state.value.fullscreen)
+        assertEquals("fullscreen true", platform.log.last { it.startsWith("fullscreen") })
+        assertTrue(first.store.state.value.options.single { it.id == PlayerOptionId.SLEEP_TIMER }.adjusted, "the sleep timer runs on")
     }
 
     @Test
@@ -245,24 +250,24 @@ class AppSessionTest {
         assertNotNull(app.state.value.playback).session.playNextEpisode()
         runCurrent()
 
-        // Episode 2's stream picked in the Streams sheet over the player: a new session, the same subtitles.
+        // Episode 2's stream picked in the Streams sheet over the player: the same subtitles.
         app.playback.play(downloaded("tt1:1:2"))
         runCurrent()
-        assertEquals(2L, openWith(platform.playbacks[1], EPISODE_2_TRACKS), "French")
+        assertEquals(2L, openWith(platform.playbacks[0], EPISODE_2_TRACKS), "French")
 
         // Another title played after leaving the player: its own languages choose.
         assertNotNull(app.state.value.playback).store.dispatch(PlayerCommand.Close)
         runCurrent()
         app.playback.play(MOVIE_REQUEST.copy(local = LocalVideo(2, "/videos/movie.mkv", 1000, null, null, emptyList(), MOVIE_REQUEST.stream)))
         runCurrent()
-        assertEquals(4L, openWith(platform.playbacks[2], EPISODE_2_TRACKS), "English audio: its forced subtitles")
+        assertEquals(4L, openWith(platform.playbacks[1], EPISODE_2_TRACKS), "English audio: its forced subtitles")
 
         // The series played again, as from Detail or Continue Watching: the binge goes on with its picks.
         assertNotNull(app.state.value.playback).store.dispatch(PlayerCommand.Close)
         runCurrent()
         app.playback.play(downloaded("tt1:1:1"))
         runCurrent()
-        assertEquals(5L, openWith(platform.playbacks[3], EPISODE_1_TRACKS), "French")
+        assertEquals(5L, openWith(platform.playbacks[2], EPISODE_1_TRACKS), "French")
     }
 
     /** [videoId] of the tests' series from its download, which plays without a stream to resolve. */

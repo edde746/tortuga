@@ -74,10 +74,10 @@ class ActivePlayback internal constructor(
  * With the Streams sheet ([Route.Streams]) on top, the player replaces it: Back from the player returns to the screen
  * the sheet was over. When the session asks for a stream to be picked (the next or previous episode without a binge
  * match, or an auto-played stream that didn't start), that video's Streams sheet opens over the player, with the
- * session's notice; a stream picked there plays in the same player, and closing the sheet without one closes the
- * player too, which has nothing left to play. Every player takes on the user's track picks in the title's earlier
- * players while the app runs ([PlaybackSession.trackCarries]): the binge goes on with the same subtitles and audio
- * through a stream picked over the player, Detail or Continue Watching.
+ * session's notice; a stream picked there plays in the same player (its sleep timer, fullscreen and zoom go on), and
+ * closing the sheet without one closes the player too, which has nothing left to play. Every player takes on the user's
+ * track and speed picks in the title's earlier players while the app runs ([PlaybackSession.trackCarries]): the binge
+ * goes on with the same subtitles, audio and speed through Detail or Continue Watching.
  *
  * @param publish receives [active] whenever it changes (the app session's state).
  */
@@ -182,10 +182,11 @@ class PlaybackController internal constructor(
      * that setting is read where it isn't yet. Tortuga's player plays it anyway in a watch-together room, as a probe,
      * and when no player app can (a stream that isn't `Playable`, a download where other apps can't open the files).
      *
-     * In Tortuga's player, the current playback ends first; the player replaces a Streams sheet on top, or is the
-     * screen under it already. In a watch-together room the room adjusts the request first, or plays it in the
-     * current playback itself (a guest's stream picked for the room's media). Nothing happens once the app is closed.
-     * When no player can be made for it ([open]), the app says so over its screens instead.
+     * In Tortuga's player, the current playback ends first, unless it asked for the stream itself ([choosing]) and
+     * plays it; the player replaces a Streams sheet on top, or is the screen under it already. In a watch-together room
+     * the room adjusts the request first, or plays it in the current playback itself (a guest's stream picked for the
+     * room's media). Nothing happens once the app is closed. When no player can be made for it ([open]), the app says
+     * so over its screens instead.
      *
      * On a kids profile ([AppGraph.kidsGate]) the title plays only once its gate allows it: at once when its verdict is
      * known, after the lookup otherwise; a title it blocks doesn't play.
@@ -235,7 +236,15 @@ class PlaybackController internal constructor(
                 return
             }
         }
-        open { it.start(toPlay) }
+        val asked = choosing?.takeIf { it.id == toPlay.meta.id && it.videoId == toPlay.videoId }
+        val playback = active
+        if (asked == null || playback == null) {
+            open { it.start(toPlay) }
+            return
+        }
+        choosing = null
+        playback.session.start(toPlay)
+        navigator.navigate(Route.Player)
     }
 
     /**
