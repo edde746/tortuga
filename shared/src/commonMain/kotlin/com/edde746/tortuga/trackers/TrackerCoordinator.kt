@@ -1032,9 +1032,9 @@ class TrackerCoordinator internal constructor(
      * One watched/unwatched write of [items], run in its service's channel: several only for a history tracker,
      * as one request. A success drops queued writes it covers, except those of items the service answered it doesn't
      * know; a failure, or a service waiting out a rate limit, queues them for a retry, unless the account was signed
-     * out or reconnected meanwhile. Progress on an entry whose set-back still waits is queued behind it: written first,
-     * it would change nothing on an entry that is further along. Items whose place on the service can't be had yet are
-     * queued too.
+     * out or reconnected meanwhile. A write to an entry whose set-back still waits is queued too: progress written first
+     * would change nothing on an entry that is further along, and another set-back may take the entry less far back.
+     * So are items whose place on the service can't be had yet.
      */
     private suspend fun applyWrite(tracker: Tracker, items: List<TrackedItem>, watched: Boolean): Boolean {
         val known = items.map { if (it.unplacedOn(tracker.service) != null) placed(it) else it }
@@ -1048,8 +1048,8 @@ class TrackerCoordinator internal constructor(
             retryLater(tracker, b, taken, watched)
             return false
         }
-        if (watched && taken.any { setBackWaits(tracker, it.context) }) {
-            retryLater(tracker, b, taken, watched = true)
+        if (taken.any { setBackWaits(tracker, it.context) }) {
+            retryLater(tracker, b, taken, watched)
             replayQueuedWrites()
             return false
         }

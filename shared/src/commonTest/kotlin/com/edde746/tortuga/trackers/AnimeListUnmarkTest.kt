@@ -203,19 +203,24 @@ class AnimeListUnmarkTest {
         }
     }
 
-    /** Two seasons of one entry unmarked while the service is out of reach: it ends where both sent at once would leave it. */
+    /**
+     * Two seasons of one entry unmarked, the first while the service is out of reach, the second then too or not: the
+     * entry ends where both sent at once would leave it.
+     */
     @Test
     fun aSetBackThatWaitsIsNotReplacedByOneThatTakesTheEntryLessFarBack() = runTest {
-        val list = MalList(this, mutableMapOf(HUNTER_X_HUNTER to 100))
-        val f = connected(list)
-        for (season in 1..2) {
+        for (secondFailsToo in listOf(false, true)) {
+            val list = MalList(this, mutableMapOf(HUNTER_X_HUNTER to 100))
+            val f = connected(list)
             list.failNextRead = { throw IOException("offline") }
-            f.unmark(hunterXHunter, season)
+            f.unmark(hunterXHunter, 1)
+            if (secondFailsToo) list.failNextRead = { throw IOException("offline") }
+            f.unmark(hunterXHunter, 2)
+            f.coordinator.replayQueuedWrites()
+            f.drain()
+            assertEquals(listOf("$HUNTER_X_HUNTER=0"), list.writes)
+            assertEquals(emptyList(), f.queued())
         }
-        f.coordinator.replayQueuedWrites()
-        f.drain()
-        assertEquals(listOf("$HUNTER_X_HUNTER=0"), list.writes)
-        assertEquals(emptyList(), f.queued())
     }
 
     @Test
