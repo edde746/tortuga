@@ -24,8 +24,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusEnterExitScope
@@ -58,14 +60,16 @@ import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import dev.edde746.focus.FocusMemory
 import dev.edde746.focus.rememberFocus
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 /**
  * A series' seasons as a row of chips (`detail.season.<i>`) and, for a season of more than 50 episodes, its ranges'
  * chips in a row under them (`detail.range.<i>`, [DetailUiState.episodeRanges]), on every layout: TV's page, the
  * one-column page (the rows scroll sideways) and the episodes' column beside the details. Harness name of the two rows
- * together: `detail.seasons`. The rows open with the selected season's chip in view (the last season of a long title
- * is past the row's end), their first name at [nameStart] from the rows' start edge. Nothing is drawn behind the rows:
+ * together: `detail.seasons`. The rows open with the selected chip in view (the last season of a long title, a range far
+ * into a long season is past the row's end) and keep it there as the selection changes ([KeepShown]), their first name at [nameStart] from the rows' start edge. Nothing is drawn behind the rows:
  * where they lie over the picture, the page's own backdrop dim keeps the names readable ([UNSELECTED_ALPHA]).
  *
  * A season's chip selects that season; a range's runs [onRange] with the range's index, and the [selectedRange]'s chip
@@ -91,6 +95,7 @@ internal fun SeasonChips(
     val ranges = state.episodeRanges
     if (seasons.isEmpty() && ranges.isEmpty()) return
     val tv = LocalWindowLayout.current.formFactor == FormFactor.TV
+    val scope = rememberCoroutineScope()
     val padding = PaddingValues(horizontal = nameStart - ChipInset, vertical = 4.dp)
     Column(
         modifier.fillMaxWidth().clipStart(navigationOverlap).layoutProbe("detail.seasons"),
@@ -101,10 +106,11 @@ internal fun SeasonChips(
             if (seasons.isNotEmpty()) {
                 val selected = state.selectedSeasonIndex
                 val list = rememberLazyListState()
-                LaunchedEffect(Unit) { list.showWhole(selected) }
+                val chip = "season:${seasons[selected].season}"
+                KeepShown(list, selected, chip, focus)
                 LazyRow(
                     state = list,
-                    modifier = Modifier.fillMaxWidth().then(if (tv) Modifier.tvRow(up = up) { focus.focus("season:${seasons[selected].season}") } else Modifier),
+                    modifier = Modifier.fillMaxWidth().then(if (tv) Modifier.tvRow(up = up) { enterChip(list, selected, chip, focus, scope) } else Modifier),
                     contentPadding = padding,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
@@ -114,8 +120,12 @@ internal fun SeasonChips(
                 }
             }
             if (ranges.isNotEmpty()) {
+                val list = rememberLazyListState()
+                val chip = "range:$selectedRange"
+                KeepShown(list, selectedRange, chip, focus)
                 LazyRow(
-                    modifier = Modifier.fillMaxWidth().then(if (tv) Modifier.tvRow { focus.focus("range:$selectedRange") } else Modifier),
+                    state = list,
+                    modifier = Modifier.fillMaxWidth().then(if (tv) Modifier.tvRow { enterChip(list, selectedRange, chip, focus, scope) } else Modifier),
                     contentPadding = padding,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
@@ -130,6 +140,35 @@ internal fun SeasonChips(
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * Shows the [selected] chip of a row ([list]) whole as the row opens, and brings it in as the selection moves out of
+ * view, but not while focus is on it ([chip], its key in [focus]), which brings it in itself.
+ */
+@Composable
+private fun KeepShown(list: LazyListState, selected: Int, chip: String, focus: FocusMemory) {
+    LaunchedEffect(Unit) { list.showWhole(selected) }
+    LaunchedEffect(selected) {
+        val shown = list.layoutInfo.visibleItemsInfo
+        if (shown.isNotEmpty() && shown.none { it.index == selected } && focus.focusedKey != chip) list.animateScrollToItem(selected)
+    }
+}
+
+/**
+ * A D-pad's move into a row of chips ([list]) lands on the [selected] one ([chip], its key in [focus]). One not composed
+ * is scrolled in first, focus staying where it is meanwhile: the chip nearest the move would act as it took focus.
+ */
+private fun FocusEnterExitScope.enterChip(list: LazyListState, selected: Int, chip: String, focus: FocusMemory, scope: CoroutineScope) {
+    if (focus.focus(chip)) return
+    cancelFocusChange()
+    scope.launch {
+        list.scrollToItem(selected)
+        repeat(FOCUS_FRAMES) {
+            withFrameNanos { }
+            if (focus.focus(chip)) return@launch
         }
     }
 }

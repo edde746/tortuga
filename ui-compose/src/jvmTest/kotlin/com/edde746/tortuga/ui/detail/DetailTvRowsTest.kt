@@ -477,4 +477,28 @@ class DetailTvRowsTest {
         onNodeWithText(series.watchedActionText).assertExists()
         onNodeWithText(series.libraryActionText).assertDoesNotExist()
     }
+
+    /**
+     * A season of 1400 episodes with the current one far in: Down from the seasons lands on its range's chip, past the
+     * row's end as the page opens, and Down again on the current episode. A chip near the row's start took focus, and the
+     * episodes went there with it.
+     */
+    @Test
+    fun onTvALongSeasonsRangesKeepTheCurrentEpisode() = runComposeUiTest {
+        val probe = FocusedProbe()
+        val count = 1400
+        page(probe) {
+            series.copy(
+                episodes = (1..count).map { episodes.first().copy(videoId = "tt1190634:2:$it", number = "$it", nextUp = false) },
+                currentEpisode = "tt1190634:2:1100",
+                episodeRanges = (0 until count step 50).map { DetailEpisodeRange("${it + 1}-${it + 50}", it, it + 50) },
+            )
+        }
+        for (expected in listOf("detail.season.1", "detail.range.21", "detail.episode.1099")) {
+            press(Key.DirectionDown)
+            assertEquals(expected, probe.focused)
+        }
+        press(Key.DirectionUp)
+        assertEquals("detail.range.21", probe.focused, "Up from the episodes")
+    }
 }
