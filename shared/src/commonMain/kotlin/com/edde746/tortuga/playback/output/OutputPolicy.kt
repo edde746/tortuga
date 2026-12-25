@@ -88,7 +88,9 @@ data class OutputPlan(
  *   faster mode keeps the pointer and the controls smooth. The current mode stays when it is as fast a multiple.
  *
  * Rates match within [MODE_TOLERANCE], which keeps 23.976 and 24 (0.1 % apart) apart: 23.976 fps finds no match on a
- * 239.991 Hz monitor (10 × 23.976 is 239.76), 24 fps does. Nothing matching means no switch.
+ * 239.991 Hz monitor (10 × 23.976 is 239.76), 24 fps does. A display with no such mode (whole rates only) is searched
+ * again within [NEAR_TOLERANCE]: 23.976 fps at 24 Hz repeats a frame about every 42 seconds, where 60 Hz never shows it
+ * evenly. Nothing matching then either means no switch.
  *
  * HDR, on every device and windowed or fullscreen: an HDR video (HDR10, HLG, Dolby Vision) shows as HDR when the Hdr
  * setting is on and the display supports it, turning the display's HDR on where it is off. Before the video is known,
@@ -100,6 +102,9 @@ data class OutputPlan(
 object OutputPolicy {
     /** How far (relative) a refresh rate may be from a multiple of the frame rate and still count as one. */
     const val MODE_TOLERANCE = 0.0003
+
+    /** [MODE_TOLERANCE] on a display with no mode within it: a whole rate for its NTSC rate (0.1 % apart), or the reverse. */
+    const val NEAR_TOLERANCE = 0.0015
 
     /**
      * How far (relative) a declared frame rate may be from a standard rate and still snap to it: 1 %, so a Matroska
@@ -168,36 +173,40 @@ object OutputPolicy {
     fun pickMode(rate: Double, display: DisplayInfo, formFactor: FormFactor): DisplayMode? {
         val current = display.current ?: return null
         val sameSize = display.modes.filter { it.width == current.width && it.height == current.height }
+        val exact = multiple(current.refreshRate, rate) != null || sameSize.any { multiple(it.refreshRate, rate) != null }
+        if (!exact && multiple(current.refreshRate, rate, NEAR_TOLERANCE) != null) return null
+        val tolerance = if (exact) MODE_TOLERANCE else NEAR_TOLERANCE
         return when (formFactor) {
-            FormFactor.TV -> exactFirst(rate, current, sameSize)
-            FormFactor.DESKTOP -> fastestMultiple(rate, current, sameSize)
+            FormFactor.TV -> exactFirst(rate, current, sameSize, tolerance)
+            FormFactor.DESKTOP -> fastestMultiple(rate, current, sameSize, tolerance)
             FormFactor.HANDHELD -> null
         }
     }
 
-    /** A TV's pick: the exact rate, else the current mode as a multiple, else the smallest multiple on offer. */
-    private fun exactFirst(rate: Double, current: DisplayMode, modes: List<DisplayMode>): DisplayMode? {
-        if (multiple(current.refreshRate, rate) == 1) return null
-        modes.filter { multiple(it.refreshRate, rate) == 1 }.bestFor(rate)?.let { return it }
-        if (multiple(current.refreshRate, rate) != null) return null
-        return multiples(rate, modes).minByOrNull { it.key }?.value?.bestFor(rate)
+    /** A TV's pick: the rate itself, else the current mode as a multiple, else the smallest multiple on offer. */
+    private fun exactFirst(rate: Double, current: DisplayMode, modes: List<DisplayMode>, tolerance: Double): DisplayMode? {
+        val currentMultiple = multiple(current.refreshRate, rate, tolerance)
+        if (currentMultiple == 1) return null
+        modes.filter { multiple(it.refreshRate, rate, tolerance) == 1 }.bestFor(rate)?.let { return it }
+        if (currentMultiple != null) return null
+        return multiples(rate, modes, tolerance).minByOrNull { it.key }?.value?.bestFor(rate)
     }
 
     /** A monitor's pick: the fastest multiple on offer, unless the current mode is as fast a multiple. */
-    private fun fastestMultiple(rate: Double, current: DisplayMode, modes: List<DisplayMode>): DisplayMode? {
-        val (k, fastest) = multiples(rate, modes).maxByOrNull { it.key } ?: return null
-        return if (multiple(current.refreshRate, rate) == k) null else fastest.bestFor(rate)
+    private fun fastestMultiple(rate: Double, current: DisplayMode, modes: List<DisplayMode>, tolerance: Double): DisplayMode? {
+        val (k, fastest) = multiples(rate, modes, tolerance).maxByOrNull { it.key } ?: return null
+        return if (multiple(current.refreshRate, rate, tolerance) == k) null else fastest.bestFor(rate)
     }
 
     /** [modes] whose refresh rate is an integer multiple of [rate], by that multiple. */
-    private fun multiples(rate: Double, modes: List<DisplayMode>): Map<Int, List<DisplayMode>> =
-        modes.mapNotNull { mode -> multiple(mode.refreshRate, rate)?.let { it to mode } }.groupBy({ it.first }, { it.second })
+    private fun multiples(rate: Double, modes: List<DisplayMode>, tolerance: Double): Map<Int, List<DisplayMode>> =
+        modes.mapNotNull { mode -> multiple(mode.refreshRate, rate, tolerance)?.let { it to mode } }.groupBy({ it.first }, { it.second })
 
-    /** The integer k ≥ 1 with [refreshRate] = k × [rate] within [MODE_TOLERANCE], or null. */
-    private fun multiple(refreshRate: Double, rate: Double): Int? {
+    /** The integer k ≥ 1 with [refreshRate] = k × [rate] within [tolerance], or null. */
+    private fun multiple(refreshRate: Double, rate: Double, tolerance: Double = MODE_TOLERANCE): Int? {
         val k = (refreshRate / rate).roundToInt()
         val target = rate * k
-        return k.takeIf { it >= 1 && abs(refreshRate - target) <= target * MODE_TOLERANCE }
+        return k.takeIf { it >= 1 && abs(refreshRate - target) <= target * tolerance }
     }
 
     /** Of modes that all fit, the one whose refresh rate is closest to a multiple of [rate]. */

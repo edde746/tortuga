@@ -82,6 +82,19 @@ class OutputPolicyTest {
     }
 
     @Test
+    fun aDisplayOfWholeRatesTakesTheNearestOne() {
+        val whole = listOf(24.0, 50.0, 60.0, 120.0).mapIndexed { i, rate -> DisplayMode(i, 3840, 2160, rate) }
+        assertEquals(24.0, pick(23.976, display(whole, 60.0)))
+        assertNull(pick(23.976, display(whole, 24.0)), "the mode shown is near enough")
+        assertNull(pick(29.97, display(whole, 60.0)), "2 × 29.97, nearly")
+        assertEquals(120.0, pick(23.976, display(whole, 60.0), FormFactor.DESKTOP))
+        val exact = whole + DisplayMode(9, 3840, 2160, 23.976025)
+        assertEquals(23.976025, pick(23.976, display(exact, 60.0)), "an exact rate comes first")
+        assertEquals(23.976025, pick(23.976, display(exact, 60.0), FormFactor.DESKTOP), "before a faster near one too")
+        assertNull(pick(45.0, display(whole, 60.0)), "nothing is near a multiple of 45")
+    }
+
+    @Test
     fun aTvKeepsItsModeWhenItAlreadyFits() {
         val tv = display(tvModes, 23.976025)
         assertNull(pick(23.976, tv))
