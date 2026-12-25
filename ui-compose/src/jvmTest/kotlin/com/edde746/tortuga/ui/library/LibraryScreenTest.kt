@@ -30,6 +30,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
@@ -116,6 +117,32 @@ class LibraryScreenTest {
         onNode(hasClickAction() and hasText("Library")).performClick()
         onNode(hasClickAction() and hasText("Continue Watching")).performClick()
         assertEquals(listOf(1), picked)
+    }
+
+    /** Another sort is listed from its first poster, not from where it has the one that was first. */
+    @Test
+    fun anotherSortShowsFromTheTop() = runComposeUiTest {
+        val first = page("title").let { it.copy(body = LibraryBody.Grid((it.body as LibraryBody.Grid).items, hasMore = false)) }
+        var shown by mutableStateOf(first)
+        setContent {
+            TortugaTheme {
+                Box(Modifier.size(411.dp, 800.dp)) {
+                    AdaptiveLayout(FormFactor.HANDHELD) {
+                        LibraryScreen(
+                            shown, tabs = listOf("Library", "Continue Watching"), selectedTab = 0, onSelectTab = {}, onSelectType = {},
+                            onSelectSort = {}, onOpen = {}, onMenu = { _, _ -> }, onLoadMore = {}, onOpenCalendar = {},
+                        )
+                    }
+                }
+            }
+        }
+        onNodeWithText("title0").assertIsDisplayed()
+        shown = first.copy(
+            sorts = first.sorts.map { it.copy(selected = it.sort == LibrarySort.NAME) },
+            body = LibraryBody.Grid((first.body as LibraryBody.Grid).items.reversed(), hasMore = false),
+        )
+        waitForIdle()
+        onNodeWithText("title${PAGE - 1}").assertIsDisplayed()
     }
 
     /**

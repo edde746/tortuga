@@ -21,6 +21,7 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -153,7 +154,8 @@ private class LibraryStores(val library: LibraryStore, val continueWatching: Lib
 
 /**
  * The library or Continue Watching: one filter row (the [tabs] are the screen's only title), then
- * a grid of posters with their progress and watched marks, paged as it scrolls ([onLoadMore]). Each tab keeps its own
+ * a grid of posters with their progress and watched marks, paged as it scrolls ([onLoadMore]), another type or sort from
+ * the top. Each tab keeps its own
  * grid: switching shows the other section where it was left (from its top the first time), and only the section shown
  * asks for its next page. Where they fit beside each other (wide windows and TV) the row is solid chips: the tabs and
  * the type filter, the sort menu at its end; elsewhere (phones, and narrower windows in a language with long labels)
@@ -188,7 +190,7 @@ fun LibraryScreen(
                 when (val body = state.body) {
                     LibraryBody.Loading -> LoadingState()
                     is LibraryBody.Empty -> EmptyState(body.text, icon = TortugaIcons.VideoLibrary)
-                    is LibraryBody.Grid -> LibraryGrid(body, state.continueWatching, focus, onOpen, onMenu, onLoadMore)
+                    is LibraryBody.Grid -> LibraryGrid(body, state.listing(), state.continueWatching, focus, onOpen, onMenu, onLoadMore)
                 }
             }
         }
@@ -424,6 +426,7 @@ private val FILTER_GAP = 8.dp
 @Composable
 private fun LibraryGrid(
     grid: LibraryBody.Grid,
+    listing: Any,
     plays: Boolean,
     focus: FocusMemory,
     onOpen: (String) -> Unit,
@@ -433,6 +436,12 @@ private fun LibraryGrid(
     val dimens = LocalTortugaDimens.current
     val loadMore by rememberUpdatedState(onLoadMore)
     val gridState = rememberLazyGridState()
+    val shown = remember(gridState) { Shown(listing) }
+    // Before the grid is measured, which would follow its first poster to where the new order puts it.
+    SideEffect {
+        if (listing != shown.listing) gridState.requestScrollToItem(0)
+        shown.listing = listing
+    }
     LazyVerticalGrid(
         columns = GridCells.Adaptive(dimens.cardWidth(PosterShape.POSTER)),
         state = gridState,
@@ -453,6 +462,12 @@ private fun LibraryGrid(
             .collect { last -> if (last >= grid.items.size - LibraryStore.LOAD_AHEAD) loadMore() }
     }
 }
+
+/** The type and sort the state's posters are listed by. */
+private fun LibraryUiState.listing(): Any = types.firstOrNull { it.selected }?.type to sorts.firstOrNull { it.selected }?.sort
+
+/** The type and sort a grid's posters were last listed by. */
+private class Shown(var listing: Any)
 
 @Composable
 private fun LibraryCard(
