@@ -476,11 +476,10 @@ private fun Grid(
             val to = scrollFor(minutes(state, programme.startMillis), minutes(state, programme.endMillis), axis.target, visible)
             axis.animateTo(scope, to.coerceIn(0f, latest))
         }
-        val rowHeight = with(LocalDensity.current) { ROW_HEIGHT.roundToPx() }
 
         /** Up or Down ([by] -1 or 1) to the next channel; false at the first or the last, whose way on is Compose's. */
         fun toChannel(by: Int): Boolean {
-            // A move still on its way ends first (a held key's repeats), as Home's between its shelves.
+            // A programme on its way in takes focus first (a held key's repeats).
             if (kept.moving?.isActive == true) return true
             val from = state.channels.indexOfFirst { it.id == kept.channel }
             val index = from + by
@@ -488,12 +487,22 @@ private fun Grid(
             val programme = channel.programmeAt(kept.millis ?: state.nowMillis)
             val target = cellKey(channel, programme)
             kept.movedTo = target
-            val shown = list.layoutInfo.visibleItemsInfo.any { it.index == index }
-            if (shown && focus.focus(target)) return true
-            // Past the list's edge, or far from the time shown: not composed yet.
+            val info = list.layoutInfo
+            val beside = info.visibleItemsInfo.takeIf { rows -> rows.none { it.index == index } }?.firstOrNull { it.index == from }
+            // Past the list's edge: its first pixel composes the channel at once, and focus brings it in whole.
+            if (beside != null) {
+                list.dispatchRawDelta(
+                    if (by > 0) beside.offset + beside.size - info.viewportEndOffset + 1f else beside.offset - info.viewportStartOffset - 1f,
+                )
+            }
+            if (focus.focus(target)) return true
+            // Not composed: far from the time shown, or the list was scrolled away from the focused channel.
             kept.moving = scope.launch {
-                if (!shown) list.animateScrollToItem(index, if (by > 0) rowHeight - list.layoutInfo.viewportSize.height else 0)
-                programme?.let(::show)
+                if (list.layoutInfo.visibleItemsInfo.none { it.index == index }) list.scrollToItem(index)
+                programme?.let {
+                    val to = scrollFor(minutes(state, it.startMillis), minutes(state, it.endMillis), axis.target, visible)
+                    axis.dragBy(to - axis.shown, latest)
+                }
                 repeat(FOCUS_FRAMES) {
                     withFrameNanos { }
                     if (focus.focus(target)) return@launch
@@ -569,7 +578,7 @@ private class TimeKept {
     /** The cell Up or Down goes to: focus on it leaves the time as it is. */
     var movedTo: String? = null
 
-    /** The move to a channel that had to scroll in first. */
+    /** The move to a programme that wasn't composed. */
     var moving: Job? = null
 
     /** [programme] of [channel] (null: it has none) took focus, the time shown starting at [shownFrom]. */
@@ -826,7 +835,7 @@ private const val WELL_SHOWN = 60f
 private const val SCROLL_MILLIS = 200
 private const val LOAD_AHEAD = 4
 
-/** How many frames a cell scrolled in has to compose and take focus. */
+/** How many frames a programme moved to has to compose and take focus. */
 private const val FOCUS_FRAMES = 10
 private val ROW_HEIGHT: Dp = 60.dp
 private val RULER_HEIGHT: Dp = 28.dp

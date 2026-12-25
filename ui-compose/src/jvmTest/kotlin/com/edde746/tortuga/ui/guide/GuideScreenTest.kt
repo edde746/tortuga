@@ -325,6 +325,43 @@ class GuideScreenTest {
         }
     }
 
+    /** On TV every one of a remote's quick presses counts, the channels past the screen's edge too. */
+    @Test
+    fun onTvQuickPressesGoOneChannelEach() = runComposeUiTest {
+        val probe = FocusedProbe()
+        tvGuide(probe, 1210, *Array(40) { listOf(1200 to 1290) })
+        mainClock.autoAdvance = false
+        fun pressQuickly(key: Key) = repeat(30) {
+            onRoot().performKeyInput { pressKey(key, pressDurationMillis = 48) }
+            mainClock.advanceTimeBy(48)
+        }
+        pressQuickly(Key.DirectionDown)
+        assertEquals("guide.programme.30.0", probe.focused)
+        pressQuickly(Key.DirectionUp)
+        assertEquals("guide.programme.0.0", probe.focused)
+    }
+
+    /** On TV a programme hours from the time shown has focus within a few frames, whatever the screen's refresh rate. */
+    @Test
+    fun onTvAProgrammeHoursAwayTakesFocusAtOnce() = runComposeUiTest {
+        val probe = FocusedProbe()
+        tvGuide(probe, 1210, listOf(1200 to 1290), listOf(0 to 30, 30 to 60))
+        mainClock.autoAdvance = false
+        onRoot().performKeyInput { keyDown(Key.DirectionDown) }
+        repeat(4) { mainClock.advanceTimeByFrame() }
+        assertEquals("guide.programme.1.1", probe.focused)
+    }
+
+    /** Down goes to the channel after the focused one though the list was scrolled away from both. */
+    @Test
+    fun onTvDownComesBackToAListScrolledAway() = runComposeUiTest {
+        val probe = FocusedProbe()
+        tvGuide(probe, 1210, *Array(40) { listOf(1200 to 1290) })
+        onNode(hasScrollToIndexAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).performScrollToIndex(30)
+        press(Key.DirectionDown)
+        assertEquals("guide.programme.1.0", probe.focused)
+    }
+
     /** Today's guide on a TV at [now], each channel's programmes given as their starts and ends (minutes into the day). */
     private fun ComposeUiTest.tvGuide(probe: FocusedProbe, now: Int, vararg channels: List<Pair<Int, Int>>) {
         fun millis(minutes: Int) = minutes * 60_000L
