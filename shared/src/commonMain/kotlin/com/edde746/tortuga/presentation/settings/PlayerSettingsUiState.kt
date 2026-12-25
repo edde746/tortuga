@@ -66,7 +66,8 @@ data class PlayerChoiceRow(
  * @param argumentsLabel "Arguments" for [CustomPlayerKind.COMMAND] (prefilled with [argumentsDefault], `{url}`); null
  *   for the other kinds, which take no arguments.
  * @param placeholders one line explaining the placeholders: "{url} is the video's link, {title} its title, {start}
- *   where it starts in seconds, {subtitle} the first subtitle's link."; null for [CustomPlayerKind.PACKAGE].
+ *   where it starts in seconds and {subtitle} the link of the subtitle to show, left out with its option when there is
+ *   none."; null for [CustomPlayerKind.PACKAGE].
  * @param error why the last save was refused ("Give the player a name.", "The arguments need {url}."); null otherwise.
  */
 data class CustomPlayerForm(
