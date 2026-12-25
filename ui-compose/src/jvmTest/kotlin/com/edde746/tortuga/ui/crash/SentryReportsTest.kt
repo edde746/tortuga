@@ -16,7 +16,14 @@ import io.sentry.Breadcrumb
 import io.sentry.Hint
 import io.sentry.ISerializer
 import io.sentry.Sentry
+import io.sentry.SentryEvent
 import io.sentry.SentryEnvelope
+import io.sentry.protocol.DebugImage
+import io.sentry.protocol.DebugMeta
+import io.sentry.protocol.SentryException
+import io.sentry.protocol.SentryStackFrame
+import io.sentry.protocol.SentryStackTrace
+import io.sentry.protocol.SentryThread
 import io.sentry.protocol.User
 import io.sentry.transport.ITransport
 import io.sentry.transport.RateLimiter
@@ -138,6 +145,26 @@ class SentryReportsTest {
                 assertFalse(secret in report, "'$secret' reached the report: $report")
             }
         }
+    }
+
+    /** A native crash and a freeze list the app's libraries by path, under folders Android named at random. */
+    @Test
+    fun aNativeReportHoldsNoInstallFolder() {
+        val folder = "/data/app/~~Wv3kT9xQ2LmZ8aBcD1eF0g==/com.edde746.tortuga-hJ5nP7rS4uYwX6zA2bC9dQ=="
+        fun stack() = SentryStackTrace(listOf(SentryStackFrame().apply { `package` = "$folder/base.apk!libmpv.so" }))
+        val event = SentryEvent().apply {
+            exceptions = listOf(SentryException().apply { stacktrace = stack() })
+            threads = listOf(SentryThread().apply { stacktrace = stack() })
+            debugMeta = DebugMeta().apply {
+                images = listOf(DebugImage().apply { codeFile = "$folder/lib/arm64/libmpv.so"; debugId = "a-debug-id" })
+            }
+        }
+        val scrubbed = CrashReportScrubber(home = null).event(event)
+        assertEquals("base.apk!libmpv.so", scrubbed.exceptions!!.single().stacktrace!!.frames!!.single().`package`)
+        assertEquals("base.apk!libmpv.so", scrubbed.threads!!.single().stacktrace!!.frames!!.single().`package`)
+        val image = scrubbed.debugMeta!!.images!!.single()
+        assertEquals("lib/arm64/libmpv.so", image.codeFile)
+        assertEquals("a-debug-id", image.debugId, "what its symbols are found by")
     }
 
     @Test

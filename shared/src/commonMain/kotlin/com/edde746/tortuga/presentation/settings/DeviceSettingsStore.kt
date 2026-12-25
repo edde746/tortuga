@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlin.time.Clock
 
 /**
  * This device's settings screen: hardware decoding, HDR, frame-rate matching, the Mac's video output, audio
@@ -29,6 +30,7 @@ class DeviceSettingsStore internal constructor(
     private val settings: DeviceSettingsRepository,
     private val features: DeviceFeatures,
     private val formFactor: FormFactor,
+    private val clock: Clock,
     parentScope: CoroutineScope,
     /** The app's notice: a change wasn't saved. */
     private val notice: (String) -> Unit,
@@ -72,7 +74,11 @@ class DeviceSettingsStore internal constructor(
             "audioPassthrough" -> write(DeviceSetting.AudioPassthrough, checked)
             "swipeGestures" -> write(DeviceSetting.SwipeGestures, checked)
             "discordPresence" -> write(DeviceSetting.DiscordPresence, checked)
-            "crashReports" -> write(DeviceSetting.CrashReports, checked)
+            "crashReports" -> scope.save(notice) {
+                // First, so the reporter that starts with the switch knows what is older than it.
+                if (checked) settings.set(DeviceSetting.CrashReportsTurnedOnAt, clock.now().toEpochMilliseconds())
+                settings.set(DeviceSetting.CrashReports, checked)
+            }
             else -> error("Device settings have no switch $key")
         }
     }

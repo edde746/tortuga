@@ -5,6 +5,7 @@ import io.sentry.Breadcrumb
 import io.sentry.Sentry
 import io.sentry.SentryEvent
 import io.sentry.SentryOptions
+import io.sentry.protocol.SentryStackTrace
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,7 +47,7 @@ object SentryReports {
     /**
      * The options every platform reports with: [dsn], [CrashReports.releaseName], [CrashReports.environment] and
      * [CrashReports.distribution], no personal data, no sessions, tracing or client reports, and the scrubber, which
-     * also drops an event that comes once [reports] is off.
+     * also drops an event that comes once [reports] is off or is from before it was turned on ([CrashReports.sends]).
      */
     fun configure(options: SentryOptions, dsn: String, reports: CrashReports) {
         options.dsn = dsn
@@ -64,7 +65,7 @@ object SentryReports {
         options.tracesSampleRate = null
         val scrubber = CrashReportScrubber(System.getProperty("user.home"))
         options.beforeSend = SentryOptions.BeforeSendCallback { event, _ ->
-            if (reports.active.value == null) null else scrubber.event(event)
+            if (reports.sends(event.timestamp.time)) scrubber.event(event) else null
         }
         options.beforeBreadcrumb = SentryOptions.BeforeBreadcrumbCallback { breadcrumb, _ -> scrubber.breadcrumb(breadcrumb) }
     }
@@ -75,7 +76,9 @@ object SentryReports {
  * there), no device id or name, app hash, host name or request. Every free text, exception messages, the message,
  * thread names (also in the trace context's data), tags, extras and breadcrumbs' messages and data, passes
  * [CrashReports.scrub]: the user's [home] directory becomes `~`, and URLs keep only their origin (addon URLs carry
- * API keys in their paths) and keys go. HTTP breadcrumbs lose their URL, query and fragment altogether.
+ * API keys in their paths) and keys go. HTTP breadcrumbs lose their URL, query and fragment altogether. The native
+ * libraries' paths, of the debug images and the stack frames, lose the folder Android installed the app in
+ * ([CrashReports.withoutInstallFolder]); their symbols are found by debug id.
  */
 class CrashReportScrubber(private val home: String?) {
     fun event(event: SentryEvent): SentryEvent {
@@ -92,8 +95,18 @@ class CrashReportScrubber(private val home: String?) {
         }
         event.logger = event.logger?.let(::text)
         event.transaction = event.transaction?.let(::text)
-        event.exceptions?.forEach { it.value = it.value?.let(::text) }
-        event.threads?.forEach { it.name = it.name?.let(::text) }
+        event.exceptions?.forEach {
+            it.value = it.value?.let(::text)
+            frames(it.stacktrace)
+        }
+        event.threads?.forEach {
+            it.name = it.name?.let(::text)
+            frames(it.stacktrace)
+        }
+        event.debugMeta?.images?.forEach { image ->
+            image.codeFile = image.codeFile?.let(CrashReports::withoutInstallFolder)
+            image.debugFile = image.debugFile?.let(CrashReports::withoutInstallFolder)
+        }
         event.contexts.trace?.let { trace ->
             trace.description = trace.description?.let(::text)
             trace.data?.toList()?.forEach { (key, value) -> if (value is String) trace.setData(key, text(value)) }
@@ -109,6 +122,10 @@ class CrashReportScrubber(private val home: String?) {
         if (breadcrumb.type == "http" || breadcrumb.category?.startsWith("http") == true) HTTP_URL_KEYS.forEach(breadcrumb::removeData)
         for ((key, value) in breadcrumb.data.toList()) if (value is String) breadcrumb.setData(key, text(value))
         return breadcrumb
+    }
+
+    private fun frames(stacktrace: SentryStackTrace?) {
+        stacktrace?.frames?.forEach { it.`package` = it.`package`?.let(CrashReports::withoutInstallFolder) }
     }
 
     private fun text(value: String): String = CrashReports.scrub(value, home)

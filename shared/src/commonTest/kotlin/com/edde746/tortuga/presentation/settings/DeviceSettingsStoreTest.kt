@@ -19,6 +19,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Clock
 
 class DeviceSettingsStoreTest {
     private val everything = DeviceFeatures(hardwareDecoding = true, hdr = true, matchFrameRate = true, audioPassthrough = true)
@@ -28,7 +29,7 @@ class DeviceSettingsStoreTest {
             inMemoryDatabase(), { 1_790_000_000_000L },
             StandardTestDispatcher(scope.testScheduler), HybridClock.DEFAULT_MAX_DRIFT_MILLIS,
         )
-        val store = DeviceSettingsStore(data.deviceSettings, features, FormFactor.HANDHELD, scope.backgroundScope) { error("not saved: $it") }
+        val store = DeviceSettingsStore(data.deviceSettings, features, FormFactor.HANDHELD, Clock.System, scope.backgroundScope) { error("not saved: $it") }
         val state get() = store.state.value
     }
 

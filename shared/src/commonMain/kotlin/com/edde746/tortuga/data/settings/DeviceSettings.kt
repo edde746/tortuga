@@ -120,6 +120,12 @@ abstract class DeviceSetting<T>(val key: String, val default: T, internal val se
     /** Send crash reports where the build or session has an endpoint (`CrashReports`). */
     data object CrashReports : DeviceSetting<Boolean>("privacy.crashReports", true, Boolean.serializer())
 
+    /**
+     * When [CrashReports] was last turned on (epoch milliseconds), or `null` while it never was: they are on by default.
+     * Nothing that happened before it is reported.
+     */
+    internal data object CrashReportsTurnedOnAt : DeviceSetting<Long?>("privacy.crashReportsTurnedOnAt", null, Long.serializer().nullable)
+
     // ---- Player apps (playback/players) ------------------------------------------------------------------------------
 
     /**
@@ -265,6 +271,8 @@ data class DeviceSettings(
     val discordPresence: Boolean = false,
     /** [DeviceSetting.CrashReports]. */
     val crashReports: Boolean = DeviceSetting.CrashReports.default,
+    /** [DeviceSetting.CrashReportsTurnedOnAt]. */
+    val crashReportsTurnedOnAt: Long? = null,
     /** [DeviceSetting.ShaderPreset]. */
     val shaderPreset: String = DeviceSetting.ShaderPreset.default,
     /** [DeviceSetting.CustomShaders]. */
@@ -317,6 +325,7 @@ data class DeviceSettings(
                 playerAppPrompts = DeviceSetting.PlayerAppPrompts.value(),
                 discordPresence = DeviceSetting.DiscordPresence.value(),
                 crashReports = DeviceSetting.CrashReports.value(),
+                crashReportsTurnedOnAt = DeviceSetting.CrashReportsTurnedOnAt.value(),
                 shaderPreset = DeviceSetting.ShaderPreset.value(),
                 customShaders = DeviceSetting.CustomShaders.value(),
                 hdrSubtitleBrightness = DeviceSetting.HdrSubtitleBrightness.value(),

@@ -75,7 +75,7 @@ internal fun AppGraph.playerSettingsStore(profileId: String, catalog: PlayerAppC
  * passthrough defaults to.
  */
 fun AppGraph.deviceSettingsStore(profileId: String, features: DeviceFeatures, formFactor: FormFactor): DeviceSettingsStore =
-    DeviceSettingsStore(data.deviceSettings, features, formFactor, scope) { notice(profileId, it) }
+    DeviceSettingsStore(data.deviceSettings, features, formFactor, clock, scope) { notice(profileId, it) }
 
 /**
  * This device's subtitle style, set in [profileId]'s session; [features] says whether subtitles can be dimmed over HDR

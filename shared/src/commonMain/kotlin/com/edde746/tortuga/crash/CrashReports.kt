@@ -14,7 +14,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
+import kotlin.concurrent.Volatile
 
 /**
  * This build's crash-report endpoint: a Sentry DSN, or blank for a build that never sends a report. Only the release
@@ -50,6 +52,10 @@ class CrashReports internal constructor(
     scope: CoroutineScope,
     failures: Flow<Throwable>,
 ) {
+    /** [DeviceSetting.CrashReportsTurnedOnAt] as [active] was last read with. */
+    @Volatile
+    private var turnedOnAt: Long? = null
+
     /**
      * The DSN while this device sends crash reports; null while the setting is off, before it is read, and always in
      * a build without one.
@@ -57,7 +63,18 @@ class CrashReports internal constructor(
     val active: StateFlow<String?> = if (dsn.isBlank()) {
         MutableStateFlow<String?>(null).asStateFlow()
     } else {
-        settings.observe().map { if (it.crashReports) dsn else null }.stateIn(scope, SharingStarted.Eagerly, null)
+        settings.observe().onEach { turnedOnAt = it.crashReportsTurnedOnAt }.map { if (it.crashReports) dsn else null }.stateIn(scope, SharingStarted.Eagerly, null)
+    }
+
+    /**
+     * Whether a report of what happened at [atMillis] (epoch milliseconds) may be sent: reports are on, and it didn't
+     * happen before they were last turned on. Android lists an app's past freezes, and Sentry reads that list as it
+     * starts, those from while reports were off among them.
+     */
+    fun sends(atMillis: Long): Boolean {
+        if (active.value == null) return false
+        val since = turnedOnAt ?: return true
+        return atMillis >= since
     }
 
     /**
@@ -93,12 +110,26 @@ class CrashReports internal constructor(
         }
 
         /**
-         * A crash report's free text (exception messages, breadcrumbs, thread names, file paths): the user's [home]
-         * directory becomes `~`, so no account name is sent, then [Redactor.redact] removes every URL beyond its origin
-         * (addon URLs carry API keys in their paths) and every key-shaped value.
+         * The folder Android installs an app in, whose random names are this installation's own until its next update:
+         * `/data/app/~~<random>==/<package>-<random>==/`, one level before Android 11, on added storage under
+         * `/mnt/expand/<its id>`.
+         */
+        private val INSTALL_FOLDER = Regex("""(?:/data|/mnt/expand/[^/\s]+)/app/(?:~~[^/\s]+/)?[^/\s]+/""")
+
+        /**
+         * [path] without the folder Android installed its app in, whose names tell one installation from another:
+         * `base.apk!libmpv.so`, `lib/arm64/libmpv.so`.
+         */
+        fun withoutInstallFolder(path: String): String = INSTALL_FOLDER.replace(path, "")
+
+        /**
+         * A crash report's free text (exception messages, breadcrumbs, thread names, file paths): Android's install
+         * folder goes ([withoutInstallFolder]), the user's [home] directory becomes `~`, so no account name is sent,
+         * then [Redactor.redact] removes every URL beyond its origin (addon URLs carry API keys in their paths) and
+         * every key-shaped value.
          */
         fun scrub(text: String, home: String?): String {
-            var out = text
+            var out = withoutInstallFolder(text)
             if (home != null && home.length > 1) {
                 out = out.replace(home, "~", ignoreCase = true)
                 val other = if ('\\' in home) home.replace('\\', '/') else home.replace('/', '\\')
