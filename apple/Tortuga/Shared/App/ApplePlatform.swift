@@ -15,7 +15,7 @@ enum ApplePlatform {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
     }
 
-    /// What the sync server lists this device as: its name and kind.
+    /// What the sync server lists this device as: its name (an iPhone's or iPad's its model's, `DeviceModel`) and kind.
     static var device: DeviceDescriptor {
         #if os(macOS)
         let name = Host.current().localizedName ?? "Mac"
@@ -24,7 +24,7 @@ enum ApplePlatform {
         return DeviceDescriptor(name: deviceName(UIDevice.current.name), platform: DevicePlatform.shared.TVOS)
         #else
         let platform = UIDevice.current.userInterfaceIdiom == .pad ? DevicePlatform.shared.IPADOS : DevicePlatform.shared.IOS
-        return DeviceDescriptor(name: deviceName(UIDevice.current.name), platform: platform)
+        return DeviceDescriptor(name: deviceName(DeviceModel.name ?? UIDevice.current.name), platform: platform)
         #endif
     }
 
