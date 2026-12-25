@@ -7,9 +7,9 @@
       "failedTitle": "Tortuga kunde inte starta",
       "failedBody": "Något gick fel när Tortuga startade. Om lagringsutrymmet på enheten är fullt frigör du lite utrymme och försöker igen.",
       "unreadableTitle": "Tortuga kan inte läsa sina data",
-      "unreadableBody": "Datan som sparats på den här enheten är skadad eller kunde inte uppdateras för den här versionen av Tortuga.",
+      "unreadableBody": "Data som har sparats på den här enheten är skadade eller kunde inte uppdateras för den här versionen av Tortuga.",
       "newerTitle": "Tortuga behöver uppdateras",
-      "newerBody": "En nyare version av Tortuga har sparat datan på den här enheten. Uppdatera Tortuga för att öppna den.",
+      "newerBody": "En nyare version av Tortuga har sparat data på den här enheten. Uppdatera Tortuga för att öppna dem.",
       "resetExplanation": "Nollställningen lägger sparade data åt sidan och börjar om. Det som har synkroniserats kommer tillbaka; ändringar som inte har hunnit synkroniseras och listan över nedladdningar försvinner.",
       "reset": "Nollställ data",
       "resetConfirm": "Nollställa Tortugas data på den här enheten?",
@@ -37,7 +37,7 @@
     "remaining": "−${time}",
     "live": {
       "badge": "LIVE",
-      "position": "Live · tittat ${time}",
+      "position": "Live · ${time} sett",
       "behind": "Live · ${time} efter",
       "goToLive": "Gå till live"
     },
@@ -86,9 +86,9 @@
       "sdh": "SDH",
       "audioDescription": "Syntolkning",
       "external": "Extern",
-      "second": "Andra undertext",
-      "showAsSecond": "Visa som andra undertext",
-      "removeSecond": "Ta bort andra undertext",
+      "second": "Sekundär undertext",
+      "showAsSecond": "Visa som sekundär undertext",
+      "removeSecond": "Ta bort sekundär undertext",
       "otherLanguage": "Övriga",
       "mono": "Mono",
       "stereo": "Stereo",
@@ -125,7 +125,7 @@
       "container": "Container",
       "fileSize": "Storlek",
       "bitrate": "Bithastighet",
-      "codec": "Codec",
+      "codec": "Kodek",
       "pixelFormat": "Pixelformat",
       "bitDepth": "${bits} bitar",
       "color": "Färg",
@@ -141,7 +141,7 @@
       "channels": "Kanaler",
       "sampleRate": "Samplingsfrekvens",
       "track": "Spår",
-      "secondTrack": "Andra spår",
+      "secondTrack": "Sekundärt spår",
       "passthrough": "Passthrough (${format})",
       "spatialAudio": "Rumsligt ljud",
       "rendering": "Rendering",
@@ -215,7 +215,7 @@
         "original": "Original",
         "originalDetail": "Spela upp alla kanaler i spåret",
         "surround51": "Upp till 5.1",
-        "surround51Detail": "Mixa ned 7.1 till 5.1 för TV-apparater och receivrar som bara stöder 5.1",
+        "surround51Detail": "Mixa ned 7.1 till 5.1 för tv-apparater och receivrar som bara stöder 5.1",
         "stereo": "Stereo",
         "stereoDetail": "Mixa ned till två kanaler för stereohögtalare eller hörlurar"
       },
@@ -304,8 +304,8 @@
       "unexpected": "Appen stötte på ett fel när den här strömmen skulle öppnas"
     },
     "badge": {
-      "instant": "Direkt",
-      "notInstant": "Inte direkt"
+      "instant": "Startar direkt",
+      "notInstant": "Startar inte direkt"
     },
     "lastUsed": "Senast spelad",
     "external": "Öppnas utanför appen",
@@ -337,7 +337,7 @@
       "source": "Källkvalitet",
       "sizeLargest": "Största först",
       "sizeSmallest": "Minsta först",
-      "cached": "Direkt först"
+      "cached": "Direktstart först"
     },
     "autoPlay": {
       "noMatch": "Autouppspelningen hittade ingen ström som klarar dina filter.",
@@ -541,7 +541,7 @@
     "sortByNamed": "Sortera efter: ${name}",
     "empty": "Inget här än. Lägg till titlar i biblioteket från deras informationssida.",
     "emptyContinueWatching": "Inget att fortsätta med. Titlar visas här när du börjar titta på dem.",
-    "emptyType": "Inget av den här typen här.",
+    "emptyType": "Det finns inget av den här typen här.",
     "watched": "Sedd"
   },
   "mediaMenu": {
@@ -718,7 +718,7 @@
       "homeSummary": "Vilka rader som visas på Hem och i vilken ordning",
       "appearance": "Utseende",
       "appearanceSummary": "Språk, affischer och sedda titlar",
-      "trackers": "Spårning",
+      "trackers": "Spårningstjänster",
       "trackersSummary": "Scrobbling, tittarhistorik och listor",
       "trackersConnected": "Ansluten till ${services}",
       "account": "Konto",
@@ -742,7 +742,7 @@
       "traktCredit": "Tortuga använder Trakt men är inte godkänd eller certifierad av Trakt.",
       "notices": "Programvara från tredje part",
       "noticeLink": "Projektsida",
-      "secretsInFile": "Ingen nyckelring (Secret Service) hittades, så dina inloggningar sparas okrypterade i ${path}, där alla program som körs som du kan läsa dem. Starta en nyckelring som GNOME Keyring eller KWallet för att spara dem krypterade."
+      "secretsInFile": "Ingen nyckelring (Secret Service) hittades, så dina inloggningar sparas okrypterade i ${path}, där alla program som körs med ditt användarkonto kan läsa dem. Starta en nyckelring som GNOME Keyring eller KWallet för att spara dem krypterade."
     },
     "appearance": {
       "interfaceLanguage": "Appens språk",
@@ -792,13 +792,13 @@
       "subtitleLanguagesHint": "Vilka undertexter som slås på, i prioritetsordning",
       "subtitleLanguagesNone": "Av",
       "subtitleLanguagesExplanation": "Undertexter slås på i det första av de här språken som videon har. Om inget språk är valt förblir undertexterna avstängda, om inte videon tvingar fram dem.",
-      "secondSubtitleLanguage": "Språk för andra undertext",
+      "secondSubtitleLanguage": "Språk för sekundär undertext",
       "secondSubtitleLanguageHint": "Visas överst i bilden tillsammans med den första",
-      "secondSubtitleLanguageExplanation": "Undertexter på det här språket visas överst i bilden, tillsammans med de första undertexterna. Om inget språk är valt visas ingen andra undertext, om den inte väljs i spelaren.",
+      "secondSubtitleLanguageExplanation": "Undertexter på det här språket visas överst i bilden, tillsammans med den första undertexten. Om inget språk är valt visas ingen sekundär undertext, om den inte väljs i spelaren.",
       "secondSubtitleLanguageNone": "Av",
       "showSubtitles": "Visa undertexter",
       "showSubtitlesHint": "Alltid: undertexter även på det talade språket, SDH först",
-      "showSubtitlesFollowAudio": "Efter ljudet",
+      "showSubtitlesFollowAudio": "Anpassa efter ljudet",
       "showSubtitlesAlways": "Alltid",
       "chosenHeader": "Dina språk",
       "availableHeader": "Lägg till ett språk",
@@ -831,7 +831,7 @@
         "header": "Hoppa över",
         "footer": "Intron, sammanfattningar och eftertexter hittas via videons kapitel, så bara videor med kapitel erbjuder att hoppa över dem. Innan något hoppas över automatiskt räknar knappen först ned, och allt du gör i spelaren stoppar nedräkningen.",
         "intros": "Intron",
-        "introsHint": "Ledmotiv och förtexter",
+        "introsHint": "Signaturmelodier och förtexter",
         "recaps": "Sammanfattningar",
         "recapsHint": "”Tidigare i…” i början av ett avsnitt",
         "credits": "Eftertexter",
@@ -844,7 +844,7 @@
         "header": "Strömmar",
         "footer": "Filtren gäller alla strömlistor. Listorna visar hur många strömmar som döljs och kan visa dem ändå.",
         "autoPlay": "Spela upp automatiskt",
-        "autoPlayHint": "Hoppar över strömlistan för Spela upp, Fortsätt, ett avsnitt och nästa avsnitt; med en sortering väntar den tills alla tillägg har svarat",
+        "autoPlayHint": "Hoppar över strömlistan för Spela upp, Fortsätt, ett avsnitt och nästa avsnitt; med en sortering väntar Tortuga tills alla tillägg har svarat",
         "suggestions": "Föreslå en ström",
         "suggestionsHint": "Lär sig vilka strömmar du väljer på den här profilen och markerar en i listan",
         "autoPlayOff": "Av",
@@ -886,7 +886,7 @@
       "hardwareDecoding": "Hårdvaruavkodning",
       "hardwareDecodingHint": "Avkoda video med grafikhårdvaran. Stäng av om videor visar störningar.",
       "hdr": "HDR",
-      "hdrHint": "Spela upp HDR-video i HDR när skärmen stöder det. Av konverterar den till SDR.",
+      "hdrHint": "Spela upp HDR-video i HDR när skärmen stöder det. När detta är av konverteras den till SDR.",
       "matchFrameRate": "Tvinga byte av bildfrekvens",
       "matchFrameRateHint": "Byt skärmens bildfrekvens till videons även där systemet inte skulle göra det. Skärmen blir svart en kort stund vid varje byte.",
       "audioHeader": "Ljud",
@@ -1028,7 +1028,7 @@
       }
     },
     "trackers": {
-      "title": "Spårning",
+      "title": "Spårningstjänster",
       "note": "Anslutna tjänster får veta vad den här profilen ser: tittarförlopp och titlar som markerats som sedda. Att ansluta eller koppla från en tjänst, liksom reglagen nedan, gäller den här profilen på alla dina enheter.",
       "service": {
         "trakt": "Trakt",
@@ -1178,7 +1178,7 @@
       "notTortuga": "Filen är ingen export från Tortuga. Inget importerades.",
       "newer": "Filen kommer från en nyare version av Tortuga. Uppdatera Tortuga och importera den sedan igen.",
       "damaged": "Filen är skadad eller ofullständig. Inget importerades.",
-      "clockAhead": "Tiderna i filen ligger långt före den här enhetens klocka. Kontrollera datum och tid på båda enheterna och importera sedan filen igen. Inget importerades.",
+      "clockAhead": "Tiderna i filen ligger långt fram i tiden jämfört med den här enhetens klocka. Kontrollera datum och tid på båda enheterna och importera sedan filen igen. Inget importerades.",
       "importFailed": "Importen misslyckades.",
       "unreadable": "Filen kunde inte öppnas. Inget importerades."
     }
@@ -1398,7 +1398,7 @@
     "blocked": {
       "title": "Inte tillgänglig på den här profilen",
       "suggested": "Föreslagen ${age}+",
-      "byAddon": "Dess tillägg anger den för äldre tittare",
+      "byAddon": "Enligt tillägget är den för äldre tittare",
       "notRated": "Ingen föreslagen ålder",
       "byParent": "Blockerad av en förälder",
       "unchecked": "Den föreslagna åldern kunde inte kontrolleras. Försök igen senare.",
@@ -1420,7 +1420,7 @@
       "movie": "Filmer",
       "series": "Serier",
       "channel": "Kanaler",
-      "tv": "TV-kanaler",
+      "tv": "Tv-kanaler",
       "other": "Övrigt"
     },
     "rowTitle": "${catalog} · ${type}",
@@ -1801,7 +1801,7 @@
     },
     "failure": {
       "noStream": "Ingen ström kunde väljas för det här avsnittet. Välj en själv.",
-      "noStreamInstant": "Ingen direktström kunde väljas för det här avsnittet. Välj en själv.",
+      "noStreamInstant": "Ingen ström som startar direkt kunde väljas för det här avsnittet. Välj en själv.",
       "network": "Anslutningen misslyckades.",
       "http": "Servern svarade med HTTP ${status}.",
       "streamGone": "Länken har gått ut och tillägget erbjuder inte längre den här strömmen.",
@@ -1920,7 +1920,7 @@
     "title": "Kalender",
     "previousMonth": "Föregående månad",
     "nextMonth": "Nästa månad",
-    "today": "Idag",
+    "today": "I dag",
     "tomorrow": "I morgon",
     "emptyLibrary": "Lägg till serier i ditt bibliotek för att se deras avsnitt här.",
     "noAddon": "Inget av dina tillägg har en kalender för serierna i ditt bibliotek.",
@@ -1988,7 +1988,7 @@
         "one": "${kind}: ${n} källa utelämnad",
         "other": "${kind}: ${n} källor utelämnade"
       },
-      "unsupportedHint": "Tortuga läser tilläggens kataloger och trackers listor, inte de här källorna. Använd en tilläggskatalog i stället, till exempel AIOMetadatas eller MDBLists.",
+      "unsupportedHint": "Tortuga läser tilläggens kataloger och spårningstjänsternas listor, inte de här källorna. Använd en tilläggskatalog i stället, till exempel AIOMetadatas eller MDBLists.",
       "folderDropped": "Mappen ”${folder}” i ”${collection}” utelämnad: ingen av dess källor kan läsas",
       "collectionDropped": "Samlingen ”${title}” utelämnad: ingen av dess mappar kan läsas",
       "tooLarge": "Samlingen ”${title}” importerades inte: den är för stor för att synkroniseras"
@@ -2018,7 +2018,7 @@
     "folder": {
       "all": "Alla",
       "empty": "Inga titlar här",
-      "goToTrackers": "Gå till Spårning",
+      "goToTrackers": "Gå till Spårningstjänster",
       "goToAddons": "Gå till Tillägg"
     },
     "importing": {
@@ -2094,9 +2094,9 @@
       "keepEditing": "Fortsätt redigera",
       "picker": {
         "addons": "Tilläggens kataloger",
-        "trackers": "Spårning",
+        "trackers": "Spårningstjänster",
         "noAddons": "Inget installerat tillägg har någon katalog att lägga till.",
-        "noTrackers": "Anslut en tjänst under Inställningar → Spårning för att lägga till dess listor.",
+        "noTrackers": "Anslut en tjänst under Inställningar → Spårningstjänster för att lägga till dess listor.",
         "listsFailed": "${service}s listor går inte att läsa just nu.",
         "byLink": "En lista på ${service} via länk",
         "traktHint": "https://trakt.tv/users/…/lists/…",

@@ -3,10 +3,10 @@ Tortuga är en videospelare som fungerar med Stremio-tillägg. Tilläggen du ins
 Så fungerar det
 • Installera ett tillägg via dess länk. Kataloger, sökresultat, informationssidor och strömmar kommer från dina tillägg, och dina förfrågningar går direkt till dem.
 • Hem visar Fortsätt titta och dina tilläggs kataloger. I Upptäck filtrerar du efter typ och genre. I Sök söker du i alla tillägg.
-• En films eller ett avsnitts strömmar grupperas per tillägg. Välj en så spelas den upp.
+• Strömmarna för en film eller ett avsnitt grupperas per tillägg. Välj en så spelas den upp.
 
 Spelaren
-• Uppspelning med mpv, med HDR10 och Dolby Vision där din enhet stöder det.
+• Uppspelning med mpv, med HDR10 och Dolby Vision om din enhet stöder det.
 • Ljud-passthrough: Dolby Atmos och DTS till din receiver.
 • Inbäddade undertexter och undertexter från tillägg, matchade mot filen. Dina val av ljud och undertexter följer med till nästa avsnitt.
 • Kapitel på tidslinjen. Hoppa över intron, sammanfattningar och eftertexter med en knapp eller automatiskt.
