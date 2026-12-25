@@ -1,9 +1,9 @@
 package com.edde746.tortuga.presentation.account
 
 import com.edde746.tortuga.strings.T
-import com.edde746.tortuga.sync.account.AccountError
 import com.edde746.tortuga.sync.account.AccountException
 import com.edde746.tortuga.sync.account.DeviceLinkOutcome
+import com.edde746.tortuga.sync.account.LocalOnlyData
 import com.edde746.tortuga.sync.account.PendingDeviceLink
 import com.edde746.tortuga.sync.account.ServerUrl
 import com.edde746.tortuga.sync.account.SyncAccount
@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
  * device's account turns [com.edde746.tortuga.sync.account.AccountState.SignedIn], which moves the app on by itself.
  *
  * @param serverUrl the server to sign in on.
- * @param discardUnsynced asked before an approval by another account deletes changes that never synced
+ * @param discardLocal asked before an approval by another account deletes what is only on this device
  *   ([PendingDeviceLink.awaitResult]).
  */
 internal class DeviceLinkRunner(
@@ -28,7 +28,7 @@ internal class DeviceLinkRunner(
     private val account: SyncAccount,
     private val clock: () -> Long,
     private val serverUrl: () -> ServerUrl,
-    private val discardUnsynced: suspend (Long) -> Boolean,
+    private val discardLocal: suspend (LocalOnlyData) -> Boolean,
     private val onChange: (DeviceLinkUiState?) -> Unit,
 ) {
     private var job: Job? = null
@@ -69,11 +69,11 @@ internal class DeviceLinkRunner(
                 }
             }
             val outcome = try {
-                link.awaitResult(discardUnsynced)
+                link.awaitResult(discardLocal)
             } catch (e: AccountException) {
                 ticker.cancel()
                 pending = null
-                onChange(DeviceLinkUiState.Failed(if (e.error is AccountError.UnsyncedChanges) T.account.switchAccount.kept else e.error.message))
+                onChange(DeviceLinkUiState.Failed(e.error.message))
                 return@launch
             }
             ticker.cancel()

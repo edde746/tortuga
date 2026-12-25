@@ -80,10 +80,13 @@ sealed interface AccountError {
     data object QuotaExceeded : AccountError
 
     /**
-     * Signing out, or signing in to another account, would delete [count] changes made on this device that its
-     * account doesn't have yet; nothing was changed ([SyncAccount.signOut]).
+     * Signing out would delete [count] changes made on this device that its account doesn't have yet; nothing was
+     * changed ([SyncAccount.signOut]).
      */
     data class UnsyncedChanges(val count: Long) : AccountError
+
+    /** Signing in to another account would delete [kept], which the user chose to keep: nothing was changed ([SyncAccount.completeSignIn]). */
+    data class SwitchDeclined(val kept: LocalOnlyData) : AccountError
 
     /** A request the server found malformed: a client bug. [detail] is the server's diagnostic text. */
     data class InvalidRequest(val detail: String) : AccountError
@@ -130,6 +133,7 @@ val AccountError.message: String
         AccountError.PayloadTooLarge -> T.account.error.tooLarge
         AccountError.QuotaExceeded -> T.account.error.quotaExceeded
         is AccountError.UnsyncedChanges -> T.account.error.unsynced(count.toInt())
+        is AccountError.SwitchDeclined -> if (kept.unsynced > 0) T.account.switchAccount.kept else T.account.switchAccount.downloads.kept
         is AccountError.InvalidRequest, AccountError.UnknownBaseVersion, is AccountError.Unexpected -> T.account.error.unexpected
     }
 

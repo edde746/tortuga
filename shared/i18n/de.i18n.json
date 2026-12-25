@@ -1246,6 +1246,14 @@
       "googleManual": "Tortuga können Sie unter ${address} aus Ihrem Google-Konto entfernen."
     },
     "switchAccount": {
+      "downloads": {
+        "title": "Downloads auf diesem Gerät löschen?",
+        "message": {
+          "one": "Das ist ein anderes Konto als das, bei dem dieses Gerät angemeldet war. Die Anmeldung löscht ${n} Download, der hier in jenem Konto gespeichert wurde.",
+          "other": "Das ist ein anderes Konto als das, bei dem dieses Gerät angemeldet war. Die Anmeldung löscht ${n} Downloads, die hier in jenem Konto gespeichert wurden."
+        },
+        "kept": "Nicht angemeldet. Die Downloads bleiben auf diesem Gerät."
+      },
       "title": "Nicht synchronisierte Änderungen löschen?",
       "message": {
         "one": "Das ist ein anderes Konto als das, bei dem dieses Gerät angemeldet war. ${n} Änderung, die hier in jenem Konto vorgenommen wurde, etwa Wiedergabefortschritt oder eine Bibliotheksänderung, hat es nie erreicht. Die Anmeldung löscht sie endgültig, zusammen mit den übrigen Daten jenes Kontos auf diesem Gerät, die Downloads eingeschlossen.",

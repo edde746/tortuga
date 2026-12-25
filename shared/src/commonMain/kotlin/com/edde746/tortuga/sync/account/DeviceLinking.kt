@@ -104,15 +104,15 @@ class PendingDeviceLink internal constructor(
     /**
      * Polls with the link's secret until the link is answered or expires. On approval it stores the session the server
      * made for this device and returns [DeviceLinkOutcome.LINKED]; an approval by another account than the one whose
-     * data this device holds asks [discardUnsynced] first, as [SyncAccount.completeSignIn] does. Network failures and
+     * data this device holds asks [discardLocal] first, as [SyncAccount.completeSignIn] does. Network failures and
      * server errors only delay the next poll, longer with each one in a row (with jitter, up to
      * [MAX_ERROR_WAIT_MILLIS]); a rate limit waits at least its `Retry-After`.
      *
      * @throws AccountException [AccountError.LinkFailed] if the approval came without a session;
-     *   [AccountError.UnsyncedChanges] when [discardUnsynced] said no.
+     *   [AccountError.SwitchDeclined] when [discardLocal] said no.
      */
     @Throws(AccountException::class, CancellationException::class)
-    suspend fun awaitResult(discardUnsynced: suspend (unsynced: Long) -> Boolean = { false }): DeviceLinkOutcome {
+    suspend fun awaitResult(discardLocal: suspend (LocalOnlyData) -> Boolean = { false }): DeviceLinkOutcome {
         var errors = 0
         while (true) {
             val remaining = expiresAtMillis - account.clock()
@@ -131,7 +131,7 @@ class PendingDeviceLink internal constructor(
             }
             when (answer?.status) {
                 LinkStatus.APPROVED -> {
-                    account.completeDeviceLink(serverUrl, answer, discardUnsynced)
+                    account.completeDeviceLink(serverUrl, answer, discardLocal)
                     return DeviceLinkOutcome.LINKED
                 }
                 LinkStatus.REJECTED -> return DeviceLinkOutcome.REJECTED

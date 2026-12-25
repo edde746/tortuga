@@ -1274,6 +1274,15 @@
       "googleManual": "Vous pouvez retirer Tortuga de votre compte Google sur ${address}."
     },
     "switchAccount": {
+      "downloads": {
+        "title": "Supprimer les téléchargements de cet appareil ?",
+        "message": {
+          "one": "Ce compte n’est pas celui auquel cet appareil était connecté. La connexion supprime ${n} téléchargement enregistré ici avec cet autre compte.",
+          "many": "Ce compte n’est pas celui auquel cet appareil était connecté. La connexion supprime ${n} de téléchargements enregistrés ici avec cet autre compte.",
+          "other": "Ce compte n’est pas celui auquel cet appareil était connecté. La connexion supprime ${n} téléchargements enregistrés ici avec cet autre compte."
+        },
+        "kept": "Non connecté. Les téléchargements restent sur cet appareil."
+      },
       "title": "Supprimer les modifications non synchronisées ?",
       "message": {
         "one": "Ce compte n’est pas celui auquel cet appareil était connecté. ${n} modification faite ici avec cet autre compte, comme une progression de lecture ou une modification de la bibliothèque, ne lui est jamais parvenue. La connexion la supprime définitivement, avec le reste des données de cet autre compte sur cet appareil, téléchargements compris.",

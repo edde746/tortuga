@@ -1274,6 +1274,15 @@
       "googleManual": "Aplikaci Tortuga můžete ze svého účtu Google odebrat na ${address}."
     },
     "switchAccount": {
+      "downloads": {
+        "title": "Smazat stažená videa na tomto zařízení?",
+        "message": {
+          "one": "Toto je jiný účet než ten, ke kterému bylo toto zařízení přihlášeno. Přihlášení smaže ${n} stažené video uložené tady v předchozím účtu.",
+          "few": "Toto je jiný účet než ten, ke kterému bylo toto zařízení přihlášeno. Přihlášení smaže ${n} stažená videa uložená tady v předchozím účtu.",
+          "other": "Toto je jiný účet než ten, ke kterému bylo toto zařízení přihlášeno. Přihlášení smaže ${n} stažených videí uložených tady v předchozím účtu."
+        },
+        "kept": "Nepřihlášeno. Stažená videa zůstanou na tomto zařízení."
+      },
       "title": "Smazat nesynchronizované změny?",
       "message": {
         "one": "Toto je jiný účet než ten, ke kterému bylo toto zařízení přihlášeno. ${n} změna provedená tady v předchozím účtu, například průběh sledování nebo úprava knihovny, se do něj nikdy nedostala. Přihlášení ji trvale smaže spolu se zbytkem dat předchozího účtu na tomto zařízení, včetně stažených videí.",

@@ -18,6 +18,7 @@ import com.edde746.tortuga.sync.api.SignInRequest
 import com.edde746.tortuga.sync.api.SyncProtocol
 import com.edde746.tortuga.sync.api.normalizeLinkCode
 import io.ktor.client.HttpClient
+import kotlin.concurrent.Volatile
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
 import kotlinx.coroutines.NonCancellable
@@ -76,7 +77,11 @@ class SyncAccount internal constructor(
      * engine checks it inside the lock ([withSyncData]).
      */
     private val dataLock = Mutex()
-    private var generation = 0L
+
+    @Volatile private var generation = 0L
+
+    /** Which of the account's data this device holds: another number once it was dropped. */
+    internal val dataGeneration: Long get() = generation
 
     val state: StateFlow<AccountState> = current.asStateFlow()
 
@@ -141,20 +146,20 @@ class SyncAccount internal constructor(
 
     /**
      * Step two: signs in with the provider's [credential]. When the account is another than the one whose data this
-     * device holds (its session ended) and changes made here never reached that account, [discardUnsynced] is asked
-     * with their count: true drops them with the rest of that data, false keeps everything as it is, ends the new
-     * session and throws [AccountError.UnsyncedChanges].
+     * device holds (its session ended), and changes made here never reached that account or its profiles have downloads
+     * here, [discardLocal] is asked with what would go for good: true drops it with the rest of that data, false keeps
+     * everything as it is, ends the new session and throws [AccountError.SwitchDeclined].
      */
     @Throws(AccountException::class, CancellationException::class)
     suspend fun completeSignIn(
         attempt: SignInAttempt,
         credential: ProviderCredential,
-        discardUnsynced: suspend (unsynced: Long) -> Boolean = { false },
+        discardLocal: suspend (LocalOnlyData) -> Boolean = { false },
     ): SignInResult {
         val request = SignInRequest(credential.provider, credential.idToken, credential.nonce, credential.authorizationCode, device)
         val response = api.signIn(attempt.serverUrl.value, request)
         val tokens = response.session.received(clock())
-        signedIn(attempt.serverUrl, StoredSession(attempt.serverUrl.value, response.account.accountId, tokens), discardUnsynced)
+        signedIn(attempt.serverUrl, StoredSession(attempt.serverUrl.value, response.account.accountId, tokens), discardLocal)
         if (response.accountCreated) Log.i(TAG) { "Signed in to a new account" }
         return if (response.accountCreated) SignInResult.NEW_ACCOUNT else SignInResult.EXISTING_ACCOUNT
     }
@@ -163,11 +168,11 @@ class SyncAccount internal constructor(
     @Throws(AccountException::class, CancellationException::class)
     suspend fun signIn(
         serverUrl: ServerUrl,
-        discardUnsynced: suspend (unsynced: Long) -> Boolean = { false },
+        discardLocal: suspend (LocalOnlyData) -> Boolean = { false },
         obtain: suspend (SignInAttempt) -> ProviderCredential,
     ): SignInResult {
         val attempt = beginSignIn(serverUrl)
-        return completeSignIn(attempt, obtain(attempt), discardUnsynced)
+        return completeSignIn(attempt, obtain(attempt), discardLocal)
     }
 
     /** Signs in with the platform's native sign-in for [provider]. */
@@ -193,11 +198,11 @@ class SyncAccount internal constructor(
         return PendingDeviceLink(this, serverUrl, secret, start, linkPollIntervalMillis)
     }
 
-    internal suspend fun completeDeviceLink(serverUrl: ServerUrl, answer: LinkPollResponse, discardUnsynced: suspend (Long) -> Boolean) {
+    internal suspend fun completeDeviceLink(serverUrl: ServerUrl, answer: LinkPollResponse, discardLocal: suspend (LocalOnlyData) -> Boolean) {
         val receivedAt = clock()
         val accountId = answer.accountId ?: throw AccountException(AccountError.LinkFailed)
         val tokens = answer.session?.received(receivedAt) ?: throw AccountException(AccountError.LinkFailed)
-        signedIn(serverUrl, StoredSession(serverUrl.value, accountId, tokens), discardUnsynced)
+        signedIn(serverUrl, StoredSession(serverUrl.value, accountId, tokens), discardLocal)
         logLink { "Link approved; signed in" }
     }
 
@@ -376,24 +381,24 @@ class SyncAccount internal constructor(
 
     /**
      * Makes [session] this device's: a previous session ends, another account's local data goes, asking
-     * [discardUnsynced] first when some of it never synced. The session is stored before any data is dropped, so a
+     * [discardLocal] first when some of it is nowhere else. The session is stored before any data is dropped, so a
      * secret store that fails leaves everything as it was.
      */
-    private suspend fun signedIn(server: ServerUrl, session: StoredSession, discardUnsynced: suspend (Long) -> Boolean) {
+    private suspend fun signedIn(server: ServerUrl, session: StoredSession, discardLocal: suspend (LocalOnlyData) -> Boolean) {
         transitions.withLock {
             val owner = data.syncState.dataAccount()
             if (owner != null && owner != session.accountId) {
-                val unsynced = data.sync.unsyncedCount()
-                val discard = unsynced == 0L || try {
-                    discardUnsynced(unsynced)
+                val local = LocalOnlyData(data.sync.unsyncedCount(), data.downloads.downloads().count { it.owners.isNotEmpty() })
+                val discard = local.isEmpty || try {
+                    discardLocal(local)
                 } catch (e: CancellationException) {
                     withContext(NonCancellable) { endRemoteSession(session) }
                     throw e
                 }
                 if (!discard) {
                     endRemoteSession(session)
-                    Log.i(TAG) { "Sign-in to another account declined: $unsynced changes of this device's account haven't synced" }
-                    throw AccountException(AccountError.UnsyncedChanges(unsynced))
+                    Log.i(TAG) { "Sign-in to another account declined: ${local.unsynced} unsynced changes and ${local.downloads} downloads stay" }
+                    throw AccountException(AccountError.SwitchDeclined(local))
                 }
             }
             sessions.session.value?.let { previous -> endRemoteSession(previous) }
@@ -470,6 +475,16 @@ class SyncAccount internal constructor(
         const val TAG = "SyncAccount"
         const val LINK_POLL_INTERVAL_MILLIS = 2_000L
     }
+}
+
+/**
+ * What is only on this device of the data another account's sign-in would drop.
+ *
+ * @property unsynced changes that never reached their account.
+ * @property downloads its profiles' downloads.
+ */
+data class LocalOnlyData(val unsynced: Long, val downloads: Int) {
+    internal val isEmpty: Boolean get() = unsynced == 0L && downloads == 0
 }
 
 /** What one sync cycle works for: the account and the data [generation][SyncAccount.withSyncData]. */

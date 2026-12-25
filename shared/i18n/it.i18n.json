@@ -1274,6 +1274,15 @@
       "googleManual": "Puoi rimuovere Tortuga dal tuo account Google su ${address}."
     },
     "switchAccount": {
+      "downloads": {
+        "title": "Eliminare i download di questo dispositivo?",
+        "message": {
+          "one": "Questo account è diverso da quello a cui era connesso questo dispositivo. Accedendo verrà eliminato ${n} download salvato qui con quell'account.",
+          "many": "Questo account è diverso da quello a cui era connesso questo dispositivo. Accedendo verranno eliminati ${n} di download salvati qui con quell'account.",
+          "other": "Questo account è diverso da quello a cui era connesso questo dispositivo. Accedendo verranno eliminati ${n} download salvati qui con quell'account."
+        },
+        "kept": "Accesso non effettuato. I download restano su questo dispositivo."
+      },
       "title": "Eliminare le modifiche non sincronizzate?",
       "message": {
         "one": "Questo account è diverso da quello a cui era connesso questo dispositivo. ${n} modifica fatta qui con quell'account, come l'avanzamento della visione o una modifica alla libreria, non lo ha mai raggiunto. Accedendo verrà eliminata definitivamente, insieme al resto dei dati di quell'account su questo dispositivo, download compresi.",

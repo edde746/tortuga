@@ -1274,6 +1274,15 @@
       "googleManual": "Poți elimina Tortuga din contul tău Google la ${address}."
     },
     "switchAccount": {
+      "downloads": {
+        "title": "Ștergi descărcările de pe acest dispozitiv?",
+        "message": {
+          "one": "Acesta este alt cont decât cel la care era conectat acest dispozitiv. Conectarea șterge ${n} descărcare salvată aici în celălalt cont.",
+          "few": "Acesta este alt cont decât cel la care era conectat acest dispozitiv. Conectarea șterge ${n} descărcări salvate aici în celălalt cont.",
+          "other": "Acesta este alt cont decât cel la care era conectat acest dispozitiv. Conectarea șterge ${n} de descărcări salvate aici în celălalt cont."
+        },
+        "kept": "Nu ești conectat. Descărcările rămân pe acest dispozitiv."
+      },
       "title": "Ștergi modificările nesincronizate?",
       "message": {
         "one": "Acesta este alt cont decât cel la care era conectat acest dispozitiv. ${n} modificare făcută aici în celălalt cont, cum ar fi progresul vizionării sau o editare în bibliotecă, nu a ajuns niciodată în el. Conectarea o șterge definitiv, împreună cu restul datelor acelui cont de pe acest dispozitiv, inclusiv descărcările.",

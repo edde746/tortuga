@@ -1218,6 +1218,13 @@
       "googleManual": "Bạn có thể xóa Tortuga khỏi tài khoản Google tại ${address}."
     },
     "switchAccount": {
+      "downloads": {
+        "title": "Xóa nội dung tải xuống trên thiết bị này?",
+        "message": {
+          "other": "Đây là tài khoản khác với tài khoản mà thiết bị này đã đăng nhập trước đó. Việc đăng nhập sẽ xóa ${n} nội dung tải xuống được lưu tại đây trong tài khoản trước."
+        },
+        "kept": "Chưa đăng nhập. Nội dung tải xuống vẫn ở trên thiết bị này."
+      },
       "title": "Xóa các thay đổi chưa được đồng bộ?",
       "message": {
         "other": "Đây là một tài khoản khác với tài khoản mà thiết bị này đã đăng nhập trước đó. ${n} thay đổi được thực hiện tại đây trong tài khoản trước, chẳng hạn như tiến độ xem hoặc chỉnh sửa thư viện, chưa bao giờ đến được tài khoản đó. Việc đăng nhập sẽ xóa vĩnh viễn các thay đổi này, cùng với phần dữ liệu còn lại của tài khoản trước trên thiết bị này, bao gồm cả nội dung tải xuống."

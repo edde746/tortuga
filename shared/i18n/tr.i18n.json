@@ -1246,6 +1246,14 @@
       "googleManual": "Tortuga'yı Google hesabınızdan ${address} adresinden kaldırabilirsiniz."
     },
     "switchAccount": {
+      "downloads": {
+        "title": "Bu cihazdaki indirilenler silinsin mi?",
+        "message": {
+          "one": "Bu, cihazın daha önce giriş yaptığı hesaptan farklı bir hesap. Giriş yapmak, burada önceki hesapla kaydedilen ${n} indirmeyi siler.",
+          "other": "Bu, cihazın daha önce giriş yaptığı hesaptan farklı bir hesap. Giriş yapmak, burada önceki hesapla kaydedilen ${n} indirmeyi siler."
+        },
+        "kept": "Giriş yapılmadı. İndirilenler bu cihazda kalır."
+      },
       "title": "Eşitlenmemiş değişiklikler silinsin mi?",
       "message": {
         "one": "Bu, cihazın daha önce giriş yaptığı hesaptan farklı bir hesap. Burada önceki hesapla yapılan, izleme ilerlemesi veya bir kitaplık düzenlemesi gibi ${n} değişiklik o hesaba hiç ulaşmadı. Giriş yapmak bu değişikliği, önceki hesabın bu cihazdaki diğer verileriyle birlikte, indirilenler dahil kalıcı olarak siler.",

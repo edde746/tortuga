@@ -5,6 +5,7 @@ import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
 import com.edde746.tortuga.sync.account.AccountError
 import com.edde746.tortuga.sync.account.AccountException
+import com.edde746.tortuga.sync.account.LocalOnlyData
 import com.edde746.tortuga.sync.account.ServerUrl
 import com.edde746.tortuga.sync.account.SignInResult
 import com.edde746.tortuga.sync.account.SyncAccount
@@ -97,8 +98,8 @@ data class SignInUiState(
 )
 
 /**
- * The account signed in to (or linked) is another than the one whose data this device holds, and changes of that data
- * never synced: deleting them is the user's choice. [message] says how many.
+ * The account signed in to (or linked) is another than the one whose data this device holds, and some of that data is
+ * nowhere else, changes that never synced or downloads: deleting it is the user's choice. [message] says how many.
  */
 data class SignInConfirmUiState(val title: String, val message: String, val confirmLabel: String, val cancelLabel: String)
 
@@ -237,7 +238,6 @@ class SignInStore internal constructor(
                 val quiet = e.error == AccountError.SignInCancelled && option.method == SignInMethod.NATIVE
                 val error = when {
                     quiet -> null
-                    e.error is AccountError.UnsyncedChanges -> T.account.switchAccount.kept
                     else -> e.error.message
                 }
                 mutableState.update { it.copy(step = SignInStep.Choose(error)) }
@@ -273,12 +273,12 @@ class SignInStore internal constructor(
      */
     fun onForeground() = link.pollNow()
 
-    /** Deletes the changes [SignInUiState.confirm] is about and signs in. */
+    /** Deletes what [SignInUiState.confirm] is about and signs in. */
     fun discardUnsynced() {
         discardAnswer?.complete(true)
     }
 
-    /** Keeps the changes [SignInUiState.confirm] is about: no sign-in, the new session ends. */
+    /** Keeps what [SignInUiState.confirm] is about: no sign-in, the new session ends. */
     fun keepUnsynced() {
         discardAnswer?.complete(false)
     }
@@ -343,12 +343,20 @@ class SignInStore internal constructor(
         }
     }
 
-    /** Asks whether to delete [unsynced] changes of the data this device holds ([SyncAccount.completeSignIn]). */
-    private suspend fun askDiscard(unsynced: Long): Boolean {
+    /**
+     * Asks whether to delete [local] of the data this device holds ([SyncAccount.completeSignIn]): the changes that
+     * never synced, whose question speaks of the downloads too, else the downloads.
+     */
+    private suspend fun askDiscard(local: LocalOnlyData): Boolean {
         val answer = CompletableDeferred<Boolean>()
         discardAnswer = answer
         val text = T.account.switchAccount
-        mutableState.update { it.copy(confirm = SignInConfirmUiState(text.title, text.message(unsynced.toInt()), text.confirm, text.cancel)) }
+        val (title, message) = if (local.unsynced > 0) {
+            text.title to text.message(local.unsynced.toInt())
+        } else {
+            text.downloads.title to text.downloads.message(local.downloads)
+        }
+        mutableState.update { it.copy(confirm = SignInConfirmUiState(title, message, text.confirm, text.cancel)) }
         return try {
             answer.await()
         } finally {

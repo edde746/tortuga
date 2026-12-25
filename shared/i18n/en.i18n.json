@@ -1246,6 +1246,14 @@
       "googleManual": "You can remove Tortuga from your Google account at ${address}."
     },
     "switchAccount": {
+      "downloads": {
+        "title": "Delete this device's downloads?",
+        "message": {
+          "one": "This is a different account from the one this device was signed in to. Signing in deletes ${n} download saved here under that account.",
+          "other": "This is a different account from the one this device was signed in to. Signing in deletes ${n} downloads saved here under that account."
+        },
+        "kept": "Not signed in. The downloads stay on this device."
+      },
       "title": "Delete changes that haven't synced?",
       "message": {
         "one": "This is a different account from the one this device was signed in to. ${n} change made here under that account, such as watch progress or a library edit, never reached it. Signing in deletes it for good, with the rest of that account's data on this device, downloads included.",

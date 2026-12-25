@@ -1274,6 +1274,15 @@
       "googleManual": "Puedes quitar Tortuga de tu cuenta de Google en ${address}."
     },
     "switchAccount": {
+      "downloads": {
+        "title": "¿Eliminar las descargas de este dispositivo?",
+        "message": {
+          "one": "Esta cuenta no es la que tenía la sesión iniciada en este dispositivo. Al iniciar sesión, se eliminará ${n} descarga guardada aquí con esa otra cuenta.",
+          "many": "Esta cuenta no es la que tenía la sesión iniciada en este dispositivo. Al iniciar sesión, se eliminarán ${n} de descargas guardadas aquí con esa otra cuenta.",
+          "other": "Esta cuenta no es la que tenía la sesión iniciada en este dispositivo. Al iniciar sesión, se eliminarán ${n} descargas guardadas aquí con esa otra cuenta."
+        },
+        "kept": "No se inició sesión. Las descargas se quedan en este dispositivo."
+      },
       "title": "¿Eliminar los cambios sin sincronizar?",
       "message": {
         "one": "Esta cuenta no es la que tenía la sesión iniciada en este dispositivo. ${n} cambio hecho aquí con esa otra cuenta, como el progreso de reproducción o una edición de la biblioteca, nunca llegó a ella. Al iniciar sesión, se eliminará para siempre junto con el resto de los datos de esa cuenta en este dispositivo, descargas incluidas.",

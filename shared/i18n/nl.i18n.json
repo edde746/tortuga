@@ -1246,6 +1246,14 @@
       "googleManual": "Je kunt Tortuga uit je Google-account verwijderen via ${address}."
     },
     "switchAccount": {
+      "downloads": {
+        "title": "Downloads op dit apparaat verwijderen?",
+        "message": {
+          "one": "Dit is een ander account dan het account waarop dit apparaat was ingelogd. Inloggen verwijdert ${n} download die hier onder dat andere account is opgeslagen.",
+          "other": "Dit is een ander account dan het account waarop dit apparaat was ingelogd. Inloggen verwijdert ${n} downloads die hier onder dat andere account zijn opgeslagen."
+        },
+        "kept": "Niet ingelogd. De downloads blijven op dit apparaat."
+      },
       "title": "Niet-gesynchroniseerde wijzigingen verwijderen?",
       "message": {
         "one": "Dit is een ander account dan het account waarop dit apparaat was ingelogd. ${n} wijziging die hier onder dat andere account is gemaakt, zoals kijkvoortgang of een aanpassing in de bibliotheek, heeft het nooit bereikt. Inloggen verwijdert die definitief, samen met de rest van de gegevens van dat account op dit apparaat, downloads inbegrepen.",

@@ -1246,6 +1246,14 @@
       "googleManual": "Du kan ta bort Tortuga från ditt Google-konto på ${address}."
     },
     "switchAccount": {
+      "downloads": {
+        "title": "Radera nedladdningarna på den här enheten?",
+        "message": {
+          "one": "Det här är ett annat konto än det som enheten var inloggad på. Inloggningen raderar ${n} nedladdning som sparats här under det andra kontot.",
+          "other": "Det här är ett annat konto än det som enheten var inloggad på. Inloggningen raderar ${n} nedladdningar som sparats här under det andra kontot."
+        },
+        "kept": "Inte inloggad. Nedladdningarna finns kvar på den här enheten."
+      },
       "title": "Radera ändringar som inte har synkroniserats?",
       "message": {
         "one": "Det här är ett annat konto än det som enheten var inloggad på. ${n} ändring som gjorts här under det andra kontot, till exempel tittarförlopp eller en ändring i biblioteket, nådde aldrig fram till det. Inloggningen raderar den permanent, tillsammans med resten av det kontots data på den här enheten, nedladdningarna inräknade.",

@@ -1218,6 +1218,13 @@
       "googleManual": "Anda dapat menghapus Tortuga dari akun Google Anda di ${address}."
     },
     "switchAccount": {
+      "downloads": {
+        "title": "Hapus unduhan di perangkat ini?",
+        "message": {
+          "other": "Akun ini berbeda dari akun yang sebelumnya masuk di perangkat ini. Masuk akan menghapus ${n} unduhan yang disimpan di sini dengan akun sebelumnya."
+        },
+        "kept": "Belum masuk. Unduhan tetap ada di perangkat ini."
+      },
       "title": "Hapus perubahan yang belum disinkronkan?",
       "message": {
         "other": "Akun ini berbeda dari akun yang sebelumnya masuk di perangkat ini. ${n} perubahan yang dibuat di sini dengan akun sebelumnya, seperti progres tontonan atau pengeditan pustaka, tidak pernah sampai ke akun tersebut. Masuk akan menghapusnya secara permanen, bersama data lain milik akun sebelumnya di perangkat ini, termasuk unduhan."

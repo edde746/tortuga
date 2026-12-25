@@ -1302,6 +1302,16 @@
       "googleManual": "Możesz usunąć aplikację Tortuga ze swojego konta Google na stronie ${address}."
     },
     "switchAccount": {
+      "downloads": {
+        "title": "Usunąć pobrane z tego urządzenia?",
+        "message": {
+          "one": "To inne konto niż to, na które było zalogowane to urządzenie. Zalogowanie usunie ${n} pobrany film lub odcinek zapisany tutaj na poprzednim koncie.",
+          "few": "To inne konto niż to, na które było zalogowane to urządzenie. Zalogowanie usunie ${n} pobrane filmy lub odcinki zapisane tutaj na poprzednim koncie.",
+          "many": "To inne konto niż to, na które było zalogowane to urządzenie. Zalogowanie usunie ${n} pobranych filmów lub odcinków zapisanych tutaj na poprzednim koncie.",
+          "other": "To inne konto niż to, na które było zalogowane to urządzenie. Zalogowanie usunie ${n} pobranych filmów lub odcinków zapisanych tutaj na poprzednim koncie."
+        },
+        "kept": "Nie zalogowano. Pobrane pozostaną na tym urządzeniu."
+      },
       "title": "Usunąć niezsynchronizowane zmiany?",
       "message": {
         "one": "To inne konto niż to, na które było zalogowane to urządzenie. ${n} zmiana wprowadzona tutaj na poprzednim koncie, na przykład postęp oglądania lub edycja biblioteki, nigdy do niego nie dotarła. Zalogowanie usunie ją trwale wraz z pozostałymi danymi poprzedniego konta na tym urządzeniu, w tym z pobranymi plikami.",

@@ -2,7 +2,11 @@
 
 package com.edde746.tortuga.sync.account
 
+import com.edde746.tortuga.data.downloads.NewDownload
 import com.edde746.tortuga.data.movie
+import com.edde746.tortuga.downloads.DownloadLocation
+import com.edde746.tortuga.downloads.FILM
+import com.edde746.tortuga.downloads.cdnChoice
 import com.edde746.tortuga.sync.FailingSecretStore
 import com.edde746.tortuga.sync.FakeSyncServer
 import com.edde746.tortuga.sync.TestDevice
@@ -352,22 +356,45 @@ class SyncAccountTest {
             assertFailsWith<AccountException> { phone.account.devices() }
 
             // Declined: nothing changes here, and Bob's new session ends.
-            var asked: Long? = null
+            var asked: LocalOnlyData? = null
             val declined = assertFailsWith<AccountException> {
-                phone.account.signIn(server.serverUrl, discardUnsynced = { asked = it; false }) { TestDevice.credential("bob") }
+                phone.account.signIn(server.serverUrl, discardLocal = { asked = it; false }) { TestDevice.credential("bob") }
             }
-            assertEquals(AccountError.UnsyncedChanges(1), declined.error)
-            assertEquals(1L, asked)
+            assertEquals(LocalOnlyData(unsynced = 1, downloads = 0), asked)
+            assertEquals(AccountError.SwitchDeclined(LocalOnlyData(unsynced = 1, downloads = 0)), declined.error)
             assertEquals(listOf("Alice"), phone.data.profiles.profiles().map { it.name })
             assertEquals(server.accounts.values.single { it.subject == "alice" }.id, phone.data.syncState.dataAccount())
             assertIs<AccountState.SignedOut>(phone.account.state.value)
             assertTrue(server.sessions.isEmpty())
 
             // Confirmed: the previous account's data goes.
-            assertEquals(SignInResult.EXISTING_ACCOUNT, phone.account.signIn(server.serverUrl, discardUnsynced = { true }) { TestDevice.credential("bob") })
+            assertEquals(SignInResult.EXISTING_ACCOUNT, phone.account.signIn(server.serverUrl, discardLocal = { true }) { TestDevice.credential("bob") })
             assertTrue(phone.data.profiles.profiles().isEmpty())
             assertTrue(phone.data.sync.dirtyRecords(null, 10).isEmpty())
             assertEquals(server.accounts.values.single { it.subject == "bob" }.id, phone.data.syncState.dataAccount())
+        }
+    }
+
+    @Test
+    fun signingInToAnotherAccountAsksBeforeDroppingDownloads() = runTest {
+        device("Phone").use { phone ->
+            phone.signUp("alice")
+            val profile = phone.syncedProfile()
+            val film = NewDownload(
+                type = "movie", metaId = FILM.id, videoId = FILM.id, title = FILM.name, year = 1994, episodeTitle = null,
+                season = null, episode = null, poster = null, thumbnail = null, stream = cdnChoice(),
+                locationId = DownloadLocation.INTERNAL, keepSynced = false,
+            )
+            phone.data.downloads.enqueue(profile, film, FILM)
+            server.sessions.clear()
+            assertFailsWith<AccountException> { phone.account.devices() }
+
+            var asked: LocalOnlyData? = null
+            assertFailsWith<AccountException> {
+                phone.account.signIn(server.serverUrl, discardLocal = { asked = it; false }) { TestDevice.credential("bob") }
+            }
+            assertEquals(LocalOnlyData(unsynced = 0, downloads = 1), asked)
+            assertEquals(1, phone.data.downloads.downloads().single().owners.size)
         }
     }
 

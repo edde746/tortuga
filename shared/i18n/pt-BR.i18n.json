@@ -1274,6 +1274,15 @@
       "googleManual": "Você pode remover o Tortuga da sua conta do Google em ${address}."
     },
     "switchAccount": {
+      "downloads": {
+        "title": "Excluir os downloads deste dispositivo?",
+        "message": {
+          "one": "Esta conta é diferente daquela em que este dispositivo estava conectado. Entrar exclui ${n} download salvo aqui na outra conta.",
+          "many": "Esta conta é diferente daquela em que este dispositivo estava conectado. Entrar exclui ${n} de downloads salvos aqui na outra conta.",
+          "other": "Esta conta é diferente daquela em que este dispositivo estava conectado. Entrar exclui ${n} downloads salvos aqui na outra conta."
+        },
+        "kept": "Você não entrou. Os downloads ficam neste dispositivo."
+      },
       "title": "Excluir alterações não sincronizadas?",
       "message": {
         "one": "Esta conta é diferente daquela em que este dispositivo estava conectado. ${n} alteração feita aqui na outra conta, como o progresso da reprodução ou uma edição na biblioteca, nunca chegou a ela. Se você entrar, ela será excluída para sempre, junto com o restante dos dados da outra conta neste dispositivo, inclusive os downloads.",
