@@ -11,8 +11,7 @@ plugins {
     application
 }
 
-// JDK 27 compiles, tests and runs it (the image's runtime); Kotlin 2.4 emits Java 26 bytecode at most (27 comes with
-// Kotlin 2.5.0), and Java's target must match Kotlin's.
+// JDK 27 compiles, tests and runs it (the image's runtime). Java's target must match Kotlin's.
 kotlin {
     jvmToolchain(27)
     compilerOptions { jvmTarget.set(JvmTarget.JVM_26) }

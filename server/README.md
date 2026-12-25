@@ -9,10 +9,10 @@ Watch together doesn't go through this server: the apps run it on Open Watch Par
 watch-together relay that older app versions used is gone: `/v1/watch/relay` and `/v1/watch/health` answer 404, and
 `/v2/info` has no `watchRelayProtocol`.
 
-The engine is Netty, not Ktor's CIO: in Ktor 3.6.0, CIO's socket writer keeps a thread spinning on every socket whose
-client stops reading once the kernel's send buffer is full, and cancelling the call doesn't stop it
-([KTOR-9959](https://youtrack.jetbrains.com/issue/KTOR-9959), fixed on Ktor's `release/3.x` by PR #5919 on 9 Oct 2026,
-in no release yet).
+The engine is Netty, not Ktor's CIO: up to Ktor 3.6.0, CIO's socket writer kept a thread spinning on every socket whose
+client stopped reading once the kernel's send buffer was full, and cancelling the call didn't stop it
+([KTOR-9959](https://youtrack.jetbrains.com/issue/KTOR-9959), fixed in 3.6.1). The request budget and its tests are
+built on Netty since.
 
 ## What the server sees and stores
 
