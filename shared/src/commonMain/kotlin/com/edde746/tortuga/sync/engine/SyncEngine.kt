@@ -533,6 +533,7 @@ class SyncEngine internal constructor(
         var retryAt = ahead?.retryAt ?: Long.MAX_VALUE
         var clockWrong = ahead?.clockWrong ?: false
         var history = data.syncState.historyId(target.accountId)
+        val pulled = data.syncState.pulled()
         while (true) {
             val since = cursor
             val page = account.sessions.authorized { url, token -> account.api.pull(url, token, since, config.pullLimit) }
@@ -545,7 +546,7 @@ class SyncEngine internal constructor(
             val pageHistory = page.historyId ?: history
             if (maxOf(since, highestAccepted) > page.latestVersion || history != null && pageHistory != history) throw RestoreDetected()
             val records = page.changes.mapNotNull { remote(it) }
-            if (records.isNotEmpty() || page.cursor != since || pageHistory != history) {
+            if (records.isNotEmpty() || page.cursor != since || pageHistory != history || !page.hasMore && !pulled) {
                 guarded(target) {
                     if (records.isNotEmpty()) {
                         val rejected = data.sync.applyRemote(records)
@@ -565,7 +566,7 @@ class SyncEngine internal constructor(
                         }
                     }
                     if (!page.hasMore) data.sync.deleteOrphans()
-                    data.syncState.setPullCursor(target.accountId, held ?: page.cursor, pageHistory)
+                    data.syncState.setPullCursor(target.accountId, held ?: page.cursor, pageHistory, pulled || !page.hasMore)
                 }
                 history = pageHistory
             }

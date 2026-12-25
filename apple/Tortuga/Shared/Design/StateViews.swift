@@ -51,12 +51,13 @@ extension ProgressView {
 /// Something failed: `message` (worded by the store) and, with `onRetry`, a retry button that takes focus so a remote
 /// or keyboard user can act at once, but on Apple TV while the user has focus on the tab bar (a tab's screen showing as
 /// its tab takes focus keeps focus on the bar); without one, on a pushed tvOS screen the view holds focus
-/// (`holdsBackFocus`).
-struct ErrorStateView: View {
+/// (`holdsBackFocus`). `action` goes under Retry, for another way on.
+struct ErrorStateView<Action: View>: View {
     let message: String
     var title: String?
     var retryLabel: String = T.shared.nav.retry
     var onRetry: (() -> Void)?
+    @ViewBuilder var action: () -> Action
 
     @FocusState private var retryFocused: Bool
 
@@ -75,7 +76,14 @@ struct ErrorStateView: View {
                     retryFocused = true
                 }
             }
+            action()
         }
+    }
+}
+
+extension ErrorStateView where Action == EmptyView {
+    init(message: String, title: String? = nil, retryLabel: String = T.shared.nav.retry, onRetry: (() -> Void)? = nil) {
+        self.init(message: message, title: title, retryLabel: retryLabel, onRetry: onRetry) { EmptyView() }
     }
 }
 

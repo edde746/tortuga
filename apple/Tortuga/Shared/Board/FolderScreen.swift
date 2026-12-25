@@ -247,7 +247,7 @@ private struct TabGrid: View {
         } else {
             switch onEnum(of: grid.status) {
             case .failed(let failed):
-                ErrorStateView(message: failed.text) { intents.retry(tab) }
+                ErrorStateView(message: failed.text, onRetry: { intents.retry(tab) })
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("folder.grid.failed")
             // A source with no titles comes with its note.

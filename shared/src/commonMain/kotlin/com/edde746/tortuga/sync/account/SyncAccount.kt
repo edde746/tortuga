@@ -23,6 +23,7 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -84,6 +85,9 @@ class SyncAccount internal constructor(
     internal val dataGeneration: Long get() = generation
 
     val state: StateFlow<AccountState> = current.asStateFlow()
+
+    /** Whether this device knows everything the account had once ([com.edde746.tortuga.data.sync.SyncStateRepository.observePulled]). */
+    internal val pulled: Flow<Boolean> get() = data.syncState.observePulled()
 
     private val linked = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
@@ -159,7 +163,7 @@ class SyncAccount internal constructor(
         val request = SignInRequest(credential.provider, credential.idToken, credential.nonce, credential.authorizationCode, device)
         val response = api.signIn(attempt.serverUrl.value, request)
         val tokens = response.session.received(clock())
-        signedIn(attempt.serverUrl, StoredSession(attempt.serverUrl.value, response.account.accountId, tokens), discardLocal)
+        signedIn(attempt.serverUrl, StoredSession(attempt.serverUrl.value, response.account.accountId, tokens), discardLocal, created = response.accountCreated)
         if (response.accountCreated) Log.i(TAG) { "Signed in to a new account" }
         return if (response.accountCreated) SignInResult.NEW_ACCOUNT else SignInResult.EXISTING_ACCOUNT
     }
@@ -382,9 +386,14 @@ class SyncAccount internal constructor(
     /**
      * Makes [session] this device's: a previous session ends, another account's local data goes, asking
      * [discardLocal] first when some of it is nowhere else. The session is stored before any data is dropped, so a
-     * secret store that fails leaves everything as it was.
+     * secret store that fails leaves everything as it was. [created]: the account is new, with nothing to pull.
      */
-    private suspend fun signedIn(server: ServerUrl, session: StoredSession, discardLocal: suspend (LocalOnlyData) -> Boolean) {
+    private suspend fun signedIn(
+        server: ServerUrl,
+        session: StoredSession,
+        discardLocal: suspend (LocalOnlyData) -> Boolean,
+        created: Boolean = false,
+    ) {
         transitions.withLock {
             val owner = data.syncState.dataAccount()
             if (owner != null && owner != session.accountId) {
@@ -403,19 +412,19 @@ class SyncAccount internal constructor(
             }
             sessions.session.value?.let { previous -> endRemoteSession(previous) }
             sessions.set(session)
-            adoptLocalData(session.accountId)
+            adoptLocalData(session.accountId, created)
             current.value = AccountState.SignedIn(server, session.accountId, session.tokens.deviceId)
         }
     }
 
     /**
      * Makes the local synced data [accountId]'s: drops another account's first, then starts [accountId]'s pull cursor
-     * unless it has one. Callers hold [transitions].
+     * unless it has one; [created]: the account is new, with nothing to pull. Callers hold [transitions].
      */
-    private suspend fun adoptLocalData(accountId: String) {
+    private suspend fun adoptLocalData(accountId: String, created: Boolean = false) {
         val owner = data.syncState.dataAccount()
         if (owner != null && owner != accountId) dropLocal()
-        if (owner != accountId) data.syncState.setPullCursor(accountId, 0)
+        if (owner != accountId) data.syncState.setPullCursor(accountId, 0, pulled = created)
     }
 
     /**

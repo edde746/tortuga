@@ -7,6 +7,8 @@ import com.edde746.tortuga.presentation.account.nextTickMillis
 import com.edde746.tortuga.presentation.account.remainingText
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
+import com.edde746.tortuga.sync.account.AccountException
+import com.edde746.tortuga.sync.account.message
 import com.edde746.tortuga.sync.engine.SyncStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -16,6 +18,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 /**
@@ -108,8 +111,12 @@ data class ProfilePickerUiState(
 sealed interface ProfilePickerBody {
     data object Loading : ProfilePickerBody
 
-    /** [text]: the profiles couldn't be loaded; [ProfilePickerStore.retry] tries again. */
-    data class Failed(val text: String) : ProfilePickerBody
+    /**
+     * [text]: the profiles couldn't be loaded, and the sync status with the reason. [ProfilePickerStore.retry] tries
+     * again; [ProfilePickerStore.signOut], unless one runs already ([canSignOut]), leaves an account whose server
+     * doesn't come back.
+     */
+    data class Failed(val text: String, val canSignOut: Boolean) : ProfilePickerBody
 
     /** [text]: the prompt to create a profile. */
     data class Empty(val text: String) : ProfilePickerBody
@@ -151,6 +158,11 @@ class ProfilePickerStore internal constructor(
     /** The first sync failed and wasn't retried by the user since: the picker says so while the engine goes on trying. */
     private var loadFailed = false
 
+    /** This device knows everything the account had once: without profiles here, the account has none. */
+    private var pulled = false
+    private var signingOut = false
+    private var signOutError: String? = null
+
     /** An open pad: for [profileId]'s PIN, a parent's when null; a right one runs [unlocked]. */
     private class PinPrompt(val profileId: String?, val unlocked: () -> Unit)
 
@@ -172,8 +184,9 @@ class ProfilePickerStore internal constructor(
     init {
         gate.takeLockedProfile()?.let { id -> openPrompt(id) { gate.enterProfile(id) } }
         scope.launch {
-            profiles.observeProfiles().collect { profiles ->
+            combine(profiles.observeProfiles(), gate.account.pulled, ::Pair).collect { (profiles, pulled) ->
                 list = profiles
+                this@ProfilePickerStore.pulled = pulled
                 prompt?.let { if (!stands(it)) closePrompt() }
                 publish()
                 // A brand-new account has no profiles to choose from: straight to creating the first.
@@ -207,9 +220,31 @@ class ProfilePickerStore internal constructor(
 
     /** Tries again to load the account's profiles ([ProfilePickerBody.Failed]). */
     fun retry() {
+        if (signingOut) return
         loadFailed = false
+        signOutError = null
         publish()
         scope.launch { onStatus(gate.syncNow()) }
+    }
+
+    /**
+     * Signs this device out while the account's profiles can't be loaded ([ProfilePickerBody.Failed]): nothing of the
+     * account is here to lose.
+     */
+    fun signOut() {
+        if (signingOut || mutableState.value.body !is ProfilePickerBody.Failed) return
+        signingOut = true
+        signOutError = null
+        publish()
+        scope.launch {
+            try {
+                gate.account.signOut(discardUnsynced = true)
+            } catch (e: AccountException) {
+                signOutError = e.error.message
+            }
+            signingOut = false
+            publish()
+        }
     }
 
     fun manage() {
@@ -375,13 +410,15 @@ class ProfilePickerStore internal constructor(
                 ).takeIf { it.isNotEmpty() }?.joinToString(T.detail.listSeparator),
             )
         }
-        // Without profiles here, whether the account has any isn't known until its first sync on this device completes.
-        val known = status.lastSyncedAtMillis != null || gate.accountIsNew
         return ProfilePickerUiState(
             title = if (managing) T.profiles.manageTitle else T.profiles.title,
             body = when {
                 profiles == null -> ProfilePickerBody.Loading
-                tiles.isEmpty() && !known -> if (loadFailed) ProfilePickerBody.Failed(T.profiles.loadFailed) else ProfilePickerBody.Loading
+                tiles.isEmpty() && !pulled -> if (loadFailed) {
+                    ProfilePickerBody.Failed(T.profiles.loadFailed + "\n" + (signOutError ?: status.text), canSignOut = !signingOut)
+                } else {
+                    ProfilePickerBody.Loading
+                }
                 tiles.isEmpty() -> ProfilePickerBody.Empty(T.profiles.empty)
                 else -> ProfilePickerBody.Tiles(tiles)
             },

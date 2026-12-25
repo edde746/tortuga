@@ -7,7 +7,10 @@ CREATE TABLE sync_state (
     -- Epoch milliseconds of the last cursor move.
     updated_at INTEGER NOT NULL,
     -- The server's history the cursor counts in (PullResponse.historyId); NULL until a pull named one.
-    history_id TEXT
+    history_id TEXT,
+    -- Everything the account had was pulled to its end once (or it was new, with nothing to pull): what isn't here, it
+    -- doesn't have.
+    pulled INTEGER AS kotlin.Boolean NOT NULL DEFAULT 0
 );
 
 selectCursor:
@@ -15,6 +18,9 @@ SELECT pull_cursor FROM sync_state WHERE account_id = ?;
 
 selectHistoryId:
 SELECT history_id FROM sync_state WHERE account_id = ?;
+
+selectPulled:
+SELECT pulled FROM sync_state LIMIT 1;
 
 upsert:
 INSERT OR REPLACE INTO sync_state VALUES ?;

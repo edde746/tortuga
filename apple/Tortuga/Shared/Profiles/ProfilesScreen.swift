@@ -76,7 +76,17 @@ struct ProfilePickerScreen: View {
             case .loading:
                 LoadingStateView(text: T.shared.profiles.loading)
             case .failed(let failed):
-                ErrorStateView(message: failed.text, onRetry: store.retry)
+                ErrorStateView(message: failed.text, onRetry: store.retry) {
+                    ActionButton(
+                        title: T.shared.settings.account.signOut.action,
+                        id: "profiles.signOut",
+                        prominence: .plain,
+                        systemImage: "rectangle.portrait.and.arrow.right",
+                        fullWidth: false,
+                        enabled: failed.canSignOut,
+                        action: store.signOut
+                    )
+                }
             case .empty(let empty):
                 picker(profiles: [], emptyText: empty.text)
             case .tiles(let tiles):

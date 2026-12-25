@@ -110,6 +110,7 @@ fun ProfilesRoute(root: RootSession) {
             add = store::addProfile,
             manage = store::manage,
             retry = store::retry,
+            signOut = store::signOut,
             doneManaging = store::doneManaging,
             close = store::close,
             pinDigit = store::pinDigit,
@@ -128,6 +129,7 @@ class ProfilePickerIntents(
     val add: () -> Unit,
     val manage: () -> Unit,
     val retry: () -> Unit,
+    val signOut: () -> Unit,
     val doneManaging: () -> Unit,
     val close: () -> Unit,
     val pinDigit: (Int) -> Unit,
@@ -161,7 +163,16 @@ fun ProfilePickerScreen(state: ProfilePickerUiState, intents: ProfilePickerInten
                 return@BoxWithConstraints
             }
             is ProfilePickerBody.Failed -> {
-                ErrorState(body.text, Modifier.fillMaxSize(), onRetry = intents.retry)
+                ErrorState(body.text, Modifier.fillMaxSize(), onRetry = intents.retry) {
+                    TortugaButton(
+                        T.settings.account.signOut.action,
+                        intents.signOut,
+                        Modifier.layoutProbe("profiles.signOut"),
+                        style = ButtonStyle.TEXT,
+                        icon = TortugaIcons.Logout,
+                        enabled = body.canSignOut,
+                    )
+                }
                 return@BoxWithConstraints
             }
             is ProfilePickerBody.Empty -> emptyList<ProfileTile>() to body.text

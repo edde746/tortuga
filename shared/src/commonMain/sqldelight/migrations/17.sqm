@@ -1,4 +1,8 @@
 -- Version 17 → 18: a library item keeps the age ratings its title's addon sent, by which a kids profile leaves it out of
--- the lists made from the library. An item from before has none until its title is opened or added again.
+-- the lists made from the library. An item from before has none until its title is opened or added again. The pull cursor
+-- keeps whether the account was pulled to its end once, by which the profile picker tells an account without profiles
+-- from one not loaded yet. A cursor from before learns it with its next pull.
 
 ALTER TABLE library_item ADD COLUMN certifications TEXT;
+
+ALTER TABLE sync_state ADD COLUMN pulled INTEGER NOT NULL DEFAULT 0;

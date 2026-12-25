@@ -5,6 +5,7 @@ package com.edde746.tortuga.presentation.profiles
 import com.edde746.tortuga.data.profile.Profile
 import com.edde746.tortuga.data.settings.DeviceSetting
 import com.edde746.tortuga.presentation.account.AccountDestination
+import com.edde746.tortuga.presentation.account.AccountGate
 import com.edde746.tortuga.presentation.account.AccountTestApp
 import com.edde746.tortuga.presentation.account.await
 import com.edde746.tortuga.presentation.account.awaitDestination
@@ -14,12 +15,15 @@ import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
 import com.edde746.tortuga.sync.FakeSyncServer
 import com.edde746.tortuga.sync.TestDevice
+import com.edde746.tortuga.sync.engine.SyncEngine
+import com.edde746.tortuga.sync.engine.SyncEngineConfig
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -177,7 +181,7 @@ class ProfilePickerStoreTest {
             assertFalse(picker.state.value.pinPrompt!!.acceptsInput)
             picker.release()
 
-            val relaunched = com.edde746.tortuga.presentation.account.AccountGate(
+            val relaunched = AccountGate(
                 app.account, app.device.engine.status, app.data.profiles, app.data.deviceSettings, {}, app.clock, backgroundScope,
             )
             relaunched.awaitDestination(AccountDestination.Profiles)
@@ -219,7 +223,7 @@ class ProfilePickerStoreTest {
     fun theDevicesLockedProfileAsksForItsPinAtLaunch() = runTest {
         withProfiles { app, _, parents ->
             app.data.deviceSettings.set(DeviceSetting.ActiveProfileId, parents.id)
-            val relaunched = com.edde746.tortuga.presentation.account.AccountGate(
+            val relaunched = AccountGate(
                 app.account, app.device.engine.status, app.data.profiles, app.data.deviceSettings, {}, app.clock, backgroundScope,
             )
             relaunched.awaitDestination(AccountDestination.Profiles)
@@ -359,11 +363,53 @@ class ProfilePickerStoreTest {
             server.down = true
             val picker = ProfilePickerStore(app.data.profiles, app.gate, RecordingHost(), backgroundScope)
             val failed = picker.state.await { it.body != ProfilePickerBody.Loading }
-            assertEquals(ProfilePickerBody.Failed(T.profiles.loadFailed), failed.body)
+            assertEquals(ProfilePickerBody.Failed(T.profiles.loadFailed + "\n" + failed.syncStatus, canSignOut = true), failed.body)
 
             server.down = false
             picker.retry()
             assertEquals(listOf("Bob"), picker.state.await { it.body is ProfilePickerBody.Tiles }.profiles.map { it.name })
+        }
+    }
+
+    /** An account known to have no profiles gets its first one offline too, in a later run of the app. */
+    @Test
+    fun anAccountKnownToHaveNoProfilesAsksForOneOfflineAfterARelaunch() = runTest {
+        withAnAccountMadeElsewhere { app ->
+            app.device.engine.syncNow()
+            app.device.engine.stop()
+            app.gate.release()
+
+            server.down = true
+            val engine = SyncEngine(app.account, app.data, backgroundScope, SyncEngineConfig(), app.clock, StandardTestDispatcher(testScheduler))
+            engine.syncNow()
+            val gate = AccountGate(app.account, engine.status, app.data.profiles, app.data.deviceSettings, {}, app.clock, backgroundScope)
+            val picker = ProfilePickerStore(app.data.profiles, gate, RecordingHost(), backgroundScope)
+            assertEquals(ProfilePickerBody.Empty(T.profiles.empty), picker.state.await { it.body != ProfilePickerBody.Loading }.body)
+        }
+    }
+
+    /** A server that doesn't come back keeps nobody from signing in to another. */
+    @Test
+    fun aPickerThatCantLoadTheProfilesSignsOutWithoutTheServer() = runTest {
+        withAnAccountMadeElsewhere { app ->
+            server.down = true
+            val picker = ProfilePickerStore(app.data.profiles, app.gate, RecordingHost(), backgroundScope)
+            picker.state.await { it.body is ProfilePickerBody.Failed }
+            picker.signOut()
+            app.gate.awaitDestination(AccountDestination.SignIn)
+        }
+    }
+
+    /** Signed in to an account without profiles that another device made. */
+    private suspend fun TestScope.withAnAccountMadeElsewhere(block: suspend (app: AccountTestApp) -> Unit) {
+        AccountTestApp(server, this, name = "Phone").use { phone ->
+            phone.gate.awaitDestination(AccountDestination.SignIn)
+            phone.account.signIn(server.serverUrl) { TestDevice.credential() }
+        }
+        AccountTestApp(server, this).use { app ->
+            app.gate.awaitDestination(AccountDestination.SignIn)
+            app.account.signIn(server.serverUrl) { TestDevice.credential() }
+            block(app)
         }
     }
 }

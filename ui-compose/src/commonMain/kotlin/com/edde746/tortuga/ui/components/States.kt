@@ -57,7 +57,7 @@ fun LoadingState(modifier: Modifier = Modifier, text: String? = null) {
 
 /**
  * Something failed: [message] (worded by the store) and, with [onRetry], a retry button that takes focus so a remote
- * user can act at once.
+ * user can act at once; [action] goes under it, for another way on.
  */
 @Composable
 fun ErrorState(
@@ -66,6 +66,7 @@ fun ErrorState(
     title: String? = null,
     onRetry: (() -> Unit)? = null,
     retryLabel: String = T.nav.retry,
+    action: (@Composable () -> Unit)? = null,
 ) {
     val retryFocus = remember { FocusRequester() }
     MessageState(icon = TortugaIcons.ErrorOutline, title = title, message = message, modifier = modifier) {
@@ -73,6 +74,7 @@ fun ErrorState(
             TortugaButton(retryLabel, onRetry, Modifier.focusRequester(retryFocus), style = ButtonStyle.PRIMARY, icon = TortugaIcons.Refresh)
             LaunchedEffect(Unit) { retryFocus.requestFocus() }
         }
+        action?.invoke()
     }
 }
 
