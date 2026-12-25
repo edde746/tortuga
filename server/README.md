@@ -185,7 +185,7 @@ sign-in there. A self-hosted server brings its own OAuth apps:
   `TORTUGA_APPLE_WEB_RETURN=true` and `TORTUGA_PUBLIC_URL`. Every app but Apple TV then signs in through Apple's web
   flow. Revoking the sign-in on account deletion also needs your Sign in with Apple key (`TORTUGA_APPLE_TEAM_ID`,
   `_KEY_ID`, `_PRIVATE_KEY`); without it, deleting an account removes all of its data and the app tells the user to
-  remove the app under Settings → Apple ID → Sign in with Apple (Apple TN3194).
+  remove the app under Settings → [their name] → Sign in with Apple (Apple TN3194).
 - **Google** isn't offered by a self-hosted server: every Google flow in the apps runs one of Tortuga's Google clients.
   Leave `TORTUGA_GOOGLE_CLIENT_IDS` empty.
 
