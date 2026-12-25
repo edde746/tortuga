@@ -46,14 +46,14 @@ internal data class TestOptions(
         val ENGINE_SETTINGS = setOf("speed", "sub-delay", "audio-delay", "volume", "mute")
 
         val USAGE = """
-            usage: TestMainKt [test options] [app options] [<stremio: link>]
+            usage: TestMainKt [test options] [app options] [<link>]
                    TestMainKt --dev [--dev-addon <manifest url>]... [--dev-addons-only] [--dev-watch-activity]
                               [--dev-profile <name>[:<avatar>[:<pin>]]] [--dev-kids <pin>] [--dev-language <tag>]
                               [--dev-library <type>:<id>]... [--dev-setting <key>=<value>]... [--dev-progress <progress>]...
                               [--dev-trackers <url> [--dev-trackers-connected | --dev-relay <url>]]
                               [--dev-discord <application id>] [--dev-crash-reports <dsn>] [--dev-data <name>]
                               [--url <media url> | (--dev-open <screen>)...]
-                              [test options] [app options] [<stremio: link>]
+                              [test options] [app options] [<link>]
             development (a throwaway in-memory database, or one kept with --dev-data or --data-dir, with one local
             profile, no account or sync):
               --dev         start a development session on the app's home screen; required by the entries below

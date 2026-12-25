@@ -41,7 +41,7 @@ private val startedAt = System.nanoTime()
  * app with the test-only options ([TestOptions]) on top of its own ([Cli]), run through the app's [runApp] with a
  * [TestLaunch]. The release jar has neither.
  *
- *     java @harness.args com.edde746.tortuga.desktop.harness.TestMainKt [test options] [app options] [<stremio: link>]
+ *     java @harness.args com.edde746.tortuga.desktop.harness.TestMainKt [test options] [app options] [<link>]
  */
 fun main(args: Array<String>) {
     val (cli, options) = try {

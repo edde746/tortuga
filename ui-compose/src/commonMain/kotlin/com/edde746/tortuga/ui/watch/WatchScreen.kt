@@ -172,8 +172,8 @@ class WatchIntents(
 /**
  * Watch together (the lobby, pushed over Home): out of a room, what it is and that a
  * room starts in the player, the relay's state (checking, or unreachable with Try again), Join a room (a field taking
- * a code or a pasted invite link: the desktop's way in from an invite), the recent rooms (enter one again, or remove
- * it) and this device's relay ([WatchRelayOverlay] edits it); in a room, the room ([WatchRoomContent]: the code beside
+ * a code or a pasted invite link), the recent rooms (enter one again, or remove it) and this device's relay
+ * ([WatchRelayOverlay] edits it); in a room, the room ([WatchRoomContent]: the code beside
  * its QR code on TV and wide windows), where a guest waits for the host to play something, and, when an invite link to
  * another room came in, the room's Leave question ([ConfirmQuestion]). A failure shows as a notice over it until
  * dismissed, work in progress as a line with the actions off, and the room's latest event as a toast at the bottom
