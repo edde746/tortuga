@@ -257,9 +257,10 @@ class LibraryRepository internal constructor(private val db: Db) {
     /**
      * Marks the whole item watched or unwatched: [markWatched], plus every video's mark for an item with videos
      * (only videos released by now when marking watched, as [markSeasonWatched]); a stored field that can't be read
-     * keeps its marks ([marksToChange]). Unwatched is every item of the title ([itemOf]), or another one's marks would
-     * be the title's next. Returns the videos whose mark changed on the title's item, as [markSeasonWatched]; null for
-     * unwatched without an item, which marks nothing.
+     * keeps its marks ([marksToChange]). Unwatched, an item with videos also rests on none of them, at no position, so the
+     * title starts over at its first; and it is every item of the title ([itemOf]), or another one's marks would be the
+     * title's next. Returns the videos whose mark changed on the title's item, as [markSeasonWatched]; null for unwatched
+     * without an item, which marks nothing.
      */
     suspend fun markAllWatched(profileId: String, meta: MetaItem, watched: Boolean): List<String>? = db.write {
         val row = rowForMarks(profileId, meta, watched) ?: return@write null
@@ -275,8 +276,10 @@ class LibraryRepository internal constructor(private val db: Db) {
 
     /** [row] with [meta]'s title and videos marked, and the videos whose mark that changed ([markAllWatched]). */
     private fun Tx.allMarked(row: Library_item, meta: MetaItem, watched: Boolean): Pair<Library_item, List<String>> {
-        val next = row.markedWatched(watched, now())
-        if (meta.videos.isEmpty() || !watched && row.watched == null) return next to emptyList()
+        val marked = row.markedWatched(watched, now())
+        if (meta.videos.isEmpty() || !watched && row.watched == null && row.video_id == null) return marked to emptyList()
+        // Its marks field stays, if empty: by its anchor the item is still known as this title's (imdbTitle).
+        val next = if (watched) marked else marked.copy(video_id = null, time_offset = 0, time_watched = 0)
         val marks = marksToChange(row, meta) ?: return next to emptyList()
         val videos = meta.videos.filter { !watched || isReleased(it) }
         val changed = videos.filter { marks.isWatched(it.id) != watched }.map { it.id }

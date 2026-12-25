@@ -139,6 +139,19 @@ class WatchedMarksTest {
     }
 
     @Test
+    fun aSeriesMarkedUnwatchedStartsOver() = runTest {
+        data.library.upsertFromMeta(p, MetaSnapshot("tt9", "series", "Show", null, "poster"))
+        data.library.markSeasonWatched(p, show, 1, watched = true)
+        data.library.recordProgress(p, "tt9", "tt9:2:1", 60_000, 100_000, show)
+
+        data.library.markAllWatched(p, show, watched = false)
+        val state = data.library.item(p, "tt9")!!.state
+        assertEquals(emptyList(), watched())
+        assertEquals(null to 0L, state.videoId to state.timeOffset, "it rests on no episode: Play offers the first")
+        assertEquals(0, state.timeWatched)
+    }
+
+    @Test
     fun countingAsWatchedMarksTheVideo() = runTest {
         data.library.upsertFromMeta(p, MetaSnapshot("tt9", "series", "Show", null, "poster"))
         data.library.markVideoWatched(p, show, "tt9:1:1", watched = true)
