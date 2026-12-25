@@ -1342,8 +1342,8 @@
     },
     "deletion": {
       "done": "تم حذف الحساب وبياناته.",
-      "appleRevoked": "تم حذف الحساب وبياناته، ولم يعد Tortuga يستخدم Apple ID الخاص بك.",
-      "appleManual": "تم حذف الحساب وبياناته. لإكمال العملية، أزل Tortuga من الإعدادات ← Apple ID ← تسجيل الدخول باستخدام Apple.",
+      "appleRevoked": "تم حذف الحساب وبياناته، ولم يعد Tortuga يستخدم حساب Apple الخاص بك.",
+      "appleManual": "تم حذف الحساب وبياناته. لإكمال العملية، أزل Tortuga من الإعدادات ← [اسمك] ← تسجيل الدخول باستخدام Apple.",
       "githubManual": "يمكنك إزالة Tortuga من حسابك على GitHub عبر ${address}.",
       "googleManual": "يمكنك إزالة Tortuga من حسابك على Google عبر ${address}."
     },

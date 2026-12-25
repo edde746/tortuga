@@ -1207,8 +1207,8 @@
     },
     "deletion": {
       "done": "Đã xóa tài khoản và dữ liệu của tài khoản.",
-      "appleRevoked": "Đã xóa tài khoản và dữ liệu của tài khoản, và Tortuga không còn sử dụng ID Apple của bạn.",
-      "appleManual": "Đã xóa tài khoản và dữ liệu của tài khoản. Để hoàn tất, hãy xóa Tortuga trong Cài đặt → ID Apple → Đăng nhập bằng Apple.",
+      "appleRevoked": "Đã xóa tài khoản và dữ liệu của tài khoản, và Tortuga không còn sử dụng Tài khoản Apple của bạn.",
+      "appleManual": "Đã xóa tài khoản và dữ liệu của tài khoản. Để hoàn tất, hãy xóa Tortuga trong Cài đặt → [tên của bạn] → Đăng nhập bằng Apple.",
       "githubManual": "Bạn có thể xóa Tortuga khỏi tài khoản GitHub tại ${address}.",
       "googleManual": "Bạn có thể xóa Tortuga khỏi tài khoản Google tại ${address}."
     },

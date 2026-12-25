@@ -1207,8 +1207,8 @@
     },
     "deletion": {
       "done": "アカウントとそのデータを削除しました。",
-      "appleRevoked": "アカウントとそのデータを削除しました。TortugaによるApple IDの使用も停止されました。",
-      "appleManual": "アカウントとそのデータを削除しました。最後に、「設定」→「Apple ID」→「Appleでサインイン」でTortugaを削除してください。",
+      "appleRevoked": "アカウントとそのデータを削除しました。TortugaによるApple Accountの使用も停止されました。",
+      "appleManual": "アカウントとそのデータを削除しました。最後に、「設定」→［ユーザ名］→「Appleでサインイン」でTortugaを削除してください。",
       "githubManual": "${address} でGitHubアカウントからTortugaを削除できます。",
       "googleManual": "${address} でGoogleアカウントからTortugaを削除できます。"
     },

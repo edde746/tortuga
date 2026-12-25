@@ -1207,8 +1207,8 @@
     },
     "deletion": {
       "done": "ลบบัญชีและข้อมูลแล้ว",
-      "appleRevoked": "ลบบัญชีและข้อมูลแล้ว และ Tortuga จะไม่ใช้ Apple ID ของคุณอีกต่อไป",
-      "appleManual": "ลบบัญชีและข้อมูลแล้ว ขั้นตอนสุดท้าย ให้นำ Tortuga ออกที่ การตั้งค่า → Apple ID → ลงชื่อเข้าด้วย Apple",
+      "appleRevoked": "ลบบัญชีและข้อมูลแล้ว และ Tortuga จะไม่ใช้บัญชี Apple ของคุณอีกต่อไป",
+      "appleManual": "ลบบัญชีและข้อมูลแล้ว ขั้นตอนสุดท้าย ให้นำ Tortuga ออกที่ การตั้งค่า → [ชื่อของคุณ] → ลงชื่อเข้าด้วย Apple",
       "githubManual": "คุณนำ Tortuga ออกจากบัญชี GitHub ได้ที่ ${address}",
       "googleManual": "คุณนำ Tortuga ออกจากบัญชี Google ได้ที่ ${address}"
     },

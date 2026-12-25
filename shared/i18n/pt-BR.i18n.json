@@ -1261,8 +1261,8 @@
     },
     "deletion": {
       "done": "A conta e seus dados foram excluídos.",
-      "appleRevoked": "A conta e seus dados foram excluídos, e o Tortuga não usa mais seu ID Apple.",
-      "appleManual": "A conta e seus dados foram excluídos. Para concluir, remova o Tortuga em Ajustes → ID Apple → Iniciar Sessão com a Apple.",
+      "appleRevoked": "A conta e seus dados foram excluídos, e o Tortuga não usa mais sua Conta Apple.",
+      "appleManual": "A conta e seus dados foram excluídos. Para concluir, remova o Tortuga em Ajustes → [seu nome] → Iniciar sessão com a Apple.",
       "githubManual": "Você pode remover o Tortuga da sua conta do GitHub em ${address}.",
       "googleManual": "Você pode remover o Tortuga da sua conta do Google em ${address}."
     },
@@ -1284,7 +1284,7 @@
     "signIn": {
       "title": "Entrar no Tortuga",
       "intro": "Uma conta Tortuga mantém seus perfis, addons e biblioteca sincronizados em todos os dispositivos.",
-      "apple": "Entrar com a Apple",
+      "apple": "Iniciar sessão com a Apple",
       "google": "Entrar com o Google",
       "github": "Entrar com o GitHub",
       "oidc": "Entrar com ${name}",

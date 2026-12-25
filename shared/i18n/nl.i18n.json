@@ -1234,8 +1234,8 @@
     },
     "deletion": {
       "done": "Het account en de gegevens ervan zijn verwijderd.",
-      "appleRevoked": "Het account en de gegevens ervan zijn verwijderd, en Tortuga gebruikt je Apple ID niet meer.",
-      "appleManual": "Het account en de gegevens ervan zijn verwijderd. Verwijder Tortuga ter afronding via Instellingen → Apple ID → Log in met Apple.",
+      "appleRevoked": "Het account en de gegevens ervan zijn verwijderd, en Tortuga gebruikt je Apple Account niet meer.",
+      "appleManual": "Het account en de gegevens ervan zijn verwijderd. Verwijder Tortuga ter afronding via Instellingen → [je naam] → Log in met Apple.",
       "githubManual": "Je kunt Tortuga uit je GitHub-account verwijderen via ${address}.",
       "googleManual": "Je kunt Tortuga uit je Google-account verwijderen via ${address}."
     },

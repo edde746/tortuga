@@ -1288,8 +1288,8 @@
     },
     "deletion": {
       "done": "Konto i jego dane zostały usunięte.",
-      "appleRevoked": "Konto i jego dane zostały usunięte, a aplikacja Tortuga nie korzysta już z twojego Apple ID.",
-      "appleManual": "Konto i jego dane zostały usunięte. Aby dokończyć, usuń aplikację Tortuga w sekcji Ustawienia → Apple ID → Zaloguj się przez Apple.",
+      "appleRevoked": "Konto i jego dane zostały usunięte, a aplikacja Tortuga nie korzysta już z twojego konta Apple.",
+      "appleManual": "Konto i jego dane zostały usunięte. Aby dokończyć, usuń aplikację Tortuga w sekcji Ustawienia → [swoje imię i nazwisko] → Zaloguj się, używając konta Apple.",
       "githubManual": "Możesz usunąć aplikację Tortuga ze swojego konta GitHub na stronie ${address}.",
       "googleManual": "Możesz usunąć aplikację Tortuga ze swojego konta Google na stronie ${address}."
     },

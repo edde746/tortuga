@@ -1261,8 +1261,8 @@
     },
     "deletion": {
       "done": "Contul și datele lui au fost șterse.",
-      "appleRevoked": "Contul și datele lui au fost șterse, iar Tortuga nu îți mai folosește ID-ul Apple.",
-      "appleManual": "Contul și datele lui au fost șterse. Pentru a finaliza, elimină Tortuga din Configurări → ID Apple → Conectare cu Apple.",
+      "appleRevoked": "Contul și datele lui au fost șterse, iar Tortuga nu îți mai folosește contul Apple.",
+      "appleManual": "Contul și datele lui au fost șterse. Pentru a finaliza, elimină Tortuga din Configurări → [numele tău] → Autentificare cu Apple.",
       "githubManual": "Poți elimina Tortuga din contul tău GitHub la ${address}.",
       "googleManual": "Poți elimina Tortuga din contul tău Google la ${address}."
     },
@@ -1284,7 +1284,7 @@
     "signIn": {
       "title": "Conectează-te la Tortuga",
       "intro": "Un cont Tortuga îți sincronizează profilurile, extensiile și biblioteca pe toate dispozitivele.",
-      "apple": "Conectare cu Apple",
+      "apple": "Autentificare cu Apple",
       "google": "Conectare cu Google",
       "github": "Conectare cu GitHub",
       "oidc": "Conectare cu ${name}",

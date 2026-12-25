@@ -1261,8 +1261,8 @@
     },
     "deletion": {
       "done": "Le compte et ses données ont été supprimés.",
-      "appleRevoked": "Le compte et ses données ont été supprimés, et Tortuga n’utilise plus votre identifiant Apple.",
-      "appleManual": "Le compte et ses données ont été supprimés. Pour terminer, retirez Tortuga dans Réglages → Identifiant Apple → Se connecter avec Apple.",
+      "appleRevoked": "Le compte et ses données ont été supprimés, et Tortuga n’utilise plus votre compte Apple.",
+      "appleManual": "Le compte et ses données ont été supprimés. Pour terminer, retirez Tortuga dans Réglages → [votre nom] → Se connecter avec Apple.",
       "githubManual": "Vous pouvez retirer Tortuga de votre compte GitHub sur ${address}.",
       "googleManual": "Vous pouvez retirer Tortuga de votre compte Google sur ${address}."
     },

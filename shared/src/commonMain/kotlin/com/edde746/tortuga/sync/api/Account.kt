@@ -61,7 +61,7 @@ object AppleRevocation {
 
     /**
      * This server can't revoke (self-hosted without Tortuga's Apple key, or no refresh token was kept): tell the user
-     * to remove Tortuga under Settings → Apple ID → Sign in with Apple.
+     * to remove Tortuga under Settings → [their name] → Sign in with Apple.
      */
     const val NOT_CONFIGURED: String = "not_configured"
 
