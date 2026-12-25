@@ -391,7 +391,8 @@ body comes through the small buffer. Its connections, held and waiting to be acc
 the container's memory, so that all their buffers, full, take an eighth of it: hosted, 1,920 held and 128 waiting
 (48 MiB together, 60 MiB with the pool). Past the 1,920 a new connection is reset as the kernel hands it over, before a
 byte of it is read; past the 128 waiting, the kernel completes no more handshakes and clients retry theirs. A connection
-whose client stops reading its answer for 10 s (the engine's write timeout) is reset, so its send buffer goes at once.
+whose client takes nothing of its answer for 10 s (the engine's write timeout, which counts for each 64 KiB of a page) is
+reset, so its send buffer goes at once.
 The server logs the cap at startup (`maxConnections`, `connectionBacklog`) and, at most once a minute, how many it
 reset.
 
@@ -440,10 +441,15 @@ memory peaked at 325 MiB of 384 (anon 318).
 path's limit, or 1 MiB when that is more. A push reserves seven times its longest string
 (at most 256 KiB) more while its body is parsed, as a stream of tokens, never as a tree. A pull's page and a push's
 stale records stop once they reach 1 MiB (the first record always goes in) and reserve twice their bytes before the
-transaction ends. Everything a request reserved comes back when it ends. A push body may be 8 MiB, any other body
+transaction ends. Everything a request reserved comes back once its answer is sent, or its connection closed: an answer
+its client reads slowly stays in the heap until then. A push body may be 8 MiB, any other body
 64 KiB. A request that finds the budget full gets 503 `server_busy` with `Retry-After: 5`; a body longer than its path
 takes, or a request that alone needs more than the whole budget, gets 413 `payload_too_large`. The largest push
-reserves 28.3 MiB, so the server refuses to start on a heap under 113 MiB (a container under about 251 MiB at 45 %).
+reserves 28.3 MiB. No client takes the whole budget: without a session, an address has an eighth of it at once (3 MiB
+at least); with one, each address and each account half (one largest push at least), and a push over 64 KiB shows its
+session before its body is read or reserved. A reservation over 200 KiB also leaves the last eighth free (what is left
+beside a largest push, on a smaller heap), so sign-ins and small syncs get in beside large ones. A largest push needs an
+idle budget of 28.3 MiB, so the server refuses to start on a heap under 113 MiB (a container under about 251 MiB at 45 %).
 Under 2 MiB pushes and full pulls of 8 accounts of 24 MiB (`BYTES=1`, 16 Oct), the server answered 4,897 requests and
 refused 7,816 (7,815 with 503, 1 by a reset); its anon and socket memory peaked at 326 MiB of 384, the cgroup's memory at
 333.
@@ -456,8 +462,9 @@ refused 7,816 (7,815 with 503, 1 by a reset); its anon and socket memory peaked 
   server starts, so their peaks leave that cache out.
 - Before a sync request is admitted, Netty reads at most one 64 KiB read of its body, which the byte budget counts
   with the call's 8 KiB (`http/BodyGate.kt`); Ktor's buffer of a body (up to 1 MiB a connection) fills only once the
-  call has reserved 3 times its length. A refused call's connection closes 2 s after its answer instead of draining
-  the body, and a body must be in by 10 s plus its length at 64 KiB/s, or its connection closes unanswered. What a
+  call has reserved 3 times its length. The connection of a call refused at admission, or for want of a session, closes
+  2 s after its answer instead of draining the body, and a body must be in by 10 s plus its length (at most what its
+  path takes) at 64 KiB/s, or its connection closes unanswered. What a
   held connection's client sends meanwhile waits in its 8 KiB receive buffer. With 1,000 clients each opening an 8 MiB
   push at once (`UPLOADS=1`, 15 Oct): before the connection bound, the kernel's socket memory rose from 0 to 216 MiB
   within a second of each start (182 MiB received unread over 1,004 connections) beside the JVM's 150 MiB, and the

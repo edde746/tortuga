@@ -208,8 +208,9 @@ fun Application.tortugaServer(services: Services) {
 fun Application.installServerPlugins(config: ServerConfig, bytes: ByteBudget = ByteBudget(config.requestBytes)) {
     install(ContentNegotiation) { json(SyncProtocol.json) }
     if (config.trustForwardedHeaders) installForwardedAddress()
-    install(RequestBodyLimit) { bodyLimit(::largestBody) }
-    installByteBudget(bytes, ::largestBody)
+    install(RequestBodyLimit) { bodyLimit { largestBody(it.request.path()) } }
+    // A push's body can be 8 MiB: one longer than any other call's shows its session first (syncRoutes).
+    installByteBudget(bytes, needsSession = { it == SyncPaths.SYNC_PUSH }, bodyLimit = ::largestBody)
     install(CallId) {
         generate { UUID.randomUUID().toString() }
         replyToHeader(HttpHeaders.XRequestId)
@@ -269,13 +270,10 @@ fun Application.installServerPlugins(config: ServerConfig, bytes: ByteBudget = B
     installErrorHandling()
 }
 
-/** The largest body of every request but a push: a sign-in's ID token and code, a tracker's tokens, all under 24 KiB. */
-private const val SMALL_BODY_BYTES = 64L * 1024
-
-/** The largest body [call]'s path takes. */
-private fun largestBody(call: ApplicationCall): Long = when (call.request.path()) {
+/** The largest body [path] takes. */
+internal fun largestBody(path: String): Long = when (path) {
     SyncPaths.SYNC_PUSH -> SyncProtocol.MAX_REQUEST_BYTES.toLong()
-    else -> SMALL_BODY_BYTES
+    else -> ByteBudget.SMALL_BODY_BYTES
 }
 
 private fun requestLine(call: ApplicationCall): String {

@@ -3,6 +3,7 @@ package com.edde746.tortuga.server
 import com.edde746.tortuga.server.http.ByteBudget
 import com.edde746.tortuga.server.http.installByteBudget
 import com.edde746.tortuga.server.http.installErrorHandling
+import com.edde746.tortuga.server.http.reserveBytes
 import com.edde746.tortuga.server.support.RawHttp
 import com.edde746.tortuga.sync.api.ApiErrorCode
 import com.edde746.tortuga.sync.api.SyncProtocol
@@ -133,6 +134,23 @@ class BodyGateTest {
         }
     }
 
+    @Test
+    fun anAnswerItsClientDoesntReadKeepsWhatItsCallReserved() = gateTest { budget, port ->
+        Socket().use { socket ->
+            socket.receiveBufferSize = 4 * 1024
+            socket.connect(InetSocketAddress(LOOPBACK, port), 5_000)
+            socket.getOutputStream().apply {
+                write("GET /big HTTP/1.1\r\nHost: test\r\n\r\n".encodeToByteArray())
+                flush()
+            }
+            eventually("the call reserves its answer") { budget.held >= BIG_RESERVED }
+            // The call has long handed its answer over; most of it is still in the server's heap.
+            Thread.sleep(2_000)
+            assertTrue(budget.held >= BIG_RESERVED, "Only ${budget.held} bytes are held for the unread answer")
+        }
+        eventually("the closed connection's bytes come back") { budget.held == 0L }
+    }
+
     private fun RawHttp.assertBusy() {
         val answer = assertNotNull(answer(), "No answer")
         assertEquals(503, answer.status)
@@ -155,6 +173,9 @@ class BodyGateTest {
         const val BODY = 64 * 1024
         const val BIG = 4 shl 20
 
+        /** What `GET /big` reserves for its answer. */
+        const val BIG_RESERVED = 1L shl 20
+
         /**
          * The server on Netty with a [TOTAL]-byte budget, bodies up to [LIMIT], and a body's deadline 1 s plus its
          * length at 64 KiB/s: `POST /body` reads its body and answers its length, `GET /big` answers [BIG] bytes.
@@ -167,7 +188,10 @@ class BodyGateTest {
                 installByteBudget(budget) { LIMIT }
                 routing {
                     post("/body") { call.respondText("${call.receiveText().length}") }
-                    get("/big") { call.respondBytes(ByteArray(BIG)) }
+                    get("/big") {
+                        call.reserveBytes(BIG_RESERVED)
+                        call.respondBytes(ByteArray(BIG))
+                    }
                 }
             }.start(wait = false)
             try {

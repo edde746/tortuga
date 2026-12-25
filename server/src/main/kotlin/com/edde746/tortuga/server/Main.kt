@@ -33,7 +33,7 @@ import org.slf4j.LoggerFactory
  * the container's limit and that the byte budget doesn't count. Each HTTP/1 connection's request bodies go through a
  * [BodyGate] on [bytes], the budget the module admits calls against ([installByteBudget]): no body is read before its
  * call is admitted, an admitted one comes in through a raised receive buffer while [connections] has room for it, and
- * none may arrive slower than [bodyGrace] plus its length at [bodyBytesPerSecond].
+ * none may arrive slower than [bodyGrace] plus its length (at most its path's [bodyLimit]) at [bodyBytesPerSecond].
  */
 fun tortugaEmbeddedServer(
     port: Int,
@@ -42,6 +42,7 @@ fun tortugaEmbeddedServer(
     connections: Connections = Connections.ofMemory(),
     bodyGrace: Duration = BodyGate.GRACE,
     bodyBytesPerSecond: Long = BodyGate.BYTES_PER_SECOND,
+    bodyLimit: (String) -> Long = ::largestBody,
     module: Application.() -> Unit,
 ): EmbeddedServer<NettyApplicationEngine, NettyApplicationEngine.Configuration> {
     // Ktor's Netty engine tries kqueue and epoll before NIO. The distribution has their classes but none of their
@@ -64,7 +65,7 @@ fun tortugaEmbeddedServer(
             channelPipelineConfig = {
                 // Between the codec and Ktor's handler, on HTTP/1 connections (the only kind: no TLS, no h2c).
                 if (get(KTOR_HTTP1_HANDLER) != null) {
-                    addBefore(KTOR_HTTP1_HANDLER, "tortugaBodyGate", BodyGate(bytes, connections, bodyGrace, bodyBytesPerSecond))
+                    addBefore(KTOR_HTTP1_HANDLER, "tortugaBodyGate", BodyGate(bytes, connections, bodyLimit, bodyGrace, bodyBytesPerSecond))
                 }
             }
         },

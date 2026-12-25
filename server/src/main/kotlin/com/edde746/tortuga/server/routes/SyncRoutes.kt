@@ -3,6 +3,7 @@ package com.edde746.tortuga.server.routes
 import com.edde746.tortuga.server.Services
 import com.edde746.tortuga.server.http.ApiException
 import com.edde746.tortuga.server.http.PARSE_COST
+import com.edde746.tortuga.server.http.admitBody
 import com.edde746.tortuga.server.http.badRequest
 import com.edde746.tortuga.server.http.bearer
 import com.edde746.tortuga.server.http.reserveBytes
@@ -26,14 +27,18 @@ import io.ktor.server.application.ApplicationCall
 import io.ktor.server.request.contentType
 import io.ktor.server.request.receiveChannel
 import io.ktor.server.response.respondBytes
+import io.ktor.server.response.respondBytesWriter
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
+import io.ktor.utils.io.ClosedByteChannelException
 import io.ktor.utils.io.readBuffer
+import io.ktor.utils.io.writeFully
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.io.asInputStream
+import org.slf4j.LoggerFactory
 
 /**
  * Pull and push of the account's records; their answers come as JSON already written (SyncRecords), and a push's body
@@ -45,16 +50,35 @@ fun Route.syncRoutes(services: Services) {
         val since = call.request.queryParameters[SyncPaths.PULL_SINCE]?.let { it.toLongOrNull() ?: throw badRequest(SyncPaths.PULL_SINCE) } ?: 0L
         val limit = call.request.queryParameters[SyncPaths.PULL_LIMIT]?.let { it.toIntOrNull() ?: throw badRequest(SyncPaths.PULL_LIMIT) }
             ?: SyncProtocol.DEFAULT_PULL_LIMIT
-        call.respondBytes(services.records.pull(bearer, since, limit, call::reserveBytes).toByteArray(), JSON)
+        call.respondJson(services.records.pull(bearer, since, limit, call::reserveBytes).toByteArray())
     }
 
     post(SyncPaths.SYNC_PUSH) {
         val bearer = call.bearer()
-        call.respondBytes(services.records.push(bearer, call.receivePush(), call::reserveBytes).toByteArray(), JSON)
+        call.admitBody { services.sessions.authenticate(bearer) }
+        call.respondJson(services.records.push(bearer, call.receivePush(), call::reserveBytes).toByteArray())
     }
 }
 
 private val JSON = ContentType.Application.Json.withCharset(Charsets.UTF_8)
+
+/** The engine flushes a streamed answer each time it has written this much, and waits for the kernel to take it. */
+private const val PART_BYTES = 64 * 1024
+
+/**
+ * Answers [json]. One past [PART_BYTES] goes out in flushed parts: the engine's write timeout then counts from the last
+ * part the client took, not over the whole answer, and Netty copies one part at a time to its direct memory.
+ */
+private suspend fun ApplicationCall.respondJson(json: ByteArray) {
+    if (json.size <= PART_BYTES) return respondBytes(json, JSON)
+    try {
+        respondBytesWriter(JSON, contentLength = json.size.toLong()) { writeFully(json) }
+    } catch (e: ClosedByteChannelException) {
+        log.debug("The connection closed before its answer was sent", e)
+    }
+}
+
+private val log = LoggerFactory.getLogger("com.edde746.tortuga.server.routes.SyncRoutes")
 
 /**
  * Reads push bodies and writes their payloads. A string longer than a record can't belong to a valid write, and the

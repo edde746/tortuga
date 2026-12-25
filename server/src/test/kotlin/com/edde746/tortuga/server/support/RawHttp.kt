@@ -22,9 +22,10 @@ class RawHttp(port: Int, sendBuffer: Int? = null) : Closeable {
 
     class Answer(val status: Int, val headers: Map<String, String>, val body: String)
 
-    /** A `POST` of [length] bytes of text to [path], its body still to come. */
-    fun post(length: Long, path: String = "/body") {
-        output.write("POST $path HTTP/1.1\r\nHost: test\r\nContent-Type: text/plain\r\nContent-Length: $length\r\n\r\n".encodeToByteArray())
+    /** A `POST` of [length] bytes of text to [path], its body still to come; with [token], a session's. */
+    fun post(length: Long, path: String = "/body", token: String? = null) {
+        val authorization = token?.let { "Authorization: Bearer $it\r\n" }.orEmpty()
+        output.write("POST $path HTTP/1.1\r\nHost: test\r\n${authorization}Content-Type: text/plain\r\nContent-Length: $length\r\n\r\n".encodeToByteArray())
         output.flush()
     }
 

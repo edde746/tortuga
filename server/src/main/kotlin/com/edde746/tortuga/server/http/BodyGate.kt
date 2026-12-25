@@ -39,24 +39,29 @@ import kotlin.time.Duration.Companion.seconds
  * - An admitted body still coming in, longer than the small buffer holds, gets the connection's receive buffer raised to
  *   [Connections.BODY_RECEIVE_BUFFER_BYTES] until its last byte is read, while [connections] has room for it
  *   ([Connections.tryRaise]).
- * - A call refused at admission ([refused]: 503, 413) is answered, then the connection closes: its body is never read
- *   into the heap. For [LINGER_MILLIS] after the answer, what the client still sends is read and dropped, so that a
- *   client still sending gets the answer rather than a reset.
+ * - A call refused at admission ([refused]: 503, 413), or answered while its body still waited for its session
+ *   ([admitBody]: 401, 429), is answered, then the connection closes: its body is never read into the heap. For
+ *   [LINGER_MILLIS] after the answer, what the client still sends is read and dropped, so that a client still sending
+ *   gets the answer rather than a reset.
  * - A notice stream's connection ([streaming]) left [Connections]' count, so it serves nothing else: what its client
  *   sends after the stream's request is read and dropped, so that its close is seen at once, and the connection closes
  *   the same way once the stream ends.
- * - A body must be in by [grace] plus its length (at most [SyncProtocol.MAX_REQUEST_BYTES]; that, for one without a
+ * - A body must be in by [grace] plus its length (at most what its path takes, [bodyLimit]; that, for one without a
  *   Content-Length) at [bytesPerSecond]; past that the connection closes without an answer. That holds for the body of
  *   a call answered without reading it too, which Ktor drains to keep the connection.
  * - A connection whose client stopped reading its answer, which the engine closes after its write timeout, is reset
  *   (`SO_LINGER` 0): the kernel drops what it still held for the client at once, instead of keeping it while it retries
  *   for up to two minutes after the server let the connection go, uncounted by [Connections].
+ * - What a call reserved of the budget returns once its answer is with the kernel ([ended]): an answer its client doesn't
+ *   read stays in the heap after its call has ended. A connection that couldn't write a part of an answer closes, as
+ *   its client would wait for the rest.
  *
  * Netty calls it on the connection's event loop; [admitted] and [refused] may come from any thread.
  */
 class BodyGate(
     private val budget: ByteBudget,
     private val connections: Connections,
+    private val bodyLimit: (String) -> Long,
     private val grace: Duration = GRACE,
     private val bytesPerSecond: Long = BYTES_PER_SECOND,
 ) : ChannelDuplexHandler() {
@@ -87,6 +92,10 @@ class BodyGate(
     /** The body being read: its Content-Length, [Long.MAX_VALUE] without one (chunked); 0 when none is. */
     private var bodyLength = 0L
 
+    /** What calls that have ended reserved, while answers are still unsent. */
+    private val unsent = ArrayList<CallBytes>(1)
+    private var closed = false
+
     /** What this connection's raised receive buffer holds of [Connections.raisable] (0: not raised). */
     private var bodyRaise = 0L
 
@@ -108,7 +117,21 @@ class BodyGate(
         streaming = true
         closing = true
         closeAfter = min(closeAfter, decoded)
+        settle()
         ctx.read()
+    }
+
+    /** A call on this connection ended: what it reserved returns once every answer up to now is sent. */
+    internal fun ended(bytes: CallBytes) = ctx.executor().execute {
+        unsent += bytes
+        settle()
+    }
+
+    /** Returns what ended calls reserved, unless an answer is unsent: a notice stream's, the connection's last, isn't one. */
+    private fun settle() {
+        if (!closed && answered < if (streaming) decoded - 1 else decoded) return
+        unsent.forEach { it.releaseAll() }
+        unsent.clear()
     }
 
     private fun pass() {
@@ -171,7 +194,7 @@ class BodyGate(
         decoded++
         bodyLength = if (chunked) Long.MAX_VALUE else length ?: 0
         if (chunked || (length ?: 0) > 0) {
-            val most = min(length ?: Long.MAX_VALUE, SyncProtocol.MAX_REQUEST_BYTES.toLong())
+            val most = min(length ?: Long.MAX_VALUE, bodyLimit(request.uri().substringBefore('?')))
             deadline?.cancel(false)
             deadline = ctx.executor().schedule({ ctx.close() }, grace.inWholeMilliseconds + most * 1000 / bytesPerSecond, TimeUnit.MILLISECONDS)
         }
@@ -188,17 +211,22 @@ class BodyGate(
     }
 
     override fun write(ctx: ChannelHandlerContext, msg: Any, promise: ChannelPromise) {
-        when {
-            msg is LastHttpContent && !(msg is HttpResponse && msg.status().codeClass() == HttpStatusClass.INFORMATIONAL) ->
-                ctx.write(msg, promise.unvoid().addListener { answer() })
-            else -> ctx.write(msg, promise)
-        }
+        val last = msg is LastHttpContent && !(msg is HttpResponse && msg.status().codeClass() == HttpStatusClass.INFORMATIONAL)
+        ctx.write(
+            msg,
+            promise.unvoid().addListener { written ->
+                if (!written.isSuccess) ctx.close() else if (last) answer()
+            },
+        )
     }
 
     private fun answer() {
         answered++
+        settle()
         // Answers go in request order: every request up to this one is past its admission, admitted or not.
         if (waiting > decoded - answered) {
+            // Answered with its body still coming in and never admitted: the body isn't read.
+            if (answered == decoded && bodyLength > 0) closeAfter = min(closeAfter, decoded)
             waiting = (decoded - answered).toInt()
             if (waiting == 0) releaseWaiting()
         }
@@ -216,6 +244,8 @@ class BodyGate(
     override fun handlerRemoved(ctx: ChannelHandlerContext) {
         deadline?.cancel(false)
         linger?.cancel(false)
+        closed = true
+        settle()
         budget.release(held)
         held = 0
         connections.lower(bodyRaise)

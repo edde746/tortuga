@@ -24,8 +24,9 @@ class Bearer(val accessToken: String) {
 /** The call's [Bearer], also read by the request log line. */
 val BearerKey: AttributeKey<Bearer> = AttributeKey("tortuga.bearer")
 
-/** The call's `Authorization: Bearer` token; 401 [ApiErrorCode.UNAUTHORIZED] when there is none. */
+/** The call's `Authorization: Bearer` token, one [Bearer] for the call; 401 [ApiErrorCode.UNAUTHORIZED] when there is none. */
 fun ApplicationCall.bearer(): Bearer {
+    attributes.getOrNull(BearerKey)?.let { return it }
     val token = bearerToken()
         ?: throw ApiException(HttpStatusCode.Unauthorized, ApiErrorCode.UNAUTHORIZED, "Missing bearer token")
     return Bearer(token).also { attributes.put(BearerKey, it) }
