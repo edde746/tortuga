@@ -144,8 +144,11 @@ internal class WindowsDisplayMatching(
         override suspend fun display(): DisplayInfo {
             val hwnd = window()
             return withContext(dispatcher) {
-                read(hwnd).also {
-                    // Come from a display whose switch still held the playback: it goes on once this one has settled.
+                try {
+                    read(hwnd)
+                } finally {
+                    // Come from a display whose switch still held the playback: it goes on once this one has settled,
+                    // or couldn't be read.
                     if (held === player) releaseHoldLater(player)
                 }
             }
@@ -212,12 +215,16 @@ internal class WindowsDisplayMatching(
         }
     }
 
-    /** Calls [listener] once the window [hwnd] has been on a display other than the playback's for two looks in a row. */
+    /**
+     * Calls [listener] once the window [hwnd] has been on a display other than the playback's for two looks in a row.
+     * Looks during a switch don't count: a monitor may drop off the desktop while it syncs, and Windows puts the window
+     * on another one meanwhile.
+     */
     private fun watchDisplay(hwnd: Long, listener: () -> Unit): ScheduledFuture<*> {
         var seen: String? = null
         return thread.scheduleWithFixedDelay({
             attempt("watch") {
-                val now = display?.let { read -> displayOf(hwnd).device.takeIf { it != read.device } }
+                val now = display?.takeIf { held == null }?.let { read -> displayOf(hwnd).device.takeIf { it != read.device } }
                 if (now != null && now == seen) listener()
                 seen = now
             }
