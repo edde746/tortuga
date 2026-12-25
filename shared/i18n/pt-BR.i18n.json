@@ -38,7 +38,7 @@
     "live": {
       "badge": "AO VIVO",
       "position": "Ao vivo · assistido ${time}",
-      "behind": "Ao vivo · ${time} atrás",
+      "behind": "Ao vivo · ${time} de atraso",
       "goToLive": "Ir para o ao vivo"
     },
     "nextEpisode": "Próximo episódio",
@@ -79,7 +79,7 @@
       "audioDelayLater": "Atraso do áudio: mais tarde"
     },
     "track": {
-      "off": "Desativado",
+      "off": "Desativadas",
       "numbered": "Faixa ${number}",
       "defaultTrack": "Padrão",
       "forced": "Forçada",
@@ -753,10 +753,10 @@
     },
     "about": {
       "version": "Versão ${version}",
-      "license": "Tortuga é distribuído sob a Licença Pública Geral GNU, versão 3. Você pode executá-lo, estudá-lo, compartilhá-lo e modificá-lo, e quem lhe der uma cópia deve oferecer também o código-fonte.",
+      "license": "O Tortuga é distribuído sob a Licença Pública Geral GNU, versão 3. Você pode executá-lo, estudá-lo, compartilhá-lo e modificá-lo, e quem lhe der uma cópia deve oferecer também o código-fonte.",
       "source": "Código-fonte",
       "licenseLink": "Licença Pública Geral GNU v3",
-      "traktCredit": "Tortuga usa o Trakt, mas não é endossado nem certificado pelo Trakt.",
+      "traktCredit": "O Tortuga usa o Trakt, mas não é endossado nem certificado pelo Trakt.",
       "notices": "Software de terceiros",
       "noticeLink": "Página do projeto",
       "secretsInFile": "Nenhum chaveiro (Secret Service) foi encontrado, então seus logins ficam guardados sem criptografia em ${path}, onde qualquer programa executado com o seu usuário pode lê-los. Inicie um chaveiro como o GNOME Keyring ou o KWallet para guardá-los criptografados."
@@ -879,9 +879,9 @@
         "codecs": "Codecs de vídeo",
         "codecsHint": "Quais codecs de vídeo as listas de streams mostram",
         "minSize": "Tamanho mínimo",
-        "minSizeHint": "Oculta streams de arquivos menores; um que não informa o tamanho fica",
+        "minSizeHint": "Oculta streams de arquivos menores; os que não informam o tamanho continuam aparecendo",
         "maxSize": "Tamanho máximo",
-        "maxSizeHint": "Oculta streams de arquivos maiores; um que não informa o tamanho fica",
+        "maxSizeHint": "Oculta streams de arquivos maiores; os que não informam o tamanho continuam aparecendo",
         "sizeAny": "Qualquer tamanho",
         "includePattern": "Só streams que correspondam a",
         "includePatternHint": "Uma expressão regular, comparada com o nome, a descrição e o nome do arquivo de cada stream, sem diferenciar maiúsculas de minúsculas",
@@ -916,7 +916,7 @@
       "swipeGestures": "Deslizar para brilho e volume",
       "swipeGesturesHint": "Deslize para cima ou para baixo na metade esquerda do vídeo para o brilho e na metade direita para o volume.",
       "streamingHeader": "Streaming",
-      "cacheSize": "Cache antecipado",
+      "cacheSize": "Cache de leitura antecipada",
       "cacheSizeHint": "Quanto de um stream é carregado à frente da reprodução",
       "discordHeader": "Discord",
       "discordPresence": "Mostrar o que você está assistindo",
@@ -1269,9 +1269,9 @@
     "switchAccount": {
       "title": "Excluir alterações não sincronizadas?",
       "message": {
-        "one": "Esta conta é diferente daquela em que este dispositivo estava conectado. ${n} alteração feita aqui na outra conta, como o progresso da reprodução ou uma edição na biblioteca, nunca chegou a ela. Entrar a exclui para sempre, junto com o restante dos dados da outra conta neste dispositivo, inclusive os downloads.",
-        "many": "Esta conta é diferente daquela em que este dispositivo estava conectado. ${n} de alterações feitas aqui na outra conta, como o progresso da reprodução ou edições na biblioteca, nunca chegaram a ela. Entrar as exclui para sempre, junto com o restante dos dados da outra conta neste dispositivo, inclusive os downloads.",
-        "other": "Esta conta é diferente daquela em que este dispositivo estava conectado. ${n} alterações feitas aqui na outra conta, como o progresso da reprodução ou edições na biblioteca, nunca chegaram a ela. Entrar as exclui para sempre, junto com o restante dos dados da outra conta neste dispositivo, inclusive os downloads."
+        "one": "Esta conta é diferente daquela em que este dispositivo estava conectado. ${n} alteração feita aqui na outra conta, como o progresso da reprodução ou uma edição na biblioteca, nunca chegou a ela. Se você entrar, ela será excluída para sempre, junto com o restante dos dados da outra conta neste dispositivo, inclusive os downloads.",
+        "many": "Esta conta é diferente daquela em que este dispositivo estava conectado. ${n} de alterações feitas aqui na outra conta, como o progresso da reprodução ou edições na biblioteca, nunca chegaram a ela. Se você entrar, elas serão excluídas para sempre, junto com o restante dos dados da outra conta neste dispositivo, inclusive os downloads.",
+        "other": "Esta conta é diferente daquela em que este dispositivo estava conectado. ${n} alterações feitas aqui na outra conta, como o progresso da reprodução ou edições na biblioteca, nunca chegaram a ela. Se você entrar, elas serão excluídas para sempre, junto com o restante dos dados da outra conta neste dispositivo, inclusive os downloads."
       },
       "confirm": "Excluir e entrar",
       "cancel": "Cancelar",
@@ -1397,11 +1397,11 @@
         "homeRowsNote": "Opcional. Os títulos dessas fileiras também precisam caber na idade sugerida máxima.",
         "familyMovies": "Filmes para a família",
         "familySeries": "Séries para a família",
-        "addonMissing": "O addon dele não está instalado neste perfil.",
+        "addonMissing": "O addon desta fileira não está instalado neste perfil.",
         "allowed": "Títulos permitidos",
-        "allowedNone": "Nenhum ainda. Um responsável permite um título na página dele.",
+        "allowedNone": "Nenhum ainda. Um responsável pode permitir um título na página do título.",
         "blocked": "Títulos bloqueados",
-        "blockedNone": "Nenhum ainda. Um responsável bloqueia um título na página dele.",
+        "blockedNone": "Nenhum ainda. Um responsável pode bloquear um título na página do título.",
         "remove": "Remover ${title}",
         "leaving": "Sair deste perfil pede o PIN de um responsável.",
         "off": "Links, addons e a maioria das configurações estão desativados.",
@@ -1427,7 +1427,7 @@
     "blocked": {
       "title": "Indisponível neste perfil",
       "suggested": "Sugerido ${age}+",
-      "byAddon": "O addon dele indica para um público mais velho",
+      "byAddon": "O addon indica este título para um público mais velho",
       "notRated": "Sem idade sugerida",
       "byParent": "Bloqueado por um responsável",
       "unchecked": "Não foi possível verificar a idade sugerida. Tente novamente mais tarde.",
@@ -1983,18 +1983,18 @@
   "watchlist": {
     "lists": "Listas dos rastreadores",
     "hint": "Cada lista fica na sua conta naquele serviço. Sua biblioteca não muda.",
-    "add": "Adicionar a ${list}",
-    "remove": "Remover de ${list}",
+    "add": "Adicionar à ${list}",
+    "remove": "Remover da ${list}",
     "trakt": "Lista de interesses do Trakt",
-    "simkl": "Planejo assistir do Simkl",
+    "simkl": "Lista “Planejo assistir” do Simkl",
     "mdblist": "Lista de interesses do MDBList",
-    "myAnimeList": "Planejo assistir do MyAnimeList",
-    "aniList": "Planejados do AniList",
+    "myAnimeList": "Lista “Planejo assistir” do MyAnimeList",
+    "aniList": "Lista “Planejados” do AniList",
     "saving": "Salvando…",
     "queued": "Ainda não enviado, será tentado de novo",
     "failed": "Não salvo",
-    "addFailed": "Não foi possível adicionar ${title} a ${list}.",
-    "removeFailed": "Não foi possível remover ${title} de ${list}."
+    "addFailed": "Não foi possível adicionar ${title} à ${list}.",
+    "removeFailed": "Não foi possível remover ${title} da ${list}."
   },
   "collections": {
     "needsAddon": "Precisa do addon ${name}",
@@ -2034,7 +2034,7 @@
         "one": "${kind}: ${n} fonte deixada de fora",
         "other": "${kind}: ${n} fontes deixadas de fora"
       },
-      "unsupportedHint": "O Tortuga lê catálogos de addons e listas de trackers, não estas fontes. Use um catálogo de addon no lugar, como os do AIOMetadata ou do MDBList.",
+      "unsupportedHint": "O Tortuga lê catálogos de addons e listas de rastreadores, não estas fontes. Use um catálogo de addon no lugar, como os do AIOMetadata ou do MDBList.",
       "folderDropped": "Pasta “${folder}” em “${collection}” deixada de fora: nenhuma das fontes dela pode ser lida",
       "collectionDropped": "Coleção “${title}” deixada de fora: nenhuma das pastas dela pode ser lida",
       "tooLarge": "Coleção “${title}” não importada: ela é grande demais para sincronizar"

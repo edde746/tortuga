@@ -31,4 +31,4 @@ O Tortuga é de código aberto, sob a licença GPL-3.0, e está disponível em 2
 
 O player nas capturas de tela mostra trechos curtos de Spring (2019), Coffee Run (2020), Sprite Fright (2021) e Wing It! (2023), da Blender Studio, (CC) Blender Foundation | studio.blender.org, licenciados sob CC BY 4.0.
 
-Tortuga usa o Trakt, mas não é endossado nem certificado pelo Trakt.
+O Tortuga usa o Trakt, mas não é endossado nem certificado pelo Trakt.

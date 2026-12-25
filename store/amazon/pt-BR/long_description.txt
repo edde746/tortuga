@@ -21,7 +21,7 @@ Assistir juntos
 Abra uma sala e compartilhe o código dela ou um link de convite. A reprodução fica sincronizada, e cada pessoa reproduz o título pelos próprios addons.
 
 Sua conta e seus perfis
-• Entre com o Google, a Apple ou o GitHub usando um código no celular, ou vincule a TV por um celular conectado com um QR code ou um código curto. Seus perfis, addons, biblioteca, progresso e configurações do perfil são sincronizados entre seus dispositivos.
+• Entre com o Google, a Apple ou o GitHub usando um código no celular, ou vincule a TV com um QR code ou um código curto, usando um celular em que você já entrou na conta. Seus perfis, addons, biblioteca, progresso e configurações do perfil são sincronizados entre seus dispositivos.
 • Um perfil para cada pessoa da casa, cada um com seus próprios addons, biblioteca e configurações. O PIN é opcional.
 • Conecte Trakt, Simkl, MDBList, MyAnimeList ou AniList para scrobbling, histórico do que você assistiu, avaliações e listas.
 • A sincronização roda no servidor do Tortuga ou em um que você mesmo mantém.
@@ -32,4 +32,4 @@ O Tortuga é de código aberto, sob a licença GPL-3.0, e está disponível em 2
 
 O player nas capturas de tela mostra trechos curtos de Spring (2019), Coffee Run (2020), Sprite Fright (2021) e Wing It! (2023), da Blender Studio, (CC) Blender Foundation | studio.blender.org, licenciados sob CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
 
-Tortuga usa o Trakt, mas não é endossado nem certificado pelo Trakt.
+O Tortuga usa o Trakt, mas não é endossado nem certificado pelo Trakt.
