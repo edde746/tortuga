@@ -193,8 +193,9 @@ salted hash.
 
 `SyncEngine` works offline first. Local writes mark records dirty; the engine pushes them after a short debounce and
 pulls pages from its cursor. Merges are last writer wins by the hybrid logical clock, except a library item's
-progress, which keeps the furthest `timeWatched` and the latest `lastWatched`. While the app is in front it holds a
-Server-Sent Events stream (`/v2/sync/events`) and pulls as soon as another device changes the account.
+progress, which keeps the furthest `timeWatched` and the latest `lastWatched`, and a profile's deletion, which wins over
+any edit. While the app is in front it holds a Server-Sent Events stream (`/v2/sync/events`) and pulls as soon as
+another device changes the account.
 
 The protocol lives in `shared/src/commonMain/kotlin/com/edde746/tortuga/sync/api/`; the server compiles against the
 same types. Sync is not end-to-end encrypted: the server reads records and seals them at rest
