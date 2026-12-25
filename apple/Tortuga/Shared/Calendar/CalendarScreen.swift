@@ -189,6 +189,8 @@ struct CalendarScreen: View {
                             #endif
                             .padding(.bottom, dimens.sectionSpacing)
                     }
+                    // Another month's list is its own, at its top.
+                    .id(state.month)
                     #if os(tvOS)
                     .focusSection()
                     .defaultFocus($focus, agendaLanding, priority: .userInitiated)
@@ -211,7 +213,7 @@ struct CalendarScreen: View {
             CalendarMonthGrid(state: state, focus: gridFocus) { day in
                 #if os(tvOS)
                 if let first = state.agenda.first(where: { $0.day == Int32(day) })?.episodes.first {
-                    focus = .episode(day: Int32(day), id: Self.episodeKey(first))
+                    focus = .episode(day: Int32(day), id: first.key)
                 }
                 #else
                 scroll(proxy, to: day)
@@ -230,19 +232,25 @@ struct CalendarScreen: View {
         #endif
     }
 
-    /// The month's days with episodes, each its heading over its episodes' rows.
+    /// The month's days with episodes, each its heading over its episodes' rows, built as they come into view; on
+    /// Apple TV all at once, as focus moves from the grid to rows further down.
     private var agenda: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(state.agenda, id: \.day) { day in
-                CalendarDayHeading(day: day)
-                    .id(Self.dayId(day.day))
-                VStack(spacing: 2) {
-                    ForEach(day.episodes, id: \.videoId) { episode in
-                        CalendarEpisodeRow(episode: episode, focus: gridFocus, focusValue: .episode(day: day.day, id: Self.episodeKey(episode))) {
-                            intents.open(episode)
-                        }
-                    }
+        #if os(tvOS)
+        VStack(alignment: .leading, spacing: 0) { agendaRows }
+        #else
+        LazyVStack(alignment: .leading, spacing: 0) { agendaRows }
+        #endif
+    }
+
+    private var agendaRows: some View {
+        ForEach(state.agenda, id: \.day) { day in
+            CalendarDayHeading(day: day)
+                .id(Self.dayId(day.day))
+            ForEach(day.episodes, id: \.key) { episode in
+                CalendarEpisodeRow(episode: episode, focus: gridFocus, focusValue: .episode(day: day.day, id: episode.key)) {
+                    intents.open(episode)
                 }
+                .padding(.bottom, episode.key == day.episodes.last?.key ? 0 : 2)
             }
         }
     }
@@ -314,7 +322,7 @@ struct CalendarScreen: View {
     private var agendaLanding: CalendarFocus? {
         let from = lastDay ?? entryDay ?? 1
         guard let day = state.agenda.first(where: { $0.day >= from }) ?? state.agenda.last, let episode = day.episodes.first else { return nil }
-        return .episode(day: day.day, id: Self.episodeKey(episode))
+        return .episode(day: day.day, id: episode.key)
     }
 
     /// Where a move into the month's bar lands: the control that had focus last, else Today, else Previous month.
@@ -326,9 +334,6 @@ struct CalendarScreen: View {
 
     static func dayId(_ day: Int32) -> String { "day:\(day)" }
 
-    /// An episode's key among the agenda's rows: its series' and its own id.
-    static func episodeKey(_ episode: CalendarEpisode) -> String { "\(episode.metaId)|\(episode.videoId)" }
-
     /// The grid's column beside the agenda; on Apple TV wide enough for the longest month's name in English, Today
     /// and the arrows on one line.
     private static func gridWidth(_ formFactor: FormFactor) -> CGFloat {
@@ -338,6 +343,11 @@ struct CalendarScreen: View {
     private static func columnGap(_ formFactor: FormFactor) -> CGFloat {
         formFactor == .tv ? 80 : 32
     }
+}
+
+private extension CalendarEpisode {
+    /// Its key among a day's rows: its series' and its own id (an anime saved under two ids has the episode twice).
+    var key: String { "\(metaId)|\(videoId)" }
 }
 
 /// What has focus on the Calendar (Apple TV): a day of the grid, an episode of the agenda (its day and key), or a control
