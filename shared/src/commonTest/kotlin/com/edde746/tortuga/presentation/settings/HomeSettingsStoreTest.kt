@@ -23,6 +23,7 @@ import dev.edde746.trackers.TrackerService
 import dev.edde746.trackers.catalog.CatalogType
 import dev.edde746.trackers.catalog.TrackerCatalog
 import dev.edde746.trackers.catalog.TrackerCatalogSource
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
@@ -240,6 +241,38 @@ class HomeSettingsStoreTest {
         runCurrent()
         assertEquals(listOf("Watchlist", movies("Trending")), f.titles().take(2))
         assertEquals(emptyList(), f.state.failedLists)
+        f.data.close()
+    }
+
+    /** Another device hid a list made since this one last read them: a change here drops it only once it is known gone. */
+    @Test
+    fun aListNewerThanTheListsReadHereKeepsItsPlaceUntilTheyAreReadAgain() = runTest {
+        val trakt = trakt(listOf(WATCHLIST))
+        val f = Fixture(this, listOf(CINEMETA), listOf(trakt))
+        runCurrent()
+        trakt.failLists = TrackerException.Network(TrackerService.TRAKT, IllegalStateException("offline"))
+        f.store.pageShown()
+        val new = "tracker|trakt|list.new"
+        f.data.settings.set("p", ProfileSetting.HomeRows, HomeLayout(order = listOf(new, popularMovies), hidden = listOf(new)))
+        runCurrent()
+
+        suspend fun kept(): Boolean {
+            f.store.setShown("com.linvo.cinemeta/movie/top", shown = !f.state.rows.first { it.id == "com.linvo.cinemeta/movie/top" }.shown)
+            runCurrent()
+            return f.stored().let { new in it.order && new in it.hidden }
+        }
+        assertTrue(kept(), "the lists couldn't be read again")
+
+        trakt.failLists = null
+        val answer = CompletableDeferred<Unit>()
+        trakt.listDelay = answer
+        f.store.pageShown()
+        runCurrent()
+        assertTrue(kept(), "the lists are being read")
+
+        answer.complete(Unit)
+        runCurrent()
+        assertFalse(kept(), "Trakt has no such list")
         f.data.close()
     }
 

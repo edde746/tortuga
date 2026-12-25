@@ -101,6 +101,9 @@ class HomeSettingsStore internal constructor(
             private set
         private var reading: Job? = null
 
+        /** [entries] are the tracker's lists as they are now: a list not among them is gone. */
+        val current: Boolean get() = entries != null && failure == null && reading?.isActive != true
+
         init {
             read()
         }
@@ -387,13 +390,14 @@ class HomeSettingsStore internal constructor(
     /**
      * A key of no row here that may come back: a row of an installed addon that is turned off, or whose manifest lacks
      * the catalog now (its place and visibility wait for it to come back), or a list of a tracker connected to the profile whose lists this
-     * device hasn't read. Until the connections are read, every tracker's.
+     * device hasn't read, or couldn't the last time: another device may know a newer one. Until the connections are
+     * read, every tracker's.
      */
     private fun kept(key: String): Boolean {
         if ((addonUrls + disabledAddons()).any { key.startsWith(addonHomeKeyPrefix(it)) }) return true
         val service = trackerOfHomeKey(key) ?: return false
         if (connected?.contains(service) == false) return false
-        return trackers.none { it.source.service == service && it.entries != null }
+        return trackers.none { it.source.service == service && it.current }
     }
 
     /** Every row Home can show, in Home's default order; null until the installed addons and the collections are read. */
