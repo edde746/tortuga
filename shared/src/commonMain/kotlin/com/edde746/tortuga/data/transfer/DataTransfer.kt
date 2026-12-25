@@ -7,9 +7,7 @@ import com.edde746.tortuga.data.addon.toDescriptor
 import com.edde746.tortuga.data.addon.writeAddonList
 import com.edde746.tortuga.data.db.Setting
 import com.edde746.tortuga.data.db.Stream_history
-import com.edde746.tortuga.data.library.BitField8
-import com.edde746.tortuga.data.library.WatchedField
-import com.edde746.tortuga.data.library.mergeLibraryItem
+import com.edde746.tortuga.data.library.joinLibraryItem
 import com.edde746.tortuga.data.library.toBody
 import com.edde746.tortuga.data.library.toRow
 import com.edde746.tortuga.data.profile.encodeHomeCatalogs
@@ -27,7 +25,6 @@ import com.edde746.tortuga.data.sync.SettingBody
 import com.edde746.tortuga.data.sync.StreamHistoryBody
 import com.edde746.tortuga.data.sync.StreamPickBody
 import com.edde746.tortuga.data.sync.SyncRecord
-import com.edde746.tortuga.log.Log
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 import com.edde746.tortuga.data.db.Profile as ProfileRow
@@ -313,8 +310,7 @@ internal class DataTransfer(private val db: Db) {
 
 /**
  * One library item from here and from a file: the newer side's library fields (a title in the library here stays
- * there) when [takeLibrary], and when [takeProgress] the newer side's watch state with sync's progress rule
- * ([mergeLibraryItem]), the higher play counts and the watched marks of both.
+ * there) when [takeLibrary], and when [takeProgress] the watch state of both ([joinLibraryItem]).
  */
 internal fun mergeItem(local: LibraryItemBody, file: LibraryItemBody, fileNewer: Boolean, takeLibrary: Boolean, takeProgress: Boolean): LibraryItemBody {
     var merged = local
@@ -332,51 +328,9 @@ internal fun mergeItem(local: LibraryItemBody, file: LibraryItemBody, fileNewer:
     }
     if (takeProgress) {
         val (winner, loser) = if (fileNewer) file to local else local to file
-        val w = winner.state
-        val l = loser.state
-        merged = merged.copy(
-            state = mergeLibraryItem(winner, loser).state.copy(
-                timesWatched = maxOf(w.timesWatched, l.timesWatched),
-                flaggedWatched = if (w.videoId == l.videoId) maxOf(w.flaggedWatched, l.flaggedWatched) else w.flaggedWatched,
-                watched = joinWatched(w.watched, l.watched),
-            ),
-        )
+        merged = merged.copy(state = joinLibraryItem(winner, loser).state)
     }
     return if (fileNewer && merged != local) merged.copy(mtime = maxOf(local.mtime, file.mtime)) else merged
-}
-
-/**
- * The watched marks of two of Stremio's watched fields ([com.edde746.tortuga.data.library.WatchedBitField]) together:
- * [winner]'s, plus every video [loser] marks. With the same anchor video the bits line up through it exactly; with
- * different anchors they are joined position by position, which is exact while the title's video list is the same
- * on both sides. The file's fields were checked as it was read ([TransferFile.decode]); a field stored here before such
- * fields were refused can still fail to read, and counts as no marks (logged). Returns [winner] unchanged when [loser]
- * adds nothing.
- */
-internal fun joinWatched(winner: String?, loser: String?): String? {
-    val w = winner?.let(::readWatched)
-    val l = loser?.let(::readWatched)
-    if (w == null) return if (l != null) loser else winner
-    if (l == null) return winner
-    val shift = if (w.anchor == l.anchor) w.anchorLength - l.anchorLength else 0
-    val bits = BitField8.withValues(w.bits.values, null)
-    var added = false
-    for (index in 0 until l.bits.length) {
-        val target = index + shift
-        if (l.bits[index] && target >= 0 && !bits[target]) {
-            bits[target] = true
-            added = true
-        }
-    }
-    return if (added) WatchedField(w.anchor, w.anchorLength, bits).serialize() else winner
-}
-
-/** [text] as a watched field; null when it isn't one, logged. */
-private fun readWatched(text: String): WatchedField? = try {
-    WatchedField.parse(text)
-} catch (e: IllegalArgumentException) {
-    Log.w("transfer", e) { "a stored watched field doesn't read: its marks count as none in the import" }
-    null
 }
 
 private fun record(key: RecordKey, hlc: String, body: RecordBody) = SyncRecord(key, Hlc.parse(hlc), body)

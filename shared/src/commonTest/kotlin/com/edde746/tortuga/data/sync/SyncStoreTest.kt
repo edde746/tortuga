@@ -306,6 +306,71 @@ class SyncStoreTest {
         assertEquals(state, a.library.item("p", id)!!.state)
     }
 
+    /** The episodes of [show] marked watched on [data]. */
+    private suspend fun marked(data: LocalData, show: MetaItem): List<String> {
+        val marks = WatchedBitField.of(data.library.item("p", show.id)?.state?.watchedVideos, show)
+        return show.videos.map { it.id }.filter(marks::isWatched)
+    }
+
+    private val show = MetaItem(
+        MetaItemPreview(id = "tt0903747", type = "series", name = "Breaking Bad"),
+        (1..4).map { Video(id = "tt0903747:1:$it", seriesInfo = SeriesInfo(1, it)) },
+    )
+
+    @Test
+    fun marksMadeOnTwoDevicesBeforeTheySyncedAllStay() = runTest {
+        val (one, two, three, four) = show.videos.map { it.id }
+        a.library.markVideoWatched("p", show, one, watched = true)
+        syncBoth()
+        // A, offline, watches two and adds the series; B plays the third later, the series not in its library.
+        clockA.now += 1_000
+        a.library.addToLibrary("p", series())
+        a.library.markVideoWatched("p", show, two, watched = true)
+        clockB.now += 2_000
+        b.library.recordProgress("p", show.id, three, 2_800_000, 2_900_000, show, watched = true)
+        b.syncOnce()
+        a.syncOnce()
+        b.syncOnce()
+
+        for (data in listOf(a, b)) {
+            assertEquals(listOf(one, two, three), marked(data, show))
+            assertFalse(assertNotNull(data.library.item("p", show.id)).removed, "it stays in the library")
+        }
+
+        // Once both know of each other's marks, one taken back is gone on both.
+        clockA.now += 5_000
+        a.library.markVideoWatched("p", show, two, watched = false)
+        syncBoth()
+        clockB.now += 6_000
+        b.library.markVideoWatched("p", show, four, watched = true)
+        syncBoth()
+        for (data in listOf(a, b)) assertEquals(listOf(one, three, four), marked(data, show))
+    }
+
+    @Test
+    fun aMarkTakenBackDoesntReturnWithARecordPulledAgain() = runTest {
+        val (one, two) = show.videos.map { it.id }
+        a.library.markVideoWatched("p", show, one, watched = true)
+        syncBoth()
+        clockB.now += 1_000
+        b.library.markVideoWatched("p", show, two, watched = true)
+        syncBoth()
+        clockA.now += 2_000
+        a.library.markVideoWatched("p", show, two, watched = false)
+        // B's record, which A changed, comes again, as after a restart with a record held back.
+        a.sync.applyRemote(server.pull(0))
+        assertEquals(listOf(one), marked(a, show))
+
+        // So does A's own earlier write, whose acknowledgement never arrived.
+        clockA.now += 1_000
+        a.library.markVideoWatched("p", show, two, watched = true)
+        a.sync.dirtyRecords(null, 10).forEach { server.push(it) }
+        clockA.now += 1_000
+        a.library.markVideoWatched("p", show, two, watched = false)
+        a.sync.applyRemote(server.pull(0))
+        assertEquals(listOf(one), marked(a, show))
+    }
+
     @Test
     fun aLaterEditRevivesADeletedItemAndALaterDeleteWins() = runTest {
         a.library.addToLibrary("p", movie("tt1"))

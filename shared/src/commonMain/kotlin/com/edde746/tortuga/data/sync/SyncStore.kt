@@ -11,6 +11,7 @@ import com.edde746.tortuga.data.db.Stream_history
 import com.edde746.tortuga.data.db.Stream_pick
 import com.edde746.tortuga.data.db.TortugaDatabase
 import com.edde746.tortuga.data.downloads.dropAllDownloadOwners
+import com.edde746.tortuga.data.library.joinLibraryItem
 import com.edde746.tortuga.data.library.keepAgeRatings
 import com.edde746.tortuga.data.library.mergeLibraryItem
 import com.edde746.tortuga.data.library.toBody
@@ -84,8 +85,9 @@ data class RejectedRecord(val recordId: String, val reason: Reason, val message:
  * items, stream history entries, settings and stream picks; everything else stays on the device.
  *
  * Merge rules ([applyRemote]): last writer wins per record by HLC; for library items, progress keeps the furthest
- * `timeWatched` and the latest `lastWatched`. Deletes are tombstones and win or lose by HLC like any write, except a
- * profile's, which wins over any edit: what it owned is deleted with it, and an edit would bring it back empty.
+ * `timeWatched` and the latest `lastWatched`, and an item changed on two devices before they synced keeps the watched
+ * marks of both ([joinLibraryItem]). Deletes are tombstones and win or lose by HLC like any write, except a profile's,
+ * which wins over any edit: what it owned is deleted with it, and an edit would bring it back empty.
  */
 class SyncStore internal constructor(private val db: Db) {
     /**
@@ -303,10 +305,19 @@ class SyncStore internal constructor(private val db: Db) {
     private fun Tx.applyLibraryItem(key: RecordKey.LibraryItem, record: SyncRecord, remote: RemoteRecord) {
         val row = q.libraryItemQueries.select(key.profileId, key.itemId).executeAsOneOrNull()
         val local = row?.let { Local(Hlc.parse(it.hlc), if (it.deleted) null else it.toBody()) }
+        // Changed here and on another device, neither knowing of the other. Not this device's own earlier write, nor a
+        // record this change was made on: a mark taken back since would return.
+        val conflict = row != null && row.dirty && record.hlc.node != node && remote.serverVersion > (row.server_version ?: 0)
         val resolved = resolve(
             local,
             record,
-            merge = { winner, loser -> mergeLibraryItem(winner as LibraryItemBody, loser as LibraryItemBody) },
+            merge = { winner, loser ->
+                if (conflict) {
+                    joinLibraryItem(winner as LibraryItemBody, loser as LibraryItemBody)
+                } else {
+                    mergeLibraryItem(winner as LibraryItemBody, loser as LibraryItemBody)
+                }
+            },
             keep = { merged, loser -> keepAgeRatings(merged as LibraryItemBody, loser as LibraryItemBody) },
         ) ?: return
         val body = resolved.body as LibraryItemBody?

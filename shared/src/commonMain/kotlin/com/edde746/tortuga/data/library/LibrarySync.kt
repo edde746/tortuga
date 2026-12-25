@@ -3,6 +3,7 @@ package com.edde746.tortuga.data.library
 import com.edde746.tortuga.data.db.Library_item
 import com.edde746.tortuga.data.sync.LibraryItemBody
 import com.edde746.tortuga.data.sync.LibraryStateBody
+import com.edde746.tortuga.log.Log
 import kotlinx.serialization.json.Json
 
 /**
@@ -30,6 +31,55 @@ internal fun encodeCertifications(certifications: List<String>): String? =
     certifications.takeIf { it.isNotEmpty() }?.let { Json.encodeToString(it) }
 
 internal fun decodeCertifications(stored: String?): List<String>? = stored?.let { Json.decodeFromString(it) }
+
+/**
+ * [mergeLibraryItem] for two versions written without knowing of each other: also the watched marks of both and the
+ * higher play counts, and a title [loser] has in the library stays there when [winner] only played it.
+ */
+internal fun joinLibraryItem(winner: LibraryItemBody, loser: LibraryItemBody): LibraryItemBody {
+    val merged = mergeLibraryItem(winner, loser)
+    val w = winner.state
+    val l = loser.state
+    val state = merged.state.copy(
+        timesWatched = maxOf(w.timesWatched, l.timesWatched),
+        flaggedWatched = if (w.videoId == l.videoId) maxOf(w.flaggedWatched, l.flaggedWatched) else w.flaggedWatched,
+        watched = joinWatched(w.watched, l.watched),
+    )
+    val added = winner.removed && winner.temp && !loser.removed
+    return merged.copy(removed = winner.removed && !added, temp = if (added) loser.temp else winner.temp, state = state)
+}
+
+/**
+ * The watched marks of two of Stremio's watched fields ([WatchedBitField]) together: [winner]'s, plus every video
+ * [loser] marks. With the same anchor video the bits line up through it exactly; with different anchors they are joined
+ * position by position, which is exact while the title's video list is the same on both sides. A field that doesn't
+ * read counts as no marks (logged). Returns [winner] unchanged when [loser] adds nothing.
+ */
+internal fun joinWatched(winner: String?, loser: String?): String? {
+    val w = winner?.let(::readWatched)
+    val l = loser?.let(::readWatched)
+    if (w == null) return if (l != null) loser else winner
+    if (l == null) return winner
+    val shift = if (w.anchor == l.anchor) w.anchorLength - l.anchorLength else 0
+    val bits = BitField8.withValues(w.bits.values, null)
+    var added = false
+    for (index in 0 until l.bits.length) {
+        val target = index + shift
+        if (l.bits[index] && target >= 0 && !bits[target]) {
+            bits[target] = true
+            added = true
+        }
+    }
+    return if (added) WatchedField(w.anchor, w.anchorLength, bits).serialize() else winner
+}
+
+/** [text] as a watched field; null when it isn't one, logged. */
+private fun readWatched(text: String): WatchedField? = try {
+    WatchedField.parse(text)
+} catch (e: IllegalArgumentException) {
+    Log.w("library", e) { "a watched field doesn't read: its marks count as none in the merge" }
+    null
+}
 
 internal fun Library_item.toBody() = LibraryItemBody(
     type = type,

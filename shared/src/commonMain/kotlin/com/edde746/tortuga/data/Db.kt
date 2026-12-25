@@ -182,6 +182,9 @@ internal class Tx(private val db: Db, private val clock: HybridClock, private va
     /** A timestamp for what the app itself adds to the version stamped [base], no change of the user's; see [HybridClock.after]. */
     fun after(base: Hlc): Hlc = clock.after(base)
 
+    /** This device's id in the timestamps it issues. */
+    val node: String get() = clock.node
+
     /** Folds in a remote timestamp; see [HybridClock.receive]. */
     fun receive(remote: Hlc): Hlc = clock.receive(remote)
 
