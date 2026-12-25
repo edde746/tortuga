@@ -454,6 +454,7 @@ internal class TrackerFixture(
         resolver = idResolver ?: resolver,
         animeTitles = AnimeEntryTitles(FixtureMappings()),
         relay = relay,
+        simkl = data.simklCache,
         loadMeta = { _, _, id ->
             delay(metaLatency)
             metas[id]

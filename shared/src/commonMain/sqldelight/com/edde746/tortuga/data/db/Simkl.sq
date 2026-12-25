@@ -1,0 +1,49 @@
+-- What this device keeps of Simkl's answers, so it asks again only for what changed (data/tracker/SimklCache.kt).
+-- Device-local.
+
+-- A connected profile's lists as last read, each with the times of `/sync/activities` it was read under: the list is
+-- read again once those moved. In parts, so no row outgrows Android's cursor window; an empty list has one part.
+CREATE TABLE simkl_list (
+    profile_id TEXT NOT NULL,
+    -- The trackers library's id of the list (`plantowatch.movie`).
+    list_id TEXT NOT NULL,
+    part INTEGER NOT NULL,
+    activity TEXT NOT NULL,
+    -- JSON array of the titles.
+    items_json TEXT NOT NULL,
+    PRIMARY KEY (profile_id, list_id, part)
+);
+
+selectList:
+SELECT activity, items_json FROM simkl_list WHERE profile_id = ? AND list_id = ? ORDER BY part;
+
+insertListPart:
+INSERT INTO simkl_list VALUES ?;
+
+deleteList:
+DELETE FROM simkl_list WHERE profile_id = ? AND list_id = ?;
+
+deleteLists:
+DELETE FROM simkl_list WHERE profile_id = ?;
+
+deleteAllLists:
+DELETE FROM simkl_list;
+
+-- The Simkl page each title looked up is (`movies/53536`), by the ids it was looked up with (`/redirect`'s query). It
+-- doesn't change, so it is kept for good.
+CREATE TABLE simkl_page (
+    lookup TEXT NOT NULL PRIMARY KEY,
+    page TEXT NOT NULL
+);
+
+selectPage:
+SELECT page FROM simkl_page WHERE lookup = ?;
+
+upsertPage:
+INSERT OR REPLACE INTO simkl_page VALUES ?;
+
+deletePage:
+DELETE FROM simkl_page WHERE lookup = ?;
+
+deleteAllPages:
+DELETE FROM simkl_page;

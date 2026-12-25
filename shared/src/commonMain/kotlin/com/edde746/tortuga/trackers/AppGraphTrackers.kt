@@ -67,6 +67,7 @@ internal fun AppGraph.installTrackers(
         resolver = StremioTrackerIdResolver(mappings),
         animeTitles = AnimeEntryTitles(mappings.source),
         relay = config.relayBaseUrl.takeIf { it.isNotBlank() }?.let { OAuthRelayClient(http, it, device.name) },
+        simkl = data.simklCache,
         loadMeta = { profileId, type, id -> firstMeta(profileId, type, id) },
         clock = Clock.System,
         timeSource = TimeSource.Monotonic,

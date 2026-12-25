@@ -2,6 +2,7 @@ package com.edde746.tortuga.trackers
 
 import com.edde746.tortuga.data.library.LibraryRepository
 import com.edde746.tortuga.data.settings.SettingsRepository
+import com.edde746.tortuga.data.tracker.SimklCache
 import com.edde746.tortuga.data.tracker.TrackerAccountRepository
 import com.edde746.tortuga.data.tracker.TrackerWriteQueue
 import com.edde746.tortuga.log.Log
@@ -53,6 +54,7 @@ class TrackerHub internal constructor(
     /** The titles the anime list entries of the MyAnimeList and AniList rows open as, for Detail. */
     internal val animeTitles: AnimeEntryTitles,
     relay: OAuthRelay?,
+    simkl: SimklCache,
     private val loadMeta: suspend (profileId: String, type: String, id: String) -> MetaItem?,
     private val clock: Clock,
     private val timeSource: TimeSource.WithComparableMarks,
@@ -70,6 +72,7 @@ class TrackerHub internal constructor(
         providers = providers,
         clientIds = clientIds,
         relay = relay,
+        simkl = simkl,
         clock = clock,
         timeSource = timeSource,
         onConnected = { profileId -> coordinator(profileId).replayQueuedWrites() },

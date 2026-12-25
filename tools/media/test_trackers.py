@@ -66,6 +66,7 @@ PLANNING list) is kept in memory: the reads list it, the app's adds and removes 
   POST /mdblist/watchlist/items/{add,remove}    MDBList's
   GET  /mdblist/watchlist/items                 MDBList's list
   GET  /simkl/sync/all-items/{movies|shows|anime}/plantowatch  Simkl's list, by type
+  GET  /simkl/sync/activities                   when that list last changed
   PUT, DELETE /mal/v2/anime/<id>/my_list_status MyAnimeList's: status plan_to_watch puts the entry on it; another status
                                                 (the title watched) takes it off and none (a score) leaves it, neither
                                                 a watchlist write in /_log
@@ -132,6 +133,7 @@ packed as agerating's pipeline/pack_ids.py does; any other file is 404:
 Tokens are fake and per run; nothing here talks to the real services.
 """
 import argparse
+import datetime
 import gzip
 import hashlib
 import http.server
@@ -499,6 +501,8 @@ class State:
         self.fail_ratings = set()
         # Each service's watchlist: Trakt's, Simkl's and MDBList's titles ({kind: movies|shows, ids}), MyAnimeList's and
         # AniList's entries (their ids); the watchlist writes the app made; the services whose watchlist writes fail.
+        # When Simkl's plan-to-watch last changed, as /sync/activities says it.
+        self.simkl_listed_at = time.time()
         self.watchlists = {
             "trakt": [{"kind": "movies" if kind == "movie" else "shows", "ids": {"imdb": imdb, "tmdb": tmdb}}
                       for kind, _, _, imdb, tmdb in WATCHLIST],
@@ -554,6 +558,8 @@ class State:
         with self.lock:
             failing = service in self.fail_watchlist
             entries = self.watchlists[service]
+            if service == "simkl" and not failing:
+                self.simkl_listed_at = time.time()
             for item in items:
                 if isinstance(item, int):
                     title = str(item)
@@ -810,6 +816,10 @@ def main():
             if path == "/users/settings":
                 return self.reply(200, {"user": {"username": state.user, "private": False, "name": "Tortuga Tester", "vip": False}})
             with state.lock:
+                if path == "/simkl/sync/activities":
+                    at = datetime.datetime.fromtimestamp(state.simkl_listed_at, datetime.timezone.utc).isoformat()
+                    times = {"plantowatch": at, "removed_from_list": at}
+                    return self.reply(200, {"all": at, "movies": times, "tv_shows": times, "anime": times})
                 listed = watchlist_get(path, url.query, self.base(), state.watchlists)
             if listed is not None:
                 status, payload, headers = listed

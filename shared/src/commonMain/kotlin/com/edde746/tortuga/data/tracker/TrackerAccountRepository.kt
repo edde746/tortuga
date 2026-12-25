@@ -1,6 +1,7 @@
 package com.edde746.tortuga.data.tracker
 
 import com.edde746.tortuga.data.Db
+import com.edde746.tortuga.data.Tx
 import com.edde746.tortuga.data.db.SelectConnections
 import com.edde746.tortuga.data.db.Tracker_account
 import com.edde746.tortuga.trackers.connections.TrackerConnection
@@ -60,7 +61,7 @@ class TrackerAccountRepository internal constructor(private val db: Db) {
             val row = stored?.copy(username = username, scopes_json = encodeScopes(scopes), connected_at = connectedAt)
                 ?: newRow(profileId, service.id, username, encodeScopes(scopes), connectedAt)
             q.trackerQueries.upsertAccount(row)
-            if (stored?.connected_at != connectedAt) q.trackerQueries.deleteQueuedForService(profileId, service.id)
+            if (stored?.connected_at != connectedAt) dropKept(profileId, service.id)
             checkNotNull(row.toModel())
         }
 
@@ -75,7 +76,7 @@ class TrackerAccountRepository internal constructor(private val db: Db) {
         for (stored in q.trackerQueries.selectAll().executeAsList()) {
             if ((stored.profile_id to stored.service) !in wanted) {
                 q.trackerQueries.deleteAccount(stored.profile_id, stored.service)
-                q.trackerQueries.deleteQueuedForService(stored.profile_id, stored.service)
+                dropKept(stored.profile_id, stored.service)
             }
         }
         for (connection in wanted.values) {
@@ -85,7 +86,7 @@ class TrackerAccountRepository internal constructor(private val db: Db) {
                 ?: newRow(connection.profileId, connection.service, connection.username, encodeScopes(emptyList()), connection.connectedAtMillis)
             q.trackerQueries.upsertAccount(row)
             if (stored?.connected_at != connection.connectedAtMillis) {
-                q.trackerQueries.deleteQueuedForService(connection.profileId, connection.service)
+                dropKept(connection.profileId, connection.service)
             }
         }
     }
@@ -101,9 +102,15 @@ class TrackerAccountRepository internal constructor(private val db: Db) {
         val stored = q.trackerQueries.selectAccount(profileId, service.id).executeAsOneOrNull()
         if (connectedAt != null && stored?.connected_at != connectedAt) return@write false
         q.trackerQueries.deleteAccount(profileId, service.id)
-        q.trackerQueries.deleteQueuedForService(profileId, service.id)
+        dropKept(profileId, service.id)
         stored != null
     }
+}
+
+/** Drops what this device keeps under an ended sign-in: its queued writes, and the lists read from Simkl. */
+private fun Tx.dropKept(profileId: String, service: String) {
+    q.trackerQueries.deleteQueuedForService(profileId, service)
+    if (service == TrackerService.SIMKL.id) q.simklQueries.deleteLists(profileId)
 }
 
 private fun newRow(profileId: String, service: String, username: String?, scopesJson: String, connectedAt: Long) = Tracker_account(

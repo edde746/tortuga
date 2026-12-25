@@ -1,0 +1,15 @@
+-- Version 15 → 16: this device keeps the lists read from Simkl, and which Simkl page a title is (data/db/Simkl.sq).
+
+CREATE TABLE simkl_list (
+    profile_id TEXT NOT NULL,
+    list_id TEXT NOT NULL,
+    part INTEGER NOT NULL,
+    activity TEXT NOT NULL,
+    items_json TEXT NOT NULL,
+    PRIMARY KEY (profile_id, list_id, part)
+);
+
+CREATE TABLE simkl_page (
+    lookup TEXT NOT NULL PRIMARY KEY,
+    page TEXT NOT NULL
+);

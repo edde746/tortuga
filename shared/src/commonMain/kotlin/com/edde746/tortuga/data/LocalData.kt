@@ -17,6 +17,7 @@ import com.edde746.tortuga.data.streams.StreamPickRepository
 import com.edde746.tortuga.data.sync.HybridClock
 import com.edde746.tortuga.data.sync.SyncStateRepository
 import com.edde746.tortuga.data.sync.SyncStore
+import com.edde746.tortuga.data.tracker.SimklCache
 import com.edde746.tortuga.data.tracker.TrackerAccountRepository
 import com.edde746.tortuga.data.tracker.TrackerWriteQueue
 import com.edde746.tortuga.data.transfer.DataTransfer
@@ -74,6 +75,7 @@ class LocalData internal constructor(
     val deviceSettings: DeviceSettingsRepository = DeviceSettingsRepository(db)
     val trackerAccounts: TrackerAccountRepository = TrackerAccountRepository(db)
     val trackerWriteQueue: TrackerWriteQueue = TrackerWriteQueue(db)
+    val simklCache: SimklCache = SimklCache(db)
     val syncState: SyncStateRepository = SyncStateRepository(db)
     val sync: SyncStore = SyncStore(db)
     internal val downloads: DownloadRepository = DownloadRepository(db)

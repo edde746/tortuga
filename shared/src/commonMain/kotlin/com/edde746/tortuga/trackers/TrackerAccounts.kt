@@ -4,6 +4,7 @@ import com.edde746.tortuga.data.settings.ProfileSetting
 import com.edde746.tortuga.data.settings.SettingsRepository
 import com.edde746.tortuga.data.settings.TrackerSwitch
 import com.edde746.tortuga.data.settings.TrackerSwitches
+import com.edde746.tortuga.data.tracker.SimklCache
 import com.edde746.tortuga.data.tracker.TrackerAccount
 import com.edde746.tortuga.data.tracker.TrackerAccountRepository
 import com.edde746.tortuga.log.Log
@@ -15,9 +16,11 @@ import com.edde746.tortuga.sync.account.signin.OAuth
 import com.edde746.tortuga.sync.account.signin.RedirectReceiver
 import com.edde746.tortuga.sync.api.SyncPaths
 import com.edde746.tortuga.trackers.catalog.ListedCatalogSource
+import com.edde746.tortuga.trackers.catalog.SimklLists
 import com.edde746.tortuga.trackers.catalog.WatchlistMembership
 import com.edde746.tortuga.trackers.connections.TrackerConnectRequest
 import com.edde746.tortuga.trackers.connections.TrackerTokenRequest
+import com.edde746.tortuga.trackers.ratings.SimklTitleRatings
 import com.edde746.tortuga.trackers.relay.OAuthRelayApi
 import com.edde746.tortuga.trackers.relay.RelaySessionEnded
 import dev.edde746.trackers.DeviceCodeGrant
@@ -36,6 +39,7 @@ import dev.edde746.trackers.TrackerSignIn
 import dev.edde746.trackers.catalog.TrackerCatalogSource
 import dev.edde746.trackers.catalog.TrackerWatchlist
 import dev.edde746.trackers.ratings.TrackerRatingsSource
+import dev.edde746.trackers.simkl.SimklProvider
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
@@ -86,8 +90,9 @@ class TrackerAccounts internal constructor(
     providers: List<TrackerProvider>,
     private val clientIds: Map<TrackerService, String>,
     private val relay: OAuthRelay?,
+    private val simkl: SimklCache,
     private val clock: Clock,
-    private val timeSource: TimeSource,
+    private val timeSource: TimeSource.WithComparableMarks,
     private val onConnected: (profileId: String) -> Unit,
     /** Lists the account's connections again, without waiting for it ([syncConnections] in the hub's scope). */
     private val relist: () -> Unit,
@@ -400,7 +405,7 @@ class TrackerAccounts internal constructor(
         val key = profileId to account.service
         bindings[key]?.takeIf { it.connectedAt == account.connectedAt }?.let { return it }
         val credentials = AccountCredentials(profileId, account.service, account.connectedAt)
-        return Binding(account.connectedAt, provider, credentials).also { bindings[key] = it }
+        return Binding(profileId, account.connectedAt, provider, credentials).also { bindings[key] = it }
     }
 
     /** Runs [call] with the account session; its failures become [TrackerException.Credentials]. */
@@ -413,16 +418,21 @@ class TrackerAccounts internal constructor(
     private fun nowSeconds(): Long = clock.now().epochSeconds
 
     /** One sign-in's tracker, its read side, watchlist (where the service has one), scores and credentials. */
-    private class Binding(val connectedAt: Long, provider: TrackerProvider, val credentials: AccountCredentials) {
+    private inner class Binding(profileId: String, val connectedAt: Long, provider: TrackerProvider, val credentials: AccountCredentials) {
         val tracker: Tracker = provider.tracker(credentials)
-        private val catalog: TrackerCatalogSource by lazy { provider.catalog(credentials) }
+        private val catalog: TrackerCatalogSource by lazy {
+            val source = provider.catalog(credentials)
+            if (provider is SimklProvider) SimklLists(source, provider.client(credentials), simkl, profileId, connectedAt, timeSource) else source
+        }
         val watchlist: BoundWatchlist? by lazy {
             (catalog as? TrackerWatchlist)?.let { BoundWatchlist(it, WatchlistMembership()) }
         }
 
         /** [catalog], its watchlist's pages noted in [watchlist]'s membership. */
         val listed: TrackerCatalogSource by lazy { watchlist?.let { ListedCatalogSource(catalog, it.membership) } ?: catalog }
-        val ratings: TrackerRatingsSource by lazy { provider.ratings(credentials) }
+        val ratings: TrackerRatingsSource by lazy {
+            if (provider is SimklProvider) SimklTitleRatings(provider.client(credentials), simkl) else provider.ratings(credentials)
+        }
     }
 
     private inner class AccountCredentials(

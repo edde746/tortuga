@@ -170,6 +170,7 @@ class ProfileRepository internal constructor(private val db: Db) {
 internal fun Tx.dropProfileLocalData(profileId: String) {
     q.trackerQueries.deleteAccountsForProfile(profileId)
     q.trackerQueries.deleteQueuedForProfile(profileId)
+    q.simklQueries.deleteLists(profileId)
     dropProfileDownloads(profileId)
     clearActiveProfileIf(profileId)
     forgetRecentSearches(profileId)

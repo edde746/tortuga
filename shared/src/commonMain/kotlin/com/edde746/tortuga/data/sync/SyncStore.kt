@@ -198,6 +198,8 @@ class SyncStore internal constructor(private val db: Db) {
             q.streamPickQueries.deleteAll()
             q.trackerQueries.deleteAllAccounts()
             q.trackerQueries.deleteAllQueued()
+            q.simklQueries.deleteAllLists()
+            q.simklQueries.deleteAllPages()
             dropAllDownloadOwners()
             q.deviceSettingQueries.delete(DeviceSetting.ActiveProfileId.key)
             forgetAllRecentSearches()

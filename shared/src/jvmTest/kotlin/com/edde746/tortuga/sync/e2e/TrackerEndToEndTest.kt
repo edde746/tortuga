@@ -95,6 +95,7 @@ class TrackerEndToEndTest {
             providers = trackerProviders(serviceHttp, config),
             clientIds = TrackerService.entries.associateWith { config.clientId(it) },
             relay = null,
+            simkl = data.simklCache,
             clock = Clock.System,
             timeSource = TimeSource.Monotonic,
             onConnected = {},
