@@ -30,6 +30,8 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
+import coil3.SingletonImageLoader
+import coil3.annotation.DelicateCoilApi
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.model.PosterShape
 import com.edde746.tortuga.presentation.board.BoardBody
@@ -48,13 +50,16 @@ import com.edde746.tortuga.presentation.collections.FolderTab
 import com.edde746.tortuga.presentation.collections.FolderUiState
 import com.edde746.tortuga.ui.adaptive.AdaptiveLayout
 import com.edde746.tortuga.ui.components.aspectRatio
+import com.edde746.tortuga.ui.image.loadImages
 import com.edde746.tortuga.ui.probe.LayoutProbe
 import com.edde746.tortuga.ui.probe.LocalLayoutProbe
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaTheme
 import dev.edde746.focus.arrowKeyFocus
+import kotlinx.coroutines.awaitCancellation
 import kotlin.math.abs
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -64,8 +69,11 @@ import kotlin.test.assertTrue
  * opens its folder; a folder shows its sources as tabs over a grid, or as rows, with a source's note in place of its
  * titles.
  */
-@OptIn(ExperimentalTestApi::class)
+@OptIn(ExperimentalTestApi::class, DelicateCoilApi::class)
 class CollectionsScreensTest {
+    @AfterTest
+    fun forgetTheImageLoader() = SingletonImageLoader.reset()
+
     /** Where each harness name was placed, in px. */
     private val placed = mutableMapOf<String, Rect>()
 
@@ -76,6 +84,7 @@ class CollectionsScreensTest {
      */
     @Test
     fun aCollectionRowsTilesAreOneSizeWithTheirCaptionsLevel() = runComposeUiTest {
+        loadImages { awaitCancellation() }
         val calls = mutableListOf<String>()
         board(FormFactor.DESKTOP, calls) { BoardUiState(emptyList(), BoardBody.Rows(listOf(collection, catalog))) }
         for (tile in collection.folders) {
@@ -90,7 +99,7 @@ class CollectionsScreensTest {
             assertEquals(captions.first().top, caption.top, 0.5f, "${collection.folders[i].title}'s caption isn't level")
             assertEquals(captions.first().height, caption.height, 0.5f, "${collection.folders[i].title}'s caption line isn't one line")
         }
-        // No cover: the title on the tile. A cover with the title hidden: an empty caption.
+        // No cover: the title on the tile. A cover on its way with the title hidden: an empty caption.
         onNodeWithText("Tide Studio", useUnmergedTree = true).assertIsDisplayed()
         onNodeWithText("Moss Works", useUnmergedTree = true).assertDoesNotExist()
         onNodeWithText("Needs the addon Missing Addon", useUnmergedTree = true).assertIsDisplayed()
