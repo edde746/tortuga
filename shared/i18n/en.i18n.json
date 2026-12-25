@@ -1706,6 +1706,7 @@
       "roomFull": "That room is full.",
       "rateLimited": "Too many tries. Wait a minute, then try again.",
       "connection": "Can't reach the relay. Check the connection.",
+      "tooManyRooms": "Too many rooms are open from your network. Try again later.",
       "sessionLost": "The connection to the room was lost.",
       "ended": "The host ended the room.",
       "roomLocked": "That room is locked.",

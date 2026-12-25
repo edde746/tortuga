@@ -1744,6 +1744,7 @@
       "roomFull": "Ce salon est complet.",
       "rateLimited": "Trop de tentatives. Patientez une minute, puis réessayez.",
       "connection": "Impossible de joindre le relais. Vérifiez la connexion.",
+      "tooManyRooms": "Trop de salons sont ouverts depuis votre réseau. Réessayez plus tard.",
       "sessionLost": "La connexion au salon a été perdue.",
       "ended": "L’hôte a fermé le salon.",
       "roomLocked": "Ce salon est verrouillé.",

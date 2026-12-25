@@ -1744,6 +1744,7 @@
       "roomFull": "Tato místnost je plná.",
       "rateLimited": "Příliš mnoho pokusů. Minutu počkejte a zkuste to znovu.",
       "connection": "Nepodařilo se spojit s přenosovým serverem. Zkontrolujte připojení.",
+      "tooManyRooms": "Z vaší sítě je otevřeno příliš mnoho místností. Zkuste to později.",
       "sessionLost": "Připojení k místnosti se přerušilo.",
       "ended": "Hostitel místnost ukončil.",
       "roomLocked": "Tato místnost je zamčená.",

@@ -69,6 +69,7 @@ internal object WatchText {
         WatchFailure.ROOM_LOCKED -> T.watch.failure.roomLocked
         WatchFailure.RELAY_FULL -> T.watch.failure.relayFull
         WatchFailure.RATE_LIMITED -> T.watch.failure.rateLimited
+        WatchFailure.TOO_MANY_ROOMS -> T.watch.failure.tooManyRooms
         WatchFailure.CONNECTION -> T.watch.failure.connection
         WatchFailure.BLOCKED -> T.watch.failure.blocked
         WatchFailure.SESSION_LOST -> T.watch.failure.sessionLost

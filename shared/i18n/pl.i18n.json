@@ -1778,6 +1778,7 @@
       "roomFull": "Ten pokój jest pełny.",
       "rateLimited": "Zbyt wiele prób. Odczekaj minutę i spróbuj ponownie.",
       "connection": "Nie udało się połączyć z serwerem przekaźnikowym. Sprawdź połączenie.",
+      "tooManyRooms": "Z twojej sieci otwarto zbyt wiele pokojów. Spróbuj ponownie później.",
       "sessionLost": "Utracono połączenie z pokojem.",
       "ended": "Gospodarz zamknął pokój.",
       "roomLocked": "Ten pokój jest zablokowany.",

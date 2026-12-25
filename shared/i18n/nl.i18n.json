@@ -1707,6 +1707,7 @@
       "roomFull": "Die kamer is vol.",
       "rateLimited": "Te veel pogingen. Wacht een minuut en probeer het opnieuw.",
       "connection": "Kan de relay niet bereiken. Controleer de verbinding.",
+      "tooManyRooms": "Er zijn te veel kamers geopend vanaf je netwerk. Probeer het later opnieuw.",
       "sessionLost": "De verbinding met de kamer is verbroken.",
       "ended": "De host heeft de kamer gesloten.",
       "roomLocked": "Die kamer is vergrendeld.",

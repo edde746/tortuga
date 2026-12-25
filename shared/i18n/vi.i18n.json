@@ -1670,6 +1670,7 @@
       "roomFull": "Phòng này đã đầy.",
       "rateLimited": "Quá nhiều lần thử. Hãy đợi một phút rồi thử lại.",
       "connection": "Không thể kết nối với máy chủ chuyển tiếp. Hãy kiểm tra kết nối mạng.",
+      "tooManyRooms": "Có quá nhiều phòng đang mở từ mạng của bạn. Hãy thử lại sau.",
       "sessionLost": "Đã mất kết nối với phòng.",
       "ended": "Chủ phòng đã đóng phòng.",
       "roomLocked": "Phòng này đã bị khóa.",

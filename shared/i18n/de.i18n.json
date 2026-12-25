@@ -1707,6 +1707,7 @@
       "roomFull": "Dieser Raum ist voll.",
       "rateLimited": "Zu viele Versuche. Warten Sie eine Minute und versuchen Sie es dann erneut.",
       "connection": "Das Relay ist nicht erreichbar. Prüfen Sie die Verbindung.",
+      "tooManyRooms": "Aus Ihrem Netzwerk sind zu viele Räume geöffnet. Versuchen Sie es später erneut.",
       "sessionLost": "Die Verbindung zum Raum ist abgebrochen.",
       "ended": "Der Host hat den Raum geschlossen.",
       "roomLocked": "Dieser Raum ist gesperrt.",

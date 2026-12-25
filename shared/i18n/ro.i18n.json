@@ -1742,6 +1742,7 @@
       "roomFull": "Camera este plină.",
       "rateLimited": "Prea multe încercări. Așteaptă un minut, apoi încearcă din nou.",
       "connection": "Releul nu poate fi accesat. Verifică conexiunea.",
+      "tooManyRooms": "Sunt deschise prea multe camere din rețeaua ta. Încearcă din nou mai târziu.",
       "sessionLost": "Conexiunea cu camera s-a pierdut.",
       "ended": "Gazda a închis camera.",
       "roomLocked": "Camera este blocată.",

@@ -1670,6 +1670,7 @@
       "roomFull": "Ruang itu sudah penuh.",
       "rateLimited": "Terlalu banyak percobaan. Tunggu sebentar, lalu coba lagi.",
       "connection": "Tidak dapat terhubung ke relay. Periksa koneksi.",
+      "tooManyRooms": "Terlalu banyak ruang yang terbuka dari jaringan Anda. Coba lagi nanti.",
       "sessionLost": "Koneksi ke ruang terputus.",
       "ended": "Host mengakhiri ruang.",
       "roomLocked": "Ruang itu terkunci.",

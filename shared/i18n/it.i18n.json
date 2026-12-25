@@ -1744,6 +1744,7 @@
       "roomFull": "La stanza è piena.",
       "rateLimited": "Troppi tentativi. Attendi un minuto e riprova.",
       "connection": "Impossibile raggiungere il server. Controlla la connessione.",
+      "tooManyRooms": "Ci sono troppe stanze aperte dalla tua rete. Riprova più tardi.",
       "sessionLost": "La connessione alla stanza si è interrotta.",
       "ended": "L'host ha chiuso la stanza.",
       "roomLocked": "Quella stanza è bloccata.",

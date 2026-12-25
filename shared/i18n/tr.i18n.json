@@ -1706,6 +1706,7 @@
       "roomFull": "Bu oda dolu.",
       "rateLimited": "Çok fazla deneme yapıldı. Bir dakika bekleyip tekrar deneyin.",
       "connection": "Aktarma sunucusuna ulaşılamıyor. Bağlantınızı kontrol edin.",
+      "tooManyRooms": "Ağınızdan çok fazla oda açık. Daha sonra tekrar deneyin.",
       "sessionLost": "Odayla bağlantı kesildi.",
       "ended": "Oda sahibi odayı kapattı.",
       "roomLocked": "Bu oda kilitli.",

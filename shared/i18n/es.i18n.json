@@ -1742,6 +1742,7 @@
       "roomFull": "Esa sala está llena.",
       "rateLimited": "Demasiados intentos. Espera un minuto e inténtalo de nuevo.",
       "connection": "No se puede conectar con el servidor. Comprueba la conexión.",
+      "tooManyRooms": "Hay demasiadas salas abiertas desde tu red. Inténtalo más tarde.",
       "sessionLost": "Se perdió la conexión con la sala.",
       "ended": "El anfitrión finalizó la sala.",
       "roomLocked": "Esa sala está bloqueada.",

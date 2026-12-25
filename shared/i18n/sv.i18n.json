@@ -1706,6 +1706,7 @@
       "roomFull": "Rummet är fullt.",
       "rateLimited": "För många försök. Vänta en minut och försök sedan igen.",
       "connection": "Kan inte nå reläservern. Kontrollera anslutningen.",
+      "tooManyRooms": "För många rum är öppna från ditt nätverk. Försök igen senare.",
       "sessionLost": "Anslutningen till rummet bröts.",
       "ended": "Värden avslutade rummet.",
       "roomLocked": "Rummet är låst.",

@@ -41,6 +41,9 @@ internal enum class WatchFailure {
     ROOM_LOCKED,
     RELAY_FULL,
     RATE_LIMITED,
+
+    /** The relay holds as many rooms made from this device's network as it takes. */
+    TOO_MANY_ROOMS,
     CONNECTION,
     BLOCKED,
     SESSION_LOST,

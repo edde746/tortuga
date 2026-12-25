@@ -384,7 +384,8 @@ internal class WatchTogether(
             PartyException.CLIENT_BLOCKED -> WatchFailure.BLOCKED
             "room_full" -> WatchFailure.ROOM_FULL
             "room_locked" -> WatchFailure.ROOM_LOCKED
-            "rate_limited" -> WatchFailure.RATE_LIMITED
+            // A create's: too many rooms from this network, which waiting a minute doesn't change.
+            "rate_limited" -> if (fallback == WatchFailure.CREATE) WatchFailure.TOO_MANY_ROOMS else WatchFailure.RATE_LIMITED
             else -> fallback
         }
     }
