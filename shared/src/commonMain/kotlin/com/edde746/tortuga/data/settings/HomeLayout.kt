@@ -1,6 +1,8 @@
 package com.edde746.tortuga.data.settings
 
 import com.edde746.tortuga.model.TransportUrl
+import com.edde746.tortuga.sync.api.SyncProtocol
+import com.edde746.tortuga.sync.engine.utf8Length
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.descriptors.SerialDescriptor
@@ -103,10 +105,10 @@ data class HomeLayout(val order: List<String> = emptyList(), val hidden: List<St
 }
 
 /**
- * The stored layout: its keys as they are, or, past [PLAIN_CHARS] of them, each addon's link once in `links` and
+ * The stored layout: its keys as they are, or, past [PLAIN_BYTES] of them, each addon's link once in `links` and
  * `addon|#<its index>|…` in the keys. An addon's link can be thousands of characters, and a setting over the sync
  * server's record limit would stay on this device; Tortuga 1.0.0 reads only the first form, so the second is kept for
- * the layouts that need it.
+ * the layouts that wouldn't sync in it.
  */
 internal object HomeLayoutSerializer : KSerializer<HomeLayout> {
     @Serializable
@@ -116,7 +118,7 @@ internal object HomeLayoutSerializer : KSerializer<HomeLayout> {
 
     override fun serialize(encoder: Encoder, value: HomeLayout) {
         val keys = value.order + value.hidden
-        val stored = if (keys.sumOf { it.length } <= PLAIN_CHARS) {
+        val stored = if (keys.sumOf { utf8Length(it) + KEY_BYTES } <= PLAIN_BYTES) {
             Stored(value.order, value.hidden)
         } else {
             val links = keys.mapNotNull(HomeLayout::addonLink).distinct()
@@ -142,5 +144,9 @@ internal object HomeLayoutSerializer : KSerializer<HomeLayout> {
         return HomeLayout(stored.order.map(::whole), stored.hidden.map(::whole))
     }
 
-    private const val PLAIN_CHARS = 200_000
+    /** What a key takes in a record besides itself: its escaped quotes and the comma. */
+    private const val KEY_BYTES = 5
+
+    /** The record limit without the 2 KiB left for the record around the keys. */
+    private const val PLAIN_BYTES = SyncProtocol.MAX_RECORD_BYTES - 2 * 1024
 }

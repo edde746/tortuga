@@ -3,6 +3,7 @@ package com.edde746.tortuga.data
 import com.edde746.tortuga.data.settings.HomeLayout
 import com.edde746.tortuga.data.settings.ProfileSetting
 import com.edde746.tortuga.data.settings.encodeSetting
+import com.edde746.tortuga.sync.api.SyncProtocol
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
@@ -63,6 +64,24 @@ class HomeLayoutTest {
             ProfileSetting.HomeRows.encodeSetting(short),
             "one that fits is stored as ever",
         )
+    }
+
+    /** Tortuga 1.0.0 reads only whole keys, and what a record takes counts in bytes. */
+    @Test
+    fun aLayoutKeepsWholeKeysAsLongAsItsRecordFits() = runTest {
+        val profile = data.profiles.create("Ann", null).id
+        val link = "https://addon.example/${"c".repeat(4_000)}/manifest.json"
+        suspend fun payload(rows: Int, genre: String): String {
+            data.settings.set(profile, ProfileSetting.HomeRows, HomeLayout((1..rows).map { "addon|$link|movie|list$it|genre=$genre" }))
+            return data.sync.dirtyRecords(null, 1_000).single { "home.rows" in it.recordId }.payload
+        }
+
+        val plain = payload(rows = 63, genre = "Drama")
+        assertTrue("links" !in plain, "a record that fits has whole keys")
+        assertTrue(plain.encodeToByteArray().size in 250_000..SyncProtocol.MAX_RECORD_BYTES, "${plain.length} characters")
+
+        val wide = payload(rows = 52, genre = "剧".repeat(400))
+        assertTrue(wide.encodeToByteArray().size <= SyncProtocol.MAX_RECORD_BYTES, "${wide.length} characters")
     }
 
     @Test
