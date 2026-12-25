@@ -253,8 +253,8 @@ struct StreamsScreen: View {
     /// A plain list (the Mac: a native inset one) with no fill behind its rows, so the sheet's own glass shows through:
     /// each addon's heading tops its streams as a plain row that scrolls with them, standing off the rows above it (with
     /// an addon's chip selected and its group listed, the gap alone when the heading has nothing to show). Sorted, the
-    /// answered addons' rows are one group without a heading (`StreamGroup.sorted`), and another sort lists them from the
-    /// top: a list of its own.
+    /// answered addons' rows are one group without a heading (`StreamGroup.sorted`). Another addon's chip, or another
+    /// sort, lists the streams from the top: a list of its own.
     private var list: some View {
         let named = state.namesGroups
         return List {
@@ -297,7 +297,7 @@ struct StreamsScreen: View {
         #endif
         .scrollContentBackground(.hidden)
         .readableColumn()
-        .id(state.sort?.label)
+        .id([state.selectedAddon, state.sort?.label])
     }
 
     /// The side margin of iOS's plain list, its rows, its notes and its addons' names, and on iOS and macOS of the notice
