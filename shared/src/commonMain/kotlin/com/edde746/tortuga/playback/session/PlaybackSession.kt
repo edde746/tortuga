@@ -318,6 +318,7 @@ class PlaybackSession internal constructor(
 
     // What observers were told about the current video.
     private var observedVideo = false
+    private var observedPlaying = false
     private var observedPositionMillis = 0L
 
     init {
@@ -1110,6 +1111,7 @@ class PlaybackSession internal constructor(
         }
         if (!observedVideo) {
             observedVideo = true
+            observedPlaying = file.playing
             observedPositionMillis = millis(position)
             val at = observedPosition()
             recorder.notifyObservers { onVideoStarted(request.meta, request.videoId, at, file.playing) }
@@ -1163,11 +1165,8 @@ class PlaybackSession internal constructor(
             file.playing = playing
             reportPlaying(playing)
             if (!playing) saveProgress(flush = true)
-            if (observedVideo) {
-                val at = observedPosition()
-                recorder.notifyObservers { onPlayingChanged(playing, at) }
-            }
         }
+        observePlaying(playing)
         followPick(state, playing)
         // Healthy playback after a re-resolve gives the expiry budget back.
         if (expiry == ExpiryState.ReResolved && playing && !state.buffering) {
@@ -1375,10 +1374,7 @@ class PlaybackSession internal constructor(
         if (streamsFault) pickWatch?.failed()
         endStall()
         saveProgress(flush = true)
-        if (observedVideo && file?.playing == true) {
-            val at = observedPosition()
-            recorder.notifyObservers { onPlayingChanged(false, at) }
-        }
+        observePlaying(false)
         closeFile()
         // A file whose picture or sound can't be decoded would play the other on behind the error. An error video stays
         // paused where it is.
@@ -1449,6 +1445,14 @@ class PlaybackSession internal constructor(
         observedPositionMillis = now
         val at = observedPosition()
         recorder.notifyObservers { onPosition(at) }
+    }
+
+    /** Tells observers when the current video starts or stops playing, once per change, across the files it plays from. */
+    private fun observePlaying(playing: Boolean) {
+        if (!observedVideo || playing == observedPlaying) return
+        observedPlaying = playing
+        val at = observedPosition()
+        recorder.notifyObservers { onPlayingChanged(playing, at) }
     }
 
     /** Tells observers the current video was left, once. */

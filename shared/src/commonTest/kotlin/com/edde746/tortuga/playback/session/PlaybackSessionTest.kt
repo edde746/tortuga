@@ -745,6 +745,21 @@ class PlaybackSessionTest {
     }
 
     @Test
+    fun trackersHearTheStopWhenAnExpiredLinkHasNoFreshOne() = runTest {
+        val h = SessionHarness(this)
+        h.serveCdn(file)
+        var resolves = 0
+        h.routes["addon.example"] = { if (resolves++ == 0) redirect("https://cdn.example/movie.mkv") else respond("", HttpStatusCode.NotFound) }
+        val observer = RecordingObserver().also { h.session.observe(it) }
+        h.open(movie(), duration = 3000.0)
+        h.playTo(20.0)
+        h.engine.fail("HTTP error 403 Forbidden", httpStatus = 403)
+        h.settle()
+        assertEquals(PlaybackFailure.Resolve(ResolveFailure.Http(404)), h.session.info.value.failure)
+        assertEquals("paused 20000/3000000", observer.events.last())
+    }
+
+    @Test
     fun withoutABingeMatchTheNextEpisodePlaysItsRememberedFileWithTheLinkItsAddonGivesNow() = runTest {
         val h = SessionHarness(this)
         h.redirectLinks()
