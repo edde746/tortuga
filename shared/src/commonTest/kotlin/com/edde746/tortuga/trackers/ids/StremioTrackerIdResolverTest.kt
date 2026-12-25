@@ -237,6 +237,16 @@ class StremioTrackerIdResolverTest {
             val found = titan.resolve(TrackerItem("tt2560140", "series", "tt2560140:4:$episode"), animeIds = true)
             assertEquals(expected, found?.anime?.mal to found?.animeEpisode)
         }
+        // Initial D's TVDB season 1 also holds an OVA from episode 9 on, a title of its own on IMDb.
+        val initialD = StremioTrackerIdResolver(
+            InlineMappings(
+                FribbRow(type = "TV", anidb = 135, mal = 185, imdb = "tt0385426", tvdb = 70900, tvdbSeason = 1),
+                FribbRow(type = "OVA", anidb = 16380, mal = 47614, imdb = "tt14402926", tvdb = 70900, tvdbSeason = 1, tvdbEpisodeOffset = 8),
+                lists = listOf(AnimeListEntry(135, 70900, SeasonRef.of(1)), AnimeListEntry(16380, 70900, SeasonRef.of(1), episodeOffset = 8)),
+            ),
+        )
+        val ninth = initialD.resolve(TrackerItem("tt0385426", "series", "tt0385426:1:9"), animeIds = true)
+        assertEquals(185 to 9, ninth?.anime?.mal to ninth?.animeEpisode)
         // K-On!'s 13th episode: a special on AniDB, the entry's last on the other lists.
         val kOn = StremioTrackerIdResolver(
             InlineMappings(

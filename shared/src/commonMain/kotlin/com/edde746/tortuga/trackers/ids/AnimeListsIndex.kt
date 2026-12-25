@@ -39,7 +39,8 @@ internal class AnimeListsIndex(private val entries: List<AnimeListEntry>) {
      * The AniDB episode a TVDB (or, failing that, TMDB) [season]/[episode] is, when the entries of that series agree
      * on one: explicit episode lists beat ranges, which beat an entry's default season (of several, the one that starts
      * last before [episode]). With [numbering] TMDB's, [season] and [episode] are TMDB's, and are read as TVDB's only
-     * when the mapping has nothing of the series on TMDB.
+     * when the mapping has nothing of the series on TMDB. A default season has no end, so only the entries [ofTitle] match
+     * by theirs: a series can hold an OVA that is a title of its own.
      */
     fun lookupEpisode(
         tvdbId: Int?,
@@ -47,13 +48,14 @@ internal class AnimeListsIndex(private val entries: List<AnimeListEntry>) {
         season: Int?,
         episode: Int?,
         numbering: AnimeListProvider = AnimeListProvider.TVDB,
+        ofTitle: (anidbId: Int) -> Boolean = { true },
     ): AnimeEpisodeMatch? {
         if (season == null || episode == null || episode <= 0) return null
         val onTmdb = numbering == AnimeListProvider.TMDB && byTmdbTv[tmdbId].orEmpty().any { it.isPlacedOn(AnimeListProvider.TMDB) }
         if (tvdbId != null && !onTmdb) {
-            selectMatch(matches(byTvdb[tvdbId], AnimeListProvider.TVDB, season, episode))?.let { return it }
+            selectMatch(matches(byTvdb[tvdbId], AnimeListProvider.TVDB, season, episode), ofTitle)?.let { return it }
         }
-        if (tmdbId != null) return selectMatch(matches(byTmdbTv[tmdbId], AnimeListProvider.TMDB, season, episode))
+        if (tmdbId != null) return selectMatch(matches(byTmdbTv[tmdbId], AnimeListProvider.TMDB, season, episode), ofTitle)
         return null
     }
 
@@ -77,13 +79,14 @@ internal class AnimeListsIndex(private val entries: List<AnimeListEntry>) {
     private fun matches(entries: List<AnimeListEntry>?, provider: AnimeListProvider, season: Int, episode: Int): List<AnimeEpisodeMatch> =
         entries.orEmpty().flatMap { it.resolveEpisode(provider, season, episode) }
 
-    private fun selectMatch(matches: List<AnimeEpisodeMatch>): AnimeEpisodeMatch? {
+    private fun selectMatch(matches: List<AnimeEpisodeMatch>, ofTitle: (anidbId: Int) -> Boolean): AnimeEpisodeMatch? {
         if (matches.isEmpty()) return null
         val best = matches.minOf { it.kind.ordinal }
         var candidates = matches.filter { it.kind.ordinal == best }
         // Default seasons have no end: of a season's cours, all that start before the episode match it.
         if (best == AnimeListMatchKind.DEFAULT_MAPPING.ordinal) {
-            val nearest = candidates.minOf { it.anidbEpisode }
+            candidates = candidates.filter { ofTitle(it.anidbId) }
+            val nearest = candidates.minOfOrNull { it.anidbEpisode } ?: return null
             candidates = candidates.filter { it.anidbEpisode == nearest }
         }
         val first = candidates.first()

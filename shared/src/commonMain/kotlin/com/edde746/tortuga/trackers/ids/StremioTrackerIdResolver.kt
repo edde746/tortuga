@@ -89,7 +89,7 @@ class StremioTrackerIdResolver internal constructor(private val mappings: AnimeM
 
         // Fribb's seasons are read on the id's own numbering where it has any there.
         val seasons = numbering.takeIf { rows.any { row -> row.seasonOn(it) != null } } ?: AnimeListProvider.entries.first { it != numbering }
-        val match = lists?.lookupEpisode(ids.tvdb, ids.tmdb, season, episode, numbering)
+        val match = lists?.lookupEpisode(ids.tvdb, ids.tmdb, season, episode, numbering) { anidb -> rows.any { it.anidb == anidb } }
         // An AniDB special (anidbseason 0) is numbered beside its entry's regular episodes: written as progress it would
         // rewind or complete the series. One that lies in the entry's own season is an episode of it to the other lists.
         val special = match != null && match.anidbSeason == 0
