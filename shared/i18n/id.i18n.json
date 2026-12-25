@@ -1175,6 +1175,7 @@
     },
     "error": {
       "network": "Tidak dapat terhubung ke server sinkronisasi. Periksa koneksi dan coba lagi.",
+      "clockWrong": "Sertifikat server sinkronisasi tidak berlaku pada tanggal dan waktu perangkat ini. Periksa keduanya, lalu coba lagi.",
       "server": "Server sinkronisasi mengalami masalah. Coba lagi nanti.",
       "rateLimited": "Terlalu banyak percobaan. Tunggu sebentar dan coba lagi.",
       "invalidServerUrl": "Ini bukan alamat server. Masukkan alamat seperti https://sync.example.com.",

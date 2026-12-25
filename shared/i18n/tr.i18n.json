@@ -1201,6 +1201,7 @@
     },
     "error": {
       "network": "Eşitleme sunucusuna ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyin.",
+      "clockWrong": "Eşitleme sunucusunun sertifikası bu cihazın tarih ve saatine göre geçerli değil. Tarih ve saati kontrol edip tekrar deneyin.",
       "server": "Eşitleme sunucusunda bir sorun oluştu. Daha sonra tekrar deneyin.",
       "rateLimited": "Çok fazla deneme yapıldı. Biraz bekleyip tekrar deneyin.",
       "invalidServerUrl": "Bu bir sunucu adresi değil. https://sync.example.com gibi bir adres girin.",

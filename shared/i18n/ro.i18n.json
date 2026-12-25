@@ -1227,6 +1227,7 @@
     },
     "error": {
       "network": "Serverul de sincronizare nu a putut fi accesat. Verifică conexiunea și încearcă din nou.",
+      "clockWrong": "Certificatul serverului de sincronizare nu este valabil la data și ora acestui dispozitiv. Verifică-le și încearcă din nou.",
       "server": "Serverul de sincronizare a întâmpinat o problemă. Încearcă din nou mai târziu.",
       "rateLimited": "Prea multe încercări. Așteaptă puțin și încearcă din nou.",
       "invalidServerUrl": "Aceasta nu este o adresă de server. Introdu una precum https://sync.example.com.",

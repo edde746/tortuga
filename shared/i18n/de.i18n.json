@@ -1201,6 +1201,7 @@
     },
     "error": {
       "network": "Der Sync-Server ist nicht erreichbar. Prüfen Sie die Verbindung und versuchen Sie es erneut.",
+      "clockWrong": "Das Zertifikat des Sync-Servers ist zu Datum und Uhrzeit dieses Geräts nicht gültig. Prüfen Sie beides und versuchen Sie es erneut.",
       "server": "Der Sync-Server hatte ein Problem. Versuchen Sie es später erneut.",
       "rateLimited": "Zu viele Versuche. Warten Sie einen Moment und versuchen Sie es erneut.",
       "invalidServerUrl": "Das ist keine Serveradresse. Geben Sie eine Adresse wie https://sync.example.com ein.",

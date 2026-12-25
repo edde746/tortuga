@@ -1201,6 +1201,7 @@
     },
     "error": {
       "network": "Couldn't reach the sync server. Check the connection and try again.",
+      "clockWrong": "The sync server's certificate isn't valid at this device's date and time. Check them, then try again.",
       "server": "The sync server had a problem. Try again later.",
       "rateLimited": "Too many attempts. Wait a moment and try again.",
       "invalidServerUrl": "This isn't a server address. Enter one like https://sync.example.com.",

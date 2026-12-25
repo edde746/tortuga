@@ -21,7 +21,8 @@ data class SyncStatus(val kind: Kind, val text: String, val lastSyncedAtMillis: 
          * [Failure.RATE_LIMITED] and [Failure.UNKNOWN] are retried with backoff. The others aren't retried on a timer:
          * [Failure.QUOTA_EXCEEDED], [Failure.TOO_LARGE] and [Failure.ADDONS_TOO_LARGE] wait for the user's "Sync
          * now", a return to the foreground that pulls, or a restart; [Failure.CLOCK_WRONG] waits for the clocks to
-         * agree (this device's clock reaching the refused records' time) or a restart.
+         * agree (this device's clock reaching the refused records' time) or a restart, but is retried with backoff when
+         * it is the server's certificate that this device's clock is outside the dates of.
          */
         data class Error(val failure: Failure) : Kind
 
@@ -48,7 +49,8 @@ data class SyncStatus(val kind: Kind, val text: String, val lastSyncedAtMillis: 
 
         /**
          * Records from another device were refused because their time is more than a day ahead of this device's
-         * clock: this clock or that device's is wrong. They apply once the clocks agree.
+         * clock: this clock or that device's is wrong. They apply once the clocks agree. Or the server's certificate
+         * isn't valid at this device's date and time, so nothing syncs.
          */
         CLOCK_WRONG,
         UNKNOWN,

@@ -2,6 +2,7 @@ package com.edde746.tortuga.sync.account
 
 import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.net.Backoff
+import com.edde746.tortuga.net.isCertificateDateFailure
 import com.edde746.tortuga.net.readBody
 import com.edde746.tortuga.net.readText
 import com.edde746.tortuga.sync.api.AccountDeletionResponse
@@ -72,7 +73,8 @@ import kotlinx.serialization.SerializationStrategy
  * Stateless: the caller passes the server URL and, for authenticated endpoints, the access token ([SessionManager]
  * refreshes it).
  *
- * Failures are [AccountException]s: [AccountError.Network] when no answer arrived, otherwise the error the answer's
+ * Failures are [AccountException]s: [AccountError.Network] when no answer arrived ([AccountError.ClockWrong] when the
+ * server's certificate is outside its dates by this device's clock), otherwise the error the answer's
  * [ApiError.code] names. [ApiErrorCode.TOKEN_EXPIRED] is a [TokenExpiredException] for the session layer. A 429, or a
  * 503 with `Retry-After` (the server too busy to take the request), is retried once when its `Retry-After` is at most
  * [maxRateLimitWaitMillis], after a random wait from that up to twice as long (a 429 without one, from 0 up to
@@ -94,7 +96,7 @@ internal class SyncApi(
         exchange(HttpMethod.Get, server + SyncPaths.INFO, null, null, ServerInfo.serializer())
     } catch (e: AccountException) {
         when (e.error) {
-            AccountError.Network, is AccountError.Server, is AccountError.RateLimited -> throw e
+            AccountError.Network, AccountError.ClockWrong, is AccountError.Server, is AccountError.RateLimited -> throw e
             else -> throw AccountException(AccountError.NotTortugaServer, e)
         }
     }
@@ -234,7 +236,7 @@ internal class SyncApi(
             throw e
         } catch (e: Exception) {
             Log.i(TAG) { "GET ${path(url)} failed: ${e::class.simpleName}" }
-            throw AccountException(AccountError.Network, e)
+            throw AccountException(unanswered(e), e)
         }
         if (refused == null) return
         val error = decodeError(refused.text)
@@ -361,8 +363,10 @@ internal class SyncApi(
         throw e
     } catch (e: Exception) {
         Log.i(TAG) { "${method.value} ${path(url)} failed: ${e::class.simpleName}" }
-        throw AccountException(AccountError.Network, e)
+        throw AccountException(unanswered(e), e)
     }
+
+    private fun unanswered(e: Exception): AccountError = if (e.isCertificateDateFailure()) AccountError.ClockWrong else AccountError.Network
 
     /** The answer's body; one longer than [MAX_ANSWER_BYTES] isn't the protocol. */
     private suspend fun HttpResponse.answerText(): String =

@@ -10,6 +10,9 @@ sealed interface AccountError {
     /** The server couldn't be reached: no connection, DNS, TLS, a timeout. */
     data object Network : AccountError
 
+    /** The server's certificate isn't valid at this device's date and time: mostly the device's clock is wrong. */
+    data object ClockWrong : AccountError
+
     /** A 5xx answer, or [com.edde746.tortuga.sync.api.ApiErrorCode.INTERNAL]. */
     data class Server(val status: Int) : AccountError
 
@@ -102,6 +105,7 @@ sealed interface AccountError {
 val AccountError.message: String
     get() = when (this) {
         AccountError.Network -> T.account.error.network
+        AccountError.ClockWrong -> T.account.error.clockWrong
         is AccountError.Server -> T.account.error.server
         is AccountError.RateLimited -> T.account.error.rateLimited
         AccountError.InvalidServerUrl -> T.account.error.invalidServerUrl

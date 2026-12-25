@@ -1201,6 +1201,7 @@
     },
     "error": {
       "network": "Kunde inte nå synkroniseringsservern. Kontrollera anslutningen och försök igen.",
+      "clockWrong": "Synkroniseringsserverns certifikat är inte giltigt vid enhetens datum och tid. Kontrollera dem och försök igen.",
       "server": "Synkroniseringsservern fick ett problem. Försök igen senare.",
       "rateLimited": "För många försök. Vänta en stund och försök igen.",
       "invalidServerUrl": "Det här är ingen serveradress. Ange en som https://sync.example.com.",

@@ -452,6 +452,7 @@ class TrackersSettingsStore internal constructor(
         fun accountServerText(service: TrackerService, error: TrackerException.Credentials): String? = when (error.accountError) {
             AccountError.NotSignedIn, AccountError.SessionEnded -> T.settings.trackers.needsAccount(serviceName(service))
             AccountError.Network, is AccountError.Server, is AccountError.RateLimited -> T.settings.trackers.serverUnreachable
+            AccountError.ClockWrong -> T.account.error.clockWrong
             else -> null
         }
     }

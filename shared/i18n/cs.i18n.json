@@ -1227,6 +1227,7 @@
     },
     "error": {
       "network": "Nepodařilo se spojit se synchronizačním serverem. Zkontrolujte připojení a zkuste to znovu.",
+      "clockWrong": "Certifikát synchronizačního serveru není podle data a času tohoto zařízení platný. Zkontrolujte je a zkuste to znovu.",
       "server": "Synchronizační server má potíže. Zkuste to později.",
       "rateLimited": "Příliš mnoho pokusů. Chvíli počkejte a zkuste to znovu.",
       "invalidServerUrl": "Toto není adresa serveru. Zadejte adresu ve tvaru https://sync.example.com.",

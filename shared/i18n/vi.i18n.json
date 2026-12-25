@@ -1175,6 +1175,7 @@
     },
     "error": {
       "network": "Không thể kết nối với máy chủ đồng bộ. Hãy kiểm tra kết nối mạng và thử lại.",
+      "clockWrong": "Chứng chỉ của máy chủ đồng bộ không hợp lệ theo ngày và giờ của thiết bị này. Hãy kiểm tra ngày giờ rồi thử lại.",
       "server": "Máy chủ đồng bộ gặp sự cố. Hãy thử lại sau.",
       "rateLimited": "Quá nhiều lần thử. Hãy đợi một lát rồi thử lại.",
       "invalidServerUrl": "Đây không phải địa chỉ máy chủ. Hãy nhập địa chỉ dạng https://sync.example.com.",

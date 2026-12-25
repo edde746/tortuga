@@ -1201,6 +1201,7 @@
     },
     "error": {
       "network": "Kan de synchronisatieserver niet bereiken. Controleer de verbinding en probeer het opnieuw.",
+      "clockWrong": "Het certificaat van de synchronisatieserver is niet geldig op de datum en tijd van dit apparaat. Controleer ze en probeer het opnieuw.",
       "server": "De synchronisatieserver had een probleem. Probeer het later opnieuw.",
       "rateLimited": "Te veel pogingen. Wacht even en probeer het opnieuw.",
       "invalidServerUrl": "Dit is geen serveradres. Voer er een in zoals https://sync.example.com.",

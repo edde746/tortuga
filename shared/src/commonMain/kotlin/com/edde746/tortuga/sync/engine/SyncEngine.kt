@@ -474,6 +474,7 @@ class SyncEngine internal constructor(
         failures++
         engine.value = when (error) {
             AccountError.Network -> SyncStatus.Kind.Offline
+            AccountError.ClockWrong -> SyncStatus.Kind.Error(SyncStatus.Failure.CLOCK_WRONG)
             is AccountError.RateLimited -> {
                 notBefore = clock() + Backoff.afterRetryAfter(error.retryAfterMillis)
                 SyncStatus.Kind.Error(SyncStatus.Failure.RATE_LIMITED)

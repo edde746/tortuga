@@ -1227,6 +1227,7 @@
     },
     "error": {
       "network": "No se pudo conectar con el servidor de sincronización. Comprueba la conexión e inténtalo de nuevo.",
+      "clockWrong": "El certificado del servidor de sincronización no es válido en la fecha y la hora de este dispositivo. Compruébalas e inténtalo de nuevo.",
       "server": "El servidor de sincronización tuvo un problema. Inténtalo más tarde.",
       "rateLimited": "Demasiados intentos. Espera un momento e inténtalo de nuevo.",
       "invalidServerUrl": "Esto no es una dirección de servidor. Escribe una como https://sync.example.com.",

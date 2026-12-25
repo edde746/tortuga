@@ -1253,6 +1253,7 @@
     },
     "error": {
       "network": "Nie udało się połączyć z serwerem synchronizacji. Sprawdź połączenie i spróbuj ponownie.",
+      "clockWrong": "Certyfikat serwera synchronizacji jest nieważny według daty i godziny tego urządzenia. Sprawdź je i spróbuj ponownie.",
       "server": "Wystąpił problem z serwerem synchronizacji. Spróbuj ponownie później.",
       "rateLimited": "Zbyt wiele prób. Odczekaj chwilę i spróbuj ponownie.",
       "invalidServerUrl": "To nie jest adres serwera. Wpisz adres w rodzaju https://sync.example.com.",
