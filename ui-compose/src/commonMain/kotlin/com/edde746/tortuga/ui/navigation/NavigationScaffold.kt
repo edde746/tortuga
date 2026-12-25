@@ -106,7 +106,7 @@ import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaColors
 import com.edde746.tortuga.ui.theme.TvSafeVertical
 import dev.edde746.focus.FocusHost
-import dev.edde746.focus.FocusOpener
+import dev.edde746.focus.FocusPlace
 import dev.edde746.focus.LocalFocusHost
 import dev.edde746.focus.LocalOverlayOpeners
 import dev.edde746.focus.focusEntry
@@ -533,7 +533,6 @@ private fun TvSideNavigation(
     entry: FocusRequester,
     screen: ScreenReturn,
 ) {
-    val host = LocalFocusHost.current
     val toScreen = if (LocalLayoutDirection.current == LayoutDirection.Rtl) Key.DirectionLeft else Key.DirectionRight
     var open by remember { mutableStateOf(false) }
     // Read while measuring: the widening re-lays the column out on each frame without composing it again.
@@ -551,7 +550,7 @@ private fun TvSideNavigation(
                 .fillMaxHeight()
                 .drawBehind { drawRect(TortugaColors.Background, alpha = opacity.value) }
                 .padding(horizontal = 12.dp, vertical = TvSafeVertical)
-                .onPreviewKeyEvent { event -> event.type == KeyEventType.KeyDown && event.key == toScreen && screen.back(host) }
+                .onPreviewKeyEvent { event -> event.type == KeyEventType.KeyDown && event.key == toScreen && screen.back() }
                 .onFocusChanged { open = it.hasFocus }
                 .focusEntry(entry.takeIf { selected != null }),
         ) {
@@ -602,24 +601,23 @@ private fun Modifier.towardTvColumn(entry: FocusRequester): Modifier {
 }
 
 /**
- * The screen's element focus left from for the TV column ([FocusHost.opener]), kept as it leaves the screen's place
+ * The screen's element focus left from for the TV column ([FocusHost.focusedPlace]), kept as it leaves the screen's place
  * ([returnedTo]). Compose's own memory of the place reaches only its child that had focus (the screen shown), and Right
  * from the column is a move from the focused destination, which lands on whatever is level with it: a card in a lower
  * shelf lost its place.
  */
 private class ScreenReturn {
-    var left: FocusOpener? = null
+    var left: FocusPlace? = null
 
     /**
-     * Focus back to the element it left, as an overlay closing gives it back ([FocusHost.closed]): to the element
-     * itself, else, once it is gone (it left its screen meanwhile), to its screen's place for it. False, leaving the move
-     * to Compose, when no element is known.
+     * Focus back to the element it left ([FocusPlace.returnFocus]): to the element itself, else, once it is gone (it
+     * left its screen meanwhile), to its screen's place for it. False, leaving the move to Compose, when no element is
+     * known.
      */
-    fun back(host: FocusHost?): Boolean {
-        val opener = left ?: return false
+    fun back(): Boolean {
+        val place = left ?: return false
         left = null
-        if (host == null) return false
-        host.closed(opener, held = true)
+        place.returnFocus()
         return true
     }
 }
@@ -628,7 +626,7 @@ private class ScreenReturn {
 @Composable
 private fun Modifier.returnedTo(screen: ScreenReturn): Modifier {
     val host = LocalFocusHost.current
-    return focusProperties { onExit = { screen.left = host?.opener() } }.focusGroup()
+    return focusProperties { onExit = { screen.left = host?.focusedPlace() } }.focusGroup()
 }
 
 /** A TV destination: a pill that rests surfaceHigh while [selected] and turns the primary fill with focus (no growth). */

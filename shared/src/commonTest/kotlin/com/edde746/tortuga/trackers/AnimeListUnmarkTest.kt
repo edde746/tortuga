@@ -10,7 +10,7 @@ import com.edde746.tortuga.trackers.ids.FixtureMappings
 import com.edde746.tortuga.trackers.ids.FribbIndex
 import com.edde746.tortuga.trackers.ids.FribbRow
 import com.edde746.tortuga.trackers.ids.StremioTrackerIdResolver
-import dev.edde746.trackers.TrackerService.Companion.MYANIMELIST
+import dev.edde746.trackers.TrackerService.MYANIMELIST
 import dev.edde746.trackers.mal.MalProvider
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine

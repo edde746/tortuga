@@ -715,7 +715,7 @@ private class FakeTrackers {
     }
 
     fun mount(services: ExternalServicesBuilder, clock: Clock) {
-        services.hosts("https://api.trakt.tv") {
+        services.hosts("https://auth.trakt.tv") {
             routing {
                 post("/oauth/token") {
                     val fields = jsonFields(call.receiveText())

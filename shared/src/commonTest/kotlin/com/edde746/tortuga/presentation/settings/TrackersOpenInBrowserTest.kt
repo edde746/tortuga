@@ -13,7 +13,7 @@ import com.edde746.tortuga.sync.account.signin.TestSignInPlatform
 import com.edde746.tortuga.trackers.FakeDeviceCode
 import com.edde746.tortuga.trackers.TrackerFixture
 import dev.edde746.trackers.DeviceCodeGrant
-import dev.edde746.trackers.TrackerService.Companion.TRAKT
+import dev.edde746.trackers.TrackerService.TRAKT
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest

@@ -44,10 +44,12 @@ import dev.edde746.trackers.TrackerSignIn
 import dev.edde746.trackers.catalog.CatalogItem
 import dev.edde746.trackers.catalog.TrackerCatalog
 import dev.edde746.trackers.catalog.TrackerCatalogPage
-import dev.edde746.trackers.catalog.TrackerCatalogProvider
 import dev.edde746.trackers.catalog.TrackerCatalogSource
 import dev.edde746.trackers.catalog.TrackerWatchlist
 import dev.edde746.trackers.catalog.WatchlistTarget
+import dev.edde746.trackers.ratings.RatingTitle
+import dev.edde746.trackers.ratings.TitleRating
+import dev.edde746.trackers.ratings.TrackerRatingsSource
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -206,12 +208,27 @@ internal open class FakeProvider(
         return tracker
     }
 
+    /** A service without lists; [FakeListProvider]'s have one. */
+    override fun catalog(credentials: TrackerCredentials): TrackerCatalogSource = object : TrackerCatalogSource {
+        override val service = this@FakeProvider.service
+
+        override suspend fun catalogs(): List<TrackerCatalog> = emptyList()
+
+        override suspend fun page(catalog: TrackerCatalog, cursor: String?) = error("no lists")
+    }
+
+    override fun ratings(credentials: TrackerCredentials): TrackerRatingsSource = object : TrackerRatingsSource {
+        override val service = this@FakeProvider.service
+
+        override suspend fun ratings(title: RatingTitle): List<TitleRating> = emptyList()
+    }
+
     override suspend fun revoke(session: TrackerSession) = error("a device revoked: the account server revokes")
 }
 
 /** A [FakeProvider] whose service also has a watchlist: [lists] holds each binding's, newest last. */
 internal class FakeListProvider(service: TrackerService, private val scope: TestScope, private val log: MutableList<Call>) :
-    FakeProvider(service, scope, log), TrackerCatalogProvider {
+    FakeProvider(service, scope, log) {
     val lists = mutableListOf<FakeWatchlist>()
 
     override fun catalog(credentials: TrackerCredentials): TrackerCatalogSource = FakeWatchlist(service, scope, log, credentials).also { lists += it }

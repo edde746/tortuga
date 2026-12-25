@@ -10,8 +10,8 @@ import com.edde746.tortuga.playback.session.choice
 import com.edde746.tortuga.playback.session.urlStream
 import com.edde746.tortuga.trackers.ids.FixtureMappings
 import com.edde746.tortuga.trackers.ids.StremioTrackerIdResolver
-import dev.edde746.trackers.TrackerService.Companion.SIMKL
-import dev.edde746.trackers.TrackerService.Companion.TRAKT
+import dev.edde746.trackers.TrackerService.SIMKL
+import dev.edde746.trackers.TrackerService.TRAKT
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test

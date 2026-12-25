@@ -61,6 +61,7 @@ PLANNING list) is kept in memory: the reads list it, the app's adds and removes 
 (watchlistWrites: service, op add or remove, the title's IMDb id or anime id, status) and what each holds (watchlists):
   POST /sync/watchlist[/remove]                 Trakt's, by the titles' ids
   POST /simkl/sync/add-to-list                  Simkl's: an item `to` plantowatch goes on it
+  POST /simkl/sync/watched                      Simkl's: which list each title is on, read before an add
   POST /simkl/sync/history/remove               Simkl's: the item leaves it (and its history, which the fake hasn't)
   POST /mdblist/watchlist/items/{add,remove}    MDBList's
   GET  /mdblist/watchlist/items                 MDBList's list
@@ -963,6 +964,11 @@ def main():
                     return self.reply(failing, {"error": "service unavailable" if failing == 503 else "refused"})
                 count = {kind: sum(1 for k, _ in items if k == kind) for kind in ("movies", "shows")}
                 return self.reply(201 if op == "add" else 200, {"added" if op == "add" else "deleted": count})
+            if path == "/simkl/sync/watched":
+                with state.lock:
+                    planned = [entry["ids"] for entry in state.watchlists["simkl"]]
+                return self.reply(200, [{"result": False, "list": "plantowatch" if any(ids_match(ids, item.get("ids", {})) for ids in planned) else None}
+                                        for item in body])
             if path == "/anilist":
                 query = body.get("query") or ""
                 variables = body.get("variables") or {}

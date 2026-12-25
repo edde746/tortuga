@@ -6,9 +6,9 @@ import com.edde746.tortuga.model.MetaItemPreview
 import com.edde746.tortuga.model.SeriesInfo
 import com.edde746.tortuga.model.Video
 import dev.edde746.trackers.TrackerException
-import dev.edde746.trackers.TrackerService.Companion.ANILIST
-import dev.edde746.trackers.TrackerService.Companion.SIMKL
-import dev.edde746.trackers.TrackerService.Companion.TRAKT
+import dev.edde746.trackers.TrackerService.ANILIST
+import dev.edde746.trackers.TrackerService.SIMKL
+import dev.edde746.trackers.TrackerService.TRAKT
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest

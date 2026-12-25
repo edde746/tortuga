@@ -6,9 +6,9 @@ import dev.edde746.trackers.DeviceCodeGrant
 import dev.edde746.trackers.DevicePoll
 import dev.edde746.trackers.TrackerException
 import dev.edde746.trackers.TrackerService
-import dev.edde746.trackers.TrackerService.Companion.ANILIST
-import dev.edde746.trackers.TrackerService.Companion.SIMKL
-import dev.edde746.trackers.TrackerService.Companion.TRAKT
+import dev.edde746.trackers.TrackerService.ANILIST
+import dev.edde746.trackers.TrackerService.SIMKL
+import dev.edde746.trackers.TrackerService.TRAKT
 import dev.edde746.trackers.TrackerSession
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first

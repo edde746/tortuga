@@ -19,6 +19,7 @@ import kotlin.coroutines.cancellation.CancellationException
 /** The hosts a fake tracker server stands in for (the services' APIs and the age database's), each to its path prefix there. */
 private val DEV_TRACKER_HOSTS = mapOf(
     "api.trakt.tv" to "",
+    "auth.trakt.tv" to "",
     "api.mdblist.com" to "/mdblist",
     "api.simkl.com" to "/simkl",
     "api.myanimelist.net" to "/mal",

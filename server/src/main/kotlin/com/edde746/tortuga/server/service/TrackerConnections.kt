@@ -336,7 +336,10 @@ class TrackerConnections(
         rejected: String?,
     ): TrackerAccessToken? {
         val refreshed = try {
-            refresher.refresh(stored.session)
+            // The provider counts the expiry from the system's clock; every check here counts by [clock].
+            refresher.refresh(stored.session).let { session ->
+                session.copy(expiresAt = session.expiresAt?.let { clock.instant().epochSecond + (it - session.createdAt) })
+            }
         } catch (e: Throwable) {
             val works = rejected != stored.session.accessToken && !stored.session.needsRefresh(clock.instant().epochSecond)
             val refusal = (e as? TrackerException.Auth)?.takeIf { it.permanent }
@@ -349,9 +352,8 @@ class TrackerConnections(
             db.transaction { release(accountId, stored) }
             if (e !is TrackerException || !e.transient && refusal == null) throw e
             val failure = unavailable(accountId, e)
-            // A 403 refuses this server (MyAnimeList's answer to too many requests), not the grant.
-            val grantRefused = refusal != null && refusal.status != HttpStatusCode.Forbidden.value
-            if (!works || from == null && !grantRefused) throw failure
+            // Only a refusal is about this grant; MyAnimeList's 403 to too many requests isn't one.
+            if (!works || from == null && refusal == null) throw failure
             return answer(stored.service, stored.session)
         }
         val sealed = seal(accountId, stored.profileId, stored.service, SealedSession(stored.clientId, refreshed))

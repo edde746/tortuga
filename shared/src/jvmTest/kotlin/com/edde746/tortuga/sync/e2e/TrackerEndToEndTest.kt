@@ -29,7 +29,7 @@ import dev.edde746.trackers.TrackerContext
 import dev.edde746.trackers.TrackerException
 import dev.edde746.trackers.TrackerMediaKind
 import dev.edde746.trackers.TrackerService
-import dev.edde746.trackers.TrackerService.Companion.TRAKT
+import dev.edde746.trackers.TrackerService.TRAKT
 import io.ktor.client.request.forms.submitForm
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText

@@ -56,7 +56,6 @@ fun watchlistName(service: TrackerService): String = with(T.watchlist) {
         TrackerService.MDBLIST -> mdblist
         TrackerService.MYANIMELIST -> myAnimeList
         TrackerService.ANILIST -> aniList
-        else -> service.id
     }
 }
 

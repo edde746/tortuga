@@ -94,7 +94,6 @@ internal object DetailRatings {
         RatingSource.ROTTEN_TOMATOES_CRITICS, RatingSource.ROTTEN_TOMATOES_AUDIENCE, RatingSource.TMDB,
         RatingSource.TRAKT, RatingSource.ANILIST,
         -> fixed(rating.value, 0) + "%"
-        else -> unshown(rating.source)
     }
 
     /** Every source's mark; Rotten Tomatoes' by the score. */
@@ -109,7 +108,6 @@ internal object DetailRatings {
         RatingSource.SIMKL -> RatingLogo.SIMKL
         RatingSource.MYANIMELIST -> RatingLogo.MYANIMELIST
         RatingSource.ANILIST -> RatingLogo.ANILIST
-        else -> unshown(rating.source)
     }
 
     fun name(source: RatingSource): String = with(T.detail.ratings.source) {
@@ -124,12 +122,8 @@ internal object DetailRatings {
             RatingSource.SIMKL -> simkl
             RatingSource.MYANIMELIST -> myAnimeList
             RatingSource.ANILIST -> aniList
-            else -> unshown(source)
         }
     }
-
-    /** A source off the ratings row ([com.edde746.tortuga.trackers.ratings.TitleRatings.SHOWN]): its merge never passes one here. */
-    private fun unshown(source: RatingSource): Nothing = throw IllegalArgumentException("$source is not shown")
 
     /** [value] with [decimals] decimals, rounded half up, with a full stop as the addons write it. */
     private fun fixed(value: Double, decimals: Int): String {

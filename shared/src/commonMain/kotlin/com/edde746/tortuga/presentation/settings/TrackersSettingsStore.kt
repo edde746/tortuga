@@ -467,6 +467,5 @@ internal fun serviceName(service: TrackerService): String {
         TrackerService.MDBLIST -> names.mdblist
         TrackerService.MYANIMELIST -> names.myanimelist
         TrackerService.ANILIST -> names.anilist
-        else -> service.id
     }
 }

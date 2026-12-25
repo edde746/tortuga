@@ -30,8 +30,6 @@ data class TrackerConfig(
  * The services this build can connect, in [TrackerService] order: each one whose registration [config] carries.
  * Trakt, Simkl and MDBList need their client ids, MyAnimeList its client id (for refreshes) and the relay, AniList the
  * relay. A service left out is reported as unavailable, never half-offered.
- *
- * Every provider also implements [dev.edde746.trackers.catalog.TrackerCatalogProvider].
  */
 fun trackerProviders(http: HttpClient, config: TrackerConfig): List<TrackerProvider> = TrackerService.entries.mapNotNull { service ->
     val available = when (service) {
@@ -40,7 +38,6 @@ fun trackerProviders(http: HttpClient, config: TrackerConfig): List<TrackerProvi
         TrackerService.MDBLIST -> config.mdblistClientId.isNotBlank()
         TrackerService.MYANIMELIST -> config.malClientId.isNotBlank() && config.relayBaseUrl.isNotBlank()
         TrackerService.ANILIST -> config.relayBaseUrl.isNotBlank()
-        else -> false
     }
     if (available) trackerProvider(trackerSetup(http), service, config.clientId(service)) else null
 }
@@ -58,7 +55,7 @@ fun TrackerConfig.clientId(service: TrackerService): String = when (service) {
     TrackerService.SIMKL -> simklClientId
     TrackerService.MDBLIST -> mdblistClientId
     TrackerService.MYANIMELIST -> malClientId
-    else -> ""
+    TrackerService.ANILIST -> ""
 }
 
 /** How the apps and the account server name themselves to the services that ask (Simkl). */

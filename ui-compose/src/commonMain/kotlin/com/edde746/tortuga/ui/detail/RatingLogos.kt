@@ -7,7 +7,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.edde746.tortuga.presentation.detail.RatingLogo
-import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.icons.pathNodes
 import dev.edde746.trackers.TrackerService
 
@@ -469,8 +468,6 @@ internal val TrackerService.mark: ImageVector
         TrackerService.MDBLIST -> RatingLogos.MdbList
         TrackerService.MYANIMELIST -> RatingLogos.MyAnimeList
         TrackerService.ANILIST -> RatingLogos.AniList
-        // A service a later trackers library adds, which this build doesn't offer.
-        else -> TortugaIcons.Sync
     }
 
 /**

@@ -32,10 +32,8 @@ import dev.edde746.trackers.TrackerProvider
 import dev.edde746.trackers.TrackerService
 import dev.edde746.trackers.TrackerSession
 import dev.edde746.trackers.TrackerSignIn
-import dev.edde746.trackers.catalog.TrackerCatalogProvider
 import dev.edde746.trackers.catalog.TrackerCatalogSource
 import dev.edde746.trackers.catalog.TrackerWatchlist
-import dev.edde746.trackers.ratings.TrackerRatingsProvider
 import dev.edde746.trackers.ratings.TrackerRatingsSource
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
@@ -405,20 +403,17 @@ class TrackerAccounts internal constructor(
 
     private fun nowSeconds(): Long = clock.now().epochSeconds
 
-    /** One sign-in's tracker, its read side, watchlist and scores (where the service has them) and credentials. */
+    /** One sign-in's tracker, its read side, watchlist (where the service has one), scores and credentials. */
     private class Binding(val connectedAt: Long, provider: TrackerProvider, val credentials: AccountCredentials) {
         val tracker: Tracker = provider.tracker(credentials)
-        private val catalog: TrackerCatalogSource? by lazy { (provider as? TrackerCatalogProvider)?.catalog(credentials) }
+        private val catalog: TrackerCatalogSource by lazy { provider.catalog(credentials) }
         val watchlist: BoundWatchlist? by lazy {
             (catalog as? TrackerWatchlist)?.let { BoundWatchlist(it, WatchlistMembership()) }
         }
 
         /** [catalog], its watchlist's pages noted in [watchlist]'s membership. */
-        val listed: TrackerCatalogSource? by lazy {
-            val source = catalog ?: return@lazy null
-            watchlist?.let { ListedCatalogSource(source, it.membership) } ?: source
-        }
-        val ratings: TrackerRatingsSource? by lazy { (provider as? TrackerRatingsProvider)?.ratings(credentials) }
+        val listed: TrackerCatalogSource by lazy { watchlist?.let { ListedCatalogSource(catalog, it.membership) } ?: catalog }
+        val ratings: TrackerRatingsSource by lazy { provider.ratings(credentials) }
     }
 
     private inner class AccountCredentials(

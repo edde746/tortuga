@@ -18,9 +18,9 @@ import com.edde746.tortuga.presentation.profiles.ParentCheck
 import com.edde746.tortuga.trackers.TrackerFixture
 import dev.edde746.trackers.TrackerException
 import dev.edde746.trackers.TrackerService
-import dev.edde746.trackers.TrackerService.Companion.MDBLIST
-import dev.edde746.trackers.TrackerService.Companion.SIMKL
-import dev.edde746.trackers.TrackerService.Companion.TRAKT
+import dev.edde746.trackers.TrackerService.MDBLIST
+import dev.edde746.trackers.TrackerService.SIMKL
+import dev.edde746.trackers.TrackerService.TRAKT
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.flow.MutableStateFlow

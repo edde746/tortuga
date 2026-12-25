@@ -9,11 +9,11 @@ import com.edde746.tortuga.model.MetaItemPreview
 import dev.edde746.trackers.ExternalIds
 import dev.edde746.trackers.TrackerException
 import dev.edde746.trackers.TrackerService
-import dev.edde746.trackers.TrackerService.Companion.ANILIST
-import dev.edde746.trackers.TrackerService.Companion.MDBLIST
-import dev.edde746.trackers.TrackerService.Companion.MYANIMELIST
-import dev.edde746.trackers.TrackerService.Companion.SIMKL
-import dev.edde746.trackers.TrackerService.Companion.TRAKT
+import dev.edde746.trackers.TrackerService.ANILIST
+import dev.edde746.trackers.TrackerService.MDBLIST
+import dev.edde746.trackers.TrackerService.MYANIMELIST
+import dev.edde746.trackers.TrackerService.SIMKL
+import dev.edde746.trackers.TrackerService.TRAKT
 import dev.edde746.trackers.catalog.CatalogItem
 import dev.edde746.trackers.catalog.CatalogType
 import kotlinx.coroutines.flow.Flow

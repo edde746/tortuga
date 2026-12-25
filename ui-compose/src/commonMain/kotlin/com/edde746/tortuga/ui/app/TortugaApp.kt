@@ -294,7 +294,7 @@ private fun OpenOnPhoneOverlay(overlay: AppOverlay.OpenOnPhone, onClose: () -> U
     val closeButton = @Composable {
         TortugaButton(overlay.closeLabel, onClose, Modifier.focusRequester(close).layoutProbe("openOnPhone.close"), style = ButtonStyle.PRIMARY)
     }
-    ModalOverlay(overlay.title, onClose, Modifier.layoutProbe("openOnPhone"), initialFocus = close, maxWidth = if (beside) 760.dp else 560.dp) {
+    ModalOverlay(overlay.title, onClose, Modifier.layoutProbe("openOnPhone", reportsFocus = false), initialFocus = close, maxWidth = if (beside) 760.dp else 560.dp) {
         if (beside) {
             Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
                 QrTile(overlay.url, overlay.qrDescription, "openOnPhone.qr")

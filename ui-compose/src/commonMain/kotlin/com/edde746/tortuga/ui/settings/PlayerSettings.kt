@@ -134,7 +134,7 @@ internal fun PlayerSettingsOverlay(
     val closeCustom by rememberUpdatedState(onCloseCustom)
     val close by rememberUpdatedState(onClose)
     val dismiss = remember { { if (formOpen) closeCustom() else close() } }
-    ModalOverlay(title = form?.title ?: state.title, onDismiss = dismiss, modifier = Modifier.layoutProbe("settings.player"), initialFocus = selected) {
+    ModalOverlay(title = form?.title ?: state.title, onDismiss = dismiss, modifier = Modifier.layoutProbe("settings.player", reportsFocus = false), initialFocus = selected) {
         if (form != null) {
             CustomPlayerFormContent(form, onSaveCustom, onCloseCustom)
         } else {

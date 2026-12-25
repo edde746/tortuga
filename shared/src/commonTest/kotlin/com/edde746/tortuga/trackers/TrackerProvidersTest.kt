@@ -3,7 +3,6 @@ package com.edde746.tortuga.trackers
 import dev.edde746.trackers.TrackerCredentials
 import dev.edde746.trackers.TrackerException
 import dev.edde746.trackers.TrackerService
-import dev.edde746.trackers.catalog.TrackerCatalogProvider
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -15,7 +14,6 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertTrue
 
 /** Which services a build offers follows from the registrations it carries; none is half-offered. */
 class TrackerProvidersTest {
@@ -39,7 +37,6 @@ class TrackerProvidersTest {
             relayBaseUrl = "https://relay.example",
         )
         assertEquals(TrackerService.entries.toList(), services(full))
-        assertTrue(trackerProviders(http, full).all { it is TrackerCatalogProvider })
 
         assertEquals(listOf(TrackerService.SIMKL, TrackerService.MDBLIST, TrackerService.MYANIMELIST, TrackerService.ANILIST), services(full.copy(traktClientId = "")))
         // MyAnimeList signs in through the relay and refreshes with its own client id; AniList needs only the relay.
@@ -60,7 +57,7 @@ class TrackerProvidersTest {
                 addHandler { respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json")) }
             }
         }
-        val trakt = trackerProviders(http, TrackerConfig(traktClientId = "trakt-id")).single() as TrackerCatalogProvider
+        val trakt = trackerProviders(http, TrackerConfig(traktClientId = "trakt-id")).single()
         assertFailsWith<TrackerException.Network> { trakt.catalog(SignedIn).catalogs() }
     }
 
