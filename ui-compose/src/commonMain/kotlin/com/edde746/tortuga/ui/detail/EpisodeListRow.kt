@@ -60,6 +60,9 @@ internal val RowInset = 12.dp
 /** An episode thumbnail's corners; the row's are this plus [RowInset], so the two curves run parallel. */
 private val ThumbnailRadius = 8.dp
 
+/** How much an episode not out yet keeps of its artwork's and title's light. */
+private const val DIMMED = 0.6f
+
 /** An episode row's corners and its thumbnail's, made once. */
 private val RowShape = RoundedCornerShape(ThumbnailRadius + RowInset)
 
@@ -77,7 +80,7 @@ internal fun listThumbnailWidth(): Dp = if (LocalWindowLayout.current.widthClass
  * series' backdrop on wide windows the picture shows through); focus (keyboard, D-pad) the primary fill with dark
  * text, the row keeping its size and the artwork no focus of its own. With [artworkFocus] the row draws nothing and
  * [artwork] shows focus itself (it is given whether the row has it), as a TV's episode card does. [dimmed] (an episode
- * not out yet) dims the texts. A click takes focus too (a mouse click doesn't), so focus is on the row once what it
+ * not out yet) dims the artwork and the title: the muted texts are as dark as reads well. A click takes focus too (a mouse click doesn't), so focus is on the row once what it
  * opened closes, then does [onClick]; a long press does [onLongClick]. Its fill animates while drawing, and its content
  * takes its new colour once in the fade ([contentOn]). At a large font scale the texts go under
  * the artwork, whole, [trailing] at the artwork's end ([ArtworkRow]). [modifier] comes before the row's focus target:
@@ -119,7 +122,7 @@ internal fun EpisodeListRow(
         ArtworkRow(
             stacked,
             gap = RowInset,
-            artwork = { artwork(focused) },
+            artwork = { Box(if (dimmed) Modifier.alpha(DIMMED) else Modifier) { artwork(focused) } },
             modifier = Modifier
                 .fillMaxWidth()
                 .then(modifier)
@@ -143,11 +146,11 @@ internal fun EpisodeListRow(
                     },
                 )
                 .padding(RowInset),
-            textModifier = Modifier.alpha(if (dimmed) 0.6f else 1f),
             trailing = trailing,
         ) {
             BasicText(
                 title,
+                modifier = if (dimmed) Modifier.alpha(DIMMED) else Modifier,
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold).contentDirection(),
                 overflow = TextOverflow.Ellipsis,
                 maxLines = if (stacked) Int.MAX_VALUE else 2,

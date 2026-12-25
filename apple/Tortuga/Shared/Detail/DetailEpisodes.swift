@@ -309,7 +309,8 @@ extension DetailEpisodeThumbnail {
 /// An episode row's content, Detail's and the Calendar's: `artwork` (its 16:9 thumbnail) and beside it `title` in
 /// semibold, `infoLine` in secondary on one line, `badge` (Detail's download state), two lines of `overview` in
 /// secondary (`DetailEpisodeOverview`: blurred past reading with its `hiddenOverviewLabel`), the row's inset
-/// (`DetailMetrics.rowInset`) on every side and between artwork and text; `dimmed` (an episode not out yet) at 60 %.
+/// (`DetailMetrics.rowInset`) on every side and between artwork and text; `dimmed` (an episode not out yet) its artwork
+/// and title at 60 %, the secondary texts being as dark as reads well.
 /// At the accessibility text sizes the text goes under the artwork, whole on as many lines as it takes.
 struct EpisodeRowLabel<Artwork: View, Badge: View>: View {
     let title: String
@@ -326,11 +327,12 @@ struct EpisodeRowLabel<Artwork: View, Badge: View>: View {
         let inset = DetailMetrics.rowInset
         let stacked = dynamicTypeSize.isAccessibilitySize
         (stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: inset)) : AnyLayout(HStackLayout(spacing: inset))) {
-            artwork()
+            artwork().opacity(dimmed ? 0.6 : 1)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(stacked ? nil : 2)
+                    .opacity(dimmed ? 0.6 : 1)
                 if let infoLine {
                     Text(infoLine)
                         .font(.caption)
@@ -346,7 +348,6 @@ struct EpisodeRowLabel<Artwork: View, Badge: View>: View {
                         .padding(.top, 2)
                 }
             }
-            .opacity(dimmed ? 0.6 : 1)
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
         }

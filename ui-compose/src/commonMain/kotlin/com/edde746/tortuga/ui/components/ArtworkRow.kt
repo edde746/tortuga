@@ -24,7 +24,6 @@ internal fun ArtworkRow(
     gap: Dp,
     artwork: @Composable () -> Unit,
     modifier: Modifier = Modifier,
-    textModifier: Modifier = Modifier,
     trailing: @Composable () -> Unit = {},
     text: @Composable ColumnScope.() -> Unit,
 ) {
@@ -36,12 +35,12 @@ internal fun ArtworkRow(
                 Spacer(Modifier.weight(1f))
                 trailing()
             }
-            Column(textModifier.fillMaxWidth(), verticalArrangement = lines, content = text)
+            Column(Modifier.fillMaxWidth(), verticalArrangement = lines, content = text)
         }
     } else {
         Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) {
             artwork()
-            Column(textModifier.weight(1f), verticalArrangement = lines, content = text)
+            Column(Modifier.weight(1f), verticalArrangement = lines, content = text)
             trailing()
         }
     }
