@@ -351,6 +351,21 @@ class MenusTest {
         assertEquals(0.0, engine.volumes.last())
     }
 
+    /** Muted at the top there is no further up, but the viewer still asks to hear it: by key, and on the slider. */
+    @Test
+    fun turningTheVolumeUpAtItsTopUnmutes() = playerTest {
+        playing()
+        for (up in listOf(PlayerCommand.AdjustVolume(5.0), PlayerCommand.SetVolume(40.0))) {
+            press(InputKey.M)
+            assertTrue(state.volume.muted)
+            dispatch(up)
+            assertFalse(state.volume.muted, "$up")
+        }
+        press(InputKey.M)
+        dispatch(PlayerCommand.SetVolume(0.0))
+        assertTrue(state.volume.muted)
+    }
+
     @Test
     fun onlyTheSpeedTheViewerPicksOutsideARoomIsTheTitles() = playerTest {
         playing()

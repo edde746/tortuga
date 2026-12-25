@@ -733,8 +733,9 @@ class PlayerStore(
             is PlayerCommand.DpadScrub -> dpadScrub(command.forward, press?.key)
             PlayerCommand.CommitScrub -> commitScrub()
             PlayerCommand.CancelScrub -> update { scrubber.end() }
-            is PlayerCommand.AdjustVolume -> setVolume(volume.resolve(engineState.volume) + command.delta)
-            is PlayerCommand.SetVolume -> setVolume(command.percent)
+            is PlayerCommand.AdjustVolume -> setVolume(volume.resolve(engineState.volume) + command.delta, unmute = command.delta > 0)
+            // Muted, the slider stands at 0: any level picked on it is up.
+            is PlayerCommand.SetVolume -> setVolume(command.percent, unmute = command.percent > 0)
             PlayerCommand.ToggleMute -> toggleMute()
             is PlayerCommand.AdjustBrightness -> host.levels?.let { levels ->
                 update { showLevel(LevelKind.BRIGHTNESS, levels.adjustBrightness(command.delta)) }
@@ -1051,13 +1052,12 @@ class PlayerStore(
         }
     }
 
-    private fun setVolume(percent: Double) = update {
-        val current = volume.resolve(engineState.volume)
+    /** [unmute]: the volume is turned up, at its top already or not, which while muted means "I want to hear it". */
+    private fun setVolume(percent: Double, unmute: Boolean) = update {
         val target = percent.coerceIn(0.0, PlayerStates.FULL_VOLUME)
         volume.request(target)
         engine.setVolume(target)
-        // Turning the volume up while muted means "I want to hear it".
-        if (target > current && muted.resolve(engineState.muted)) {
+        if (unmute && muted.resolve(engineState.muted)) {
             muted.request(false)
             engine.setMuted(false)
         }
