@@ -14,7 +14,6 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
@@ -58,9 +57,10 @@ data class DroppedFolder(val title: String, val collectionTitle: String)
  *
  * Writing gives Nuvio what it reads: the collection's shape as every folder's `tileShape`, addon sources in both
  * `sources` and `catalogSources`, a Trakt public list as a
- * `trakt` source (one per type, movies and shows, for a list of both), other tracker lists as Tortuga's own `tracker`
- * sources (which Nuvio leaves out), and Nuvio's defaults for what Tortuga doesn't keep (pinning, focus glow, focus
- * GIFs, emoji, hero art).
+ * `trakt` source (one per type, movies and shows, for a list of both), and Nuvio's defaults for what Tortuga doesn't
+ * keep (pinning, focus glow, focus GIFs, emoji, hero art). Other tracker lists go apart, under the folder's
+ * [TRACKER_LISTS], which Nuvio ignores: it refuses a file with a source of a kind it doesn't know. Each says how many of
+ * the `sources` come before it ([BEFORE]). Files written with them among the `sources`, as `tracker` sources, still read.
  */
 object NuvioCollections {
     private val exportJson = Json { prettyPrint = true }
@@ -145,13 +145,22 @@ object NuvioCollections {
                 title = title,
                 coverUrl = json.url("coverImageUrl"),
                 hideTitle = json.boolean("hideTitle") ?: false,
-                sources = sources.mapIndexedNotNull { index, source ->
-                    source(source as? JsonObject, addonOnly) {
+                sources = placed(sources, json[TRACKER_LISTS] as? JsonArray).mapIndexedNotNull { index, (source, list) ->
+                    source(source as? JsonObject, addonOnly && !list) {
                         refuse(text.sourceInvalid(position = (index + 1).toString(), folder = title, collection = collection))
                     }
                 },
             )
             return folder to shape
+        }
+
+        /** [sources] with each of [lists] ([TRACKER_LISTS]) in its place among them ([BEFORE], else last); true marks a list. */
+        private fun placed(sources: JsonArray, lists: JsonArray?): List<Pair<JsonElement, Boolean>> {
+            val before = lists.orEmpty().groupBy { list ->
+                val at = ((list as? JsonObject)?.get(BEFORE) as? JsonPrimitive)?.longOrNull ?: Long.MAX_VALUE
+                at.coerceIn(0, sources.size.toLong()).toInt()
+            }
+            return (0..sources.size).flatMap { at -> before[at].orEmpty().map { it to true } + listOfNotNull(sources.getOrNull(at)?.let { it to false }) }
         }
 
         /**
@@ -271,31 +280,38 @@ object NuvioCollections {
         put("coverEmoji", null as String?)
         put("tileShape", shape.name)
         put("hideTitle", folder.hideTitle)
-        put("sources", buildJsonArray { folder.sources.forEach { source -> sourceJson(source).forEach(::add) } })
+        val sources = mutableListOf<JsonObject>()
+        val lists = mutableListOf<JsonObject>()
+        for (source in folder.sources) {
+            when {
+                source is CollectionSource.AddonCatalog -> sources += addonJson(source, provider = true)
+                source is CollectionSource.TrackerList && source.isTraktPublicList -> {
+                    val types = source.type?.let(::listOf) ?: CatalogType.entries.map { it.stremioType }
+                    types.mapTo(sources) { type -> traktJson(source, type) }
+                }
+                source is CollectionSource.TrackerList -> lists += trackerJson(source, before = sources.size)
+            }
+        }
+        put("sources", JsonArray(sources))
+        if (lists.isNotEmpty()) put(TRACKER_LISTS, JsonArray(lists))
         put("catalogSources", JsonArray(folder.sources.filterIsInstance<CollectionSource.AddonCatalog>().map { addonJson(it, provider = false) }))
         put("heroBackdropUrl", null as String?)
         put("heroVideoUrl", null as String?)
         put("titleLogoUrl", null as String?)
     }
 
-    private fun sourceJson(source: CollectionSource): List<JsonObject> = when (source) {
-        is CollectionSource.AddonCatalog -> listOf(addonJson(source, provider = true))
-        is CollectionSource.TrackerList ->
-            if (source.service == TrackerService.TRAKT.id && source.kind == TrackerCatalog.Kind.PUBLIC_LIST && source.listId.toLongOrNull() != null) {
-                val types = source.type?.let(::listOf) ?: CatalogType.entries.map { it.stremioType }
-                types.map { type -> traktJson(source, type) }
-            } else {
-                listOf(
-                    buildJsonObject {
-                        put("provider", TRACKER)
-                        put("service", source.service)
-                        put("listId", source.listId)
-                        put("kind", source.kind.name)
-                        put("type", source.type)
-                        put("name", source.name)
-                    },
-                )
-            }
+    /** A list Nuvio reads too, as its `trakt` source. */
+    private val CollectionSource.TrackerList.isTraktPublicList: Boolean
+        get() = service == TrackerService.TRAKT.id && kind == TrackerCatalog.Kind.PUBLIC_LIST && listId.toLongOrNull() != null
+
+    private fun trackerJson(source: CollectionSource.TrackerList, before: Int): JsonObject = buildJsonObject {
+        put("provider", TRACKER)
+        put("service", source.service)
+        put("listId", source.listId)
+        put("kind", source.kind.name)
+        put("type", source.type)
+        put("name", source.name)
+        put(BEFORE, before)
     }
 
     private fun addonJson(source: CollectionSource.AddonCatalog, provider: Boolean): JsonObject = buildJsonObject {
@@ -332,10 +348,16 @@ object NuvioCollections {
     private const val TMDB = "tmdb"
     private const val TRACKER = "tracker"
     private const val LETTERBOXD = "letterboxd"
-    private const val NO_GENRE = "none"
+
+    /** A folder's key for the tracker lists Nuvio has no source for, and each one's key for its place. */
+    private const val TRACKER_LISTS = "tortugaLists"
+    private const val BEFORE = "before"
     private val TV_TYPES = setOf("tv", "series")
 
     /** The services whose own lists' ids are `list.<n>` (their catalogs' ids). */
     private val NUMBERED_LISTS = setOf(TrackerService.TRAKT, TrackerService.MDBLIST)
     private const val LIST_PREFIX = "list."
 }
+
+/** The genre option that stands for no genre, in any case: AIOMetadata's, in its files and its manifest. */
+internal const val NO_GENRE = "None"

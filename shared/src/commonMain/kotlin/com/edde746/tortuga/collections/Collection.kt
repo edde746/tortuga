@@ -67,7 +67,8 @@ sealed interface CollectionSource {
      * An addon's catalog: the installed addon whose transport URL is [addonUrl] (its manifest URL without
      * `/manifest.json`) when given (and only that one), else whose manifest id is [addonId], and its catalog of [type]
      * and [catalogId], filtered by [genre] (its `genre` extra) when set. [addonName] and [catalogName] name them while
-     * they are missing.
+     * they are missing. [installation] is the one it was picked from when several share the manifest id
+     * ([CollectionSources.installationId]): it comes first of them. A file never holds it.
      */
     @Serializable
     @SerialName("addon")
@@ -79,6 +80,7 @@ sealed interface CollectionSource {
         val addonName: String? = null,
         val catalogName: String? = null,
         val addonUrl: String? = null,
+        val installation: String? = null,
     ) : CollectionSource
 
     /**

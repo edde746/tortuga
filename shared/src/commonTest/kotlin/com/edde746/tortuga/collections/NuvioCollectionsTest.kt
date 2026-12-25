@@ -4,6 +4,11 @@ import com.edde746.tortuga.fixtures.FixtureCorpus
 import com.edde746.tortuga.model.PosterShape
 import com.edde746.tortuga.strings.T
 import dev.edde746.trackers.catalog.TrackerCatalog
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -134,6 +139,16 @@ class NuvioCollectionsTest {
             ),
         )
         assertEquals(CollectionFile(own, ImportDrops()), NuvioCollections.decode(NuvioCollections.encode(own)))
+        // Nuvio refuses a file with a source of a provider it doesn't know.
+        val folder = (Json.parseToJsonElement(NuvioCollections.encode(own)) as JsonArray).single().jsonObject.getValue("folders").jsonArray.single().jsonObject
+        assertEquals(listOf("addon", "trakt"), folder.getValue("sources").jsonArray.map { it.jsonObject.getValue("provider").jsonPrimitive.content })
+        // A list among the sources, as files written before have it.
+        val before = """[{"id":"c","title":"C","folders":[{"id":"f","title":"F","sources":[
+            {"provider":"tracker","service":"simkl","listId":"plantowatch","kind":"PLAN_TO_WATCH"}]}]}]"""
+        assertEquals(
+            listOf<CollectionSource>(CollectionSource.TrackerList("simkl", "plantowatch", TrackerCatalog.Kind.PLAN_TO_WATCH)),
+            NuvioCollections.decode(before).sources,
+        )
         // A Trakt list of both types goes to Nuvio as one source per type.
         val both = own.single().copy(
             folders = listOf(own.single().folders.single().copy(sources = listOf(CollectionSource.TrackerList("trakt", "9", TrackerCatalog.Kind.PUBLIC_LIST)))),

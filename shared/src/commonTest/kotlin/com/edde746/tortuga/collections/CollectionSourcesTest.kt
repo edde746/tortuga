@@ -72,6 +72,33 @@ class CollectionSourcesTest {
     }
 
     @Test
+    fun aCatalogOfAnotherInstallationOfTheAddonIsFoundById() {
+        assertEquals(aiom, resolve(CollectionSource.AddonCatalog("aio-metadata", "movie", "mdblist.86934")).request().addon)
+        assertEquals(SourceState.NeedsCatalog("AIOMetadata", "gone"), resolve(CollectionSource.AddonCatalog("aio-metadata", "movie", "gone")))
+    }
+
+    @Test
+    fun aCatalogThatRequiresAGenreIsAskedForItsNoneOrForNoGenre() {
+        val addon = addon(
+            "aio-metadata", "AIOMetadata", "aio.example/abc",
+            """[{"type":"movie","id":"none","extra":[{"name":"genre","isRequired":true,"options":["Drama","None"]}]},
+                {"type":"movie","id":"bare","extra":[{"name":"genre","isRequired":true,"options":["Drama"]}]}]""",
+        )
+        fun path(id: String) = resolve(CollectionSource.AddonCatalog("aio-metadata", "movie", id), listOf(addon)).request().request.path
+        assertEquals(listOf(ExtraValue("genre", "None")), path("none").extra)
+        assertEquals(emptyList(), path("bare").extra)
+    }
+
+    @Test
+    fun aTypeInAnotherCaseNamesTheCatalogUnlessOneMatchesExactly() {
+        val upper = addon("aio-metadata", "AIOMetadata", "aio.example/abc", """[{"type":"Anime","id":"top"}]""")
+        val both = addon("aio-metadata", "AIOMetadata", "aio.example/abc", """[{"type":"Anime","id":"top"},{"type":"anime","id":"top"}]""")
+        val source = CollectionSource.AddonCatalog("aio-metadata", "anime", "top")
+        assertEquals("Anime", resolve(source, listOf(upper)).request().request.path.type)
+        assertEquals("anime", resolve(source, listOf(both)).request().request.path.type)
+    }
+
+    @Test
     fun aMissingOrTurnedOffAddonIsNamed() {
         assertEquals(SourceState.NeedsAddon("AIOMetadata"), resolve(CollectionSource.AddonCatalog("aio-metadata", "movie", "top", addonName = "AIOMetadata"), addons = emptyList()))
         // Turned off: the profile's enabled addons don't hold it.
