@@ -351,9 +351,11 @@ class AppSession internal constructor(
         // reconfigured on its site or updated by its author serves them now.
         scope.refreshManifestsInForeground(graph, profileId)
         // The TV's home screen shows this profile's Continue Watching as it changes, a series a new episode brings back
-        // included, and keeps it once the app is gone; a kids profile's, only the titles its gate lets through.
+        // included, and keeps it once the app is gone; a kids profile's, only the titles its gate lets through. Again as
+        // the interface's language changes, in which the platform writes the row's name and its episodes' labels.
         platform.homeScreen?.let { home ->
-            scope.launch { graph.homeScreenItems(profileId).passing(graph.kidsGate(profileId)).collect(home::publish) }
+            val items = graph.homeScreenItems(profileId).passing(graph.kidsGate(profileId))
+            scope.launch { combine(items, InterfaceLocale.tag) { shown, _ -> shown }.collect(home::publish) }
         }
         scope.launch { graph.data.profiles.observeProfiles().collect { all -> parentHasPin = all.any { !it.kids && it.hasPin } } }
         // Leaving the player (Back, Close, another screen replacing it) ends the playback.

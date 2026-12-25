@@ -2,6 +2,7 @@
 
 package com.edde746.tortuga.app
 
+import com.edde746.tortuga.data.movie
 import com.edde746.tortuga.data.settings.DeviceSetting
 import com.edde746.tortuga.data.settings.ProfileSetting
 import com.edde746.tortuga.presentation.navigation.Route
@@ -114,6 +115,25 @@ class AppLanguageTest {
         runCurrent()
         assertNull(language(graph))
         assertEquals("en-GB", InterfaceLocale.tag.value)
+        app.close()
+    }
+
+    /** The TV's home screen keeps texts in the interface's language: it gets the same titles again in a new one. */
+    @Test
+    fun aNewLanguagePublishesTheTvHomeScreenAgain() = runTest {
+        val graph = testGraph()
+        val home = FakeHomeScreen()
+        val profile = graph.data.addProfile("profile-1")
+        val app = AppSession(graph, "profile-1", FakeAppPlatform(homeScreen = home), null, profileAccount = null, startProfile = profile)
+        graph.data.library.upsertFromMeta("profile-1", movie())
+        graph.data.library.recordProgress("profile-1", "tt0111161", "tt0111161", 60_000, 8_520_000)
+        runCurrent()
+        val shown = home.published.toList()
+        assertEquals(1, shown.last().size)
+
+        graph.data.settings.set("profile-1", ProfileSetting.InterfaceLanguage, "de")
+        runCurrent()
+        assertEquals(shown + listOf(shown.last()), home.published)
         app.close()
     }
 
