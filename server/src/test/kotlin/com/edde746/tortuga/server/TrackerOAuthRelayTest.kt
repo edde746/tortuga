@@ -232,6 +232,11 @@ class TrackerOAuthRelayTest {
         assertEquals(HttpStatusCode.NoContent, poll(start.session).status)
         assertEquals(HttpStatusCode.OK, confirm("anilist", page).status)
         assertEquals("anilist-access-fixture", poll(start.session).ok<OAuthRelayResult>().accessToken)
+        // The button tapped twice, or the page reloaded: it says the same and releases nothing more.
+        assertTrue("Signed in" in confirm("anilist", page).bodyAsText())
+        poll(start.session).assertError(HttpStatusCode.Gone, ApiErrorCode.NOT_FOUND)
+        assertEquals(HttpStatusCode.Gone, postConfirm("anilist", "another-state", field(text, "confirm")).status)
+        clock.advance(Duration.ofMinutes(10))
         assertEquals(HttpStatusCode.Gone, confirm("anilist", page).status)
     }
 
@@ -351,23 +356,37 @@ class TrackerOAuthRelayTest {
     }
 
     @Test
-    fun oneClientHoldsAtMostItsSignInsInProgress() = relayTest(maxSessionsPerAddress = 2) {
-        val first = start(OAuthRelayApi.MYANIMELIST, from = "198.51.100.7")
-        start(OAuthRelayApi.ANILIST, from = "198.51.100.7")
-        startFrom("198.51.100.7").assertError(HttpStatusCode.TooManyRequests, ApiErrorCode.RATE_LIMITED)
-        // An IPv6 client counts by its /64.
-        start(OAuthRelayApi.MYANIMELIST, from = "2001:db8:5:6::1")
-        start(OAuthRelayApi.MYANIMELIST, from = "2001:db8:5:6::2")
-        startFrom("2001:db8:5:6::3").assertError(HttpStatusCode.TooManyRequests, ApiErrorCode.RATE_LIMITED)
-        start(OAuthRelayApi.MYANIMELIST, from = "198.51.100.8")
+    fun aStartPastTheAddressesLimitDropsItsOldestUnansweredSignIn() = relayTest(maxSessionsPerAddress = 2, resultWait = 1.hours) {
+        val waitedFor = start(OAuthRelayApi.MYANIMELIST, from = "198.51.100.7")
+        val givenUp = start(OAuthRelayApi.ANILIST, from = "198.51.100.7")
+        val another = start(OAuthRelayApi.MYANIMELIST, from = "198.51.100.8")
+        coroutineScope {
+            val device = async(start = CoroutineStart.UNDISPATCHED) { relay.poll(waitedFor.session) }
+            // The older one has a device waiting for it, so the abandoned one goes.
+            val third = start(OAuthRelayApi.MYANIMELIST, from = "198.51.100.7")
+            poll(givenUp.session).assertError(HttpStatusCode.Gone, ApiErrorCode.NOT_FOUND)
+            authorize(another.url)
 
-        // A delivered result gives its place back, and so does expiry.
-        confirm("mal", callback("mal", state = authorize(first.url).parameters["state"], code = "mal-code-1"))
-        poll(first.session).ok<OAuthRelayResult>()
-        start(OAuthRelayApi.MYANIMELIST, from = "198.51.100.7")
-        clock.advance(Duration.ofMinutes(11))
+            // Both answered, their pages waiting for the confirmation: neither is dropped, and the refusal says how long.
+            val pages = listOf(waitedFor, third).map { callback("mal", state = authorize(it.url).parameters["state"], code = "mal-code-1") }
+            clock.advance(Duration.ofMinutes(4))
+            val refused = startFrom("198.51.100.7")
+            assertEquals("361", refused.headers[HttpHeaders.RetryAfter])
+            refused.assertError(HttpStatusCode.TooManyRequests, ApiErrorCode.RATE_LIMITED)
+
+            // A delivered result gives its place back.
+            confirm("mal", pages[0])
+            assertIs<TrackerOAuthRelay.Poll.Ready>(withTimeout(5.seconds) { device.await() })
+            start(OAuthRelayApi.MYANIMELIST, from = "198.51.100.7")
+        }
+    }
+
+    @Test
+    fun anIpv6ClientCountsByItsSlash64() = relayTest(maxSessionsPerAddress = 2) {
+        val first = start(OAuthRelayApi.MYANIMELIST, from = "2001:db8:5:6::1")
+        start(OAuthRelayApi.MYANIMELIST, from = "2001:db8:5:6::2")
         start(OAuthRelayApi.MYANIMELIST, from = "2001:db8:5:6::3")
-        start(OAuthRelayApi.MYANIMELIST, from = "2001:db8:5:6::3")
+        poll(first.session).assertError(HttpStatusCode.Gone, ApiErrorCode.NOT_FOUND)
     }
 
     @Test

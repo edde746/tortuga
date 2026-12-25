@@ -60,7 +60,7 @@ object OAuthRelayPaths {
     /**
      * `POST`, public: [OAuthRelayStartRequest] → [OAuthRelayStartResponse]. 400 for an unknown service, 503
      * [OAuthRelayApi.NOT_CONFIGURED] for one this server can't sign in to, 429 (with `Retry-After`) when one address
-     * starts too many.
+     * starts too many. A start may end the address's oldest unanswered sign-in, whose [RESULT] is then 410.
      */
     const val START: String = "/v1/trackers/oauth/start"
 

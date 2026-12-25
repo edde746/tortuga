@@ -273,8 +273,9 @@ an expired one with the tokens it held, so none stays past 11 minutes. The brows
 the proof and the confirmation are separate random values, the callback is single use, the result is handed out once,
 and tokens, codes and secrets are never stored or logged. Starts and polls are rate limited per client address like
 the rest of the API, and the browser's pages like the other sign-in return pages (`signInReturn`). A client address
-holds at most 3 sign-ins in progress (a start past them gets 429 `rate_limited`), the server 20,000 in all (503, a
-memory backstop only), and a sign-in at most 2 polls held at once (another is answered 204 at once).
+holds at most 3 sign-ins in progress: a start past them drops the oldest that nobody answered yet, one no device waits
+for first, and gets 429 `rate_limited` with `Retry-After` only when all three were answered. The server holds 20,000 in
+all (503, a memory backstop only), and a sign-in at most 2 polls held at once (another is answered 204 at once).
 
 Only the hosted instance needs this: register an app with each service and set the variables above. A server without
 them answers starts with 503 `not_configured`. Tortuga's registrations:

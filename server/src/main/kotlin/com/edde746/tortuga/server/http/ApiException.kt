@@ -20,8 +20,12 @@ import io.ktor.server.response.respondText
 import kotlinx.serialization.SerializationException
 import org.slf4j.LoggerFactory
 
-/** A request that ends with [status] and an [ApiError] body. [message] is diagnostic English, never user data. */
-class ApiException(val status: HttpStatusCode, val code: String, message: String) : RuntimeException(message)
+/**
+ * A request that ends with [status] and an [ApiError] body, and with Retry-After [retryAfterSeconds] when given.
+ * [message] is diagnostic English, never user data.
+ */
+class ApiException(val status: HttpStatusCode, val code: String, message: String, val retryAfterSeconds: Long? = null) :
+    RuntimeException(message)
 
 fun badRequest(message: String): ApiException = ApiException(HttpStatusCode.BadRequest, ApiErrorCode.INVALID_REQUEST, message)
 
@@ -49,7 +53,10 @@ private val log = LoggerFactory.getLogger("com.edde746.tortuga.server.errors")
  */
 fun Application.installErrorHandling() {
     install(StatusPages) {
-        exception<ApiException> { call, e -> call.respondError(e.status, ApiError(e.code, e.message.orEmpty())) }
+        exception<ApiException> { call, e ->
+            e.retryAfterSeconds?.let { call.response.header(HttpHeaders.RetryAfter, it) }
+            call.respondError(e.status, ApiError(e.code, e.message.orEmpty()))
+        }
         exception<ServerBusy> { call, e ->
             call.response.header(HttpHeaders.RetryAfter, e.retryAfterSeconds)
             call.respondError(HttpStatusCode.ServiceUnavailable, ApiError(ApiErrorCode.SERVER_BUSY, e.message.orEmpty()))

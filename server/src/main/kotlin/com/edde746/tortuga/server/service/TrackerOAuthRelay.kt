@@ -25,6 +25,7 @@ import io.ktor.http.URLBuilder
 import io.ktor.http.parameters
 import java.security.SecureRandom
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -50,7 +51,8 @@ import org.slf4j.LoggerFactory
  * to the poll secret once the person confirms on the callback page, which names the starting device. Results are
  * handed out once and the session dropped with them. Tokens and client secrets are never logged.
  *
- * A client address holds at most [TrackerOAuthConfig.maxSessionsPerAddress] sign-ins in progress, and a session at most
+ * A client address holds at most [TrackerOAuthConfig.maxSessionsPerAddress] sign-ins in progress (the app doesn't say
+ * when someone gives up on one, so a start past them drops the oldest nobody answered), and a session at most
  * [MAX_WAITING_POLLS] polls held waiting, so one client can neither fill [TrackerOAuthConfig.maxSessions] (a memory
  * backstop) nor hold the server's connections with polls.
  */
@@ -68,7 +70,15 @@ class TrackerOAuthRelay(private val config: TrackerOAuthConfig, private val http
 
     /** Sessions by each of their browser states. */
     private val byState = HashMap<String, Session>()
-    private val byPollDigest = HashMap<String, Session>()
+
+    /** Every session in progress, oldest first. */
+    private val byPollDigest = LinkedHashMap<String, Session>()
+
+    /**
+     * The confirmations that released tokens, by their key's digest, until their sign-in would have expired: the same
+     * form sent again (a double tap, a reload) is told so. They count toward no limit.
+     */
+    private val confirmed = HashMap<String, Confirmed>()
 
     /** Sessions in progress by client address; an address with none has no entry. */
     private val byAddress = HashMap<String, Int>()
@@ -132,10 +142,19 @@ class TrackerOAuthRelay(private val config: TrackerOAuthConfig, private val http
         synchronized(this) {
             purgeExpired()
             if ((byAddress[address] ?: 0) >= config.maxSessionsPerAddress) {
-                throw ApiException(HttpStatusCode.TooManyRequests, ApiErrorCode.RATE_LIMITED, "Too many sign-ins in progress from this address")
+                val own = byPollDigest.values.filter { it.address == address }
+                val abandoned = own.filterNot { it.callbackClaimed }.let { open -> open.firstOrNull { it.waitingPolls == 0 } ?: open.firstOrNull() }
+                    ?: throw ApiException(
+                        HttpStatusCode.TooManyRequests, ApiErrorCode.RATE_LIMITED, "Too many sign-ins in progress from this address",
+                        retryAfterSeconds = secondsLeft(own.first()),
+                    )
+                remove(abandoned)
             }
             if (byPollDigest.size >= config.maxSessions) {
-                throw ApiException(HttpStatusCode.ServiceUnavailable, ApiErrorCode.UPSTREAM_UNAVAILABLE, "Too many sign-ins in progress")
+                throw ApiException(
+                    HttpStatusCode.ServiceUnavailable, ApiErrorCode.UPSTREAM_UNAVAILABLE, "Too many sign-ins in progress",
+                    retryAfterSeconds = secondsLeft(byPollDigest.values.first()),
+                )
             }
             // 256-bit values don't collide; the check only keeps a broken random source from mixing sessions.
             check(session.states.none { it in byState } && session.pollDigest !in byPollDigest)
@@ -209,21 +228,27 @@ class TrackerOAuthRelay(private val config: TrackerOAuthConfig, private val http
 
     /**
      * The person on another device confirmed ([OAuthRelayPaths.callback]'s form `POST`) with the [confirm] its callback
-     * page carried for [state]: the tokens go to the poll secret. [CallbackPage.INVALID] for anything else.
+     * page carried for [state]: the tokens go to the poll secret. The same confirmation again releases nothing and is
+     * [CallbackPage.SIGNED_IN] too, until the sign-in's time is up. [CallbackPage.INVALID] for anything else.
      */
     fun confirm(service: String, state: String?, confirm: String?): CallbackPage {
         if (state == null || confirm == null) return CallbackPage.INVALID
+        val digest = Secrets.sha256Base64Url(confirm)
         synchronized(this) {
+            val earlier = confirmed[digest]
+            if (earlier != null) {
+                val same = earlier.service == service && earlier.state == state && earlier.until > clock.instant()
+                return if (same) CallbackPage.SIGNED_IN else CallbackPage.INVALID
+            }
             val session = live(byState[state]) ?: return CallbackPage.INVALID
             val held = session.held
-            if (session.service != service || state != session.state || held == null || held.viaBrowser ||
-                held.digest != Secrets.sha256Base64Url(confirm)
-            ) {
+            if (session.service != service || state != session.state || held == null || held.viaBrowser || held.digest != digest) {
                 return CallbackPage.INVALID
             }
             session.held = null
             session.result = held.tokens
             session.done.complete(Unit)
+            confirmed[digest] = Confirmed(service, state, expiresAt(session))
         }
         return CallbackPage.SIGNED_IN
     }
@@ -349,9 +374,15 @@ class TrackerOAuthRelay(private val config: TrackerOAuthConfig, private val http
     fun purgeExpired() = synchronized(this) {
         val now = clock.instant()
         byPollDigest.values.filter { expired(it, now) }.forEach(::remove)
+        confirmed.values.removeIf { it.until <= now }
     }
 
-    private fun expired(session: Session, now: Instant) = session.createdAt.plusMillis(config.sessionTtl.inWholeMilliseconds) <= now
+    private fun expired(session: Session, now: Instant) = expiresAt(session) <= now
+
+    private fun expiresAt(session: Session): Instant = session.createdAt.plusMillis(config.sessionTtl.inWholeMilliseconds)
+
+    /** The whole seconds until [session] expires and leaves its place, at least one. */
+    private fun secondsLeft(session: Session): Long = Duration.between(clock.instant(), expiresAt(session)).toSeconds() + 1
 
     private fun remove(session: Session) {
         if (byPollDigest[session.pollDigest] !== session) return
@@ -369,6 +400,9 @@ class TrackerOAuthRelay(private val config: TrackerOAuthConfig, private val http
 
     /** Tokens held for the device that started the sign-in: [digest] is the proof's or the confirmation's SHA-256. */
     private class Held(val tokens: OAuthRelayResult, val digest: String, val viaBrowser: Boolean)
+
+    /** A confirmation that released its tokens, remembered [until] then. */
+    private class Confirmed(val service: String, val state: String, val until: Instant)
 
     private class Session(
         /** The QR code's state: its callback asks for a confirmation. */
