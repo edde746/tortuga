@@ -77,15 +77,7 @@ class TortugaNavigator(start: NavigationStacks) {
      */
     fun navigate(route: Route) {
         TopLevelDestination.of(route)?.let { return show(it) }
-        val stacks = state.value
-        val current = stacks.current
-        val base = if (layout.sheet != null) current.dropLast(1) else current
-        val next = base.opened(route)
-        if (next == current) return
-        val left = stacks.stacks.filter { (destination, stack) -> destination != stacks.shown && route in stack }
-            .mapValues { (destination, stack) -> stack.take(stack.indexOf(route)).ifEmpty { listOf(destination.route) } }
-        if (left.isNotEmpty()) retained.remove(route)?.values?.forEach { it.release() }
-        commit(NavigationStacks(stacks.shown, stacks.stacks + left + (stacks.shown to next)))
+        open(route, over = layout.screens)
     }
 
     /**
@@ -102,8 +94,11 @@ class TortugaNavigator(start: NavigationStacks) {
         return true
     }
 
-    /** Replaces the shown stack's top screen with [route]; with [route] under it, the stack pops back to it ([navigate]). */
-    fun replace(route: Route) = change(shownStack.value.dropLast(1).opened(route))
+    /**
+     * Replaces the shown stack's top screen with [route]; with [route] under it, the stack pops back to it, and one on
+     * another destination's stack leaves it ([navigate]).
+     */
+    fun replace(route: Route) = open(route, over = shownStack.value.dropLast(1))
 
     /** Pops [route] (and anything above it) off the shown stack; false when it isn't on it or is its root. */
     fun pop(route: Route): Boolean {
@@ -283,6 +278,20 @@ class TortugaNavigator(start: NavigationStacks) {
         pendingSearchQuery.value = null
         pendingSearchFocus.value = false
         pendingLibrarySection.value = null
+    }
+
+    /**
+     * Shows [route] on top of [over], the shown stack's screens that stay, or pops them back to it; another
+     * destination's stack that holds it loses it with the screens over it, and what is kept for it is made anew.
+     */
+    private fun open(route: Route, over: List<Route>) {
+        val stacks = state.value
+        val next = over.opened(route)
+        if (next == stacks.current) return
+        val left = stacks.stacks.filter { (destination, stack) -> destination != stacks.shown && route in stack }
+            .mapValues { (destination, stack) -> stack.take(stack.indexOf(route)).ifEmpty { listOf(destination.route) } }
+        if (left.isNotEmpty()) retained.remove(route)?.values?.forEach { it.release() }
+        commit(NavigationStacks(stacks.shown, stacks.stacks + left + (stacks.shown to next)))
     }
 
     /** Replaces the shown stack with [next]. */

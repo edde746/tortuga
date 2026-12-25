@@ -410,6 +410,12 @@ class TortugaNavigatorTest {
         assertTrue(homeDetail.released)
         assertTrue(over.released)
         assertNotSame(homeDetail, navigator.store(detail, "library's"))
+        // Taking another screen's place, as an anime entry's title does, it leaves the other stack too.
+        navigator.pick(TopLevelDestination.BOARD)
+        navigator.navigate(Route.Detail("series", "mal:1"))
+        navigator.replace(detail)
+        assertEquals(listOf(Route.Board, detail), navigator.backStack.value)
+        assertEquals(listOf<Route>(Route.Library), navigator.stacks.value.stack(TopLevelDestination.LIBRARY))
         // A development session's first screen, the bottom of Home's stack, leaves it to the Board.
         val dev = navigator(start = detail)
         dev.pick(TopLevelDestination.DISCOVER)
