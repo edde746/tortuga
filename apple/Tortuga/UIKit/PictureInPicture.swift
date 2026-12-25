@@ -281,6 +281,19 @@ final class PictureInPicture: NSObject {
         nowPlaying?.commands?.perform(command: command)
     }
 
+    /// The viewer closed the window: Pause. On iOS, where the sound would go on in the background, a guest who may not
+    /// pause the room pauses this device alone, as the system's own pauses do.
+    private func pauseClosed() {
+        #if os(iOS)
+        if let nowPlaying, nowPlaying.current?.canPlayPause == false {
+            nowPlaying.userPaused()
+            perform(MediaCommandSystemPause.shared)
+            return
+        }
+        #endif
+        perform(MediaCommandPause.shared)
+    }
+
     /// `command` on the main actor, from a delegate on any thread.
     private nonisolated func send(_ command: @escaping @Sendable () -> any MediaCommand) {
         Task { @MainActor in
@@ -324,7 +337,7 @@ extension PictureInPicture: AVPictureInPictureControllerDelegate {
             self.active = false
             self.trackTimeline(false)
             self.drawSubtitlesInPicture(false)
-            if !self.restoring { self.perform(MediaCommandPause.shared) }
+            if !self.restoring { self.pauseClosed() }
             self.restoring = false
         }
     }
