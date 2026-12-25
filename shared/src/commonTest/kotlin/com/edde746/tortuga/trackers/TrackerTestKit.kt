@@ -16,6 +16,7 @@ import com.edde746.tortuga.secrets.MemorySecretStore
 import com.edde746.tortuga.sync.FailingSecretStore
 import com.edde746.tortuga.trackers.ids.AnimeEntryTitles
 import com.edde746.tortuga.trackers.ids.FixtureMappings
+import com.edde746.tortuga.trackers.ids.TraktEpisodes
 import com.edde746.tortuga.trackers.relay.RelaySessionEnded
 import dev.edde746.trackers.AnimeIds
 import dev.edde746.trackers.DeviceCodeGrant
@@ -372,7 +373,7 @@ internal class FakeResolver : TrackerIdResolver {
                 val entry = parts[1].toInt()
                 val episode = parts.getOrNull(2)?.toInt()
                 ResolvedIds(
-                    ids = ExternalIds(imdb = kitsuImdb[item.metaId]),
+                    ids = ExternalIds(imdb = kitsuImdb[item.metaId] ?: item.meta?.preview?.imdbId),
                     anime = AnimeIds(mal = entry, anilist = entry, kitsu = entry),
                     season = kitsuImdb[item.metaId]?.let { 1 }.takeIf { episode != null },
                     episode = episode.takeIf { kitsuImdb[item.metaId] != null },
@@ -412,6 +413,7 @@ internal class TrackerFixture(
     server: FakeTrackerAccountServer? = null,
     private val realProviders: List<TrackerProvider> = emptyList(),
     private val idResolver: TrackerIdResolver? = null,
+    private val traktEpisodes: TraktEpisodes? = null,
     watchlists: Boolean = false,
 ) {
     val profileId = "p1"
@@ -454,6 +456,7 @@ internal class TrackerFixture(
         providers = providers.values.toList() + realProviders,
         clientIds = (providers.keys + realProviders.map { it.service }).associateWith { "client-${it.id}" },
         resolver = idResolver ?: resolver,
+        traktEpisodes = traktEpisodes,
         animeTitles = AnimeEntryTitles(FixtureMappings()),
         relay = relay,
         simkl = data.simklCache,

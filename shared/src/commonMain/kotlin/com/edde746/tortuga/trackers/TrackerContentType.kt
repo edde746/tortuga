@@ -13,8 +13,8 @@ enum class TrackerContentType { MOVIE, SERIES, ANIME }
 
 /**
  * The content type of the item [this] is about: anime when the resolver found anime ids for it or its meta id is an
- * anime list's (`kitsu:`, `mal:`, `anilist:`, `anidb:`), else a movie or a series by its kind. Taken from the context
- * alone, so a queued mark stored with the content type of an earlier build (its `contentType` key) reads the same.
+ * anime list's (`kitsu:`, `mal:`, `anilist:`, `anidb:`), else a movie or a series by its kind: what a queued mark stored
+ * without its content type is. A new write's is [TrackedItem.contentType], which also knows the anime no list entry is.
  */
 val TrackerContext.contentType: TrackerContentType
     get() = when {

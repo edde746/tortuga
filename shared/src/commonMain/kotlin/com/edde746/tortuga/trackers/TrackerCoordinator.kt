@@ -8,6 +8,7 @@ import com.edde746.tortuga.data.tracker.QueuedWatchlist
 import com.edde746.tortuga.data.tracker.TrackerWriteQueue
 import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.model.MetaItem
+import com.edde746.tortuga.model.SeriesInfo
 import com.edde746.tortuga.model.StremioId
 import com.edde746.tortuga.model.Video
 import com.edde746.tortuga.model.videoIsTitle
@@ -16,6 +17,7 @@ import com.edde746.tortuga.playback.session.PlaybackPosition
 import com.edde746.tortuga.playback.session.PlaybackSession
 import com.edde746.tortuga.playback.session.countsAsWatched
 import com.edde746.tortuga.trackers.catalog.WatchlistMembership
+import com.edde746.tortuga.trackers.ids.TraktEpisodes
 import dev.edde746.trackers.AnimeIds
 import dev.edde746.trackers.EpisodeHistory
 import dev.edde746.trackers.ExternalIds
@@ -124,6 +126,7 @@ class TrackerCoordinator internal constructor(
     val profileId: String,
     private val accounts: TrackerAccounts,
     private val resolver: TrackerIdResolver,
+    private val traktEpisodes: TraktEpisodes?,
     private val queue: TrackerWriteQueue,
     private val settings: SettingsRepository,
     private val loadMeta: suspend (type: String, id: String) -> MetaItem?,
@@ -357,13 +360,13 @@ class TrackerCoordinator internal constructor(
         }
         val threshold = settings.settings(profileId).watchedThresholdPercent
         val resumedPastWatch = watched && countsAsWatched(at.positionMillis, at.durationMillis, threshold, at.creditsStartMillis)
-        val context = context(TrackerItem(meta.id, meta.type, videoId, meta), kind) ?: return
+        val item = tracked(TrackerItem(meta.id, meta.type, videoId, meta), kind) ?: return
         // The playback belongs to the accounts connected when it began; a reconnect mid-playback doesn't inherit it.
         val targets = if (resumedPastWatch) emptyList() else bound.mapNotNull { b ->
             val realtime = b.tracker as? RealtimeScrobble ?: return@mapNotNull null
-            if (b.takes(context.contentType)) PlaybackTarget(b.service, realtime) else null
+            if (b.takes(item.contentType)) PlaybackTarget(b.service, realtime) else null
         }
-        val p = Playback(context, threshold, targets, resumedPastWatch)
+        val p = Playback(item, threshold, targets, resumedPastWatch)
         p.move(at)
         playback = p
         if (playing) report(p, ScrobbleState.START)
@@ -376,23 +379,23 @@ class TrackerCoordinator internal constructor(
         if (jumped) report(p, ScrobbleState.SEEK)
         if (!p.crossed && p.reachedThreshold) {
             p.crossed = true
-            dispatch(nonOwners(p), p.context, watched = true)
-            for (target in p.targets) if (target.sessionStarted) owe(target, p.context)
+            dispatch(nonOwners(p), p.item, watched = true)
+            for (target in p.targets) if (target.sessionStarted) owe(target, p.item)
         }
     }
 
     /** Queues the watch [target] records at its stop, for the next run to send should this one end before that. */
-    private suspend fun owe(target: PlaybackTarget, context: TrackerContext) {
+    private suspend fun owe(target: PlaybackTarget, item: TrackedItem) {
         if (target.recorded) return
-        val b = current(target.tracker)?.takeIf { it.takes(context.contentType) } ?: return
-        val key = coalesceKey(target.tracker, context) ?: return
+        val b = current(target.tracker)?.takeIf { it.takes(item.contentType) } ?: return
+        val key = coalesceKey(target.tracker, item) ?: return
         owed += target.service to key
-        enqueue(target.tracker, b, key, QueuedTrackerContent.Mark(context, watched = true), claim = null)
+        enqueue(target.tracker, b, key, QueuedTrackerContent.Mark(item.on(target.service), watched = true, item.contentType), claim = null)
     }
 
     /** [target] has the watch, or takes none any more: the one [owe]d to it leaves the queue. */
-    private suspend fun settled(target: PlaybackTarget, context: TrackerContext) {
-        coalesceKey(target.tracker, context)?.let { invalidate(target.service, it, appliedProgress = null) }
+    private suspend fun settled(target: PlaybackTarget, item: TrackedItem) {
+        coalesceKey(target.tracker, item)?.let { invalidate(target.service, it, appliedProgress = null) }
     }
 
     /** Ends [p], the open playback, at its last position: its stop, and the watch it recorded. */
@@ -401,7 +404,7 @@ class TrackerCoordinator internal constructor(
         val watched = p.crossed || p.reachedThreshold
         // Decided once, so the two ways of recording a watch stay exclusive.
         val owners = p.targets.filter { it.sessionStarted }
-        if (!p.crossed && p.reachedThreshold) dispatch(nonOwners(p), p.context, watched = true)
+        if (!p.crossed && p.reachedThreshold) dispatch(nonOwners(p), p.item, watched = true)
         // Not floored: a session that started is closed even at 0 %, or the service shows it playing for its runtime.
         report(p, ScrobbleState.STOP)
         if (!watched) return
@@ -411,21 +414,21 @@ class TrackerCoordinator internal constructor(
             channel(owner.service).submitSend(null, owner.tracker.writeSpacing) {
                 try {
                     val current = current(owner.tracker) ?: return@submitSend false
-                    if (!current.takes(p.context.contentType)) {
-                        settled(owner, p.context)
+                    if (!current.takes(p.item.contentType)) {
+                        settled(owner, p.item)
                         false
                     } else if (owner.stopConfirmed) {
-                        reconcile(current, owner, p.context, percent)
+                        reconcile(current, owner, p.item, percent)
                     } else if (owner.recorded) {
                         // An earlier pause was the watch.
                         false
                     } else {
                         // The stop never landed, or its session never started, so the service's own completion rule
                         // never ran: a history write instead.
-                        applyWrite(owner.tracker, listOf(p.context), watched = true)
+                        applyWrite(owner.tracker, listOf(p.item), watched = true)
                     }
                 } finally {
-                    coalesceKey(owner.tracker, p.context)?.let { owed -= owner.service to it }
+                    coalesceKey(owner.tracker, p.item)?.let { owed -= owner.service to it }
                 }
             }
         }
@@ -446,7 +449,7 @@ class TrackerCoordinator internal constructor(
         for (target in p.targets) {
             // Still the same sign-in, and still enabled for this content: the user can change either mid-playback.
             val current = current(target.tracker) ?: continue
-            if (!current.takes(p.context.contentType)) continue
+            if (!current.takes(p.item.contentType)) continue
             if (!target.accepts(state, now)) continue
             target.record(state, now)
             channel(target.service).submitSend(state, target.tracker.writeSpacing) {
@@ -455,7 +458,7 @@ class TrackerCoordinator internal constructor(
                 // history write at stop.
                 if (!target.sessionOpen && (state == ScrobbleState.PAUSE || state == ScrobbleState.STOP)) return@submitSend false
                 try {
-                    target.tracker.scrobble(p.context, state, percent)
+                    target.tracker.scrobble(p.item.on(target.service), state, percent)
                     when (state) {
                         ScrobbleState.START, ScrobbleState.SEEK -> target.sessionOpen = true
                         ScrobbleState.STOP -> target.stopConfirmed = true
@@ -466,7 +469,7 @@ class TrackerCoordinator internal constructor(
                         // At once, not behind the wait after this request: an app that quits in it would leave the watch
                         // queued, and the service would take it for a rewatch.
                         target.recorded = true
-                        settled(target, p.context)
+                        settled(target, p.item)
                     }
                 } catch (e: CancellationException) {
                     throw e
@@ -483,22 +486,22 @@ class TrackerCoordinator internal constructor(
      * The watch of a stop the service took; whether a request went out, as [ServiceChannel.submit] asks. Recorded, it
      * leaves the queue; one the service didn't take waits there.
      */
-    private suspend fun reconcile(b: BoundTracker, target: PlaybackTarget, context: TrackerContext, percent: Double): Boolean {
+    private suspend fun reconcile(b: BoundTracker, target: PlaybackTarget, item: TrackedItem, percent: Double): Boolean {
         val tracker = target.tracker
         if (held(b.service)) {
-            if (!target.recorded) retryLater(tracker, b, listOf(context), watched = true)
+            if (!target.recorded) retryLater(tracker, b, listOf(item), watched = true)
             return false
         }
         try {
-            tracker.reconcileWatchedAfterStop(context, percent)
+            tracker.reconcileWatchedAfterStop(item.on(b.service), percent)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             failed(b.service, "watched after stop", e)
-            retryLater(tracker, b, listOf(context), watched = true)
+            retryLater(tracker, b, listOf(item), watched = true)
             return true
         }
-        settled(target, context)
+        settled(target, item)
         return true
     }
 
@@ -530,10 +533,10 @@ class TrackerCoordinator internal constructor(
     }
 
     private suspend fun single(item: TrackerItem, kind: TrackerMediaKind, watched: Boolean) {
-        val context = context(item, kind) ?: return
+        val tracked = tracked(item, kind) ?: return
         // A series counter can't lose one episode: only a season or show unmark sets it back.
-        val trackers = if (watched || context.isMovie) bound else bound.filter { it.tracker is EpisodeHistory }
-        dispatch(trackers, context, watched)
+        val trackers = if (watched || tracked.context.isMovie) bound else bound.filter { it.tracker is EpisodeHistory }
+        dispatch(trackers, tracked, watched)
     }
 
     /**
@@ -547,15 +550,15 @@ class TrackerCoordinator internal constructor(
         val episodes = videos.filter { video ->
             video.seriesInfo != null && (!watched || video.released.let { it == null || it <= now })
         }
-        val contexts = mutableListOf<TrackerContext>()
+        val items = mutableListOf<TrackedItem>()
         val entries = LinkedHashMap<String, SeriesGroup>()
         for (video in episodes) {
-            val context = context(TrackerItem(meta.id, meta.type, video.id, meta), TrackerMediaKind.EPISODE) ?: continue
-            contexts += context
-            val key = seriesGroupKey(context) ?: continue
-            entries.getOrPut(key) { SeriesGroup(context) }.add(context)
+            val item = tracked(TrackerItem(meta.id, meta.type, video.id, meta), TrackerMediaKind.EPISODE) ?: continue
+            items += item
+            val key = seriesGroupKey(item) ?: continue
+            entries.getOrPut(key) { SeriesGroup(item) }.add(item.context)
         }
-        val plays = if (watched && changed != null) changed.toHashSet().let { new -> contexts.filter { it.videoId in new } } else contexts
+        val plays = if (watched && changed != null) changed.toHashSet().let { new -> items.filter { it.context.videoId in new } } else items
         for (b in bound) {
             if (b.tracker !is EpisodeHistory) continue
             for (batch in plays.filter { b.takes(it.contentType) }.chunked(HISTORY_BATCH)) {
@@ -564,19 +567,19 @@ class TrackerCoordinator internal constructor(
         }
         val progress = bound.filter { it.tracker is SeriesProgress }
         for (group in entries.values) {
-            val context = if (watched) group.watchedContext() else group.unwatchedContext(wholeTitle)
-            if (context == null) {
+            val item = if (watched) group.watchedItem() else group.unwatchedItem(wholeTitle)
+            if (item == null) {
                 Log.i(TAG) { "${meta.id}: an episode unmarked has no number on its list entry, the entry is left as it is" }
                 continue
             }
-            dispatch(progress, context, watched)
+            dispatch(progress, item, watched)
         }
     }
 
-    /** The series entries [context] would touch, as one key, so one entry gets one write; `null` when none maps. */
-    private fun seriesGroupKey(context: TrackerContext): String? = bound
-        .filter { it.takes(context.contentType) }
-        .mapNotNull { b -> (b.tracker as? SeriesProgress)?.seriesEntryId(context)?.let { "${b.service.id}=$it" } }
+    /** The series entries [item] would touch, as one key, so one entry gets one write; `null` when none maps. */
+    private fun seriesGroupKey(item: TrackedItem): String? = bound
+        .filter { it.takes(item.contentType) }
+        .mapNotNull { b -> (b.tracker as? SeriesProgress)?.seriesEntryId(item.context)?.let { "${b.service.id}=$it" } }
         .takeIf { it.isNotEmpty() }
         ?.joinToString("|")
 
@@ -690,8 +693,8 @@ class TrackerCoordinator internal constructor(
             else -> return null
         }
         val item = TrackerItem(meta.id, meta.type, meta.id, meta)
-        val context = context(item, if (kind == RatingKind.MOVIE) TrackerMediaKind.MOVIE else TrackerMediaKind.EPISODE) ?: return null
-        return QueuedRating(RatingTarget(kind, context.ids, context.anime), context.contentType)
+        val tracked = tracked(item, if (kind == RatingKind.MOVIE) TrackerMediaKind.MOVIE else TrackerMediaKind.EPISODE) ?: return null
+        return QueuedRating(RatingTarget(kind, tracked.context.ids, tracked.context.anime), tracked.contentType)
     }
 
     /**
@@ -962,12 +965,12 @@ class TrackerCoordinator internal constructor(
             else -> return null
         }
         val kind = if (movie) TrackerMediaKind.MOVIE else TrackerMediaKind.EPISODE
-        val context = context(TrackerItem(id, type, id, meta), kind)
-            ?: (if (meta == null) loadMeta(type, id)?.let { context(TrackerItem(id, type, id, it), kind) } else null)
+        val tracked = tracked(TrackerItem(id, type, id, meta), kind)
+            ?: (if (meta == null) loadMeta(type, id)?.let { tracked(TrackerItem(id, type, id, it), kind) } else null)
             ?: return null
-        val target = WatchlistTarget(movie, context.ids, context.anime)
+        val target = WatchlistTarget(movie, tracked.context.ids, tracked.context.anime)
         val factKeys = WatchlistMembership.titleKeys(target)
-        return WatchlistTitle(target, context.contentType, factKeys, factKeys + WatchlistMembership.titleKey(type, id))
+        return WatchlistTitle(target, tracked.contentType, factKeys, factKeys + WatchlistMembership.titleKey(type, id))
     }
 
     /**
@@ -1005,23 +1008,23 @@ class TrackerCoordinator internal constructor(
 
     // Writes
 
-    /** Queues a watched/unwatched write of [context] on each of [trackers] that takes it. */
-    private fun dispatch(trackers: List<BoundTracker>, context: TrackerContext, watched: Boolean) {
+    /** Queues a watched/unwatched write of [item] on each of [trackers] that takes it. */
+    private fun dispatch(trackers: List<BoundTracker>, item: TrackedItem, watched: Boolean) {
         for (b in trackers) {
-            if (!b.takes(context.contentType)) continue
-            channel(b.service).submitSend(null, b.tracker.writeSpacing) { applyWrite(b.tracker, listOf(context), watched) }
+            if (!b.takes(item.contentType)) continue
+            channel(b.service).submitSend(null, b.tracker.writeSpacing) { applyWrite(b.tracker, listOf(item), watched) }
         }
     }
 
     /**
-     * One watched/unwatched write of [contexts], run in its service's channel: several only for a history tracker,
+     * One watched/unwatched write of [items], run in its service's channel: several only for a history tracker,
      * as one request. A success drops queued writes it covers, except those of items the service answered it doesn't
      * know; a failure, or a service waiting out a rate limit, queues them for a retry, unless the account was signed
      * out or reconnected meanwhile.
      */
-    private suspend fun applyWrite(tracker: Tracker, contexts: List<TrackerContext>, watched: Boolean): Boolean {
+    private suspend fun applyWrite(tracker: Tracker, items: List<TrackedItem>, watched: Boolean): Boolean {
         val b = current(tracker) ?: return false
-        val taken = contexts.filter { b.takes(it.contentType) }
+        val taken = items.filter { b.takes(it.contentType) }
         if (taken.isEmpty()) return false
         val what = if (watched) "mark watched" else "mark unwatched"
         if (held(b.service)) {
@@ -1030,7 +1033,7 @@ class TrackerCoordinator internal constructor(
             return false
         }
         val rejected = try {
-            write(tracker, taken.map { HistoryItem(it) }, watched).mapTo(HashSet()) { it.context }
+            write(tracker, taken.map { HistoryItem(it.on(b.service)) }, watched).mapTo(HashSet()) { it.context }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -1039,7 +1042,8 @@ class TrackerCoordinator internal constructor(
             return true
         }
         if (rejected.isNotEmpty()) Log.w(TAG) { "${b.service.id}: $what of ${rejected.size} item(s) not applied, the service doesn't know them" }
-        for (context in taken) {
+        for (item in taken) {
+            val context = item.on(b.service)
             if (context in rejected) continue
             val key = coalesceKey(tracker, context) ?: continue
             invalidate(b.service, key, if (watched) progressClaim(tracker, context) else null)
@@ -1060,11 +1064,12 @@ class TrackerCoordinator internal constructor(
         return emptyList()
     }
 
-    /** Queues the writes of [contexts] that name a remote row for a retry under the sign-in [b]. */
-    private suspend fun retryLater(tracker: Tracker, b: BoundTracker, contexts: List<TrackerContext>, watched: Boolean) {
-        for (context in contexts) {
+    /** Queues the writes of [items] that name a remote row for a retry under the sign-in [b]. */
+    private suspend fun retryLater(tracker: Tracker, b: BoundTracker, items: List<TrackedItem>, watched: Boolean) {
+        for (item in items) {
+            val context = item.on(b.service)
             val key = coalesceKey(tracker, context) ?: continue
-            enqueue(tracker, b, key, QueuedTrackerContent.Mark(context, watched), if (watched) progressClaim(tracker, context) else null)
+            enqueue(tracker, b, key, QueuedTrackerContent.Mark(context, watched, item.contentType), if (watched) progressClaim(tracker, context) else null)
         }
     }
 
@@ -1160,7 +1165,7 @@ class TrackerCoordinator internal constructor(
                     }
                 }
                 is QueuedTrackerContent.Mark -> {
-                    if (!stillTakes(b, row, content.context.contentType)) continue
+                    if (!stillTakes(b, row, content.contentType)) continue
                     if (b.tracker is EpisodeHistory) {
                         batches.getOrPut(b.tracker to content.watched) { mutableListOf() } += Replay(row, content)
                     } else {
@@ -1284,13 +1289,16 @@ class TrackerCoordinator internal constructor(
 
     // Ids
 
-    private suspend fun context(item: TrackerItem, kind: TrackerMediaKind): TrackerContext? {
+    private suspend fun tracked(item: TrackerItem, kind: TrackerMediaKind): TrackedItem? {
         // The ids decide whether the item is anime, so they are looked up whenever that changes where it goes: an
-        // account treats anime apart from other series or movies, or an anime tracker takes it.
+        // account treats anime apart from other series or movies, or an anime tracker takes it; and for an episode, whose
+        // number may be another one on the services that count differently from its id.
+        val episode = kind == TrackerMediaKind.EPISODE && !videoIsTitle(item.metaId, item.videoId)
         val plain = if (kind == TrackerMediaKind.MOVIE) TrackerContentType.MOVIE else TrackerContentType.SERIES
         val animeIds = bound.any { b ->
             val takesAnime = b.takes(TrackerContentType.ANIME)
-            takesAnime != b.takes(plain) || takesAnime && b.tracker.needsAnimeIds
+            takesAnime != b.takes(plain) || takesAnime && b.tracker.needsAnimeIds ||
+                episode && b.takes(plain) && (b.service in TrackedItem.TMDB_NUMBERED || b.tracker is EpisodeHistory && item.stremioId is StremioId.Tmdb)
         }
         val resolved = try {
             resolver.resolve(item, animeIds)
@@ -1309,17 +1317,32 @@ class TrackerCoordinator internal constructor(
         val animeNamespace = item.stremioId is StremioId.Anime
         // Cinemeta's numbering is IMDb's; an anime id's own numbering is not, so only the resolver's counts there.
         val series = item.meta?.video(item.videoId)?.seriesInfo?.takeIf { !animeNamespace }
-        return TrackerContext(
+        val season = if (kind == TrackerMediaKind.EPISODE) resolved.season ?: series?.season else null
+        val number = if (kind == TrackerMediaKind.EPISODE) resolved.episode ?: series?.episode else null
+        val context = TrackerContext(
             metaId = item.metaId,
             videoId = item.videoId,
             kind = kind,
             ids = resolved.ids,
             anime = anime,
-            season = if (kind == TrackerMediaKind.EPISODE) resolved.season ?: series?.season else null,
-            episode = if (kind == TrackerMediaKind.EPISODE) resolved.episode ?: series?.episode else null,
+            season = season,
+            episode = number,
             animeEpisode = resolved.animeEpisode,
             animeProgress = resolved.animeProgress ?: resolved.animeEpisode,
         )
+        val tmdb = if (episode && resolved.isAnime && season != null && number != null) onTmdb(item, resolved, SeriesInfo(season, number)) else null
+        return TrackedItem(context, if (resolved.isAnime || animeNamespace) TrackerContentType.ANIME else plain, tmdb)
+    }
+
+    /**
+     * Where the anime episode [item] lies on Trakt and MDBList, [place] on IMDb and TVDB: by Trakt's list of the show's
+     * seasons, else as the datasets say; null where neither does.
+     */
+    private suspend fun onTmdb(item: TrackerItem, resolved: ResolvedIds, place: SeriesInfo): SeriesInfo? {
+        val imdb = resolved.ids.imdb
+        if (traktEpisodes == null || imdb == null || place.season <= 0 || bound.none { it.service in TrackedItem.TMDB_NUMBERED }) return resolved.tmdb
+        val own = if (item.stremioId is StremioId.Tmdb) resolved.tmdb ?: place else place
+        return traktEpisodes.place(imdb, item.meta, item.videoId, own, resolved.tmdb) ?: resolved.tmdb
     }
 
     // Bookkeeping
@@ -1351,7 +1374,7 @@ class TrackerCoordinator internal constructor(
      * video already watched.
      */
     private class Playback(
-        val context: TrackerContext,
+        val item: TrackedItem,
         private val thresholdPercent: Int,
         val targets: List<PlaybackTarget>,
         val resumedPastWatch: Boolean,
@@ -1429,7 +1452,7 @@ class TrackerCoordinator internal constructor(
     }
 
     /** A container's episodes on one series entry, for the single progress write it gets. */
-    private class SeriesGroup(val base: TrackerContext) {
+    private class SeriesGroup(val base: TrackedItem) {
         private var count = 0
         private var maxProgress: Int? = null
         private var firstEpisode: Int? = null
@@ -1443,18 +1466,18 @@ class TrackerCoordinator internal constructor(
             if (maxProgress.let { it == null || progress > it }) maxProgress = progress
         }
 
-        fun watchedContext(): TrackerContext {
+        fun watchedItem(): TrackedItem {
             val progress = maxProgress ?: count
-            return base.copy(animeEpisode = progress, animeProgress = progress)
+            return base.copy(context = base.context.copy(animeEpisode = progress, animeProgress = progress))
         }
 
         /**
          * The unmark of the entry from its first episode unmarked on ([wholeTitle]: from its start); `null` when an
          * episode has no number on the entry, so which part of it the mark covers can't be told.
          */
-        fun unwatchedContext(wholeTitle: Boolean): TrackerContext? {
+        fun unwatchedItem(wholeTitle: Boolean): TrackedItem? {
             val from = if (wholeTitle) 1 else (if (unnumbered) null else firstEpisode) ?: return null
-            return base.copy(animeEpisode = from, animeProgress = null)
+            return base.copy(context = base.context.copy(animeEpisode = from, animeProgress = null))
         }
     }
 
@@ -1477,6 +1500,8 @@ class TrackerCoordinator internal constructor(
 
         /** Failed writes kept in memory while the queue can't store them; past it the oldest is lost. */
         const val UNSAVED_LIMIT = 100
+
+        private fun coalesceKey(tracker: Tracker, item: TrackedItem): String? = coalesceKey(tracker, item.on(tracker.service))
 
         /** The remote row a write changes on its service, which queued writes coalesce on. */
         fun coalesceKey(tracker: Tracker, context: TrackerContext): String? = when (tracker) {

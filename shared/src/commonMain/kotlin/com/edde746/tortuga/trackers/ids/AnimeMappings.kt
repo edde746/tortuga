@@ -40,7 +40,8 @@ internal class AnimeMappingIndexes(val fribb: FribbIndex, val animeLists: AnimeL
  * The file is kept gzipped in [directory] (a cache location: it can be downloaded again) and re-checked daily by the
  * latest release's tag ([CachedDataset]). [updateDiskCopy] brings that copy up to date each time the app comes to
  * the foreground on every device. The indexes load into memory when something first needs an anime title's ids (an
- * anime tracker, a kids profile's suggested ages, a watch-together room's media) or when [load] asks (an anime tracker
+ * anime tracker, Trakt or MDBList for an episode's number, an anime addon's title without IMDb's id, a kids profile's
+ * suggested ages, a watch-together room's media) or when [load] asks (an anime tracker
  * connected on this device), and stay there. Both are also kept as a snapshot of their arrays, which loads in a
  * fraction of the time the packed list takes to decode on a TV stick.
  *

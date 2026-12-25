@@ -4,6 +4,7 @@ import com.edde746.tortuga.data.Db
 import com.edde746.tortuga.data.db.Tracker_write_queue
 import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.trackers.TrackerContentType
+import com.edde746.tortuga.trackers.contentType
 import dev.edde746.trackers.RatingTarget
 import dev.edde746.trackers.TrackerContext
 import dev.edde746.trackers.TrackerService
@@ -12,6 +13,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 
 /** A watched, unwatched, rating or watchlist write waiting for a retry. */
 data class QueuedTrackerWrite(
@@ -33,7 +36,7 @@ data class QueuedTrackerWrite(
 /** What a queued write sends. */
 sealed interface QueuedTrackerContent {
     /** A watched write of [context] (ids, season, episode), or with [watched] `false` its removal. */
-    data class Mark(val context: TrackerContext, val watched: Boolean) : QueuedTrackerContent
+    data class Mark(val context: TrackerContext, val watched: Boolean, val contentType: TrackerContentType = context.contentType) : QueuedTrackerContent
 
     /** A rating of [rating]'s title: [score], 1–10, or `null` to remove the rating (stored as 0). */
     data class Rate(val rating: QueuedRating, val score: Int?) : QueuedTrackerContent
@@ -141,7 +144,7 @@ class TrackerWriteQueue internal constructor(private val db: Db) {
         q.trackerQueries.deleteQueuedByKey(profileId, service.id, coalesceKey)
         when (content) {
             is QueuedTrackerContent.Mark -> q.trackerQueries.insertQueued(
-                profileId, service.id, coalesceKey, content.watched, contentJson.encodeToString(TrackerContext.serializer(), content.context),
+                profileId, service.id, coalesceKey, content.watched, markJson(content),
                 progressClaim, watchedAt, null, false,
             )
             is QueuedTrackerContent.Rate -> q.trackerQueries.insertQueued(
@@ -201,10 +204,25 @@ class TrackerWriteQueue internal constructor(private val db: Db) {
         private const val REFUSED = "refused"
 
         /**
-         * The content's JSON in `context_json`: fields a later build added are skipped, and so is the `contentType` an
-         * earlier build stored in a mark's context ([com.edde746.tortuga.trackers.contentType] reads it from the context).
+         * The content's JSON in `context_json`: fields a later build added are skipped. A mark's is its context with the
+         * [CONTENT_TYPE] beside its fields; one stored without has the type its context says
+         * ([com.edde746.tortuga.trackers.contentType]).
          */
         private val contentJson = Json { ignoreUnknownKeys = true }
+        private const val CONTENT_TYPE = "contentType"
+
+        private fun markJson(mark: QueuedTrackerContent.Mark): String {
+            val context = contentJson.encodeToJsonElement(TrackerContext.serializer(), mark.context).jsonObject
+            val type = contentJson.encodeToJsonElement(TrackerContentType.serializer(), mark.contentType)
+            return JsonObject(context + (CONTENT_TYPE to type)).toString()
+        }
+
+        private fun mark(json: String, watched: Boolean): QueuedTrackerContent.Mark {
+            val stored = contentJson.parseToJsonElement(json).jsonObject
+            val context = contentJson.decodeFromJsonElement(TrackerContext.serializer(), stored)
+            val type = stored[CONTENT_TYPE]?.let { contentJson.decodeFromJsonElement(TrackerContentType.serializer(), it) }
+            return QueuedTrackerContent.Mark(context, watched, type ?: context.contentType)
+        }
 
         /** @throws IllegalArgumentException when the row's content doesn't decode. */
         private fun Tracker_write_queue.toModel(service: TrackerService) = QueuedTrackerWrite(
@@ -214,7 +232,7 @@ class TrackerWriteQueue internal constructor(private val db: Db) {
             content = when {
                 watchlist -> QueuedTrackerContent.Watchlist(contentJson.decodeFromString(QueuedWatchlist.serializer(), context_json), watched)
                 rating != null -> QueuedTrackerContent.Rate(contentJson.decodeFromString(QueuedRating.serializer(), context_json), rating.toInt().takeIf { it > 0 })
-                else -> QueuedTrackerContent.Mark(contentJson.decodeFromString(TrackerContext.serializer(), context_json), watched)
+                else -> mark(context_json, watched)
             },
             progressClaim = progress_claim,
             watchedAt = watched_at,

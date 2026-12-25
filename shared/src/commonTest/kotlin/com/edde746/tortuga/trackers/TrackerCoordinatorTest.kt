@@ -6,7 +6,12 @@ import com.edde746.tortuga.model.MetaItemPreview
 import com.edde746.tortuga.model.SeriesInfo
 import com.edde746.tortuga.model.Video
 import com.edde746.tortuga.playback.session.PlaybackPosition
+import com.edde746.tortuga.trackers.ids.AnimeListEntry
+import com.edde746.tortuga.trackers.ids.FribbRow
+import com.edde746.tortuga.trackers.ids.SeasonRef
+import com.edde746.tortuga.trackers.ids.StremioTrackerIdResolver
 import dev.edde746.trackers.TrackerException
+import dev.edde746.trackers.TrackerService
 import dev.edde746.trackers.TrackerService.ANILIST
 import dev.edde746.trackers.TrackerService.MDBLIST
 import dev.edde746.trackers.TrackerService.MYANIMELIST
@@ -335,8 +340,6 @@ class TrackerCoordinatorTest {
         val show = seriesMeta("tt2560140", 3)
         f.observer.onVideoStarted(show, "tt2560140:1:1", at(0), playing = true)
         f.drain()
-        // Anime and series both go to Trakt: what the item is changes nothing, so no mapping download.
-        assertEquals(false, f.resolver.calls.last().second)
         assertEquals(listOf("scrobble START 0"), f.calls(TRAKT))
         f.observer.onVideoStopped(at(1))
         f.drain()
@@ -477,6 +480,42 @@ class TrackerCoordinatorTest {
         assertEquals(listOf("unwatched kitsu:100:1, kitsu:100:2, kitsu:100:3"), f.calls(TRAKT))
         assertEquals(listOf("unwatched 100@1"), f.calls(ANILIST))
         assertTrue(f.queued().isEmpty())
+    }
+
+    /** Frieren's second season is TMDB's season 1 from episode 29: Trakt and MDBList count so, Simkl as TVDB does. */
+    @Test
+    fun anAnimeEpisodeGoesToEachServiceInItsOwnNumbering() = runTest {
+        val mappings = InlineMappings(
+            FribbRow(type = "TV", anidb = 17617, mal = 52991, imdb = "tt22248376", tmdbTv = 209867, tvdb = 424536, tvdbSeason = 1, tmdbSeason = 1),
+            FribbRow(
+                type = "TV", anidb = 18886, mal = 59978, imdb = "tt22248376", tmdbTv = 209867, tvdb = 424536, tvdbSeason = 2, tmdbSeason = 1,
+                tmdbEpisodeOffset = 28,
+            ),
+            lists = listOf(
+                AnimeListEntry(17617, 424536, SeasonRef.of(1), tmdbTvId = 209867, tmdbSeason = SeasonRef.of(1)),
+                AnimeListEntry(18886, 424536, SeasonRef.of(2), tmdbTvId = 209867, tmdbSeason = SeasonRef.of(1), tmdbOffset = 28),
+            ),
+        )
+        val f = TrackerFixture(this, idResolver = StremioTrackerIdResolver(mappings)).also { fixture = it }
+        val services = listOf(TRAKT, MDBLIST, SIMKL)
+        for (service in services) f.connect(service)
+        f.tracker(TRAKT).failNext("watched", TrackerException.Api(TRAKT, 500))
+        f.coordinator.marks.onMarked(WatchedMark.Video(seriesMeta("tt22248376", 10, season = 2), "tt22248376:2:3", watched = true))
+        f.drain()
+        f.coordinator.replayQueuedWrites()
+        f.drain()
+        fun places(service: TrackerService) = f.log.filter { it.service == service }.map { it.context?.season to it.context?.episode }
+        assertEquals(listOf(1 to 31, 1 to 31), places(TRAKT), "sent, and sent again from the queue")
+        assertEquals(listOf(1 to 31), places(MDBLIST))
+        assertEquals(listOf(2 to 3), places(SIMKL))
+
+        // A special is on no list entry, but goes where the anime switch sends it.
+        f.hub.accounts.setContentFilter(f.profileId, SIMKL, TrackerContentType.ANIME, on = false)
+        f.settle()
+        f.coordinator.marks.onMarked(WatchedMark.Video(seriesMeta("tt22248376", 2, season = 0), "tt22248376:0:1", watched = true))
+        f.drain()
+        assertEquals(0 to 1, places(MDBLIST).last())
+        assertEquals(1, places(SIMKL).size)
     }
 
     /** A history counts every episode it is sent as another play; a list's counter goes to the last one either way. */

@@ -9,6 +9,7 @@ import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.sync.account.ServerSession
 import com.edde746.tortuga.sync.account.SyncApi
 import com.edde746.tortuga.trackers.ids.AnimeEntryTitles
+import com.edde746.tortuga.trackers.ids.TraktEpisodes
 import com.edde746.tortuga.trackers.ratings.TrackerRatings
 import dev.edde746.trackers.OAuthRelay
 import dev.edde746.trackers.TrackerProvider
@@ -49,6 +50,8 @@ class TrackerHub internal constructor(
     providers: List<TrackerProvider>,
     clientIds: Map<TrackerService, String>,
     internal val resolver: TrackerIdResolver,
+    /** Trakt's numbers of an anime's episodes; null in a build without Trakt. */
+    private val traktEpisodes: TraktEpisodes?,
     /** The titles the anime list entries of the MyAnimeList and AniList rows open as, for Detail. */
     internal val animeTitles: AnimeEntryTitles,
     relay: OAuthRelay?,
@@ -107,6 +110,7 @@ class TrackerHub internal constructor(
             profileId = profileId,
             accounts = accounts,
             resolver = resolver,
+            traktEpisodes = traktEpisodes,
             queue = queue,
             settings = settings,
             loadMeta = { type, id -> loadMeta(profileId, type, id) },

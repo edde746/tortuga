@@ -7,6 +7,7 @@ import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.model.MetaItemPreview
 import com.edde746.tortuga.model.SeriesInfo
 import com.edde746.tortuga.model.Video
+import com.edde746.tortuga.trackers.InlineMappings
 import com.edde746.tortuga.trackers.ResolvedIds
 import com.edde746.tortuga.trackers.TrackerItem
 import dev.edde746.trackers.AnimeIds
@@ -32,7 +33,6 @@ class StremioTrackerIdResolverTest {
         assertEquals(ResolvedIds(ExternalIds(imdb = "tt0944947"), season = 1, episode = 2), resolve("tt0944947:1:2", animeIds = false))
         assertEquals(ResolvedIds(ExternalIds(imdb = "tt0111161")), resolve("tt0111161", "movie", animeIds = false))
         assertEquals(ResolvedIds(ExternalIds(tmdb = 1399), season = 3, episode = 10), resolve("tmdb:1399:3:10", animeIds = false))
-        // Anime titles too: the IMDb numbering is what Trakt, Simkl and MDBList get.
         assertEquals(ResolvedIds(ExternalIds(imdb = "tt5626028"), season = 2, episode = 5), resolve("tt5626028:2:5", animeIds = false))
         assertEquals(0, mappings.loads)
     }
@@ -59,22 +59,23 @@ class StremioTrackerIdResolverTest {
     }
 
     @Test
-    fun anAnimeIdIsItselfAnAnimeIdWithoutTheDatasets() = runTest {
-        assertEquals(ResolvedIds(ExternalIds(), AnimeIds(kitsu = 12268), animeEpisode = 1), resolve("kitsu:12268:1", animeIds = false))
-        assertEquals(ResolvedIds(ExternalIds(), AnimeIds(mal = 21), animeEpisode = 1100), resolve("mal:21:1100", animeIds = false))
+    fun anAnimeIdNeedsTheDatasetsOnlyWhereItsMetaDoesntNameTheImdbEpisode() = runTest {
         // With the Kitsu addon's meta, Trakt gets the IMDb episode (the sequel entry's episode 1 is IMDb's S2E1).
         assertEquals(
             ResolvedIds(ExternalIds(imdb = "tt5626028"), AnimeIds(kitsu = 12268), season = 2, episode = 1, animeEpisode = 1),
             resolve("kitsu:12268:1", meta = kitsuMeta(), animeIds = false),
         )
         assertEquals(0, mappings.loads)
+        // Without it, the datasets say where the episode is, also with no anime tracker.
+        assertEquals("tt5626028" to (2 to 1), resolve("kitsu:12268:1", animeIds = false).let { it?.ids?.imdb to it.episodeAt() })
+        assertEquals("tt5311514", resolve("kitsu:11614", "movie", animeIds = false)?.ids?.imdb)
     }
 
     @Test
     fun anAnimeEpisodeIsPlacedOnTheExternalSeasons() = runTest {
         val heroAcademia2 = ExternalIds(imdb = "tt5626028", tmdb = 65930, tvdb = 305074)
         assertEquals(
-            ResolvedIds(heroAcademia2, AnimeIds(mal = 33486, anilist = 21856, simkl = 595017, kitsu = 12268, anidb = 12233), 2, 1, animeEpisode = 1),
+            ResolvedIds(heroAcademia2, AnimeIds(mal = 33486, anilist = 21856, simkl = 595017, kitsu = 12268, anidb = 12233), 2, 1, animeEpisode = 1, tmdb = SeriesInfo(2, 1)),
             resolve("kitsu:12268:1"),
         )
         // One entry over three TVDB seasons (ranges).
@@ -133,7 +134,7 @@ class StremioTrackerIdResolverTest {
     fun specialsKeepTheirEpisodeButNoAnimeProgress() = runTest {
         // TVDB's S0E2 is an AniDB special of the 2017 entry: no list entry counts it.
         assertEquals(
-            ResolvedIds(ExternalIds(imdb = "tt5626028", tmdb = 65930, tvdb = 305074), season = 0, episode = 2),
+            ResolvedIds(ExternalIds(imdb = "tt5626028", tmdb = 65930, tvdb = 305074), season = 0, episode = 2, isAnime = true),
             resolve("tt5626028:0:2"),
         )
         // S0E3 is the 2016 OVA's (a regular AniDB episode): its ids, but a special season has no entry numbering.
@@ -174,6 +175,100 @@ class StremioTrackerIdResolverTest {
         val heroAcademia = resolve("tt5626028")
         assertEquals(ExternalIds(imdb = "tt5626028", tmdb = 65930, tvdb = 305074), heroAcademia?.ids)
         assertNull(heroAcademia?.anime)
+        assertEquals(true, heroAcademia?.isAnime, "an anime all the same")
+    }
+
+    @Test
+    fun aWholeShowIsItsOnlySeriesWhateverSpecialsAndFilmsAreFiledUnderIt() = runTest {
+        val note = StremioTrackerIdResolver(
+            InlineMappings(
+                FribbRow(type = "TV", anidb = 4563, mal = 1535, imdb = "tt0877057", tmdbTv = 13916, tvdb = 79481, tvdbSeason = 1, tmdbSeason = 1),
+                FribbRow(type = "SPECIAL", anidb = 8146, mal = 2994, imdb = "tt0877057", tmdbTv = 13916, tvdb = 79481, tvdbSeason = 0, tmdbSeason = 0),
+                lists = listOf(
+                    AnimeListEntry(4563, tvdbId = 79481, defaultTvdbSeason = SeasonRef.of(1)),
+                    AnimeListEntry(8146, tvdbId = 79481, defaultTvdbSeason = SeasonRef.of(0)),
+                ),
+            ),
+        )
+        assertEquals(1535, note.resolve(TrackerItem("tt0877057", "series", "tt0877057"), animeIds = true)?.anime?.mal)
+    }
+
+    /** Frieren: two seasons on TVDB and IMDb, one of 38 episodes on TMDB. */
+    @Test
+    fun aSequelTmdbCountsOnInItsFirstSeasonIsPlacedOnBothNumberings() = runTest {
+        val frieren = StremioTrackerIdResolver(
+            InlineMappings(
+                FribbRow(type = "TV", anidb = 17617, mal = 52991, imdb = "tt22248376", tmdbTv = 209867, tvdb = 424536, tvdbSeason = 1, tmdbSeason = 1),
+                FribbRow(
+                    type = "TV", anidb = 18886, mal = 59978, imdb = "tt22248376", tmdbTv = 209867, tvdb = 424536, tvdbSeason = 2, tmdbSeason = 1,
+                    tmdbEpisodeOffset = 28,
+                ),
+                lists = listOf(
+                    AnimeListEntry(17617, 424536, SeasonRef.of(1), tmdbTvId = 209867, tmdbSeason = SeasonRef.of(1)),
+                    AnimeListEntry(18886, 424536, SeasonRef.of(2), tmdbTvId = 209867, tmdbSeason = SeasonRef.of(1), tmdbOffset = 28),
+                ),
+            ),
+        )
+        suspend fun resolved(metaId: String, videoId: String) = frieren.resolve(TrackerItem(metaId, "series", videoId), animeIds = true)
+        // Cinemeta's, the TMDB addon's (TMDB's numbers on IMDb's id), a bare TMDB id's, and the list entry's.
+        for ((metaId, videoId) in listOf(
+            "tt22248376" to "tt22248376:2:1", "tmdb:209867" to "tt22248376:1:29", "tmdb:209867" to "tmdb:209867:1:29", "mal:59978" to "mal:59978:1",
+        )) {
+            val found = resolved(metaId, videoId)
+            assertEquals(59978 to 1, found?.anime?.mal to found?.animeEpisode, videoId)
+            assertEquals(2 to 1, found.episodeAt(), videoId)
+            assertEquals(SeriesInfo(1, 29), found?.tmdb, videoId)
+        }
+    }
+
+    @Test
+    fun aSpecialThatEndsASeasonIsNumberedOnItsEntry() = runTest {
+        // Attack on Titan's TVDB season 4: 16 and 12 episodes, then the two Final Chapters, a special on the lists.
+        fun row(anidb: Int, mal: Int, offset: Int, type: String) =
+            FribbRow(type = type, anidb = anidb, mal = mal, imdb = "tt2560140", tvdb = 267440, tvdbSeason = 4, tvdbEpisodeOffset = offset)
+        fun entry(anidb: Int, offset: Int) = AnimeListEntry(anidb, 267440, SeasonRef.of(4), episodeOffset = offset)
+        val titan = StremioTrackerIdResolver(
+            InlineMappings(
+                row(14977, 40028, 0, "TV"), row(16177, 48583, 16, "TV"), row(17303, 51535, 28, "SPECIAL"),
+                lists = listOf(entry(14977, 0), entry(16177, 16), entry(17303, 28)),
+            ),
+        )
+        for ((episode, expected) in listOf(16 to (40028 to 16), 28 to (48583 to 12), 29 to (51535 to 1), 30 to (51535 to 2))) {
+            val found = titan.resolve(TrackerItem("tt2560140", "series", "tt2560140:4:$episode"), animeIds = true)
+            assertEquals(expected, found?.anime?.mal to found?.animeEpisode)
+        }
+        // K-On!'s 13th episode: a special on AniDB, the entry's last on the other lists.
+        val kOn = StremioTrackerIdResolver(
+            InlineMappings(
+                FribbRow(type = "TV", anidb = 6257, mal = 5680, imdb = "tt1410218", tvdb = 85240, tvdbSeason = 1),
+                lists = listOf(
+                    AnimeListEntry(
+                        6257, 85240, SeasonRef.of(1),
+                        mappings = listOf(AnimeListEpisodeMapping(0, AnimeListProvider.TVDB, 1, explicit = listOf(AnimeListExplicitEpisode(1, listOf(13))))),
+                    ),
+                ),
+            ),
+        )
+        val last = kOn.resolve(TrackerItem("tt1410218", "series", "tt1410218:1:13"), animeIds = true)
+        assertEquals(5680 to 13, last?.anime?.mal to last?.animeEpisode)
+    }
+
+    /** Unlimited Blade Works: AniDB's episode 1 is the prologue, a special everywhere else. */
+    @Test
+    fun aPrologueOnlyAniDbCountsMovesNoOtherListsNumbers() = runTest {
+        assertEquals(22297 to 11, resolve("tt3621796:1:11").let { it?.anime?.mal to it?.animeEpisode })
+        assertEquals(1 to 1, resolve("kitsu:7882:1").episodeAt())
+        assertEquals(1 to 12, resolve("mal:22297:12").episodeAt())
+        // The addon's own IMDb episode comes before the datasets' place.
+        val named = meta("kitsu:7882", videos = listOf(Video("kitsu:7882:12", imdb = ImdbEpisode("tt3621796", 2, 3))))
+        assertEquals(2 to 3, resolve("kitsu:7882:12", meta = named).episodeAt())
+    }
+
+    @Test
+    fun aLaterFilmOfARowOfSeveralTakesNoneOfTheFirstOnesIds() = runTest {
+        // The excerpt's Galaxy Railroad row names several films, tt1920940 first.
+        assertEquals(ResolvedIds(ExternalIds(imdb = "tt0089206"), isAnime = true), resolve("tt0089206", "movie"))
+        assertEquals(37585, resolve("tt1920940", "movie")?.ids?.tmdb)
     }
 
     @Test

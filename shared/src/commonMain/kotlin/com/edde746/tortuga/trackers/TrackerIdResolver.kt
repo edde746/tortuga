@@ -1,6 +1,7 @@
 package com.edde746.tortuga.trackers
 
 import com.edde746.tortuga.model.MetaItem
+import com.edde746.tortuga.model.SeriesInfo
 import com.edde746.tortuga.model.StremioId
 import dev.edde746.trackers.AnimeIds
 import dev.edde746.trackers.ExternalIds
@@ -30,10 +31,14 @@ data class TrackerItem(
  *
  * @param ids movie- or show-level external ids.
  * @param anime anime-list ids, when the item is an anime the datasets (or the Stremio id) know.
- * @param season the episode in the external ids' numbering (IMDb/TVDB), for Trakt, Simkl and MDBList.
+ * @param season the episode in the external ids' numbering (IMDb/TVDB), for Simkl; for Trakt and MDBList, which count as
+ *   TMDB does, where [tmdb] doesn't say otherwise.
  * @param episode as [season].
  * @param animeEpisode the episode's number on the anime list entry, for MyAnimeList and AniList.
  * @param animeProgress episodes watched on the entry, this one included, when known (otherwise [animeEpisode]).
+ * @param tmdb an anime's episode on TMDB's seasons, as the datasets count it: from 1 in each season.
+ * @param isAnime the title is an anime, also where no single list entry is it ([anime] is null): a whole show of several
+ *   seasons, a special, one of a series of films.
  */
 data class ResolvedIds(
     val ids: ExternalIds,
@@ -42,14 +47,17 @@ data class ResolvedIds(
     val episode: Int? = null,
     val animeEpisode: Int? = null,
     val animeProgress: Int? = null,
+    val tmdb: SeriesInfo? = null,
+    val isAnime: Boolean = anime != null,
 )
 
 /** Maps Stremio ids to the ids each tracker service takes. Implemented in `trackers/ids`. */
 interface TrackerIdResolver {
     /**
-     * The ids for [item], or `null` when no service could identify it. With [animeIds] (an anime tracker is active),
-     * anime ids are resolved too, which may download the mapping datasets; without it they are left out unless the
-     * Stremio id itself is one.
+     * The ids for [item], or `null` when no service could identify it. With [animeIds] (an anime tracker is active, or
+     * one that counts an anime's episodes differently), anime ids and an episode's place on both numberings are resolved
+     * too, which may download the mapping datasets; without it they are left out unless the Stremio id itself is an
+     * anime list's.
      *
      * Throws only for failures worth a warning (a dataset download failing); an unknown item is `null`.
      */

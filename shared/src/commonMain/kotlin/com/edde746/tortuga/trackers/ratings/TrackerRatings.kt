@@ -29,7 +29,8 @@ import kotlin.time.TimeSource
  *
  * Every connected tracker is asked at once, each with one request (two where the service first maps the title's ids
  * to its own: Simkl always, Trakt without an IMDb id), and the answers come in as they arrive. MyAnimeList and AniList
- * wait for the title's anime ids (which may download the mapping datasets); the others don't.
+ * wait for the title's anime ids (which may download the mapping datasets); the others only for an anime addon's title
+ * that doesn't name its IMDb or TMDB one.
  *
  * Answers are kept per service and title for [TTL] (the services refresh their scores daily at most), the
  * [CAPACITY] most recently used; a title a service doesn't know is kept as such. A failed or rate-limited request

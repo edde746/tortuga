@@ -13,6 +13,7 @@ import com.edde746.tortuga.sync.account.SyncApi
 import com.edde746.tortuga.trackers.ids.AnimeEntryTitles
 import com.edde746.tortuga.trackers.ids.AnimeMappings
 import com.edde746.tortuga.trackers.ids.StremioTrackerIdResolver
+import com.edde746.tortuga.trackers.ids.TraktEpisodes
 import com.edde746.tortuga.trackers.relay.OAuthRelayClient
 import dev.edde746.trackers.TrackerService
 import io.ktor.client.HttpClient
@@ -65,6 +66,7 @@ internal fun AppGraph.installTrackers(
         providers = trackerProviders(serviceHttp, config),
         clientIds = TrackerService.entries.associateWith { config.clientId(it) },
         resolver = StremioTrackerIdResolver(mappings),
+        traktEpisodes = config.traktClientId.takeIf { it.isNotBlank() }?.let { TraktEpisodes(serviceHttp, it) },
         animeTitles = AnimeEntryTitles(mappings.source),
         relay = config.relayBaseUrl.takeIf { it.isNotBlank() }?.let { OAuthRelayClient(http, it, device.name) },
         simkl = data.simklCache,

@@ -37,11 +37,20 @@ internal class AnimeListsIndex(private val entries: List<AnimeListEntry>) {
 
     /**
      * The AniDB episode a TVDB (or, failing that, TMDB) [season]/[episode] is, when the entries of that series agree
-     * on one: explicit episode lists beat ranges, which beat an entry's default season.
+     * on one: explicit episode lists beat ranges, which beat an entry's default season (of several, the one that starts
+     * last before [episode]). With [numbering] TMDB's, [season] and [episode] are TMDB's, and are read as TVDB's only
+     * when the mapping has nothing of the series on TMDB.
      */
-    fun lookupEpisode(tvdbId: Int?, tmdbId: Int?, season: Int?, episode: Int?): AnimeEpisodeMatch? {
+    fun lookupEpisode(
+        tvdbId: Int?,
+        tmdbId: Int?,
+        season: Int?,
+        episode: Int?,
+        numbering: AnimeListProvider = AnimeListProvider.TVDB,
+    ): AnimeEpisodeMatch? {
         if (season == null || episode == null || episode <= 0) return null
-        if (tvdbId != null) {
+        val onTmdb = numbering == AnimeListProvider.TMDB && byTmdbTv[tmdbId].orEmpty().any { it.isPlacedOn(AnimeListProvider.TMDB) }
+        if (tvdbId != null && !onTmdb) {
             selectMatch(matches(byTvdb[tvdbId], AnimeListProvider.TVDB, season, episode))?.let { return it }
         }
         if (tmdbId != null) return selectMatch(matches(byTmdbTv[tmdbId], AnimeListProvider.TMDB, season, episode))
@@ -71,7 +80,12 @@ internal class AnimeListsIndex(private val entries: List<AnimeListEntry>) {
     private fun selectMatch(matches: List<AnimeEpisodeMatch>): AnimeEpisodeMatch? {
         if (matches.isEmpty()) return null
         val best = matches.minOf { it.kind.ordinal }
-        val candidates = matches.filter { it.kind.ordinal == best }
+        var candidates = matches.filter { it.kind.ordinal == best }
+        // Default seasons have no end: of a season's cours, all that start before the episode match it.
+        if (best == AnimeListMatchKind.DEFAULT_MAPPING.ordinal) {
+            val nearest = candidates.minOf { it.anidbEpisode }
+            candidates = candidates.filter { it.anidbEpisode == nearest }
+        }
         val first = candidates.first()
         return first.takeIf { candidates.all(first::sameEpisode) }
     }
@@ -323,6 +337,19 @@ internal class AnimeListEntry(
         val season = default?.number ?: return null
         val episode = anidbEpisode + defaultOffset(provider)
         return if (episode > 0) ExternalEpisode(provider, season, episode) else null
+    }
+
+    /** Whether the mapping places any of this entry on [provider]'s seasons. */
+    fun isPlacedOn(provider: AnimeListProvider): Boolean = defaultSeason(provider) != null || mappings.any { it.provider == provider }
+
+    /**
+     * Regular AniDB episodes before the first one the other lists count: 1 where AniDB's episode 1 is a prologue
+     * [provider] files under its specials, which MyAnimeList, AniList and Kitsu keep out of the entry's numbering.
+     */
+    fun prologueOn(provider: AnimeListProvider): Int {
+        val first = externalEpisode(provider, 1) ?: return 0
+        val second = externalEpisode(provider, 2) ?: return 0
+        return if (first.season == 0 && second.season > 0) 1 else 0
     }
 
     private fun defaultSeason(provider: AnimeListProvider) = when (provider) {

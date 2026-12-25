@@ -48,13 +48,21 @@ internal data class FribbRow(
     /**
      * Where [entryEpisode] of this entry lies on [provider]'s seasons: Anime-Lists' mapping when [lists] has the entry
      * (no answer where it numbers absolutely or has no series there), else Fribb's season and episode offset.
+     * [entryEpisode] is AniDB's own number ([anidbNumber]) or the other lists', which leave a prologue out
+     * ([AnimeListEntry.prologueOn]).
      */
-    fun episodeOn(provider: AnimeListProvider, entryEpisode: Int, lists: AnimeListsIndex?): ExternalEpisode? {
-        if (anidb != null && lists != null && anidb in lists.byAnidb) return lists.externalEpisode(anidb, provider, entryEpisode)
-        val season = (if (provider == AnimeListProvider.TVDB) tvdbSeason else tmdbSeason) ?: return null
-        val offset = (if (provider == AnimeListProvider.TVDB) tvdbEpisodeOffset else tmdbEpisodeOffset) ?: 0
-        return ExternalEpisode(provider, season, entryEpisode + offset)
+    fun episodeOn(provider: AnimeListProvider, entryEpisode: Int, lists: AnimeListsIndex?, anidbNumber: Boolean = false): ExternalEpisode? {
+        val entry = lists?.byAnidb?.get(anidb)
+        if (entry != null) return lists.externalEpisode(entry.anidbId, provider, if (anidbNumber) entryEpisode else entryEpisode + entry.prologueOn(provider))
+        val season = seasonOn(provider) ?: return null
+        return ExternalEpisode(provider, season, entryEpisode + offsetOn(provider))
     }
+
+    /** The season of [provider] this entry is. */
+    fun seasonOn(provider: AnimeListProvider): Int? = if (provider == AnimeListProvider.TVDB) tvdbSeason else tmdbSeason
+
+    /** Episodes of [seasonOn]'s season before this entry's first. */
+    fun offsetOn(provider: AnimeListProvider): Int = (if (provider == AnimeListProvider.TVDB) tvdbEpisodeOffset else tmdbEpisodeOffset) ?: 0
 }
 
 /**

@@ -52,7 +52,10 @@ internal class AnimeEntryTitles(private val mappings: AnimeMappingSource) {
         }
         val lists = if (row.anidb != null) animeLists?.await() else null
         fun at(id: String, provider: AnimeListProvider) =
-            EntryTitle(SERIES, id, row.episodeOn(provider, episode, lists)?.let { "$id:${it.season}:${it.episode}" })
+            EntryTitle(
+                SERIES, id,
+                row.episodeOn(provider, episode, lists, anidbNumber = entry.list == StremioId.AnimeList.ANIDB)?.let { "$id:${it.season}:${it.episode}" },
+            )
         listOfNotNull(
             row.imdb?.let { at(it, AnimeListProvider.TVDB) },
             row.tmdbTv?.let { at("$TMDB_PREFIX$it", AnimeListProvider.TMDB) },

@@ -4,6 +4,7 @@ import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.model.MetaItemPreview
 import com.edde746.tortuga.model.SeriesInfo
 import com.edde746.tortuga.model.Video
+import com.edde746.tortuga.trackers.ids.AnimeListEntry
 import com.edde746.tortuga.trackers.ids.AnimeListsIndex
 import com.edde746.tortuga.trackers.ids.AnimeMappingSource
 import com.edde746.tortuga.trackers.ids.FixtureMappings
@@ -275,11 +276,11 @@ private class MalList(scope: TestScope, private val progress: MutableMap<Int, In
 /** What the list answers a request. */
 private class Answer(val status: Int, val body: String = "", val headers: Map<String, String> = emptyMap())
 
-/** Fribb rows given inline, which Anime-Lists has no entry for. */
-internal class InlineMappings(vararg rows: FribbRow) : AnimeMappingSource {
+/** Fribb rows given inline, with Anime-Lists' [lists] entries for them, if any. */
+internal class InlineMappings(vararg rows: FribbRow, private val lists: List<AnimeListEntry>? = null) : AnimeMappingSource {
     private val fribb = FribbIndex.Builder().apply { rows.forEach { add(it) } }.build()
 
     override suspend fun fribb(): FribbIndex = fribb
 
-    override suspend fun animeLists(): AnimeListsIndex? = null
+    override suspend fun animeLists(): AnimeListsIndex? = lists?.let(::AnimeListsIndex)
 }
