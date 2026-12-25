@@ -114,6 +114,11 @@ class SyncStore internal constructor(private val db: Db) {
         }.sortedWith(DIRTY_ORDER).take(limit).map { it.encode() }
     }
 
+    /** The local changes to live profiles the server has, oldest first; [dirtyRecords] gives them too. */
+    suspend fun dirtyProfileEdits(): List<DirtyRecord> = db.read {
+        profileQueries.selectDirtyEdits().executeAsList().map { it.toDirty() }
+    }
+
     /** A dirty row by its place in [dirtyRecords]'s order, [encode]d only once it makes the page. */
     private class Dirty(hlc: String, val recordId: String, val encode: () -> DirtyRecord) {
         val hlc: Hlc = Hlc.parse(hlc)

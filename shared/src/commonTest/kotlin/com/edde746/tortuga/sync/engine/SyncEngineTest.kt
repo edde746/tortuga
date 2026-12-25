@@ -240,6 +240,41 @@ class SyncEngineTest {
     }
 
     @Test
+    fun aProfileAnEditBringsBackReachesTheServerBeforeItsRecords() = runTest {
+        val (phone, tv) = pair()
+        phone.use {
+            tv.use {
+                val profile = phone.data.profiles.create("Wednesday", null)
+                phone.sync()
+                tv.sync()
+                phone.data.profiles.delete(profile.id)
+                phone.sync()
+
+                // The TV, which hasn't heard of it, adds a whole batch of titles and then renames the profile.
+                testScheduler.advanceTimeBy(1_000)
+                val titles = List(SyncProtocol.MAX_WRITES_PER_PUSH) { "tt${it + 1}" }
+                titles.forEach { tv.data.library.addToLibrary(profile.id, movie(it)) }
+                tv.data.profiles.rename(profile.id, "Thursday")
+                // It pushes without a pull, and the phone, open meanwhile, syncs before its second and its third push.
+                server.beforeNextPush = {
+                    server.beforeNextPush = {
+                        phone.sync()
+                        server.beforeNextPush = { phone.sync() }
+                    }
+                }
+                assertEquals(SyncStatus.Kind.Idle, tv.engine.pushNow().kind)
+                server.beforeNextPush = null
+                phone.sync()
+                tv.sync()
+                for (device in listOf(phone, tv)) {
+                    assertEquals(listOf("Thursday"), device.data.profiles.profiles().map { it.name }, device.name)
+                    assertEquals(emptyList(), titles.filter { device.data.library.item(profile.id, it) == null }, "${device.name} lost")
+                }
+            }
+        }
+    }
+
+    @Test
     fun aTrackerSwitchTurnedOffOnOneDeviceIsOffOnTheOtherAndEachSwitchKeepsItsOwnChange() = runTest {
         val (phone, tv) = pair()
         phone.use {

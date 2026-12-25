@@ -98,8 +98,8 @@ data class SyncEngineConfig(
  *    refused for drift is accepted from; while one is refused for drift the status says a clock is wrong
  *    ([SyncStatus.Failure.CLOCK_WRONG]). After the last page, unless a record is held back, what a deleted profile
  *    still owns becomes tombstones ([com.edde746.tortuga.data.sync.SyncStore.deleteOrphans]).
- * 2. Push: dirty records oldest first (by HLC, then record id), in batches of at most
- *    [SyncProtocol.MAX_WRITES_PER_PUSH] writes and under [SyncProtocol.MAX_REQUEST_BYTES]. Accepted writes are
+ * 2. Push: edits of profiles the server has, then every dirty record oldest first (by HLC, then record id), in batches
+ *    of at most [SyncProtocol.MAX_WRITES_PER_PUSH] writes and under [SyncProtocol.MAX_REQUEST_BYTES]. Accepted writes are
  *    acknowledged; a stale write's current record is merged (furthest progress wins, else last writer by HLC), which
  *    leaves the merge dirty on the returned version, and the push repeats (at most [SyncEngineConfig.maxPushRounds]
  *    rounds). A stale write whose current record can't be merged (refused for clock drift, which the status reports
@@ -582,23 +582,32 @@ class SyncEngine internal constructor(
         val tooLarge = HashMap<String, RecordKey>()
         // Stale writes whose current record couldn't be merged: sent again, they would get the same answer.
         val unmerged = HashSet<String>()
+        /** Pushes [dirty] but for the records above; true when stale answers were merged. */
+        suspend fun send(dirty: List<DirtyRecord>): Boolean {
+            val batches = withContext(cpu) {
+                batches(
+                    dirty.filter { it.recordId !in tooLarge && it.recordId !in unmerged }.mapNotNull { record ->
+                        write(record).also { if (it == null) tooLarge[record.recordId] = record.key }
+                    },
+                )
+            }
+            var merged = false
+            for (batch in batches) {
+                if (pushBatch(target, batch, unmerged)) merged = true
+            }
+            return merged
+        }
         repeat(config.maxPushRounds) {
+            // Settled before anything else goes: such an edit may bring back a profile another device deleted, and that
+            // device deletes the profile's records that reach it before the edit ([SyncStore.deleteOrphans]).
+            if (send(data.sync.dirtyProfileEdits())) return@repeat
             var after: DirtyRecord? = null
             var merged = false
             while (true) {
                 val dirty = data.sync.dirtyRecords(after, SyncProtocol.MAX_WRITES_PER_PUSH)
                 if (dirty.isEmpty()) break
                 after = dirty.last()
-                val batches = withContext(cpu) {
-                    batches(
-                        dirty.filter { it.recordId !in tooLarge && it.recordId !in unmerged }.mapNotNull { record ->
-                            write(record).also { if (it == null) tooLarge[record.recordId] = record.key }
-                        },
-                    )
-                }
-                for (batch in batches) {
-                    if (pushBatch(target, batch, unmerged)) merged = true
-                }
+                if (send(dirty)) merged = true
             }
             if (!merged) {
                 if (tooLarge.isNotEmpty()) throw RecordsTooLarge(tooLarge.values)

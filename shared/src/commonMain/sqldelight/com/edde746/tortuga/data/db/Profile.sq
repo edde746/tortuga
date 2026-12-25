@@ -54,6 +54,11 @@ selectDirty:
 SELECT * FROM profile WHERE dirty = 1 AND (hlc > :afterHlc OR (hlc = :afterHlc AND record_id > :afterId))
 ORDER BY hlc, record_id LIMIT :limit;
 
+-- Edits of profiles the server has, which are pushed before everything else (data/sync/SyncStore.kt). Not
+-- `IS NOT NULL`: SQLDelight would give the rows a type of their own.
+selectDirtyEdits:
+SELECT * FROM profile WHERE dirty = 1 AND deleted = 0 AND server_version > 0 ORDER BY hlc, record_id;
+
 markPushed {
     UPDATE profile SET server_version = :serverVersion WHERE record_id = :recordId;
     UPDATE profile SET dirty = 0 WHERE record_id = :recordId AND hlc = :hlc;
