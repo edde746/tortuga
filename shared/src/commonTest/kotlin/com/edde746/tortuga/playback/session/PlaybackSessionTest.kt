@@ -656,6 +656,51 @@ class PlaybackSessionTest {
         assertEquals(false, h.engine.state.paused, "the next episode plays")
     }
 
+    /** The first episode playing, the second's link taking ten seconds to resolve. */
+    private fun SessionHarness.playWithASlowNextEpisode() {
+        redirectLinks()
+        routes["streams.example.com"] = { json("""{"streams":[{"url":"https://slow.example/e2","behaviorHints":{"bingeGroup":"hq-1080"}}]}""") }
+        routes["slow.example"] = {
+            delay(10.seconds)
+            redirect("https://cdn.example/e2.mkv")
+        }
+        open(firstEpisode(urlStream("https://addon.example/e1", bingeGroup = "hq-1080")), duration = 3000.0)
+        playTo(30.0)
+    }
+
+    @Test
+    fun theEpisodeLeftIsNoLongerHeardWhileTheNextResolves() = runTest {
+        val h = SessionHarness(this)
+        h.playWithASlowNextEpisode()
+        h.session.playNextEpisode()
+        h.settle()
+        assertTrue(h.session.info.value.resolving)
+        assertFalse(h.engine.holdsFile)
+        assertFalse(h.engine.state.paused, "the player waits for the next episode, not paused")
+        assertEquals(30_000, h.item(SERIES.id)!!.state.overallTimeWatched, "saved as it was left")
+
+        h.advance(10.seconds)
+        assertEquals("https://cdn.example/e2.mkv", h.engine.loads.last().url)
+        assertFalse(h.engine.state.paused)
+    }
+
+    @Test
+    fun aPauseGivenWhileTheNextEpisodeResolvesHoldsItAndPlayTakesItBack() = runTest {
+        for (playsAgain in listOf(false, true)) {
+            val h = SessionHarness(this)
+            h.playWithASlowNextEpisode()
+            h.session.playNextEpisode()
+            h.advance(2.seconds)
+            h.session.playerEngine.setPaused(true)
+            if (playsAgain) h.session.playerEngine.setPaused(false)
+            h.advance(10.seconds)
+            assertEquals(2, h.engine.loads.size)
+            assertEquals(!playsAgain, h.engine.state.paused)
+            h.session.close()
+            h.settle()
+        }
+    }
+
     @Test
     fun withoutABingeMatchTheNextEpisodePlaysItsRememberedFileWithTheLinkItsAddonGivesNow() = runTest {
         val h = SessionHarness(this)

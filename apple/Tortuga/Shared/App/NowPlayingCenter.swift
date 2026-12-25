@@ -47,6 +47,11 @@ final class NowPlayingCenter: @preconcurrency MediaControlsHost {
     @ObservationIgnored private var lastPlayPause: TimeInterval = -.infinity
     #endif
 
+    #if os(iOS)
+    /// The time asked of iOS while the playback waits for data (`keepRunning`).
+    @ObservationIgnored private var waiting = UIBackgroundTaskIdentifier.invalid
+    #endif
+
     /// - Parameter seekSeconds: the skip buttons' step, the player's own seek step.
     init(seekSeconds: Double) {
         self.seekSeconds = seekSeconds
@@ -67,6 +72,9 @@ final class NowPlayingCenter: @preconcurrency MediaControlsHost {
         center.previousTrackCommand.isEnabled = nowPlaying.canSkipPrevious
         loadArtwork(nowPlaying.artworkUrl)
         publish()
+        #if os(iOS)
+        keepRunning(nowPlaying.status == .buffering)
+        #endif
         onChange?()
     }
 
@@ -84,8 +92,25 @@ final class NowPlayingCenter: @preconcurrency MediaControlsHost {
         #if DEBUG
         published = ""
         #endif
+        #if os(iOS)
+        keepRunning(false)
+        #endif
         onChange?()
     }
+
+    #if os(iOS)
+    /// In the background only sound keeps the app running, and there is none while the next episode's stream resolves and
+    /// opens: until then, the time iOS gives a background task.
+    private func keepRunning(_ needed: Bool) {
+        let application = UIApplication.shared
+        if needed, waiting == .invalid {
+            waiting = application.beginBackgroundTask(withName: "Opening a video") { [weak self] in self?.keepRunning(false) }
+        } else if !needed, waiting != .invalid {
+            application.endBackgroundTask(waiting)
+            waiting = .invalid
+        }
+    }
+    #endif
 
     /// For Android's audio focus; nothing here.
     func userPaused() {}

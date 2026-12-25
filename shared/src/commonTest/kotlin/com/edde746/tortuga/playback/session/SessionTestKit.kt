@@ -86,6 +86,10 @@ internal class ScriptedEngine : PlayerEngine {
     val subtitleStyles = mutableListOf<SubtitleStyle>()
     var released = false
 
+    /** A file is in the engine, heard while it isn't paused: from its load until [stop] or another load's failure. */
+    var holdsFile = false
+        private set
+
     /** The tracks the next [open] file has. */
     var fileTracks: List<Track> = emptyList()
 
@@ -125,6 +129,7 @@ internal class ScriptedEngine : PlayerEngine {
 
     override fun load(request: LoadRequest): Long {
         loads += request
+        holdsFile = true
         val id = loads.size.toLong()
         report {
             it.copy(
@@ -158,7 +163,12 @@ internal class ScriptedEngine : PlayerEngine {
     override fun setVideoLayout(layout: VideoLayout) = Unit
     override fun setAudioNormalization(enabled: Boolean) = Unit
     override fun setAudioChannels(channels: AudioChannels, downmix: Downmix) = Unit
-    override fun stop() = Unit
+
+    /** As mpv: the file is gone with its position, length and tracks; the lifecycle still says it showed a frame. */
+    override fun stop() {
+        holdsFile = false
+        report { it.copy(eof = false, buffering = false, positionSeconds = 0.0, durationSeconds = 0.0, tracks = emptyList(), chapters = emptyList()) }
+    }
     override fun setShaders(paths: List<String>) = Unit
     override fun setAudioDevice(name: String) = Unit
     override fun setStatsWanted(wanted: Boolean) = Unit

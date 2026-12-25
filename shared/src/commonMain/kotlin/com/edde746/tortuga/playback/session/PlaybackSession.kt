@@ -81,6 +81,9 @@ import kotlin.time.TimeSource
  *   request ([StreamResolver.resolveHead]), that runs while the engine opens the file, and the external subtitles'
  *   lookup and the file's report as open ([openedFile]) wait for it; a tail request that fails leaves the file without
  *   a hash.
+ * - The file left falls silent at once ([leaveFile]): the engine unloads it as another attempt begins, while the next
+ *   stream still resolves, and as a failure shows. A pause given while a stream resolves or loads holds its file
+ *   ([load]); an attempt itself (another video, another stream, a retry) asks to play.
  * - Each file loads with this device's decoding and cache options as they are when it loads ([PlaybackOptions]): a
  *   setting changed meanwhile applies from the next file (a retry, another stream, the next episode), never to the
  *   file playing.
@@ -246,7 +249,10 @@ class PlaybackSession internal constructor(
     /** The request's own stream opened in the engine at least once. */
     private var opened = false
 
-    /** The next file loads paused ([PlayRequest.startPaused]): the first file of a request only, not a reload. */
+    /**
+     * The next file loads paused whatever is asked meanwhile ([PlayRequest.startPaused]): the first file of a request
+     * only, not a reload.
+     */
     private var holdNextLoad = false
     private var openedSerial = 0
 
@@ -338,6 +344,7 @@ class PlaybackSession internal constructor(
     fun start(request: PlayRequest) {
         check(!closed) { "the session is closed" }
         leaveVideo()
+        leaveFile(request.startPaused)
         begin(request)
     }
 
@@ -376,6 +383,8 @@ class PlaybackSession internal constructor(
         if (closed) return
         expiry = ExpiryState.FirstResolution
         val local = currentLocal
+        saveProgress()
+        leaveFile()
         restart { open(choice, local, position) }
     }
 
@@ -389,6 +398,8 @@ class PlaybackSession internal constructor(
         if (picks != null && request != null && from != null && request.purpose == PlayPurpose.WATCH) {
             pickWatch = picks.playerPick(request.meta, request.videoId, from, choice, alternatives.toList())?.let(::watchPick)
         }
+        saveProgress()
+        leaveFile()
         switchStream(choice)
         restart { resolveAndLoad(choice, position) }
     }
@@ -403,6 +414,7 @@ class PlaybackSession internal constructor(
     override fun watchErrorVideo() {
         val sent = sentErrorVideo ?: return
         if (closed || current != sent.choice) return
+        leaveFile()
         restart { load(sent.choice, sent.stream, 0.0, errorVideo = sent.sign) }
     }
 
@@ -433,7 +445,7 @@ class PlaybackSession internal constructor(
         saveProgress()
         stopObserved()
         if (advance != null && !probing) recorder.write(advance)
-        closeFile()
+        leaveFile(request.startPaused)
         updateInfo { it.copy(resolving = true, failure = null) }
         restart {
             val picked = pick.await()
@@ -703,6 +715,17 @@ class PlaybackSession internal constructor(
         }
     }
 
+    /**
+     * Leaves the file for a new attempt: the engine unloads it, so it isn't heard while the next stream resolves (which
+     * can take a minute), and no pause of before holds the next file, mpv's own at the end of a file included. With
+     * [startPaused] the next file opens paused anyway ([holdNextLoad]) and the pause stays as it is.
+     */
+    private fun leaveFile(startPaused: Boolean = false) {
+        closeFile()
+        engine.stop()
+        if (!startPaused) engine.setPaused(false)
+    }
+
     /** Forgets the file in the engine: its reports no longer count. */
     private fun closeFile() {
         file?.hashing?.cancel()
@@ -770,8 +793,9 @@ class PlaybackSession internal constructor(
 
     /**
      * Opens [stream] at [startAt], unless the resolve found it is an error video ([showErrorVideo]); [errorVideo] opens
-     * one anyway, for its message ([watchErrorVideo]): it is never recorded. With [keepPause] a playback the viewer
-     * paused stays paused: a load they didn't ask for.
+     * one anyway, for its message ([watchErrorVideo]): it is never recorded. The file holds the pause asked for since
+     * the attempt began ([SessionEngine.pauseAsked]): the viewer's, a call's or the sleep timer's while the stream
+     * resolved, or one a fresh link replaces.
      */
     private suspend fun load(
         choice: StreamChoice,
@@ -780,7 +804,6 @@ class PlaybackSession internal constructor(
         local: LocalVideo? = null,
         pendingHash: (suspend () -> String?)? = null,
         errorVideo: ErrorVideoSign? = null,
-        keepPause: Boolean = false,
     ) {
         // Read before anything about the file changes: a cancelled attempt leaves the session as it was.
         val options = playbackOptions()
@@ -794,15 +817,13 @@ class PlaybackSession internal constructor(
         duration = 0.0
         if (startAt > 0) expectPosition(startAt)
         updateInfo { it.copy(resolving = false, failure = null, live = live(file), judging = true) }
-        val hold = if (keepPause) engine.pauseAsked else holdNextLoad
+        val hold = holdNextLoad || engine.pauseAsked
         holdNextLoad = false
         file.loadId = engine.load(loadRequest(request, file, startAt))
-        // mpv keeps `pause` across files: a new file starts playing, unless the request's first file opens paused or
-        // the viewer paused the one a fresh link replaces.
-        // Written after the load: at the end of a file mpv (keep-open) pauses again on its own until a load replaces
-        // it, so a play written before the load could be undone and carried into the next file paused. Written every
-        // time: that pause may not have been reported yet when the next file loads (an up next that runs out at the
-        // end), so the reported state can't say whether one is needed.
+        // mpv keeps `pause` across files. Written after the load: at the end of a file mpv (keep-open) pauses again on
+        // its own until a load replaces it, so a play written before the load could be undone and carried into the next
+        // file paused. Written every time: that pause may not have been reported yet when the next file loads (an up
+        // next that runs out at the end), so the reported state can't say whether one is needed.
         engine.setPaused(hold)
         // A download's subtitles were saved with it: the addons aren't asked; nor for an error video's message.
         when {
@@ -1295,6 +1316,9 @@ class PlaybackSession internal constructor(
             is ExpiryDecision.ReResolve -> {
                 saveProgress()
                 closeFile()
+                // mpv paused by itself where the stream was cut short: only a pause asked for shows and holds.
+                engine.stop()
+                engine.setPaused(engine.pauseAsked)
                 val choice = file.choice
                 updateInfo { it.copy(resolving = true) }
                 restart { reResolve(choice) }
@@ -1311,7 +1335,7 @@ class PlaybackSession internal constructor(
         when (val decision = step.decision) {
             is ExpiryDecision.Reload -> {
                 val pendingHash = (result as? ResolveResult.Resolved)?.pendingHash
-                load(choice, decision.stream, decision.resumeAtSeconds, pendingHash = pendingHash, keepPause = true)
+                load(choice, decision.stream, decision.resumeAtSeconds, pendingHash = pendingHash)
             }
             is ExpiryDecision.Surface -> fail(decision.failure)
             ExpiryDecision.Ignore, is ExpiryDecision.ReResolve -> {}
