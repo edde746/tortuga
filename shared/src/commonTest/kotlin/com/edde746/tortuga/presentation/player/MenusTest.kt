@@ -352,6 +352,17 @@ class MenusTest {
     }
 
     @Test
+    fun onlyTheSpeedTheViewerPicksOutsideARoomIsTheTitles() = playerTest {
+        playing()
+        dispatch(PlayerCommand.SetSpeed(1.5))
+        dispatch(PlayerCommand.HoldSpeed)
+        dispatch(PlayerCommand.ReleaseSpeed)
+        store.attachWatch(FakeWatch(canControl = true, canChangeEpisode = true).apply { routesControls = true })
+        dispatch(PlayerCommand.SetSpeed(2.0))
+        assertEquals(listOf(1.5), session.speedPicks)
+    }
+
+    @Test
     fun theInfoPanelDescribesVideoAudioDecoderAndCache() = playerTest {
         playing()
         engineState {

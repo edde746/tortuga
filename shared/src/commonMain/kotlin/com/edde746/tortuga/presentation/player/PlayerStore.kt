@@ -1059,9 +1059,10 @@ class PlayerStore(
         host.setFullscreen(fullscreen)
     }
 
-    /** The viewer's speed: the room's too, in a room. */
+    /** The viewer's speed: the room's too, in a room, else the title's from now on. */
     private fun applySpeed(value: Double) {
         setSpeed(value)
+        if (watch?.routesControls != true) session.onSpeedSelected(value)
         if (menu == null) showOsd(T.player.osd.speed(PlayerText.speed(value)))
     }
 

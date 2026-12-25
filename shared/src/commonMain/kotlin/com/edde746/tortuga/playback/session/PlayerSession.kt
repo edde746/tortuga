@@ -76,6 +76,12 @@ interface PlayerSession {
     fun onSecondSubtitleSelected(id: Long?)
 
     /**
+     * The user picked the playback speed [speed] outside a watch-together room: the title's next player opens at it
+     * (never a live one's, which plays at the stream's pace).
+     */
+    fun onSpeedSelected(speed: Double)
+
+    /**
      * The user picked [SessionInfo.moreSubtitles]' subtitle at [url]: the session adds it to the file and selects it
      * once the engine lists it, as a pick of the user's ([onTrackSelected]).
      */

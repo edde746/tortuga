@@ -209,6 +209,20 @@ class AppSessionTest {
     }
 
     @Test
+    fun theSpeedPickedInATitleIsItsNextPlayersNotAnotherTitles() = runTest {
+        val (app, platform) = app()
+        app.playback.play(downloaded("tt1:1:1"))
+        runCurrent()
+        assertNotNull(app.state.value.playback).store.dispatch(PlayerCommand.SetSpeed(1.5))
+        for (request in listOf(downloaded("tt1:1:2"), MOVIE_REQUEST)) {
+            assertNotNull(app.state.value.playback).store.dispatch(PlayerCommand.Close)
+            app.playback.play(request)
+            runCurrent()
+        }
+        assertEquals(listOf(1.5, 1.5, 1.0), platform.playbacks.map { it.scripted.state.speed })
+    }
+
+    @Test
     fun theTrackPicksGoOnToTheTitlesLaterPlayersNotToAnotherTitle() = runTest {
         val (app, platform) = app()
         app.playback.play(downloaded("tt1:1:1"))

@@ -95,9 +95,9 @@ import kotlin.time.TimeSource
  *   are added once the file is open, the best in the picked language (below) and the profile's; the others wait in
  *   [SessionInfo.moreSubtitles] until the user adds one ([addSubtitle]). A kind the user picks is left alone for the
  *   file, and the pick (subtitles off included) carries to the title's next files ([trackCarries]): the next or
- *   previous episode, another stream, a reload, the title played again in a later player. Each file takes the track
- *   that matches the pick best, chosen again as added subtitles arrive until the user picks in it; a file with nothing
- *   in the picked language follows the languages.
+ *   previous episode, another stream, a reload, the title played again in a later player (which also opens at the speed
+ *   the user picked, [onSpeedSelected]). Each file takes the track that matches the pick best, chosen again as added
+ *   subtitles arrive until the user picks in it; a file with nothing in the picked language follows the languages.
  * - The second subtitle (shown at the top of the picture) is chosen the same way, apart: the user's pick carried, else
  *   the profile's second subtitle language, never the first subtitle's track; the addons are asked for its language too.
  * - Once the file opened, the stream is remembered in the stream history.
@@ -531,6 +531,13 @@ class PlaybackSession internal constructor(
         }
     }
 
+    override fun onSpeedSelected(speed: Double) {
+        val request = request ?: return
+        if (request.purpose == PlayPurpose.TRAILER || mutableInfo.value.live) return
+        val metaId = request.meta.id
+        trackCarries[metaId] = (trackCarries[metaId] ?: TrackCarry()).copy(speed = speed)
+    }
+
     override fun addSubtitle(url: String) {
         val file = file?.takeIf { it.subtitlesAdded } ?: return
         val lookup = subtitleLookup?.takeIf { it.choice == file.choice } ?: return
@@ -618,9 +625,14 @@ class PlaybackSession internal constructor(
 
     private fun begin(request: PlayRequest) {
         stopObserved()
+        val meta = request.meta
+        // A new player opens at the speed picked in the title's earlier ones; not live, and not in a room, whose
+        // speed is its own (its files open paused).
+        if (this.request == null && request.purpose == PlayPurpose.WATCH && !request.startPaused && !meta.preview.isLive) {
+            trackCarries[meta.id]?.speed?.let(engine::setSpeed)
+        }
         this.request = request
         pickWatch = request.pickId?.let(::watchPick)
-        val meta = request.meta
         val video = meta.videos.firstOrNull { it.id == request.videoId }
         nextVideo = if (request.purpose == PlayPurpose.TRAILER) null else meta.nextVideo(request.videoId, clock.now())
         nextPick?.cancel()
@@ -1648,7 +1660,7 @@ class PlaybackSession internal constructor(
 }
 
 /**
- * The user's track picks in a title ([PlaybackSession.trackCarries]) carry across episodes: each later
+ * The user's track and speed picks in a title ([PlaybackSession.trackCarries]) carry across episodes: each later
  * file of the title takes the track that matches a pick best ([TrackChooser.carried]), and subtitles turned off stay
  * off. They last while the app runs, never stored: the title played again from Detail or Continue Watching goes on
  * with them, as stremio-core keeps a binge's tracks in its stream state; a restart forgets them.
@@ -1656,8 +1668,14 @@ class PlaybackSession internal constructor(
  * @param audio the audio track picked; null when none was.
  * @param subtitles the subtitles picked; null when none were.
  * @param secondSubtitle the second subtitle picked; null when none was.
+ * @param speed the speed picked, which the title's next player opens at; null when none was.
  */
-internal data class TrackCarry(val audio: Track? = null, val subtitles: Subtitles? = null, val secondSubtitle: Subtitles? = null) {
+internal data class TrackCarry(
+    val audio: Track? = null,
+    val subtitles: Subtitles? = null,
+    val secondSubtitle: Subtitles? = null,
+    val speed: Double? = null,
+) {
     /** Subtitles the user picked: [track], or off when it is null. */
     data class Subtitles(val track: Track?)
 }

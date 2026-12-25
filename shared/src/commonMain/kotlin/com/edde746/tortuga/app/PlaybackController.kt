@@ -102,7 +102,7 @@ class PlaybackController internal constructor(
     private var subtitleBrightness: Job? = null
     private var closed = false
 
-    /** The user's track picks by title while the app runs, shared by every player ([PlaybackSession.trackCarries]). */
+    /** The user's track and speed picks by title while the app runs, shared by every player ([PlaybackSession.trackCarries]). */
     private val trackCarries = mutableMapOf<String, TrackCarry>()
 
     /**
