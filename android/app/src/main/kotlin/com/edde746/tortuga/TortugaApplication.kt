@@ -15,6 +15,7 @@ import com.edde746.tortuga.app.RootSession
 import com.edde746.tortuga.app.SystemInputs
 import com.edde746.tortuga.downloads.android.AndroidDownloads
 import com.edde746.tortuga.log.Log
+import com.edde746.tortuga.media.PlaybackNotification
 import com.edde746.tortuga.model.DeviceRegion
 import com.edde746.tortuga.playback.CaptionEdge
 import com.edde746.tortuga.playback.SystemCaptionStyle
@@ -87,6 +88,8 @@ class TortugaApplication : Application() {
             }
             android.util.Log.println(priority, tag, if (error != null) "$message\n$error" else message)
         }
+        // A paused playback's notification outlives the process: no playback is left for its Play.
+        PlaybackNotification(this).cancel()
         reportSystemInputs()
         network.start()
     }
