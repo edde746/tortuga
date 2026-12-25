@@ -39,7 +39,8 @@
 				</li>
 				<li>
 					<strong>Install Tortuga</strong> from <a href={store}>Google Play</a>. The page can take a few minutes to
-					open after you become a tester; until then Google Play doesn’t find it.
+					open after you become a tester; until then Google Play doesn’t find it. Tortuga is a paid app there, for
+					testers too: Google Play shows the price before you buy. The APKs on GitHub cost nothing.
 				</li>
 			</ol>
 		</section>

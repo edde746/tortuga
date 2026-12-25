@@ -24,15 +24,15 @@ own.
 
 ## Download
 
-Tortuga is on the [App Store](https://apps.apple.com/app/id6830231836) (iPhone, iPad and Apple TV),
+Tortuga is on the [App Store](https://apps.apple.com/app/id6830231836) (iPhone and iPad),
 [Google Play](https://usetortuga.app/google-play/) (in testing; the page says how to join) and the
 [Microsoft Store](https://apps.microsoft.com/detail/9NWC65CPBCFM). [GitHub releases](https://github.com/edde746/tortuga/releases/latest)
-has the Mac app, the Linux Flatpaks and every other build.
+has the Mac app, the Linux Flatpaks and every other build. The Apple TV app isn't out yet.
 
 | Platform | Requires | Where |
 | --- | --- | --- |
 | iPhone and iPad | iOS and iPadOS 17 or later | [App Store](https://apps.apple.com/app/id6830231836) |
-| Apple TV | tvOS 17 or later | [App Store](https://apps.apple.com/app/id6830231836) |
+| Apple TV | tvOS 17 or later | Not out yet |
 | Mac | macOS 14 or later, Apple silicon | [A notarized DMG](https://github.com/edde746/tortuga/releases/latest/download/tortuga-macos.dmg) in GitHub releases |
 | Android phones and tablets | Android 8.0 or later | [Google Play](https://usetortuga.app/google-play/), and APKs in GitHub releases |
 | Android TV (Google TV, NVIDIA SHIELD) | Android 8.0 or later | [Google Play](https://usetortuga.app/google-play/), and APKs in GitHub releases |
@@ -78,12 +78,12 @@ Or [build it from source](#building-from-source).
 - Refresh-rate matching[^rate]
 - Rather use another player? Send the stream to VLC, mpv (not on iPhone, iPad or Apple TV), Infuse (Apple devices),
   Kodi (Android and Android TV), IINA (the Mac), any other player on the device or one you set up; progress is still
-  recorded where that app reports it
+  recorded where that app reports it. Not in the Linux Flatpak
 
 ### <img src=".github/readme/icons/downloads.svg" height="20" alt="" align="center" /> Downloads
 - Save movies and episodes with their subtitles to watch offline[^dl]
 - Keep a series topped up with its next unwatched episodes
-- Download over Wi-Fi only, if you choose
+- Download over Wi-Fi only, if you choose[^wifi]
 
 ### <img src=".github/readme/icons/watch-together.svg" height="20" alt="" align="center" /> Watch Together
 - Rooms on [Open Watch Party](https://openwatch.party): share the room's 6-character code or an invite link[^invite]
@@ -117,18 +117,19 @@ Or [build it from source](#building-from-source).
 - Keyboard shortcuts and media keys on the desktop
 - 21 languages: English, Spanish, Brazilian Portuguese, Arabic, French, German, Turkish, Russian, Indonesian, Hindi,
   Italian, Polish, Japanese, Korean, Vietnamese, Thai, Ukrainian, Dutch, Romanian, Czech and Swedish
-- No ads and no analytics. Crash reports carry no account and no addon links, and one switch turns them off
-  ([privacy policy](https://usetortuga.app/privacy/))
+- No ads, and Tortuga runs no analytics of its own. Crash reports carry no account and no addon links, and one switch
+  turns them off ([privacy policy](https://usetortuga.app/privacy/))
 
 [^hdr]: Not on Linux.
 [^pass]: Android and Android TV pass through what the device and the TV or receiver report taking (Dolby Digital,
     Dolby Digital Plus, TrueHD, DTS, DTS-HD); Windows and Linux all five. On Apple devices the system's decoder takes
     Dolby Digital and Dolby Digital Plus, and on iOS and tvOS 26 also TrueHD and DTS-HD for spatial audio.
 [^pip]: iPhone, iPad, the Mac, and Android phones and tablets.
-[^rate]: Every platform tells the system the video's frame rate, and the system's own setting decides (Android's Match
-    content frame rate, Apple TV's Match Content). Force frame rate switching switches the display itself on Android
-    TV, Windows and the Mac (in full screen).
+[^rate]: Android (11 and later) and Apple TV tell the system the video's frame rate, and the system's own setting
+    decides (Android's Match content frame rate, Apple TV's Match Content). Force frame rate switching switches the
+    display itself on Android TV, Windows and the Mac (in full screen). Not on Linux, iPhone or iPad.
 [^dl]: Not on Apple TV.
+[^wifi]: Android, Android TV, iPhone and iPad.
 [^invite]: An invite link opens Tortuga on Apple devices and Android; on Windows and Linux, paste it into the app.
 [^home]: Not on Fire TV.
 [^discord]: Windows, Linux and the Mac.

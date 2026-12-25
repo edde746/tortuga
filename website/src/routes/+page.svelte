@@ -10,7 +10,7 @@
 	const release = `${github}/releases/latest`;
 	const download = (file: string) => `${release}/download/${file}`;
 	const appStore = { label: "App Store", href: "https://apps.apple.com/app/id6830231836" };
-	const googlePlay = { label: "Google Play", href: resolve("google-play/") };
+	const googlePlay = { label: "Google Play test", href: resolve("google-play/") };
 	const apks = { label: "APKs", href: release };
 
 	const platforms = [
@@ -21,13 +21,14 @@
 			minimum: "macOS 14 or later, Apple silicon",
 			links: [{ label: "Download for Mac", href: download("tortuga-macos.dmg") }],
 		},
-		{ name: "Apple TV", minimum: "tvOS 17 or later", links: [appStore] },
+		{ name: "Apple TV", minimum: "tvOS 17 or later. Not out yet.", links: [] },
 		{ name: "Android", minimum: "Phones and tablets, Android 8.0 or later", links: [googlePlay, apks] },
 		{
 			name: "Android TV",
-			minimum: "Google TV, Fire TV, NVIDIA SHIELD; Android 8.0 or later",
+			minimum: "Google TV, NVIDIA SHIELD; Android 8.0 or later",
 			links: [googlePlay, apks],
 		},
+		{ name: "Fire TV", minimum: "Android 8.0 or later", links: [apks] },
 		{
 			name: "Windows",
 			minimum: "64-bit (x64)",
@@ -313,20 +314,23 @@
 <section id="platforms" class="platforms ink swell" aria-labelledby="platforms-title">
 	<div class="wrap">
 		<p class="eyebrow">Platforms</p>
-		<h2 id="platforms-title">Out now on all of these.</h2>
+		<h2 id="platforms-title">Get it for your devices.</h2>
 		<p class="lede intro">
-			On the App Store, Google Play and the Microsoft Store. GitHub has the Mac and Linux apps, and every build.
+			On the App Store for iPhone and iPad and on the Microsoft Store, and in testing on Google Play. GitHub has the
+			Mac, Linux and Fire TV apps, and every other build. The Apple TV app isn’t out yet.
 		</p>
 		<ul class="platform-grid">
 			{#each platforms as platform (platform.name)}
 				<li>
 					<h3>{platform.name}</h3>
 					<p>{platform.minimum}</p>
-					<div class="links">
-						{#each platform.links as link, i (link.label)}
-							<a class={i === 0 ? "button primary" : "button"} href={link.href}>{link.label}</a>
-						{/each}
-					</div>
+					{#if platform.links.length > 0}
+						<div class="links">
+							{#each platform.links as link, i (link.label)}
+								<a class={i === 0 ? "button primary" : "button"} href={link.href}>{link.label}</a>
+							{/each}
+						</div>
+					{/if}
 				</li>
 			{/each}
 		</ul>
@@ -348,9 +352,9 @@
 		</div>
 		<div class="panel">
 			<p class="eyebrow">Privacy</p>
-			<h2>No ads. No analytics.</h2>
+			<h2>No ads. Your data is not sold.</h2>
 			<p>
-				Your data is not sold. Crash reports carry no account and no addon links, and one switch turns them off. This website sets no cookies and tracks nothing.
+				Tortuga runs no analytics of its own. Crash reports carry no account and no addon links, and one switch turns them off. This website sets no cookies and tracks nothing.
 			</p>
 			<div class="actions">
 				<a class="button primary" href={resolve("privacy/")}>Read the privacy policy</a>
@@ -374,7 +378,8 @@
 				iPhone, iPad, the Mac, and Android phones and tablets. <a href="#ref-pip" aria-label="Back to note 3">↩</a>
 			</li>
 			<li id="note-players">
-				mpv: not on iPhone, iPad or Apple TV. Infuse: Apple devices. Kodi: Android and Android TV. IINA: the Mac.
+				mpv: not on iPhone, iPad or Apple TV. Infuse: Apple devices. Kodi: Android and Android TV. IINA: the Mac. Not in
+				the Linux Flatpak, which can’t start other apps.
 				<a href="#ref-players" aria-label="Back to note 4">↩</a>
 			</li>
 			<li id="note-dl">Not on Apple TV. <a href="#ref-dl" aria-label="Back to note 5">↩</a></li>
@@ -796,7 +801,7 @@
 	}
 	@media (min-width: 900px) {
 		.platform-grid {
-			grid-template-columns: repeat(4, 1fr);
+			grid-template-columns: repeat(3, 1fr);
 		}
 	}
 	.platform-grid li {
