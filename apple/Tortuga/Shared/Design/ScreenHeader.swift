@@ -103,9 +103,14 @@ enum HeaderMetrics {
     static let wraps = true
     #endif
     #if os(macOS)
-    /// Where the window's buttons and the sidebar's toggle end on the toolbar's band, from the window's leading edge,
-    /// with a gap after them: a row on the band starts past it while the sidebar is hidden.
+    /// Where the window's buttons and the sidebar's toggle end on the toolbar's band, from the window's edge they are
+    /// at, with a gap after them: a row on the band keeps clear of them where it reaches there (left to right, while
+    /// the sidebar is hidden).
     static let bandButtonsEnd: CGFloat = 140
+    /// Where the sidebar's toggle ends, with a gap after it, from the row's leading edge: in a right-to-left interface
+    /// on a Mac in a left-to-right language (or the other way round) the toolbar has it there, away from the window's
+    /// buttons, the sidebar shown or hidden.
+    static let bandToggleEnd: CGFloat = 60
     /// The Mac's row on the toolbar's band is as tall as the band: the widest control is cut short instead.
     static let wraps = false
     #endif
@@ -267,8 +272,10 @@ private struct HeaderRow<Row: View, Actions: View>: View {
     #if os(macOS)
     @Environment(\.toolbarBand) private var band
     @Environment(\.bandScrolled) private var scrolled
-    /// The row's leading edge in the window.
-    @State private var windowX: CGFloat?
+    @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.windowWidth) private var windowWidth
+    /// The row in the window, from its left edge to its right one.
+    @State private var placed: ClosedRange<CGFloat>?
     #endif
 
     var body: some View {
@@ -281,10 +288,12 @@ private struct HeaderRow<Row: View, Actions: View>: View {
                 if let actions { ActionGroup(titled: titledActions) { actions } }
             }
             .environment(\.compactFilters, formFactor == .compact)
-            .padding(.leading, leadingInset(sides))
-            .padding(.trailing, sides.trailing)
+            .padding(insets(sides))
             #if os(macOS)
-            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minX } action: { windowX = $0 }
+            .onGeometryChange(for: ClosedRange<CGFloat>.self) { proxy in
+                let frame = proxy.frame(in: .global)
+                return frame.minX...frame.maxX
+            } action: { placed = $0 }
             #endif
         }
         Group {
@@ -324,16 +333,23 @@ private struct HeaderRow<Row: View, Actions: View>: View {
         #endif
     }
 
-    /// The page's leading side (`sides`), and on the Mac's band while the sidebar is hidden (the row starting at the
-    /// window's leading edge) whatever the window's buttons and the sidebar's toggle need.
-    private func leadingInset(_ sides: ScreenSides) -> CGFloat {
-        let side = sides.leading
+    /// The page's sides (`sides`), and on the Mac's band, at the side the window's buttons are on, whatever they and the
+    /// sidebar's toggle need where the row reaches under them: left to right, its start while the sidebar is hidden.
+    /// Where the interface's direction isn't the system's, the toggle is at the row's start instead.
+    private func insets(_ sides: ScreenSides) -> EdgeInsets {
+        var insets = sides.insets
         #if os(macOS)
-        guard band != nil, let windowX else { return side }
-        return max(side, HeaderMetrics.bandButtonsEnd - windowX)
-        #else
-        return side
+        guard band != nil, let placed, let windowWidth else { return insets }
+        let onRight = NSApp.userInterfaceLayoutDirection == .rightToLeft
+        let room = HeaderMetrics.bandButtonsEnd - (onRight ? windowWidth - placed.upperBound : placed.lowerBound)
+        if onRight == (layoutDirection == .rightToLeft) {
+            insets.leading = max(insets.leading, room)
+        } else {
+            insets.leading = max(insets.leading, HeaderMetrics.bandToggleEnd)
+            insets.trailing = max(insets.trailing, room)
+        }
         #endif
+        return insets
     }
 }
 

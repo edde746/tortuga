@@ -25,7 +25,8 @@ import XCTest
 /// title bar's band and the View menu. The App menu lists Settings…, whose ⌘, shows Settings but leaves the player up
 /// while a video plays; the Playback menu acts on the player and on nothing else. Full screen keeps the window's
 /// buttons where the window has them, over Home and a pushed Detail, one set even with the menu bar down, Home coming
-/// down with the title bar the top edge brings, and its zoom leaves full screen.
+/// down with the title bar the top edge brings, and its zoom leaves full screen. In Arabic Discover's header row starts
+/// at the page's side, on a Mac in Arabic and on one in another language, clear of the window's buttons.
 extension TabsTests {
     func testSidebarListsEveryDestinationAndAClickShowsItsScreen() throws {
         // Continue Watching's titles, for posters on Library's grid.
@@ -193,6 +194,49 @@ extension TabsTests {
         requireSidebar(shown: true, "View → Show Sidebar")
         require("nav.profile", timeout: 5, "shown again, the sidebar shows the running profile")
         shot("sidebar shown")
+    }
+
+    /// In Arabic, the sidebar shown at the right, Discover's header row starts at the page's side on a Mac in Arabic,
+    /// as its titles do. On a Mac in another language, whose window's buttons stay at the left, the sidebar's toggle is
+    /// at the row's start, which comes right after it. With the sidebar shown and hidden, no filter lies under the
+    /// window's buttons or the toggle.
+    func testHeaderRowStartsAtThePagesSideInArabic() throws {
+        for (system, arguments) in [("another language", []), ("Arabic", Self.rightToLeftSystem)] {
+            try launchDev(languages: ["ar"], arguments: arguments)
+            ready(require("nav.discover", timeout: 30, "the sidebar lists Discover")).click()
+            require("discover.catalog", timeout: 30, "Discover shows its header row")
+            let card = require("discover.item.0", timeout: 60, "Discover lists its first title")
+            // The system's own toggle, the toolbar's only button here; its label is Arabic.
+            let toggle = app.toolbars.buttons.firstMatch
+            let filters = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN {'discover.type', 'discover.catalog', 'discover.genre'}"))
+            func requireClear(_ what: String) -> CGFloat {
+                let frames = filters.allElementsBoundByIndex.map(\.frame).filter { !$0.isEmpty }
+                let close = app.buttons.matching(identifier: XCUIIdentifierCloseWindow).firstMatch.frame
+                for button in [close, toggle.frame] {
+                    if let under = frames.first(where: { $0.insetBy(dx: -4, dy: 0).intersects(button) }) {
+                        fail("on a Mac in \(system), \(what), a filter of Discover's (\(under)) lies under a button of the window's (\(button))")
+                    }
+                }
+                return frames.map(\.maxX).max() ?? 0
+            }
+            let start = requireClear("the sidebar shown")
+            shot("discover in arabic, a mac in \(system)")
+            let expected = arguments.isEmpty ? toggle.frame.minX : card.frame.maxX
+            if expected - start > 30 || start - expected > 12 {
+                fail("on a Mac in \(system), Discover's header row starts at x \(Int(start)), not at \(Int(expected))")
+            }
+            app.typeKey("s", modifierFlags: [.command, .control])
+            // The window keeps the sidebar's state for the next launch.
+            addTeardownBlock { [self] in
+                if !element("nav.board").isHittable { app.typeKey("s", modifierFlags: [.command, .control]) }
+            }
+            if !waitUntil(5, { !element("nav.board").isHittable }) { fail("⌃⌘S leaves the sidebar shown") }
+            Thread.sleep(forTimeInterval: 1)
+            _ = requireClear("the sidebar hidden")
+            shot("discover in arabic without the sidebar, a mac in \(system)")
+            app.typeKey("s", modifierFlags: [.command, .control])
+            if !waitUntil(5, { element("nav.board").isHittable }) { fail("⌃⌘S leaves the sidebar hidden") }
+        }
     }
 
     /// Full screen keeps the window's buttons where the window has them (`FullScreenWindowButtons`): over Detail pushed
