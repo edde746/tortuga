@@ -40,7 +40,15 @@ struct ProfileEditorScreen: View {
     let state: ProfileEditorUiState
     let store: ProfileEditorStore
 
+    /// The PIN pad has taken the form's place: the form comes back at its PIN section, where the pad was opened.
+    @State private var fromPin = false
+
     var body: some View {
+        ScrollViewReader { page($0) }
+    }
+
+    @ViewBuilder
+    private func page(_ scroll: ScrollViewProxy) -> some View {
         if let setup = state.pinSetup {
             PinPad(
                 title: setup.title,
@@ -55,6 +63,7 @@ struct ProfileEditorScreen: View {
             ) {
                 ProfileAvatarTile(initial: state.initial, avatar: state.avatar, size: 72)
             }
+            .onAppear { fromPin = true }
         } else if !state.loaded {
             LoadingStateView()
         } else {
@@ -64,10 +73,11 @@ struct ProfileEditorScreen: View {
                 backId: "editor.back",
                 exit: PageExit(title: T.shared.profiles.editor.cancel, id: "editor.cancel")
             ) {
-                EditorForm(state: state, store: store)
+                EditorForm(state: state, store: store, fromPin: fromPin)
             } actions: {
                 EditorActions(state: state, store: store)
             }
+            .task { if fromPin { scroll.scrollTo(EditorForm.pinSection, anchor: .center) } }
         }
     }
 }
@@ -75,6 +85,11 @@ struct ProfileEditorScreen: View {
 private struct EditorForm: View {
     let state: ProfileEditorUiState
     let store: ProfileEditorStore
+    /// Back from the PIN pad: focus goes to Set (Change) PIN on Apple TV and to nothing elsewhere, not to the name.
+    let fromPin: Bool
+
+    /// The PIN section's place in the page's scroll view.
+    static let pinSection = "editor.pin"
 
     /// The field's text, the store's as the form is built (seeded here, not on appear, where it went back to the store
     /// as if typed and cleared a failed save's error on the way back from the PIN pad).
@@ -84,11 +99,12 @@ private struct EditorForm: View {
     /// The avatar that has focus, and whether Set (Change) PIN has: a move into either group lands on the avatar chosen
     /// and on Set PIN (tvOS).
     @FocusState private var focusedAvatar: String?
-    @FocusState private var pinFocused: Bool
+    @FocusState private var pinFocused: Bool?
 
-    init(state: ProfileEditorUiState, store: ProfileEditorStore) {
+    init(state: ProfileEditorUiState, store: ProfileEditorStore, fromPin: Bool) {
         self.state = state
         self.store = store
+        self.fromPin = fromPin
         _name = State(initialValue: state.name)
     }
 
@@ -112,10 +128,10 @@ private struct EditorForm: View {
                 if let error = state.nameError { ErrorLine(text: error) }
             }
         }
-        .onAppear { nameFocused = true }
+        .onAppear { if !fromPin { nameFocused = true } }
         #if os(tvOS)
         // Over the app the editor is a panel, and the screen under it keeps focus until it is moved.
-        .task { await FocusRestore.restore($nameFocused, to: true) }
+        .task { await FocusRestore.restore(fromPin ? $pinFocused : $nameFocused, to: true) }
         #endif
         Text(editor.avatar).font(.headline)
         FlowLayout(spacing: 12) {
@@ -145,7 +161,7 @@ private struct EditorForm: View {
         #if os(tvOS)
         .defaultFocus($focusedAvatar, (state.avatars.first(where: \.selected) ?? state.avatars.first)?.avatar.id, priority: .userInitiated)
         #endif
-        pinSection
+        pinSection.id(Self.pinSection)
         KidsSection(kids: state.kids, store: store)
     }
 
@@ -163,7 +179,7 @@ private struct EditorForm: View {
                     fullWidth: false,
                     action: store.startPinSetup
                 )
-                .focused($pinFocused)
+                .focused($pinFocused, equals: true)
                 if state.hasPin {
                     ActionButton(title: editor.removePin, id: "editor.pin.remove", prominence: .plain, fullWidth: false, action: store.removePin)
                 }
