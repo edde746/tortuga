@@ -329,14 +329,18 @@ internal class KidsGate(
     /**
      * [title] loaded: a parent's rule about it learns the ids it turned out to be known by, and one in `kids.allowed` its
      * name where its id is all it has for one (allowed before anything named it: opened from a link, nothing of it
-     * loaded). A list a parent changed on another device meanwhile stays as the parent left it
+     * loaded). Rules that turn out to be about the one title become one, the one under its own id where there is one, so
+     * removing it removes them all. A list a parent changed on another device meanwhile stays as the parent left it
      * ([SettingsRepository.annotate]).
      */
     suspend fun learn(title: KidsTitle) {
         val keys = title.keys
-        fun List<KidsTitle>.learned() = map { rule ->
-            if (rule.keys.none { it in keys }) return@map rule
-            rule.knownAs(title).let { if (it.name == it.id && title.name.isNotBlank()) it.copy(name = title.name) else it }
+        fun List<KidsTitle>.learned(): List<KidsTitle> {
+            val same = filter { rule -> rule.keys.any { it in keys } }
+            val kept = same.firstOrNull { it.id == title.id } ?: same.firstOrNull() ?: return this
+            val known = same.fold(kept, KidsTitle::knownAs).knownAs(title)
+            val rule = if (known.name == known.id && title.name.isNotBlank()) known.copy(name = title.name) else known
+            return mapNotNull { if (it == kept) rule else it.takeIf { it !in same } }
         }
         settingsRepository.annotate(profileId, ProfileSetting.KidsAllowed) { it.learned() }
         settingsRepository.annotate(profileId, ProfileSetting.KidsBlocked) { it.learned() }

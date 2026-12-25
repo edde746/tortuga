@@ -136,6 +136,23 @@ class KidsGateTest {
         assertEquals(byParent, gate.verdict("movie", "tmdb:293660", null))
     }
 
+    /** 1.0.0 stored a rule per id it met the title under: removing the one left has to remove the title. */
+    @Test
+    fun rulesThatTurnOutToBeOneTitlesBecomeOne() = runTest {
+        val w = kidsWorld()
+        val settings = w.graph.data.settings
+        val other = KidsTitle(DEADPOOL.id, "movie", DEADPOOL.name)
+        val stored = listOf(KidsTitle("tmdb:862", "movie", TOY_STORY.name), other, KidsTitle(TOY_STORY.id, "movie", TOY_STORY.name))
+        settings.set(w.kids.id, ProfileSetting.KidsAllowed, stored)
+
+        val gate = gate(w)
+        gate.learn(gate.titleOf("movie", "tmdb:862", null, TOY_STORY.name, setOf(TOY_STORY.id)))
+        assertEquals(
+            listOf(other, KidsTitle(TOY_STORY.id, "movie", TOY_STORY.name, listOf("tmdb:862"))),
+            settings.settings(w.kids.id).kidsAllowed,
+        )
+    }
+
     /** A rating looked up without the IMDb id a title's catalog item adds is looked up again once it comes with it. */
     @Test
     fun aTitleSeenWithoutItsImdbIdIsLookedUpAgainWithIt() = runTest {
