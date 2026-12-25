@@ -58,6 +58,7 @@ data class SubtitleRequest(
  *   the order the addon sent it (OpenSubtitles puts hash matches first).
  * - Duplicates (the same URL twice) are dropped, and so is an address that is neither a web nor a `data:` one.
  * - Languages: the addon's code becomes a BCP 47 tag ([LanguageTags]: `eng` → `en`, `pob` → `pt-BR`). A `lang` that
+ * - An address on Stremio's own streaming server becomes the file's it converts ([subtitleFileUrl]).
  *   is no code ("English") is kept without a language and named by its text, as the SDK has clients show it.
  * - [FoundSubtitles.added]: up to [maxPerLanguage] per wanted language, most wanted language first, exact tags
  *   (`pt-BR`) before the bare language (`pt`), then the stream's own in every other language. Adding every result
@@ -97,7 +98,7 @@ class SubtitleResolver(
 
     private class Candidate(val subtitles: Subtitles, val source: String, val own: Boolean) {
         val language: String? = LanguageTags.canonical(subtitles.lang)
-        val url: String = subtitles.url.trim()
+        val url: String = subtitleFileUrl(subtitles.url.trim())
 
         /** The `lang` as written when it is text rather than a code ("English"): it names the subtitle instead. */
         val languageText: String? = subtitles.lang.trim().takeIf { language == null && !LanguageTags.isCode(it) && it.isNotEmpty() }

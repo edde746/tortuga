@@ -89,6 +89,18 @@ class SubtitleResolverTest {
     }
 
     @Test
+    fun aFileSentThroughTheLocalStreamingServerIsTakenFromItsOwnAddress() = runTest {
+        val (_, resolver) = opensubs(
+            """{"subtitles":[
+                {"id":"1","url":"http://127.0.0.1:11470/subtitles.vtt?from=https%3A%2F%2Fsubs.example%2Fe.srt","lang":"eng"},
+                {"id":"2","url":"https://subs.example/e.srt","lang":"eng"}
+            ]}""",
+        )
+        val found = resolver.resolve(request.copy(streamSubtitles = emptyList()), listOf(subtitleAddon("opensubs")), wanted = listOf("en"))
+        assertEquals(listOf(ExternalSubtitle("https://subs.example/e.srt", "en", "opensubs")), found.added + found.more)
+    }
+
+    @Test
     fun aLanguageWrittenAsTextIsKeptAndNamedByItsText() = runTest {
         val (_, resolver) = opensubs(
             """{"subtitles":[

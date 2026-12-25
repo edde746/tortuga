@@ -21,6 +21,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.last
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
+import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -524,6 +525,27 @@ class DownloadManagerTest {
         assertTrue(SystemFileSystem.exists(Path(subtitle.path)))
         val sentHash = h.http.requests.first { it.url.host == "subs.example.com" && it.url.segments.firstOrNull() == "subtitles" }
         assertTrue(sentHash.url.toString().contains("videoSize=${bytes.size}"), "looked up by the file's size")
+    }
+
+    @Test
+    fun aPackedSubtitleIsSavedUnpacked() = downloadsTest { h ->
+        h.serveCdn(bytes)
+        h.routes["subs.example.com"] = { request ->
+            if (request.url.segments.firstOrNull() == "subtitles") {
+                json("""{"subtitles":[{"id":"1","lang":"eng","url":"https://subs.example.com/files/1.srt.gz"}]}""")
+            } else {
+                respond(Base64.decode("H4sICAAAAAAA/21vdmllLnNydAAz5DIwsAIhQx0DAwMFXV07BaiAEUiAyyM1Jyefy5CKqgAdwF1acgAAAA=="), HttpStatusCode.OK)
+            }
+        }
+        h.data.settings.set(h.profileId, ProfileSetting.SubtitleLanguages, listOf("en"))
+        val manager = h.install()
+
+        manager.enqueue(h.profileId, FILM, FILM.id, cdnChoice())
+        h.settle()
+
+        val subtitle = assertNotNull(manager.localVideo(h.profileId, FILM.id, FILM.id)).subtitles.single()
+        assertTrue(subtitle.path.endsWith(".en.srt"), subtitle.path)
+        assertTrue(read(Path(subtitle.path)).decodeToString().startsWith("1\n00:00:01,000 -->"))
     }
 
     @Test

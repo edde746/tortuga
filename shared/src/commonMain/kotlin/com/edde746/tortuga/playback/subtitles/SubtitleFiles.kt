@@ -19,12 +19,13 @@ import kotlinx.io.Buffer
 import kotlinx.io.buffered
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
+import kotlinx.io.readByteArray
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
 /**
  * The external subtitles' files on this device, for the engine: a remote subtitle is fetched with the app's [http]
- * client into [directory] (within [TIMEOUT], at most [MAX_BYTES]), and the engine adds that file. mpv's `sub-add`
+ * client into [directory] (within [TIMEOUT], at most [MAX_BYTES], unpacked: [PackedSubtitle]), and the engine adds that file. mpv's `sub-add`
  * reads a URL before it returns, on the engine's command thread, so a subtitle server that stalled would hold up every
  * pause, seek and state report after it, for as long as the server liked and with no limit on what it sent.
  *
@@ -83,7 +84,7 @@ class SubtitleFiles internal constructor(
             }
         }
         val file = Path(directory, "${Uuid.random()}.${subtitleExtension(url)}")
-        SystemFileSystem.sink(file).buffered().use { it.transferFrom(body) }
+        SystemFileSystem.sink(file).buffered().use { it.write(PackedSubtitle.unpack(body.readByteArray(), MAX_BYTES.toInt())) }
         return file.toString()
     }
 
@@ -98,11 +99,11 @@ class SubtitleFiles internal constructor(
     }
 }
 
-private val SUBTITLE_EXTENSIONS = setOf("srt", "vtt", "ass", "ssa", "sub", "ttml", "smi")
+internal val SUBTITLE_EXTENSIONS = setOf("srt", "vtt", "ass", "ssa", "sub", "ttml", "smi")
 
-/** The subtitle file's extension from its URL; `srt` (what subtitle addons serve) when it names none. */
+/** The subtitle file's extension from its URL (a packed one's inside); `srt` (what subtitle addons serve) when it names none. */
 internal fun subtitleExtension(url: String): String =
-    url.substringBefore('?').substringBefore('#').substringAfterLast('/').substringAfterLast('.', "").lowercase()
+    url.substringBefore('?').substringBefore('#').substringAfterLast('/').lowercase().removeSuffix(".gz").removeSuffix(".zip").substringAfterLast('.', "")
         .takeIf { it in SUBTITLE_EXTENSIONS } ?: "srt"
 
 /**

@@ -9,9 +9,11 @@ import com.edde746.tortuga.data.downloads.pictureUrls
 import com.edde746.tortuga.lang.LanguageTags
 import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.net.readBody
+import com.edde746.tortuga.playback.subtitles.PackedSubtitle
 import com.edde746.tortuga.playback.subtitles.SubtitleRequest
 import com.edde746.tortuga.playback.subtitles.SubtitleResolver
 import com.edde746.tortuga.playback.subtitles.subtitleExtension
+import com.edde746.tortuga.playback.subtitles.subtitleFileUrl
 import io.ktor.client.plugins.expectSuccess
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.prepareGet
@@ -137,7 +139,7 @@ internal class DownloadExtras(private val env: DownloadEnv) {
         val saved = env.repo.subtitles(row.id).toMutableList()
         // Version 1.0 named the files by their place in the answer ("1.en.srt"): known by their title and language.
         val numbered = saved.filterTo(mutableListOf()) { NUMBERED.containsMatchIn(it.relativePath.substringAfterLast('/')) }
-        val streams = request.streamSubtitles.mapTo(hashSetOf()) { it.url.trim() }
+        val streams = request.streamSubtitles.mapTo(hashSetOf()) { subtitleFileUrl(it.url.trim()) }
         var complete = found.complete
         for (subtitle in found.added) {
             val path = DownloadNames.subtitlePath(folder, subtitle.url, subtitle.language, subtitleExtension(subtitle.url))
@@ -150,7 +152,7 @@ internal class DownloadExtras(private val env: DownloadEnv) {
             }
             // An addon that answers later adds to what is there, up to what one lookup keeps of a language.
             if (subtitle.url !in streams && saved.count { it.language == subtitle.language } >= SubtitleResolver.DEFAULT_MAX_PER_LANGUAGE) continue
-            if (fetch(subtitle.url, directory, path, MAX_SUBTITLE_BYTES)) {
+            if (fetch(subtitle.url, directory, path, MAX_SUBTITLE_BYTES, ::unpackSubtitle)) {
                 val file = SavedSubtitle(path, title, subtitle.language)
                 env.repo.addSubtitle(row.id, file)
                 saved += file
@@ -163,9 +165,10 @@ internal class DownloadExtras(private val env: DownloadEnv) {
 
     /**
      * GETs [url] into [path] under [directory] (through a `.part` file, moved into place only when it holds something,
-     * at most [maxBytes]); false when that fails, so the part stays missing and is asked for again.
+     * at most [maxBytes], and [prepare] is done with it); false when that fails, so the part stays missing and is asked
+     * for again.
      */
-    private suspend fun fetch(url: String, directory: String, path: String, maxBytes: Long): Boolean {
+    private suspend fun fetch(url: String, directory: String, path: String, maxBytes: Long, prepare: (part: Path) -> Unit = {}): Boolean {
         if (!env.io { env.createDirectories(directory, path.substringBeforeLast('/')) }) return false
         val target = child(directory, path)
         val part = Path("$target${DownloadNames.PART}")
@@ -188,7 +191,10 @@ internal class DownloadExtras(private val env: DownloadEnv) {
                         env.files.sink(part).use { sink ->
                             while (!channel.exhausted() && bytes <= maxBytes) bytes += sink.transferFrom(channel.readBuffer(CHUNK_BYTES))
                         }
-                        if (bytes in 1..maxBytes) return@withContext env.files.move(part, target)
+                        if (bytes in 1..maxBytes) {
+                            prepare(part)
+                            return@withContext env.files.move(part, target)
+                        }
                         if (bytes > maxBytes) Log.w(TAG) { "an extra ran past its $maxBytes bytes" } else Log.d(TAG) { "an extra answered an empty body" }
                         env.files.delete(part)
                         false
@@ -203,6 +209,15 @@ internal class DownloadExtras(private val env: DownloadEnv) {
             env.io { delete(part) }
             false
         }
+    }
+
+    /** The packed subtitle at [part] becomes the subtitle in it. */
+    private fun unpackSubtitle(part: Path) {
+        val head = env.files.head(part, PackedSubtitle.MAGIC_BYTES) ?: return
+        if (!PackedSubtitle.isPacked(head)) return
+        val packed = checkNotNull(env.files.head(part, MAX_SUBTITLE_BYTES.toInt()))
+        val subtitle = PackedSubtitle.unpack(packed, MAX_SUBTITLE_BYTES.toInt())
+        env.files.sink(part).use { it.write(subtitle) }
     }
 
     private companion object {

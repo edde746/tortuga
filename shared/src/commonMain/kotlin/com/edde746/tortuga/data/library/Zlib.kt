@@ -2,7 +2,8 @@ package com.edde746.tortuga.data.library
 
 /**
  * zlib streams (RFC 1950) around DEFLATE (RFC 1951), for Stremio's watched-videos bitfield ([WatchedBitField]) and
- * the synced addon list ([com.edde746.tortuga.data.sync.AddonListBody]): common Kotlin has no zlib.
+ * the synced addon list ([com.edde746.tortuga.data.sync.AddonListBody]), and the DEFLATE data in packed subtitles
+ * ([com.edde746.tortuga.playback.subtitles.PackedSubtitle]): common Kotlin has no zlib.
  *
  * - [inflate] reads stored, fixed-Huffman and dynamic-Huffman blocks and checks the Adler-32 trailer.
  * - [deflate] writes a single fixed-Huffman block with LZ77 matches (hash chains, greedy). That is the block type
@@ -30,6 +31,13 @@ internal object Zlib {
         if (adler32(out) != expected) throw ZlibException("Adler-32 mismatch")
         return out
     }
+
+    /**
+     * The bare DEFLATE data in [data] from [start] on (a gzip file's, a ZIP entry's).
+     *
+     * @throws ZlibException when it isn't complete and valid, or it inflates past [maxOutput].
+     */
+    fun inflateRaw(data: ByteArray, start: Int, maxOutput: Int): ByteArray = Inflater(data, start, maxOutput).run()
 
     fun deflate(data: ByteArray): ByteArray {
         val out = BitWriter(data.size + 16)
