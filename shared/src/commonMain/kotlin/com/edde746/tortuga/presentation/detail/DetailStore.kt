@@ -1062,7 +1062,12 @@ class DetailStore internal constructor(
 
     /** Follows a [DetailLink]: `stremio:` links inside the app, web pages (the title's website among them) outside. */
     fun openLink(id: String) {
-        val url = if (id == WEBSITE_LINK) meta?.preview?.website else id.removePrefix(LINK_PREFIX).toIntOrNull()?.let { meta?.preview?.links?.getOrNull(it) }?.url
+        val preview = meta?.preview
+        val url = when (id) {
+            WEBSITE_LINK -> preview?.website
+            IMDB_LINK -> preview?.imdbPage
+            else -> id.removePrefix(LINK_PREFIX).toIntOrNull()?.let { preview?.links?.getOrNull(it) }?.url
+        }
         if (url == null) return
         val link = DeepLink.parse(url)
         when {

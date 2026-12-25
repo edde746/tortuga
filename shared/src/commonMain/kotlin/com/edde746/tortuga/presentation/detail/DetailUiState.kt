@@ -390,8 +390,8 @@ data class DetailLink(val id: String, val label: String)
  * @param text the score as its site writes it: `88%`, `8.2`, `8.42`, `4.6`, `82`.
  * @param label the item's accessibility label, which names the source: `Rotten Tomatoes critics 88 percent`,
  *   `Metacritic 82`, `IMDb 8.2`.
- * @param linkId what [DetailStore.openLink] takes to open the score's page; only IMDb's has one (the addon's IMDb
- *   link), the other items open nothing.
+ * @param linkId what [DetailStore.openLink] takes to open the score's page; only IMDb's has one (the title's IMDb
+ *   page, where the addon names it), the other items open nothing.
  */
 data class DetailRating(
     val source: RatingSource,
@@ -404,7 +404,8 @@ data class DetailRating(
 /**
  * One line of the title's information: "Released" / "May 6, 2019", "Cast" / "Jared Harris, Jessie Buckley".
  *
- * @param linked the names are a [DetailHeader.linkGroups] group too (cast, directors, writers, genres): a layout that
+ * @param linked the names are a [DetailHeader.linkGroups] group too (cast, directors, writers, and genres unless their
+ *   links lead nowhere): a layout that
  *   shows that group as links leaves this plain line out of its information block.
  */
 data class DetailFact(val label: String, val value: String, val linked: Boolean)

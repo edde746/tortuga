@@ -79,10 +79,20 @@ data class MetaItemPreview(
     val year: Int? = releaseInfo?.let { YEAR.find(it) }?.value?.toInt() ?: released?.toString()?.take(4)?.toIntOrNull()
 
     /**
-     * The addon's IMDb rating: the leading number of the name of the first [Link.IMDB] link ([imdbRatingOf]).
+     * The addon's IMDb rating: the leading number of the name of the first [Link.IMDB] link to imdb.com
+     * ([imdbRatingOf]); an anime addon files its own list's score under that category, linking its own site.
      * Derived, never written.
      */
-    val imdbRating: Double? = links.firstOrNull { it.category == Link.IMDB }?.let { imdbRatingOf(it.name) }
+    val imdbRating: Double? = links.firstOrNull { it.category == Link.IMDB && it.onImdb }?.let { imdbRatingOf(it.name) }
+
+    /**
+     * The title's page on IMDb: the addon's own link to it, else the page of the first IMDb id among [id], [imdbId] and
+     * the default video's; null when none names one. Derived, never written.
+     */
+    internal val imdbPage: String?
+        get() = links.firstOrNull { it.category == Link.IMDB && it.imdbTitle != null }?.url
+            ?: listOf(id, imdbId, behaviorHints.defaultVideoId).firstNotNullOfOrNull { (it?.let(StremioId::parse) as? StremioId.Imdb)?.id }
+                ?.let { "https://www.imdb.com/title/${it.value}/" }
 
     /** [id] parsed; `null` for an addon's own namespace. Derived, never written. */
     internal val stremioId: StremioId? = StremioId.parse(id)
@@ -318,7 +328,15 @@ data class Link(val name: String, val category: String, val url: String) {
     /** The IMDb title id of an IMDb page's link, else null. */
     internal val imdbTitle: String? get() = IMDB_PAGE.matchEntire(url)?.groupValues?.get(1)?.lowercase()
 
+    /** The link leads to imdb.com. */
+    internal val onImdb: Boolean get() = IMDB_SITE.containsMatchIn(url)
+
+    /** A genre's link into Cinemeta's catalogs with a type they don't have: Cinemeta answers it with an error. */
+    internal val isDeadGenre: Boolean
+        get() = (DeepLink.parse(url) as? DeepLink.Discover)?.let { it.transportUrl == CINEMETA_MANIFEST && it.type !in CINEMETA_TYPES } == true
+
     companion object {
+        private val IMDB_SITE = Regex("^https?://(?:www\\.|m\\.)?imdb\\.com(?:[/?#:]|$)", RegexOption.IGNORE_CASE)
         private val IMDB_PAGE = Regex("^https?://(?:www\\.|m\\.)?imdb\\.com/title/(tt[0-9]{1,10})(?:[/?#].*)?$", RegexOption.IGNORE_CASE)
 
         /** The category of the title's IMDb page, its name the rating (stremio-core's legacy `imdbRating`). */
@@ -342,6 +360,9 @@ data class MetaItemBehaviorHints(
 
 /** stremio-core `CINEMETA_URL`: the base of the genre links built for legacy items. */
 private const val CINEMETA_MANIFEST = "https://v3-cinemeta.strem.io/manifest.json"
+
+/** The types of Cinemeta's catalogs. */
+private val CINEMETA_TYPES = setOf("movie", "series")
 
 internal object MetaItemPreviewSerializer : JsonTreeSerializer<MetaItemPreview>("MetaItemPreview") {
     override fun read(element: JsonElement): MetaItemPreview = read(element.asObject("meta item"), DropCounter())

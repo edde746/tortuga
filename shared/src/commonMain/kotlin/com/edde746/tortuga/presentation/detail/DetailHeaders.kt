@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.map
 
 /** The header of [preview]; without [webLinks] (a kids profile) nothing on it opens a web page. */
 internal fun DetailStore.buildHeader(preview: MetaItemPreview, linked: Boolean, webLinks: Boolean, sourceFacts: List<DetailFact>): DetailHeader {
-    var imdbLink: String? = null
+    val imdbLink = IMDB_LINK.takeIf { linked && webLinks && preview.imdbPage != null }
     val addonImdb = TitleRating.of(RatingSource.IMDB, preview.imdbRating, votes = null, origin = null)
     val groups = LinkedHashMap<String, MutableList<DetailLink>>()
     val linksByKind = HashMap<LinkKind, MutableList<DetailLink>>()
@@ -21,11 +21,11 @@ internal fun DetailStore.buildHeader(preview: MetaItemPreview, linked: Boolean, 
         val name = link.name.trim()
         if (name.isEmpty() || !isRoutable(link.url, webLinks)) continue
         when (link.category) {
-            Link.IMDB -> if (imdbLink == null) imdbLink = LINK_PREFIX + index
-            Link.SHARE -> {}
+            Link.IMDB, Link.SHARE -> {}
             else -> {
                 val detailLink = DetailLink(LINK_PREFIX + index, name)
-                groups.getOrPut(groupTitle(link.category)) { mutableListOf() }.add(detailLink)
+                // A genre that leads nowhere is plain text: in the info line and the facts alone.
+                if (!link.isDeadGenre) groups.getOrPut(groupTitle(link.category)) { mutableListOf() }.add(detailLink)
                 linkKind(link.category)?.let { linksByKind.getOrPut(it) { mutableListOf() }.add(detailLink) }
             }
         }
@@ -49,7 +49,7 @@ internal fun DetailStore.buildHeader(preview: MetaItemPreview, linked: Boolean, 
         logo = preview.logo,
         posterShape = preview.posterShape,
         infoLine = DetailText.join(listOfNotNull(releaseInfo, DetailText.runtimePart(preview.runtime), names(LinkKind.GENRES, INFO_LINE_GENRES))),
-        ratings = TitleRatings.merge(listOfNotNull(addonImdb) + trackerScores).map { DetailRatings.of(it, imdbLink.takeIf { linked }) },
+        ratings = TitleRatings.merge(listOfNotNull(addonImdb) + trackerScores).map { DetailRatings.of(it, imdbLink) },
         overview = preview.description?.trim()?.takeIf { it.isNotEmpty() },
         linkGroups = groups.map { (title, links) -> DetailLinkGroup(title, links) },
         factsTitle = facts.title,
@@ -62,7 +62,7 @@ internal fun DetailStore.buildHeader(preview: MetaItemPreview, linked: Boolean, 
             names(LinkKind.CAST)?.let { DetailFact(links.cast, it, linked = true) },
             names(LinkKind.DIRECTORS)?.let { DetailFact(links.directors, it, linked = true) },
             names(LinkKind.WRITERS)?.let { DetailFact(links.writers, it, linked = true) },
-            names(LinkKind.GENRES)?.let { DetailFact(links.genres, it, linked = true) },
+            names(LinkKind.GENRES)?.let { DetailFact(links.genres, it, linked = links.genres in groups) },
         ) + sourceFacts,
         castLine = names(LinkKind.CAST, CAST_LINE_NAMES)?.let { T.detail.withCast(it) },
         castAndCrew = listOf(LinkKind.CAST, LinkKind.DIRECTORS, LinkKind.WRITERS).flatMap { linksByKind[it].orEmpty() }.distinctBy { it.label },
@@ -71,6 +71,7 @@ internal fun DetailStore.buildHeader(preview: MetaItemPreview, linked: Boolean, 
 
 internal const val LINK_PREFIX = "link:"
 internal const val WEBSITE_LINK = "website"
+internal const val IMDB_LINK = "imdb"
 
 /** The website as its link reads: `hbo.com/the-last-of-us`, without the scheme, `www.` or a closing slash. */
 private fun websiteLabel(url: String) = url.substringAfter("://").removePrefix("www.").trimEnd('/')

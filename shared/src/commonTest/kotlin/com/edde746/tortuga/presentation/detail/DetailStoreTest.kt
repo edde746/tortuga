@@ -240,7 +240,7 @@ class DetailStoreTest {
         // The addon's release info and the genres isolated, this app's runtime not.
         assertEquals("\u20682019\u2069 · 1 h 5 min · \u2068Drama\u2069, \u2068History\u2069", header.infoLine)
         assertEquals(
-            listOf(DetailRating(RatingSource.IMDB, RatingLogo.IMDB, "9.3", "IMDb 9.3", linkId = "link:0")),
+            listOf(DetailRating(RatingSource.IMDB, RatingLogo.IMDB, "9.3", "IMDb 9.3", linkId = "imdb")),
             header.ratings,
             "without trackers the row is the addon's IMDb rating",
         )
@@ -416,7 +416,7 @@ class DetailStoreTest {
         val header = assertNotNull((state.body as? DetailBody.Page)?.header)
         // No release info: the year of the release date; no genres to add.
         assertEquals("2020 · 24 min", header.infoLine)
-        assertEquals(listOf(DetailRating(RatingSource.IMDB, RatingLogo.IMDB, "8.1", "IMDb 8.1", linkId = "link:0")), header.ratings)
+        assertEquals(listOf(DetailRating(RatingSource.IMDB, RatingLogo.IMDB, "8.1", "IMDb 8.1", linkId = "imdb")), header.ratings)
         assertEquals(
             listOf("Released" to "Jan 1, 2020", "Runtime" to "24 min", "Language" to "Japanese", "Details from" to "extras"),
             header.facts.map { it.label to it.value },
