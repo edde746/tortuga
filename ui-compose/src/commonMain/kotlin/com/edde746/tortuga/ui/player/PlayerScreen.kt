@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -31,6 +32,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -577,7 +579,8 @@ private fun BoxScope.PlayerOverlays(
         val edge = with(density) { (if (left) edges.left else edges.right).times(bounds.width).toDp() } + 20.dp
         AnimatedVisibility(
             state.level != null,
-            Modifier.align(if (left) Alignment.CenterStart else Alignment.CenterEnd).padding(start = if (left) edge else 0.dp, end = if (left) 0.dp else edge),
+            Modifier.align(if (left) AbsoluteAlignment.CenterLeft else AbsoluteAlignment.CenterRight)
+                .absolutePadding(left = if (left) edge else 0.dp, right = if (left) 0.dp else edge),
             enter = fadeIn(tween(160)),
             exit = fadeOut(tween(160)),
         ) {

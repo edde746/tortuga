@@ -552,7 +552,13 @@ private fun TvSideNavigation(
         }
         // The screen under the open column dims towards it, eased so the dim shows no edge.
         AnimatedVisibility(open, enter = fadeIn(tween(180)), exit = fadeOut(tween(180))) {
-            Box(Modifier.width(96.dp).fillMaxHeight().background(Brush.horizontalGradient(*fadeStops(TortugaColors.Background, 0f, 1f, from = 1f))))
+            val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+            val shade = Brush.horizontalGradient(
+                *fadeStops(TortugaColors.Background, 0f, 1f, from = 1f),
+                startX = if (rtl) Float.POSITIVE_INFINITY else 0f,
+                endX = if (rtl) 0f else Float.POSITIVE_INFINITY,
+            )
+            Box(Modifier.width(96.dp).fillMaxHeight().background(shade))
         }
     }
 }

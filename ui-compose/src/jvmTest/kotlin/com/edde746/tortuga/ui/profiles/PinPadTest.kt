@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
@@ -21,6 +22,7 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.profiles.ProfileAvatar
@@ -65,6 +67,22 @@ class PinPadTest {
             val bounds = node.getUnclippedBoundsInRoot()
             assertTrue(bounds.top >= 0.dp && bounds.bottom <= 540.dp, "$bounds is off the 540 dp screen")
         }
+    }
+
+    /** In a right-to-left layout the pad still has 1 on the left and 3 on the right, as the system's own pads have. */
+    @Test
+    fun rightToLeftTheDigitsKeepTheirPlaces() = runComposeUiTest {
+        setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                TortugaTheme {
+                    AdaptiveLayout(FormFactor.HANDHELD) {
+                        PinPad("PIN", entered = 0, length = 4, enteredText = "", message = null, acceptsInput = true, onDigit = {}, onBackspace = {}, onCancel = {})
+                    }
+                }
+            }
+        }
+        val lefts = (1..3).map { onNodeWithText("$it").getUnclippedBoundsInRoot().left }
+        assertTrue(lefts[0] < lefts[1] && lefts[1] < lefts[2], "1, 2 and 3 at $lefts")
     }
 
     /**

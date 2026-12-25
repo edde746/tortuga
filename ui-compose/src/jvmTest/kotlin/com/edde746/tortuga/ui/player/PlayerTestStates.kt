@@ -8,12 +8,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEventDispatcher
 import androidx.navigationevent.NavigationEventDispatcherOwner
@@ -223,7 +225,7 @@ internal fun ComposeUiTest.tvPlayer(
  * it, as in the app) and its arrow-key focus moves, showing [state] and [timeline]: [onCommand] gets what its controls
  * send, [onInput] its keys and pointer events (none taken by default), [dispatcher] carries the system's back, [probe]
  * sees its named elements' bounds, [platform] (where given) is the app's platform the player reaches (its file dialogs),
- * [video] is drawn as the engine's picture.
+ * [video] is drawn as the engine's picture; laid out in [direction].
  */
 @OptIn(ExperimentalTestApi::class)
 internal fun ComposeUiTest.player(
@@ -237,6 +239,7 @@ internal fun ComposeUiTest.player(
     platform: TortugaPlatform? = null,
     /** What the player lies in: [size], or a test's own, resized or taking pointer events before the player does. */
     frame: () -> Modifier = { Modifier.size(size) },
+    direction: LayoutDirection = LayoutDirection.Ltr,
     video: @Composable () -> Unit = {},
     state: () -> PlayerUiState,
 ) = setContent {
@@ -248,6 +251,7 @@ internal fun ComposeUiTest.player(
     val locals = listOfNotNull(
         LocalNavigationEventDispatcherOwner provides owner,
         LocalLayoutProbe provides probe,
+        LocalLayoutDirection provides direction,
         platform?.let { LocalTortugaPlatform provides it },
     )
     CompositionLocalProvider(*locals.toTypedArray()) {

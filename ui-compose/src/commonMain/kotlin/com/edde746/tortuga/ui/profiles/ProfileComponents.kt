@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -30,12 +31,15 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.profiles.ProfileAvatar
@@ -126,7 +130,7 @@ fun PinPad(
             }
         val heading: @Composable () -> Unit = {
             header?.invoke()
-            Text(title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+            Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
             if (subtitle != null) {
                 Text(subtitle, Modifier.layoutProbe("pin.subtitle"), style = MaterialTheme.typography.bodyLarge, color = TortugaColors.TextMuted, textAlign = TextAlign.Center)
             }
@@ -151,25 +155,28 @@ fun PinPad(
             )
         }
         val keys: @Composable () -> Unit = {
-            Column(Modifier.focusEntry(first), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                for (row in DIGIT_ROWS) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        for (digit in row) {
-                            DigitKey(digit, key, acceptsInput, onDigit, if (digit == 1) Modifier.focusRequester(first) else Modifier)
+            // 1 2 3 from the left in every language, as on the system's own pads: a PIN is typed by its keys' places.
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Column(Modifier.focusEntry(first), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    for (row in DIGIT_ROWS) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            for (digit in row) {
+                                DigitKey(digit, key, acceptsInput, onDigit, if (digit == 1) Modifier.focusRequester(first) else Modifier)
+                            }
                         }
                     }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Spacer(Modifier.size(key))
-                    DigitKey(0, key, acceptsInput, onDigit)
-                    TortugaIconButton(
-                        TortugaIcons.Backspace,
-                        contentDescription = T.profiles.pin.backspace,
-                        onClick = onBackspace,
-                        modifier = Modifier.layoutProbe("pin.backspace"),
-                        style = IconButtonStyle.PLAIN,
-                        size = key,
-                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Spacer(Modifier.size(key))
+                        DigitKey(0, key, acceptsInput, onDigit)
+                        TortugaIconButton(
+                            TortugaIcons.Backspace,
+                            contentDescription = T.profiles.pin.backspace,
+                            onClick = onBackspace,
+                            modifier = Modifier.layoutProbe("pin.backspace"),
+                            style = IconButtonStyle.PLAIN,
+                            size = key,
+                        )
+                    }
                 }
             }
         }

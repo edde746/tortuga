@@ -5,15 +5,21 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.navigation.TopLevelDestination
@@ -46,6 +52,18 @@ class NavigationBackdropTest {
         assertEquals(1f, pixels.at(76, 4).red, 0.01f, "the row is cut past the column's edge: ${pixels.at(76, 4)}")
     }
 
+    /** Right to left, the open TV column (248 dp) is on the right, and the screen beside it darkens towards it. */
+    @Test
+    fun rightToLeftTheScreenDarkensTowardsTheOpenTvColumn() = runComposeUiTest {
+        frame(FormFactor.TV, LayoutDirection.Rtl) { Box(Modifier.fillMaxSize().background(Color.White)) }
+        onNode(hasContentDescription(TopLevelDestination.BOARD.label) and hasClickAction()).requestFocus()
+        waitForIdle()
+        val pixels = onRoot().captureToImage().toPixelMap()
+        val beside = pixels.at(1000 - 248 - 4, 4).red
+        val away = pixels.at(1000 - 248 - 92, 4).red
+        assertTrue(beside < 0.2f && away > 0.8f, "beside the column $beside, 92 dp from it $away")
+    }
+
     /**
      * A white backdrop: dark at the window's edge under the navigation ([width] dp), lighter at the navigation's far
      * edge, white three widths from the window's edge and beyond.
@@ -61,17 +79,19 @@ class NavigationBackdropTest {
     }
 
     /** [screen] in the navigation frame of a 1000 × 600 dp [formFactor] window, captured. */
-    private fun ComposeUiTest.frame(formFactor: FormFactor, screen: @Composable () -> Unit): PixelMap {
+    private fun ComposeUiTest.frame(formFactor: FormFactor, direction: LayoutDirection = LayoutDirection.Ltr, screen: @Composable () -> Unit): PixelMap {
         setContent {
-            TortugaTheme {
-                Box(Modifier.size(1000.dp, 600.dp).background(TortugaColors.Background)) {
-                    AdaptiveLayout(formFactor) {
-                        NavigationScaffold(
-                            destinations = TopLevelDestination.entries,
-                            selected = TopLevelDestination.BOARD,
-                            onSelect = {},
-                            showNavigation = true,
-                        ) { screen() }
+            CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                TortugaTheme {
+                    Box(Modifier.size(1000.dp, 600.dp).background(TortugaColors.Background)) {
+                        AdaptiveLayout(formFactor) {
+                            NavigationScaffold(
+                                destinations = TopLevelDestination.entries,
+                                selected = TopLevelDestination.BOARD,
+                                onSelect = {},
+                                showNavigation = true,
+                            ) { screen() }
+                        }
                     }
                 }
             }

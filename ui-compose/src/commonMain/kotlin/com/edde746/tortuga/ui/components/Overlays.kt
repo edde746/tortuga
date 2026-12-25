@@ -84,7 +84,9 @@ import androidx.compose.ui.input.pointer.isBackPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -92,6 +94,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.navigationevent.DirectNavigationEventInput
@@ -443,7 +446,7 @@ private fun OverlayCard(
                 .then(fit.modifier),
             verticalArrangement = fit.arrangement,
         ) {
-            if (title != null) Text(title, style = MaterialTheme.typography.headlineSmall)
+            if (title != null) Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
             ForPass(pass) { content() }
         }
     }
@@ -652,11 +655,13 @@ private fun SheetFrame(
             .focusRequester(focus.controls)
             .focusGroup()
         if (side) {
+            // The panel's edge is the screen's left one in a right-to-left layout; a slide's offset isn't mirrored.
+            val outward = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
             transition.AnimatedVisibility(
                 visible = { it },
                 modifier = Modifier.align(Alignment.CenterEnd),
-                enter = slideInHorizontally(tween(240)) { it } + fadeIn(tween(240)),
-                exit = slideOutHorizontally(tween(200)) { it } + fadeOut(tween(200)),
+                enter = slideInHorizontally(tween(240)) { it * outward } + fadeIn(tween(240)),
+                exit = slideOutHorizontally(tween(200)) { it * outward } + fadeOut(tween(200)),
             ) {
                 Column(
                     modifier
@@ -669,7 +674,7 @@ private fun SheetFrame(
                 ) {
                     if (title != null) {
                         val style = MaterialTheme.typography.headlineSmall
-                        Text(title, style = if (contentTitle) style.contentDirection() else style)
+                        Text(title, Modifier.semantics { heading() }, style = if (contentTitle) style.contentDirection() else style)
                     }
                     ForPass(pass) { content() }
                 }
@@ -879,6 +884,7 @@ private fun BottomSheetBody(
             val style = MaterialTheme.typography.titleLarge
             Text(
                 title,
+                Modifier.semantics { heading() },
                 style = if (contentTitle) style.contentDirection() else style,
                 maxLines = if (tv) 1 else Int.MAX_VALUE,
                 overflow = TextOverflow.Ellipsis,
