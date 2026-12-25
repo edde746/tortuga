@@ -20,7 +20,8 @@ import com.edde746.tortuga.presentation.player.MediaCommand
  *   pause asks for focus again (a guest's Play after a loss, which the room's playback catches up): Android 12+ keeps
  *   a player that lost focus to another app muted until it asks.
  * - A permanent loss pauses and lets go. A transient loss (a call, navigation prompt) pauses and resumes on the gain if
- *   the playback was playing; the viewer's Pause meanwhile ([userPaused]) cancels that and lets focus go.
+ *   the playback was playing; the viewer's Pause meanwhile ([userPaused]) cancels that and lets focus go. A gain that
+ *   comes while the app is off the screen ([onScreen]) resumes once it is back, so nothing plays unseen.
  * - A loss that allows ducking is ducked by the system (API 26+): a film's dialogue stays audible under a navigation
  *   prompt, so nothing pauses for it ([AudioFocusRequest.willPauseWhenDucked] false, as Media3's ExoPlayer does for
  *   `CONTENT_TYPE_MOVIE`).
@@ -51,6 +52,13 @@ internal class PlaybackAudioFocus(
     private var playing = false
     private var resumeOnGain = false
     private var noisyRegistered = false
+
+    /** The app shows, picture-in-picture included: a resume its absence held back happens as it comes back. */
+    var onScreen = false
+        set(value) {
+            field = value
+            resume()
+        }
 
     private val noisy = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -87,8 +95,8 @@ internal class PlaybackAudioFocus(
 
     /**
      * The viewer asked to pause (the player's own controls and keys, the session's Pause, a media button, the
-     * notification's action), whether or not the playback still plays: a transient loss waiting to resume on the gain
-     * no longer does, and focus goes once paused.
+     * notification's action), whether or not the playback still plays: a transient loss waiting to resume no longer
+     * does, and focus goes once paused.
      */
     fun userPaused() {
         if (!resumeOnGain) return
@@ -109,10 +117,7 @@ internal class PlaybackAudioFocus(
         when (change) {
             AudioManager.AUDIOFOCUS_GAIN -> {
                 focused = true
-                if (resumeOnGain) {
-                    resumeOnGain = false
-                    perform(MediaCommand.SystemResume)
-                }
+                resume()
             }
             AudioManager.AUDIOFOCUS_LOSS -> {
                 resumeOnGain = false
@@ -128,6 +133,13 @@ internal class PlaybackAudioFocus(
             }
             // AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK: the system ducks.
         }
+    }
+
+    /** Plays on after a transient loss, once focus and the app's screen are both back. */
+    private fun resume() {
+        if (!resumeOnGain || !focused || !onScreen) return
+        resumeOnGain = false
+        perform(MediaCommand.SystemResume)
     }
 
     private fun abandon() {

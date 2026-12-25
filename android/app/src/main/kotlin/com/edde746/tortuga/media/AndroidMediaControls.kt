@@ -174,9 +174,18 @@ internal class AndroidMediaControls(context: Context, private val seekStepSecond
         }
     }
 
-    /** The app is in front ([com.edde746.tortuga.MainActivity.onStart]): a playback without its service gets it now. */
+    /**
+     * The app is in front ([com.edde746.tortuga.MainActivity.onStart]): a playback without its service gets it now, and
+     * one a call paused plays on if the call ended meanwhile.
+     */
     fun onForeground() {
         if (session != null) startService()
+        focus.onScreen = true
+    }
+
+    /** The app left the screen ([com.edde746.tortuga.MainActivity.onStop]; picture-in-picture is still on it). */
+    fun onBackground() {
+        focus.onScreen = false
     }
 
     /** [PlaybackService] came up: it shows the notification from now on, or stops if the playback has already ended. */

@@ -164,6 +164,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         launch?.event("onStop")
+        tortuga.platform.mediaControls.onBackground()
         boot?.onBackground()
         super.onStop()
     }
