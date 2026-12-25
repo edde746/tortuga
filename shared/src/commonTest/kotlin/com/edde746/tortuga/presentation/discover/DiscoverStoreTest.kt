@@ -42,6 +42,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -587,6 +588,27 @@ class DiscoverStoreTest {
         runCurrent()
         assertEquals("\u2068Watchlist\u2069 · Series", f.store.state.value.title)
         assertEquals(listOf("tt0903747"), f.store.state.value.items.map { it.id })
+    }
+
+    @Test
+    fun aLinkAfterOneToATrackerThatFailedShowsItsOwnCatalogAlsoOnceTheTrackerAnswers() = runTest {
+        val trakt = trakt()
+        trakt.failLists = TrackerException.Network(TrackerService.TRAKT, IllegalStateException("offline"))
+        val f = Fixture(this, listOf(CINEMETA), trackerDiscoverLink(TrackerService.TRAKT, watchlist, "series"), listOf(trakt))
+        runCurrent()
+        f.store.open(DeepLink.Discover(DefaultAddons.CINEMETA_URL, "movie", "top", listOf(ExtraValue("genre", "Drama"))))
+        runCurrent()
+        val title = f.store.state.value.title
+        assertIs<DiscoverBody.Grid>(f.store.state.value.body)
+
+        trakt.failLists = null
+        f.network.value = NetworkState.OFFLINE
+        runCurrent()
+        f.network.value = NetworkState.ONLINE
+        runCurrent()
+        assertEquals(listOf("lists", "lists"), trakt.calls)
+        assertIs<DiscoverBody.Grid>(f.store.state.value.body)
+        assertEquals(title, f.store.state.value.title)
     }
 
     @Test

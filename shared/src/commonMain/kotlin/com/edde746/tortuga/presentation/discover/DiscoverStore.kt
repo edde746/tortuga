@@ -311,7 +311,7 @@ class DiscoverStore internal constructor(
         filters.getOrNull(filterIndex)?.options?.getOrNull(optionIndex)?.let { pick(Selection.Addon(it.request)) }
     }
 
-    /** Shows the user's pick, in place of a link still waiting for its tracker. */
+    /** Shows the user's pick, in place of a link still waiting for its tracker or whose tracker failed. */
     private fun pick(selection: Selection) {
         pendingLink = null
         select(selection)
@@ -328,7 +328,7 @@ class DiscoverStore internal constructor(
             publish()
             return
         }
-        resolve(link)?.let(::select)
+        resolve(link)?.let(::pick)
     }
 
     /**
