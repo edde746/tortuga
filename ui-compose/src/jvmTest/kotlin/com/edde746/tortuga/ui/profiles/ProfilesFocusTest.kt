@@ -6,18 +6,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.profiles.AvatarChoice
@@ -34,7 +40,10 @@ import com.edde746.tortuga.ui.adaptive.AdaptiveLayout
 import com.edde746.tortuga.ui.probe.FocusedProbe
 import com.edde746.tortuga.ui.probe.LocalLayoutProbe
 import com.edde746.tortuga.ui.theme.TortugaTheme
+import dev.edde746.focus.FocusVisibility
+import dev.edde746.focus.LocalFocusVisibility
 import dev.edde746.focus.arrowKeyFocus
+import dev.edde746.focus.trackFocusVisibility
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -169,18 +178,8 @@ class ProfilesFocusTest {
     @Test
     fun onTvFocusStaysByAControlItsOwnPressTakesAway() = runComposeUiTest {
         val probe = FocusedProbe()
-        fun title(name: String) = KidsTitleRow(name, name, "Movie", T.profiles.editor.kids.remove(name))
-        val kids = editor(chosen = 0, hasPin = true).kids.copy(enabled = true, allowed = listOf(title("Bluey"), title("Up")), blocked = listOf(title("Jaws")))
-        var state by mutableStateOf(editor(chosen = 0, hasPin = true).copy(kids = kids))
-        val calls = ProfileEditorIntents(
-            setName = {}, selectAvatar = {}, startPinSetup = {}, pinDigit = {}, pinBackspace = {}, cancelPinSetup = {},
-            removePin = { state = state.copy(hasPin = false) }, save = {}, cancel = {},
-            requestDelete = { state = state.copy(deleteConfirmation = "Delete Alice?") }, cancelDelete = { state = state.copy(deleteConfirmation = null) },
-            confirmDelete = {}, setKids = {}, setKidsCap = {}, setAllowUnrated = {}, setHomeCatalog = { _, _ -> },
-            removeAllowed = { key -> state = state.copy(kids = state.kids.copy(allowed = state.kids.allowed.filter { it.key != key })) },
-            removeBlocked = { key -> state = state.copy(kids = state.kids.copy(blocked = state.kids.blocked.filter { it.key != key })) },
-        )
-        tv(probe) { ProfileEditorScreen(state, calls) }
+        val kids = KidsEditor(allowed = listOf("Bluey", "Up"), blocked = listOf("Jaws"))
+        tv(probe) { ProfileEditorScreen(kids.state, kids.intents) }
 
         onNodeWithText(T.profiles.editor.removePin).requestFocus()
         press(Key.Enter)
@@ -200,13 +199,43 @@ class ProfilesFocusTest {
         assertEquals("editor.delete", probe.focused, "after Cancel")
     }
 
+    /**
+     * On the desktop a click that takes its own control away (Remove PIN, a list's only title) leaves focus on the name,
+     * where it was, and the page in its place: focus on Save below would scroll it in under the pointer.
+     */
+    @Test
+    fun onDesktopAClickThatTakesItsControlAwayMovesNeitherFocusNorThePage() = runComposeUiTest {
+        val probe = FocusedProbe()
+        val kids = KidsEditor(allowed = listOf("Bluey"), blocked = emptyList())
+        window(probe, FormFactor.DESKTOP, 960.dp, 700.dp) { ProfileEditorScreen(kids.state, kids.intents) }
+
+        onNodeWithText(T.profiles.editor.removePin).performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        assertEquals(false, kids.state.hasPin)
+        assertEquals("editor.name", probe.focused, "after Remove PIN")
+
+        val remove = onNodeWithContentDescription(T.profiles.editor.kids.remove("Bluey")).performScrollTo()
+        val heading = onNodeWithText(T.profiles.editor.kids.allowed)
+        val top = heading.getUnclippedBoundsInRoot().top
+        remove.performMouseInput { click() }
+        waitForIdle()
+        assertEquals(emptyList(), kids.state.kids.allowed)
+        assertEquals("editor.name", probe.focused, "after removing the title")
+        assertEquals(top, heading.getUnclippedBoundsInRoot().top, "the list's heading")
+    }
+
     /** [content] on a 1080p TV (960 × 540 dp), the arrow keys as the D-pad, focus reported to [probe]. */
-    private fun ComposeUiTest.tv(probe: FocusedProbe, content: @Composable () -> Unit) {
+    private fun ComposeUiTest.tv(probe: FocusedProbe, content: @Composable () -> Unit) = window(probe, FormFactor.TV, 960.dp, 540.dp, content)
+
+    /** [content] in a [formFactor] window with the app's focus modifiers (TortugaFrame's), focus reported to [probe]. */
+    private fun ComposeUiTest.window(probe: FocusedProbe, formFactor: FormFactor, width: Dp, height: Dp, content: @Composable () -> Unit) {
+        val tv = formFactor == FormFactor.TV
         setContent {
-            CompositionLocalProvider(LocalLayoutProbe provides probe) {
+            val visibility = remember { FocusVisibility(initial = tv) }
+            CompositionLocalProvider(LocalLayoutProbe provides probe, LocalFocusVisibility provides visibility) {
                 TortugaTheme {
-                    Box(Modifier.size(960.dp, 540.dp)) {
-                        AdaptiveLayout(FormFactor.TV, Modifier.arrowKeyFocus()) { content() }
+                    Box(Modifier.size(width, height)) {
+                        AdaptiveLayout(formFactor, Modifier.trackFocusVisibility(visibility, tv = tv).arrowKeyFocus()) { content() }
                     }
                 }
             }
@@ -266,6 +295,25 @@ class ProfilesFocusTest {
         saving = false,
         error = null,
     )
+
+    /** Editing a kids profile with a PIN and these titles, where removing, deleting and Cancel change [state] as the store does. */
+    private inner class KidsEditor(allowed: List<String>, blocked: List<String>) {
+        var state by mutableStateOf(
+            editor(chosen = 0, hasPin = true).let { it.copy(kids = it.kids.copy(enabled = true, allowed = allowed.map(::title), blocked = blocked.map(::title))) },
+        )
+            private set
+
+        val intents = ProfileEditorIntents(
+            setName = {}, selectAvatar = {}, startPinSetup = {}, pinDigit = {}, pinBackspace = {}, cancelPinSetup = {},
+            removePin = { state = state.copy(hasPin = false) }, save = {}, cancel = {},
+            requestDelete = { state = state.copy(deleteConfirmation = "Delete Alice?") }, cancelDelete = { state = state.copy(deleteConfirmation = null) },
+            confirmDelete = {}, setKids = {}, setKidsCap = {}, setAllowUnrated = {}, setHomeCatalog = { _, _ -> },
+            removeAllowed = { key -> state = state.copy(kids = state.kids.copy(allowed = state.kids.allowed.filter { it.key != key })) },
+            removeBlocked = { key -> state = state.copy(kids = state.kids.copy(blocked = state.kids.blocked.filter { it.key != key })) },
+        )
+
+        private fun title(name: String) = KidsTitleRow(name, name, "Movie", T.profiles.editor.kids.remove(name))
+    }
 
     private val editorIntents = ProfileEditorIntents(
         setName = {}, selectAvatar = {}, startPinSetup = {}, pinDigit = {}, pinBackspace = {}, cancelPinSetup = {},

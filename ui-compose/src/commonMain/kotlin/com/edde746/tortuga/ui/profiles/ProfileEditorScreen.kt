@@ -35,6 +35,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -159,9 +161,10 @@ class ProfileEditorIntents(
  * one way out. Every text comes from [state] or `T`. A move into the avatars (Down from the name, Up from the PIN's
  * buttons) lands on the one that had focus last, else the chosen one; into the PIN's buttons on the one that had focus
  * last, else Set or Change PIN: neither goes by how many avatars a line holds or how wide the buttons' labels are
- * ([focusEntry]). A control that its own press takes away (Remove PIN, a kids title's remove button) hands focus to its
+ * ([focusEntry]). A control that a key's press takes away (Remove PIN, a kids title's remove button) hands focus to its
  * neighbour first, and one that comes back (Delete, after its question) takes it: dropped, focus would go to the back
- * button, which leaves without saving. On TV the keyboard waits for the name to be pressed.
+ * button, which leaves without saving. A click or a touch leaves focus where it is: it had not moved to the control, and
+ * the page would scroll to the neighbour. On TV the keyboard waits for the name to be pressed.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -285,6 +288,7 @@ fun ProfileEditorScreen(state: ProfileEditorUiState, intents: ProfileEditorInten
 /** "No PIN" / "Locked with a PIN", set or change it, remove it, and what a PIN is. */
 @Composable
 private fun PinSection(state: ProfileEditorUiState, intents: ProfileEditorIntents, focus: FocusRequester) {
+    val inputMode = LocalInputModeManager.current
     Box(Modifier.fillMaxWidth().background(TortugaColors.SurfaceHigh, MaterialTheme.shapes.large)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -303,7 +307,7 @@ private fun PinSection(state: ProfileEditorUiState, intents: ProfileEditorIntent
                     TortugaButton(
                         T.profiles.editor.removePin,
                         {
-                            focus.requestFocus()
+                            if (inputMode.inputMode != InputMode.Touch) focus.requestFocus()
                             intents.removePin()
                         },
                         Modifier.layoutProbe("editor.pin.remove"),
@@ -395,9 +399,10 @@ private fun KidsSection(kids: KidsSectionUiState, intents: ProfileEditorIntents,
 
 /**
  * The titles a parent allowed or blocked one by one under [header]: each its name and kind with a remove button named
- * by [KidsTitleRow.removeLabel] ([onRemove] with its key), or [none] when there are none. The next title takes a removed
- * one's place and its focus; the last title's goes to the one before it, the only one's to the first of [below] that can
- * take it. [first] is on the first title's button. Harness names `[probe].<i>` (the remove buttons), `[probe].none`.
+ * by [KidsTitleRow.removeLabel] ([onRemove] with its key), or [none] when there are none. Removed by a key, a title
+ * leaves its focus to the next one, which takes its place; the last title to the one before it, the only one to the
+ * first of [below] that can take it. [first] is on the first title's button. Harness names `[probe].<i>` (the remove
+ * buttons), `[probe].none`.
  */
 @Composable
 private fun KidsTitles(
@@ -415,6 +420,7 @@ private fun KidsTitles(
         return
     }
     val beforeLast = remember { FocusRequester() }
+    val inputMode = LocalInputModeManager.current
     RowGroup {
         titles.forEachIndexed { index, title ->
             GroupRow(title.title, onClick = null, shape = groupShape(index, titles.size), subtitle = title.subtitle) {
@@ -423,7 +429,7 @@ private fun KidsTitles(
                     title.removeLabel,
                     {
                         when {
-                            index < titles.lastIndex -> {}
+                            inputMode.inputMode == InputMode.Touch || index < titles.lastIndex -> {}
                             index > 0 -> beforeLast.requestFocus()
                             else -> below.any { it.requestFocus() }
                         }
