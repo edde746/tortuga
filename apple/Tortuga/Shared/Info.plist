@@ -8,13 +8,13 @@ comment opener, slash then star): the iOS app defines TORTUGA_IOS and the macOS 
 keys sit under `#if TORTUGA_IOS`, the Mac's under `#if TORTUGA_MACOS`, and those of iPhone, iPad and Apple TV under
 `#if !TORTUGA_MACOS`.
 
-App Transport Security: mpv opens streams with FFmpeg's own HTTP stack over BSD sockets, which ATS does not govern,
-so plain-HTTP streams play without an exception. The shared core's HTTP client (the Ktor Darwin engine, URLSession)
-and the downloads' background URLSession (BackgroundTransport) are governed: NSAllowsLocalNetworking lets them reach
-plain-HTTP hosts on the local network only (IP addresses, .local and unqualified names): a self-hosted sync server or
-addon at home, and the development addon and media server. Everything on the internet stays HTTPS-only: a plain-HTTP
-internet stream can't be downloaded. The shared core holds the sync server to the same rule on every platform, and
-refuses plain HTTP to a public IP address too (SyncApi.kt normalizeServerUrl).
+App Transport Security: NSAllowsArbitraryLoads lets the app load plain HTTP. The addons the user installs name the
+servers of their streams, subtitles and artwork, and many of those have no HTTPS (live TV, a media server at home). mpv
+opens streams with FFmpeg's own HTTP stack, which ATS does not govern, but every stream is first resolved with the
+shared core's HTTP client (the Ktor Darwin engine, URLSession), which it does govern, as it does the downloads'
+background URLSession (BackgroundTransport). NSAllowsLocalNetworking must stay out: with it present the system ignores
+NSAllowsArbitraryLoads. The shared core holds the sync server to HTTPS itself, on every platform: plain HTTP only on
+this device or its network (ServerUrl.kt).
 
 Background audio on iPhone and iPad only (TORTUGA_IOS): picture in picture keeps the playback running while the app is
 in the background. On tvOS the app is suspended when it leaves the screen. The key is the plain UIBackgroundModes: the
@@ -95,7 +95,7 @@ carries, seen by the app's own process alone; declared so the system knows the t
 	</array>
 	<key>NSAppTransportSecurity</key>
 	<dict>
-		<key>NSAllowsLocalNetworking</key>
+		<key>NSAllowsArbitraryLoads</key>
 		<true/>
 	</dict>
 	<!-- Google sign-in: see above. -->

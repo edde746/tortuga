@@ -12,5 +12,8 @@ A new profile starts with a catalog addon (Cinemeta) and a subtitle addon (OpenS
 DELETING THE ACCOUNT
 Settings, then Account, then Delete account deletes the account and everything the server keeps for it, and signs out every device. Without the app, https://usetortuga.app/support/#delete says how to ask by email. The review account may be deleted: the next sign-in through the review page makes a new, empty one.
 
+PLAIN HTTP (NSAllowsArbitraryLoads)
+The addons a person installs decide which servers their streams, subtitles and pictures come from. Many of these servers, such as live TV channels and media servers at home, offer only http, and the app can't know their addresses in advance to list them as exceptions. The app's own service (accounts and sync) always uses https.
+
 SUPPORT
 support@usetortuga.app
