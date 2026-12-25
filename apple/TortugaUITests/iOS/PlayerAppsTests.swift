@@ -3,14 +3,14 @@ import XCTest
 /// Player apps by touch. The simulator has no player app from the App Store, so a custom URL-template player stands in
 /// for one: Handoff, whose template is the test addon's
 /// `/handoff?url={url}` (`handoffPlayerSettings`), chosen as the player every play opens in. The hand-off opens Safari
-/// on that page, and the addon's log (the run's addon.log) keeps the request with the stream's link.
+/// on that page, which shows the stream's link it was given.
 /// - Settings → Playback → Player: the page lists Tortuga and Handoff, checked; the row names Handoff;
 /// - the movie's Streams sheet: a stream row's context menu offers Play with… Tortuga and Handoff;
 /// - the H.264 stream picked in the movie's Streams sheet opens Safari on the addon's page; back in the app, the sheet
 ///   has closed and the details ask whether the movie was finished (the custom player reports nothing back), and Mark
 ///   as watched marks it watched;
 /// - the redirect movie's stream (tortuga-dl-redirect: three 302s to h264-sdr.mkv) opens Safari too, on the link the
-///   redirects end at: addon.log's `handoff url=` names matrix/h264-sdr.mkv, not the addon's redirect/3 link.
+///   redirects end at, which the page shows: matrix/h264-sdr.mkv, not the addon's redirect/3 link.
 final class PlayerAppsTests: TortugaUITestCase {
     func testPlayerPageListsTheCustomPlayerChosen() throws {
         try launchDev(settings: handoffPlayerSettings)
@@ -72,6 +72,13 @@ final class PlayerAppsTests: TortugaUITestCase {
         if !safari.wait(for: .runningForeground, timeout: 60) { fail("the hand-off to the custom player doesn't open Safari") }
         if !safari.staticTexts["The test addon got the hand-off."].exists(within: 30) {
             fail("Safari doesn't show the test addon's hand-off page")
+        }
+        // The page's other paragraph: the link it was given. URLSession keeps the `..` of the chain's relative redirects
+        // (/redirect/3/matrix/../../2/…), so the path is read as they resolve.
+        let link = safari.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'http' AND label ENDSWITH '.mkv'")).firstMatch
+        if !link.exists(within: 5) { fail("the hand-off page shows no link to a file") }
+        if URL(string: link.label)?.standardized.path != "/matrix/h264-sdr.mkv" {
+            fail("the player got \(link.label), not the file the redirects end at")
         }
         shot("\(platformName)-handoff-redirect-safari", of: XCUIScreen.main)
     }

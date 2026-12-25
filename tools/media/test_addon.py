@@ -60,8 +60,8 @@ Routes (the addon protocol; ids are URL-decoded):
   /proxied.json                      every request to /headers/ and /hls/ so far, as {"requests": [{file,
                                      X-Tortuga-Test ("missing" when not sent), User-Agent, Range, headers (the names
                                      sent), status (502, for one failed on purpose)}]}: the proxy-header tests read it
-  /handoff?url=<url>                 a small page, its query logged ("handoff <query>"): a custom URL-template player
-                                     app's hand-off (the iOS proof's template: http://<lan>:<port>/handoff?url={url})
+  /handoff?url=<url>                 a small page that shows <url>, its query logged ("handoff <query>"): a custom
+                                     URL-template player app's hand-off (the iOS proof's template: http://<lan>:<port>/handoff?url={url})
   /catalog/movie/tortuga.json        with --catalog: a "Tortuga Test" catalog listing the movie, so a Board shows a row
                                      from this addon (the sync tests: the synced addon on each device)
   /catalog/<type>/tortuga-search/[skip=<n>&]search=matrix.json
@@ -437,6 +437,7 @@ import functools
 import hashlib
 import http.server
 import itertools
+import html
 import json
 import math
 import pathlib
@@ -2741,8 +2742,10 @@ def main():
                 self.reply(200, "application/json", json.dumps(MALFORMED_STREAMS).encode())
                 return
             if path == "/handoff":
-                self.log_message("handoff %s", urllib.parse.urlsplit(self.path).query)
-                self.reply(200, "text/html; charset=utf-8", HANDOFF_PAGE)
+                query = urllib.parse.urlsplit(self.path).query
+                self.log_message("handoff %s", query)
+                given = urllib.parse.parse_qs(query).get("url", [""])[0]
+                self.reply(200, "text/html; charset=utf-8", HANDOFF_PAGE + f"<p>{html.escape(given)}</p>\n".encode())
                 return
             if path == f"{CONFIGURABLE_PATH}/configure":
                 self.reply(200, "text/html; charset=utf-8", CONFIGURE_PAGE)
