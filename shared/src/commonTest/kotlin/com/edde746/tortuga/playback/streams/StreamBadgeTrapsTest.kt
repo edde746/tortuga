@@ -76,8 +76,8 @@ class StreamBadgeTrapsTest {
 
     @Test
     fun codecSpellings() {
-        for (text in listOf("x265", "H.265", "h265", "HEVC")) assertEquals(VideoCodecBadge.HEVC, parse("Movie.1080p.$text-GRP").videoCodec, text)
-        for (text in listOf("x264", "H.264", "H264", "AVC")) assertEquals(VideoCodecBadge.AVC, parse("Movie.1080p.$text-GRP").videoCodec, text)
+        for (text in listOf("x265", "H.265", "h265", "H 265", "H-265", "HEVC", "HEVC10", "HEVC10bit")) assertEquals(VideoCodecBadge.HEVC, parse("Movie.1080p.$text-GRP").videoCodec, text)
+        for (text in listOf("x264", "H.264", "H264", "H 264", "H-264", "AVC")) assertEquals(VideoCodecBadge.AVC, parse("Movie.1080p.$text-GRP").videoCodec, text)
         assertEquals(VideoCodecBadge.AV1, parse("Movie.2160p.WEB-DL.AV1.Opus.5.1").videoCodec)
         assertEquals(VideoCodecBadge.VP9, parse("Clip.1080p.VP9").videoCodec)
         assertNull(parse("Movie.AVCHD.Camcorder").videoCodec, "AVCHD is a camcorder format")

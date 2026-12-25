@@ -193,8 +193,8 @@ object StreamBadgeParser {
     private val hlg = token("hlg", "hlg")
 
     private val codecs = listOf(
-        VideoCodecBadge.HEVC to token("hevc|[xh]\\.?265", "hevc", "265"),
-        VideoCodecBadge.AVC to token("avc|[xh]\\.?264", "avc", "264"),
+        VideoCodecBadge.HEVC to token("hevc(?:[ ._-]?10(?:bit)?)?|[xh][ ._-]?265", "hevc", "265"),
+        VideoCodecBadge.AVC to token("avc|[xh][ ._-]?264", "avc", "264"),
         VideoCodecBadge.AV1 to token("av1", "av1"),
         VideoCodecBadge.VP9 to token("vp9", "vp9"),
         VideoCodecBadge.XVID to token("xvid", "xvid"),
