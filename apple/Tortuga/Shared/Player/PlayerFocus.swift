@@ -29,6 +29,8 @@ enum PlayerFocus: Hashable {
     /// The info panel's Info tab.
     case infoPanelTab
     case menuItem(Int)
+    /// A button of the watch-together room panel, by its line (`PlayerTVWatchPanel.Entry`).
+    case watchItem(String)
     case delayDecrease
     /// The subtitle tab's More subtitles row.
     case moreSubtitles
@@ -114,22 +116,27 @@ enum PlayerFocus: Hashable {
         case .watchIndicator: state.watch?.indicator != nil
         case .menuButton(let tab): menuButtons.contains(tab)
         case .video, .scrub, .playPause, .goToLive, .previousEpisode, .nextEpisode, .infoPanelTab, .menuItem,
-             .delayDecrease, .moreSubtitles, .optionInfo, .option, .stillWatching, .prompt, .error, .watchPrompt:
+             .watchItem, .delayDecrease, .moreSubtitles, .optionInfo, .option, .stillWatching, .prompt, .error, .watchPrompt:
             true
         }
     }
 
     /// The entry the panel opens on: the selected track, speed or choice, the delay's decrease button, the options'
-    /// first row, or the playback info's tab.
-    private static func entry(state: PlayerUiState) -> PlayerFocus {
+    /// first row, the room panel's first button, or the playback info's tab.
+    private static func entry(state: PlayerUiState) -> PlayerFocus? {
         guard let menu = state.menu else { return .infoPanelTab }
         return switch menu {
         case .subtitleDelay, .audioDelay: .delayDecrease
         case .options: .optionInfo
-        // The selected track, speed or choice (`PlayerUiState.selectedEntry`); the first of More subtitles' languages
-        // and of the watch-together room panel.
+        case .watchTogether:
+            #if os(tvOS)
+            state.watch.flatMap(PlayerTVWatchPanel.firstFocus)
+            #else
+            nil
+            #endif
+        // The selected track, speed or choice (`PlayerUiState.selectedEntry`); the first of More subtitles' languages.
         case .audio, .subtitles, .speed, .moreSubtitles, .subtitleLanguage, .videoFit, .zoom, .shaders, .sleepTimer,
-             .audioChannels, .audioOutput, .watchTogether:
+             .audioChannels, .audioOutput:
             .menuItem(Int(state.selectedEntry))
         }
     }

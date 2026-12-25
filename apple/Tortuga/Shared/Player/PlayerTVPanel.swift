@@ -25,8 +25,10 @@ struct PlayerTVPanel: View {
     let focus: FocusState<PlayerFocus?>.Binding
 
     /// AVKit's menus are 450 pt across; the options' rows hold a symbol, a label and a value, so a little wider.
-    static let menuWidth: CGFloat = 520
-    /// The card's rows' height, as they last measured (`rows`).
+    private static let menuWidth: CGFloat = 520
+    /// The room panel's: its QR code with the room's lines beside it, whose words 520 pt broke, and the offset's steps.
+    private static let roomWidth: CGFloat = 840
+    /// The card's rows' height, as they last measured (`PanelRows`).
     @State private var rowsHeight: CGFloat?
 
     var body: some View {
@@ -60,7 +62,7 @@ struct PlayerTVPanel: View {
                 content
             }
             .padding(.vertical, 24)
-            .frame(width: Self.menuWidth)
+            .frame(width: state.menu == .watchTogether ? Self.roomWidth : Self.menuWidth)
             .playerGlass(in: RoundedRectangle(cornerRadius: 40, style: .continuous))
             .focusSection()
             .accessibilityElement(children: .contain)
@@ -76,7 +78,7 @@ struct PlayerTVPanel: View {
         case .audioDelay:
             DelayControl(delay: state.audioDelay, store: store, focus: focus)
         case .options:
-            rows {
+            PanelRows(height: $rowsHeight) {
                 PanelRow(label: T.shared.player.info.title, detail: nil, symbol: "info.circle", selected: false) {
                     // The info shows before the options go, so the panel never closes on the way; focus stays on
                     // the panel, on its Info tab.
@@ -108,11 +110,11 @@ struct PlayerTVPanel: View {
             }
         case .watchTogether:
             if let watch = state.watch {
-                PlayerTVWatchPanel(watch: watch, store: store, focus: focus)
+                PlayerTVWatchPanel(watch: watch, store: store, focus: focus, rowsHeight: $rowsHeight)
             }
         case .some(let menu):
             let content = PlayerMenuContent(menu, state: state, store: store)
-            rows {
+            PanelRows(height: $rowsHeight) {
                 ForEach(Array(content.entries.enumerated()), id: \.offset) { index, entry in
                     PanelRow(
                         label: entry.label,
@@ -151,20 +153,25 @@ struct PlayerTVPanel: View {
             EmptyView()
         }
     }
+}
+
+/// A card's rows, in from its edges as AVKit's menus have them: the card as tall as its rows, scrolling only past
+/// `maxHeight`. A scroll view takes all the height it is offered: an audio menu of three tracks stood 600 pt tall, mostly
+/// empty. `height` is the card's, so a page opening in it starts from the last one's.
+struct PanelRows<Rows: View>: View {
+    @Binding var height: CGFloat?
+    @ViewBuilder let rows: () -> Rows
 
     /// The most a card's rows take before they scroll.
-    private static let maxRowsHeight: CGFloat = 600
+    private let maxHeight: CGFloat = 600
 
-    /// A card's rows, in from its edges as AVKit's menus have them: the card as tall as its rows (`rowsHeight`), scrolling
-    /// only past `maxRowsHeight`. A scroll view takes all the height it is offered: an audio menu of three tracks stood
-    /// 600 pt tall, mostly empty.
-    private func rows<Rows: View>(@ViewBuilder _ rows: () -> Rows) -> some View {
+    var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 4) { rows() }
                 .padding(.horizontal, 12)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rowsHeight = $0 }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         }
-        .frame(height: min(rowsHeight ?? Self.maxRowsHeight, Self.maxRowsHeight))
+        .frame(height: min(height ?? maxHeight, maxHeight))
     }
 }
 
@@ -197,7 +204,7 @@ struct PanelTabStyle: ButtonStyle {
 
 /// A row of the panel: a check on the current choice (the "2" badge on the second subtitle's), the label and its detail
 /// line; or a row's own `symbol` with a value, and a chevron for a row that opens more. A value too long to sit beside
-/// the label goes under it, so neither is cut short. Under focus it turns white with
+/// the label goes under it, so neither is cut short; the detail wraps. Under focus it turns white with
 /// black text, as the system player's rows do; a click shrinks it a little (`tvPressed`). A row with a `hold` runs it on
 /// a held Select (`PanelRowStyle`), the click that ends the press doing nothing, and offers it to VoiceOver by its name.
 struct PanelRow: View {
@@ -255,7 +262,7 @@ struct PanelRow: View {
             Text(label).font(.body).lineLimit(1)
             if let value { valueText(value) }
             if let detail {
-                Text(detail).font(.caption).opacity(0.7).lineLimit(1)
+                Text(detail).font(.caption).opacity(0.7).lineLimit(3).fixedSize(horizontal: false, vertical: true)
             }
         }
     }

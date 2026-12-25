@@ -95,6 +95,9 @@ final class WatchTests: TortugaUITestCase {
             problems.append("Down from the lock leaves focus on \(focusedId ?? "nothing"), not player.watch.offset.0")
         }
         shot("offset from the lock")
+        // A step cut to its first character is a button some 80 pt wide.
+        let step = element("player.watch.offset.1").frame.width
+        if step < 120 { problems.append("the offset's −0.5 s button is \(Int(step)) pt wide, its text cut") }
         walkFocus(to: WatchScenario.offsetReset, "the remote reaches the offset's Reset, its last step")
         press(.down)
         let below = focusedId ?? "nothing"
@@ -304,7 +307,10 @@ final class WatchTests: TortugaUITestCase {
         press(.select)
         require("player.watch.start.none", timeout: 10, "Watch together's page says a live stream can't be watched together")
         requireFocus("player.watch.close", "the live stream's room panel focuses Close")
+        screenSettles()
         shot("live stream room panel")
+        let card = element("player.menu").frame.height
+        if card > 400 { fail("the live stream's room panel, a line and Close, is \(Int(card)) pt tall") }
         press(.select)
         requireGone("player.watch.close", timeout: 5, "Close closes the room panel")
         requireFocus("player.more", "focus goes back to the options button once Close closed the panel")

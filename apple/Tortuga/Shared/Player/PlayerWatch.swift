@@ -357,40 +357,36 @@ private struct PlayerWatchOffsetSection: View {
 /// while it plays the room's media (its value, its steps and Reset in a row), Leave and the host's End, which ask
 /// first and, confirmed, close the panel with the room (one that ends some other way leaves it open on why); else the
 /// start choices, or for a live stream, which can't start a room, the line that says so and Close, which takes focus and
-/// closes the panel (focus back on the Options button). Its buttons take focus as `PlayerFocus.menuItem` in order
-/// (`PlayerTVWatchPanel.entries`).
+/// closes the panel (focus back on the Options button). Each line and its focus (`PlayerFocus.watchItem`) go by what it
+/// is, a participant's by who (`Entry.id`): focus stays on a line, or goes with it, as others come and go.
 struct PlayerTVWatchPanel: View {
     let watch: PlayerWatchUi
     let store: PlayerStore
     let focus: FocusState<PlayerFocus?>.Binding
+    /// The card's rows' height (`PanelRows`).
+    @Binding var rowsHeight: CGFloat?
 
     /// The question the panel asks.
     @State private var asking: Question?
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(watch.title).font(.headline).padding(.horizontal, 20).padding(.bottom, 8)
-                if let busy = watch.busy {
-                    ProgressLine(text: busy)
-                        .padding(.horizontal, 20)
-                        .accessibilityElement(children: .combine)
-                        .accessibilityIdentifier("player.watch.busy")
-                }
-                if let failure = watch.failure {
-                    ErrorLine(text: failure)
-                        .padding(.horizontal, 20)
-                        .accessibilityElement(children: .combine)
-                        .accessibilityIdentifier("player.watch.failure")
-                }
-                ForEach(Array(Self.entries(watch).enumerated()), id: \.offset) { index, entry in
-                    row(entry, index: index)
-                }
+        PanelRows(height: $rowsHeight) {
+            if let busy = watch.busy {
+                ProgressLine(text: busy)
+                    .padding(.horizontal, 20)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("player.watch.busy")
             }
-            // Room for the focused row's lift.
-            .padding(12)
+            if let failure = watch.failure {
+                ErrorLine(text: failure)
+                    .padding(.horizontal, 20)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("player.watch.failure")
+            }
+            ForEach(Self.entries(watch)) { entry in
+                row(entry)
+            }
         }
-        .frame(maxHeight: 600)
         .accessibilityIdentifier("player.watch.panel")
         .confirmation(
             confirmation,
@@ -435,8 +431,8 @@ struct PlayerTVWatchPanel: View {
         }
     }
 
-    /// One line of the panel, in order.
-    enum Entry {
+    /// One line of the panel.
+    enum Entry: Identifiable {
         case start(ControlModeChoice)
         case code(WatchRoomUi)
         case participant(ParticipantUi, index: Int, room: WatchRoomUi)
@@ -456,18 +452,46 @@ struct PlayerTVWatchPanel: View {
         case leave(WatchRoomUi)
         case end(ConfirmAction)
 
-        /// How many of the line's buttons take focus.
-        var focusCount: Int {
+        /// What the line is, whatever else the panel shows.
+        var id: String {
             switch self {
-            case .code, .heading, .liveNote: 0
-            case .participant(let participant, _, _): participant.canMakeHost ? 1 : 0
-            case .offset(let offset): offset.actions.count
-            case .start, .kick, .controlChoice, .lock, .dismissFailure, .joinPlayback, .leave, .end, .close: 1
+            case .start(let choice): "start.\(choice.mode.identifier)"
+            case .code: "code"
+            case .participant(let participant, _, _): "participant.\(participant.peerId)"
+            case .kick(let participant, _, _): "kick.\(participant.peerId)"
+            case .heading: "heading"
+            case .liveNote: "liveNote"
+            case .close: "close"
+            case .controlChoice(let choice, _): "control.\(choice.mode.identifier)"
+            case .lock: "lock"
+            case .offset: "offset"
+            case .dismissFailure: "dismissFailure"
+            case .joinPlayback: "joinPlayback"
+            case .leave: "leave"
+            case .end: "end"
             }
         }
+
+        /// The focus of the line's first button; nil for a line without one.
+        var focus: PlayerFocus? {
+            switch self {
+            case .code, .heading, .liveNote: nil
+            case .participant(let participant, _, _): participant.canMakeHost ? .watchItem(id) : nil
+            case .offset: Self.offsetStep(0)
+            case .start, .kick, .controlChoice, .lock, .dismissFailure, .joinPlayback, .leave, .end, .close: .watchItem(id)
+            }
+        }
+
+        /// The focus of the offset's `index`th step.
+        static func offsetStep(_ index: Int) -> PlayerFocus { .watchItem("offset.\(index)") }
     }
 
-    static func entries(_ watch: PlayerWatchUi) -> [Entry] {
+    /// The panel's first button, which takes focus as it opens.
+    nonisolated static func firstFocus(_ watch: PlayerWatchUi) -> PlayerFocus? {
+        entries(watch).lazy.compactMap(\.focus).first
+    }
+
+    nonisolated static func entries(_ watch: PlayerWatchUi) -> [Entry] {
         var entries: [Entry] = []
         if watch.failure != nil { entries.append(.dismissFailure(watch.dismissLabel)) }
         if let room = watch.room {
@@ -493,14 +517,9 @@ struct PlayerTVWatchPanel: View {
         return entries
     }
 
-    /// The focus key of the `index`th entry's first button: the count of the focusable buttons before it.
-    private func focusIndex(_ index: Int) -> Int {
-        Self.entries(watch).prefix(index).map(\.focusCount).reduce(0, +)
-    }
-
     @ViewBuilder
-    private func row(_ entry: Entry, index: Int) -> some View {
-        let key = PlayerFocus.menuItem(focusIndex(index))
+    private func row(_ entry: Entry) -> some View {
+        let key = entry.focus
         switch entry {
         case .start(let choice):
             PanelRow(label: choice.label, detail: choice.detail, symbol: choice.mode.systemImage, chevron: false, selected: false) {
@@ -624,7 +643,7 @@ struct PlayerTVWatchPanel: View {
             .focused(focus, equals: key)
             .accessibilityIdentifier("watch.room.lock")
         case .offset(let offset):
-            offsetControl(offset, firstKey: focusIndex(index))
+            offsetControl(offset)
         case .joinPlayback(let label):
             PanelRow(label: label, detail: nil, symbol: "play.fill", chevron: false, selected: false) {
                 send(WatchCommandJoinPlayback.shared)
@@ -646,9 +665,9 @@ struct PlayerTVWatchPanel: View {
         }
     }
 
-    /// This device's offset: its title and value, its steps and Reset in a row (focus keys from `firstKey` on), and
+    /// This device's offset: its title and value, its steps and Reset in a row (on two where the language needs it), and
     /// what it is for. Accessibility identifiers `player.watch.offset.value`, `player.watch.offset.<i>`.
-    private func offsetControl(_ offset: WatchOffsetUi, firstKey: Int) -> some View {
+    private func offsetControl(_ offset: WatchOffsetUi) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 16) {
                 Text(offset.title)
@@ -657,7 +676,7 @@ struct PlayerTVWatchPanel: View {
                     .monospacedDigit()
                     .accessibilityIdentifier("player.watch.offset.value")
             }
-            HStack(spacing: 16) {
+            FlowLayout(spacing: 16) {
                 ForEach(Array(offset.actions.enumerated()), id: \.offset) { index, action in
                     Button {
                         send(action.command)
@@ -665,13 +684,13 @@ struct PlayerTVWatchPanel: View {
                         Text(action.label).monospacedDigit()
                     }
                     .playerActionStyle()
-                    .focused(focus, equals: .menuItem(firstKey + index))
+                    .focused(focus, equals: Entry.offsetStep(index))
                     .accessibilityIdentifier("player.watch.offset.\(index)")
                 }
             }
             // Down and Up from the rows around it land on the first step, whatever the steps' widths.
             .focusSection()
-            .defaultFocus(focus, .menuItem(firstKey), priority: .userInitiated)
+            .defaultFocus(focus, Entry.offsetStep(0), priority: .userInitiated)
             Text(offset.detail)
                 .font(.caption)
                 .foregroundStyle(.secondary)
