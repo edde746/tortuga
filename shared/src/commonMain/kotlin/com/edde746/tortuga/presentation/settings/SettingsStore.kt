@@ -191,7 +191,8 @@ class SettingsStore internal constructor(
     /**
      * [notice]'s licence files: every file under each of its folders, its text in paragraphs ([reflowLicense]). A
      * folder that yields none (one this build's resources lack: the build's checks keep that from happening) is logged
-     * and its texts left out.
+     * and its texts left out. Where there are several folders, each path starts with its folder's name, which says whose
+     * text it is.
      */
     private fun readTexts(notice: ThirdPartyNotice): List<NoticeText> = notice.texts.flatMap { folder ->
         val files = try {
@@ -201,7 +202,8 @@ class SettingsStore internal constructor(
             return@flatMap emptyList()
         }
         if (files.isEmpty()) Log.e("settings") { "${notice.name}: no licence text in $folder" }
-        files.map { NoticeText(it.path, reflowLicense(it.text)) }
+        val component = if (notice.texts.size > 1) folder.substringAfterLast('/') + "/" else ""
+        files.map { NoticeText(component + it.path, reflowLicense(it.text)) }
     }
 
     /** The settings are a kids profile's ([isKidsProfile]: also while the profile isn't read yet). */

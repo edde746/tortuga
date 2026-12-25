@@ -124,7 +124,10 @@ data class NoticePage(
     val texts: List<NoticeText>?,
 )
 
-/** One licence file of a [NoticePage]: its [path] in the component's folder ("LICENSE") and its text's paragraphs. */
+/**
+ * One licence file of a [NoticePage]: its [path] in the component's folder ("LICENSE"), after the folder's name where the
+ * page shows several ("mpv/Copyright"), and its text's paragraphs.
+ */
 data class NoticeText(val path: String, val paragraphs: List<String>)
 
 /** What the settings screen asks of the app around it; called on the main thread, but for [bundledTexts]. */

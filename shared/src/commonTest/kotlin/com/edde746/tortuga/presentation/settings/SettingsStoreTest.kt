@@ -77,6 +77,7 @@ class SettingsStoreTest {
         startProfile: Profile? = null,
         secrets: SecretStore = MemorySecretStore(),
         read: Boolean = true,
+        platform: String = DevicePlatform.LINUX,
     ): SettingsStore {
         val profile = profileId ?: data.profiles.create("Alice", avatar = null).id
         val transport = AddonTransport(
@@ -85,7 +86,7 @@ class SettingsStoreTest {
         )
         val registry = AddonRegistry(ProfileAddonStore(data.addons, profile), transport)
         return SettingsStore(
-            profile, data.profiles, registry, engine, trackers, "1.0.0", DevicePlatform.LINUX, host, backgroundScope,
+            profile, data.profiles, registry, engine, trackers, "1.0.0", platform, host, backgroundScope,
             offersDownloads = offersDownloads, offersData = offersData, startProfile = startProfile,
             io = StandardTestDispatcher(testScheduler), secrets = secrets,
         ).also { if (read) runCurrent() }
@@ -231,6 +232,24 @@ class SettingsStoreTest {
         assertEquals("Skiko", store.state.value.about.notice?.name, "the link leaves the page open")
         store.closeNotice()
         assertNull(store.state.value.about.notice)
+        store.release()
+        data.close()
+    }
+
+    /** mpv-build's page on Android holds many components' texts: each path names the component. */
+    @Test
+    fun aNoticeOfSeveralFoldersNamesEachTextsComponent() = runTest {
+        val data = localData()
+        val host = Host(
+            mapOf(
+                "licenses/ffmpeg" to listOf(BundledText("COPYING.GPLv3", "GPL")),
+                "licenses/libass" to listOf(BundledText("COPYING", "ISC")),
+            ),
+        )
+        val store = store(data, engine = null, host = host, platform = DevicePlatform.ANDROID)
+        store.showNotice(store.state.value.about.notices.indexOfFirst { it.name == "mpv-build" })
+        runCurrent()
+        assertEquals(setOf("ffmpeg/COPYING.GPLv3", "libass/COPYING"), store.state.value.about.notice?.texts?.map { it.path }?.toSet())
         store.release()
         data.close()
     }
