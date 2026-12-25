@@ -5,7 +5,8 @@ import TortugaKit
 
 /// The information block: release date, runtime, country, language and awards, then the addon's links by group
 /// ("Genres  Drama", "Cast  Tim Robbins, Morgan Freeman, Bob Gunton"), each name a text link
-/// (`detail.link.<group>.<link>`) that follows its link: a genre opens Discover, a person Search.
+/// (`detail.link.<group>.<link>`) that follows its link: a genre opens Discover, a person Search. Each label stands
+/// beside its value, at the accessibility text sizes above it.
 struct DetailInformation: View {
     let header: DetailHeader
     let onOpenLink: (String) -> Void
@@ -13,9 +14,15 @@ struct DetailInformation: View {
     var onFirstLinksEnd: ((CGFloat) -> Void)?
 
     @Environment(\.formFactor) private var formFactor
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         let tv = formFactor == .tv
+        let stacked = dynamicTypeSize.isAccessibilitySize
+        // Outside a grid a row's views are the stack's own.
+        let rows = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: tv ? 12 : 6))
+            : AnyLayout(GridLayout(alignment: .topLeading, horizontalSpacing: tv ? 24 : 12, verticalSpacing: tv ? 12 : 6))
         let facts = header.informationFacts
         let groups = header.linkGroups
         if header.hasInformation {
@@ -23,7 +30,7 @@ struct DetailInformation: View {
                 Text(header.factsTitle)
                     .font((tv ? Font.title3 : .headline).weight(.semibold))
                     .accessibilityAddTraits(.isHeader)
-                Grid(alignment: .topLeading, horizontalSpacing: tv ? 24 : 12, verticalSpacing: tv ? 12 : 6) {
+                rows {
                     ForEach(Array(facts.enumerated()), id: \.offset) { _, fact in
                         GridRow {
                             Text(fact.label).foregroundStyle(Palette.onSurfaceVariant)
@@ -71,7 +78,7 @@ private struct DetailLinkLine: View {
                 linkButton(link, index: index, text: last ? link.label : layoutDirection.lineStart + IsolateKt.isolate(text: link.label) + separator)
                     .focused($focusedLink, equals: index)
                 #else
-                HStack(spacing: 0) {
+                HStack(alignment: .lastTextBaseline, spacing: 0) {
                     linkButton(link, index: index, text: link.label)
                     if !last { Text(separator).accessibilityHidden(true) }
                 }
@@ -87,7 +94,7 @@ private struct DetailLinkLine: View {
     }
 
     private func linkButton(_ link: DetailLink, index: Int, text: String) -> some View {
-        Button { onOpenLink(link.id) } label: { Text(text) }
+        Button { onOpenLink(link.id) } label: { Text(text).multilineTextAlignment(.leading) }
             .buttonStyle(TextLinkButtonStyle())
             .accessibilityLabel(link.label)
             .accessibilityAddTraits(.isLink)
