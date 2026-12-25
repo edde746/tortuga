@@ -46,6 +46,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -116,7 +117,8 @@ import kotlin.time.TimeSource
  *   settings shows. Live reports are never queued, only logged.
  * - **An anime episode's place** on Trakt and MDBList is read from Trakt's own list of the show ([TraktEpisodes]). While
  *   that can't be had, none of the episode goes to them, live reports included (a stop can record a watch): its mark is
- *   queued as [Unplaced], and the replay that gets the list places it before it is sent ([placeQueued]).
+ *   queued as [Unplaced], and the replay that gets the list places it before it is sent ([placeQueued]), after the
+ *   writes that need no place.
  * - **Rate limits:** a rate-limited service gets no request until the wait it asked for ends
  *   ([TrackerException.RateLimited.retryAfterSeconds]), or for [RATE_LIMIT_HOLD] when it didn't say: its live
  *   reports are skipped, its watched writes queued and its replays wait.
@@ -1186,11 +1188,24 @@ class TrackerCoordinator internal constructor(
 
     private suspend fun replayOnce(deferred: MutableSet<TrackerService>) {
         restoreUnsaved()
+        val rows = queue.pending(profileId)
+        val unplaced = unplacedMarks(rows)
+        if (unplaced.isEmpty()) return sendQueued(rows, deferred)
+        // Placing waits for the addons, so what doesn't need it goes out first. A show's marks stay together: one may be
+        // older than an unplaced one of the same episode, which then replaces it.
+        val shows = unplaced.mapTo(HashSet()) { it.row.service to it.mark.context.ids.imdb }
+        val (later, now) = rows.partition { row -> row.content is QueuedTrackerContent.Mark && (row.service to row.content.context.ids.imdb) in shows }
+        sendQueued(now, deferred)
+        placeQueued(unplaced)
+        val ids = later.mapTo(HashSet()) { it.id }
+        sendQueued(queue.pending(profileId).filter { it.id in ids }, deferred)
+    }
+
+    /** Sends [rows] in their order, each through its service's channel, and returns once all of them had their turn. */
+    private suspend fun sendQueued(rows: List<QueuedTrackerWrite>, deferred: MutableSet<TrackerService>) {
         val sends = mutableListOf<Deferred<Boolean>>()
         // A history tracker's rows go out together per direction, as a season mark's do; a series entry's one by one.
         val batches = LinkedHashMap<Pair<Tracker, Boolean>, MutableList<Replay>>()
-        var rows = queue.pending(profileId)
-        if (placeQueued(rows)) rows = queue.pending(profileId)
         for (row in rows) {
             val b = sendsNow(row) ?: continue
             when (val content = row.content) {
@@ -1239,32 +1254,38 @@ class TrackerCoordinator internal constructor(
     private fun sendsNow(row: QueuedTrackerWrite): BoundTracker? =
         bound.firstOrNull { it.service == row.service }?.takeIf { it.switches.sending && (row.service to row.coalesceKey) !in owed }
 
-    /**
-     * Places the marks among [rows] queued without Trakt's list of their show ([Unplaced]), each by its title's details as
-     * the addons have them now; whether any was. What still can't be had leaves its marks waiting.
-     */
-    private suspend fun placeQueued(rows: List<QueuedTrackerWrite>): Boolean {
-        val lists = traktEpisodes ?: return false
-        val waiting = rows.mapNotNull { row ->
-            (row.content as? QueuedTrackerContent.Mark)?.takeIf { it.unplaced != null && sendsNow(row) != null }?.let { Replay(row, it) }
+    /** The marks among [rows] queued without Trakt's list of their show ([Unplaced]) that their service would take now. */
+    private fun unplacedMarks(rows: List<QueuedTrackerWrite>): List<Replay> {
+        if (traktEpisodes == null) return emptyList()
+        return rows.mapNotNull { row ->
+            (row.content as? QueuedTrackerContent.Mark)
+                ?.takeIf { it.unplaced != null && sendsNow(row)?.takes(it.contentType) == true }
+                ?.let { Replay(row, it) }
         }
-        if (waiting.isEmpty()) return false
+    }
+
+    /**
+     * Places [marks], queued [Unplaced], each by its title's details as the addons have them now. The titles are loaded
+     * side by side: one addon that doesn't answer holds no other's. What still can't be had leaves its marks waiting.
+     */
+    private suspend fun placeQueued(marks: List<Replay>) {
+        val lists = traktEpisodes ?: return
         lists.retry()
-        var any = false
-        for ((title, marks) in waiting.groupBy { checkNotNull(it.mark.unplaced).type to it.mark.context.metaId }) {
-            // Trakt first: out of its reach, no addon is asked either.
-            if (marks.none { lists.has(checkNotNull(it.mark.context.ids.imdb)) }) continue
-            val meta = loadMeta(title.first, title.second) ?: continue
-            for ((row, mark) in marks) {
-                val tracker = sendsNow(row)?.tracker ?: continue
-                val item = placed(TrackedItem(mark.context, mark.contentType, unplaced = mark.unplaced, meta = meta))
-                if (item.unplaced != null) continue
-                val key = coalesceKey(tracker, item) ?: continue
-                queue.place(profileId, row, key, queuedMark(item, row.service, mark.watched))
-                any = true
+        // Trakt first, one show after the other: out of its reach, neither it nor an addon is asked for the rest.
+        val titles = marks.groupBy { checkNotNull(it.mark.unplaced).type to it.mark.context.metaId }
+            .filterValues { of -> of.any { lists.has(checkNotNull(it.mark.context.ids.imdb)) } }
+        coroutineScope {
+            for ((title, of) in titles) launch {
+                val meta = loadMeta(title.first, title.second) ?: return@launch
+                for ((row, mark) in of) {
+                    val tracker = sendsNow(row)?.tracker ?: continue
+                    val item = placed(TrackedItem(mark.context, mark.contentType, unplaced = mark.unplaced, meta = meta))
+                    if (item.unplaced != null) continue
+                    val key = coalesceKey(tracker, item) ?: continue
+                    queue.place(profileId, row, key, queuedMark(item, row.service, mark.watched))
+                }
             }
         }
-        return any
     }
 
     /** Whether [b] still takes [row]'s content [type]; a row it no longer does is dropped. */
@@ -1424,14 +1445,17 @@ class TrackerCoordinator internal constructor(
     /**
      * [tracked], the anime episode [item], where it lies on Trakt and MDBList, [place] on IMDb and TVDB: by Trakt's list of
      * the show's seasons, and [Unplaced] while that can't be had; as the datasets say where the list can't be asked for or
-     * has no say (a special).
+     * has no say (a special). Trakt isn't asked while neither of the two takes the episode: it stays [Unplaced], for a
+     * switch turned on during its playback.
      */
     private suspend fun onTmdb(tracked: TrackedItem, item: TrackerItem, resolved: ResolvedIds, place: SeriesInfo): TrackedItem {
         if (traktEpisodes == null || resolved.ids.imdb == null || place.season <= 0 || bound.none { it.service in TrackedItem.TMDB_NUMBERED }) {
             return tracked.copy(tmdb = resolved.tmdb)
         }
         val own = if (item.stremioId is StremioId.Tmdb) resolved.tmdb ?: place else place
-        return placed(tracked.copy(tmdb = own, unplaced = Unplaced(item.type, resolved.tmdb), meta = item.meta))
+        val unplaced = tracked.copy(tmdb = own, unplaced = Unplaced(item.type, resolved.tmdb), meta = item.meta)
+        val taken = bound.any { it.service in TrackedItem.TMDB_NUMBERED && it.takes(tracked.contentType) }
+        return if (taken) placed(unplaced) else unplaced
     }
 
     /** [item] with its place on Trakt and MDBList, where it is [Unplaced] and Trakt's list can be had now; else as it is. */
