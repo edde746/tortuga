@@ -5,6 +5,7 @@ import com.edde746.tortuga.data.TestClock
 import com.edde746.tortuga.data.library.MetaSnapshot
 import com.edde746.tortuga.data.library.TitleMark
 import com.edde746.tortuga.data.library.WatchedBitField
+import com.edde746.tortuga.data.movie
 import com.edde746.tortuga.data.testData
 import com.edde746.tortuga.downloads.DownloadFailure
 import com.edde746.tortuga.downloads.DownloadFailureKind
@@ -36,10 +37,12 @@ import com.edde746.tortuga.presentation.menu.MediaAction.REMOVE_FROM_LIBRARY
 import com.edde746.tortuga.presentation.menu.MediaAction.RESUME_DOWNLOAD
 import com.edde746.tortuga.presentation.menu.MediaAction.RETRY_DOWNLOAD
 import com.edde746.tortuga.presentation.menu.MediaAction.TRAILER
+import com.edde746.tortuga.presentation.navigation.DetailVideoAction
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
@@ -66,6 +69,23 @@ class MediaMenuTest {
     private fun actions(meta: MetaItem?) = MediaActions("p", data.library, trackerMarks = null, CoroutineScope(Job()), notice = {}) { _, _ -> meta }
 
     private fun List<MediaMenuEntry>.actions() = map { it.action }
+
+    /** The entry isn't carried out: its menu is closed by then, so only the notice can say so. */
+    @Test
+    fun aChangeTheDatabaseDoesntTakeIsSaid() = runTest {
+        val notices = Channel<String>(Channel.UNLIMITED)
+        val broken = testData(TestClock()).also { it.close() }
+        val actions = MediaActions("p", broken.library, trackerMarks = null, backgroundScope, notice = { notices.trySend(it) }) { _, _ -> show }
+        actions.perform(movie("tt1"), videoId = null, ADD_TO_LIBRARY, NoScreens)
+        assertEquals(T.settings.saveFailed, notices.receive())
+        actions.perform(movie("tt1"), videoId = null, MARK_WATCHED, NoScreens)
+        assertEquals(T.settings.saveFailed, notices.receive())
+    }
+
+    private object NoScreens : MediaMenuHost {
+        override fun openMeta(type: String, id: String, preview: MetaItemPreview?) = Unit
+        override fun openDetail(type: String, id: String, videoId: String?, action: DetailVideoAction) = Unit
+    }
 
     @Test
     fun aTitlesCardOffersItsMarkAStreamItsDownloadAndTrailerThenTheLibrary() {

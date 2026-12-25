@@ -10,6 +10,7 @@ import com.edde746.tortuga.addons.Loadable
 import com.edde746.tortuga.addons.PlannedRequest
 import com.edde746.tortuga.addons.ProfileAddon
 import com.edde746.tortuga.addons.message
+import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.model.Descriptor
 import com.edde746.tortuga.model.Manifest
 import com.edde746.tortuga.model.ResourcePath
@@ -31,6 +32,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -400,6 +402,11 @@ class AddonsStore internal constructor(
                 } else {
                     Install.Previewing(pending, e.error.message)
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, e) { "an addon wasn't installed (${e::class.simpleName})" }
+                Install.Previewing(pending, T.settings.saveFailed)
             }
             publish()
             waitingLink?.let { link ->
@@ -483,6 +490,11 @@ class AddonsStore internal constructor(
                 storing.withLock { change() }
             } catch (e: AddonException) {
                 notice = e.error.message
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, e) { "a change to the addons wasn't saved (${e::class.simpleName})" }
+                notice = T.settings.saveFailed
             } finally {
                 pendingChanges--
                 publish()
@@ -719,6 +731,8 @@ class AddonsStore internal constructor(
     companion object {
         /** The [AddonTypeFilter.id] of "All" (no content type is empty). */
         const val ALL_TYPES: String = ""
+
+        private const val TAG = "AddonsStore"
 
         private val MANIFEST_TIMEOUT = 30.seconds
 

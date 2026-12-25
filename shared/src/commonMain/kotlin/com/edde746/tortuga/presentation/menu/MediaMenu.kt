@@ -16,6 +16,7 @@ import com.edde746.tortuga.model.videoIsTitle
 import com.edde746.tortuga.presentation.downloads.retryable
 import com.edde746.tortuga.presentation.navigation.DetailVideoAction
 import com.edde746.tortuga.presentation.probeName
+import com.edde746.tortuga.presentation.settings.save
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
 import com.edde746.tortuga.trackers.TrackerCoordinator
@@ -32,7 +33,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 
 /**
  * What an entry of a media item's menu does ([mediaMenu]). The entries with an [onDetail] are carried out on the
@@ -271,8 +271,8 @@ internal class MediaActions(
     private val trackerMarks: WatchedMarkListener?,
     /** Where the entries run: the app's, outliving the screen and the session. */
     private val scope: CoroutineScope,
-    /** Tells the user what came of an entry that couldn't be carried out: one line over the app's screens. */
-    private val notice: (String) -> Unit,
+    /** Tells the user what came of a change that couldn't be carried out: one line over the app's screens. */
+    val notice: (String) -> Unit,
     /** This device's downloads; null where it has none (Apple TV). */
     private val downloads: DownloadManager? = null,
     /** Where the user's library actions go as watch-activity events to the addons that receive them, if anywhere. */
@@ -319,7 +319,7 @@ internal class MediaActions(
         if (action == MediaAction.DETAILS) return host.openMeta(title.type, title.id, preview = null)
         if (action == MediaAction.WATCHLISTS) return openWatchlists(WatchlistRequest(title.type, title.id, title.name))
         action.onDetail?.let { return host.openDetail(title.type, title.id, videoId, it) }
-        scope.launch { carryOut(title, videoId, action)?.let(notice) }
+        scope.save(notice) { carryOut(title, videoId, action)?.let(notice) }
     }
 
     /**
@@ -328,7 +328,7 @@ internal class MediaActions(
      */
     fun setWatchlisted(type: String, id: String, name: String, meta: MetaItem?, service: TrackerService, listed: Boolean) {
         val coordinator = trackers ?: return
-        scope.launch { watchlistWrite(coordinator, type, id, name, meta, service, listed)?.let(notice) }
+        scope.save(notice) { watchlistWrite(coordinator, type, id, name, meta, service, listed)?.let(notice) }
     }
 
     /** [setWatchlisted]'s write; what the user is told when it failed. */

@@ -36,8 +36,11 @@ class AddonsStoreTest {
     private class MemoryStore : AddonStore {
         var stored: List<StoredAddon> = emptyList()
         override suspend fun load() = stored
-        override suspend fun replace(expected: List<StoredAddon>, addons: List<StoredAddon>, refreshed: Boolean): Boolean =
-            (stored == expected).also { if (it) stored = addons }
+        var fails = false
+        override suspend fun replace(expected: List<StoredAddon>, addons: List<StoredAddon>, refreshed: Boolean): Boolean {
+            check(!fails) { "the disk is full" }
+            return (stored == expected).also { if (it) stored = addons }
+        }
     }
 
     private class Host : AddonsHost {
@@ -120,6 +123,29 @@ class AddonsStoreTest {
         installed.forEach { fixture.registry.install(it.transportUrl()) }
         runCurrent()
         return fixture
+    }
+
+    /** The list goes back to what is stored, and says why; an install goes back to its preview to be tried again. */
+    @Test
+    fun aChangeTheDatabaseDoesntTakeIsSaid() = runTest {
+        val f = fixture("https://channels.example/manifest.json")
+        f.store.fails = true
+        f.addons.setEnabled(f.id("Channels"), false)
+        runCurrent()
+        assertEquals(T.settings.saveFailed, f.state.notice)
+        assertEquals(true, f.state.rows.first { it.name == "Channels" }.enabled)
+
+        f.addons.startInstall()
+        f.addons.updateInstallLink(streamsUrl)
+        f.addons.submitInstallLink()
+        runCurrent()
+        f.addons.confirmInstall()
+        runCurrent()
+        assertEquals(T.settings.saveFailed, assertIs<AddonInstallStep.Preview>(f.state.install.step).error)
+        f.store.fails = false
+        f.addons.confirmInstall()
+        runCurrent()
+        assertIs<AddonInstallStep.Installed>(f.state.install.step)
     }
 
     @Test

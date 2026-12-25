@@ -66,6 +66,7 @@ import com.edde746.tortuga.presentation.menu.WatchlistRequest
 import com.edde746.tortuga.presentation.menu.watchlistLabel
 import com.edde746.tortuga.presentation.navigation.DetailVideoAction
 import com.edde746.tortuga.presentation.profiles.ParentCheck
+import com.edde746.tortuga.presentation.settings.save
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
 import com.edde746.tortuga.trackers.TrackerCoordinator
@@ -1077,7 +1078,7 @@ class DetailStore internal constructor(
     fun addToLibrary() {
         val meta = meta ?: return
         val itemId = item?.id ?: meta.id
-        parentScope.launch {
+        save {
             if (library.addToLibrary(profileId, meta.librarySnapshot(), item = meta)) addonEvents?.libraryAdded(meta.type, itemId)
         }
     }
@@ -1085,16 +1086,21 @@ class DetailStore internal constructor(
     /** Takes the item shown out of the library; its watch state stays. */
     fun removeFromLibrary() {
         val item = item ?: return
-        parentScope.launch {
+        save {
             if (library.removeFromLibrary(profileId, item.id)) addonEvents?.libraryRemoved(item.type, item.id)
         }
+    }
+
+    /** Runs a library action's [write]; leaving the page stops none, and the app's notice says when one failed ([MediaActions.notice]). */
+    private fun save(write: suspend () -> Unit) {
+        parentScope.save(notice = { actions?.notice?.invoke(it) }, write = write)
     }
 
     /** Marks the movie, or every episode out so far, watched or unwatched. */
     fun markWatched(watched: Boolean) {
         val meta = meta ?: return
         followsCurrent = false
-        parentScope.launch {
+        save {
             val changed = library.markAllWatched(profileId, meta, watched)
             if (changed != null) addonEvents?.titleMarked(meta.type, meta.id, watched)
             trackerMarks?.onMarked(WatchedMark.Title(meta.id, meta.type, meta, watched, changed))
@@ -1105,7 +1111,7 @@ class DetailStore internal constructor(
     private fun markEpisodeWatched(videoId: String, watched: Boolean, played: Boolean = false) {
         val meta = meta ?: return
         followsCurrent = false
-        parentScope.launch {
+        save {
             if (library.markVideoWatched(profileId, meta, videoId, watched, played = played)) addonEvents?.videosMarked(meta.type, meta.id, listOf(videoId), watched)
             trackerMarks?.onMarked(WatchedMark.Video(meta, videoId, watched))
         }
@@ -1151,7 +1157,7 @@ class DetailStore internal constructor(
     fun markSeasonWatched(season: Int, watched: Boolean) {
         val meta = meta ?: return
         followsCurrent = false
-        parentScope.launch {
+        save {
             val changed = library.markSeasonWatched(profileId, meta, season, watched)
             addonEvents?.videosMarked(meta.type, meta.id, changed, watched)
             trackerMarks?.onMarked(WatchedMark.Season(meta, season, watched, changed))
