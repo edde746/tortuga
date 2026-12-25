@@ -217,7 +217,7 @@ enum DetailRatingFocus: Hashable {
 /// without one (`score` nil: unrated, or the trackers differing). The stars are `RatingMetrics.starMax` wide where the
 /// room allows, smaller where it doesn't. A tap or a click on a half star gives its score; a drag along them lights the
 /// stars under the finger or pointer and gives the score on release (the gap after a star counts as its trailing
-/// half).
+/// half). A finger's drag counts only while it has moved mostly sideways: a swipe up or down is the sheet's.
 /// On Apple TV the stars are one focus stop, its focus a solid fill behind them: Left and Right move the score a
 /// point, Select gives it; the Mac's keyboard (with keyboard navigation on) the same, Return or Space giving it. In a
 /// right-to-left language the stars run from the right, each lit from its right, a tap or a drag counts them from the
@@ -230,9 +230,12 @@ struct DetailRatingStars: View {
     let focus: FocusState<DetailRatingFocus?>.Binding
     #endif
 
-    /// The point being chosen: under the finger or pointer while it drags, or moved to by Left and Right until Select
-    /// gives it. It goes as the trackers' score changes.
+    /// The point moved to by Left and Right, until Select gives it. It goes as the trackers' score changes.
     @State private var pending: Int?
+    #if !os(tvOS)
+    /// The point under the finger or pointer while it drags; none again once the drag ends or the system cancels it.
+    @GestureState private var dragged: Int?
+    #endif
     @State private var width: CGFloat = 0
     @Environment(\.layoutDirection) private var layoutDirection
     #if os(macOS)
@@ -243,7 +246,11 @@ struct DetailRatingStars: View {
     @ScaledMetric(relativeTo: .largeTitle) private var scoreWidth: CGFloat = RatingMetrics.scoreWidth
 
     var body: some View {
+        #if os(tvOS)
         let shown = pending ?? score
+        #else
+        let shown = dragged ?? pending ?? score
+        #endif
         HStack(spacing: RatingMetrics.scoreGap) {
             stars(shown: shown)
             Text(shown.map(String.init) ?? "–")
@@ -275,11 +282,10 @@ struct DetailRatingStars: View {
             .ratingAccessibility(shown: shown, give: give)
         #else
         row(shown: shown)
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { pending = point(at: $0.location.x) }
-                    .onEnded { give(point(at: $0.location.x)) }
-            )
+            #if os(iOS)
+            .onTapGesture { give(point(at: $0.x)) }
+            #endif
+            .gesture(drag)
             #if os(macOS)
             .background(keyboardFocused ? Palette.surfaceContainerHigh : .clear, in: RoundedRectangle(cornerRadius: RatingMetrics.focusRadius, style: .continuous))
             .focusable(true, interactions: .activate)
@@ -307,6 +313,26 @@ struct DetailRatingStars: View {
     }
 
     #if !os(tvOS)
+    /// The drag along the stars; on the Mac a click is one that hasn't moved.
+    private var drag: some Gesture {
+        #if os(iOS)
+        let distance: CGFloat = 10
+        #else
+        let distance: CGFloat = 0
+        #endif
+        return DragGesture(minimumDistance: distance)
+            .updating($dragged) { value, dragged, _ in dragged = point(of: value) }
+            .onEnded { if let point = point(of: $0) { give(point) } }
+    }
+
+    /// The point `drag` is at; nil for a finger that has moved more up or down than sideways.
+    private func point(of drag: DragGesture.Value) -> Int? {
+        #if os(iOS)
+        guard abs(drag.translation.width) > abs(drag.translation.height) else { return nil }
+        #endif
+        return point(at: drag.location.x)
+    }
+
     /// The point (1–10) at `x` across the row, counted from its leading edge (the right right to left; `x` is from its
     /// left either way): a star's leading half its odd point, its trailing half and the gap after it the even one.
     private func point(at x: CGFloat) -> Int {
