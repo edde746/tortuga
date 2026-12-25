@@ -159,7 +159,9 @@ class ProfileEditorIntents(
  * one way out. Every text comes from [state] or `T`. A move into the avatars (Down from the name, Up from the PIN's
  * buttons) lands on the one that had focus last, else the chosen one; into the PIN's buttons on the one that had focus
  * last, else Set or Change PIN: neither goes by how many avatars a line holds or how wide the buttons' labels are
- * ([focusEntry]). On TV the keyboard waits for the name to be pressed.
+ * ([focusEntry]). A control that its own press takes away (Remove PIN, a kids title's remove button) hands focus to its
+ * neighbour first, and one that comes back (Delete, after its question) takes it: dropped, focus would go to the back
+ * button, which leaves without saving. On TV the keyboard waits for the name to be pressed.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -191,6 +193,8 @@ fun ProfileEditorScreen(state: ProfileEditorUiState, intents: ProfileEditorInten
     val nameFocus = remember { FocusRequester() }
     val pinFocus = remember { FocusRequester() }
     val avatarFocus = remember { FocusRequester() }
+    val saveFocus = remember { FocusRequester() }
+    val deleteFocus = remember { FocusRequester() }
     // The field keeps its own text and cursor (the cursor a remote leaves the field by), the store hears each change.
     val name = remember { TextFieldState(state.name) }
     val keyboard = rememberKeyboardOnSelect()
@@ -246,7 +250,7 @@ fun ProfileEditorScreen(state: ProfileEditorUiState, intents: ProfileEditorInten
             }
         }
         PinSection(state, intents, pinFocus)
-        KidsSection(state.kids, intents)
+        KidsSection(state.kids, intents, below = listOf(saveFocus, deleteFocus, pinFocus))
         state.error?.let { ErrorLine(it) }
         val confirmation = state.deleteConfirmation
         if (confirmation != null) {
@@ -256,18 +260,25 @@ fun ProfileEditorScreen(state: ProfileEditorUiState, intents: ProfileEditorInten
             TortugaButton(
                 if (state.creating) T.profiles.editor.create else T.profiles.editor.save,
                 intents.save,
-                Modifier.layoutProbe("editor.save"),
+                Modifier.focusRequester(saveFocus).layoutProbe("editor.save"),
                 style = ButtonStyle.PRIMARY,
                 icon = TortugaIcons.Check,
-                enabled = state.canSave,
+                // Pressed, it keeps focus, also for a save that fails: the store saves once at a time.
+                enabled = state.canSave || state.saving,
                 fill = true,
             )
             if (state.canDelete) {
-                TortugaButton(T.profiles.editor.delete, intents.requestDelete, Modifier.layoutProbe("editor.delete"), style = ButtonStyle.DESTRUCTIVE, icon = TortugaIcons.Delete, fill = true)
+                TortugaButton(T.profiles.editor.delete, intents.requestDelete, Modifier.focusRequester(deleteFocus).layoutProbe("editor.delete"), style = ButtonStyle.DESTRUCTIVE, icon = TortugaIcons.Delete, fill = true)
             }
         }
     }
     OnTextChange(name, intents.setName)
+    val asking = state.deleteConfirmation != null
+    var asked by remember { mutableStateOf(false) }
+    LaunchedEffect(asking) {
+        if (asked && !asking) deleteFocus.requestFocus()
+        asked = asking
+    }
     LaunchedEffect(Unit) { if (backFromPinPad) pinFocus.requestFocus() else nameFocus.requestFocus() }
 }
 
@@ -289,7 +300,15 @@ private fun PinSection(state: ProfileEditorUiState, intents: ProfileEditorIntent
                     style = ButtonStyle.SECONDARY,
                 )
                 if (state.hasPin) {
-                    TortugaButton(T.profiles.editor.removePin, intents.removePin, Modifier.layoutProbe("editor.pin.remove"), style = ButtonStyle.TEXT)
+                    TortugaButton(
+                        T.profiles.editor.removePin,
+                        {
+                            focus.requestFocus()
+                            intents.removePin()
+                        },
+                        Modifier.layoutProbe("editor.pin.remove"),
+                        style = ButtonStyle.TEXT,
+                    )
                 }
             }
         }
@@ -302,15 +321,17 @@ private fun PinSection(state: ProfileEditorUiState, intents: ProfileEditorIntent
  * rows a kids profile can start with (optional), the titles a parent allowed and blocked one by one, each with its
  * remove button, and what a kids profile does: leaving asks for a parent's PIN, links, add-ons and most settings are
  * off, videos come from the profile's addons. Rows in the settings' groups; on TV every control is a stop of the page's
- * Up and Down (a title's remove button too: its row's text and button are one focus group, [TextAndTrailing]).
+ * Up and Down (a title's remove button too: its row's text and button are one focus group, [TextAndTrailing]). [below]:
+ * the controls after the section, for focus once its last title goes, the first that can take it.
  *
  * Harness names: `editor.kids` (the switch), `editor.kids.reason`, `editor.kids.cap.<i>`, `editor.kids.unrated`,
  * `editor.kids.home.<i>`, `editor.kids.allowed.<i>`, `editor.kids.blocked.<i>` (each title's remove button),
  * `editor.kids.allowed.none`, `editor.kids.blocked.none`.
  */
 @Composable
-private fun KidsSection(kids: KidsSectionUiState, intents: ProfileEditorIntents) {
+private fun KidsSection(kids: KidsSectionUiState, intents: ProfileEditorIntents, below: List<FocusRequester>) {
     val text = T.profiles.editor.kids
+    val firstBlocked = remember { FocusRequester() }
     Column(Modifier.fillMaxWidth()) {
         SettingToggleItem(
             SettingToggleRow("kids", text.title, text.subtitle, kids.enabled, enabled = kids.canSwitch),
@@ -363,8 +384,8 @@ private fun KidsSection(kids: KidsSectionUiState, intents: ProfileEditorIntents)
             }
             KidsNote(text.homeRowsNote, TortugaIcons.Home)
         }
-        KidsTitles(text.allowed, text.allowedNone, kids.allowed, intents.removeAllowed, "editor.kids.allowed")
-        KidsTitles(text.blocked, text.blockedNone, kids.blocked, intents.removeBlocked, "editor.kids.blocked")
+        KidsTitles(text.allowed, text.allowedNone, kids.allowed, intents.removeAllowed, "editor.kids.allowed", below = listOf(firstBlocked) + below)
+        KidsTitles(text.blocked, text.blockedNone, kids.blocked, intents.removeBlocked, "editor.kids.blocked", below, first = firstBlocked)
         Spacer(Modifier.height(GroupSpacing))
         KidsNote(text.leaving, TortugaIcons.Lock, Modifier.layoutProbe("editor.kids.leaving"))
         KidsNote(text.off, TortugaIcons.Block)
@@ -374,24 +395,44 @@ private fun KidsSection(kids: KidsSectionUiState, intents: ProfileEditorIntents)
 
 /**
  * The titles a parent allowed or blocked one by one under [header]: each its name and kind with a remove button named
- * by [KidsTitleRow.removeLabel] ([onRemove] with its key), or [none] when there are none. Harness names
- * `[probe].<i>` (the remove buttons), `[probe].none`.
+ * by [KidsTitleRow.removeLabel] ([onRemove] with its key), or [none] when there are none. The next title takes a removed
+ * one's place and its focus; the last title's goes to the one before it, the only one's to the first of [below] that can
+ * take it. [first] is on the first title's button. Harness names `[probe].<i>` (the remove buttons), `[probe].none`.
  */
 @Composable
-private fun KidsTitles(header: String, none: String, titles: List<KidsTitleRow>, onRemove: (key: String) -> Unit, probe: String) {
+private fun KidsTitles(
+    header: String,
+    none: String,
+    titles: List<KidsTitleRow>,
+    onRemove: (key: String) -> Unit,
+    probe: String,
+    below: List<FocusRequester>,
+    first: FocusRequester = remember { FocusRequester() },
+) {
     GroupHeader(header)
     if (titles.isEmpty()) {
         KidsNote(none, TortugaIcons.Info, Modifier.layoutProbe("$probe.none"))
         return
     }
+    val beforeLast = remember { FocusRequester() }
     RowGroup {
         titles.forEachIndexed { index, title ->
             GroupRow(title.title, onClick = null, shape = groupShape(index, titles.size), subtitle = title.subtitle) {
                 TortugaIconButton(
                     TortugaIcons.RemoveCircle,
                     title.removeLabel,
-                    { onRemove(title.key) },
-                    Modifier.layoutProbe("$probe.$index"),
+                    {
+                        when {
+                            index < titles.lastIndex -> {}
+                            index > 0 -> beforeLast.requestFocus()
+                            else -> below.any { it.requestFocus() }
+                        }
+                        onRemove(title.key)
+                    },
+                    Modifier
+                        .then(if (index == 0) Modifier.focusRequester(first) else Modifier)
+                        .then(if (index == titles.lastIndex - 1) Modifier.focusRequester(beforeLast) else Modifier)
+                        .layoutProbe("$probe.$index"),
                     style = IconButtonStyle.PLAIN,
                 )
             }
@@ -405,7 +446,7 @@ private fun KidsNote(text: String, icon: ImageVector, modifier: Modifier = Modif
     NoteLine(text, icon, modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp))
 }
 
-/** The store's delete question with Delete and Cancel. */
+/** The store's delete question with Delete, which keeps focus while it runs (the store deletes once), and Cancel. */
 @Composable
 private fun DeleteConfirmation(text: String, deleting: Boolean, intents: ProfileEditorIntents) {
     val cancel = remember { FocusRequester() }
@@ -420,7 +461,6 @@ private fun DeleteConfirmation(text: String, deleting: Boolean, intents: Profile
                     Modifier.layoutProbe("editor.delete.confirm"),
                     style = ButtonStyle.DESTRUCTIVE,
                     icon = TortugaIcons.Delete,
-                    enabled = !deleting,
                 )
                 TortugaButton(
                     T.profiles.editor.cancel,

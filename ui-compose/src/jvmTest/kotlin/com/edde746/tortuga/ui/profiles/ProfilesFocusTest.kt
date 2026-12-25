@@ -4,6 +4,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
@@ -19,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.profiles.AvatarChoice
 import com.edde746.tortuga.presentation.profiles.KidsSectionUiState
+import com.edde746.tortuga.presentation.profiles.KidsTitleRow
 import com.edde746.tortuga.presentation.profiles.ProfileAvatars
 import com.edde746.tortuga.presentation.profiles.ProfileBadge
 import com.edde746.tortuga.presentation.profiles.ProfileEditorUiState
@@ -32,6 +36,7 @@ import com.edde746.tortuga.ui.probe.LocalLayoutProbe
 import com.edde746.tortuga.ui.theme.TortugaTheme
 import dev.edde746.focus.arrowKeyFocus
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
@@ -154,6 +159,45 @@ class ProfilesFocusTest {
             T.locale = "en"
         }
         assertTrue(wrong.isEmpty(), wrong.joinToString("\n"))
+    }
+
+    /**
+     * On TV a press that takes its own control away leaves focus by its place, never on nothing (Android then gives it to
+     * the page's back button, whose OK leaves without saving): Remove PIN on Set a PIN, Cancel in the delete question on
+     * Delete profile, a list's last title on the one before it, its only one on the next control.
+     */
+    @Test
+    fun onTvFocusStaysByAControlItsOwnPressTakesAway() = runComposeUiTest {
+        val probe = FocusedProbe()
+        fun title(name: String) = KidsTitleRow(name, name, "Movie", T.profiles.editor.kids.remove(name))
+        val kids = editor(chosen = 0, hasPin = true).kids.copy(enabled = true, allowed = listOf(title("Bluey"), title("Up")), blocked = listOf(title("Jaws")))
+        var state by mutableStateOf(editor(chosen = 0, hasPin = true).copy(kids = kids))
+        val calls = ProfileEditorIntents(
+            setName = {}, selectAvatar = {}, startPinSetup = {}, pinDigit = {}, pinBackspace = {}, cancelPinSetup = {},
+            removePin = { state = state.copy(hasPin = false) }, save = {}, cancel = {},
+            requestDelete = { state = state.copy(deleteConfirmation = "Delete Alice?") }, cancelDelete = { state = state.copy(deleteConfirmation = null) },
+            confirmDelete = {}, setKids = {}, setKidsCap = {}, setAllowUnrated = {}, setHomeCatalog = { _, _ -> },
+            removeAllowed = { key -> state = state.copy(kids = state.kids.copy(allowed = state.kids.allowed.filter { it.key != key })) },
+            removeBlocked = { key -> state = state.copy(kids = state.kids.copy(blocked = state.kids.blocked.filter { it.key != key })) },
+        )
+        tv(probe) { ProfileEditorScreen(state, calls) }
+
+        onNodeWithText(T.profiles.editor.removePin).requestFocus()
+        press(Key.Enter)
+        assertEquals("editor.pin.set", probe.focused, "after Remove PIN")
+
+        onNodeWithContentDescription(T.profiles.editor.kids.remove("Up")).requestFocus()
+        for (expected in listOf("editor.kids.allowed.0", "editor.kids.blocked.0", "editor.save")) {
+            press(Key.Enter)
+            assertEquals(expected, probe.focused, "after removing a title")
+        }
+
+        press(Key.DirectionDown)
+        assertEquals("editor.delete", probe.focused)
+        press(Key.Enter)
+        assertEquals("editor.delete.cancel", probe.focused, "the question")
+        press(Key.Enter)
+        assertEquals("editor.delete", probe.focused, "after Cancel")
     }
 
     /** [content] on a 1080p TV (960 × 540 dp), the arrow keys as the D-pad, focus reported to [probe]. */
