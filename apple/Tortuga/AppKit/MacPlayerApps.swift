@@ -93,13 +93,16 @@ enum MacPlayerApps {
         }
     }
 
-    /// A custom player's program: a path (`~` for the home folder), or a name looked up on `PATH` and in Homebrew's
-    /// folders, which an app's `PATH` leaves out.
+    /// A custom player's program: a path (`~` for the home folder; an app's, as Finder gives it, is the program inside
+    /// it), or a name looked up on `PATH` and in Homebrew's folders, which an app's `PATH` leaves out.
     private static func program(named command: String) -> URL? {
         let command = (command.trimmingCharacters(in: .whitespaces) as NSString).expandingTildeInPath
         guard !command.isEmpty else { return nil }
         if command.contains("/") {
-            return FileManager.default.isExecutableFile(atPath: command) ? URL(filePath: command) : nil
+            var isFolder: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: command, isDirectory: &isFolder) else { return nil }
+            let program = isFolder.boolValue ? Bundle(path: command)?.executableURL : URL(filePath: command)
+            return program.flatMap { FileManager.default.isExecutableFile(atPath: $0.path) ? $0 : nil }
         }
         let path = ProcessInfo.processInfo.environment["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin"
         let folders = path.split(separator: ":").map(String.init) + MacPlayer.homebrewFolders
