@@ -87,6 +87,10 @@ extension EnvironmentValues {
     @Entry var tortugaDimens: TortugaDimens = .of(.regular)
     @Entry var formFactor: FormFactor = .regular
 
+    /// The window's width, for what is measured from its right edge (a right-to-left layout's leading one); nil until
+    /// laid out, and on tvOS.
+    @Entry var windowWidth: CGFloat?
+
     /// The page's sides (`ScreenSides`): the form factor's screen padding, none at the vertical bar's side.
     var screenSides: ScreenSides {
         ScreenSides(padding: tortugaDimens.screenPadding, bar: verticalBarEdge)
@@ -132,7 +136,7 @@ struct ScreenSidesReader<Content: View>: View {
 }
 
 extension View {
-    /// Sets `formFactor` and its `tortugaDimens` for everything below, from the window's size class.
+    /// Sets `formFactor` and its `tortugaDimens` for everything below, from the window's size class, and `windowWidth`.
     func formFactorEnvironment() -> some View {
         modifier(FormFactorEnvironment())
     }
@@ -141,6 +145,9 @@ extension View {
 private struct FormFactorEnvironment: ViewModifier {
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    #endif
+    #if !os(tvOS)
+    @State private var windowWidth: CGFloat?
     #endif
 
     func body(content: Content) -> some View {
@@ -154,6 +161,10 @@ private struct FormFactorEnvironment: ViewModifier {
         return content
             .environment(\.formFactor, formFactor)
             .environment(\.tortugaDimens, .of(formFactor))
+            #if !os(tvOS)
+            .environment(\.windowWidth, windowWidth)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width + $0.safeAreaInsets.leading + $0.safeAreaInsets.trailing } action: { windowWidth = $0 }
+            #endif
     }
 }
 

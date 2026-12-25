@@ -69,16 +69,29 @@ private enum SidebarMetrics {
 struct SidebarBarProfile: View {
     let app: AppModel
 
-    /// Where the bar placed the profile's leading edge, on screen.
-    @State private var placed: CGFloat?
+    /// Where the bar placed the profile, from its left edge to its right one, in the window.
+    @State private var placed: ClosedRange<CGFloat>?
+    @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.windowWidth) private var windowWidth
 
     var body: some View {
         ProfileHeader(app: app)
             .padding(.trailing, SidebarMetrics.iconInset + 16)
-            .offset(x: placed.map { SidebarMetrics.iconInset - $0 } ?? 0)
+            .offset(x: leading.map { SidebarMetrics.iconInset - $0 } ?? 0)
             // Read outside the offset: the place the bar gave it, which the offset doesn't move.
-            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minX } action: { placed = $0 }
+            .onGeometryChange(for: ClosedRange<CGFloat>.self) { proxy in
+                let frame = proxy.frame(in: .global)
+                return frame.minX...frame.maxX
+            } action: { placed = $0 }
             .padding(.bottom, SidebarMetrics.barBottom)
+    }
+
+    /// How far from the window's leading edge the bar placed it: right to left, from the right one, which the offset
+    /// moves it from too.
+    private var leading: CGFloat? {
+        guard let placed else { return nil }
+        guard layoutDirection == .rightToLeft else { return placed.lowerBound }
+        return windowWidth.map { $0 - placed.upperBound }
     }
 }
 #endif

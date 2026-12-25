@@ -72,9 +72,21 @@ extension TabsTests {
         requireSidebarProfile("launched with the sidebar shown, then hidden and shown again")
     }
 
+    /// In Arabic, laid out right to left, the sidebar is at the right and so is the running profile at its foot.
+    func testSidebarOffersTheProfileInArabic() throws {
+        try XCTSkipUnless(isPad, "iPhone has no sidebar")
+        Self.quitAndTurn(to: .landscapeLeft)
+        addTeardownBlock { TortugaUITestCase.quitAndTurn(to: .portrait) }
+        try launchDev(languages: ["ar"])
+        requireTabScreen("nav.board", "Home shows at launch in Arabic")
+        openSidebar("in Arabic")
+        requireSidebarProfile("in Arabic", rightToLeft: true)
+        shot("sidebar in arabic")
+    }
+
     /// The open sidebar ends with the running profile: a button named after it, under the destinations, starting at
     /// their icons (not centred in the sidebar), above the home indicator by the sidebar's margin.
-    private func requireSidebarProfile(_ what: String) {
+    private func requireSidebarProfile(_ what: String, rightToLeft: Bool = false) {
         let profile = require("nav.profile", timeout: 10, "\(what): the sidebar offers the running profile")
         if profile.elementType != .button || profile.label.isEmpty {
             fail("\(what): the sidebar's profile is a \(profile.elementType.rawValue) labelled '\(profile.label)', not a named button")
@@ -83,8 +95,9 @@ extension TabsTests {
         if lastTab.exists, profile.frame.minY < lastTab.frame.maxY {
             fail("\(what): the sidebar's profile isn't at its bottom: it is at y \(Int(profile.frame.minY)), above Settings' \(Int(lastTab.frame.maxY))")
         }
-        if lastTab.exists, profile.frame.minX - lastTab.frame.minX > 40 {
-            fail("\(what): the sidebar's profile starts at x \(Int(profile.frame.minX)), not at the destinations' \(Int(lastTab.frame.minX))")
+        let (start, tabStart) = rightToLeft ? (profile.frame.maxX, lastTab.frame.maxX) : (profile.frame.minX, lastTab.frame.minX)
+        if lastTab.exists, abs(start - tabStart) > 40 {
+            fail("\(what): the sidebar's profile starts at x \(Int(start)), not at the destinations' \(Int(tabStart))")
         }
         let screenBottom = app.windows.firstMatch.frame.maxY
         if screenBottom - profile.frame.maxY < 32 {
