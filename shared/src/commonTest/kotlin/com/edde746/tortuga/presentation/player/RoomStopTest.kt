@@ -13,6 +13,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -222,6 +223,30 @@ class RoomStopTest {
         assertEquals(listOf("stop", "resume", "stop"), watch.here)
         assertEquals(emptyList(), watch.presses)
         assertEquals(emptyList(), watch.seeks)
+    }
+
+    /** The connection back, a player still paused here alone takes no seek or speed: its Play goes to the room's place. */
+    @Test
+    fun pausedHereAloneOneWhoControlsTheRoomCantMoveUntilItsPlay() = runTest {
+        val watch = FakeWatch(canControl = true, canChangeEpisode = true)
+        watch.state.update { it?.copy(controlsLocked = null) }
+        Fixture(this, watch).run {
+            watch.stopHere()
+            player.advance(Duration.ZERO)
+            assertFalse(player.state.canSeek)
+            assertTrue(player.state.canPlayPause)
+            player.dispatch(PlayerCommand.SeekTo(300.0))
+            assertEquals("Paused on this device", player.state.osd)
+            player.dispatch(PlayerCommand.SetSpeed(1.5))
+            assertEquals(emptyList(), player.engine.seeks)
+            assertEquals(emptyList(), watch.rates)
+            player.dispatch(PlayerCommand.Play)
+            player.advance(Duration.ZERO)
+            assertTrue(player.state.canSeek)
+            player.dispatch(PlayerCommand.SeekTo(300.0))
+        }
+        assertEquals(listOf("stop", "resume"), watch.here)
+        assertEquals(listOf(300.0), watch.seeks)
     }
 
     @Test

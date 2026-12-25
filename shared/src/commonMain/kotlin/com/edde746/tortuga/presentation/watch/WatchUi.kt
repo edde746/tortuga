@@ -236,6 +236,12 @@ data class PlayerWatchUi(
     val failure: String?,
     val dismissLabel: String,
 ) {
+    /**
+     * The position and the speed are this device's to change now: [canControl], and not [pausedHere], where they would
+     * move this device alone and its Play would take it back to the room's.
+     */
+    val canMove: Boolean get() = canControl && pausedHere == null
+
     /** The line above the controls: [pausedHere], else [controlsLocked] unless [pill] says it already ([pausesHere]). */
     val lockLine: String? get() = pausedHere ?: controlsLocked.takeUnless { pausesHere }
 }

@@ -716,7 +716,7 @@ class PlayerStore(
      */
     private fun execute(command: PlayerCommand, press: InputEvent.KeyDown? = null, system: Boolean = false) {
         if (!allowedInRoom(command)) {
-            watchUi?.controlsLocked?.let { text -> update { showOsd(text) } }
+            watchUi?.let { it.controlsLocked ?: it.pausedHere }?.let { text -> update { showOsd(text) } }
             return
         }
         if (info.live && command.seeks && (rewindWindow() == null || !command.seeksLive)) return
@@ -905,9 +905,9 @@ class PlayerStore(
     /**
      * In a room ([PlayerCommand.roomControl]): play, pause, every seek and the speed when the room lets this device
      * control them; the episode the host's. A player paused here alone ([stopHere]) takes Play, which catches it up with
-     * the room; Pause while the sleep timer asks is the timer's stop, and one while the connection to the room is down
-     * ([PlayerWatchUi.pausesHere]) this device's. The system's pause and resume are always taken, whether they are the
-     * room's or this device's alone ([stopsHereAlone]).
+     * the room, and no seek or speed, which that would undo; Pause while the sleep timer asks is the timer's stop, and one
+     * while the connection to the room is down ([PlayerWatchUi.pausesHere]) this device's. The system's pause and resume
+     * are always taken, whether they are the room's or this device's alone ([stopsHereAlone]).
      */
     private fun allowedInRoom(command: PlayerCommand): Boolean {
         val ui = watchUi ?: return true
@@ -915,7 +915,7 @@ class PlayerStore(
             RoomControl.EPISODE -> ui.canChangeEpisode
             RoomControl.PLAY -> ui.canControl || watch?.stoppedHere == true || ui.pausesHere && pauses(command)
             RoomControl.PAUSE -> ui.canControl || ui.pausesHere || sleep.asking != null
-            RoomControl.SPEED, RoomControl.SEEK -> ui.canControl
+            RoomControl.SPEED, RoomControl.SEEK -> ui.canControl && watch?.stoppedHere != true
             RoomControl.FREE -> true
         }
     }
@@ -974,7 +974,7 @@ class PlayerStore(
      */
     private fun onWatchUi(ui: PlayerWatchUi?) {
         watchUi = ui
-        if (ui?.canControl == false) {
+        if (ui?.canMove == false) {
             scrubber.end()
             endHeldSeek()
             // The room's speed is no longer this device's to give back: the hold ends where it is.
@@ -1616,7 +1616,7 @@ class PlayerStore(
      */
     private fun skipPrompt(): PlayerPrompt? {
         val segment = skip.segment ?: return null
-        if (pictureInPicture || watchUi?.canControl == false || info.failure != null || sleep.asking != null || upNext.shown) return null
+        if (pictureInPicture || watchUi?.canMove == false || info.failure != null || sleep.asking != null || upNext.shown) return null
         if (!skip.visible(controlsVisible())) return null
         val withControls = !skip.visible(controlsVisible = false)
         if (!playsNextEpisode(segment)) return PlayerStates.skip(segment, skip.progress, skip.secondsLeft, withControls)

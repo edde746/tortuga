@@ -146,8 +146,11 @@ data class PlayerUiState(
             else -> openOption?.choices?.indexOfFirst { it.selected } ?: 0
         }.coerceAtLeast(0)
 
-    /** Play, pause, seeking and the speed are this device's to change: not a guest's in a host-only room. */
-    val canControl: Boolean get() = watch?.canControl ?: true
+    /**
+     * Seeking and the speed are this device's to change: not a guest's in a host-only room, nor while the player is paused
+     * here alone ([PlayerWatchUi.canMove]).
+     */
+    val canControl: Boolean get() = watch?.canMove ?: true
 
     /** The timeline shows: for a video and a live window; live without one, the live label in its place. */
     val showsTimeline: Boolean get() = mode != PlaybackMode.LIVE
