@@ -15,6 +15,7 @@ import party.openwatch.MediaKind
 import party.openwatch.Series
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
@@ -145,6 +146,18 @@ class FileMatcherTest {
         assertEquals(emptyList(), found.files)
         assertTrue(found.searchFailed)
         assertTrue(currentTime <= 26_000, "$currentTime ms")
+    }
+
+    /** An addon that answers with an empty list has no stream: it didn't fail. */
+    @Test
+    fun anAddonWithoutAStreamDoesntCountAsFailed() = runTest {
+        val f = WatchMediaFixture(this, streams)
+        f.streams("streams", media.videoId)
+        f.streams("streams", "tmdb:87108:1:2")
+
+        val found = f.matcher.files(media, title(media))
+        assertEquals(emptyList(), found.files)
+        assertFalse(found.searchFailed)
     }
 
     /** The only addon there is may take most of the search's time, whatever other ids the video goes by. */

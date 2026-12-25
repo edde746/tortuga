@@ -1,6 +1,7 @@
 package com.edde746.tortuga.watch.media
 
 import com.edde746.tortuga.addons.AddonAggregator
+import com.edde746.tortuga.addons.AddonError
 import com.edde746.tortuga.addons.AddonLoadable
 import com.edde746.tortuga.addons.AggrRequest
 import com.edde746.tortuga.addons.Loadable
@@ -112,7 +113,8 @@ class FileMatcher internal constructor(
             val found = if (video == own) aggregator.streams(addons, title.meta, title.videoId) else aggregator.streams(addons, video.type, video.videoId)
             val later = taken.drop(index + 1).count { it }
             val states = answers(found, within - began.elapsedNow() - LATER_TIME * later)
-            failed = failed || states.any { it.state is Loadable.Error || it.state == Loadable.Loading }
+            // An empty answer is no failure: that addon has no stream.
+            failed = failed || states.any { answer -> answer.state.let { it is Loadable.Error && it.error != AddonError.EmptyContent || it == Loadable.Loading } }
             val remembered = streamHistory.lastStream(profileId, video.metaId, video.videoId)
                 ?.let { StreamChoice.fromHistory(it, addonName = "") }
             val ranked = withContext(aggregator.parseDispatcher) {
