@@ -101,6 +101,27 @@ class PlayerTouchTest {
         }
     }
 
+    /** A mouse left resting on the controls lets them go as a finger taps the video, so that the tap can hide them. */
+    @Test
+    fun aTapWithAMouseRestingOnTheControlsLetsThemGo() {
+        val events = mutableListOf<InputEvent>()
+        runComposeUiTest {
+            player(FormFactor.DESKTOP, onInput = { events += it; true }) { testPlayerState() }
+            val button = onNodeWithContentDescription("Pause").fetchSemanticsNode().boundsInRoot.center
+            onRoot().performMouseInput { moveTo(button) }
+            waitForIdle()
+            assertEquals(InputEvent.PointerMove(overControls = true), events.last())
+            events.clear()
+            onRoot().performMultiModalInput {
+                mouse { exit() }
+                touch { click(Offset(width * 0.8f, height * 0.5f)) }
+                mouse { enter() }
+            }
+            waitForIdle()
+            assertEquals(listOf(InputEvent.PointerOffControls, InputEvent.Click(0.8f, touch = true)), events)
+        }
+    }
+
     /**
      * A finger on Play/Pause holds the controls (`PointerDown`) from the moment it goes down, so their timer can't take
      * the button away under it, and lets them go as it lifts, the tap pausing.

@@ -52,8 +52,8 @@ sealed interface InputEvent {
     data class PointerMove(val overControls: Boolean) : InputEvent
 
     /**
-     * The control the mouse rested on went from under it (the prompt button pressed, a menu closed): it is over the
-     * controls no more, though it hasn't moved. Nothing the viewer does now.
+     * The control the mouse rested on went from under it (the prompt button pressed, a menu closed), or a touch took its
+     * hover: it holds the controls no more, though it hasn't moved. Nothing the viewer does now.
      */
     data object PointerOffControls : InputEvent
 

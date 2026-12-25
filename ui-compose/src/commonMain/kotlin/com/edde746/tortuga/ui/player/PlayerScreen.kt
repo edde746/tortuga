@@ -222,14 +222,14 @@ fun PlayerScreen(
     val rootFocus = remember { FocusRequester() }
     val focus = remember { PlayerFocus() }
     val regions = remember { ControlRegions() }
+    fun letGoOfControls() {
+        if (!regions.holding) return
+        regions.holding = false
+        input(InputEvent.PointerOffControls)
+    }
     // What the mouse rested on gone from under it: Compose need not say so, as the mouse didn't move.
     LaunchedEffect(regions) {
-        snapshotFlow { regions.underMouse }.collect { under ->
-            if (!under && regions.holding) {
-                regions.holding = false
-                input(InputEvent.PointerOffControls)
-            }
-        }
+        snapshotFlow { regions.underMouse }.collect { under -> if (!under) letGoOfControls() }
     }
     // The key each physical key's press gave, which its release goes as: a key-up may type nothing (AltGr let go
     // first), so it can't be read again from the event.
@@ -295,7 +295,8 @@ fun PlayerScreen(
             // (any pointer) that goes down on the controls holds them up until it lifts, a slider's drag out of the
             // window too, or the system takes the touch away (a back swipe, a screenshot), a lift Compose has consumed. A
             // finger or pen going down on a desktop's screen takes the hover from a mouse resting in the window and gives
-            // it back where it was as it lifts: the mouse went nowhere.
+            // it back where it was as it lifts: the mouse went nowhere, but holds the controls no more, so the tap can
+            // hide them.
             .pointerInput(Unit) {
                 awaitPointerEventScope {
                     val pressed = HashSet<Long>()
@@ -319,7 +320,9 @@ fun PlayerScreen(
                             }
                             PointerEventType.Exit -> {
                                 next = withTimeoutOrNull(TOUCH_TAKES_HOVER_MS) { awaitPointerEvent(PointerEventPass.Initial) }
-                                if (next?.changes?.firstOrNull()?.let { it.type != PointerType.Mouse } != true) {
+                                if (next?.changes?.firstOrNull()?.let { it.type != PointerType.Mouse } == true) {
+                                    letGoOfControls()
+                                } else {
                                     regions.mouse = Offset.Unspecified
                                     regions.holding = false
                                     input(InputEvent.PointerExit)
@@ -1031,7 +1034,7 @@ private class ControlRegions {
     /** Where in the player the mouse is, unspecified while it is elsewhere. */
     var mouse by mutableStateOf(Offset.Unspecified)
 
-    /** The mouse's last move was over the controls, and what it rested on is still there. */
+    /** The mouse's last move was over the controls, what it rested on is still there, and no touch came since. */
     var holding = false
 
     val underMouse: Boolean get() = mouse.isSpecified && contains(mouse)
