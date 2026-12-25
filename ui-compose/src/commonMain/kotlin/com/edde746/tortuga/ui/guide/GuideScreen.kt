@@ -74,6 +74,7 @@ import com.edde746.tortuga.presentation.guide.GuideUiState
 import com.edde746.tortuga.presentation.navigation.Route
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.ui.adaptive.LocalWindowLayout
+import com.edde746.tortuga.ui.adaptive.LocalWindowSize
 import com.edde746.tortuga.ui.adaptive.WidthClass
 import com.edde746.tortuga.ui.components.ButtonStyle
 import com.edde746.tortuga.ui.components.EmptyState
@@ -128,15 +129,17 @@ class GuideIntents(
 )
 
 /**
- * How the guide is laid out, by the window: for a remote ([TV]); for touch or a pointer with the details over the
- * channels (tablets, the desktop: [WIDE]); for a phone's narrow window, the details in a sheet ([PHONE]). [minute] is
- * a minute's width on the time axis, [channelWidth] the channel column's.
+ * How the guide's grid is laid out, by the window: for a remote ([TV]); for touch or a pointer ([WIDE]); for a phone's
+ * narrow window ([PHONE]). [minute] is a minute's width on the time axis, [channelWidth] the channel column's.
  */
 private enum class GuideForm(val minute: Dp, val channelWidth: Dp) {
     TV(4.dp, 176.dp),
     WIDE(4.dp, 176.dp),
     PHONE(3.dp, 56.dp),
 }
+
+/** On touch, a window lower than this (a phone on its side) has no height for the details over the channels. */
+private val LOW_WINDOW = 480.dp
 
 /** A channel and its programme the details show ([programme] null: a channel without programmes). */
 private class Shown(val channel: GuideChannel, val programme: GuideProgramme?)
@@ -155,12 +158,13 @@ private class Shown(val channel: GuideChannel, val programme: GuideProgramme?)
  * the time shown).
  *
  * On phones, tablets and the desktop a programme is picked: the guide opens with the first channel's programme on now
- * picked, and a tap or a click picks another, which takes the primary fill. On tablets and the desktop the details over
- * the channels show it, with Play; a tap or a click on the picked one plays its channel too. On a phone the details
- * aren't over the channels: a tap opens them in a sheet, with Play. A drag sideways (Shift with the wheel, a trackpad's
- * sideways swipe) moves the time while the channel column stays; the channels scroll up and down. A Now chip before
- * the days brings the time back to half an hour before now, on today. The arrow keys move as the D-pad does, and the
- * programme they focus is picked, the time following it.
+ * picked, and a tap or a click picks another, which takes the primary fill. In a wide window (a tablet on its side, the
+ * desktop) the details over the channels show it, with Play; a tap or a click on the picked one plays its channel too.
+ * In a narrower one (a tablet upright), where the picture would leave their text no width, and on a phone, upright or
+ * on its side, they aren't over the channels: a tap opens them in a sheet, with Play. A drag sideways (Shift with the
+ * wheel, a trackpad's sideways swipe) moves the time while the channel column stays; the channels scroll up and down. A
+ * Now chip before the days brings the time back to half an hour before now, on today. The arrow keys move as the D-pad
+ * does, and the programme they focus is picked, the time following it.
  *
  * Harness names: `guide.header`, `guide.now`, `guide.day.<index>`, `guide.catalog.<index>`, `guide.details`,
  * `guide.sheet`, `guide.play`, `guide.grid`, `guide.channel.<channel index>`, `guide.logo.<channel index>` (the
@@ -175,6 +179,10 @@ fun GuideScreen(state: GuideUiState, intents: GuideIntents, onBack: (() -> Unit)
         layout.widthClass == WidthClass.COMPACT -> GuideForm.PHONE
         else -> GuideForm.WIDE
     }
+    val window = LocalWindowSize.current
+    val low by remember(window) { derivedStateOf { window.value.height < LOW_WINDOW } }
+    val lowPhone = low && layout.formFactor == FormFactor.HANDHELD
+    val inSheet = form != GuideForm.TV && (layout.widthClass != WidthClass.EXPANDED || lowPhone)
     val focus = rememberFocusMemory()
     // The programme focused last (TV) or picked (elsewhere): its channel's id and its own, null for a channel without.
     var picked by remember { mutableStateOf<Pair<String, String?>?>(null) }
@@ -195,7 +203,7 @@ fun GuideScreen(state: GuideUiState, intents: GuideIntents, onBack: (() -> Unit)
                 // On TV a programme focused on another day or in another catalog shows nothing, not its channel as
                 // empty; elsewhere the first channel's programme the guide opens on stands in for it.
                 val shown = shown(state, picked, opening = form != GuideForm.TV)
-                if (form != GuideForm.PHONE) {
+                if (!inSheet) {
                     Details(shown, onPlay = shown?.takeIf { form == GuideForm.WIDE }?.let { s -> { intents.play(s.channel.id) } })
                 }
                 Grid(
@@ -205,17 +213,18 @@ fun GuideScreen(state: GuideUiState, intents: GuideIntents, onBack: (() -> Unit)
                     onPress = { channel, programme ->
                         val current = shown(state, picked, opening = true)
                         val isPicked = current?.channel?.id == channel.id && current.programme?.id == programme?.id
-                        if (form == GuideForm.TV || (form == GuideForm.WIDE && isPicked)) {
+                        if (form == GuideForm.TV || (!inSheet && isPicked)) {
                             intents.play(channel.id)
                         } else {
                             picked = channel.id to programme?.id
-                            if (form == GuideForm.PHONE) sheet = true
+                            if (inSheet) sheet = true
                         }
                     },
                 )
-                if (form == GuideForm.PHONE && sheet && shown != null) {
+                if (inSheet && sheet && shown != null) {
                     DetailsSheet(
                         shown,
+                        picture = !lowPhone,
                         onPlay = {
                             sheet = false
                             intents.play(shown.channel.id)
@@ -279,7 +288,7 @@ private fun Choices(state: GuideUiState, focus: FocusMemory, intents: GuideInten
 }
 
 /**
- * [shown]'s details beside its picture (TV, tablets, the desktop); with [onPlay], Play at their end. They are as tall
+ * [shown]'s details beside its picture (TV, a wide window); with [onPlay], Play at their end. They are as tall
  * as their lines at the app's text size: on now and the times, the title, the info, [SYNOPSIS_LINES] of synopsis, cast
  * and directors (132 dp at the default size), so a synopsis on two lines never pushes the last line out, and the
  * height holds whichever programme they show.
@@ -308,12 +317,12 @@ private fun Details(shown: Shown?, onPlay: (() -> Unit)?) {
     }
 }
 
-/** A phone's details of [shown]: its picture, its details whole, then Play. */
+/** [shown]'s details in a sheet: its [picture] where the window has the height for it, its details whole, then Play. */
 @Composable
-private fun DetailsSheet(shown: Shown, onPlay: () -> Unit, onDismiss: () -> Unit) {
+private fun DetailsSheet(shown: Shown, picture: Boolean, onPlay: () -> Unit, onDismiss: () -> Unit) {
     TortugaSheet(onDismiss = onDismiss, probe = "guide.sheet", label = shown.programme?.title ?: shown.channel.name) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Picture(shown, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+            if (picture) Picture(shown, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
             DetailsText(shown, synopsisLines = Int.MAX_VALUE)
         }
         TortugaButton(T.detail.play, onPlay, Modifier.layoutProbe("guide.play"), style = ButtonStyle.PRIMARY, icon = TortugaIcons.PlayArrow, fill = true)

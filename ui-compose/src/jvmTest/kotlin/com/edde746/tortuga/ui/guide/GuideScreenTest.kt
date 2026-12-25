@@ -32,11 +32,14 @@ import com.edde746.tortuga.presentation.guide.GuideProgramme
 import com.edde746.tortuga.presentation.guide.GuideUiState
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.ui.adaptive.AdaptiveLayout
+import com.edde746.tortuga.ui.components.OverlayHostBox
 import com.edde746.tortuga.ui.probe.LayoutProbe
 import com.edde746.tortuga.ui.probe.LocalLayoutProbe
 import com.edde746.tortuga.ui.theme.TortugaTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class GuideScreenTest {
@@ -69,6 +72,38 @@ class GuideScreenTest {
         width = 1000
         waitForIdle()
         assertEndsAtTheGridsEdge("at 1000 dp")
+    }
+
+    /**
+     * Upright on a tablet (700 dp wide) and on a phone's side (360 dp high) the details have no room over the channels:
+     * a tap on a programme opens them in a sheet with Play, as on an upright phone, and plays nothing.
+     */
+    @Test
+    fun whereTheDetailsHaveNoRoomOverTheChannelsATapOpensThemInASheet() {
+        for ((width, height) in listOf(700 to 1000, 900 to 360)) runComposeUiTest {
+            val played = mutableListOf<String>()
+            placed.clear()
+            setContent {
+                val probe = LayoutProbe { name, bounds -> if (bounds != null) placed[name] = bounds else placed -= name }
+                CompositionLocalProvider(LocalLayoutProbe provides probe) {
+                    TortugaTheme {
+                        Box(Modifier.size(width.dp, height.dp)) {
+                            AdaptiveLayout(FormFactor.HANDHELD) {
+                                OverlayHostBox {
+                                    GuideScreen(twoChannels(secondHasProgrammes = true), GuideIntents({}, {}, { played += it }, {}, {}), onBack = null)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            waitForIdle()
+            assertFalse("guide.details" in placed, "details over the channels at $width × $height dp")
+            onAllNodesWithText("first 0").onFirst().performClick()
+            waitForIdle()
+            assertTrue("guide.sheet" in placed && "guide.play" in placed, "no sheet with Play at $width × $height dp")
+            assertEquals(emptyList(), played)
+        }
     }
 
     /**
