@@ -91,10 +91,12 @@ final class ApplePlayback: @preconcurrency PlatformPlayback {
     func attach(store: PlayerStore) {
         #if os(iOS) || os(tvOS)
         audio = PlaybackAudioSession(store: store) { [mpv] in mpv.reloadAudioOutput() }
+        nowPlaying.onUserPaused = { [weak audio] in audio?.staysPaused() }
         #endif
         #if os(tvOS)
         mpv.willPlay = { [weak audio] in audio?.willPlay() }
         nowPlaying.scrubbing = { [weak store] in store?.state.value.scrubbing ?? false }
+        nowPlaying.interrupted = { [weak audio] in audio?.pausedByInterruption ?? false }
         #endif
         attachedStore = store
         followVisibility()
@@ -205,7 +207,7 @@ final class ApplePlayback: @preconcurrency PlatformPlayback {
                     self.decodeVideoWhileSeen()
                     #elseif os(tvOS)
                     if !visible {
-                        self.audio?.leftTheScreen()
+                        self.audio?.staysPaused()
                         store.dispatch(command: PlayerCommandSystemPause.shared)
                     }
                     #endif

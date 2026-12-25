@@ -160,7 +160,8 @@ interface MediaControlsHost {
 
     /**
      * The viewer paused (the player's own controls, keys or the OS's; never the system's [MediaCommand.SystemPause]):
-     * Android's audio focus no longer resumes a transient loss on the gain.
+     * Android's audio focus no longer resumes a transient loss on the gain, nor Apple's audio session an interruption
+     * at its end.
      */
     fun userPaused() {}
 }

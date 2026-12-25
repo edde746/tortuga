@@ -25,7 +25,8 @@ private let log = Logger(subsystem: "com.edde746.tortuga", category: "player")
 /// as the press the player's screen takes (`remotePlayPause`), and one press can arrive both ways at once: a second one
 /// within 0.2 s of one that changed something is the same press. Play only plays and Pause only pauses, as another remote
 /// or a home automation sends them, but while the viewer picks a place on the timeline (`scrubbing`): there each is the
-/// remote's press, which plays from that place.
+/// remote's press, which plays from that place (a pause while an interruption holds the playback is the viewer asking
+/// Siri to pause: it stays one).
 @MainActor
 @Observable
 final class NowPlayingCenter: @preconcurrency MediaControlsHost {
@@ -35,6 +36,8 @@ final class NowPlayingCenter: @preconcurrency MediaControlsHost {
     @ObservationIgnored private(set) var commands: (any MediaCommandHandler)?
     /// Called after every change of `current`.
     @ObservationIgnored var onChange: (() -> Void)?
+    /// Called at each pause of the viewer's (`userPaused`).
+    @ObservationIgnored var onUserPaused: () -> Void = {}
 
     /// What `MPNowPlayingInfoCenter` holds, read back after each write in debug builds: the UI tests' view of Now
     /// Playing, which XCUITest can't read from the system. Empty in release builds.
@@ -49,6 +52,8 @@ final class NowPlayingCenter: @preconcurrency MediaControlsHost {
     @ObservationIgnored private var lastPlayPause: TimeInterval = -.infinity
     /// Whether the viewer is picking a place on the timeline, which the playback's store knows.
     @ObservationIgnored var scrubbing: () -> Bool = { false }
+    /// Whether an interruption (Siri, an alarm) holds the playback paused.
+    @ObservationIgnored var interrupted: () -> Bool = { false }
     #endif
 
     #if os(iOS)
@@ -116,8 +121,7 @@ final class NowPlayingCenter: @preconcurrency MediaControlsHost {
     }
     #endif
 
-    /// For Android's audio focus; nothing here.
-    func userPaused() {}
+    func userPaused() { onUserPaused() }
 
     #if os(tvOS)
     /// The Siri Remote's Play/Pause the player's screen took: a toggle, at most once per press.
@@ -171,7 +175,7 @@ final class NowPlayingCenter: @preconcurrency MediaControlsHost {
         if command is MediaCommandPlay || command is MediaCommandPause || command is MediaCommandTogglePause {
             let now = ProcessInfo.processInfo.systemUptime
             guard now - lastPlayPause >= 0.2 else { return }
-            if scrubbing() { command = MediaCommandTogglePause.shared }
+            if scrubbing(), !(command is MediaCommandPause && interrupted()) { command = MediaCommandTogglePause.shared }
             let playing = current?.status == .playing || current?.status == .buffering
             let changesNothing = playing ? command is MediaCommandPlay : command is MediaCommandPause
             if !changesNothing { lastPlayPause = now }

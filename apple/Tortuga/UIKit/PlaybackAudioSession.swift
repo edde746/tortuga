@@ -7,7 +7,8 @@ private let log = Logger(subsystem: "com.edde746.tortuga", category: "player")
 /// The audio session (audio session and focus are native, not shared): movie playback audio for the app's whole life
 /// (`setUpForTheApp`), and for one playback active while it lasts, so the video's sound takes the route and other apps'
 /// audio stops. An interruption (a call, an alarm, Siri) pauses the playback through the store; when it ends and the
-/// system says to resume, the playback resumes if the interruption was what paused it. The route's output going away
+/// system says to resume, the playback resumes if the interruption was what paused it and the viewer didn't pause it
+/// meanwhile (asking Siri to, or from headphones or the lock screen: `staysPaused`). The route's output going away
 /// (headphones unplugged, AirPods, a Bluetooth or an AirPlay device disconnected: `.oldDeviceUnavailable`) pauses the
 /// playback rather than letting it go on from the speaker (Apple's Human Interface Guidelines, Playing audio: "when
 /// disconnecting headphones, they expect playback to pause immediately"); the paused player shows its controls, and
@@ -31,7 +32,7 @@ final class PlaybackAudioSession {
     private let store: PlayerStore
     private let reloadAudioOutput: () -> Void
     private var observers: [any NSObjectProtocol] = []
-    private var pausedByInterruption = false
+    private(set) var pausedByInterruption = false
 
     /// At launch: movie playback audio, which plays with the silent switch on and tells the system what kind of app
     /// this is, set again after each media-services reset.
@@ -111,13 +112,13 @@ final class PlaybackAudioSession {
         }
     }
 
-    #if os(tvOS)
-    /// The app left the screen, which pauses the playback for good: the end of an interruption that paused it before
-    /// doesn't play it on.
-    func leftTheScreen() {
+    /// The viewer paused, or on Apple TV left the app, which pauses the playback for good: the end of an interruption
+    /// that paused it before doesn't play it on.
+    func staysPaused() {
         pausedByInterruption = false
     }
 
+    #if os(tvOS)
     /// The playback is about to play. On an active session this changes nothing.
     func willPlay() {
         activate()
