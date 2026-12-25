@@ -12,6 +12,7 @@ import com.edde746.tortuga.data.downloads.SyncRule
 import com.edde746.tortuga.data.downloads.WatchState
 import com.edde746.tortuga.data.library.LibraryItem
 import com.edde746.tortuga.data.library.WatchedBitField
+import com.edde746.tortuga.data.library.hasEpisodes
 import com.edde746.tortuga.data.settings.DeviceSetting
 import com.edde746.tortuga.data.settings.DeviceSettings
 import com.edde746.tortuga.kids.KidsVerdict
@@ -497,13 +498,13 @@ class DownloadManager internal constructor(
     }
 
     /**
-     * The meta to play a download of [videoId] of the title [id] with, for [profileId]: online the addons' of now, so
-     * that what is watched is recorded over all the title's episodes, when it comes within [CURRENT_META_WAIT] and lists
-     * the video; else the saved one ([savedMeta]), or null without one. A later answer is still saved for the next time
-     * ([keepCurrent]).
+     * The meta to play a download of [videoId] of the title [id] with, for [profileId]: for a title with episodes, online,
+     * the addons' of now, so that what is watched is recorded over all of them, when it comes within [CURRENT_META_WAIT]
+     * and lists the video; else the saved one ([savedMeta]), or null without one. A later answer is still saved for the
+     * next time ([keepCurrent]).
      */
     suspend fun metaToPlay(profileId: String, type: String, id: String, videoId: String): MetaItem? {
-        if (env.network.value.online) {
+        if (hasEpisodes(type) && env.network.value.online) {
             val asked = scope.async {
                 var current: MetaItem? = null
                 logFailures("asking the addons for $id as its download plays") { current = fetchMeta(profileId, type, id)?.let { keepCurrent(id, it) } }

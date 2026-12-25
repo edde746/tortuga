@@ -152,6 +152,11 @@ class DownloadsStoreTest {
         h.settle()
         assertEquals(SHOW.videos.size, host.played.last().meta.videos.size)
         assertEquals(3, host.played.size)
+
+        store.open(download.id)
+        store.open(download.id)
+        h.settle()
+        assertEquals(4, host.played.size, "a second press before the player opens opens it once")
     }
 
     @Test

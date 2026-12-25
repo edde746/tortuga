@@ -114,6 +114,9 @@ class DownloadsStore internal constructor(
     /** The group [deleteGroup] asks about; null while nothing is asked. */
     private var deleting: String? = null
 
+    /** The last [play], which waits a moment for the title's meta before the player opens. */
+    private var playing: Job? = null
+
     private val mutableState = MutableStateFlow(buildState())
     val state: StateFlow<DownloadsUiState> = mutableState.asStateFlow()
 
@@ -268,10 +271,12 @@ class DownloadsStore internal constructor(
 
     /**
      * Plays [download] from the device: in the player Settings → Player names, or once in [playerId]'s. A lookup that
-     * fails says so ([DownloadsUiState.notice]) and goes on to the failure boundary, which reports it.
+     * fails says so ([DownloadsUiState.notice]) and goes on to the failure boundary, which reports it. A play asked for
+     * before the last one opened its player replaces it.
      */
     private fun play(download: Download, playerId: String? = null) {
-        scope.launch {
+        playing?.cancel()
+        playing = scope.launch {
             val request = try {
                 val local = downloads.localVideo(profileId, download.metaId, download.videoId, failIfGone = true) ?: return@launch
                 val meta = downloads.metaToPlay(profileId, download.type, download.metaId, download.videoId) ?: DownloadRows.minimalMeta(download)
