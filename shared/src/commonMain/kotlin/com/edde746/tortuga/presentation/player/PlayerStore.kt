@@ -1537,11 +1537,11 @@ class PlayerStore(
     private fun playsNextEpisode(segment: SkipSegment): Boolean = segment.toEnd && upNextEligible()
 
     /**
-     * A segment may skip on its own here: on the room's host only (guests follow its seek), and credits that play the
-     * next episode only with auto-play of it on.
+     * A segment may skip on its own here: on the room's host only (guests follow its seek) and not while its connection is
+     * down, when the room takes no seek, and credits that play the next episode only with auto-play of it on.
      */
     private fun autoSkipAllowed(segment: SkipSegment): Boolean =
-        watchUi?.canChangeEpisode != false && (!playsNextEpisode(segment) || info.nextEpisode?.autoplay == true)
+        watchUi?.let { it.canChangeEpisode && it.canControl } != false && (!playsNextEpisode(segment) || info.nextEpisode?.autoplay == true)
 
     /**
      * Where the playback is for the prompts: a held seek key's target counts once it is sought ([commitHeldSeek]), as a

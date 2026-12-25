@@ -451,4 +451,19 @@ class SkipTest {
         advance(3.seconds)
         assertEquals(listOf(12.0), watch.seeks)
     }
+
+    /** With the connection down the room takes no seek; credits are up next's, whose button says what comes. */
+    @Test
+    fun aHostWhoseRoomReconnectsSkipsNothingOnItsOwn() = playerTest {
+        modes(intros = SkipMode.AUTO, credits = SkipMode.AUTO)
+        sessionInfo { it.copy(nextEpisode = next) }
+        store.attachWatch(FakeWatch(canControl = false, canChangeEpisode = true))
+        clipAt(4.0)
+        advance(5.seconds)
+        assertTrue(engine.seeks.isEmpty())
+        clipAt(45.0, clip.dropLast(1))
+        assertEquals(upNext(progress = 0f, secondsLeft = 10), state.prompt)
+        advance(5.seconds)
+        assertEquals(0, session.nextEpisodes)
+    }
 }
