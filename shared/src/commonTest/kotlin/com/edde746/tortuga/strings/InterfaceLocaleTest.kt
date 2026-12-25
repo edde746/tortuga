@@ -1,7 +1,7 @@
 package com.edde746.tortuga.strings
 
 import com.edde746.tortuga.presentation.calendar.localizedDate
-import com.edde746.tortuga.presentation.guide.localizedTime
+import com.edde746.tortuga.presentation.guide.localizedTimes
 import com.edde746.tortuga.presentation.player.localizedDecimal
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -19,7 +19,7 @@ class InterfaceLocaleTest {
 
     @Test
     fun datesTimesAndNumbersTakeTheSystemsFormatsAndTheWordsKeepTheirLanguage() {
-        fun time() = localizedTime(18 * 3_600_000L, 0, InterfaceLocale.timeFormat).replace('\u202F', ' ')
+        fun time() = localizedTimes(InterfaceLocale.timeFormat)(18 * 3_600_000L, 0).replace('\u202F', ' ')
         InterfaceLocale.setSystemLanguages(listOf("en-US"))
         assertEquals("6:00 PM", time())
         InterfaceLocale.setSystemFormats("SE", null)

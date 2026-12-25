@@ -223,6 +223,8 @@ class GuideStore internal constructor(
         val offset = utcOffset
         val format = InterfaceLocale.timeFormat
         mergedIn = format
+        val times = localizedTimes(format)
+        val time = { instant: Instant -> instant.toEpochMilliseconds().let { times(it, offset(it)) } }
         channels = Guides.schedule(ready, Instant.fromEpochMilliseconds(start), Instant.fromEpochMilliseconds(end)).map { schedule ->
             val preview = schedule.channel
             GuideChannel(
@@ -230,7 +232,7 @@ class GuideStore internal constructor(
                 type = preview.type,
                 name = preview.name,
                 logo = preview.logo ?: preview.poster,
-                programmes = schedule.programmes.map { (video, programme) -> programme(video.id, video.title, video.overview, video.thumbnail, programme, preview.name, offset, format) },
+                programmes = schedule.programmes.map { (video, programme) -> programme(video.id, video.title, video.overview, video.thumbnail, programme, preview.name, time) },
                 onNow = null,
                 next = null,
                 startIndex = null,
@@ -246,10 +248,8 @@ class GuideStore internal constructor(
         thumbnail: String?,
         programme: Programme,
         channelName: String,
-        offset: (Long) -> Int,
-        format: TimeFormat,
+        time: (Instant) -> String,
     ): GuideProgramme {
-        fun time(instant: Instant): String = instant.toEpochMilliseconds().let { localizedTime(it, offset(it), format) }
         // The addon's words (genres, runtime text, release info, ratings) isolated, as the info line joins them.
         val info = programme.genres.map(::isolate) + listOfNotNull(
             DetailText.runtimePart(programme.runtime),
@@ -336,7 +336,8 @@ class GuideStore internal constructor(
         val format = InterfaceLocale.timeFormat
         val kept = madeMarks
         if (kept != null && kept.first == start to format) return kept.second
-        val made = (start until end step HALF_HOUR_MILLIS).map { GuideMark(it, localizedTime(it, utcOffset(it), format)) }
+        val times = localizedTimes(format)
+        val made = (start until end step HALF_HOUR_MILLIS).map { GuideMark(it, times(it, utcOffset(it))) }
         madeMarks = (start to format) to made
         return made
     }

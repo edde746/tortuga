@@ -8,9 +8,11 @@ import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeFormatterBuilder
 import java.util.Locale
 
-internal actual fun localizedTime(epochMillis: Long, offsetSeconds: Int, format: TimeFormat): String {
+internal actual fun localizedTimes(format: TimeFormat): (epochMillis: Long, offsetSeconds: Int) -> String {
     val locale = Locale.forLanguageTag(format.locale)
     val pattern = DateTimeFormatterBuilder.getLocalizedDateTimePattern(format.skeleton, IsoChronology.INSTANCE, locale)
-    return DateTimeFormatter.ofPattern(pattern, locale)
-        .format(Instant.ofEpochMilli(epochMillis).atOffset(ZoneOffset.ofTotalSeconds(offsetSeconds)))
+    val formatter = DateTimeFormatter.ofPattern(pattern, locale)
+    return { epochMillis, offsetSeconds ->
+        formatter.format(Instant.ofEpochMilli(epochMillis).atOffset(ZoneOffset.ofTotalSeconds(offsetSeconds)))
+    }
 }

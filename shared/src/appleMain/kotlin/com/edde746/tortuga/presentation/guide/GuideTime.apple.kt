@@ -8,13 +8,13 @@ import platform.Foundation.NSTimeZone
 import platform.Foundation.dateWithTimeIntervalSince1970
 import platform.Foundation.timeZoneForSecondsFromGMT
 
-internal actual fun localizedTime(epochMillis: Long, offsetSeconds: Int, format: TimeFormat): String {
+internal actual fun localizedTimes(format: TimeFormat): (epochMillis: Long, offsetSeconds: Int) -> String {
     val formatter = NSDateFormatter().apply {
         locale = NSLocale(localeIdentifier = format.locale)
-        timeZone = NSTimeZone.timeZoneForSecondsFromGMT(offsetSeconds.toLong())
+        timeZone = NSTimeZone.timeZoneForSecondsFromGMT(0)
         setLocalizedDateFormatFromTemplate(format.skeleton)
     }
-    return formatter.stringFromDate(NSDate.dateWithTimeIntervalSince1970(epochMillis / 1000.0))
+    return { epochMillis, offsetSeconds -> formatter.stringFromDate(NSDate.dateWithTimeIntervalSince1970(epochMillis / 1000.0 + offsetSeconds)) }
 }
 
 internal actual fun localizedWeekday(isoDayOfWeek: Int, locale: String): String {

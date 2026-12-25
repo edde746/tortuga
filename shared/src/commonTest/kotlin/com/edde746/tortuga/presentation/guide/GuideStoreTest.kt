@@ -385,7 +385,7 @@ class GuideStoreTest {
          * in newer.
          */
         fun clock(hour: Int, minute: Int): String =
-            localizedTime(Instant.parse("2026-09-12T00:00:00Z").toEpochMilliseconds() + (hour * 60L + minute) * MINUTE, 0, InterfaceLocale.timeFormat)
+            localizedTimes(InterfaceLocale.timeFormat)(Instant.parse("2026-09-12T00:00:00Z").toEpochMilliseconds() + (hour * 60L + minute) * MINUTE, 0)
 
         fun addon(name: String, epgProvider: Boolean = true, catalogs: String) = Descriptor(
             Manifest.decode(
