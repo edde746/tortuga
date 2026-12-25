@@ -559,6 +559,38 @@ class WatchTogetherEndToEndTest {
     }
 
     /**
+     * The host paused the room before leaving the app, and the headphones went meanwhile: nothing plays on without the
+     * host, so the system's pause as the app comes back leaves the host in the room, whose next seek and Play are
+     * everyone's.
+     */
+    @Test
+    fun aStopOutOfSightLeavesTheHostInARoomThatIsPaused() = world {
+        val host = host()
+        val anna = anna()
+        openRoom(host, WatchControlMode.HOST_ONLY, anna)
+        val both = listOf(host, anna)
+        playMovieTogether(host, anna)
+        host.on { host.graph.setWindowVisible(true) }
+        host.dispatch(PlayerCommand.Pause)
+        until("the room paused") { both.all { it.paused() && it.room?.phase == Phase.PAUSED } }
+        host.on { host.graph.setWindowVisible(false) }
+        until("the host out of the room's playback") { !host.attached() }
+
+        host.on {
+            host.graph.setWindowVisible(true)
+            host.store.dispatch(PlayerCommand.SystemPause)
+        }
+        until("the host back in the room's playback") { host.attached() }
+        assertTrue(host.paused(), "the host stays paused")
+        assertNull(host.store.state.value.watch?.pausedHere)
+
+        host.dispatch(PlayerCommand.SeekTo(600.0))
+        until("Anna at the host's new position") { both.all { it.paused() && it.position() in 599.0..601.0 } }
+        host.dispatch(PlayerCommand.TogglePause)
+        until("both playing from there") { both.all { it.playing() && it.position() in 599.0..615.0 } && inSync(both) }
+    }
+
+    /**
      * The host's sound goes on while the app is out of sight (an iPhone locked), and a call or the headphones going stop
      * it there: the call's end, or one Play, plays the host's device again at once, out of the room's playback, which
      * catches it up in sight.
