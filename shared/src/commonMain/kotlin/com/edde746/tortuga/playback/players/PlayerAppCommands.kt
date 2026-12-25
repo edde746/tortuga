@@ -157,11 +157,12 @@ object PlayerAppCommands {
      * IINA's `iina-cli` arguments for [media]: iina-cli leaves standard input alone (`--no-stdin`, else it may open
      * `-`), stays until IINA quits (`--keep-running`), and this IINA quits when its window closes
      * (`-quitWhenNoOpenedWindow YES`, an argument-domain default IINA never saves), so the process ends with the
-     * playback; then the URL, and mpv's options as IINA passes them (`--mpv-<option>`), with mpv's IPC at [ipcPath].
-     * IINA sets each as a property, which takes no `-append`: lists go whole.
+     * playback; it doesn't go on to the folder's next file, whose playback would pass for this one's
+     * (`-playlistAutoAdd NO`, another such default); then the URL, and mpv's options as IINA passes them
+     * (`--mpv-<option>`), with mpv's IPC at [ipcPath]. IINA sets each as a property, which takes no `-append`: lists go whole.
      */
     fun iina(media: PlayerAppMedia, ipcPath: String?): List<String> =
-        listOf("--no-stdin", "--keep-running", "-quitWhenNoOpenedWindow", "YES", media.url) + mpvOptions(media, ipcPath, lists = true).map { "--mpv-$it" }
+        listOf("--no-stdin", "--keep-running", "-quitWhenNoOpenedWindow", "YES", "-playlistAutoAdd", "NO", media.url) + mpvOptions(media, ipcPath, lists = true).map { "--mpv-$it" }
 
     /**
      * Celluloid's arguments for [media] (`celluloid(1)`): a window of its own when Celluloid already runs
@@ -260,11 +261,11 @@ object PlayerAppCommands {
         }
     }
 
-    /** An mpv option `name=value` with its value escaped for Celluloid's parser. */
     /** The subtitles for a player that shows the first and [takes] only some: none where that wouldn't be the one to show. */
     private fun handed(media: PlayerAppMedia, takes: (PlayerAppSubtitle) -> Boolean): List<PlayerAppSubtitle> =
         media.shownSubtitles.filter(takes).takeIf { it.firstOrNull()?.selected == true }.orEmpty()
 
+    /** An mpv option `name=value` with its value escaped for Celluloid's parser. */
     private fun celluloidEscaped(option: String): String {
         val name = option.substringBefore('=')
         val value = option.substringAfter('=')

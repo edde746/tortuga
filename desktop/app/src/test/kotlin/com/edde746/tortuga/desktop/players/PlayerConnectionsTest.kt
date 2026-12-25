@@ -28,7 +28,7 @@ class PlayerConnectionsTest {
     @Test
     fun mpvIpcWritesTheCommandsThenReadsUntilMpvHangsUp() {
         val channel = FakeMpvChannel("\\\\.\\pipe\\test", busyTries = 0)
-        val session = MpvIpcSession()
+        val session = MpvIpcSession(local = false)
         val events = mutableListOf<PlayerAppEvent>()
         val reader = thread { MpvIpc.read(assertNotNull(channel.connect()), session, events::add) }
         channel.say(
@@ -49,7 +49,7 @@ class PlayerConnectionsTest {
         val stream = "x".repeat(5 * 1024 * 1024) + "\n" + """{"event":"file-loaded"}""" + "\n"
         val connection = MpvIpcConnection(stream.byteInputStream(), java.io.ByteArrayOutputStream()) {}
         val events = mutableListOf<PlayerAppEvent>()
-        MpvIpc.read(connection, MpvIpcSession(), events::add)
+        MpvIpc.read(connection, MpvIpcSession(local = false), events::add)
         assertEquals(emptyList(), events, "nothing after the overlong line is read")
     }
 

@@ -41,7 +41,7 @@ final class PlayerProcess: @unchecked Sendable {
 /// the socket closed (or the reading ended) and the process exited (saying whether it failed), and the socket's private
 /// folder goes. One thread reads, so the session has one reader.
 final class MpvIpcFollower: @unchecked Sendable {
-    private let session = MpvIpcSession()
+    private let session: MpvIpcSession
     private let socketPath: String
     private let directory: URL
     private let events: any PlayerAppEvents
@@ -53,7 +53,9 @@ final class MpvIpcFollower: @unchecked Sendable {
     /// The most a line of mpv's (one JSON event or reply) may hold before its newline.
     private static let maxLineBytes = 4 * 1024 * 1024
 
-    init(socketPath: String, directory: URL, events: any PlayerAppEvents) {
+    /// - Parameter local: the file is on this Mac, not a stream.
+    init(local: Bool, socketPath: String, directory: URL, events: any PlayerAppEvents) {
+        session = MpvIpcSession(local: local)
         self.socketPath = socketPath
         self.directory = directory
         self.events = events

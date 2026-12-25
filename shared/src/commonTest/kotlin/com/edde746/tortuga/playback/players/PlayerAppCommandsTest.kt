@@ -44,7 +44,7 @@ class PlayerAppCommandsTest {
     fun iinaAndCelluloidPassWholeListsWithTheirSeparatorsEscaped() {
         assertEquals(
             listOf(
-                "--no-stdin", "--keep-running", "-quitWhenNoOpenedWindow", "YES", url,
+                "--no-stdin", "--keep-running", "-quitWhenNoOpenedWindow", "YES", "-playlistAutoAdd", "NO", url,
                 "--mpv-input-ipc-server=/tmp/t/mpv.sock",
                 "--mpv-start=90",
                 "--mpv-force-media-title=The Shawshank Redemption",

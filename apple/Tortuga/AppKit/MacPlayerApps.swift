@@ -40,7 +40,7 @@ enum MacPlayerApps {
                 ? PlayerAppCommands.shared.iina(media: media, ipcPath: socket)
                 : PlayerAppCommands.shared.mpv(media: media, ipcPath: socket)
             let process = PlayerProcess(executable: location, arguments: arguments, directory: directory)
-            let follower = MpvIpcFollower(socketPath: socket, directory: directory, events: events)
+            let follower = MpvIpcFollower(local: media.local, socketPath: socket, directory: directory, events: events)
             let launch = run(app, process, progress: .live) { follower.processExited(failed: $0) }
             if launch is PlayerAppLaunchLaunched {
                 follower.start { process.isRunning }

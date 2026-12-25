@@ -122,7 +122,7 @@ internal class DesktopPlayerApps(
         }
         process.outputStream.close()
         if (channel == null) return PlayerAppLaunch.Launched(PlayerAppProgress.NONE)
-        val session = MpvIpcSession()
+        val session = MpvIpcSession(media.local)
         watch("mpv", process, events, session::ended) {
             channel.use { MpvIpc.connect(it, process)?.use { connection -> MpvIpc.read(connection, session, events::onEvent) } }
         }

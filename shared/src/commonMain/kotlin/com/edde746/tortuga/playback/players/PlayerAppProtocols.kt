@@ -16,9 +16,11 @@ import kotlin.math.roundToLong
  * reason `eof`, or `eof-reached`) only when nothing failed on the way: a file played to its end after its audio output
  * failed to open ends with reason `error`, so where it stopped counts too ([finishedAt]). Taken back from the end (its
  * `keep-open`), it isn't there any more: `eof-reached` turning false, or a later position short of the end, says so.
- * Not thread-safe: one reader at a time.
+ * A stream (not [local]) whose connection broke off ends with `eof` too, so its end counts only where the position, once
+ * known, is one of a finished video. mpv or IINA may go on to another file (a playlist, a folder's next video): the
+ * session is this file's, which [ended] then, and hears nothing more. Not thread-safe: one reader at a time.
  */
-class MpvIpcSession {
+class MpvIpcSession(private val local: Boolean) {
     /** The lines to write once connected: observe the position, the duration, pause and the end of the file. */
     val commands: List<String> = listOf(
         """{"command":["observe_property",1,"time-pos"]}""",
@@ -27,15 +29,30 @@ class MpvIpcSession {
         """{"command":["observe_property",4,"eof-reached"]}""",
     )
 
-    private val progress = ProgressTracker()
+    private val progress = ProgressTracker(trustsEnd = local)
+
+    /** The file ended (an entry that only led to it, a playlist's, ends with a `redirect`). */
+    private var fileEnded = false
+
+    /** Another file plays: the last event went out. */
+    private var over = false
 
     /** One line mpv wrote: what it means, in order (none for most lines). */
     fun onLine(line: String): List<PlayerAppEvent> {
+        if (over) return emptyList()
         val message = parseObject(line) ?: return emptyList()
         val events = mutableListOf<PlayerAppEvent>()
         when (message.string("event")) {
+            "start-file" -> if (fileEnded) {
+                over = true
+                events += progress.ended(failed = false)
+            }
             "file-loaded" -> progress.start(events)
-            "end-file" -> if (message.string("reason") == "eof") progress.eof = true
+            "end-file" -> {
+                val reason = message.string("reason")
+                fileEnded = reason != "redirect"
+                if (reason == "eof") progress.eof = true
+            }
             "property-change" -> {
                 val data = message["data"] as? JsonPrimitive
                 when (message.string("name")) {
@@ -49,7 +66,10 @@ class MpvIpcSession {
         return events
     }
 
-    /** The connection closed: mpv quit, its process with an error when [failed]. The last event. */
+    /**
+     * The connection closed: mpv quit, its process with an error when [failed]. The last event, unless mpv had gone on to
+     * another file.
+     */
     fun ended(failed: Boolean = false): PlayerAppEvent.Ended = progress.ended(failed)
 }
 
@@ -61,7 +81,7 @@ class MpvIpcSession {
  * thread-safe: one poller at a time.
  */
 class VlcHttpSession {
-    private val progress = ProgressTracker()
+    private val progress = ProgressTracker(trustsEnd = true)
 
     /** One `status.json` answer: what it means, in order. */
     fun onStatus(json: String): List<PlayerAppEvent> {
@@ -97,9 +117,10 @@ class VlcHttpSession {
 
 /**
  * What a live player said so far, turned into events: a position once it moved a second, pause and duration changes;
- * at the end, where it stopped and whether it finished ([finishedAt], or [eof]).
+ * at the end, where it stopped and whether it finished ([finishedAt], or [eof]: whatever the position with [trustsEnd],
+ * else only where the position or the length isn't known).
  */
-private class ProgressTracker {
+private class ProgressTracker(private val trustsEnd: Boolean) {
     /**
      * The player is at the end of the file: it said so, and no later position is short of the end (a player that keeps
      * its window open there, mpv's or IINA's `keep-open`, can be taken back from it).
@@ -142,9 +163,11 @@ private class ProgressTracker {
     fun ended(failed: Boolean): PlayerAppEvent.Ended {
         val duration = durationSeconds.takeIf { it > 0 }?.let(::millis)
         val last = positionSeconds?.let(::millis)
+        val finished = finishedAt(last, duration)
+        val end = eof && (trustsEnd || last == null || duration == null || finished)
         // At the end, the position (which some players drop there, and mpv's stops a frame short of) is the duration.
-        val atEnd = duration != null && (eof || (last != null && reachedEnd(last, duration)))
-        return PlayerAppEvent.Ended(if (atEnd) duration else last, duration, eof || finishedAt(last, duration), failed)
+        val atEnd = duration != null && (end || (last != null && reachedEnd(last, duration)))
+        return PlayerAppEvent.Ended(if (atEnd) duration else last, duration, end || finished, failed)
     }
 
     private fun report(events: MutableList<PlayerAppEvent>) {

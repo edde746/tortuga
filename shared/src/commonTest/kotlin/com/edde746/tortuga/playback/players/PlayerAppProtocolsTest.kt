@@ -13,7 +13,7 @@ class PlayerAppProtocolsTest {
 
     @Test
     fun mpvObservesPositionDurationPauseAndTheEnd() {
-        val session = MpvIpcSession()
+        val session = MpvIpcSession(local = true)
         // Escaped: Android's regex engine (ICU) refuses a bare `]}` as a syntax error, where the JVM reads it literally.
         val name = Regex(""""([a-z-]+)"\]\}""")
         assertEquals(listOf("time-pos", "duration", "pause", "eof-reached"), session.commands.map { name.find(it)!!.groupValues[1] })
@@ -22,7 +22,7 @@ class PlayerAppProtocolsTest {
 
     @Test
     fun mpvLinesBecomeEventsOncePositionsMoveASecond() {
-        val session = MpvIpcSession()
+        val session = MpvIpcSession(local = true)
         assertEquals(emptyList(), session.onLine("""{"request_id":0,"error":"success"}"""))
         assertEquals(emptyList(), session.onLine(property("duration", "120.5")))
         assertEquals(listOf<PlayerAppEvent>(Started), session.onLine("""{"event":"file-loaded"}"""))
@@ -40,7 +40,7 @@ class PlayerAppProtocolsTest {
 
     @Test
     fun mpvPlayedToTheEndEndsAtTheDuration() {
-        val session = MpvIpcSession()
+        val session = MpvIpcSession(local = true)
         assertEquals(listOf(Started, Position(3_000, 0, paused = false)), session.onLine(property("time-pos", "3")))
         session.onLine(property("duration", "30"))
         session.onLine(property("time-pos", "29.8"))
@@ -52,7 +52,7 @@ class PlayerAppProtocolsTest {
     fun mpvAtTheEndFinishedWhateverItsEndFileSays() {
         // As the Windows desktop's mpv ended a 30.058 s file after its audio output failed to open: its last frame's
         // position, then reason "error".
-        val session = MpvIpcSession()
+        val session = MpvIpcSession(local = true)
         session.onLine(property("duration", "30.058"))
         session.onLine(property("time-pos", "29.947"))
         session.onLine(property("time-pos", null))
@@ -63,7 +63,7 @@ class PlayerAppProtocolsTest {
     @Test
     fun mpvJustShortOfTheEndToleranceDidNotFinishAShortVideo() {
         fun stoppedAt(position: String): Ended {
-            val session = MpvIpcSession()
+            val session = MpvIpcSession(local = true)
             session.onLine(property("duration", "20"))
             session.onLine(property("time-pos", position))
             session.onLine("""{"event":"end-file","reason":"quit"}""")
@@ -76,7 +76,7 @@ class PlayerAppProtocolsTest {
     @Test
     fun mpvPastTheCreditsThresholdFinishedWhereItStopped() {
         fun stoppedAt(position: String): Ended {
-            val session = MpvIpcSession()
+            val session = MpvIpcSession(local = true)
             session.onLine(property("duration", "100"))
             session.onLine(property("time-pos", position))
             session.onLine("""{"event":"end-file","reason":"quit"}""")
@@ -88,7 +88,7 @@ class PlayerAppProtocolsTest {
 
     @Test
     fun mpvStoppedMidFileDidNotFinish() {
-        val session = MpvIpcSession()
+        val session = MpvIpcSession(local = true)
         session.onLine(property("duration", "30.058"))
         session.onLine(property("time-pos", "15.0"))
         session.onLine("""{"event":"end-file","reason":"error","file_error":"loading failed"}""")
@@ -97,12 +97,12 @@ class PlayerAppProtocolsTest {
 
     @Test
     fun mpvAtEofWithoutAPositionFinishedAtTheDurationIfKnown() {
-        val known = MpvIpcSession()
+        val known = MpvIpcSession(local = true)
         known.onLine(property("duration", "30"))
         known.onLine("""{"event":"end-file","reason":"eof"}""")
         assertEquals(Ended(30_000, 30_000, completed = true), known.ended())
 
-        val unknown = MpvIpcSession()
+        val unknown = MpvIpcSession(local = true)
         unknown.onLine(property("eof-reached", "true"))
         assertEquals(Ended(null, null, completed = true), unknown.ended())
     }
@@ -111,7 +111,7 @@ class PlayerAppProtocolsTest {
     fun mpvTakenBackFromTheEndItKeepsOpenDidNotFinish() {
         // keep-open: mpv stays at the end of the file; the user may seek back from there, then quit.
         fun quitAfter(vararg lines: String): Ended {
-            val session = MpvIpcSession()
+            val session = MpvIpcSession(local = true)
             session.onLine(property("duration", "100"))
             session.onLine(property("eof-reached", "false"))
             session.onLine(property("time-pos", "99.96"))
@@ -127,8 +127,39 @@ class PlayerAppProtocolsTest {
     }
 
     @Test
+    fun aStreamWhoseConnectionBrokeOffDidNotFinish() {
+        fun endedAt(position: String?, local: Boolean): Ended {
+            val session = MpvIpcSession(local)
+            session.onLine(property("duration", "100"))
+            position?.let { session.onLine(property("time-pos", it)) }
+            session.onLine(property("eof-reached", "true"))
+            session.onLine("""{"event":"end-file","reason":"eof"}""")
+            return session.ended()
+        }
+        assertEquals(Ended(40_000, 100_000, completed = false), endedAt("40", local = false))
+        assertEquals(Ended(100_000, 100_000, completed = true), endedAt("99.9", local = false))
+        assertEquals(Ended(100_000, 100_000, completed = true), endedAt(null, local = false), "no position to tell by")
+        assertEquals(Ended(100_000, 100_000, completed = true), endedAt("40", local = true), "a file ends at its end")
+    }
+
+    @Test
+    fun theNextFileMpvGoesOnToIsNotThisVideo() {
+        val session = MpvIpcSession(local = false)
+        // A playlist's own entry ends as it leads to the video.
+        assertEquals(emptyList(), session.onLine("""{"event":"end-file","reason":"redirect"}"""))
+        assertEquals(emptyList(), session.onLine("""{"event":"start-file"}"""))
+        assertEquals(listOf<PlayerAppEvent>(Started), session.onLine("""{"event":"file-loaded"}"""))
+        session.onLine(property("duration", "100"))
+        session.onLine(property("time-pos", "40"))
+        session.onLine("""{"event":"end-file","reason":"stop"}""")
+        assertEquals(listOf<PlayerAppEvent>(Ended(40_000, 100_000, completed = false)), session.onLine("""{"event":"start-file"}"""))
+        assertEquals(emptyList(), session.onLine(property("duration", "50")))
+        assertEquals(emptyList(), session.onLine(property("time-pos", "49")))
+    }
+
+    @Test
     fun mpvThatNeverPlayedEndsWithNothingKnown() {
-        assertEquals(Ended(null, null, completed = false), MpvIpcSession().ended())
+        assertEquals(Ended(null, null, completed = false), MpvIpcSession(local = true).ended())
     }
 
     @Test
