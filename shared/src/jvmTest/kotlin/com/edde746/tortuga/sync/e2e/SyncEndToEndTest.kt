@@ -1,5 +1,6 @@
 package com.edde746.tortuga.sync.e2e
 
+import com.edde746.tortuga.app.ScopeFailures
 import com.edde746.tortuga.data.DatabaseFactory
 import com.edde746.tortuga.data.LocalData
 import com.edde746.tortuga.data.addon.AddonDescriptor
@@ -77,7 +78,8 @@ class SyncEndToEndTest {
     private val postgres = setting("postgresContainer")
     private val dockerCli = System.getProperty("tortuga.e2e.docker")?.takeIf { it.isNotBlank() } ?: "docker"
     private val http = TortugaHttpClient.create("e2e")
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val failures = ScopeFailures()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + failures.handler)
     private val logLines = ArrayList<String>()
 
     /** Runs once before the phone's next push is sent: another device's push racing it. */
@@ -129,6 +131,7 @@ class SyncEndToEndTest {
     private suspend fun waitUntil(timeoutMillis: Long, what: String, condition: suspend () -> Boolean) {
         val deadline = System.currentTimeMillis() + timeoutMillis
         while (!condition()) {
+            failures.check()
             check(System.currentTimeMillis() < deadline) { "not within $timeoutMillis ms: $what" }
             delay(20)
         }
@@ -189,6 +192,7 @@ class SyncEndToEndTest {
         val tablet = Device("E2E tablet", DevicePlatform.IPADOS, tabletHttp, SyncEngineConfig(pullIntervalMillis = 3_600_000))
         try {
             run(phone, tv, tablet)
+            failures.check()
         } finally {
             listOf(phone, tv, tablet).forEach { it.close() }
             scope.cancel()

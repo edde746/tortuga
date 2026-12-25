@@ -1,5 +1,6 @@
 package com.edde746.tortuga.sync.e2e
 
+import com.edde746.tortuga.app.ScopeFailures
 import com.edde746.tortuga.data.DatabaseFactory
 import com.edde746.tortuga.data.LocalData
 import com.edde746.tortuga.log.Log
@@ -79,7 +80,8 @@ class TrackerEndToEndTest {
     private val http = TortugaHttpClient.create("e2e")
     private val serviceHttp = http.config { install(devTrackerRedirect(trackersUrl)) }
     private val config = TrackerConfig(traktClientId = "tortuga-dev")
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val failures = ScopeFailures()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + failures.handler)
 
     private inner class Device(name: String, platform: String) : AutoCloseable {
         val secrets = MemorySecretStore()
@@ -179,6 +181,7 @@ class TrackerEndToEndTest {
         val b = Device("E2E phone", DevicePlatform.ANDROID)
         try {
             run(a, b)
+            failures.check()
         } finally {
             listOf(a, b).forEach { it.close() }
             fake.destroy()

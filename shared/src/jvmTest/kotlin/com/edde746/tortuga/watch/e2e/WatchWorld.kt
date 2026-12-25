@@ -10,6 +10,7 @@ import com.edde746.tortuga.app.AppSession
 import com.edde746.tortuga.app.BuildFlavor
 import com.edde746.tortuga.app.BundledText
 import com.edde746.tortuga.app.PlatformPlayback
+import com.edde746.tortuga.app.ScopeFailures
 import com.edde746.tortuga.app.addonRegistry
 import com.edde746.tortuga.data.LocalData
 import com.edde746.tortuga.data.inMemoryDatabase
@@ -203,21 +204,28 @@ internal class WatchWorld private constructor(
 
     /**
      * Waits until [condition] holds (read on the test thread; apps' state is read through their flows and engines),
-     * failing with [what] and every app's state after [timeout].
+     * failing with [what] and every app's state after [timeout], or at once when a coroutine of an app threw.
      */
     suspend fun until(what: String, timeout: Duration = 20.seconds, condition: suspend () -> Boolean) {
         val met = withTimeoutOrNull(timeout) {
-            while (!condition()) delay(20)
+            while (!condition()) {
+                apps.forEach { it.failures.check() }
+                delay(20)
+            }
             true
         }
         if (met == null) throw AssertionError("timed out after $timeout waiting for: $what\n${describe()}")
     }
 
     override fun close() {
-        for (app in apps.asReversed()) app.close()
-        for (other in others) other.close()
-        server.stop(0)
-        serverThreads.shutdownNow()
+        try {
+            apps.forEach { it.failures.check() }
+        } finally {
+            for (app in apps.asReversed()) app.close()
+            for (other in others) other.close()
+            server.stop(0)
+            serverThreads.shutdownNow()
+        }
     }
 
     companion object {
@@ -257,7 +265,8 @@ internal class WatchWorld private constructor(
 internal class TestApp(val name: String, private val world: WatchWorld, openDelay: Duration) {
     private val executor = Executors.newSingleThreadExecutor { Thread(it, "app-$name").apply { isDaemon = true } }
     private val dispatcher: ExecutorCoroutineDispatcher = executor.asCoroutineDispatcher()
-    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
+    internal val failures = ScopeFailures()
+    private val scope = CoroutineScope(SupervisorJob() + dispatcher + failures.handler)
     private val http = TortugaHttpClient.create("test")
     private val observer = RecordingObserver()
 
