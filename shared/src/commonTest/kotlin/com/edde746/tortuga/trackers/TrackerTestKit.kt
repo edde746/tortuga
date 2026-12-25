@@ -256,6 +256,9 @@ internal class FakeWatchlist(
 ) : TrackerCatalogSource, TrackerWatchlist {
     /** The titles on the list, as its page lists them. */
     val titles = mutableListOf<CatalogItem>()
+
+    /** What the calls come to that don't fail. */
+    var outcome = WatchlistOutcome.DONE
     private val failures = mutableMapOf<String, ArrayDeque<Throwable>>()
 
     /** What the next calls of [op] (`add`, `remove`) throw, in order. */
@@ -278,7 +281,7 @@ internal class FakeWatchlist(
         title ?: throw TrackerException.Unsupported(service, "watchlist item without ids")
         log += Call(service, "watchlist $op $title", scope.testScheduler.currentTime)
         failures[op]?.removeFirstOrNull()?.let { throw it }
-        return WatchlistOutcome.DONE
+        return outcome
     }
 }
 

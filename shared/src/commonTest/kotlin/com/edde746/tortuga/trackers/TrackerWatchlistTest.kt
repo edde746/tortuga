@@ -17,6 +17,7 @@ import dev.edde746.trackers.TrackerService.SIMKL
 import dev.edde746.trackers.TrackerService.TRAKT
 import dev.edde746.trackers.catalog.CatalogItem
 import dev.edde746.trackers.catalog.CatalogType
+import dev.edde746.trackers.catalog.WatchlistOutcome
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -185,6 +186,30 @@ class TrackerWatchlistTest {
         f.drain()
         assertEquals(listOf("trakt null FULL"), lines.last())
         assertEquals(emptyList(), f.queuedWatchlist())
+    }
+
+    /** Simkl, MyAnimeList and AniList leave an entry alone whose progress or score a change would cost: now or at a retry. */
+    @Test
+    fun anEntryTheServiceLeavesAsItIsSaysWhereTheTitleIsAndWhy() = runTest {
+        for (queuedFirst in listOf(false, true)) {
+            val f = fixture(SIMKL)
+            val lines = f.lines()
+            suspend fun write(listed: Boolean, outcome: WatchlistOutcome): String {
+                f.watchlist(SIMKL).outcome = outcome
+                if (queuedFirst) f.watchlist(SIMKL).failNext(if (listed) "add" else "remove", TrackerException.Api(SIMKL, 503))
+                val state = f.set(SIMKL, listed)
+                f.coordinator.replayQueuedWrites()
+                f.drain()
+                assertEquals(emptyList(), f.queuedWatchlist())
+                val line = lines.last().single()
+                if (!queuedFirst) assertTrue(line.endsWith(" $state"), "$line, and the caller heard $state")
+                return line
+            }
+            assertEquals("simkl false NOT_ADDED", write(listed = true, WatchlistOutcome.KEPT_PROGRESS))
+            assertEquals("simkl true KEPT_SCORE", write(listed = false, WatchlistOutcome.KEPT_SCORE))
+            assertEquals("simkl true KEPT_PROGRESS", write(listed = false, WatchlistOutcome.KEPT_PROGRESS))
+            assertEquals("simkl false IDLE", write(listed = false, WatchlistOutcome.DONE))
+        }
     }
 
     @Test

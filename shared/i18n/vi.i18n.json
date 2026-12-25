@@ -1915,7 +1915,10 @@
     "failed": "Chưa lưu",
     "addFailed": "Không thể thêm ${title} vào ${list}.",
     "removeFailed": "Không thể xóa ${title} khỏi ${list}.",
-    "traktFull": "Danh sách xem Trakt của bạn đã đầy."
+    "traktFull": "Danh sách xem Trakt của bạn đã đầy.",
+    "notAdded": "Không được thêm vì bạn đã bắt đầu xem hoặc xem xong ở đó.",
+    "keptProgress": "Vẫn nằm trong danh sách của bạn vì bạn đã xem một phần.",
+    "keptScore": "Vẫn nằm trong danh sách của bạn vì đã có đánh giá."
   },
   "collections": {
     "needsAddon": "Cần tiện ích ${name}",

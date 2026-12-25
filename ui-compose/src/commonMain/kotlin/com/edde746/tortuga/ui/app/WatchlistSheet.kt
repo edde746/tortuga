@@ -17,7 +17,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.edde746.tortuga.presentation.menu.WatchlistRow
 import com.edde746.tortuga.presentation.menu.WatchlistSheet
@@ -70,8 +69,6 @@ private fun WatchlistLine(row: WatchlistRow, shape: Shape, modifier: Modifier, o
                     status,
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (row.attention) errorColor else LocalContentColor.current.copy(alpha = 0.6f),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.widthIn(max = 200.dp),
                 )
             }

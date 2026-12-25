@@ -2154,7 +2154,10 @@
     "failed": "لم يُحفَظ",
     "addFailed": "تعذّرت إضافة ${title} إلى ${list}.",
     "removeFailed": "تعذّرت إزالة ${title} من ${list}.",
-    "traktFull": "قائمة المشاهدة في Trakt ممتلئة."
+    "traktFull": "قائمة المشاهدة في Trakt ممتلئة.",
+    "notAdded": "لم يُضَف لأنك بدأت مشاهدته هناك أو أنهيتها.",
+    "keptProgress": "بقي في قائمتك لأنك شاهدت جزءًا منه.",
+    "keptScore": "بقي في قائمتك لأن له تقييمًا."
   },
   "collections": {
     "needsAddon": "تحتاج إلى الإضافة ${name}",

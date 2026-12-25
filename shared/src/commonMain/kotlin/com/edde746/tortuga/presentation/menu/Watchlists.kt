@@ -37,7 +37,8 @@ data class WatchlistSheet(val title: String, val hint: String, val rows: List<Wa
 /**
  * One tracker's row of the [WatchlistSheet]: its list's [name] ("Trakt watchlist", "Simkl plan to watch") with a check
  * while the title is [listed] (never while that is unknown), and [status] while a change isn't through: "Saving…",
- * "Not sent yet, will retry", "Not saved", "Your Trakt watchlist is full." [busy]: a write is on its way; [attention]: a change isn't saved yet.
+ * "Not sent yet, will retry", "Not saved", "Your Trakt watchlist is full.", "Kept on your list because it has a score."
+ * [busy]: a write is on its way; [attention]: a change isn't saved yet, or came to nothing.
  */
 data class WatchlistRow(
     val service: TrackerService,
@@ -65,6 +66,21 @@ internal fun watchlistLabel(lines: List<WatchlistLine>): String = when (val line
     else -> if (line.listed == true) T.watchlist.remove(watchlistName(line.service)) else T.watchlist.add(watchlistName(line.service))
 }
 
+/** What a tracker's row says of its last change; null for one that went through. */
+internal val WatchlistState.text: String?
+    get() = with(T.watchlist) {
+        when (this@text) {
+            WatchlistState.IDLE -> null
+            WatchlistState.SAVING -> saving
+            WatchlistState.QUEUED -> queued
+            WatchlistState.FAILED -> failed
+            WatchlistState.FULL -> traktFull
+            WatchlistState.NOT_ADDED -> notAdded
+            WatchlistState.KEPT_PROGRESS -> keptProgress
+            WatchlistState.KEPT_SCORE -> keptScore
+        }
+    }
+
 /** The sheet's rows for [lines]. */
 internal fun watchlistSheet(lines: List<WatchlistLine>): WatchlistSheet = WatchlistSheet(
     title = T.watchlist.lists,
@@ -74,15 +90,9 @@ internal fun watchlistSheet(lines: List<WatchlistLine>): WatchlistSheet = Watchl
             service = line.service,
             name = watchlistName(line.service),
             listed = line.listed == true,
-            status = when (line.state) {
-                WatchlistState.IDLE -> null
-                WatchlistState.SAVING -> T.watchlist.saving
-                WatchlistState.QUEUED -> T.watchlist.queued
-                WatchlistState.FAILED -> T.watchlist.failed
-                WatchlistState.FULL -> T.watchlist.traktFull
-            },
+            status = line.state.text,
             busy = line.state == WatchlistState.SAVING,
-            attention = line.state == WatchlistState.QUEUED || line.state == WatchlistState.FAILED || line.state == WatchlistState.FULL,
+            attention = line.state != WatchlistState.IDLE && line.state != WatchlistState.SAVING,
         )
     },
 )

@@ -1915,7 +1915,10 @@
     "failed": "保存できませんでした",
     "addFailed": "${title}を${list}に追加できませんでした。",
     "removeFailed": "${title}を${list}から削除できませんでした。",
-    "traktFull": "Traktのウォッチリストがいっぱいです。"
+    "traktFull": "Traktのウォッチリストがいっぱいです。",
+    "notAdded": "そのサービスで視聴中または視聴済みのため、追加されませんでした。",
+    "keptProgress": "すでに一部を視聴しているため、リストに残っています。",
+    "keptScore": "評価が付いているため、リストに残っています。"
   },
   "collections": {
     "needsAddon": "アドオン「${name}」が必要です",

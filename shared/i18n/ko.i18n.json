@@ -1915,7 +1915,10 @@
     "failed": "저장되지 않음",
     "addFailed": "${title}을(를) ${list}에 추가하지 못했습니다.",
     "removeFailed": "${title}을(를) ${list}에서 제거하지 못했습니다.",
-    "traktFull": "Trakt 관심 목록이 가득 찼습니다."
+    "traktFull": "Trakt 관심 목록이 가득 찼습니다.",
+    "notAdded": "해당 서비스에서 이미 보기 시작했거나 다 보아서 추가되지 않았습니다.",
+    "keptProgress": "이미 일부를 보아서 목록에 남아 있습니다.",
+    "keptScore": "평점이 있어서 목록에 남아 있습니다."
   },
   "collections": {
     "needsAddon": "${name} 애드온이 필요합니다",

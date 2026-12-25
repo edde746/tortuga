@@ -2013,7 +2013,10 @@
     "failed": "Non enregistré",
     "addFailed": "Impossible d’ajouter ${title} à « ${list} ».",
     "removeFailed": "Impossible de retirer ${title} de « ${list} ».",
-    "traktFull": "Votre liste de suivi Trakt est pleine."
+    "traktFull": "Votre liste de suivi Trakt est pleine.",
+    "notAdded": "Non ajouté, car vous l’avez déjà commencé ou terminé sur ce service.",
+    "keptProgress": "Conservé dans votre liste, car vous en avez déjà vu une partie.",
+    "keptScore": "Conservé dans votre liste, car il a une note."
   },
   "collections": {
     "needsAddon": "Nécessite l’add-on ${name}",

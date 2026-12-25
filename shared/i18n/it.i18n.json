@@ -2013,7 +2013,10 @@
     "failed": "Non salvato",
     "addFailed": "Impossibile aggiungere ${title} a «${list}».",
     "removeFailed": "Impossibile rimuovere ${title} da «${list}».",
-    "traktFull": "La tua watchlist di Trakt è piena."
+    "traktFull": "La tua watchlist di Trakt è piena.",
+    "notAdded": "Non aggiunto perché lì l’hai già iniziato o finito.",
+    "keptProgress": "Resta nella tua lista perché ne hai già visto una parte.",
+    "keptScore": "Resta nella tua lista perché ha un voto."
   },
   "collections": {
     "needsAddon": "Richiede l'add-on ${name}",

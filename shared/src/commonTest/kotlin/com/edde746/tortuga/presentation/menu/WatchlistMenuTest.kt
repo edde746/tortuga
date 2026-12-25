@@ -17,6 +17,7 @@ import dev.edde746.trackers.TrackerService.SIMKL
 import dev.edde746.trackers.TrackerService.TRAKT
 import dev.edde746.trackers.catalog.CatalogItem
 import dev.edde746.trackers.catalog.CatalogType
+import dev.edde746.trackers.catalog.WatchlistOutcome
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -118,6 +119,17 @@ class WatchlistMenuTest {
         actions(f).perform(SNAPSHOT, null, MediaAction.ADD_TO_WATCHLIST, Host)
         f.drain()
         assertEquals(listOf("Your Trakt watchlist is full."), notices)
+    }
+
+    @Test
+    fun aTitleTheServiceKeepsOnItsListSaysWhy() = runTest {
+        val f = trackers(SIMKL)
+        val actions = actions(f)
+        f.watchlist(SIMKL).outcome = WatchlistOutcome.KEPT_SCORE
+        actions.perform(SNAPSHOT, null, MediaAction.REMOVE_FROM_WATCHLIST, Host)
+        f.drain()
+        assertEquals(listOf("Kept on your list because it has a score."), notices)
+        assertEquals(listOf("removeFromWatchlist Remove from Simkl plan to watch"), actions.entries())
     }
 
     @Test

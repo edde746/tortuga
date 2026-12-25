@@ -168,7 +168,7 @@ struct WatchlistSheetView: View {
                     .font(.subheadline)
                     .foregroundStyle(row.attention ? Palette.error : Palette.onSurfaceVariant)
                     .multilineTextAlignment(.trailing)
-                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: RatingMetrics.statusWidth, alignment: .trailing)
             }
             if row.listed {

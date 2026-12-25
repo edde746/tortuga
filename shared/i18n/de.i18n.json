@@ -1964,7 +1964,10 @@
     "failed": "Nicht gespeichert",
     "addFailed": "${title} konnte nicht zu „${list}“ hinzugefügt werden.",
     "removeFailed": "${title} konnte nicht aus „${list}“ entfernt werden.",
-    "traktFull": "Ihre Trakt-Merkliste ist voll."
+    "traktFull": "Ihre Trakt-Merkliste ist voll.",
+    "notAdded": "Nicht hinzugefügt, weil Sie den Titel dort schon begonnen oder beendet haben.",
+    "keptProgress": "Bleibt auf Ihrer Liste, weil Sie schon einen Teil gesehen haben.",
+    "keptScore": "Bleibt auf Ihrer Liste, weil der Titel eine Bewertung hat."
   },
   "collections": {
     "needsAddon": "Benötigt das Add-on ${name}",

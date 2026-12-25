@@ -326,7 +326,8 @@ internal class MediaActions(
 
     /**
      * Puts [type]/[id] ([name], [meta] where the screen has it) on [service]'s list ([listed]) or takes it off, in
-     * [scope]; the notice says so when it didn't go through and couldn't be queued for a retry.
+     * [scope]; the notice says so when it didn't go through and couldn't be queued for a retry, or the service left the
+     * title where it was.
      */
     fun setWatchlisted(type: String, id: String, name: String, meta: MetaItem?, service: TrackerService, listed: Boolean) {
         val coordinator = trackers ?: return
@@ -344,10 +345,10 @@ internal class MediaActions(
         listed: Boolean,
     ): String? {
         val list = watchlistName(service)
-        return when (coordinator.setWatchlisted(type, id, meta, service, listed).await()) {
+        return when (val state = coordinator.setWatchlisted(type, id, meta, service, listed).await()) {
             WatchlistState.FAILED ->
                 if (listed) T.watchlist.addFailed(title = isolate(name), list = list) else T.watchlist.removeFailed(title = isolate(name), list = list)
-            WatchlistState.FULL -> T.watchlist.traktFull
+            WatchlistState.FULL, WatchlistState.NOT_ADDED, WatchlistState.KEPT_PROGRESS, WatchlistState.KEPT_SCORE -> state.text
             WatchlistState.IDLE, WatchlistState.SAVING, WatchlistState.QUEUED, null -> null
         }
     }

@@ -36,6 +36,7 @@ import dev.edde746.trackers.TrackerContext
 import dev.edde746.trackers.TrackerException
 import dev.edde746.trackers.TrackerMediaKind
 import dev.edde746.trackers.TrackerService
+import dev.edde746.trackers.catalog.WatchlistOutcome
 import dev.edde746.trackers.catalog.WatchlistTarget
 import dev.edde746.trackers.isTransientTrackerFailure
 import kotlinx.coroutines.CompletableDeferred
@@ -850,9 +851,10 @@ class TrackerCoordinator internal constructor(
      * it; until it is through, the title's line shows what it writes. A failure, or the service waiting out a rate
      * limit, queues it for a retry as a watched write is; a write that can't be queued, or whose retries are given up
      * on, goes back, and so does an add to a list that is full. Answers what the write came to: [WatchlistState.IDLE]
-     * through, [WatchlistState.QUEUED], [WatchlistState.FULL] or [WatchlistState.FAILED], also when no ids the
-     * tracker knows the title by were found; `null` when its account signed out meanwhile, or its switches leave out what
-     * the title turned out to be (a card's menu goes by the id alone, which doesn't say that a show is anime).
+     * through, [WatchlistState.QUEUED], [WatchlistState.FULL], one of the service's reasons to leave the title's entry as
+     * it is ([watchlistAnswered]) or [WatchlistState.FAILED], also when no ids the tracker knows the title by were found;
+     * `null` when its account signed out meanwhile, or its switches leave out what the title turned out to be (a card's
+     * menu goes by the id alone, which doesn't say that a show is anime).
      */
     fun setWatchlisted(type: String, id: String, meta: MetaItem?, service: TrackerService, listed: Boolean): Deferred<WatchlistState?> {
         val done = CompletableDeferred<WatchlistState?>()
@@ -905,7 +907,7 @@ class TrackerCoordinator internal constructor(
             send.state = retryWatchlist(b, list, title, key, listed)
             return false
         }
-        try {
+        val outcome = try {
             if (listed) list.list.addToWatchlist(title.target) else list.list.removeFromWatchlist(title.target)
         } catch (e: CancellationException) {
             throw e
@@ -925,10 +927,25 @@ class TrackerCoordinator internal constructor(
             return true
         }
         invalidate(b.service, key, appliedProgress = null)
-        list.membership.wrote(title.factKeys, listed, pending = false)
-        watchlistSends.update { it - key }
-        send.state = WatchlistState.IDLE
+        send.state = watchlistAnswered(list, title.factKeys, key, listed, outcome)
         return true
+    }
+
+    /**
+     * The service answered a watchlist write of [listed]: the title's line says where the title is now, and with the state
+     * returned why, where its entry was left as it is.
+     */
+    private fun watchlistAnswered(list: BoundWatchlist, keys: Set<String>, key: String, listed: Boolean, outcome: WatchlistOutcome): WatchlistState {
+        val state = when {
+            outcome == WatchlistOutcome.DONE -> WatchlistState.IDLE
+            listed -> WatchlistState.NOT_ADDED
+            outcome == WatchlistOutcome.KEPT_SCORE -> WatchlistState.KEPT_SCORE
+            else -> WatchlistState.KEPT_PROGRESS
+        }
+        val done = state == WatchlistState.IDLE
+        list.membership.wrote(keys, if (done) listed else !listed, pending = false)
+        watchlistSends.update { if (done) it - key else it + (key to state) }
+        return state
     }
 
     /** Queues a watchlist write that didn't go out; what it came to, `null` when the account is gone. */
@@ -964,8 +981,8 @@ class TrackerCoordinator internal constructor(
     private fun listFull(e: Exception): Boolean = e is TrackerException.Api && e.service == TrackerService.TRAKT && e.status == 420
 
     /**
-     * Replays a queued watchlist write. Through, the title's line keeps it; dropped or given up on, the line goes back,
-     * unless a newer write of the title is on its way.
+     * Replays a queued watchlist write. Through, the title's line says what it came to ([watchlistAnswered]); dropped or
+     * given up on, the line goes back, unless a newer write of the title is on its way.
      */
     private suspend fun replayWatchlist(
         tracker: Tracker,
@@ -976,12 +993,11 @@ class TrackerCoordinator internal constructor(
     ): Boolean {
         if (!replaying(tracker, deferred) || !queue.isQueued(row.id)) return false
         val target = write.watchlist.target
-        var through = false
+        var outcome: WatchlistOutcome? = null
         var full = false
         val asked = replay(tracker, listOf(row), deferred) {
             try {
-                if (write.listed) list.list.addToWatchlist(target) else list.list.removeFromWatchlist(target)
-                through = true
+                outcome = if (write.listed) list.list.addToWatchlist(target) else list.list.removeFromWatchlist(target)
             } catch (e: TrackerException.Api) {
                 if (!write.listed || !listFull(e)) throw e
                 // An answer that stands until the user makes room: no retry.
@@ -989,11 +1005,9 @@ class TrackerCoordinator internal constructor(
             }
         }
         val keys = WatchlistMembership.titleKeys(target)
+        val answered = outcome
         when {
-            through -> {
-                list.membership.wrote(keys, write.listed, pending = false)
-                watchlistSends.update { it - row.coalesceKey }
-            }
+            answered != null -> watchlistAnswered(list, keys, row.coalesceKey, write.listed, answered)
             !queue.isQueued(row.id) && watchlistSends.value[row.coalesceKey] != WatchlistState.SAVING ->
                 watchlistFailed(tracker, list, keys, row.coalesceKey, if (full) WatchlistState.FULL else WatchlistState.FAILED)
         }

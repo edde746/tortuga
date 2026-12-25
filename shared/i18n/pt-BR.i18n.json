@@ -2011,7 +2011,10 @@
     "failed": "Não salvo",
     "addFailed": "Não foi possível adicionar ${title} à ${list}.",
     "removeFailed": "Não foi possível remover ${title} da ${list}.",
-    "traktFull": "Sua lista de interesses do Trakt está cheia."
+    "traktFull": "Sua lista de interesses do Trakt está cheia.",
+    "notAdded": "Não adicionado porque você já começou ou terminou de assistir lá.",
+    "keptProgress": "Continua na sua lista porque você já assistiu a uma parte.",
+    "keptScore": "Continua na sua lista porque tem uma avaliação."
   },
   "collections": {
     "needsAddon": "Precisa do addon ${name}",

@@ -2059,7 +2059,10 @@
     "failed": "Nie zapisano",
     "addFailed": "Nie udało się dodać ${title} do listy ${list}.",
     "removeFailed": "Nie udało się usunąć ${title} z listy ${list}.",
-    "traktFull": "Lista „Do obejrzenia” w Trakt jest pełna."
+    "traktFull": "Lista „Do obejrzenia” w Trakt jest pełna.",
+    "notAdded": "Nie dodano, bo oglądanie jest tam już rozpoczęte lub zakończone.",
+    "keptProgress": "Pozostaje na twojej liście, bo część jest już obejrzana.",
+    "keptScore": "Pozostaje na twojej liście, bo ma ocenę."
   },
   "collections": {
     "needsAddon": "Wymaga dodatku ${name}",

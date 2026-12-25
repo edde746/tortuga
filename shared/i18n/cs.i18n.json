@@ -2013,7 +2013,10 @@
     "failed": "Neuloženo",
     "addFailed": "${title} se nepodařilo přidat do seznamu ${list}.",
     "removeFailed": "${title} se nepodařilo odebrat ze seznamu ${list}.",
-    "traktFull": "Seznam „Ke zhlédnutí“ na Traktu je plný."
+    "traktFull": "Seznam „Ke zhlédnutí“ na Traktu je plný.",
+    "notAdded": "Nepřidáno, protože jste to tam už začali sledovat nebo dokoukali.",
+    "keptProgress": "Zůstává ve vašem seznamu, protože jste část už zhlédli.",
+    "keptScore": "Zůstává ve vašem seznamu, protože má hodnocení."
   },
   "collections": {
     "needsAddon": "Vyžaduje doplněk ${name}",

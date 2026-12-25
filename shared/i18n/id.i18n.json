@@ -1915,7 +1915,10 @@
     "failed": "Tidak tersimpan",
     "addFailed": "Tidak dapat menambahkan ${title} ke ${list}.",
     "removeFailed": "Tidak dapat menghapus ${title} dari ${list}.",
-    "traktFull": "Daftar Tontonan Trakt Anda sudah penuh."
+    "traktFull": "Daftar Tontonan Trakt Anda sudah penuh.",
+    "notAdded": "Tidak ditambahkan karena Anda sudah mulai atau selesai menontonnya di sana.",
+    "keptProgress": "Tetap di daftar Anda karena sebagian sudah Anda tonton.",
+    "keptScore": "Tetap di daftar Anda karena sudah diberi rating."
   },
   "collections": {
     "needsAddon": "Memerlukan add-on ${name}",

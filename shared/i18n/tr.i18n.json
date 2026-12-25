@@ -1963,7 +1963,10 @@
     "failed": "Kaydedilmedi",
     "addFailed": "${title} eklenemedi: ${list}.",
     "removeFailed": "${title} kaldırılamadı: ${list}.",
-    "traktFull": "Trakt izleme listeniz dolu."
+    "traktFull": "Trakt izleme listeniz dolu.",
+    "notAdded": "Orada izlemeye başladığınız veya bitirdiğiniz için eklenmedi.",
+    "keptProgress": "Bir kısmını izlediğiniz için listenizde kaldı.",
+    "keptScore": "Puanı olduğu için listenizde kaldı."
   },
   "collections": {
     "needsAddon": "${name} eklentisi gerekli",

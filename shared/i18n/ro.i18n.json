@@ -2011,7 +2011,10 @@
     "failed": "Nesalvat",
     "addFailed": "${title} nu a putut fi adăugat în ${list}.",
     "removeFailed": "${title} nu a putut fi eliminat din ${list}.",
-    "traktFull": "Lista ta de vizionare Trakt este plină."
+    "traktFull": "Lista ta de vizionare Trakt este plină.",
+    "notAdded": "Nu a fost adăugat, deoarece l-ai început sau l-ai terminat deja acolo.",
+    "keptProgress": "Rămâne în lista ta, deoarece ai vizionat deja o parte.",
+    "keptScore": "Rămâne în lista ta, deoarece are o notă."
   },
   "collections": {
     "needsAddon": "Necesită extensia ${name}",

@@ -26,4 +26,13 @@ enum class WatchlistState {
 
     /** The service has no room for another title on the list: nothing is retried, and [WatchlistLine.listed] went back. */
     FULL,
+
+    /** The title didn't go on the list, for the progress its entry at the service has. */
+    NOT_ADDED,
+
+    /** The title stayed on the list, for the progress its entry at the service has. */
+    KEPT_PROGRESS,
+
+    /** The title stayed on the list, for the score its entry at the service has. */
+    KEPT_SCORE,
 }

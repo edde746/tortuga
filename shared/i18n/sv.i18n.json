@@ -1963,7 +1963,10 @@
     "failed": "Inte sparat",
     "addFailed": "Det gick inte att lägga till ${title} i ${list}.",
     "removeFailed": "Det gick inte att ta bort ${title} från ${list}.",
-    "traktFull": "Din Trakt-bevakningslista är full."
+    "traktFull": "Din Trakt-bevakningslista är full.",
+    "notAdded": "Lades inte till eftersom du redan har börjat titta eller sett klart där.",
+    "keptProgress": "Ligger kvar på din lista eftersom du redan har sett en del.",
+    "keptScore": "Ligger kvar på din lista eftersom titeln har ett betyg."
   },
   "collections": {
     "needsAddon": "Kräver tillägget ${name}",

@@ -1963,7 +1963,10 @@
     "failed": "Not saved",
     "addFailed": "Couldn’t add ${title} to ${list}.",
     "removeFailed": "Couldn’t remove ${title} from ${list}.",
-    "traktFull": "Your Trakt watchlist is full."
+    "traktFull": "Your Trakt watchlist is full.",
+    "notAdded": "Not added because you’ve already started or finished it there.",
+    "keptProgress": "Kept on your list because you’ve already watched some of it.",
+    "keptScore": "Kept on your list because it has a score."
   },
   "collections": {
     "needsAddon": "Needs the addon ${name}",

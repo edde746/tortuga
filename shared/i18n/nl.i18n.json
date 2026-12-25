@@ -1964,7 +1964,10 @@
     "failed": "Niet opgeslagen",
     "addFailed": "Kon ${title} niet toevoegen aan ${list}.",
     "removeFailed": "Kon ${title} niet verwijderen uit ${list}.",
-    "traktFull": "Je Trakt-kijklijst is vol."
+    "traktFull": "Je Trakt-kijklijst is vol.",
+    "notAdded": "Niet toegevoegd, omdat je er daar al aan begonnen bent of het al hebt uitgekeken.",
+    "keptProgress": "Blijft op je lijst, omdat je er al een deel van hebt gezien.",
+    "keptScore": "Blijft op je lijst, omdat er een beoordeling is."
   },
   "collections": {
     "needsAddon": "Vereist de add-on ${name}",

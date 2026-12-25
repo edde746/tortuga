@@ -2011,7 +2011,10 @@
     "failed": "No guardado",
     "addFailed": "No se pudo agregar ${title} a ${list}.",
     "removeFailed": "No se pudo quitar ${title} de ${list}.",
-    "traktFull": "Tu lista de Trakt está llena."
+    "traktFull": "Tu lista de Trakt está llena.",
+    "notAdded": "No se agregó porque ya empezaste a verlo o lo terminaste ahí.",
+    "keptProgress": "Sigue en tu lista porque ya viste una parte.",
+    "keptScore": "Sigue en tu lista porque tiene una valoración."
   },
   "collections": {
     "needsAddon": "Necesita el complemento ${name}",
