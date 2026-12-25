@@ -746,6 +746,7 @@ class PlaybackSession internal constructor(
         file?.cancelSubtitleFetches()
         file?.live?.close()
         file?.lengthWait?.cancel()
+        file?.liveCheck?.cancel()
         file = null
         mutableOpenedFile.value = null
         ticker?.cancel()
@@ -995,11 +996,13 @@ class PlaybackSession internal constructor(
      * [ErrorVideoSign.MIN_KNOWN_SECONDS] or more), the file plays on, neither recorded nor reported open, until the
      * engine reports one, and is accepted without one after [LENGTH_WAIT]: every known error video has a length mpv
      * knows as it opens the file, so a file still without one then is a live stream or another file mpv can't measure.
+     * An HLS file the engine can seek in waits the same way until its playlist says whether it still grows
+     * ([LiveFollower.goesOn]): a live event's opens near the end of what there is so far, where a video counts as watched.
      * From the load until the check, [SessionInfo.judging] holds: up next waits for it, since an error video opened
      * past its end (at the video's resume point) shows its length and end before its first frame.
      */
     private fun judge(file: EngineFile, state: EngineState) {
-        if (state.playbackRestarts == 0 && !state.eof) return
+        if (state.playbackRestarts == 0 && !state.eof || file.liveCheck != null) return
         if (file.errorVideo != null) {
             file.judged = true
             updateInfo { it.copy(judging = false) }
@@ -1019,7 +1022,14 @@ class PlaybackSession internal constructor(
             file.judged = true
             return showErrorVideo(SentErrorVideo(file.choice, file.resolved, it, file.startAt))
         }
-        accept(file)
+        if (state.fileFormat != HLS_FORMAT || !state.seekable || file.local != null || live(file)) return accept(file)
+        file.lengthWait?.cancel()
+        file.liveCheck = scope.launch {
+            val live = file.live.goesOn()
+            if (this@PlaybackSession.file !== file) return@launch
+            if (live) updateInfo { it.copy(live = true) }
+            accept(file)
+        }
     }
 
     /**
@@ -1520,6 +1530,9 @@ class PlaybackSession internal constructor(
         /** Waits for its length after its first frame while one can tell an error video ([judge]), then accepts it. */
         var lengthWait: Job? = null
 
+        /** Reads whether its HLS playlist still grows before it is accepted ([judge]). */
+        var liveCheck: Job? = null
+
         /** It plays the request's video: shown by the engine, its length checked, no error video ([records]). */
         var accepted = false
 
@@ -1607,6 +1620,9 @@ class PlaybackSession internal constructor(
 
         /** A container's length runs at most this far past the last frame of a file whose connection failed ([cutShort]). */
         private const val LENGTH_PAST_END_SECONDS = 5.0
+
+        /** [EngineState.fileFormat] of an HLS stream. */
+        private const val HLS_FORMAT = "hls"
 
         /** Seeks closer together than this push once, after the last. */
         private val SEEK_FLUSH_DELAY = 2.seconds

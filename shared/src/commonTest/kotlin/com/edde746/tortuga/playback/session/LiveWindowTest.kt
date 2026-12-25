@@ -112,6 +112,32 @@ class LiveWindowTest {
         assertEquals(listOf("yes" to "6", "no" to "6", "no" to "6"), buffering, "the first open, the rewind, go to live")
     }
 
+    /**
+     * An event an addon lists as a film, its playlist still growing: mpv can seek in it and opens it near the end of
+     * what there is, where a film counts as watched. Once it ended, the same playlist is a film.
+     */
+    @Test
+    fun aGrowingEventNobodyCalledLivePlaysLiveAndAnEndedOneAsAVideo() = runTest {
+        for (over in listOf(false, true)) {
+            ended = over
+            val h = SessionHarness(this)
+            h.servePlaylist()
+            h.start(PlayRequest(MOVIE, MOVIE.id, choice(stream)))
+            h.engine.report {
+                it.copy(
+                    loaded = true, durationSeconds = 90.0, positionSeconds = 84.0, buffering = false, seekable = true, playbackRestarts = 1,
+                    fileFormat = "hls",
+                )
+            }
+            h.settle()
+            h.playTo(86.0)
+            h.session.close()
+            h.settle()
+            assertEquals(!over, h.session.info.value.live)
+            assertEquals(if (over) 1 else 0, h.item(MOVIE.id)!!.state.timesWatched)
+        }
+    }
+
     /** The engine decodes the file's video ([video]) or none of it, as the Apple engine does while nobody sees it. */
     private fun SessionHarness.video(shown: Boolean) {
         engine.report { state ->

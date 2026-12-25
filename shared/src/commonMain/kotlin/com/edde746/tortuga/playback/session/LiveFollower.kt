@@ -15,13 +15,13 @@ import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
 /**
- * The live side of one file a [PlaybackSession] opened ([stream]): whether the engine's reports say it is a live
- * stream ([detect]), and its rewind window ([com.edde746.tortuga.playback.session.SessionInfo.liveWindow], shown
- * through [publish]): its HLS playlist read with the stream's headers once the file plays live, and again every target
- * duration until it ends ([followWindow]); where each open of it joined the playlist; where a move within the window
- * lands ([seek]: a seek in what the engine holds, or the stream opened again, [reopen]); and where the stream opens
- * again once its video comes back ([followVideo]). The session keeps the engine's loads, the tracks and what is
- * recorded; [close] stops it with the file.
+ * The live side of one file a [PlaybackSession] opened ([stream]): whether the engine's reports or its playlist say it
+ * is a live stream ([detect], [goesOn]), and its rewind window
+ * ([com.edde746.tortuga.playback.session.SessionInfo.liveWindow], shown through [publish]): its HLS playlist read with
+ * the stream's headers once the file plays live, and again every target duration until it ends ([followWindow]); where
+ * each open of it joined the playlist; where a move within the window lands ([seek]: a seek in what the engine holds,
+ * or the stream opened again, [reopen]); and where the stream opens again once its video comes back ([followVideo]).
+ * The session keeps the engine's loads, the tracks and what is recorded; [close] stops it with the file.
  */
 internal class LiveFollower(
     private val resolver: StreamResolver,
@@ -33,7 +33,7 @@ internal class LiveFollower(
     /** Shows the window, or null for none. */
     private val publish: (LiveWindow?) -> Unit,
 ) {
-    /** The engine's reports say the file is a live stream ([detect]). */
+    /** The engine's reports ([detect]) or its playlist ([goesOn]) say the file is a live stream. */
     var detected = false
         private set
 
@@ -103,6 +103,17 @@ internal class LiveFollower(
         val ran = unseekableDuration <= 0 && state.durationSeconds <= 0 &&
             state.positionSeconds >= unseekablePosition + GROWTH_SECONDS && since.elapsedNow() >= GROWTH_SECONDS.seconds
         if (!grew && !ran) return false
+        detected = true
+        return true
+    }
+
+    /**
+     * Reads the file's HLS playlist once: one that hasn't ended (no `#EXT-X-ENDLIST`) makes the file a live stream
+     * ([detected]). The engine can seek in an event's playlist that still grows, so [detect] takes it for a video.
+     */
+    suspend fun goesOn(): Boolean {
+        val read = resolver.livePlaylist(stream.url, stream.playerHeaders(userAgent))
+        if (read == null || read.ended) return false
         detected = true
         return true
     }
