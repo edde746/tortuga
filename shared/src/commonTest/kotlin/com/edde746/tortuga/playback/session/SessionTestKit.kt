@@ -111,13 +111,13 @@ internal class ScriptedEngine : PlayerEngine {
         state = change(state)
     }
 
-    /** The last loaded file opens: [duration] long, at the load's start position. */
+    /** The last loaded file opens: a Matroska file [duration] long, at the load's start position. */
     fun open(duration: Double) {
         val start = loads.last().startSeconds
         report {
             it.copy(
                 loaded = true, durationSeconds = duration, positionSeconds = start, tracks = fileTracks, buffering = false,
-                seekable = true, playbackRestarts = 1,
+                seekable = true, playbackRestarts = 1, fileFormat = "mkv",
             )
         }
     }
@@ -135,6 +135,7 @@ internal class ScriptedEngine : PlayerEngine {
             it.copy(
                 loadId = id, loaded = false, eof = false, error = null, buffering = true, positionSeconds = 0.0, tracks = emptyList(),
                 playbackRestarts = 0, cacheStartSeconds = null, cacheEndSeconds = null, inputBytes = null, httpErrorStatus = null,
+                fileFormat = null,
             )
         }
         return id

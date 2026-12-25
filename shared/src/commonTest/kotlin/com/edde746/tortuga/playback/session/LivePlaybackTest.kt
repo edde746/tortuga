@@ -32,7 +32,10 @@ class LivePlaybackTest {
     private fun SessionHarness.openUnseekable(duration: Double) {
         val start = engine.loads.last().startSeconds
         engine.report {
-            it.copy(loaded = true, durationSeconds = duration, positionSeconds = start, buffering = false, seekable = false, playbackRestarts = 1)
+            it.copy(
+                loaded = true, durationSeconds = duration, positionSeconds = start, buffering = false, seekable = false, playbackRestarts = 1,
+                fileFormat = "mpegts",
+            )
         }
         settle()
     }
@@ -226,7 +229,9 @@ class LivePlaybackTest {
         h.settle()
         h.session.playNextStream()
         h.settle()
-        h.engine.report { it.copy(loaded = true, durationSeconds = 0.0, positionSeconds = 0.0, buffering = false, playbackRestarts = 1) }
+        h.engine.report {
+            it.copy(loaded = true, durationSeconds = 0.0, positionSeconds = 0.0, buffering = false, playbackRestarts = 1, fileFormat = "mpegts")
+        }
         h.settle()
         h.engine.report { it.copy(durationSeconds = 6.0) }
         h.engine.report { it.copy(seekable = false) }

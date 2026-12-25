@@ -128,7 +128,8 @@ class LiveWindowTest {
 
     /**
      * An event an addon lists as a film, its playlist still growing: mpv can seek in it and opens it near the end of
-     * what there is, where a film counts as watched. Once it ended, the same playlist is a film.
+     * what there is, where a film counts as watched. Once it ended, the same playlist is a film. The first frame's report
+     * can come before what mpv says of the file.
      */
     @Test
     fun aGrowingEventNobodyCalledLivePlaysLiveAndAnEndedOneAsAVideo() = runTest {
@@ -138,11 +139,10 @@ class LiveWindowTest {
             h.servePlaylist()
             h.start(PlayRequest(MOVIE, MOVIE.id, choice(stream)))
             h.engine.report {
-                it.copy(
-                    loaded = true, durationSeconds = 90.0, positionSeconds = 84.0, buffering = false, seekable = true, playbackRestarts = 1,
-                    fileFormat = "hls",
-                )
+                it.copy(loaded = true, durationSeconds = 90.0, positionSeconds = 84.0, buffering = false, playbackRestarts = 1)
             }
+            h.settle()
+            h.engine.report { it.copy(seekable = true, fileFormat = "hls") }
             h.settle()
             h.playTo(86.0)
             h.session.close()

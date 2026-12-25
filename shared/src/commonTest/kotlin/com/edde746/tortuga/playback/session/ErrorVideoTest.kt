@@ -323,7 +323,7 @@ class ErrorVideoTest {
         h.playTo(721.0)
         h.assertNothingRecorded(before, observer)
 
-        h.engine.report { it.copy(durationSeconds = 1440.0, seekable = true) }
+        h.engine.report { it.copy(durationSeconds = 1440.0, seekable = true, fileFormat = "mkv") }
         h.settle()
         assertNull(h.session.info.value.failure)
         assertTrue("e1-late" in h.lastStream())

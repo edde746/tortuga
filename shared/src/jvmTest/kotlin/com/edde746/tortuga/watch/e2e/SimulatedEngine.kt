@@ -79,7 +79,7 @@ internal class SimulatedEngine(
         report {
             it.copy(
                 loadId = id, loaded = false, eof = false, error = null, buffering = true, positionSeconds = 0.0, durationSeconds = 0.0,
-                seekable = false, playbackRestarts = 0,
+                seekable = false, playbackRestarts = 0, fileFormat = null,
             )
         }
         opening = scope.launch {
@@ -95,7 +95,7 @@ internal class SimulatedEngine(
             report {
                 it.copy(
                     loaded = true, durationSeconds = duration, positionSeconds = request.startSeconds, buffering = false,
-                    seekable = file.seekable, playbackRestarts = 1,
+                    seekable = file.seekable, playbackRestarts = 1, fileFormat = "mkv",
                 )
             }
             ensureTicker()

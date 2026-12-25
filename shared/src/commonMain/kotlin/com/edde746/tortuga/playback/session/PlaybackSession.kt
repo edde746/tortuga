@@ -81,7 +81,7 @@ import kotlin.time.TimeSource
  *   request ([StreamResolver.resolveHead]), that runs while the engine opens the file, and the external subtitles'
  *   lookup and the file's report as open ([openedFile]) wait for it; a tail request that fails leaves the file without
  *   a hash.
- * - The file left falls silent at once ([leaveFile]): the engine unloads it as another attempt begins, while the next
+ * - The file left falls silent at once ([leaveFile]): the engine stops it as another attempt begins, while the next
  *   stream still resolves, and as a failure shows. A pause given while a stream resolves or loads holds its file
  *   ([load]); an attempt itself (another video, another stream, a retry) asks to play.
  * - Each file loads with this device's decoding and cache options as they are when it loads ([PlaybackOptions]): a
@@ -743,7 +743,7 @@ class PlaybackSession internal constructor(
     }
 
     /**
-     * Leaves the file for a new attempt: the engine unloads it, so it isn't heard while the next stream resolves (which
+     * Leaves the file for a new attempt: the engine stops it, so it isn't heard while the next stream resolves (which
      * can take a minute), and no pause of before holds the next file, mpv's own at the end of a file included. With
      * [startPaused] the next file opens paused anyway ([holdNextLoad]) and the pause stays as it is.
      */
@@ -758,7 +758,7 @@ class PlaybackSession internal constructor(
         file?.hashing?.cancel()
         file?.cancelSubtitleFetches()
         file?.live?.close()
-        file?.lengthWait?.cancel()
+        file?.acceptWait?.cancel()
         file?.liveCheck?.cancel()
         file = null
         mutableOpenedFile.value = null
@@ -1007,10 +1007,11 @@ class PlaybackSession internal constructor(
      * `playback-restart`) before property changes, so the report of the first frame can come before the file's
      * duration. Where a length can tell ([ErrorVideoSign.lengthTells]: the library has the video at
      * [ErrorVideoSign.MIN_KNOWN_SECONDS] or more), the file plays on, neither recorded nor reported open, until the
-     * engine reports one, and is accepted without one after [LENGTH_WAIT]: every known error video has a length mpv
+     * engine reports one, and is accepted without one after [ACCEPT_WAIT]: every known error video has a length mpv
      * knows as it opens the file, so a file still without one then is a live stream or another file mpv can't measure.
-     * An HLS file the engine can seek in waits the same way until its playlist says whether it still grows
-     * ([LiveFollower.goesOn]): a live event's opens near the end of what there is so far, where a video counts as watched.
+     * A stream not known to be live waits the same way for its format, and an HLS one until its playlist says whether it
+     * still grows ([LiveFollower.goesOn]): a live event's opens near the end of what there is so far, where a video
+     * counts as watched.
      * From the load until the check, [SessionInfo.judging] holds: up next waits for it, since an error video opened
      * past its end (at the video's resume point) shows its length and end before its first frame.
      */
@@ -1022,26 +1023,29 @@ class PlaybackSession internal constructor(
             return
         }
         val length = state.durationSeconds.takeIf { it.isFinite() && it > 0 }
-        if (length == null && ErrorVideoSign.lengthTells(knownDuration)) {
-            if (file.lengthWait == null) {
-                file.lengthWait = scope.launch {
-                    delay(LENGTH_WAIT)
-                    if (this@PlaybackSession.file === file && !file.judged) accept(file)
-                }
-            }
-            return
-        }
+        if (length == null && ErrorVideoSign.lengthTells(knownDuration)) return awaitReports(file)
         ErrorVideoSign.ofDuration(length ?: 0.0, knownDuration)?.let {
             file.judged = true
             return showErrorVideo(SentErrorVideo(file.choice, file.resolved, it, file.startAt))
         }
-        if (state.fileFormat != HLS_FORMAT || !state.seekable || file.local != null || live(file)) return accept(file)
-        file.lengthWait?.cancel()
+        if (file.local != null || live(file)) return accept(file)
+        val format = state.fileFormat ?: return awaitReports(file)
+        if (format != HLS_FORMAT) return accept(file)
+        file.acceptWait?.cancel()
         file.liveCheck = scope.launch {
             val live = file.live.goesOn()
             if (this@PlaybackSession.file !== file) return@launch
             if (live) updateInfo { it.copy(live = true) }
             accept(file)
+        }
+    }
+
+    /** [judge] needs more of [file]'s reports: accepted without them after [ACCEPT_WAIT]. */
+    private fun awaitReports(file: EngineFile) {
+        if (file.acceptWait != null) return
+        file.acceptWait = scope.launch {
+            delay(ACCEPT_WAIT)
+            if (this@PlaybackSession.file === file && !file.judged) accept(file)
         }
     }
 
@@ -1053,7 +1057,7 @@ class PlaybackSession internal constructor(
         val request = request ?: return
         file.judged = true
         updateInfo { it.copy(judging = false) }
-        file.lengthWait?.cancel()
+        file.acceptWait?.cancel()
         file.accepted = true
         if (file.choice == request.stream) opened = true
         if (file.hashing == null) reportOpened(request, file)
@@ -1544,8 +1548,8 @@ class PlaybackSession internal constructor(
         /** [judge] decided on it: accepted, let go as an error video, or one opened for its message. */
         var judged = false
 
-        /** Waits for its length after its first frame while one can tell an error video ([judge]), then accepts it. */
-        var lengthWait: Job? = null
+        /** Waits after its first frame for the reports [judge] needs, then accepts it without them. */
+        var acceptWait: Job? = null
 
         /** Reads whether its HLS playlist still grows before it is accepted ([judge]). */
         var liveCheck: Job? = null
@@ -1621,12 +1625,12 @@ class PlaybackSession internal constructor(
         const val MIN_RESUME_MILLIS = 1000L
 
         /**
-         * How long a file waits after its first frame for its length while one can tell an error video ([judge]). The
-         * length comes as soon as the engine reads mpv's property changes, which a busy engine thread holds back: with
-         * mpv 0.41, a client thread busy 0.3 s or 1.5 s after `file-loaded` got `playback-restart` before the duration.
-         * Several times that, while only a file mpv never measures waits it out.
+         * How long a file waits after its first frame for its format, and its length while one can tell an error video
+         * ([judge]). They come as soon as the engine reads mpv's property changes, which a busy engine thread holds back:
+         * with mpv 0.41, a client thread busy 0.3 s or 1.5 s after `file-loaded` got `playback-restart` before the
+         * duration. Several times that, while only a file mpv never measures waits it out.
          */
-        private val LENGTH_WAIT = 10.seconds
+        private val ACCEPT_WAIT = 10.seconds
 
         /** A reported position this close to the expected one means the engine got there. */
         private const val SEEK_SETTLED_SECONDS = 2.0

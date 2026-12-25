@@ -135,8 +135,8 @@ interface PlayerSession {
  *   the position is saved, and no credits, skip or up next show.
  * @param liveWindow the live file's rewind window, read from its HLS playlist: set while the playlist reaches at least
  *   [LiveWindow.MIN_SECONDS] back and hasn't ended (`#EXT-X-ENDLIST`), from the file's first frame; null otherwise.
- * @param judging the open file isn't known to be the video yet: from its load until its first frame (or its end) and
- *   its length were checked against an error video's (`PlaybackSession.judge`). The engine reports the file loaded,
+ * @param judging the open file isn't known to be the video yet: from its load until its first frame (or its end), its
+ *   length checked against an error video's and its format (`PlaybackSession.judge`). The engine reports the file loaded,
  *   its length and its end before that, so up next waits for it: an error video opened at the video's resume point,
  *   past its own end, never brings it up.
  */
