@@ -576,7 +576,7 @@ private final class GesturesWatch {
             if holds > 0 { after = speed }
         }
         let levels = TouchLevels.shared
-        let slider = levels.volumeView.window != nil && levels.volumeSlider != nil
+        let slider = levels.volumeSlider != nil
         let next = [
             "brightness=\(String(format: "%.2f", ApplePlatform.windowScreen?.brightness ?? -1))",
             "volume=\(String(format: "%.2f", AVAudioSession.sharedInstance().outputVolume))",

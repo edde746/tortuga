@@ -20,13 +20,18 @@ private let log = Logger(subsystem: "com.edde746.tortuga", category: "player")
 ///
 /// The volume is the system's, set as VLC for iOS 3.7.3 sets it, iOS offering apps no other way: through the slider of
 /// an `MPVolumeView` among the player's views (`SystemVolumeControl`), nearly transparent, which also keeps the system's
-/// volume panel away while it is there; the slider's value set a moment later, the audio session active.
+/// volume panel away while it is there; the slider's value set a moment later, the audio session active. It is there
+/// only while a swipe changes the volume and 2 seconds after, so the volume buttons show the system's panel.
 @MainActor
 final class TouchLevels: NSObject, @preconcurrency DeviceLevels {
     static let shared = TouchLevels()
 
-    /// The system's volume control, in the player's views while it is up.
-    let volumeView: MPVolumeView
+    /// The system's volume control, in `volumeHost` while a swipe changes the volume (`showVolumeView`).
+    private let volumeView: MPVolumeView
+    /// The player's place for it (`SystemVolumeControl`).
+    fileprivate weak var volumeHost: UIView?
+    /// Takes `volumeView` out again.
+    private var volumeViewLeaves: Task<Void, Never>?
 
     /// The screen the swipes since the last restore set, its level before the first of them, and the level they set.
     private var brightness: (screen: UIScreen, before: CGFloat, level: CGFloat)?
@@ -69,6 +74,8 @@ final class TouchLevels: NSObject, @preconcurrency DeviceLevels {
         let session = AVAudioSession.sharedInstance()
         let now = ContinuousClock.now
         let swiping = volume.map { now - $0.at < Self.volumeSettles } ?? false
+        let ready = volumeView.window != nil
+        showVolumeView()
         guard volumeView.window != nil, let slider = volumeSlider else {
             // No volume to set where the control shows no slider (the simulators, a route without one): the level
             // stays the system's. Said once a swipe.
@@ -89,11 +96,22 @@ final class TouchLevels: NSObject, @preconcurrency DeviceLevels {
         }
         let level = min(max(from + Float(delta), 0), 1)
         volume = (level, now)
+        // A control just put there takes a moment to keep the system's panel away. By then the swipe may have gone on.
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(10))
-            slider.value = level
+            try? await Task.sleep(for: .milliseconds(ready ? 10 : 100))
+            if let latest = self.volume { slider.value = latest.level }
         }
         return Double(level)
+    }
+
+    /// Puts the volume control among the player's views until 2 seconds after the last call.
+    private func showVolumeView() {
+        if let volumeHost, volumeView.superview !== volumeHost { volumeHost.addSubview(volumeView) }
+        volumeViewLeaves?.cancel()
+        volumeViewLeaves = Task { [volumeView] in
+            do { try await Task.sleep(for: .seconds(2)) } catch { return }
+            volumeView.removeFromSuperview()
+        }
     }
 
     /// The volume control's slider, which sets the system's volume.
@@ -106,8 +124,8 @@ final class TouchLevels: NSObject, @preconcurrency DeviceLevels {
     }
 }
 
-/// The system's volume control (`TouchLevels.volumeView`) among the player's views, where its slider sets the
-/// system's volume and keeps the system's volume panel away. It sits in a container that lists no accessibility
+/// The place of the system's volume control (`TouchLevels`) among the player's views, where its slider sets the
+/// system's volume and keeps the system's volume panel away. It is a container that lists no accessibility
 /// elements: VoiceOver otherwise finds the control's own AirPlay button and volume label in the player's middle, behind
 /// play/pause, which SwiftUI's accessibility modifiers don't hide.
 struct SystemVolumeControl: UIViewRepresentable {
@@ -115,7 +133,7 @@ struct SystemVolumeControl: UIViewRepresentable {
         let container = UIView(frame: CGRect(x: 0, y: 0, width: 1, height: 1))
         container.accessibilityElements = []
         container.accessibilityElementsHidden = true
-        container.addSubview(TouchLevels.shared.volumeView)
+        TouchLevels.shared.volumeHost = container
         return container
     }
 
