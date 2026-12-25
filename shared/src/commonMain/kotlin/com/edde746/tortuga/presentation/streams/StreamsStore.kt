@@ -49,6 +49,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
@@ -136,9 +137,12 @@ class StreamsStore internal constructor(
     private var addonsUnreadable = false
     private var lastPlayed: StreamChoice? = null
 
-    /** The profile's filters; null until read, and the answers wait for them. */
-    private var filter: StreamFilter? = null
+    /** The profile's filters, which [prepare] reads off the main thread; null until read, and the answers wait for them. */
+    private val filter = MutableStateFlow<StreamFilter?>(null)
     private var filterPart: List<Any?>? = null
+
+    /** Reads the answers against [filter] that weren't yet ([judge]). */
+    private var judging: Job? = null
     private var sort: StreamSort = StreamSort.ADDON_ORDER
     private var showFiltered = false
 
@@ -190,8 +194,9 @@ class StreamsStore internal constructor(
                 .collect {
                     val part = it.filterPart()
                     if (part != filterPart) {
-                        filter = StreamFilter.of(it)
+                        filter.value = StreamFilter.of(it)
                         filterPart = part
+                        judge()
                     }
                     // A build that shows no cache state lists by the other keys (auto-play goes by them all).
                     sort = StreamSort(it.streamSort.filter(::offered))
@@ -319,6 +324,7 @@ class StreamsStore internal constructor(
                     val answer = states.firstOrNull { it.request == failure.request } ?: return@collect
                     retried[index] = answer.state
                     addonStates = addonStates.withRetried()
+                    judge()
                     publish()
                 }
             }
@@ -388,6 +394,26 @@ class StreamsStore internal constructor(
             aggregator.streams(addons, meta, videoId, fresh, ::prepare).collect { states ->
                 addonStates = states.withRetried()
                 addonsKnown = true
+                judge()
+                publish()
+            }
+        }
+    }
+
+    /**
+     * Reads the answers against [filter] that [prepare] didn't, being ready before the profile's filters were read or
+     * changed: off the main thread too, as a user's pattern can take long over hundreds of streams. An answer shows as it
+     * was read last until then, one never read as loading.
+     */
+    private fun judge() {
+        if (judging?.isActive == true) return
+        judging = scope.launch {
+            while (true) {
+                val filter = filter.value ?: break
+                val unread = addonStates.mapNotNull { (it.state as? Loadable.Ready)?.content }.filter { it.verdicts?.filter !== filter }
+                if (unread.isEmpty()) break
+                val read = withContext(aggregator.parseDispatcher) { unread.map { Verdicts.of(filter, it.listed) } }
+                unread.forEachIndexed { index, answer -> answer.verdicts = read[index] }
                 publish()
             }
         }
@@ -421,7 +447,6 @@ class StreamsStore internal constructor(
     }
 
     private fun buildState(): StreamsUiState {
-        val filter = filter
         val rows = mutableMapOf<String, StreamChoice>()
         val rowEntries = mutableMapOf<String, ParsedEntry>()
         val built = addonStates.mapIndexed { groupIndex, addonState ->
@@ -437,12 +462,11 @@ class StreamsStore internal constructor(
                         val failed = StreamGroup(id, name, GroupStatus.Failed(loadable.error.message), streams = emptyList(), unplayableNote = null, filteredNote = null)
                         BuiltGroup(addon, failed, listable = true)
                     }
-                is Loadable.Ready -> if (filter == null) {
-                    BuiltGroup(addon, loadingGroup(id, name))
-                } else {
+                is Loadable.Ready -> loadable.content.verdicts.let { verdicts ->
+                    if (verdicts == null) return@mapIndexed BuiltGroup(addon, loadingGroup(id, name))
                     // An addon's answer is parsed once per filter: later updates are other addons settling.
-                    val parsed = parsedGroups[groupIndex]?.takeIf { it.source === loadable && it.lastPlayed === lastPlayed && it.filter === filter }
-                        ?: parse(groupIndex, addonState.addon, loadable, filter).also { parsedGroups[groupIndex] = it }
+                    val parsed = parsedGroups[groupIndex]?.takeIf { it.source === loadable && it.lastPlayed === lastPlayed && it.verdicts === verdicts }
+                        ?: parse(groupIndex, addonState.addon, loadable, verdicts).also { parsedGroups[groupIndex] = it }
                     rows.putAll(parsed.choices)
                     parsed.entries.associateByTo(rowEntries) { it.row.id }
                     BuiltGroup(
@@ -612,8 +636,9 @@ class StreamsStore internal constructor(
 
     /**
      * One addon's answer read for its rows, on the aggregator's parse dispatcher: each listed stream's tidied text and
-     * badges, less the ones the text already shows; unplayable sources (on a kids profile, web pages too) are counted,
-     * not listed. In [downloadMode] streams that open outside the app are left out: they can't be downloaded.
+     * badges, less the ones the text already shows, and whether the profile's filters let it through; unplayable sources
+     * (on a kids profile, web pages too) are counted, not listed. In [downloadMode] streams that open outside the app are
+     * left out: they can't be downloaded.
      */
     private fun prepare(addon: Descriptor, streams: List<Stream>): PreparedAnswer {
         val listed = mutableListOf<PreparedStream>()
@@ -632,11 +657,11 @@ class StreamsStore internal constructor(
                 .notShownIn(if (description == null) name else "$name\n$description")
             listed += PreparedStream(index, stream, external = playability !is StreamPlayability.Playable, badges, name, description, shown)
         }
-        return PreparedAnswer(streams, listed, unplayable)
+        return PreparedAnswer(streams, listed, unplayable, filter.value?.let { Verdicts.of(it, listed) })
     }
 
-    /** One addon's prepared answer as rows under [filter]; filtered ones are set apart. */
-    private fun parse(groupIndex: Int, addon: Descriptor, answer: Loadable.Ready<PreparedAnswer>, filter: StreamFilter): ParsedGroup {
+    /** One addon's prepared answer as rows under its [verdicts]; filtered ones are set apart. */
+    private fun parse(groupIndex: Int, addon: Descriptor, answer: Loadable.Ready<PreparedAnswer>, verdicts: Verdicts): ParsedGroup {
         val name = addon.manifest.name
         val choices = mutableMapOf<String, StreamChoice>()
         val playable = mutableListOf<String>()
@@ -645,9 +670,9 @@ class StreamsStore internal constructor(
         val shown = mutableListOf<StreamRow>()
         val entries = mutableListOf<ParsedEntry>()
         val remembered = lastPlayed?.let { StreamChoice.indexOfRemembered(answer.content.streams, addon.transportUrl, it) } ?: -1
-        for (stream in answer.content.listed) {
+        answer.content.listed.forEachIndexed { position, stream ->
             val id = "$groupIndex:${stream.index}"
-            val passes = filter.accepts(stream.stream, stream.parsed)
+            val passes = verdicts.passes[position]
             choices[id] = StreamChoice(stream.stream, addon.transportUrl, name)
             val row = row(id, stream.name, stream.description, stream.external, stream.badges, passes, lastUsed = stream.index == remembered)
             all += row
@@ -664,7 +689,7 @@ class StreamsStore internal constructor(
         return ParsedGroup(
             source = answer,
             lastPlayed = lastPlayed,
-            filter = filter,
+            verdicts = verdicts,
             filtered = StreamGroup(groupId(groupIndex), name, GroupStatus.Ready, shown, unplayableNote, if (hidden > 0) T.streams.filters.hidden(hidden) else null),
             unfiltered = StreamGroup(groupId(groupIndex), name, GroupStatus.Ready, all, unplayableNote, filteredNote = null),
             hidden = hidden,
@@ -717,8 +742,18 @@ class StreamsStore internal constructor(
     /** The sorted list ([sortedGroups]): its one [group] of rows, their [playable] ids, and the groups after it. */
     private class SortedGroups(val group: StreamGroup, val playable: List<String>, val rest: List<BuiltGroup>)
 
-    /** An addon's answer as [prepare] read it: its [streams], those listed in order, and how many it can't play. */
-    private class PreparedAnswer(val streams: List<Stream>, val listed: List<PreparedStream>, val unplayable: Int)
+    /**
+     * An addon's answer as [prepare] read it: its [streams], those listed in order, how many it can't play, and which of
+     * those listed the filters let through as read last ([judge]; null: not yet).
+     */
+    private class PreparedAnswer(val streams: List<Stream>, val listed: List<PreparedStream>, val unplayable: Int, var verdicts: Verdicts?)
+
+    /** Whether each listed stream of an answer [passes] [filter], in the answer's order. */
+    private class Verdicts(val filter: StreamFilter, val passes: List<Boolean>) {
+        companion object {
+            fun of(filter: StreamFilter, listed: List<PreparedStream>) = Verdicts(filter, listed.map { filter.accepts(it.stream, it.parsed) })
+        }
+    }
 
     /** A listed stream, [index] in its answer: its row's text, what its text says ([parsed]) and the badges the text doesn't show. */
     private class PreparedStream(
@@ -741,7 +776,7 @@ class StreamsStore internal constructor(
     private class ParsedGroup(
         val source: Loadable.Ready<PreparedAnswer>,
         val lastPlayed: StreamChoice?,
-        val filter: StreamFilter,
+        val verdicts: Verdicts,
         val filtered: StreamGroup,
         val unfiltered: StreamGroup,
         val hidden: Int,

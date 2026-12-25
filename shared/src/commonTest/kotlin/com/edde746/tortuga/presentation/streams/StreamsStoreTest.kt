@@ -15,6 +15,7 @@ import com.edde746.tortuga.data.streams.PickSource
 import com.edde746.tortuga.data.streams.PickedStream
 import com.edde746.tortuga.data.streams.StreamPick
 import com.edde746.tortuga.data.sync.HybridClock
+import com.edde746.tortuga.downloads.HeldDispatcher
 import com.edde746.tortuga.model.DeepLink
 import com.edde746.tortuga.model.Descriptor
 import com.edde746.tortuga.model.Manifest
@@ -37,6 +38,7 @@ import com.edde746.tortuga.playback.suggest.StreamPicks
 import com.edde746.tortuga.playback.suggest.StreamScorer
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -104,6 +106,7 @@ class StreamsStoreTest {
         val data: LocalData = testData(scope),
         context: PickContext = PickContext(DeviceClass.TV, metered = false, hdrDisplay = true, dolbyVisionDisplay = false, hardwareCodecs = emptySet()),
         opensVideoInOtherApps: Boolean = true,
+        parseDispatcher: CoroutineDispatcher = StandardTestDispatcher(scope.testScheduler),
     ) {
         private var cachedAnswers = 0
         private var fadingAnswers = 0
@@ -172,7 +175,7 @@ class StreamsStoreTest {
             meta = meta,
             videoId = videoId,
             profileId = "p",
-            aggregator = AddonAggregator(AddonTransport(http.client, cache, parseDispatcher = StandardTestDispatcher(scope.testScheduler))),
+            aggregator = AddonAggregator(AddonTransport(http.client, cache, parseDispatcher = parseDispatcher)),
             installedAddons = { addons },
             streamHistory = data.streamHistory,
             settings = data.settings,
@@ -599,6 +602,29 @@ class StreamsStoreTest {
         runCurrent()
         assertNull(f.store.state.value.filter)
         assertEquals(3, f.store.state.value.groups.single().streams.size)
+    }
+
+    /**
+     * A pattern can take long over hundreds of streams, so it is matched on the parse dispatcher, never on the main
+     * thread; the rows stay as they were meanwhile. An answer read before the profile's filters were waits for them.
+     */
+    @Test
+    fun aFilterIsMatchedOnTheParseDispatcherWhileTheRowsStay() = runTest {
+        val parse = HeldDispatcher(StandardTestDispatcher(testScheduler))
+        val f = Fixture(this, sideloaded, listOf(hosted), parseDispatcher = parse)
+        runCurrent()
+        assertEquals(3, f.store.state.value.groups.single().streams.size)
+
+        parse.held = true
+        f.data.settings.set("p", ProfileSetting.StreamIncludePattern, "720p")
+        runCurrent()
+        f.data.settings.set("p", ProfileSetting.StreamIncludePattern, "1080p")
+        runCurrent()
+        assertEquals(3, f.store.state.value.groups.single().streams.size)
+
+        parse.held = false
+        runCurrent()
+        assertEquals(listOf("[⚡] Hosted 1080p"), f.store.state.value.groups.single().streams.map { it.name }, "the last filter set")
     }
 
     /**

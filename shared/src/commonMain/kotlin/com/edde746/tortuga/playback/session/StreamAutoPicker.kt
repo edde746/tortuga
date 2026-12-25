@@ -15,6 +15,7 @@ import com.edde746.tortuga.playback.streams.StreamSort
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 
 /**
  * Auto-play ([AutoPlayMode]): picks the stream a video plays from without showing the stream list, for
@@ -22,7 +23,8 @@ import kotlinx.coroutines.flow.map
  * as the list would, after the streams the title carries for the video ([AddonAggregator.streams] with the meta), and
  * decides as soon as the answers in hand settle it ([AutoPickRule]), cancelling the rest. With auto-play off,
  * [lastPlayed] finds the stream a video last played from the same way. Only stream lists are fetched; no stream URL is
- * touched before the pick plays, and a link the stream history saved is never played as it was saved.
+ * touched before the pick plays, and a link the stream history saved is never played as it was saved. The rule reads
+ * hundreds of streams' texts on the addons' parse dispatcher ([AddonAggregator.parseDispatcher]).
  */
 internal class StreamAutoPicker(
     private val aggregator: AddonAggregator,
@@ -52,7 +54,7 @@ internal class StreamAutoPicker(
                 ?.let { StreamChoice.fromHistory(it, addonName = "") }
         }
         val decision = (answers ?: aggregator.streams(addons, meta, videoId))
-            .map { states -> AutoPickRule.decide(states, filter, remembered, titleLast, sort) }
+            .map { states -> withContext(aggregator.parseDispatcher) { AutoPickRule.decide(states, filter, remembered, titleLast, sort) } }
             .firstOrNull { it != AutoPickRule.Decision.Pending }
         val picked = decision as? AutoPickRule.Decision.Picked ?: return null
         return PlayRequest(meta, videoId, picked.choice, picked.alternatives, picked.how)
@@ -79,7 +81,8 @@ internal class StreamAutoPicker(
         val remembered = streamHistory.lastStream(profileId, meta.id, videoId)?.let { StreamChoice.fromHistory(it, addonName = "") } ?: return null
         val addon = addons.filter { it.transportUrl == remembered.addonUrl }.ifEmpty { return null }
         val states = answers?.map { all -> all.filter { it.addon.transportUrl == remembered.addonUrl } } ?: aggregator.streams(addon, meta, videoId)
-        val decision = states.map { AutoPickRule.lastLink(it, filter, remembered) }.firstOrNull { it != AutoPickRule.Decision.Pending }
+        val decision = states.map { withContext(aggregator.parseDispatcher) { AutoPickRule.lastLink(it, filter, remembered) } }
+            .firstOrNull { it != AutoPickRule.Decision.Pending }
         val picked = decision as? AutoPickRule.Decision.Picked ?: return null
         return PlayRequest(meta, videoId, picked.choice, picked.alternatives)
     }
@@ -128,15 +131,9 @@ internal object AutoPickRule {
         }
         if (!sort.addonOrder) {
             if (states.any { it.state == Loadable.Loading }) return Decision.Pending
-            val passing = states.flatMap { addonState ->
-                (addonState.state as? Loadable.Ready)?.content.orEmpty().mapNotNull { stream ->
-                    if (stream.playability !is StreamPlayability.Playable) return@mapNotNull null
-                    val badges = StreamBadgeParser.parse(stream)
-                    if (filter.accepts(stream, badges)) stream to badges else null
-                }
-            }
-            val best = sort.sorted(passing, { it.first }, { it.second }).firstOrNull() ?: return Decision.None
-            return picked(states, filter, sort, best.first, AutoPlayPick.FIRST_MATCH)
+            val sorted = sorted(sort, candidates(states).filter { it.passes(filter) })
+            val best = sorted.firstOrNull() ?: return Decision.None
+            return Decision.Picked(best, sorted.drop(1), AutoPlayPick.FIRST_MATCH)
         }
         for (addonState in states) {
             when (val state = addonState.state) {
@@ -183,23 +180,30 @@ internal object AutoPickRule {
         return if (answering) Decision.Pending else null
     }
 
+    /** [pick], one of the answers' streams, passing the filters or not, with the others that do after it. */
     private fun picked(states: List<AddonLoadable<List<Stream>>>, filter: StreamFilter, sort: StreamSort, pick: Stream, how: AutoPlayPick): Decision.Picked {
-        var chosen: StreamChoice? = null
-        val listed = mutableListOf<StreamChoice>()
-        for (addonState in states) {
-            val streams = (addonState.state as? Loadable.Ready)?.content ?: continue
-            for (stream in streams) {
-                val choice = StreamChoice(stream, addonState.addon.transportUrl, addonState.addon.manifest.name)
-                when {
-                    stream === pick && chosen == null -> chosen = choice.also { listed += it }
-                    !choice.playable || !filter.accepts(stream) -> {}
-                    else -> listed += choice
-                }
-            }
-        }
-        val choice = checkNotNull(chosen) { "the pick is one of the answers" }
-        val ordered = sort.sorted(listed, { it.stream }) { StreamBadgeParser.parse(it.stream) }
-        val at = ordered.indexOfFirst { it === choice }
-        return Decision.Picked(choice, ordered.drop(at + 1) + ordered.take(at), how)
+        val candidates = candidates(states)
+        val chosen = candidates.first { it.choice.stream === pick }
+        val ordered = sorted(sort, candidates.filter { it === chosen || it.passes(filter) })
+        val at = ordered.indexOfFirst { it === chosen.choice }
+        return Decision.Picked(chosen.choice, ordered.drop(at + 1) + ordered.take(at), how)
     }
+
+    /** A playable stream of an answer, what its text says read at most once, for the filters and the sort. */
+    private class Candidate(val choice: StreamChoice) {
+        val badges by lazy(LazyThreadSafetyMode.NONE) { StreamBadgeParser.parse(choice.stream) }
+
+        fun passes(filter: StreamFilter): Boolean = filter.accepts(choice.stream) { badges }
+    }
+
+    /** The answers' playable streams, in the list's order. */
+    private fun candidates(states: List<AddonLoadable<List<Stream>>>): List<Candidate> = states.flatMap { addonState ->
+        (addonState.state as? Loadable.Ready)?.content.orEmpty()
+            .map { StreamChoice(it, addonState.addon.transportUrl, addonState.addon.manifest.name) }
+            .filter { it.playable }
+            .map(::Candidate)
+    }
+
+    private fun sorted(sort: StreamSort, candidates: List<Candidate>): List<StreamChoice> =
+        sort.sorted(candidates, { it.choice.stream }, { it.badges }).map { it.choice }
 }

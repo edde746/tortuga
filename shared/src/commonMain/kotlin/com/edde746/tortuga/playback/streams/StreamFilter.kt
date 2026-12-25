@@ -61,9 +61,9 @@ class StreamFilter(
         return include?.containsMatchIn(text) ?: true
     }
 
-    /** [stream] passes, its badges read from its text here when a rule needs them. */
-    fun accepts(stream: Stream): Boolean =
-        !active || accepts(stream, if (readsBadges) StreamBadgeParser.parse(stream) else NO_BADGES)
+    /** [stream] passes, [badges] read (from its text here, by default) only when a rule needs them. */
+    fun accepts(stream: Stream, badges: () -> StreamBadges = { StreamBadgeParser.parse(stream) }): Boolean =
+        !active || accepts(stream, if (readsBadges) badges() else NO_BADGES)
 
     companion object {
         /** Lets every stream through. */

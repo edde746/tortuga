@@ -13,6 +13,7 @@ import com.edde746.tortuga.model.Resources
 import com.edde746.tortuga.model.Stream
 import com.edde746.tortuga.model.Subtitles
 import kotlinx.coroutines.channels.ProducerScope
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
@@ -53,6 +54,9 @@ class AddonAggregator(
     init {
         require(concurrency > 0) { "concurrency must be positive" }
     }
+
+    /** Where answers are read, decoded and prepared: other work over whole answers runs there too. */
+    internal val parseDispatcher: CoroutineDispatcher get() = transport.parseDispatcher
 
     /**
      * Each addon's answer for the title, with the addon that sent it ([MetaItem.addon]) and as the answer to [id]

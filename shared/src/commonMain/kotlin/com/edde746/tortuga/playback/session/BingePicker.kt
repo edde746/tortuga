@@ -10,6 +10,7 @@ import com.edde746.tortuga.model.Video
 import com.edde746.tortuga.playback.streams.StreamFilter
 import com.edde746.tortuga.playback.streams.StreamSort
 import kotlinx.coroutines.flow.last
+import kotlinx.coroutines.withContext
 
 /**
  * Chooses the stream another episode of the series (the next one, or the previous one when asked) plays from
@@ -44,7 +45,10 @@ internal class BingePicker(
         val filter = StreamFilter.of(settings)
         val group = current.stream.behaviorHints.bingeGroup
         val binge = group?.let { choices.firstOrNull { choice -> choice.stream.behaviorHints.bingeGroup == it } }
-        if (binge != null) return PlayRequest(meta, video.id, binge, choices.filter { it !== binge && filter.accepts(it.stream) })
+        if (binge != null) {
+            val others = withContext(aggregator.parseDispatcher) { choices.filter { it !== binge && filter.accepts(it.stream) } }
+            return PlayRequest(meta, video.id, binge, others)
+        }
 
         if (settings.streamAutoPlay != AutoPlayMode.OFF) {
             return autoPicker.pick(profileId, meta, video.id, addons, settings.streamAutoPlay, filter, StreamSort.of(settings))
