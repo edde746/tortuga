@@ -130,6 +130,7 @@ internal class PlayerAppsWorld(
         http = http.client,
         scope = CoroutineScope(scope.backgroundScope.coroutineContext + Job(scope.backgroundScope.coroutineContext[Job])),
         clock = Clock.System,
+        timeSource = scope.testScheduler.timeSource,
         parseDispatcher = StandardTestDispatcher(scope.testScheduler),
     )
     val platform = FakeAppPlatform(playerApps = launcher)

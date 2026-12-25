@@ -221,7 +221,7 @@ class PlayerAppHandoffTest {
         assertEquals(
             listOf(
                 "started 0/100000", "playing 0/100000", "paused 20000/100000", "playing 21000/100000", "paused 85000/100000",
-                "playing 31000/100000", "stopped 95000/100000",
+                "seeked 30000/100000", "playing 31000/100000", "stopped 95000/100000",
             ),
             w.observer.events.filterNot { it.startsWith("position") },
         )

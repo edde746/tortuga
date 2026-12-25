@@ -123,7 +123,8 @@ enum class BuildFlavor(val streamListPolicy: StreamListPolicy, val addonCatalogs
  * Construct it off the main thread (it opens the database); use the rest from the main thread. [scope] is the app's
  * main-thread scope: stores and sessions run in it, and a closed session's last writes finish in it. [parseDispatcher]
  * is where addon answers are decoded and turned into the stores' values before they reach the main thread.
- * [timeSource] counts the kids ratings' waits: a failed lookup's retry ([KidsGate]).
+ * [timeSource] counts the kids ratings' waits, a failed lookup's retry ([KidsGate]), and how far a player app played
+ * between two of its reports ([PlayerAppHandoff]).
  *
  * @param device this device as the server lists it; its platform also decides what the About page credits.
  * @param appVersion as About shows it ("1.0.0"); sent as `User-Agent: Tortuga/<version>` by the HTTP client and the
@@ -378,6 +379,7 @@ class AppGraph internal constructor(
         sync = sync,
         config = sessionConfig,
         clock = clock,
+        timeSource = timeSource,
         host = host,
         parentScope = scope,
         localVideos = downloads?.localVideos(profileId),

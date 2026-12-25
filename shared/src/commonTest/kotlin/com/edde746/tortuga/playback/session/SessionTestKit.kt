@@ -230,6 +230,10 @@ internal class RecordingObserver : PlaybackObserver {
         events += "${if (playing) "playing" else "paused"} ${at.positionMillis}/${at.durationMillis}"
     }
 
+    override fun onSeeked(at: PlaybackPosition) {
+        events += "seeked ${at.positionMillis}/${at.durationMillis}"
+    }
+
     override fun onPosition(at: PlaybackPosition) {
         events += "position ${at.positionMillis}/${at.durationMillis}"
     }
