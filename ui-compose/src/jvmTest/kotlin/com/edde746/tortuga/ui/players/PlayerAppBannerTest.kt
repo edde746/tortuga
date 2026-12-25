@@ -46,7 +46,7 @@ import kotlin.test.assertTrue
 
 /**
  * A hand-off's banner shows over the Streams sheet: its actions take clicks there, a tap on it leaves the sheet open,
- * and on TV it takes focus from the sheet once it offers Play in Tortuga, Back then dismissing it, not the sheet.
+ * and on TV it takes focus from the sheet once the hand-off failed, Back then dismissing it, not the sheet.
  */
 @OptIn(ExperimentalTestApi::class)
 class PlayerAppBannerTest {
@@ -104,6 +104,15 @@ class PlayerAppBannerTest {
 
         banner = null
         onNodeWithText("First").assertIsFocused()
+    }
+
+    /** On TV a stream that couldn't be opened, which leaves nothing to play in Tortuga, puts focus on Dismiss. */
+    @Test
+    fun onTvAFailureThatOffersOnlyDismissHasFocusOnIt() = runComposeUiTest {
+        bannerOverSheet(FormFactor.TV)
+        banner = opening.copy(text = "The link has expired.", busy = false, dismissText = "Dismiss")
+        onNodeWithText("Dismiss").assertIsFocused().performClick()
+        runOnIdle { assertEquals(1, dismissed) }
     }
 
     /**

@@ -45,8 +45,8 @@ import com.edde746.tortuga.ui.theme.errorColor
  * A hand-off to a player app ([PlayerAppBanner], `AppSessionState.playerApp`): one line at the top of the window over
  * every screen, sheet and dialog ([TopOverlay]): its text with a spinner while the hand-off is under way, "Play in
  * Tortuga" after it failed ([onPlayInTortuga]), and Cancel or Dismiss ([onDismiss]). On narrow windows the actions go
- * under the text. A tap on the line stays on it (the sheet under it doesn't close). On TV it takes focus as soon as it
- * offers "Play in Tortuga" (a remote couldn't reach it past the Streams sheet otherwise), and Back then dismisses it.
+ * under the text. A tap on the line stays on it (the sheet under it doesn't close). On TV its first action takes focus
+ * once the hand-off failed (a remote couldn't reach it past the Streams sheet otherwise), and Back then dismisses it.
  * TalkBack speaks its text as it shows and as it changes ("Opening in VLC…", then "VLC isn't installed on this
  * device."), wherever its focus is.
  *
@@ -56,9 +56,8 @@ import com.edde746.tortuga.ui.theme.errorColor
 internal fun PlayerAppBannerLine(banner: PlayerAppBanner, onPlayInTortuga: () -> Unit, onDismiss: () -> Unit) {
     val layout = LocalWindowLayout.current
     val dimens = LocalTortugaDimens.current
-    val playInTortuga = remember { FocusRequester() }
-    val takesFocus = layout.formFactor == FormFactor.TV && banner.playInTortugaText != null && !banner.busy
-    TopOverlay(focus = playInTortuga.takeIf { takesFocus }, onBack = onDismiss) {
+    val first = remember { FocusRequester() }
+    TopOverlay(focus = first.takeIf { layout.formFactor == FormFactor.TV && !banner.busy }, onBack = onDismiss) {
         Box(
             Modifier.fillMaxWidth().padding(start = dimens.screenPadding, end = dimens.screenPadding, top = dimens.sectionSpacing),
             contentAlignment = Alignment.TopCenter,
@@ -74,11 +73,16 @@ internal fun PlayerAppBannerLine(banner: PlayerAppBanner, onPlayInTortuga: () ->
                     TortugaButton(
                         it,
                         onPlayInTortuga,
-                        Modifier.focusRequester(playInTortuga).layoutProbe("playerApp.banner.playInTortuga"),
+                        Modifier.focusRequester(first).layoutProbe("playerApp.banner.playInTortuga"),
                         style = ButtonStyle.PRIMARY,
                     )
                 }
-                TortugaButton(banner.dismissText, onDismiss, Modifier.layoutProbe("playerApp.banner.dismiss"), style = ButtonStyle.TEXT)
+                TortugaButton(
+                    banner.dismissText,
+                    onDismiss,
+                    (if (banner.playInTortugaText == null) Modifier.focusRequester(first) else Modifier).layoutProbe("playerApp.banner.dismiss"),
+                    style = ButtonStyle.TEXT,
+                )
             }
             if (layout.widthClass == WidthClass.COMPACT) {
                 Column(card.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
