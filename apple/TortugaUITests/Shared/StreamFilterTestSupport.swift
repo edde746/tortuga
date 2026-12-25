@@ -9,6 +9,8 @@ import XCTest
 /// group) and "Tortuga Test 1080p" (the same file, in a binge group).
 enum StreamFilterTexts {
     static let movie = "detail:movie:tt0111161"
+    /// A link from outside the app that plays that movie.
+    static let autoPlayLink = URL(string: "stremio:///detail/movie/tt0111161/tt0111161?autoPlay=true")!
     static let series = "detail:series:tortuga-series"
     static let off = AutoPlayChoice(id: "OFF", label: "Off")
     static let firstMatch = AutoPlayChoice(id: "FIRST_MATCH", label: "First stream that passes the filters")

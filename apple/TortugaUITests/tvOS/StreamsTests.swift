@@ -25,7 +25,8 @@ import XCTest
 ///   stream played replays; an include pattern matching nothing (First match again) opens the Streams panel with the
 ///   notice instead, Show focused; an auto-play link (`stremio:///detail/…?autoPlay=true`) to an episode whose addon
 ///   answers no streams (test_addon.py's tortuga-unnumbered) opens the Streams panel with the notice over the empty
-///   list's text, and again when it is followed again over the page it opened;
+///   list's text, and again when it is followed again over the page it opened; one followed over the player plays its
+///   title there, the player's info naming auto-play's pick;
 /// - Continue Watching on Home, Select on its focused card, resumes the movie as the details' Resume does, over its
 ///   details (Menu from the player returns there), with no panel: the movie left a few seconds into the 1080p stream
 ///   picked by hand, the card plays that stream with auto-play off (the stream history's, no Picked by row), and
@@ -268,6 +269,25 @@ final class StreamsTests: TortugaUITestCase {
         requireGone("streams.empty", "Menu closes the Streams panel")
         openFromOutside(link)
         require("streams.empty", timeout: 60, "the auto-play link followed again over its own page opens the Streams panel again")
+    }
+
+    func testAnAutoPlayLinkOverThePlayerPlaysItsTitle() throws {
+        try launchDev(addon: true, open: ["board", StreamFilterTexts.movie, "streams:movie:tt0111161:tt0111161"])
+        requireFocus("streams.row.0", timeout: 60, "the movie's Streams panel has focus on its first stream")
+        press(.down)
+        requireFocus("streams.row.1", "Down moves focus to the 1080p stream")
+        press(.select)
+        let video = require("player.video", timeout: 20, "Select on the 1080p stream opens the player")
+        requirePlaying()
+        openFromOutside(StreamFilterTexts.autoPlayLink)
+        // The player on screen may still be the last one: only the link's says that auto-play picked its stream.
+        _ = waitUntil(5) { !video.exists }
+        require("player.video", timeout: 30, "an auto-play link followed over the player opens the player again")
+        requirePlaying()
+        openPlayerInfo()
+        requireInfoRow("Picked by", contains: StreamFilterTexts.pickedLastLink, "the link's stream")
+        shot("info of the link's stream")
+        leavePlayer()
     }
 
     func testContinueWatchingResumesAsTheDetailsResumeDoes() throws {

@@ -374,10 +374,12 @@ struct AppShell: View {
     }
 
     #if !os(macOS)
-    /// Dismissing the cover (the remote's Back on tvOS when the store leaves it alone) pops the player.
+    /// Dismissing the cover (the remote's Back on tvOS when the store leaves it alone) pops the player. SwiftUI sets
+    /// false again as a cover the app took down has gone: the player on the stack by then is the next one, waiting for
+    /// that (`openCover`).
     private var playerBinding: Binding<Bool> {
         Binding(get: { coverShown }, set: { shown in
-            guard !shown else { return }
+            guard !shown, coverShown else { return }
             coverShown = false
             _ = app.navigator.pop(route: RoutePlayer.shared)
         })

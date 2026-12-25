@@ -10,7 +10,9 @@ import XCTest
 /// - auto-play off on the test addon's slow-streams movie (its streams answer 25 s late): the 1080p stream picked from
 ///   Play's sheet plays a few seconds and is closed; Resume asks that stream's addon again, Play reading "Finding a
 ///   stream…" with its spinner while the addon answers (shot "resume finding the stream"), then the player resumes the
-///   movie from where it was left, with no sheet.
+///   movie from where it was left, with no sheet;
+/// - an auto-play link (`stremio:///detail/…?autoPlay=true`) followed over the player: the stream playing goes and the
+///   link's title plays, the player's info naming auto-play's pick.
 extension StreamsTests {
     func testSheetBarCarriesTheEpisodeLine() throws {
         try launchDev(addon: true, open: ["detail:series:tortuga-series", "streams:series:tortuga-series:tortuga-series:1:1"])
@@ -120,6 +122,22 @@ extension StreamsTests {
         let start = requirePlayback(0.5, timeout: 90)
         if start < left - 1 { fail("Resume started at \(start) s, not from where the movie was left (\(left) s)") }
         shot("resumed")
+    }
+
+    func testAnAutoPlayLinkOverThePlayerPlaysItsTitle() throws {
+        try launchDev(addon: true, open: ["board", StreamFilterTexts.movie, "streams:movie:tt0111161:tt0111161"])
+        ready(require("streams.row.1", timeout: 60, "the movie's Streams sheet lists the 1080p stream")).tap()
+        let video = require("player.video", timeout: 20, "a tap on the 1080p stream opens the player")
+        requirePlaying()
+        openFromOutside(StreamFilterTexts.autoPlayLink)
+        // The player on screen may still be the last one: only the link's says that auto-play picked its stream.
+        _ = waitUntil(5) { !video.exists }
+        require("player.video", timeout: 30, "an auto-play link followed over the player opens the player again")
+        requirePlaying()
+        openPlayerInfo(video)
+        requireInfoRow("Picked by", contains: StreamFilterTexts.pickedLastLink, "the link's stream")
+        shot("info of the link's stream")
+        leavePlayer(video)
     }
 
     /// Brings the controls up and opens the playback info's sheet from the options menu.
