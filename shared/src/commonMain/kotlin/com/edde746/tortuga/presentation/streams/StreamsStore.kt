@@ -16,7 +16,6 @@ import com.edde746.tortuga.downloads.DownloadManager
 import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.model.Descriptor
 import com.edde746.tortuga.model.MetaItem
-import com.edde746.tortuga.model.ResourceRequest
 import com.edde746.tortuga.model.Stream
 import com.edde746.tortuga.model.StreamPlayability
 import com.edde746.tortuga.playback.players.PlayerApp
@@ -175,8 +174,11 @@ class StreamsStore internal constructor(
     /** The list's asking: [load]'s, and [reload]'s for the addons that failed; the next [load] cancels all of it. */
     private var loadJob: Job? = null
 
-    /** The answers [reload] asked for again, by request, kept over [load]'s as they arrive; the next [load] drops them. */
-    private val retried = mutableMapOf<ResourceRequest, Loadable<PreparedAnswer>>()
+    /**
+     * The answers [reload] asked for again, by the group's index (the streams a title carries and its addon's own answer
+     * are one request), kept over [load]'s as they arrive; the next [load] drops them.
+     */
+    private val retried = mutableMapOf<Int, Loadable<PreparedAnswer>>()
 
     init {
         scope.launch {
@@ -303,17 +305,17 @@ class StreamsStore internal constructor(
     fun reload() {
         val job = loadJob ?: return
         readLastPlayed(job)
-        val failed = addonStates.filter { it.failed }
+        val failed = addonStates.withIndex().filter { it.value.failed }
         if (failed.isEmpty()) return
-        failed.forEach { retried[it.request] = Loadable.Loading }
-        addonStates = addonStates.map { it.retriedOrSelf() }
+        failed.forEach { retried[it.index] = Loadable.Loading }
+        addonStates = addonStates.withRetried()
         publish()
-        for (failure in failed) {
+        for ((index, failure) in failed) {
             scope.launch(job) {
                 aggregator.streams(listOf(failure.addon), meta.type, videoId, prepare = ::prepare).collect { states ->
                     val answer = states.firstOrNull { it.request == failure.request } ?: return@collect
-                    retried[failure.request] = answer.state
-                    addonStates = addonStates.map { it.retriedOrSelf() }
+                    retried[index] = answer.state
+                    addonStates = addonStates.withRetried()
                     publish()
                 }
             }
@@ -381,7 +383,7 @@ class StreamsStore internal constructor(
                 return@launch
             }
             aggregator.streams(addons, meta, videoId, fresh, ::prepare).collect { states ->
-                addonStates = states.map { it.retriedOrSelf() }
+                addonStates = states.withRetried()
                 addonsKnown = true
                 publish()
             }
@@ -403,9 +405,9 @@ class StreamsStore internal constructor(
         }
     }
 
-    /** This addon's answer as [reload] asked for it again, if it did. */
-    private fun AddonLoadable<PreparedAnswer>.retriedOrSelf(): AddonLoadable<PreparedAnswer> =
-        retried[request]?.let { copy(state = it) } ?: this
+    /** These answers, with the ones [reload] asked for again in their places. */
+    private fun List<AddonLoadable<PreparedAnswer>>.withRetried(): List<AddonLoadable<PreparedAnswer>> =
+        if (retried.isEmpty()) this else mapIndexed { index, answer -> retried[index]?.let { answer.copy(state = it) } ?: answer }
 
     /** The addon failed: its group shows the error and Retry (an empty answer is no failure). */
     private val AddonLoadable<*>.failed: Boolean

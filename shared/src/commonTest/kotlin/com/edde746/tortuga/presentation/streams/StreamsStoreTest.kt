@@ -872,6 +872,21 @@ class StreamsStoreTest {
         assertIs<GroupStatus.Failed>(f.store.state.value.groups[1].status)
     }
 
+    /** An addon's own answer failed; the streams it sent inside the title's page stay as they are. */
+    @Test
+    fun retryLeavesTheStreamsTheTitleCarries() = runTest {
+        val direct = Stream(StreamSource.Url("https://broken.example.com/e1.mp4"), name = "Direct")
+        val meta = SERIES.copy(videos = SERIES.videos.map { if (it.id == "tt1:1:1") it.copy(streams = listOf(direct)) else it }, addon = broken)
+        val f = Fixture(this, sideloaded, listOf(broken), meta = meta)
+        runCurrent()
+        f.store.reload()
+        assertEquals(listOf(GroupStatus.Ready, GroupStatus.Loading), f.store.state.value.groups.map { it.status })
+        runCurrent()
+        val groups = f.store.state.value.groups
+        assertEquals(listOf("Direct"), groups[0].streams.map { it.name })
+        assertIs<GroupStatus.Failed>(groups[1].status)
+    }
+
     private companion object {
         /** An aggregator's answer: 300 streams cycling 2160p, 1080p, 720p and no resolution, every tenth an HDTV release. */
         fun aggregatorAnswer(host: String): String = (0 until 300).joinToString(",", prefix = """{"streams":[""", postfix = "]}") { i ->
