@@ -408,9 +408,9 @@ private fun LinkApprovalOverlay(link: LinkApprovalUiState, intents: AccountSetti
  * ([LinkCodeInput]), and only draws them grouped ([LinkCodeGrouping]): replacing a field's text while keys come in
  * restarts the keyboard's input on Android, and a key typed during the restart is lost. The store hears each change. On
  * TV the keyboard waits for the field to be pressed. A refused code, a failed answer or an expired link comes back to
- * the code with the store's code cleared and the error shown: the field starts again from the store's code, a change
- * not sent back as if typed, which clears the error. The step between (checking, the device's question) may never have
- * been drawn, so the error's arrival is the sign.
+ * the code with the error shown, the store's code cleared where trying it again can't help: the field starts again from
+ * the store's code, a change not sent back as if typed, which clears the error. The step between (checking, the device's
+ * question) may never have been drawn, so the error's arrival is the sign.
  */
 @Composable
 internal fun LinkCodeField(codeHint: String, entry: LinkApprovalStep.EnterCode, intents: AccountSettingsIntents, modifier: Modifier) {

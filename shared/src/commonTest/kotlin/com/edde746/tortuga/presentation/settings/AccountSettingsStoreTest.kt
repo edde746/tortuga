@@ -125,6 +125,29 @@ class AccountSettingsStoreTest {
         }
     }
 
+    /** A code the server never judged stays to try again; one it refused goes. */
+    @Test
+    fun aTypedCodeStaysAfterAConnectionFailureAndGoesOnceRefused() = runTest {
+        device("Phone").use { phone ->
+            phone.signUp()
+            val store = settings(phone)
+            fun step() = assertIs<LinkApprovalStep.EnterCode>(store.state.value.linkApproval?.step)
+            store.startLinkApproval()
+            store.updateLinkCode("zzzzzzzz")
+
+            server.down = true
+            store.submitLinkCode()
+            runCurrent()
+            assertEquals("ZZZZ-ZZZZ" to true, step().code to step().canSubmit)
+            assertNotNull(step().error)
+
+            server.down = false
+            store.submitLinkCode()
+            runCurrent()
+            assertEquals(LinkApprovalStep.EnterCode("", canSubmit = false, error = T.account.error.linkNotFound), step())
+        }
+    }
+
     @Test
     fun aScannedCodeIsCheckedAtOnceAndARejectionReachesTheNewDevice() = runTest {
         device("Phone").use { phone ->

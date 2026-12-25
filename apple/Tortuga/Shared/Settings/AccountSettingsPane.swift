@@ -297,10 +297,10 @@ private struct LinkApprovalSheet: View {
         }
     }
 
-    /// A refused code, a failed answer or an expired link comes back to the code with the store's code cleared and the
-    /// error under it: the field starts again from the store's code, so Continue's state matches what it shows, and the
-    /// error stays. The step it passed through (checking, the device's question) may never have been drawn, so the
-    /// error's arrival is the sign.
+    /// A refused code, a failed answer or an expired link comes back to the code with the error under it, the store's code
+    /// cleared where trying it again can't help: the field starts again from the store's code, so Continue's state matches
+    /// what it shows, and the error stays. The step it passed through (checking, the device's question) may never have
+    /// been drawn, so the error's arrival is the sign.
     private func reseed(_ stored: String) {
         guard code != stored else { return }
         given = stored

@@ -296,7 +296,7 @@ class AccountSettingsStore internal constructor(
 
     fun submitLinkCode() {
         val step = linkStep as? LinkApprovalStep.EnterCode ?: return
-        if (step.canSubmit) claim { account.claimDeviceLink(step.code) }
+        if (step.canSubmit) claim(step.code) { account.claimDeviceLink(step.code) }
     }
 
     /**
@@ -306,7 +306,7 @@ class AccountSettingsStore internal constructor(
      */
     fun submitScannedLink(qr: DeviceLinkQr) {
         if (accountState !is AccountState.SignedIn) return
-        claim { account.claimDeviceLink(qr) }
+        claim(typed = "") { account.claimDeviceLink(qr) }
     }
 
     fun approveLink() = answer(approve = true)
@@ -324,7 +324,8 @@ class AccountSettingsStore internal constructor(
         scope.cancel()
     }
 
-    private fun claim(claimed: suspend () -> IncomingDeviceLink) {
+    /** Checks a link's code with [claimed]; [typed] is the code in the field, empty for a scanned one. */
+    private fun claim(typed: String, claimed: suspend () -> IncomingDeviceLink) {
         closeLink()
         linkStep = LinkApprovalStep.Checking
         publish()
@@ -342,7 +343,7 @@ class AccountSettingsStore internal constructor(
                     }
                 }
             } catch (e: AccountException) {
-                linkStep = enterCode("", e.error.message)
+                linkStep = enterCodeAgain(typed, e.error)
             }
             publish()
         }
@@ -360,6 +361,12 @@ class AccountSettingsStore internal constructor(
         )
     }
 
+    /** Back at the code after [error]: empty when the code was refused, else as it was, to try again. */
+    private fun enterCodeAgain(code: String, error: AccountError): LinkApprovalStep.EnterCode {
+        val refused = error == AccountError.LinkNotFound || error == AccountError.LinkCodeInvalid || error == AccountError.LinkOtherServer
+        return enterCode(if (refused) "" else code, error.message)
+    }
+
     private fun answer(approve: Boolean) {
         val link = incoming ?: return
         if (linkStep !is LinkApprovalStep.Confirm) return
@@ -374,7 +381,7 @@ class AccountSettingsStore internal constructor(
                 linkStep = if (approve) LinkApprovalStep.Approved(text.approved(device)) else LinkApprovalStep.Rejected(text.rejected(device))
                 if (approve) awaitLinked()
             } catch (e: AccountException) {
-                linkStep = enterCode("", e.error.message)
+                linkStep = enterCodeAgain(link.code, e.error)
             }
             incoming = null
             publish()
