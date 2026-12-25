@@ -10,6 +10,7 @@ import Carbon.HIToolbox
 #endif
 
 #if os(tvOS)
+import GameController
 import UIKit.UIGestureRecognizerSubclass
 
 /// A remote button as a key press and release (tvOS reports buttons whole, without repeats).
@@ -21,6 +22,47 @@ enum RemotePress {
         let handled = store.onInput(event: InputEventKeyDown(key: key, modifiers: KeyModifiers.companion.NONE, repeat: false))
         _ = store.onInput(event: InputEventKeyUp(key: key))
         return handled
+    }
+
+    /// Select on the video or the timeline: on the first Siri Remote a click on the surface's left or right edge is that
+    /// arrow (`SurfaceClicks`), where the video seeks. VoiceOver's Select is Select wherever the finger is.
+    @discardableResult
+    static func select(to store: PlayerStore) -> Bool {
+        let state = store.state.value
+        let key = FirstSiriRemote.shared.clicks.select(scrubbing: state.scrubbing)
+        return send(state.canSeek && !UIAccessibility.isVoiceOverRunning ? key : .select, to: store)
+    }
+
+    /// Left or Right on the video or the timeline, but for the ones the first Siri Remote makes of a touch alone.
+    static func arrow(_ key: InputKey, to store: PlayerStore) {
+        if !FirstSiriRemote.shared.clicks.tapped() { send(key, to: store) }
+    }
+}
+
+/// The first Siri Remote (the one without a ring around its touch surface), as far as its clicks need it: where the finger
+/// is, which only GameController reports, goes to `clicks` from the first player on. Every other remote sends its ring's
+/// arrows and its centre's Select itself, and none of it changes what UIKit gets.
+@MainActor
+final class FirstSiriRemote {
+    static let shared = FirstSiriRemote()
+
+    let clicks = SurfaceClicks()
+
+    private init() {
+        GCController.controllers().forEach(follow)
+        _ = NotificationCenter.default.addObserver(forName: .GCControllerDidConnect, object: nil, queue: .main) { [weak self] note in
+            nonisolated(unsafe) let controller = note.object as? GCController
+            MainActor.assumeIsolated { if let controller { self?.follow(controller) } }
+        }
+    }
+
+    private func follow(_ controller: GCController) {
+        guard controller.productCategory == GCProductCategorySiriRemote1stGen, let remote = controller.microGamepad else { return }
+        remote.reportsAbsoluteDpadValues = true
+        remote.dpad.valueChangedHandler = { [weak self] _, x, y in
+            // Called on the controllers' handler queue, the main queue.
+            MainActor.assumeIsolated { self?.clicks.touched(x: x, y: y) }
+        }
     }
 }
 
@@ -47,6 +89,8 @@ struct RemoteSwipe: UIViewRepresentable {
         let view = SwipeHost()
         view.isUserInteractionEnabled = false
         view.recognizers = [context.coordinator.scrub, context.coordinator.info, context.coordinator.clicks]
+        // From before the first click on.
+        _ = FirstSiriRemote.shared
         return view
     }
 
@@ -84,10 +128,10 @@ struct RemoteSwipe: UIViewRepresentable {
 
     /// Hears the remote's clicks go down (`onClick`) and never recognizes: every press goes on to the focused view.
     final class ClickWatch: UIGestureRecognizer {
-        var onClick: (() -> Void)?
+        var onClick: ((Set<UIPress>) -> Void)?
 
         override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent) {
-            onClick?()
+            onClick?(presses)
         }
 
         override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent) {
@@ -123,12 +167,15 @@ struct RemoteSwipe: UIViewRepresentable {
             info.cancelsTouchesInView = false
             info.delegate = self
             info.addTarget(self, action: #selector(swipeDown(_:)))
-            // The touch surface's clicks: its centre (Select) and its ring or edges (the arrows).
+            // The touch surface's clicks: its centre, on the first remote all of it (Select), and the ring (the arrows).
             clicks.allowedTouchTypes = []
             clicks.allowedPressTypes = [UIPress.PressType.select, .upArrow, .downArrow, .leftArrow, .rightArrow].map { NSNumber(value: $0.rawValue) }
             clicks.cancelsTouchesInView = false
             clicks.delegate = self
-            clicks.onClick = { [weak self] in self?.swipe.click() }
+            clicks.onClick = { [weak self] presses in
+                self?.swipe.click()
+                if presses.contains(where: { $0.type == .select }) { FirstSiriRemote.shared.clicks.clicked() }
+            }
         }
 
         @objc private func pan(_ recognizer: UIPanGestureRecognizer) {
@@ -140,6 +187,7 @@ struct RemoteSwipe: UIViewRepresentable {
             case .changed:
                 let travel = Double(recognizer.translation(in: window).x / max(window.bounds.width, 1))
                 guard let fraction = swipe.moved(travel: travel) else { return }
+                FirstSiriRemote.shared.clicks.swiped()
                 store.dispatch(command: PlayerCommandScrubTo(fraction: fraction.doubleValue))
             default:
                 swipe.ended()

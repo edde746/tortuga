@@ -382,7 +382,7 @@ private struct PlayerInputLayer: View {
             #if os(tvOS)
             // With the controls down this is the only focusable view, so the remote's presses land here, unless
             // something over the video holds the remote (`remoteHeld`): the prompt button's Select is its own.
-            Button { RemotePress.send(.select, to: store) } label: {
+            Button { RemotePress.select(to: store) } label: {
                 Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
             }
             .buttonStyle(VideoLayerButtonStyle())
@@ -392,8 +392,8 @@ private struct PlayerInputLayer: View {
                 switch direction {
                 case .up: RemotePress.send(.up, to: store)
                 case .down: RemotePress.send(.down, to: store)
-                case .left: RemotePress.send(.left, to: store)
-                case .right: RemotePress.send(.right, to: store)
+                case .left: RemotePress.arrow(.left, to: store)
+                case .right: RemotePress.arrow(.right, to: store)
                 @unknown default: break
                 }
             }

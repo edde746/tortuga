@@ -152,7 +152,7 @@ private struct TVTimeline: View {
         let elapsedX = min(max(playhead - elapsedWidth / 2, 0), max(width - elapsedWidth, 0))
         return VStack(alignment: .leading, spacing: Self.timesGap) {
             Button {
-                if !RemotePress.send(.select, to: store) { store.dispatch(command: PlayerCommandTogglePause.shared) }
+                if !RemotePress.select(to: store) { store.dispatch(command: PlayerCommandTogglePause.shared) }
             } label: {
                 track(now, playhead: playhead, lit: lit)
             }
@@ -160,8 +160,8 @@ private struct TVTimeline: View {
             .focused(focus, equals: .scrub)
             .onMoveCommand { direction in
                 switch direction {
-                case .left: RemotePress.send(.left, to: store)
-                case .right: RemotePress.send(.right, to: store)
+                case .left: RemotePress.arrow(.left, to: store)
+                case .right: RemotePress.arrow(.right, to: store)
                 case .down where scrub == nil: store.dispatch(command: PlayerCommandToggleInfo.shared)
                 default: break
                 }

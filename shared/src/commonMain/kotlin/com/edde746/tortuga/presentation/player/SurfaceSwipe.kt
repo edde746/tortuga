@@ -1,6 +1,10 @@
 package com.edde746.tortuga.presentation.player
 
+import com.edde746.tortuga.input.InputKey
 import kotlin.math.abs
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 /**
  * One finger's horizontal swipe on a remote's touch surface (the Siri Remote's) as a drag along the timeline, from
@@ -51,5 +55,68 @@ class SurfaceSwipe {
     companion object {
         /** How much of the surface's width a finger travels before its swipe scrubs. */
         const val DEAD_ZONE = 0.08
+    }
+}
+
+/**
+ * The left and right of the first Siri Remote, whose touch surface has no ring around it: a click anywhere on it comes
+ * as Select, and a touch on its edge without a click as that edge's arrow. A click on the left or right edge is that
+ * arrow here ([select]), and an arrow from a touch alone is none ([tapped]), so only a click skips. Fed by where the
+ * finger is ([touched]), the surface's clicks ([clicked]) and the swipes that scrub ([swiped]).
+ */
+class SurfaceClicks internal constructor(private val timeSource: TimeSource) {
+    constructor() : this(TimeSource.Monotonic)
+
+    /** The edge the finger rests on. */
+    private var edge: InputKey? = null
+    private var touching = false
+    private var lifted: TimeMark? = null
+
+    /** The edge the click under way went down on. */
+    private var click: InputKey? = null
+
+    /** The scrub under way was moved last by a click on an edge, which the next one moves on. */
+    private var stepping = false
+
+    /** The finger is at [x], [y] of the surface: -1 to 1 from its left and its bottom, both 0 once it lifted. */
+    fun touched(x: Float, y: Float) {
+        val on = x != 0f || y != 0f
+        if (touching && !on) lifted = timeSource.markNow()
+        touching = on
+        edge = when {
+            abs(x) < EDGE || abs(x) <= abs(y) -> null
+            x > 0 -> InputKey.RIGHT
+            else -> InputKey.LEFT
+        }
+    }
+
+    /** The surface went down. */
+    fun clicked() {
+        click = edge
+    }
+
+    /** A swipe moved the scrub's preview: the next click commits it, wherever the finger ended up. */
+    fun swiped() {
+        stepping = false
+    }
+
+    /** What the Select that came of the last click is: the arrow of the edge clicked, else Select. */
+    fun select(scrubbing: Boolean): InputKey {
+        val edge = click ?: return InputKey.SELECT
+        click = null
+        if (scrubbing && !stepping) return InputKey.SELECT
+        stepping = true
+        return edge
+    }
+
+    /** An arrow that comes now is a touch's on the surface, without a click. */
+    fun tapped(): Boolean = touching || lifted?.let { it.elapsedNow() < TAP } == true
+
+    private companion object {
+        /** How far from the centre, of the way to the side, a finger rests on an edge. */
+        const val EDGE = 0.5f
+
+        /** How long after the finger lifted its tap's arrow may come. */
+        val TAP = 300.milliseconds
     }
 }
