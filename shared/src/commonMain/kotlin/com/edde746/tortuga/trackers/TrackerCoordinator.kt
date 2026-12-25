@@ -84,7 +84,8 @@ import kotlin.time.TimeSource
  *   `WatchedThresholdPercent` by position, or the credits' start) the other trackers mark it watched, once per
  *   playback, or at stop if it got there between two reports.
  * - **One watch, one write per service:** a realtime tracker whose playback report started owns the watch; its stop
- *   and [RealtimeScrobble.reconcileWatchedAfterStop] record it, and the threshold mark leaves it out. A pause or stop
+ *   and [RealtimeScrobble.reconcileWatchedAfterStop] record it, and the threshold mark leaves it out. Every report
+ *   carries the profile's threshold: Simkl and MDBList record a stop from there on, Trakt always from 80 %. A pause or stop
  *   of a session whose start never landed isn't sent (it would only invent one); if its start or its stop didn't
  *   land, the watch falls back to a history write. From the moment the video counts until the service has it, the watch
  *   also waits in the [TrackerWriteQueue], so it isn't lost with a process that dies before the stop. A playback
@@ -393,7 +394,6 @@ class TrackerCoordinator internal constructor(
 
     /** Queues the watch [target] records at its stop, for the next run to send should this one end before that. */
     private suspend fun owe(target: PlaybackTarget, item: TrackedItem) {
-        if (target.recorded) return
         val b = current(target.tracker)?.takeIf { it.takes(item.contentType) } ?: return
         val key = coalesceKey(target.tracker, item) ?: return
         target.owedKey = key
@@ -427,10 +427,7 @@ class TrackerCoordinator internal constructor(
                         settled(owner, p.item)
                         false
                     } else if (owner.stopConfirmed) {
-                        reconcile(current, owner, p.item, percent)
-                    } else if (owner.recorded) {
-                        // An earlier pause was the watch.
-                        false
+                        reconcile(current, owner, p, percent)
                     } else {
                         // The stop never landed, or its session never started, so the service's own completion rule
                         // never ran: a history write instead.
@@ -470,14 +467,13 @@ class TrackerCoordinator internal constructor(
                 // history write at stop.
                 if (!target.sessionOpen && (state == ScrobbleState.PAUSE || state == ScrobbleState.STOP)) return@submitSend false
                 try {
-                    target.tracker.scrobble(p.item.on(target.service), state, percent)
+                    target.tracker.scrobble(p.item.on(target.service), state, percent, p.thresholdPercent)
                     when (state) {
                         ScrobbleState.START, ScrobbleState.SEEK -> target.sessionOpen = true
                         ScrobbleState.STOP -> target.stopConfirmed = true
                         ScrobbleState.PAUSE -> Unit
                     }
-                    val ends = state == ScrobbleState.STOP || state == ScrobbleState.PAUSE && target.service == TrackerService.MDBLIST
-                    if (ends && percent >= RECORDED_PERCENT) {
+                    if (state == ScrobbleState.STOP && percent >= recordsStopFrom(target.service, p.thresholdPercent)) {
                         // At once, not behind the wait after this request: an app that quits in it would leave the watch
                         // queued, and the service would take it for a rewatch.
                         target.recorded = true
@@ -498,14 +494,15 @@ class TrackerCoordinator internal constructor(
      * The watch of a stop the service took; whether a request went out, as [ServiceChannel.submit] asks. Recorded, it
      * leaves the queue; one the service didn't take waits there.
      */
-    private suspend fun reconcile(b: BoundTracker, target: PlaybackTarget, item: TrackedItem, percent: Double): Boolean {
+    private suspend fun reconcile(b: BoundTracker, target: PlaybackTarget, p: Playback, percent: Double): Boolean {
         val tracker = target.tracker
+        val item = p.item
         if (held(b.service)) {
             if (!target.recorded) retryLater(tracker, b, listOf(item), watched = true)
             return false
         }
         try {
-            tracker.reconcileWatchedAfterStop(item.on(b.service), percent)
+            tracker.reconcileWatchedAfterStop(item.on(b.service), percent, p.thresholdPercent)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -1501,7 +1498,7 @@ class TrackerCoordinator internal constructor(
     private class Playback(
         /** Placed on Trakt and MDBList by a later report where it couldn't be at the start. */
         var item: TrackedItem,
-        private val thresholdPercent: Int,
+        val thresholdPercent: Int,
         val targets: List<PlaybackTarget>,
         val resumedPastWatch: Boolean,
     ) {
@@ -1545,7 +1542,7 @@ class TrackerCoordinator internal constructor(
         /** The queue key of the watch [owe]d to it. */
         var owedKey: String? = null
 
-        /** The service recorded this playback's watch itself, from a stop or a pause ([RECORDED_PERCENT]). */
+        /** The service recorded this playback's watch itself, from its stop ([recordsStopFrom]). */
         var recorded = false
 
         fun accepts(state: ScrobbleState, now: ComparableTimeMark): Boolean {
@@ -1615,8 +1612,9 @@ class TrackerCoordinator internal constructor(
 
         const val SEEK_JUMP_MILLIS = 5_000L
 
-        /** The percentage from which the services record a watch from a stop, and MDBList from a pause too. */
-        const val RECORDED_PERCENT = 80.0
+        /** The percentage from which [service] records a watch from a stop reported with the profile's [thresholdPercent]. */
+        private fun recordsStopFrom(service: TrackerService, thresholdPercent: Int): Int =
+            if (service == TrackerService.TRAKT) 80 else thresholdPercent
 
         /** The player reports a state several times around one change. */
         val DUPLICATE_STATE_DEBOUNCE = 1.seconds

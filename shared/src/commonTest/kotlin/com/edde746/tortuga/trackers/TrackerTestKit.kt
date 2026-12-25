@@ -67,8 +67,14 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
-/** One call a fake tracker received, at virtual time [atMillis]. */
-internal data class Call(val service: TrackerService, val op: String, val atMillis: Long, val context: TrackerContext? = null)
+/** One call a fake tracker received, at virtual time [atMillis]; [watchedPercent]: a playback report's threshold. */
+internal data class Call(
+    val service: TrackerService,
+    val op: String,
+    val atMillis: Long,
+    val context: TrackerContext? = null,
+    val watchedPercent: Int? = null,
+)
 
 /**
  * A fake tracker service for one connection: it records every call on the shared [log] (so tests see the order across
@@ -100,10 +106,10 @@ internal open class FakeTracker(
         failures.getOrPut(op) { ArrayDeque() }.addAll(errors)
     }
 
-    protected suspend fun call(op: String, detail: String, context: TrackerContext?) {
+    protected suspend fun call(op: String, detail: String, context: TrackerContext?, watchedPercent: Int? = null) {
         credentials.accessToken()
         if (latency > Duration.ZERO) delay(latency)
-        log += Call(service, if (detail.isEmpty()) op else "$op $detail", scope.testScheduler.currentTime, context)
+        log += Call(service, if (detail.isEmpty()) op else "$op $detail", scope.testScheduler.currentTime, context, watchedPercent)
         failures[op]?.removeFirstOrNull()?.let { throw it }
     }
 
@@ -144,10 +150,10 @@ internal class FakeRealtimeTracker(service: TrackerService, scope: TestScope, lo
     }
 
     override suspend fun scrobble(context: TrackerContext, state: ScrobbleState, progressPercent: Double, watchedPercent: Int?) =
-        call("scrobble", "${state.name} ${progressPercent.toInt()}", context)
+        call("scrobble", "${state.name} ${progressPercent.toInt()}", context, watchedPercent)
 
     override suspend fun reconcileWatchedAfterStop(context: TrackerContext, progressPercent: Double, watchedPercent: Int?) =
-        call("reconcile", progressPercent.toInt().toString(), context)
+        call("reconcile", progressPercent.toInt().toString(), context, watchedPercent)
 
     override fun historyRowIdentity(context: TrackerContext): String? = context.ids.rowIdentity()
 

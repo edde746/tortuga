@@ -181,13 +181,39 @@ class TrackerCoordinatorTest {
         f.connect(MDBLIST)
         f.observer.onVideoStarted(movieMeta(), "tt0111161", at(0), playing = true)
         f.play(1, 850)
-        // MDBList takes a pause from 80 % for a watch.
+        // Only a stop records a watch.
         f.observer.onPlayingChanged(false, at(850))
         f.drain()
-        assertEquals(listOf("trakt trakt|movie|imdb=tt0111161 watched=true attempts=0"), f.queued())
+        assertEquals(2, f.queued().size)
         f.observer.onVideoStopped(at(850))
         f.drain()
-        assertEquals(emptyList(), f.queued(), "Trakt took the stop")
+        assertEquals(emptyList(), f.queued(), "both took the stop")
+    }
+
+    /** Credits at 85 % count the film before the profile's 95 %, from where Simkl and MDBList record a stop, Trakt from 80 %. */
+    @Test
+    fun aStopShortOfTheServicesThresholdLeavesTheWatchQueuedUntilItIsRecorded() = runTest {
+        val f = fixture()
+        val services = listOf(TRAKT, SIMKL, MDBLIST)
+        for (service in services) f.connect(service)
+        f.data.settings.set(f.profileId, com.edde746.tortuga.data.settings.ProfileSetting.WatchedThresholdPercent, 95)
+        fun at(second: Int) = PlaybackPosition(second * 1000L, 1_000_000, creditsStartMillis = 850_000)
+        f.observer.onVideoStarted(movieMeta(), "tt0111161", at(0), playing = true)
+        f.observer.onPosition(at(860))
+        f.drain()
+        assertEquals(3, f.queued().size)
+        for (service in services) f.tracker(service).latency = 2_100.milliseconds
+        f.observer.onVideoStopped(at(860))
+        // The app quits between the stop and the history write behind it.
+        f.hub.settle()
+        assertEquals(
+            setOf("simkl simkl|movie|imdb=tt0111161 watched=true attempts=0", "mdblist mdblist|movie|imdb=tt0111161 watched=true attempts=0"),
+            f.queued().toSet(),
+        )
+        f.drain()
+        assertEquals(emptyList(), f.queued())
+        assertEquals(setOf<Int?>(95), f.log.mapTo(HashSet()) { it.watchedPercent }, "every report carries the profile's threshold")
+        assertEquals(List(3) { "reconcile 86" }, services.map { f.calls(it).last() })
     }
 
     /** A quit doesn't wait for the entry behind the stop, which the service's spacing holds back. */
