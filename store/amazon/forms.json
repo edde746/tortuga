@@ -48,7 +48,7 @@
     "vi": "Vietnamese"
   },
   "user_data_privacy": {
-    "_about": "Amazon's User Data Privacy Questionnaire, as google-play/forms.json data_safety: collected means it leaves the device for Tortuga's server or crash-report server. Trakt gets the IMDb ID of each movie or series whose page the user opens, for similar titles, without an account. Nothing else is transferred to a third party except at the user's request (addons they install, trackers they connect, public Trakt lists they put in a collection, watch-together rooms they open), and crash reports go only to the developer's own crash-report server.",
+    "_about": "Amazon's User Data Privacy Questionnaire, as google-play/forms.json data_safety: collected means it leaves the device for Tortuga's server or crash-report server. Trakt gets the IMDb ID of each movie or series whose page the user opens, for similar titles, and of an anime series watched or marked with a Trakt or MDBList account connected, for its episode numbers, both without an account. Nothing else is transferred to a third party except at the user's request (addons they install, trackers they connect, public Trakt lists they put in a collection, watch-together rooms they open), and crash reports go only to the developer's own crash-report server.",
     "user_info": {
       "collected": true,
       "transferred_to_third_parties": false,

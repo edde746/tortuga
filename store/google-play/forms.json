@@ -61,7 +61,7 @@
         "purposes": [
           "App functionality"
         ],
-        "what": "the IMDb ID of each movie or series whose page the user opens, sent to Trakt for similar titles (More like this), without an account; Trakt also sees the device's IP address"
+        "what": "the IMDb ID of each movie or series whose page the user opens, sent to Trakt for similar titles (More like this), and of an anime series watched or marked with a Trakt or MDBList account connected, for its episode numbers, both without an account; Trakt also sees the device's IP address"
       }
     ],
     "shared_why": "Trakt gets the IDs of opened titles from every user, connected to it or not. Anything else goes to a third party only at the user's request (addons they install, trackers they connect, public Trakt lists they put in a collection, watch-together rooms they open), which Play exempts from sharing. Crash reports go only to the developer's own crash-report server (self-hosted Bugs, an open-source error tracker).",
