@@ -179,6 +179,8 @@ class MainActivity : ComponentActivity() {
         // Leaving while stopped: the window was closed rather than expanded.
         val stopped = !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
         launch?.event("pictureInPicture", mapOf("inPictureInPicture" to isInPictureInPictureMode, "stopped" to stopped))
+        // The window's own brightness holds the whole screen's, also from the small window.
+        if (isInPictureInPictureMode) tortuga.platform.deviceLevels?.restoreBrightness()
         playerOrientation?.onPictureInPictureChanged(isInPictureInPictureMode)
         pictureInPicture?.onModeChanged(isInPictureInPictureMode, stopped)
     }

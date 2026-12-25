@@ -11,8 +11,9 @@ import kotlin.math.roundToInt
 
 /**
  * The player's swipes on a phone or tablet. The brightness is the activity [window]'s own (`screenBrightness`), which
- * the system applies only while the window is in front and which [restoreBrightness] drops as the player closes,
- * leaving the system's. The volume is the system's media volume, set without the system's volume panel: the player
+ * the system applies in place of its own while the window shows, in picture-in-picture too, and which
+ * [restoreBrightness] drops as the player closes or goes to picture-in-picture, leaving the system's. The volume is the
+ * system's media volume, set without the system's volume panel: the player
  * shows its own level, 0 at the stream's least step (above 0 on some devices, Android 9 on) and 1 at its most. It moves
  * in the system's steps (15 to 25 of them), so a swipe's small moves add up here, and a step taken elsewhere meanwhile
  * (the volume keys) starts it over from the system's.
