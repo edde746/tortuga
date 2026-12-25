@@ -261,7 +261,7 @@ enum class PlaybackStatus {
  * @param position / [duration] timecodes (`12:34`, `1:02:03`); [remaining] is the time left (`−49:29`).
  * @param positionLabel both together (`12:34 / 1:02:03`); live, the live text (`Live · watched 12:34`).
  * @param progress / [buffered] fractions of the duration (0–1) for the bar and its cache fill: [progress] the position
- *   as last reported, which a bar that moves at each frame draws as [progressNow]; [buffered] where what the engine
+ *   as last reported, which a bar that moves on by itself draws as [progressNow]; [buffered] where what the engine
  *   read ahead ends, never short of the position, at the end once it read the file's end.
  * @param chapters chapter starts as fractions of the duration, for the bar's marks.
  * @param positionSeconds / [durationSeconds] the raw numbers, for accessibility values and test harnesses.
@@ -295,13 +295,23 @@ data class TimelineState(
     val motion: PlayheadMotion? = null,
 ) {
     /**
-     * The played fraction now, for a bar drawn at each frame: [progress] moved on by [motion] from the report to this
-     * moment, never past the duration; [progress] while the position stands.
+     * The played fraction now, for a bar drawn again every [redrawSeconds]: [progress] moved on by [motion] from the
+     * report to this moment, never past the duration; [progress] while the position stands.
      */
     fun progressNow(): Float {
         val motion = motion ?: return progress
         if (durationSeconds <= 0.0) return progress
         return ((positionSeconds + motion.secondsMoved()) / durationSeconds).coerceIn(0.0, 1.0).toFloat()
+    }
+
+    /**
+     * Seconds until [motion] has moved the played part of a bar [width] pixels wide on by a quarter of a pixel, less than
+     * which the eye doesn't see: how long the bar can stay as it is drawn (a second in a two-hour film, less than a frame
+     * in a short clip). 0 while there is no motion to follow.
+     */
+    fun redrawSeconds(width: Double): Double {
+        val pixels = width * (motion?.speed ?: return 0.0)
+        return if (pixels > 0.0) durationSeconds / pixels / 4 else 0.0
     }
 }
 

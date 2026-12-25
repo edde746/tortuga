@@ -130,6 +130,7 @@ private struct TVTimeline: View {
     @State private var elapsedWidth: CGFloat = 0
     @State private var remainingWidth: CGFloat = 0
     @State private var markerWidth: CGFloat = 0
+    @Environment(\.displayScale) private var displayScale
 
     private static let bar: CGFloat = 14
     private static let needle = CGSize(width: 2, height: 17)
@@ -138,9 +139,9 @@ private struct TVTimeline: View {
 
     var body: some View {
         let now = timeline.state
-        // While the video plays the playhead moves on at each frame between the store's reports
-        // (`TimelineState.progressNow`), and the elapsed time under it with it.
-        TimelineView(.animation(paused: now.motion == nil)) { _ in
+        // While the video plays the playhead moves on between the store's reports (`TimelineState.progressNow`), and the
+        // elapsed time under it with it, drawn again once it has moved on screen (`TimelineState.redrawSeconds`).
+        TimelineView(.animation(minimumInterval: now.redrawSeconds(width: width * displayScale), paused: now.motion == nil)) { _ in
             content(now)
         }
     }

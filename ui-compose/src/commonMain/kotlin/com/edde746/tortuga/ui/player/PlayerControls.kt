@@ -44,6 +44,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -110,7 +111,9 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.seconds
 import dev.edde746.focus.isFocusVisible
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -686,8 +689,9 @@ private val VolumeThumbMax = 16.dp
  * anywhere on its thumb: at the bar's ends (its start, a live window's edge) half the thumb lies past the bar, so the
  * pointer area reaches half the largest thumb past each end, the bar where it is. Focusable while [seekable], so the TV
  * keymap can scrub with left/right while it has focus; focus (while focus shows) thickens the bar and haloes the thumb.
- * While the video plays the played part and the thumb move on at each frame between the store's reports
- * ([TimelineState.progressNow]); only drawing and placing them read it, so nothing is composed again for it.
+ * While the video plays the played part and the thumb move on between the store's reports ([TimelineState.progressNow]),
+ * drawn again once they have moved on screen ([TimelineState.redrawSeconds]); only drawing and placing them read it, so
+ * nothing is composed again for it.
  *
  * Screen readers hear the position in steps of [seekSeconds] (the store's report, four times a second, changes
  * nothing they hear until the position reaches the next step), with the store's position text as it was then; a
@@ -711,8 +715,12 @@ private fun ScrubBar(
     val scrub = timeline.scrub
     val motion = timeline.motion
     val frame = remember { mutableLongStateOf(0L) }
+    val barWidth = remember { mutableIntStateOf(0) }
     LaunchedEffect(motion) {
-        if (motion != null) while (true) withFrameNanos { frame.longValue = it }
+        if (motion != null) while (true) {
+            withFrameNanos { frame.longValue = it }
+            delay(timeline.redrawSeconds(barWidth.intValue.toDouble()).seconds)
+        }
     }
 
     /** The played fraction for the frame being drawn. */
@@ -807,7 +815,7 @@ private fun ScrubBar(
             else -> 4.dp
         }
         val chapters = timeline.chapters
-        Canvas(Modifier.fillMaxWidth().height(barHeight)) {
+        Canvas(Modifier.fillMaxWidth().height(barHeight).onSizeChanged { barWidth.intValue = it.width }) {
             val radius = CornerRadius(size.height / 2)
             drawRoundRect(TortugaColors.ProgressTrack, cornerRadius = radius)
             drawRoundRect(TortugaColors.ProgressTrack, size = Size(size.width * timeline.buffered.coerceIn(0f, 1f), size.height), cornerRadius = radius)

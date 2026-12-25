@@ -4,6 +4,7 @@ import com.edde746.tortuga.input.PlayerCommand
 import kotlin.math.round
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -67,6 +68,17 @@ class TimelineMotionTest {
         position(10.0)
         advance(5.seconds)
         assertEquals(10.5, knob(), "two reports' worth past the last one: a stall shows")
+    }
+
+    /** A bar drawn at every frame through a film would show the same pixels for seconds and keep the GPU awake. */
+    @Test
+    fun theBarIsDrawnAgainOnlyOnceItMovedOnScreen() = playerTest {
+        playing(position = 10.0, duration = 7200.0)
+        assertEquals(1.0, timeline.redrawSeconds(1800.0))
+        engineState { it.copy(speed = 2.0, positionSeconds = 10.25) }
+        assertEquals(0.5, timeline.redrawSeconds(1800.0))
+        engineState { it.copy(speed = 1.0, durationSeconds = 20.0, positionSeconds = 10.5) }
+        assertTrue(timeline.redrawSeconds(1800.0) < 1.0 / 120, "a short clip's moves at each frame")
     }
 
     /** Where the knob is drawn now, in seconds of the video. */

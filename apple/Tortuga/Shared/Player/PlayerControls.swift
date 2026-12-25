@@ -842,6 +842,7 @@ private struct ScrubBar: View {
     @GestureState private var dragging = false
     /// The store scrubs for a drag of the bar's, until its release commits it (`cancelScrub` otherwise).
     @State private var scrubbing = false
+    @Environment(\.displayScale) private var displayScale
 
     /// The bar's band as drawn, with the bubble above it.
     private static let drawn = PlayerMetrics.button * 0.6
@@ -913,8 +914,8 @@ private struct ScrubBar: View {
     }
 
     /// The bar, and where its bubble goes; `raised` (the Mac's pointer over it) thickens the bar, scrubbing more so.
-    /// While the video plays the played part moves on at each frame between the store's reports
-    /// (`TimelineState.progressNow`).
+    /// While the video plays the played part moves on between the store's reports (`TimelineState.progressNow`), drawn
+    /// again once it has moved on screen (`TimelineState.redrawSeconds`).
     private func track(raised: Bool) -> some View {
         let scrub = timeline.scrub
         #if os(macOS)
@@ -924,7 +925,7 @@ private struct ScrubBar: View {
         #endif
         return GeometryReader { proxy in
             let width = proxy.size.width
-            TimelineView(.animation(paused: timeline.motion == nil)) { _ in
+            TimelineView(.animation(minimumInterval: timeline.redrawSeconds(width: width * displayScale), paused: timeline.motion == nil)) { _ in
                 let progress = Double(scrub?.progress ?? timeline.progressNow())
                 ZStack(alignment: .leading) {
                     Rectangle().fill(Palette.onVideo.opacity(0.25))
