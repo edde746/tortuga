@@ -1,6 +1,7 @@
 package com.edde746.tortuga.presentation.calendar
 
 import com.edde746.tortuga.app.AppGraph
+import com.edde746.tortuga.app.addonRegistry
 import com.edde746.tortuga.data.library.AskedMetas
 import com.edde746.tortuga.data.library.LibraryItem
 import com.edde746.tortuga.model.Extras
@@ -44,28 +45,34 @@ internal fun AppGraph.newEpisodeCounts(profileId: String): Flow<Map<String, Int>
  * until the addons answer. Collecting it asks what [newEpisodeCounts] asks, and a series comes back as its episode's
  * release passes, as the badge counts it. A series the last videos have [leftBehind] is asked for whole, one at a time,
  * and comes back once that answers ([AppGraph.wholeTitles]); one that didn't, again as it may ([answersMayDiffer]).
+ * It can be collected off the main thread: what it takes from the graph, it takes as it is made.
  */
-internal fun AppGraph.newEpisodesUpNext(profileId: String): Flow<List<LibraryItem>> = channelFlow {
+internal fun AppGraph.newEpisodesUpNext(profileId: String): Flow<List<LibraryItem>> {
     class Answered(val items: List<LibraryItem>, val metas: List<MetaItem>, val now: Instant)
-    val answered = MutableStateFlow<Answered?>(null)
-    val whole = MutableStateFlow(emptyMap<String, MetaItem>())
+    val registry = addonRegistry(profileId)
     val asked = wholeTitles.getOrPut(profileId) {
-        AskedMetas({ clock.now().toEpochMilliseconds() }) { type, id -> firstMeta(profileId, type, id) }
+        AskedMetas({ clock.now().toEpochMilliseconds() }) { type, id -> firstMeta(registry, type, id) }
     }
-    launch {
-        combine(answered.filterNotNull(), answersMayDiffer(profileId), ::Pair).collect { (last, answers) ->
-            asked.answersAsOf(answers)
-            for ((item, meta) in leftBehind(last.items, last.metas, last.now)) {
-                // A title kept from before serves until an episode it doesn't list comes out.
-                val newest = meta.videos.filter { it.released != null && it.released <= last.now }.maxBy { it.released ?: Instant.DISTANT_PAST }.id
-                val title = asked.meta(item.type, item.id, state = newest) { it.video(newest) != null } ?: continue
-                whole.update { if (it[item.id] === title) it else it + (item.id to title) }
+    val answersMayDiffer = answersMayDiffer(profileId)
+    val newEpisodes = newEpisodes(profileId, ::Answered)
+    return channelFlow {
+        val answered = MutableStateFlow<Answered?>(null)
+        val whole = MutableStateFlow(emptyMap<String, MetaItem>())
+        launch {
+            combine(answered.filterNotNull(), answersMayDiffer, ::Pair).collect { (last, answers) ->
+                asked.answersAsOf(answers)
+                for ((item, meta) in leftBehind(last.items, last.metas, last.now)) {
+                    // A title kept from before serves until an episode it doesn't list comes out.
+                    val newest = meta.videos.filter { it.released != null && it.released <= last.now }.maxBy { it.released ?: Instant.DISTANT_PAST }.id
+                    val title = asked.meta(item.type, item.id, state = newest) { it.video(newest) != null } ?: continue
+                    whole.update { if (it[item.id] === title) it else it + (item.id to title) }
+                }
             }
         }
+        combine(newEpisodes.onEach { answered.value = it }, whole) { last, titles ->
+            newEpisodesUpNext(last.items, last.metas, last.now, titles)
+        }.onStart { emit(emptyList()) }.distinctUntilChanged().collect(::send)
     }
-    combine(newEpisodes(profileId, ::Answered).onEach { answered.value = it }, whole) { last, titles ->
-        newEpisodesUpNext(last.items, last.metas, last.now, titles)
-    }.onStart { emit(emptyList()) }.distinctUntilChanged().collect(::send)
 }
 
 /**

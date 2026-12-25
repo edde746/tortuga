@@ -1,5 +1,6 @@
 package com.edde746.tortuga.trackers
 
+import com.edde746.tortuga.addons.AddonRegistry
 import com.edde746.tortuga.app.AppGraph
 import com.edde746.tortuga.app.addonRegistry
 import com.edde746.tortuga.data.profile.Profile
@@ -93,7 +94,11 @@ internal fun AppGraph.installTrackers(
 
 /** The title's meta from the profile's addons, as Detail picks it ([com.edde746.tortuga.addons.AddonAggregator.firstMeta]). */
 internal suspend fun AppGraph.firstMeta(profileId: String, type: String, id: String): MetaItem? =
-    withTimeoutOrNull(META_TIMEOUT) { aggregator.firstMeta(addonRegistry(profileId).load(), type, id) }
+    firstMeta(addonRegistry(profileId), type, id)
+
+/** [firstMeta] of the profile whose [registry] this is: for a caller off the main thread, where [addonRegistry] can't be called. */
+internal suspend fun AppGraph.firstMeta(registry: AddonRegistry, type: String, id: String): MetaItem? =
+    withTimeoutOrNull(META_TIMEOUT) { aggregator.firstMeta(registry.load(), type, id) }
 
 private val META_TIMEOUT = 30.seconds
 
