@@ -52,7 +52,8 @@ object ExpiryPolicy {
     val EXPIRY_STATUSES: Set<Int> = setOf(403, 404, 410)
 
     /**
-     * @param loaded whether the engine had loaded the current URL (it played) before [error].
+     * @param loaded whether the engine had loaded the current URL (it played) before [error], also when it opens that
+     *   URL again (a live rewind).
      * @param lastPositionSeconds the last position the session saw while playing, where playback resumes.
      */
     fun onEngineError(state: ExpiryState, error: EngineError, loaded: Boolean, lastPositionSeconds: Double): ExpiryStep {

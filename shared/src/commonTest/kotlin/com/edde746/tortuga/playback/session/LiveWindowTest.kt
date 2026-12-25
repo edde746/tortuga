@@ -112,6 +112,20 @@ class LiveWindowTest {
         assertEquals(listOf("yes" to "6", "no" to "6", "no" to "6"), buffering, "the first open, the rewind, go to live")
     }
 
+    /** The link of a channel that has played expires; a rewind opens it again and finds out. */
+    @Test
+    fun aReopenOnAnExpiredLinkGetsAFreshOne() = runTest {
+        val h = SessionHarness(this)
+        h.servePlaylist()
+        h.start(PlayRequest(channel, channel.id, choice(stream)))
+        h.firstFrame()
+        h.session.seekLive(40.0)
+        h.engine.fail("HTTP error 403 Forbidden", httpStatus = 403)
+        h.settle()
+        assertNull(h.session.info.value.failure)
+        assertEquals(3, h.engine.loads.size, "the first open, the rewind, the fresh link")
+    }
+
     /**
      * An event an addon lists as a film, its playlist still growing: mpv can seek in it and opens it near the end of
      * what there is, where a film counts as watched. Once it ended, the same playlist is a film.

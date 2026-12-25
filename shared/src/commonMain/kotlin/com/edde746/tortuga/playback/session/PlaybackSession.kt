@@ -1336,7 +1336,8 @@ class PlaybackSession internal constructor(
         Log.w(TAG) { "engine error (${error.kind}, HTTP ${error.httpStatus}): ${error.message}" }
         // A file on the device has no link to expire: its error is the failure.
         if (file.local != null) return fail(PlaybackFailure.Engine(shown))
-        val step = ExpiryPolicy.onEngineError(expiry, shown, loaded = file.loaded, lastPositionSeconds = position)
+        // A live file opened again ([reopenLive]) loads the link it has played from: that link can have expired too.
+        val step = ExpiryPolicy.onEngineError(expiry, shown, loaded = file.loaded || file.accepted, lastPositionSeconds = position)
         expiry = step.state
         when (val decision = step.decision) {
             is ExpiryDecision.ReResolve -> {
