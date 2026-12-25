@@ -79,8 +79,8 @@ import kotlin.time.TimeSource
  *
  * - **Playback** ([follow] a [PlaybackSession]): start, pause, resume, a seek (a position jump of more than 5 s) and
  *   stop reach the [RealtimeScrobble] trackers (Trakt, Simkl, MDBList) as live reports, within each service's
- *   [ScrobblePolicy] (Trakt: a re-start at most every 30 s, a seek checkpoint every 5 s) and a 1 s debounce of
- *   duplicate states. Once the video counts as watched (`PlaybackRules.countsAsWatched`: the profile's
+ *   [ScrobblePolicy] (Trakt: nothing before 1 %, a re-start at most every 30 s, a seek checkpoint every 5 s) and a 1 s
+ *   debounce of duplicate states. Once the video counts as watched (`PlaybackRules.countsAsWatched`: the profile's
  *   `WatchedThresholdPercent` by position, or the credits' start) the other trackers mark it watched, once per
  *   playback, or at stop if it got there between two reports.
  * - **One watch, one write per service:** a realtime tracker whose playback report started owns the watch; its stop
@@ -342,6 +342,8 @@ class TrackerCoordinator internal constructor(
             is Event.Started, is Event.Settle -> Unit
             is Event.PlayingChanged -> playback?.let { p ->
                 p.move(event.at)
+                if (p.playing) reportHeldStarts(p)
+                p.playing = event.playing
                 report(p, if (event.playing) ScrobbleState.START else ScrobbleState.PAUSE)
             }
             is Event.Position -> playback?.let { p -> moved(p, event.at) }
@@ -374,7 +376,7 @@ class TrackerCoordinator internal constructor(
             val realtime = b.tracker as? RealtimeScrobble ?: return@mapNotNull null
             if (b.takes(item.contentType)) PlaybackTarget(b.service, realtime) else null
         }
-        val p = Playback(item, threshold, targets, resumedPastWatch)
+        val p = Playback(item, threshold, targets, resumedPastWatch, playing)
         p.move(at)
         playback = p
         if (playing) report(p, ScrobbleState.START)
@@ -385,6 +387,7 @@ class TrackerCoordinator internal constructor(
         p.move(at)
         // A seek is a checkpoint, not a transition; services without one opt out through their policy.
         if (jumped) report(p, ScrobbleState.SEEK)
+        if (p.playing) reportHeldStarts(p)
         if (!p.crossed && p.reachedThreshold) {
             p.crossed = true
             dispatch(nonOwners(p), p.item, watched = true)
@@ -410,6 +413,8 @@ class TrackerCoordinator internal constructor(
     /** Ends [p], the open playback, at its last position: its stop, and the watch it recorded. */
     private fun close(p: Playback) {
         playback = null
+        // A player app may tell where it got to only as it ends.
+        reportHeldStarts(p)
         val watched = p.crossed || p.reachedThreshold
         // Decided once, so the two ways of recording a watch stay exclusive.
         val owners = p.targets.filter { it.sessionStarted }
@@ -448,15 +453,27 @@ class TrackerCoordinator internal constructor(
         p.targets.none { it.sessionStarted && it.tracker === b.tracker } && !(p.resumedPastWatch && b.tracker is EpisodeHistory)
     }
 
-    /** Queues [state] for the playback's targets that take it now. */
-    private fun report(p: Playback, state: ScrobbleState) {
+    /** Reports the starts that came before their service takes one ([ScrobblePolicy.startPercent]), once [p] is that far. */
+    private fun reportHeldStarts(p: Playback) {
+        val held = p.targets.filter { it.startHeld }
+        if (held.isNotEmpty()) report(p, ScrobbleState.START, held)
+    }
+
+    /** Queues [state] for those of the playback's [targets] that take it now. */
+    private fun report(p: Playback, state: ScrobbleState, targets: List<PlaybackTarget> = p.targets) {
         val now = timeSource.markNow()
         val percent = p.percent
-        for (target in p.targets) {
+        for (target in targets) {
             // Still the same sign-in, and still enabled for this content: the user can change either mid-playback.
             val current = current(target.tracker) ?: continue
             if (!current.takes(p.item.contentType)) continue
             if (!target.accepts(state, now)) continue
+            if (state == ScrobbleState.START && !target.sessionStarted) {
+                // The watch went as a history write already: a session's stop would record a second one.
+                if (p.crossed) continue
+                target.startHeld = percent < target.tracker.scrobblePolicy.startPercent
+                if (target.startHeld) continue
+            }
             target.record(state, now)
             channel(target.service).submitSend(state, target.tracker.writeSpacing) {
                 if (p.item.unplacedOn(target.service) != null) p.item = placed(p.item)
@@ -1518,7 +1535,7 @@ class TrackerCoordinator internal constructor(
 
     /**
      * The playback in progress, with the realtime trackers pinned when it began; [resumedPastWatch]: it only finishes a
-     * video already watched.
+     * video already watched; [playing] now, or paused.
      */
     private class Playback(
         /** Placed on Trakt and MDBList by a later report where it couldn't be at the start. */
@@ -1526,6 +1543,7 @@ class TrackerCoordinator internal constructor(
         val thresholdPercent: Int,
         val targets: List<PlaybackTarget>,
         val resumedPastWatch: Boolean,
+        var playing: Boolean,
     ) {
         var positionMillis = 0L
             private set
@@ -1557,6 +1575,9 @@ class TrackerCoordinator internal constructor(
         /** A start was queued for this playback, so the target owns its watch (whether the start lands or not). */
         var sessionStarted = false
             private set
+
+        /** The playback started before the service takes a report of it ([ScrobblePolicy.startPercent]). */
+        var startHeld = false
 
         /** The service accepted a start (or a seek's re-start) of this playback, so it has a session to pause or stop. */
         var sessionOpen = false

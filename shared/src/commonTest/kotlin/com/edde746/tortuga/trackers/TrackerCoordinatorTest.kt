@@ -231,6 +231,64 @@ class TrackerCoordinatorTest {
         assertEquals(emptyList(), f.queued())
     }
 
+    /** A connected Trakt, which ignores a stop below 1 %, and Simkl beside it. */
+    private suspend fun TrackerFixture.connectTraktFromOnePercent() {
+        connect(TRAKT)
+        connect(SIMKL)
+        val trakt = tracker(TRAKT) as FakeRealtimeTracker
+        trakt.scrobblePolicy = trakt.scrobblePolicy.copy(startPercent = 1.0)
+    }
+
+    @Test
+    fun aVideoLeftBeforeItsServiceTakesAReportIsNeverReported() = runTest {
+        val f = fixture()
+        f.connectTraktFromOnePercent()
+        f.observer.onVideoStarted(movieMeta(), "tt0111161", at(0), playing = true)
+        f.play(1, 5)
+        f.observer.onPlayingChanged(false, at(5))
+        f.drain()
+        f.observer.onVideoStopped(at(5))
+        f.drain()
+        assertEquals(emptyList(), f.calls(TRAKT))
+        assertEquals(listOf("scrobble START 0", "scrobble PAUSE 0", "scrobble STOP 0"), f.calls(SIMKL))
+
+        // Played on, its start goes out from there, once.
+        f.observer.onVideoStarted(movieMeta(), "tt0111161", at(0), playing = true)
+        f.play(1, 40)
+        f.observer.onVideoStopped(at(40))
+        f.drain()
+        assertEquals(listOf("scrobble START 1", "scrobble STOP 4"), f.calls(TRAKT))
+    }
+
+    /** A player app that says where it got to only as it ends, and one paused at its start and moved on. */
+    @Test
+    fun aStartHeldBackGoesOutBeforeTheStopWithOneWatchAtMost() = runTest {
+        val f = fixture()
+        f.connectTraktFromOnePercent()
+        f.observer.onVideoStarted(movieMeta(), "tt0111161", at(0), playing = true)
+        f.observer.onVideoStopped(at(400))
+        f.drain()
+        assertEquals(listOf("scrobble START 40", "scrobble STOP 40"), f.calls(TRAKT))
+        f.log.clear()
+
+        f.observer.onVideoStarted(movieMeta(), "tt0111161", at(0), playing = true)
+        f.observer.onVideoStopped(at(950))
+        f.drain()
+        assertEquals(listOf("scrobble START 95", "scrobble STOP 95", "reconcile 95"), f.calls(TRAKT))
+        f.log.clear()
+
+        // Counted while paused, the watch is a history write, and playing on doesn't report the film again.
+        f.observer.onVideoStarted(movieMeta(), "tt0111161", at(0), playing = true)
+        f.observer.onPlayingChanged(false, at(2))
+        f.observer.onPosition(at(950))
+        f.observer.onPlayingChanged(true, at(950))
+        f.play(951, 960)
+        f.observer.onVideoStopped(at(960))
+        f.drain()
+        assertEquals(listOf("watched tt0111161"), f.calls(TRAKT))
+        assertEquals(emptyList(), f.queued())
+    }
+
     @Test
     fun jumpsOfMoreThanFiveSecondsAreSeeksWithinEachServicesPolicy() = runTest {
         val f = fixture()
