@@ -1012,8 +1012,10 @@ class AppSession internal constructor(
 
         override fun openDeepLink(link: DeepLink) = openLink(link)
 
-        override fun showTitle(entryId: String, type: String, id: String, shownVideoId: String?, preview: MetaItemPreview?) {
-            if ((navigator.current as? Route.Detail)?.id == entryId) navigator.replaceDetail(Route.Detail(type, id, shownVideoId = shownVideoId), preview)
+        override fun showTitle(entryId: String, title: Route.Detail, preview: MetaItemPreview?): Boolean {
+            if ((navigator.current as? Route.Detail)?.id != entryId) return false
+            navigator.replaceDetail(title, preview)
+            return true
         }
 
         override fun askParent(check: ParentCheck, onUnlocked: suspend () -> Unit) = this@AppSession.askParent(check, onUnlocked = onUnlocked)

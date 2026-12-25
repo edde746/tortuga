@@ -27,6 +27,7 @@ import com.edde746.tortuga.presentation.board.BoardHost
 import com.edde746.tortuga.presentation.detail.DetailHost
 import com.edde746.tortuga.presentation.discover.DiscoverHost
 import com.edde746.tortuga.presentation.navigation.DetailVideoAction
+import com.edde746.tortuga.presentation.navigation.Route
 import com.edde746.tortuga.presentation.profiles.ParentCheck
 import com.edde746.tortuga.presentation.search.SearchHost
 import com.edde746.tortuga.presentation.streams.StreamsHost
@@ -159,7 +160,7 @@ internal object NoHosts : BoardHost, DiscoverHost, SearchHost, DetailHost, Strea
     override fun openUrl(url: String) = Unit
     override fun openDeepLink(link: DeepLink) = Unit
     override fun closeStreams() = Unit
-    override fun showTitle(entryId: String, type: String, id: String, shownVideoId: String?, preview: MetaItemPreview?) = Unit
+    override fun showTitle(entryId: String, title: Route.Detail, preview: MetaItemPreview?) = true
     override fun copyToClipboard(text: String) = Unit
     override fun askParent(check: ParentCheck, onUnlocked: suspend () -> Unit) = Unit
 }

@@ -65,6 +65,7 @@ import com.edde746.tortuga.presentation.menu.WatchlistMarks
 import com.edde746.tortuga.presentation.menu.WatchlistRequest
 import com.edde746.tortuga.presentation.menu.watchlistLabel
 import com.edde746.tortuga.presentation.navigation.DetailVideoAction
+import com.edde746.tortuga.presentation.navigation.Route
 import com.edde746.tortuga.presentation.profiles.ParentCheck
 import com.edde746.tortuga.presentation.settings.save
 import com.edde746.tortuga.strings.InterfaceLocale
@@ -202,8 +203,10 @@ import kotlin.time.Instant
  *   after [ENTRY_NOTE_AFTER] the page says so ([DetailUiState.loadingNote]); when they can't be had, or take longer
  *   than [ENTRY_TITLES_WAIT], the entry is left to the addons' answers, the error then saying the lists didn't load
  *   (Retry waits for them again; their load goes on meanwhile).
+ *   What the entry's page was opened to do ([videoAction]) is done on the title's, on that episode. One found while a
+ *   screen covers this one opens when this one shows again.
  * - With a [shownVideoId] (the title such an entry opened as), that video is the current episode at first; nothing
- *   opens.
+ *   opens for it.
  * - Opened from a catalog item ([preview]) that has the backdrop and the logo the page is laid out by, or from an anime
  *   list entry's card (its name and poster: its title can take seconds to find), its header shows from it while the
  *   title loads ([DetailBody.Preview]), a series' episodes' column kept for them
@@ -462,9 +465,15 @@ class DetailStore internal constructor(
     /** The walk over [relatedCards] on a kids profile ([KidsGate.Paging]); the row doesn't page. */
     private val relatedPaging = KidsGate.Paging<MetaCard>(kids)
 
-    /** [id] as an anime list entry, and its titles being looked for ([openEntryTitle]). */
+    /** [id] as an anime list entry, and its titles being looked for ([findEntryTitle]) or the one found not shown yet. */
     private val entry = StremioId.parse(id) as? StremioId.Anime
     private var findingTitle = false
+
+    /** The title the entry is, until it shows in this screen's place ([showEntryTitle]). */
+    private var entryTitle: FoundTitle? = null
+
+    /** [title] with the [meta] of an addon that has it, and the entry's [episode] in it; null when it doesn't list that. */
+    private data class FoundTitle(val title: EntryTitle, val meta: MetaItem, val episode: Video?)
 
     /** [findingTitle] for longer than [ENTRY_NOTE_AFTER]: the page says what it waits for. */
     private var findingLong = false
@@ -647,7 +656,10 @@ class DetailStore internal constructor(
                     videoActionDone = true
                     cancelPick()
                 }
-                if (!it && stale) publish()
+                if (!it) {
+                    showEntryTitle()
+                    if (stale) publish()
+                }
             }
         }
         scope.launch {
@@ -1363,6 +1375,7 @@ class DetailStore internal constructor(
             val titles = animeTitles
             val entry = entry
             findingTitle = titles != null && entry != null
+            entryTitle = null
             titlesUnavailable = false
             // The titles it is are found while the addons are asked for the entry itself (the anime datasets take a
             // while to load), and dropped when one of them has it.
@@ -1386,12 +1399,10 @@ class DetailStore internal constructor(
                 publish()
             }
             if (entryTitles == null) return@launch
-            val opened = meta == null && nothingFound() && entryTitles.await().let { found ->
-                titlesUnavailable = found == null
-                found != null && openEntryTitle(found)
-            }
+            val found = if (meta == null && nothingFound()) entryTitles.await().also { titlesUnavailable = it == null } else null
+            entryTitle = found?.let { findEntryTitle(it) }
             note?.cancel()
-            if (opened) return@launch
+            if (entryTitle != null) return@launch showEntryTitle()
             entryTitles.cancel()
             findingTitle = false
             findingLong = false
@@ -1400,29 +1411,42 @@ class DetailStore internal constructor(
     }
 
     /**
-     * Shows, in this screen's place, the first of [titles] (an entry's, [AnimeEntryTitles]) that an installed addon has
-     * details for and that lists the entry's episode (or [videoId]'s), at that episode; without one, the first an addon
-     * has details for. False when no addon has any of them.
+     * The first of [titles] (an entry's, [AnimeEntryTitles]) that an installed addon has details for and that lists the
+     * entry's episode (or [videoId]'s), with it; without one, the first an addon has details for. Null when no addon has
+     * any of them.
      */
-    private suspend fun openEntryTitle(titles: List<EntryTitle>): Boolean {
-        var first: Pair<EntryTitle, MetaItem>? = null
+    private suspend fun findEntryTitle(titles: List<EntryTitle>): FoundTitle? {
+        var first: FoundTitle? = null
         for (title in titles) {
-            val found = aggregator.firstMeta(addons, title.type, title.id) ?: continue
-            val video = title.videoId?.let { found.entryVideo(it) }
-            if (title.videoId == null || video != null) {
-                host.showTitle(id, title.type, title.id, video?.id, found.preview)
-                return true
-            }
-            if (first == null) first = title to found
+            val meta = aggregator.firstMeta(addons, title.type, title.id) ?: continue
+            val found = FoundTitle(title, meta, title.videoId?.let { meta.entryVideo(it) })
+            if (title.videoId == null || found.episode != null) return found
+            if (first == null) first = found
         }
-        val (title, found) = first ?: return false
-        host.showTitle(id, title.type, title.id, null, found.preview)
-        return true
+        return first
     }
 
     /** The video [videoId] names: by its id, else by its season and episode, as an addon can name its videos by another id. */
     private fun MetaItem.entryVideo(videoId: String): Video? = video(videoId) ?: (StremioId.parse(videoId) as? StremioId.Catalog)?.let { place ->
         videos.firstOrNull { it.seriesInfo != null && it.seriesInfo.season == place.season && it.seriesInfo.episode == place.episode }
+    }
+
+    /**
+     * Shows [entryTitle] in this screen's place, a series at the entry's episode (or [videoId]'s) when the title lists it,
+     * with [videoAction] still to be done there; while a screen covers this one it waits until this one shows again.
+     */
+    private fun showEntryTitle() {
+        val (title, found, listed) = entryTitle ?: return
+        val episode = listed?.id
+        val video = episode ?: found.titleVideoId.takeIf { title.type == MOVIE && videoId != null }
+        // A stream list is a named video's alone, and an action on an episode the title doesn't list is none on another.
+        val acts = !videoActionDone && if (videoId == null) videoAction != DetailVideoAction.STREAMS else video != null
+        val route = if (acts) {
+            Route.Detail(title.type, title.id, videoId = video, shownVideoId = episode, videoAction = videoAction)
+        } else {
+            Route.Detail(title.type, title.id, shownVideoId = episode)
+        }
+        if (host.showTitle(id, route, found.preview)) entryTitle = null
     }
 
     private fun publish() {

@@ -17,6 +17,7 @@ import com.edde746.tortuga.playback.resolve.FakeHttp
 import com.edde746.tortuga.playback.session.PlayRequest
 import com.edde746.tortuga.playback.session.StreamAutoPicker
 import com.edde746.tortuga.presentation.navigation.DetailVideoAction
+import com.edde746.tortuga.presentation.navigation.Route
 import com.edde746.tortuga.presentation.profiles.ParentCheck
 import com.edde746.tortuga.trackers.InlineMappings
 import com.edde746.tortuga.trackers.ids.AnimeEntryTitles
@@ -29,7 +30,9 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.decodeURLPart
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -78,9 +81,16 @@ class DetailStoreAnimeEntryTest {
 
         override fun openDeepLink(link: DeepLink) = Unit
 
-        override fun showTitle(entryId: String, type: String, id: String, shownVideoId: String?, preview: MetaItemPreview?) {
-            shown += "$entryId → $type/$id/$shownVideoId"
+        /** The screen shows and can go on as the title. */
+        var shows = true
+        val titles = mutableListOf<Route.Detail>()
+
+        override fun showTitle(entryId: String, title: Route.Detail, preview: MetaItemPreview?): Boolean {
+            if (!shows) return false
+            shown += "$entryId → ${title.type}/${title.id}/${title.shownVideoId}"
+            titles += title
             previews += preview
+            return true
         }
 
         override fun openMeta(type: String, id: String, preview: MetaItemPreview?) = Unit
@@ -108,7 +118,15 @@ class DetailStoreAnimeEntryTest {
         val host = Host()
         val aggregator = AddonAggregator(AddonTransport(http.client, parseDispatcher = StandardTestDispatcher(scope.testScheduler)))
 
-        fun store(type: String, id: String, videoId: String? = null, shownVideoId: String? = null, preview: MetaItemPreview? = null) = DetailStore(
+        fun store(
+            type: String,
+            id: String,
+            videoId: String? = null,
+            shownVideoId: String? = null,
+            preview: MetaItemPreview? = null,
+            videoAction: DetailVideoAction = DetailVideoAction.STREAMS,
+            covered: Flow<Boolean> = flowOf(false),
+        ) = DetailStore(
             profileId = "p",
             type = type,
             id = id,
@@ -128,6 +146,8 @@ class DetailStoreAnimeEntryTest {
             network = MutableStateFlow(NetworkState.ONLINE),
             animeTitles = AnimeEntryTitles(mappings),
             preview = preview,
+            videoAction = videoAction,
+            covered = covered,
         )
     }
 
@@ -235,6 +255,41 @@ class DetailStoreAnimeEntryTest {
         assertEquals("tt5626028:2:5", again.state.value.shownEpisode)
         again.selectSeason(1)
         assertNull(again.state.value.shownEpisode)
+    }
+
+    /** A menu entry on an entry's card, or a press on its episode, is still to do as the title takes the entry's place. */
+    @Test
+    fun whatTheEntryWasOpenedToDoGoesOnWithTheTitle() = runTest {
+        fun TestScope.title(type: String, id: String, videoId: String?, action: DetailVideoAction): Route.Detail {
+            val f = fixture(catalog)
+            f.store(type, id, videoId, videoAction = action)
+            runCurrent()
+            return f.host.titles.single()
+        }
+        val choose = title("series", "mal:33486", null, DetailVideoAction.CHOOSE_STREAM)
+        assertEquals(DetailVideoAction.CHOOSE_STREAM, choose.videoAction)
+        val episode = title("series", "anilist:1519", "anilist:1519:3", DetailVideoAction.PLAY)
+        assertEquals("tt0962826:1:15" to DetailVideoAction.PLAY, episode.videoId to episode.videoAction)
+        val film = title("movie", "mal:32281", "mal:32281", DetailVideoAction.PLAY)
+        assertEquals("tt5311514" to DetailVideoAction.PLAY, film.videoId to film.videoAction)
+        // Opened alone, it opens nothing over the title.
+        val plain = title("series", "mal:33486", null, DetailVideoAction.STREAMS)
+        assertEquals(null to DetailVideoAction.STREAMS, plain.videoId to plain.videoAction)
+    }
+
+    /** Another screen over the entry as its title is found (its place is refused): the title takes it once that goes. */
+    @Test
+    fun anEntryCoveredAsItsTitleIsFoundOpensItWhenItShowsAgain() = runTest {
+        val f = fixture(catalog)
+        val covered = MutableStateFlow(true)
+        f.host.shows = false
+        f.store("series", "mal:33486", covered = covered)
+        runCurrent()
+        assertEquals(emptyList(), f.host.shown)
+        f.host.shows = true
+        covered.value = false
+        runCurrent()
+        assertEquals(listOf("mal:33486 → series/tt5626028/tt5626028:2:1"), f.host.shown)
     }
 
     @Test

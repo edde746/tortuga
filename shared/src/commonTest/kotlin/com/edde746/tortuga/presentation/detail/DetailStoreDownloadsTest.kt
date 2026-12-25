@@ -23,6 +23,7 @@ import com.edde746.tortuga.presentation.downloads.installMetaAddon
 import com.edde746.tortuga.presentation.downloads.serveMeta
 import com.edde746.tortuga.presentation.menu.MediaAction
 import com.edde746.tortuga.presentation.navigation.DetailVideoAction
+import com.edde746.tortuga.presentation.navigation.Route
 import com.edde746.tortuga.presentation.profiles.ParentCheck
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
@@ -64,7 +65,7 @@ class DetailStoreDownloadsTest {
 
         override fun openDeepLink(link: DeepLink) = Unit
 
-        override fun showTitle(entryId: String, type: String, id: String, shownVideoId: String?, preview: MetaItemPreview?) = Unit
+        override fun showTitle(entryId: String, title: Route.Detail, preview: MetaItemPreview?) = true
 
         override fun openMeta(type: String, id: String, preview: MetaItemPreview?) = Unit
 

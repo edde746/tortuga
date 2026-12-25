@@ -9,6 +9,7 @@ import com.edde746.tortuga.presentation.board.MetaCard
 import com.edde746.tortuga.presentation.downloads.DownloadDeleteDialog
 import com.edde746.tortuga.presentation.menu.MediaMenuEntry
 import com.edde746.tortuga.presentation.menu.MediaMenuHost
+import com.edde746.tortuga.presentation.navigation.Route
 import com.edde746.tortuga.presentation.profiles.ParentCheck
 import dev.edde746.trackers.TrackerService
 import dev.edde746.trackers.ratings.RatingSource
@@ -611,11 +612,11 @@ interface DetailHost : MediaMenuHost {
     fun openDeepLink(link: DeepLink)
 
     /**
-     * Show the title [id] of [type] in place of the Detail screen of the anime list entry [entryId] (the title the
-     * entry is), on [shownVideoId]'s season with the episodes brought to it, nothing opened, its header shown from
-     * [preview] (the title's own, as found) while it loads; nothing when that screen is no longer the top one.
+     * Show [title] in place of the Detail screen of the anime list entry [entryId] (the title the entry is), its header
+     * shown from [preview] (the title's own, as found) while it loads. False, and nothing shown, when that screen isn't
+     * the top one.
      */
-    fun showTitle(entryId: String, type: String, id: String, shownVideoId: String?, preview: MetaItemPreview?)
+    fun showTitle(entryId: String, title: Route.Detail, preview: MetaItemPreview?): Boolean
 
     /** Ask a parent's PIN for [check] on this kids profile, then run [onUnlocked]; nothing runs when it is cancelled. */
     fun askParent(check: ParentCheck, onUnlocked: suspend () -> Unit)
