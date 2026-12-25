@@ -471,7 +471,7 @@ private fun Grid(
         val minutePx = with(LocalDensity.current) { form.minute.toPx() }
         val drag = rememberScrollableState { delta -> -axis.dragBy(-delta / minutePx, latest) * minutePx }
         val list = rememberLazyListState()
-        val kept = remember(axis) { TimeKept() }
+        val kept = remember(axis) { TimeKept(state.openingMillis.takeUnless { state.nowInDay }) }
         fun show(programme: GuideProgramme) {
             val to = scrollFor(minutes(state, programme.startMillis), minutes(state, programme.endMillis), axis.target, visible)
             axis.animateTo(scope, to.coerceIn(0f, latest))
@@ -564,15 +564,16 @@ private fun rowHeight(): Dp {
 
 /**
  * The time Up and Down keep from channel to channel, whatever programmes they pass: now, while the programme they set out
- * from is on air, else where in the day that programme shows.
+ * from is on air, else where in the day that programme shows. Until a programme has had focus it is [opening], where the
+ * day opens (null: now).
  */
-private class TimeKept {
+private class TimeKept(opening: Long?) {
     /** The channel that has focus, or had it last. */
     var channel: String? = null
         private set
 
     /** Null: now. */
-    var millis: Long? = null
+    var millis: Long? = opening
         private set
 
     /** The cell Up or Down goes to: focus on it leaves the time as it is. */
@@ -807,8 +808,11 @@ internal fun scrollFor(start: Float, end: Float, scroll: Float, visible: Float):
     return if (start < scroll) maxOf(start, end - visible) else minOf(start, end - visible)
 }
 
-/** The channel's programme at [millis], else the one nearest that time; null when it has none. */
-private fun GuideChannel.programmeAt(millis: Long): GuideProgramme? = programmes.minByOrNull {
+/**
+ * The channel's programme at [millis], else the one nearest that time; null when it has none. Of two that overlap, the
+ * later to start, as for the one on now.
+ */
+private fun GuideChannel.programmeAt(millis: Long): GuideProgramme? = programmes.asReversed().minByOrNull {
     when {
         millis < it.startMillis -> it.startMillis - millis
         // One that ends at that time is over: the one starting then comes first.

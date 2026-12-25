@@ -306,6 +306,28 @@ class GuideScreenTest {
         assertEquals("guide.day.0", probe.focused, "Up from the first channel")
     }
 
+    /** On TV a walk down yesterday's channels from one without programmes stays where the day opens, not at its end. */
+    @Test
+    fun onTvAnotherDayKeepsTheTimeItOpensAtPastAnEmptyChannel() = runComposeUiTest {
+        val probe = FocusedProbe()
+        val halfHours = List(48) { it * 30 to it * 30 + 30 }
+        tvGuide(probe, 24 * 60 + 600, emptyList(), halfHours, halfHours)
+        assertEquals("guide.empty.0", probe.focused)
+        for (channel in 1..2) {
+            press(Key.DirectionDown)
+            assertEquals("guide.programme.$channel.0", probe.focused)
+        }
+    }
+
+    /** On TV, where a channel's programmes overlap, Down lands on the one the guide marks as on now: the later to start. */
+    @Test
+    fun onTvDownLandsOnTheProgrammeOnNowOfTwoThatOverlap() = runComposeUiTest {
+        val probe = FocusedProbe()
+        tvGuide(probe, 1210, listOf(1200 to 1290), listOf(1140 to 1212, 1205 to 1300))
+        press(Key.DirectionDown)
+        assertEquals("guide.programme.1.1", probe.focused)
+    }
+
     /** On TV a remote goes down to the last of more channels than the screen holds, and back up, one at a time. */
     @Test
     fun onTvUpAndDownReachEveryChannelOfALongList() = runComposeUiTest {
@@ -362,20 +384,24 @@ class GuideScreenTest {
         assertEquals("guide.programme.1.0", probe.focused)
     }
 
-    /** Today's guide on a TV at [now], each channel's programmes given as their starts and ends (minutes into the day). */
+    /**
+     * A day's guide on a TV at [now] (past the day's end: yesterday's, which opens at its start), each channel's
+     * programmes given as their starts and ends (minutes into the day).
+     */
     private fun ComposeUiTest.tvGuide(probe: FocusedProbe, now: Int, vararg channels: List<Pair<Int, Int>>) {
         fun millis(minutes: Int) = minutes * 60_000L
+        val today = millis(now) < day
         val state = GuideUiState(
-            days = listOf(GuideDay(0, "Today", selected = true, today = true)),
+            days = listOf(GuideDay(0, "Day", selected = true, today = today)),
             dayStartMillis = 0,
             dayEndMillis = day,
-            openingMillis = millis(now - 30),
+            openingMillis = if (today) millis(now - 30) else 0,
             nowMillis = millis(now),
-            nowInDay = true,
+            nowInDay = today,
             body = GuideBody.Grid(
                 channels.mapIndexed { index, times ->
                     val empty = channel("channel $index", programmes = false)
-                    val onNow = times.indexOfFirst { (start, end) -> now in start until end }
+                    val onNow = times.indexOfLast { (start, end) -> now in start until end }
                     empty.copy(
                         programmes = times.mapIndexed { i, (start, end) ->
                             GuideProgramme(
