@@ -10,7 +10,7 @@
       "unreadableBody": "Dane zapisane na tym urządzeniu są uszkodzone lub nie udało się ich zaktualizować do tej wersji aplikacji Tortuga.",
       "newerTitle": "Tortuga wymaga aktualizacji",
       "newerBody": "Dane na tym urządzeniu zapisała nowsza wersja aplikacji Tortuga. Zaktualizuj Tortugę, aby je otworzyć.",
-      "resetExplanation": "Resetowanie odkłada zapisane dane na bok i zaczyna od nowa. To, co zostało zsynchronizowane, wróci; niezsynchronizowane zmiany i lista pobranych zostaną utracone.",
+      "resetExplanation": "Resetowanie odkłada zapisane dane na bok i zaczyna od nowa. To, co zostało zsynchronizowane, wróci; niezsynchronizowane zmiany i lista pobranych plików zostaną utracone.",
       "reset": "Zresetuj dane",
       "resetConfirm": "Zresetować dane aplikacji Tortuga na tym urządzeniu?",
       "resetFailed": "Nie udało się zresetować danych. Spróbuj ponownie.",
@@ -104,7 +104,7 @@
       "tab": "Info",
       "resolution": "Rozdzielczość",
       "video": "Wideo",
-      "dynamicRange": "Zakres dynamiczny",
+      "dynamicRange": "Zakres dynamiki",
       "audio": "Dźwięk",
       "decoder": "Dekoder",
       "cache": "Bufor",
@@ -248,11 +248,11 @@
       "cantOpen": "Nie udało się otworzyć źródła.",
       "unsupportedFormat": "Źródło ma format, którego odtwarzacz nie potrafi odczytać.",
       "cantDecode": "Odtwarzacz nie zdołał odtworzyć obrazu lub dźwięku tego źródła.",
-      "audioOutput": "Nie udało się otworzyć wyjścia audio. Sprawdź, czy głośniki, amplituner lub słuchawki są podłączone i włączone.",
+      "audioOutput": "Nie udało się otworzyć wyjścia dźwięku. Sprawdź, czy głośniki, amplituner lub słuchawki są podłączone i włączone.",
       "engineFailed": "Odtwarzacz zatrzymał się z powodu błędu.",
       "unavailable": "Odtwarzacz aplikacji Tortuga nie uruchomił się, bo brakuje części jego plików. Zainstaluj ponownie aplikację Tortuga.",
       "notStarted": "Odtwarzacz aplikacji Tortuga nie uruchomił się.",
-      "notReady": "Nie udało się przygotować tego filmu do odtworzenia.",
+      "notReady": "Nie udało się przygotować tego wideo do odtworzenia.",
       "cutShort": "Źródło urwało się przed końcem wideo.",
       "retry": "Ponów",
       "nextStream": "Następne źródło",
@@ -268,8 +268,8 @@
       "titleEpisode": "To nie jest odcinek",
       "titleMovie": "To nie jest film",
       "titleVideo": "To nie jest wideo",
-      "sent": "Dodatek wysłał wideo z błędem zamiast źródła.",
-      "byUrl": "Jego link to jedno z wideo z błędem dodatku.",
+      "sent": "Dodatek wysłał wideo z komunikatem o błędzie zamiast źródła.",
+      "byUrl": "Jego link prowadzi do wideo z komunikatem o błędzie z dodatku.",
       "bySize": "Plik ma ${served}, a źródło podawało ${size}.",
       "byDuration": "Trwa ${length}, a to wideo przy ostatnim odtworzeniu trwało ${known}.",
       "kept": "Twój postęp został zachowany.",
@@ -353,7 +353,7 @@
       "source": "Jakość źródła",
       "sizeLargest": "Największe najpierw",
       "sizeSmallest": "Najmniejsze najpierw",
-      "cached": "Od razu najpierw"
+      "cached": "Najpierw dostępne od razu"
     },
     "autoPlay": {
       "noMatch": "Autoodtwarzanie nie znalazło źródła, które spełnia filtry.",
@@ -515,8 +515,8 @@
       "manage": "Zarządzaj pobranymi",
       "pauseAll": "Wstrzymaj pobieranie",
       "resumeAll": "Wznów pobieranie",
-      "deleteSeason": "Usuń pobrane z tego sezonu",
-      "deleteAll": "Usuń wszystkie pobrane",
+      "deleteSeason": "Usuń pobrane odcinki tego sezonu",
+      "deleteAll": "Usuń wszystkie pobrane pliki",
       "queuedEpisodes": {
         "one": "Dodano ${n} odcinek do pobranych",
         "few": "Dodano ${n} odcinki do pobranych",
@@ -655,7 +655,7 @@
     },
     "watchActivity": {
       "title": "Wysyłaj aktywność oglądania",
-      "explanation": "Ten dodatek otrzymuje Twoją aktywność oglądania: co odtwarzasz, wstrzymujesz i zatrzymujesz, co dodajesz do biblioteki lub z niej usuwasz i co oznaczasz jako obejrzane.",
+      "explanation": "Ten dodatek otrzymuje twoją aktywność oglądania: co odtwarzasz, wstrzymujesz i zatrzymujesz, co dodajesz do biblioteki lub z niej usuwasz i co oznaczasz jako obejrzane.",
       "agree": "Zgadzam się, aby ten dodatek otrzymywał moją aktywność oglądania",
       "notAllowed": "Nie otrzymuje aktywności oglądania, dopóki na to nie zezwolisz"
     },
@@ -737,7 +737,7 @@
       "playback": "Odtwarzanie",
       "playbackSummary": "Języki, próg obejrzenia, następny odcinek i pomijanie",
       "device": "To urządzenie",
-      "deviceSummary": "Dekodowanie, HDR, liczba klatek, dźwięk, bufor i raporty o awariach",
+      "deviceSummary": "Dekodowanie, HDR, częstotliwość klatek, dźwięk, bufor i raporty o awariach",
       "subtitles": "Napisy",
       "subtitlesSummary": "Rozmiar, kolor, obrys i położenie na tym urządzeniu",
       "addons": "Dodatki",
@@ -776,18 +776,18 @@
       "traktCredit": "Tortuga korzysta z Trakt, ale nie ma poparcia ani certyfikacji Trakt.",
       "notices": "Oprogramowanie innych firm",
       "noticeLink": "Strona projektu",
-      "secretsInFile": "Nie znaleziono pęku kluczy (Secret Service), więc Twoje dane logowania są przechowywane bez szyfrowania w ${path}, gdzie może je odczytać każdy program uruchomiony na Twoim koncie. Uruchom pęk kluczy, np. GNOME Keyring lub KWallet, aby przechowywać je zaszyfrowane."
+      "secretsInFile": "Nie znaleziono bazy kluczy (Secret Service), więc twoje dane logowania są przechowywane bez szyfrowania w ${path}, gdzie może je odczytać każdy program uruchomiony na twoim koncie. Uruchom bazę kluczy, np. GNOME Keyring lub KWallet, aby przechowywać je zaszyfrowane."
     },
     "appearance": {
       "interfaceLanguage": "Język aplikacji",
       "interfaceLanguageHint": "Język menu i komunikatów aplikacji",
       "interfaceLanguageSystem": "Język systemu",
       "blurUnwatched": "Rozmywaj nieobejrzane odcinki",
-      "blurUnwatchedHint": "Rozmywaj obrazy i ukrywaj opisy odcinków, których jeszcze nie zacząłeś, żeby niczego nie zdradzały",
+      "blurUnwatchedHint": "Rozmywaj obrazy i ukrywaj opisy nierozpoczętych odcinków, żeby niczego nie zdradzały",
       "hideWatched": "Ukrywaj obejrzane tytuły",
-      "hideWatchedHint": "Pomijaj w rzędach strony głównej i w Odkrywaj filmy i seriale, które już skończyłeś. Serial wraca, gdy wyjdzie nowy odcinek",
+      "hideWatchedHint": "Pomijaj ukończone filmy i seriale w rzędach strony głównej i w sekcji „Odkrywaj”. Serial wraca, gdy wyjdzie nowy odcinek",
       "hidePosterCaptions": "Ukrywaj tytuły pod plakatami",
-      "hidePosterCaptionsHint": "Pokazuj tylko obraz. Kontynuuj oglądanie zachowuje odcinek i pozostały czas",
+      "hidePosterCaptionsHint": "Pokazuj tylko obraz. „Kontynuuj oglądanie” zachowuje odcinek i pozostały czas",
       "posterTemplate": "Szablon adresu URL plakatów",
       "posterTemplateHint": "{imdb_id}, {tmdb_id} i {tvdb_id} to identyfikatory tytułu, {type} to movie lub series",
       "posterTemplateNone": "Plakaty z dodatków",
@@ -820,7 +820,7 @@
       "languagesHeader": "Języki",
       "audioLanguages": "Języki dźwięku",
       "audioLanguagesHint": "Która ścieżka dźwiękowa jest odtwarzana, w kolejności preferencji",
-      "audioLanguagesNone": "Domyślna ścieżka wideo",
+      "audioLanguagesNone": "Domyślna ścieżka dźwiękowa",
       "audioLanguagesExplanation": "Wideo jest odtwarzane w pierwszym z tych języków, który zawiera. Jeśli żaden nie jest wybrany, odtwarzana jest jego domyślna ścieżka dźwiękowa.",
       "subtitleLanguages": "Języki napisów",
       "subtitleLanguagesHint": "Które napisy się włączają, w kolejności preferencji",
@@ -900,11 +900,11 @@
         "maxSize": "Maksymalny rozmiar",
         "maxSizeHint": "Ukrywa źródła większych plików; źródło bez podanego rozmiaru zostaje",
         "sizeAny": "Dowolny rozmiar",
-        "includePattern": "Tylko źródła pasujące do",
+        "includePattern": "Tylko pasujące źródła",
         "includePatternHint": "Wyrażenie regularne dopasowywane do nazwy, opisu i nazwy pliku każdego źródła, bez rozróżniania wielkości liter",
         "includePatternNone": "Dowolne źródło",
         "includePlaceholder": "np. 1080p|2160p",
-        "excludePattern": "Ukryj źródła pasujące do",
+        "excludePattern": "Ukryj pasujące źródła",
         "excludePatternHint": "Ma pierwszeństwo przed wzorcem powyżej",
         "excludePatternNone": "Brak",
         "excludePlaceholder": "np. HDTV|XviD",
@@ -921,8 +921,8 @@
       "hardwareDecodingHint": "Dekoduj wideo za pomocą układu graficznego. Wyłącz, jeśli w filmach pojawiają się zakłócenia obrazu.",
       "hdr": "HDR",
       "hdrHint": "Odtwarzaj wideo HDR w HDR, gdy ekran to obsługuje. Po wyłączeniu jest konwertowane do SDR.",
-      "matchFrameRate": "Wymuś przełączanie liczby klatek",
-      "matchFrameRateHint": "Przełączaj ekran na liczbę klatek wideo, nawet gdy system by tego nie zrobił. Przy każdym przełączeniu ekran na chwilę robi się czarny.",
+      "matchFrameRate": "Wymuś przełączanie częstotliwości klatek",
+      "matchFrameRateHint": "Przełączaj ekran na częstotliwość klatek wideo, nawet gdy system by tego nie zrobił. Przy każdym przełączeniu ekran na chwilę robi się czarny.",
       "audioHeader": "Dźwięk",
       "audioPassthrough": "Przekazywanie dźwięku",
       "audioPassthroughHint": "Wysyłaj dźwięk przestrzenny (Dolby Digital, DTS, TrueHD) do amplitunera bez dekodowania",
@@ -1029,7 +1029,7 @@
       "signOut": {
         "action": "Wyloguj się",
         "title": "Wylogować się?",
-        "message": "Profile, dodatki, biblioteka i pobrane zostaną usunięte z tego urządzenia. Wszystko oprócz pobranych pozostanie na koncie — zaloguj się ponownie, aby to odzyskać.",
+        "message": "Profile, dodatki, biblioteka i pobrane pliki zostaną usunięte z tego urządzenia. Wszystko oprócz pobranych plików pozostanie na koncie — zaloguj się ponownie, aby to odzyskać.",
         "confirm": "Wyloguj się"
       },
       "delete": {
@@ -1042,7 +1042,7 @@
       "revoke": {
         "title": "Wylogować ${name}?",
         "message": "Urządzenie ${name} zostanie wylogowane i odłączone od konta. Można je później połączyć ponownie.",
-        "messageThisDevice": "To urządzenie, którego używasz. Zostanie wylogowane, a jego profile, dodatki, biblioteka i pobrane zostaną z niego usunięte. Wszystko oprócz pobranych pozostanie na koncie.",
+        "messageThisDevice": "To urządzenie, którego używasz. Zostanie wylogowane, a jego profile, dodatki, biblioteka i pobrane pliki zostaną z niego usunięte. Wszystko oprócz pobranych plików pozostanie na koncie.",
         "confirm": "Wyloguj urządzenie",
         "confirmNamed": "Wyloguj urządzenie: ${name}"
       },
@@ -1141,7 +1141,7 @@
       "wifiOnlyHint": "Pobieranie czeka, gdy sieć ma limit danych, np. przy danych komórkowych",
       "atOnce": "Jednoczesne pobrania",
       "atOnceHint": "Ile plików jest pobieranych w tym samym czasie",
-      "autoRemoveWatched": "Usuwaj pobrane po obejrzeniu",
+      "autoRemoveWatched": "Usuwaj pobrane pliki po obejrzeniu",
       "autoRemoveWatchedHint": "Pobrany plik jest usuwany po obejrzeniu, nigdy podczas odtwarzania",
       "subtitleLanguages": "Napisy do zapisania",
       "subtitleLanguagesHint": "Napisy w tych językach są zapisywane z każdym pobranym plikiem",
@@ -1150,8 +1150,8 @@
       "subtitleLanguagesExplanation": "Napisy w tych językach są zapisywane z każdym pobranym plikiem, więc wyświetlają się bez połączenia.",
       "useProfileLanguages": "Użyj moich języków napisów",
       "storageHeader": "Pamięć",
-      "deleteAll": "Usuń wszystkie pobrane",
-      "deleteAllTitle": "Usunąć wszystkie pobrane?",
+      "deleteAll": "Usuń wszystkie pobrane pliki",
+      "deleteAllTitle": "Usunąć wszystkie pobrane pliki?",
       "deleteAllText": "Wszystkie pobrane pliki na tym urządzeniu zostaną usunięte ze wszystkich profili.",
       "deleteAllConfirm": "Usuń wszystko"
     },
@@ -1296,10 +1296,10 @@
     "switchAccount": {
       "title": "Usunąć niezsynchronizowane zmiany?",
       "message": {
-        "one": "To inne konto niż to, na które było zalogowane to urządzenie. ${n} zmiana wprowadzona tutaj na poprzednim koncie, na przykład postęp oglądania lub edycja biblioteki, nigdy do niego nie dotarła. Zalogowanie usunie ją trwale wraz z pozostałymi danymi poprzedniego konta na tym urządzeniu, w tym z pobranymi.",
-        "few": "To inne konto niż to, na które było zalogowane to urządzenie. ${n} zmiany wprowadzone tutaj na poprzednim koncie, na przykład postęp oglądania lub edycje biblioteki, nigdy do niego nie dotarły. Zalogowanie usunie je trwale wraz z pozostałymi danymi poprzedniego konta na tym urządzeniu, w tym z pobranymi.",
-        "many": "To inne konto niż to, na które było zalogowane to urządzenie. ${n} zmian wprowadzonych tutaj na poprzednim koncie, na przykład postęp oglądania lub edycje biblioteki, nigdy do niego nie dotarło. Zalogowanie usunie je trwale wraz z pozostałymi danymi poprzedniego konta na tym urządzeniu, w tym z pobranymi.",
-        "other": "To inne konto niż to, na które było zalogowane to urządzenie. ${n} zmian wprowadzonych tutaj na poprzednim koncie, na przykład postęp oglądania lub edycje biblioteki, nigdy do niego nie dotarło. Zalogowanie usunie je trwale wraz z pozostałymi danymi poprzedniego konta na tym urządzeniu, w tym z pobranymi."
+        "one": "To inne konto niż to, na które było zalogowane to urządzenie. ${n} zmiana wprowadzona tutaj na poprzednim koncie, na przykład postęp oglądania lub edycja biblioteki, nigdy do niego nie dotarła. Zalogowanie usunie ją trwale wraz z pozostałymi danymi poprzedniego konta na tym urządzeniu, w tym z pobranymi plikami.",
+        "few": "To inne konto niż to, na które było zalogowane to urządzenie. ${n} zmiany wprowadzone tutaj na poprzednim koncie, na przykład postęp oglądania lub edycje biblioteki, nigdy do niego nie dotarły. Zalogowanie usunie je trwale wraz z pozostałymi danymi poprzedniego konta na tym urządzeniu, w tym z pobranymi plikami.",
+        "many": "To inne konto niż to, na które było zalogowane to urządzenie. ${n} zmian wprowadzonych tutaj na poprzednim koncie, na przykład postęp oglądania lub edycje biblioteki, nigdy do niego nie dotarło. Zalogowanie usunie je trwale wraz z pozostałymi danymi poprzedniego konta na tym urządzeniu, w tym z pobranymi plikami.",
+        "other": "To inne konto niż to, na które było zalogowane to urządzenie. ${n} zmian wprowadzonych tutaj na poprzednim koncie, na przykład postęp oglądania lub edycje biblioteki, nigdy do niego nie dotarło. Zalogowanie usunie je trwale wraz z pozostałymi danymi poprzedniego konta na tym urządzeniu, w tym z pobranymi plikami."
       },
       "confirm": "Usuń i zaloguj się",
       "cancel": "Anuluj",
@@ -1415,11 +1415,11 @@
         "newOnly": "Profilem dziecięcym może zostać tylko nowy profil.",
         "capTitle": "Najwyższy sugerowany wiek",
         "capLittle": "Maluchy",
-        "capLittleAges": "Sugerowany 0+",
+        "capLittleAges": "Sugerowany wiek: 0+",
         "capKids": "Dzieci",
-        "capKidsAges": "Maluchy oraz sugerowany 6+",
+        "capKidsAges": "Maluchy oraz sugerowany wiek 6+",
         "capTeen": "Nastolatki",
-        "capTeenAges": "Dzieci oraz sugerowany 12+",
+        "capTeenAges": "Dzieci oraz sugerowany wiek 12+",
         "allowUnrated": "Zezwalaj na tytuły bez klasyfikacji",
         "allowUnratedNote": "Tytuły bez sugerowanego wieku. Gdy to jest wyłączone, rodzic zezwala na nie pojedynczo.",
         "homeRows": "Rzędy strony głównej",
@@ -1434,7 +1434,7 @@
         "remove": "Usuń ${title}",
         "leaving": "Wyjście z tego profilu wymaga PIN-u rodzica.",
         "off": "Linki, dodatki i większość ustawień są wyłączone.",
-        "addons": "Filmy pochodzą z dodatków tego profilu. Tortuga ich nie sprawdza."
+        "addons": "Materiały wideo pochodzą z dodatków tego profilu. Tortuga ich nie sprawdza."
       }
     },
     "avatar": {
@@ -1455,7 +1455,7 @@
   "kids": {
     "blocked": {
       "title": "Niedostępne w tym profilu",
-      "suggested": "Sugerowany ${age}+",
+      "suggested": "Sugerowany wiek: ${age}+",
       "byAddon": "Jego dodatek przeznacza go dla starszych widzów",
       "notRated": "Brak sugerowanego wieku",
       "byParent": "Zablokowane przez rodzica",
@@ -1615,8 +1615,8 @@
       "leaveHostTitle": "Opuścić pokój, aby dołączyć do pokoju ${code}? Jest na ${server}, nie na twoim serwerze przekaźnikowym. Ten pokój będzie działał dalej, a gospodarzem zostanie kolejna osoba."
     },
     "relay": {
-      "checking": "Sprawdzanie serwera…",
-      "unreachable": "Nie udało się połączyć z serwerem pod adresem ${server}.",
+      "checking": "Sprawdzanie serwera przekaźnikowego…",
+      "unreachable": "Nie udało się połączyć z serwerem przekaźnikowym pod adresem ${server}.",
       "retry": "Spróbuj ponownie",
       "title": "Serwer przekaźnikowy",
       "hint": "Serwer, przez który łączą się pokoje wspólnego oglądania. Pozostaw puste, aby używać publicznych serwerów Open Watch Party.",
@@ -1749,12 +1749,12 @@
       "roomNotFound": "Nie ma pokoju o tym kodzie.",
       "roomFull": "Ten pokój jest pełny.",
       "rateLimited": "Zbyt wiele prób. Odczekaj minutę i spróbuj ponownie.",
-      "connection": "Nie udało się połączyć z serwerem. Sprawdź połączenie.",
+      "connection": "Nie udało się połączyć z serwerem przekaźnikowym. Sprawdź połączenie.",
       "sessionLost": "Utracono połączenie z pokojem.",
       "ended": "Gospodarz zamknął pokój.",
       "roomLocked": "Ten pokój jest zablokowany.",
-      "relayFull": "Serwer jest pełny. Spróbuj ponownie później.",
-      "blocked": "Ten serwer nie akceptuje aplikacji Tortuga.",
+      "relayFull": "Serwer przekaźnikowy jest pełny. Spróbuj ponownie później.",
+      "blocked": "Ten serwer przekaźnikowy nie akceptuje aplikacji Tortuga.",
       "kicked": "Gospodarz usunął cię z pokoju.",
       "expired": "Pokój wygasł.",
       "replaced": "Dołączono do tego pokoju na innym urządzeniu."
@@ -1777,12 +1777,12 @@
       "other": "${n} odcinków"
     },
     "videos": {
-      "one": "${n} film",
-      "few": "${n} filmy",
-      "many": "${n} filmów",
-      "other": "${n} filmów"
+      "one": "${n} wideo",
+      "few": "${n} wideo",
+      "many": "${n} wideo",
+      "other": "${n} wideo"
     },
-    "otherVideos": "Inne filmy",
+    "otherVideos": "Inne wideo",
     "summary": "${count} · ${size}",
     "progress": "${done} z ${total}",
     "speed": "${speed}/s",
@@ -1806,7 +1806,7 @@
       "pickStream": "Wybierz źródło",
       "cancel": "Anuluj pobieranie",
       "delete": "Usuń pobrany plik",
-      "deleteGroup": "Usuń pobrane",
+      "deleteGroup": "Usuń pobrane pliki",
       "openDetail": "Przejdź do szczegółów"
     },
     "deleteConfirm": {
@@ -1859,8 +1859,8 @@
           "other": "${n} odcinków w pobranych pochodzi z funkcji „Pobieraj na bieżąco”. Usunąć je też?"
         },
         "messageNone": "Kolejne odcinki nie będą już pobierane.",
-        "keep": "Zachowaj pobrane",
-        "delete": "Usuń pobrane",
+        "keep": "Zachowaj pobrane pliki",
+        "delete": "Usuń pobrane pliki",
         "confirm": "Wyłącz",
         "cancel": "Anuluj"
       },
@@ -2011,7 +2011,7 @@
     "today": "Dzisiaj",
     "tomorrow": "Jutro",
     "emptyLibrary": "Dodaj seriale do biblioteki, aby zobaczyć tutaj ich odcinki.",
-    "noAddon": "Żaden z Twoich dodatków nie ma kalendarza dla seriali z Twojej biblioteki.",
+    "noAddon": "Żaden z twoich dodatków nie ma kalendarza dla seriali z twojej biblioteki.",
     "emptyMonth": "Brak odcinków.",
     "newEpisodes": {
       "one": "${n} nowy odcinek",
@@ -2028,7 +2028,7 @@
   },
   "watchlist": {
     "lists": "Listy serwisów śledzenia",
-    "hint": "Każda lista jest na Twoim koncie w danym serwisie. Biblioteka się nie zmienia.",
+    "hint": "Każda lista jest na twoim koncie w danym serwisie. Biblioteka się nie zmienia.",
     "add": "Dodaj do listy ${list}",
     "remove": "Usuń z listy ${list}",
     "trakt": "Trakt – Do obejrzenia",
@@ -2090,7 +2090,7 @@
         "many": "${kind}: pominięto ${n} źródeł",
         "other": "${kind}: pominięto ${n} źródła"
       },
-      "unsupportedHint": "Tortuga czyta katalogi dodatków i listy trackerów, nie te źródła. Zamiast nich użyj katalogu dodatku, na przykład od AIOMetadata lub MDBList.",
+      "unsupportedHint": "Tortuga czyta katalogi dodatków i listy serwisów śledzenia, nie te źródła. Zamiast nich użyj katalogu dodatku, na przykład od AIOMetadata lub MDBList.",
       "folderDropped": "Pominięto folder „${folder}” w „${collection}”: żadnego z jego źródeł nie da się odczytać",
       "collectionDropped": "Pominięto kolekcję „${title}”: żadnego z jej folderów nie da się odczytać",
       "tooLarge": "Nie zaimportowano kolekcji „${title}”: jest za duża, by ją synchronizować"
@@ -2208,7 +2208,7 @@
         "addons": "Katalogi dodatków",
         "trackers": "Śledzenie",
         "noAddons": "Żaden zainstalowany dodatek nie ma katalogu do dodania.",
-        "noTrackers": "Połącz serwis w Ustawienia → Śledzenie, aby dodać jego listy.",
+        "noTrackers": "Połącz serwis w sekcji Ustawienia → Śledzenie, aby dodać jego listy.",
         "listsFailed": "Nie można teraz odczytać list z ${service}.",
         "byLink": "Lista z ${service} przez link",
         "traktHint": "https://trakt.tv/users/…/lists/…",
