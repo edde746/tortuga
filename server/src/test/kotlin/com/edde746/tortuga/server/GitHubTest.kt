@@ -2,6 +2,7 @@ package com.edde746.tortuga.server
 
 import com.edde746.tortuga.server.auth.Secrets
 import com.edde746.tortuga.server.db.Database
+import com.edde746.tortuga.server.service.RefusedTokens
 import com.edde746.tortuga.server.support.FakeGitHub
 import com.edde746.tortuga.server.support.ServerTestContext
 import com.edde746.tortuga.server.support.TestPostgres
@@ -150,6 +151,19 @@ class GitHubTest {
         assertNull(old.codeChallenge)
         val oldProof = returnPage("code=${github.authorize("octocat")}&state=${old.state}").proof(old)
         handoff(old, oldProof).ok<GitHubHandoff>()
+    }
+
+    @Test
+    fun anAddressWhoseTokensGitHubKeepsRefusingWaitsOutTheHour() = serverTest(configure = { c, _ -> withGitHub(c) }) {
+        repeat(RefusedTokens.MOST) {
+            signInWith("gho_made-up$it").assertError(HttpStatusCode.Unauthorized, ApiErrorCode.INVALID_ID_TOKEN)
+        }
+        // GitHub isn't asked any more, so a token it would take is left as it is.
+        val token = github.token("octocat")
+        signInWith(token).assertError(HttpStatusCode.TooManyRequests, ApiErrorCode.RATE_LIMITED)
+        assertTrue(github.isLive(token))
+        clock.advance(Duration.ofHours(1))
+        signInWith(token).ok<SignInResponse>()
     }
 
     @Test

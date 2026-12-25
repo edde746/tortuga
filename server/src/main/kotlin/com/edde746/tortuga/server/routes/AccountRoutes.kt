@@ -2,6 +2,7 @@ package com.edde746.tortuga.server.routes
 
 import com.edde746.tortuga.server.Services
 import com.edde746.tortuga.server.http.bearer
+import com.edde746.tortuga.server.http.clientAddress
 import com.edde746.tortuga.server.http.notFound
 import com.edde746.tortuga.sync.api.DeviceList
 import com.edde746.tortuga.sync.api.LinkIdentityRequest
@@ -30,7 +31,7 @@ fun Route.accountRoutes(services: Services) {
         checkTokenSizes(request.idToken, request.nonce, request.authorizationCode)
         call.respond(
             services.accounts.linkIdentity(
-                bearer, request.provider, request.idToken, request.nonce, request.authorizationCode,
+                bearer, request.provider, request.idToken, request.nonce, request.authorizationCode, call.clientAddress,
             ),
         )
     }

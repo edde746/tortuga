@@ -4,6 +4,7 @@ import com.edde746.tortuga.server.Limits
 import com.edde746.tortuga.server.Services
 import com.edde746.tortuga.server.http.badRequest
 import com.edde746.tortuga.server.http.bearer
+import com.edde746.tortuga.server.http.clientAddress
 import com.edde746.tortuga.server.service.validate
 import com.edde746.tortuga.sync.api.RefreshRequest
 import com.edde746.tortuga.sync.api.SignInRequest
@@ -27,6 +28,7 @@ fun Route.authRoutes(services: Services) {
             call.respond(
                 services.accounts.signIn(
                     request.provider, request.idToken, request.nonce, request.authorizationCode, request.device,
+                    call.clientAddress,
                 ),
             )
         }

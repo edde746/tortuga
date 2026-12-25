@@ -202,7 +202,8 @@ flow is refused (an app from before PKCE sends no challenge, and its codes excha
 access token. TVs get GitHub's token from its
 device flow directly. The app then signs in (or links) with that token: the server resets it at GitHub
 (`PATCH /applications/{client_id}/token`), which refuses another app's token and ends the one the app sent, reads the
-primary verified email, and keys the identity on GitHub's numeric user id. It keeps only the token the reset issued,
+primary verified email, and keys the identity on GitHub's numeric user id. An address
+whose tokens GitHub refused ten times within an hour gets 429 until that hour is over. The server keeps only the token the reset issued,
 sealed under the data key like tracker tokens, to delete the user's grant of the app when GitHub is unlinked or the
 account deleted (`githubRevocation`: `revoked`, or `failed` when GitHub refused or wasn't reached, in which case the
 account is deleted all the same and the app points the user at GitHub's Settings → Applications).

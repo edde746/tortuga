@@ -29,8 +29,10 @@ import io.ktor.http.HttpStatusCode
 import java.sql.ResultSet
 import java.sql.SQLException
 import java.time.Clock
+import java.time.Instant
 import java.util.UUID
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.toJavaDuration
 import org.slf4j.LoggerFactory
@@ -67,6 +69,8 @@ class Accounts(
         val githubToken: String? = null,
     )
 
+    private val refusedTokens = RefusedTokens(clock)
+
     /** An identity row's account and its own id. */
     private class Owner(val accountId: UUID, val identityId: UUID)
 
@@ -94,8 +98,9 @@ class Accounts(
         nonce: String?,
         authorizationCode: String?,
         device: DeviceDescriptor,
+        address: String,
     ): SignInResponse {
-        val proof = prove(provider, idToken, nonce, authorizationCode)
+        val proof = prove(provider, idToken, nonce, authorizationCode, address)
         // Two first sign-ins of one identity can race to create it; the loser retries and finds the winner's account.
         repeat(2) { attempt ->
             try {
@@ -141,11 +146,12 @@ class Accounts(
         idToken: String,
         nonce: String?,
         authorizationCode: String?,
+        address: String,
     ): AccountInfo {
         // Checked before the proof spends the nonce, so a device told its access token expired refreshes it and
         // retries with the same ID token.
         val session = sessions.authenticate(bearer)
-        val proof = prove(provider, idToken, nonce, authorizationCode)
+        val proof = prove(provider, idToken, nonce, authorizationCode, address)
         return try {
             // As in signIn: the proof is spent, and a shed request would lose the token it holds.
             db.transaction(Duration.INFINITE) {
@@ -238,10 +244,11 @@ class Accounts(
     /**
      * Verifies [idToken], consumes its nonce (which an Apple token must carry), marks it used until the verifier stops
      * accepting it, and for Apple (when this server holds the key) exchanges the authorization code for the refresh
-     * token revocation needs. A GitHub [idToken] is an access token instead ([proveGitHub]).
+     * token revocation needs. A GitHub [idToken] is an access token instead ([proveGitHub]). [address] is the client's
+     * ([com.edde746.tortuga.server.http.clientAddress]).
      */
-    private suspend fun prove(provider: String, idToken: String, nonce: String?, authorizationCode: String?): Proof {
-        if (provider == IdentityProvider.GITHUB) return proveGitHub(idToken)
+    private suspend fun prove(provider: String, idToken: String, nonce: String?, authorizationCode: String?, address: String): Proof {
+        if (provider == IdentityProvider.GITHUB) return proveGitHub(idToken, address)
         val token = verifier.verify(provider, idToken)
         if (token.provider.id == IdentityProvider.APPLE && token.nonce == null) throw token.provider.refused("no nonce")
         db.transaction {
@@ -277,12 +284,20 @@ class Accounts(
 
     /**
      * Resets the GitHub [accessToken] at GitHub, which refuses another app's token and ends this one, so it signs in
-     * once; the identity is the numeric user id GitHub answers, with the primary verified email the new token reads.
+     * once; the identity is the numeric user id GitHub answers, with the primary verified email the new token reads. Only
+     * GitHub can tell a made-up token, and each asking may count toward what it allows this server's app for everyone: an
+     * [address] whose tokens it keeps refusing gets 429 without asking ([RefusedTokens]).
      */
-    private suspend fun proveGitHub(accessToken: String): Proof {
+    private suspend fun proveGitHub(accessToken: String, address: String): Proof {
         val client = github
             ?: throw ApiException(HttpStatusCode.BadRequest, ApiErrorCode.PROVIDER_NOT_ENABLED, "Provider not enabled")
-        val reset = client.resetToken(accessToken)
+        if (refusedTokens.exhausted(address)) {
+            throw ApiException(HttpStatusCode.TooManyRequests, ApiErrorCode.RATE_LIMITED, "Too many refused GitHub tokens")
+        }
+        val reset = client.resetToken(accessToken) ?: run {
+            refusedTokens.add(address)
+            throw ApiException(HttpStatusCode.Unauthorized, ApiErrorCode.INVALID_ID_TOKEN, "GitHub refused the token")
+        }
         return Proof(
             provider = IdentityProvider.GITHUB,
             issuer = client.issuer,
@@ -423,6 +438,40 @@ class Accounts(
          * can carry it.
          */
         val REVIEW_IDENTITY = Proof(provider = ReviewSignIn.PROVIDER, issuer = "tortuga:review", subject = "demo", email = null)
+    }
+}
+
+/**
+ * How many tokens GitHub refused from each client address within the hour that began with its first: [MOST], then the
+ * address waits for that hour's end. A person's sign-in sends a token GitHub has just issued.
+ */
+internal class RefusedTokens(private val clock: Clock) {
+    private class Window(val endsAt: Instant, var count: Int = 0)
+
+    /** By address, the oldest window first. */
+    private val windows = LinkedHashMap<String, Window>()
+
+    @Synchronized
+    fun exhausted(address: String): Boolean {
+        dropEnded()
+        return (windows[address]?.count ?: 0) >= MOST
+    }
+
+    @Synchronized
+    fun add(address: String) {
+        dropEnded()
+        windows.getOrPut(address) { Window(clock.instant() + WINDOW.toJavaDuration()) }.count++
+    }
+
+    private fun dropEnded() {
+        val now = clock.instant()
+        val oldest = windows.values.iterator()
+        while (oldest.hasNext() && !oldest.next().endsAt.isAfter(now)) oldest.remove()
+    }
+
+    companion object {
+        const val MOST = 10
+        private val WINDOW = 1.hours
     }
 }
 

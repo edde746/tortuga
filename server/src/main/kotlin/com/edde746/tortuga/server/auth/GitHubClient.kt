@@ -76,19 +76,17 @@ class GitHubClient(private val http: HttpClient, private val config: GitHubConfi
 
     /**
      * Resets [accessToken] at GitHub (`PATCH /applications/{client_id}/token`), which ends it and answers a new one
-     * with its user. 401 [ApiErrorCode.INVALID_ID_TOKEN] when GitHub doesn't hold it as this app's token (another
-     * app's, revoked, made up); 502 when GitHub is unreachable or fails.
+     * with its user. Null when GitHub doesn't hold it as this app's token (another app's, revoked, made up); 502 when
+     * GitHub is unreachable or fails.
      */
-    suspend fun resetToken(accessToken: String): ResetToken {
+    suspend fun resetToken(accessToken: String): ResetToken? {
         val answer = send("token reset") {
             http.prepareRequest("${config.apiUrl}/applications/${config.clientId}/token") {
                 method = HttpMethod.Patch
                 appCredentials(accessToken)
             }
         } ?: throw unavailable()
-        if (answer.status == HttpStatusCode.NotFound || answer.status == HttpStatusCode.UnprocessableEntity) {
-            throw ApiException(HttpStatusCode.Unauthorized, ApiErrorCode.INVALID_ID_TOKEN, "GitHub refused the token")
-        }
+        if (answer.status == HttpStatusCode.NotFound || answer.status == HttpStatusCode.UnprocessableEntity) return null
         if (answer.status != HttpStatusCode.OK) throw unavailable("token reset", answer.status)
         val json = parseObject(answer.body)
         val token = json?.string("token")
