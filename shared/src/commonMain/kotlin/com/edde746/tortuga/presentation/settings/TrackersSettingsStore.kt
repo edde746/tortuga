@@ -12,6 +12,7 @@ import com.edde746.tortuga.presentation.account.nextTickMillis
 import com.edde746.tortuga.presentation.account.remainingText
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
+import com.edde746.tortuga.strings.onLanguageChange
 import com.edde746.tortuga.sync.account.AccountError
 import com.edde746.tortuga.sync.account.signin.SignInPlatform
 import com.edde746.tortuga.trackers.SignInPrompt
@@ -110,6 +111,7 @@ class TrackersSettingsStore internal constructor(
     val state: StateFlow<TrackersSettingsUiState> = mutableState.asStateFlow()
 
     init {
+        scope.onLanguageChange(::publish)
         scope.launch {
             // A connection's row shows with its switches as stored, never with defaults in their place first.
             combine(accounts.observe(profileId), accounts.observeSwitches(profileId), ::Pair).collect { (stored, on) ->

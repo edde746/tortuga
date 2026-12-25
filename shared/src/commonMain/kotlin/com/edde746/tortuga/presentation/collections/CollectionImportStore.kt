@@ -11,6 +11,7 @@ import com.edde746.tortuga.net.WebUrl
 import com.edde746.tortuga.net.readBody
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
+import com.edde746.tortuga.strings.onLanguageChange
 import dev.edde746.trackers.catalog.TrackerCatalogSource
 import dev.edde746.trackers.trakt.TraktLists
 import io.ktor.client.HttpClient
@@ -62,6 +63,10 @@ class CollectionImportStore internal constructor(
 
     private val mutableState = MutableStateFlow(buildState())
     val state: StateFlow<CollectionImportUiState> = mutableState.asStateFlow()
+
+    init {
+        scope.onLanguageChange { show(summary?.takeIf { step is CollectionImportStep.Summary }?.let(::summaryStep) ?: step) }
+    }
 
     /** Reads the file at [url] (an `http` or `https` link). */
     fun fetch(url: String) {

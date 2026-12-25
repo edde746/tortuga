@@ -30,8 +30,10 @@ import com.edde746.tortuga.presentation.menu.MediaAction
 import com.edde746.tortuga.presentation.menu.MediaActions
 import com.edde746.tortuga.presentation.menu.WatchlistMarks
 import com.edde746.tortuga.presentation.settings.serviceName
+import com.edde746.tortuga.strings.InterfaceLocale
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
+import com.edde746.tortuga.strings.onLanguageChange
 import com.edde746.tortuga.trackers.catalog.stremioType
 import dev.edde746.trackers.catalog.TrackerCatalogSource
 import dev.edde746.trackers.trakt.TraktLists
@@ -285,6 +287,10 @@ class BoardStore internal constructor(
     val state: StateFlow<BoardUiState> = mutableState.asStateFlow()
 
     init {
+        scope.onLanguageChange {
+            reloadFailed()
+            rebuildRows()
+        }
         scope.launch {
             readingAddons(TAG) {
                 // A kids profile's preset rows replace the catalogs; nothing is requested before the profile is read.
@@ -360,7 +366,7 @@ class BoardStore internal constructor(
             }
         }
         scope.launch {
-            profileDownloads.map(::onTheirWay).distinctUntilChanged().collect {
+            combine(profileDownloads, InterfaceLocale.tag) { downloads, _ -> onTheirWay(downloads) }.distinctUntilChanged().collect {
                 onTheirWay = it
                 publish()
             }
@@ -583,8 +589,7 @@ class BoardStore internal constructor(
             continueWatchingKnown = false
             continueWatchingJob = scope.launch {
                 combine(
-                    continueWatchingItems
-                        .map { items -> items.map { it.toContinueWatchingCard() } }
+                    combine(continueWatchingItems, InterfaceLocale.tag) { items, _ -> items.map { it.toContinueWatchingCard() } }
                         .distinctUntilChanged()
                         .flowOn(parseDispatcher),
                     newEpisodes,

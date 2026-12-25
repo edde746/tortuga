@@ -6,6 +6,7 @@ import com.edde746.tortuga.data.settings.DeviceSettingsRepository
 import com.edde746.tortuga.format.formatByteSize
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.strings.T
+import com.edde746.tortuga.strings.onLanguageChange
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -44,6 +45,7 @@ class DeviceSettingsStore internal constructor(
     val state: StateFlow<DeviceSettingsUiState> = mutableState.asStateFlow()
 
     init {
+        scope.onLanguageChange(::publish)
         scope.launch {
             settings.observe().collect {
                 stored = it

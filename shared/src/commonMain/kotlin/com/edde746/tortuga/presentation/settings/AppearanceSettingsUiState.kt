@@ -41,7 +41,7 @@ data class PosterTemplateRow(
 interface AppearanceSettingsHost {
     /**
      * The profile's interface language changed on this screen to [tag] (BCP 47), or to the system's language for
-     * null: set `T.locale` now. The store republishes its text right after. (A change synced from another device
+     * null: set `T.locale` now. Every store makes its text again as it changes. (A change synced from another device
      * reaches the app through the settings flow, like any other setting.)
      */
     fun interfaceLanguageChanged(tag: String?)

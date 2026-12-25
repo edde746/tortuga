@@ -18,6 +18,7 @@ import com.edde746.tortuga.presentation.board.rowTitle
 import com.edde746.tortuga.presentation.board.typeLabel
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
+import com.edde746.tortuga.strings.onLanguageChange
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -240,6 +241,7 @@ class ProfileEditorStore internal constructor(
     val state: StateFlow<ProfileEditorUiState> = mutableState.asStateFlow()
 
     init {
+        scope.onLanguageChange(::publish)
         scope.launch {
             profiles.observeProfiles().collect { all ->
                 others = all.filter { it.id != profileId }

@@ -4,6 +4,7 @@ import com.edde746.tortuga.presentation.account.nextTickMillis
 import com.edde746.tortuga.presentation.account.remainingText
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
+import com.edde746.tortuga.strings.onLanguageChange
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -85,6 +86,7 @@ class ParentPinStore internal constructor(
     val state: StateFlow<ParentPinUiState> = mutableState.asStateFlow()
 
     init {
+        scope.onLanguageChange(::publish)
         scope.launch { pins.lockedUntil()?.let(::startLockout) }
     }
 

@@ -12,6 +12,7 @@ import com.edde746.tortuga.net.NetworkState
 import com.edde746.tortuga.presentation.settings.AccountText
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
+import com.edde746.tortuga.strings.onLanguageChange
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -72,6 +73,7 @@ class KeepSyncedStore internal constructor(
     val state: StateFlow<KeepSyncedUiState> = mutableState.asStateFlow()
 
     init {
+        scope.onLanguageChange(::publish)
         scope.launch {
             downloads.keepSyncedRules(profileId).collect {
                 all = it

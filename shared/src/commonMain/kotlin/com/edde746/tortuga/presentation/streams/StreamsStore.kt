@@ -38,6 +38,7 @@ import com.edde746.tortuga.presentation.players.PlayWithMenu
 import com.edde746.tortuga.presentation.players.playWithMenu
 import com.edde746.tortuga.presentation.settings.SettingChoiceOption
 import com.edde746.tortuga.strings.T
+import com.edde746.tortuga.strings.onLanguageChange
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -165,6 +166,7 @@ class StreamsStore internal constructor(
 
     /** "Play with…" over this device's player apps, built when they change. */
     private var playWith: PlayWithMenu? = null
+    private var players: List<PlayerApp> = emptyList()
 
     /** The addon whose groups alone the list shows ([selectAddon]), by transport URL; null for All. Not saved. */
     private var selectedAddon: String? = null
@@ -188,6 +190,10 @@ class StreamsStore internal constructor(
     private val retried = mutableMapOf<Int, Loadable<PreparedAnswer>>()
 
     init {
+        scope.onLanguageChange {
+            playerApps?.let { playWith = playWithMenu(players) }
+            load()
+        }
         scope.launch {
             settings.observe(profileId)
                 .distinctUntilChanged { old, new -> old.filterPart() == new.filterPart() && old.streamSort == new.streamSort }
@@ -218,6 +224,7 @@ class StreamsStore internal constructor(
         playerApps?.let { found ->
             scope.launch {
                 found.collect {
+                    players = it
                     playWith = playWithMenu(it)
                     publish()
                 }

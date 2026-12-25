@@ -32,6 +32,7 @@ import com.edde746.tortuga.presentation.menu.MediaActions
 import com.edde746.tortuga.presentation.menu.WatchlistMarks
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
+import com.edde746.tortuga.strings.onLanguageChange
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -145,6 +146,10 @@ class SearchStore internal constructor(
     val state: StateFlow<SearchUiState> = mutableState.asStateFlow()
 
     init {
+        scope.onLanguageChange {
+            titles = groupTitles(plan)
+            publish()
+        }
         scope.launch {
             recent = try {
                 deviceSettings.value(recentSetting)

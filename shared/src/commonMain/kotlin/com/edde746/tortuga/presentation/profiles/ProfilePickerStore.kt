@@ -7,6 +7,7 @@ import com.edde746.tortuga.presentation.account.nextTickMillis
 import com.edde746.tortuga.presentation.account.remainingText
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
+import com.edde746.tortuga.strings.onLanguageChange
 import com.edde746.tortuga.sync.account.AccountException
 import com.edde746.tortuga.sync.account.message
 import com.edde746.tortuga.sync.engine.SyncStatus
@@ -182,6 +183,7 @@ class ProfilePickerStore internal constructor(
     val state: StateFlow<ProfilePickerUiState> = mutableState.asStateFlow()
 
     init {
+        scope.onLanguageChange(::publish)
         gate.takeLockedProfile()?.let { id -> openPrompt(id) { gate.enterProfile(id) } }
         scope.launch {
             combine(profiles.observeProfiles(), gate.account.pulled, ::Pair).collect { (profiles, pulled) ->

@@ -23,6 +23,7 @@ import com.edde746.tortuga.presentation.menu.MediaAction
 import com.edde746.tortuga.presentation.menu.MediaActions
 import com.edde746.tortuga.presentation.menu.WatchlistMarks
 import com.edde746.tortuga.strings.T
+import com.edde746.tortuga.strings.onLanguageChange
 import dev.edde746.trackers.catalog.TrackerCatalogSource
 import dev.edde746.trackers.trakt.TraktLists
 import kotlinx.coroutines.CoroutineScope
@@ -107,6 +108,11 @@ class FolderStore internal constructor(
     val state: StateFlow<FolderUiState> = mutableState.asStateFlow()
 
     init {
+        scope.onLanguageChange {
+            // A failure's words are the row's as it failed.
+            sources.mapNotNull { it.row }.filter { it.status is RowStatus.Failed }.forEach { it.load() }
+            publish()
+        }
         scope.launch {
             collections.collect { list ->
                 val collection = list.firstOrNull { it.id == collectionId }

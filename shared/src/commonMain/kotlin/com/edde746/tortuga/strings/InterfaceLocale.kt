@@ -1,8 +1,11 @@
 package com.edde746.tortuga.strings
 
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.dropWhile
+import kotlinx.coroutines.launch
 
 /**
  * Which language the interface is in, and the observable behind `T.locale`. The platform reports the system's
@@ -146,6 +149,15 @@ object InterfaceLocale {
 
     // The scripts of the languages this build can show are Arabic only; the rest are for when a language is added.
     private val RIGHT_TO_LEFT = setOf("ar", "fa", "he", "ur", "ps", "sd", "ug", "yi", "dv")
+}
+
+/**
+ * Runs [reword] in this scope whenever the interface language changes from now on: for a store whose state holds words
+ * made in it. In a store's `init`, before its first state's language can have changed.
+ */
+internal fun CoroutineScope.onLanguageChange(reword: () -> Unit) {
+    val worded = InterfaceLocale.tag.value
+    launch { InterfaceLocale.tag.dropWhile { it == worded }.collect { reword() } }
 }
 
 /** How times of day are written: in [locale], with 24 hours or 12 ([hours24]; null: as the locale's region has it). */

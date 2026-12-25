@@ -3,6 +3,7 @@ package com.edde746.tortuga.presentation.account
 import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
+import com.edde746.tortuga.strings.onLanguageChange
 import com.edde746.tortuga.sync.account.AccountError
 import com.edde746.tortuga.sync.account.AccountException
 import com.edde746.tortuga.sync.account.LocalOnlyData
@@ -157,6 +158,10 @@ class SignInStore internal constructor(
     private var discardAnswer: CompletableDeferred<Boolean>? = null
 
     init {
+        scope.onLanguageChange {
+            mutableState.update { it.copy(server = it.server.copy(text = serverText(it.server.label))) }
+            loadOptions()
+        }
         loadOptions()
     }
 
@@ -374,4 +379,6 @@ class SignInStore internal constructor(
 }
 
 private fun serverState(url: ServerUrl, custom: Boolean, editing: Boolean, field: String, checking: Boolean, error: String?) =
-    SignInServerUiState(displayHost(url.value), T.account.signIn.server(isolate(displayHost(url.value))), custom, editing, field, checking, error)
+    displayHost(url.value).let { SignInServerUiState(it, serverText(it), custom, editing, field, checking, error) }
+
+private fun serverText(label: String): String = T.account.signIn.server(isolate(label))

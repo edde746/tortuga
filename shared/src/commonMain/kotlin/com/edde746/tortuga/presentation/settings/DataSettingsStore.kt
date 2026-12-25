@@ -18,6 +18,7 @@ import com.edde746.tortuga.presentation.calendar.localDay
 import com.edde746.tortuga.presentation.detail.DetailText
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
+import com.edde746.tortuga.strings.onLanguageChange
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -77,6 +78,7 @@ class DataSettingsStore internal constructor(
     val state: StateFlow<DataSettingsUiState> = mutableState.asStateFlow()
 
     init {
+        scope.onLanguageChange(::publish)
         scope.launch {
             profiles.observeProfiles().collect {
                 local = it

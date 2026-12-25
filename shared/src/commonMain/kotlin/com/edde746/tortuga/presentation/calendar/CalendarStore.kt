@@ -14,6 +14,7 @@ import com.edde746.tortuga.presentation.detail.DetailText
 import com.edde746.tortuga.presentation.detail.hidesSpoilers
 import com.edde746.tortuga.strings.InterfaceLocale
 import com.edde746.tortuga.strings.T
+import com.edde746.tortuga.strings.onLanguageChange
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -75,6 +76,7 @@ class CalendarStore internal constructor(
     val state: StateFlow<CalendarUiState> = mutableState.asStateFlow()
 
     init {
+        scope.onLanguageChange(::publish)
         scope.launch {
             library.map { items -> items.filter { it.onCalendar }.let { titles -> titles.isNotEmpty() to titles.any { it.type != "movie" } } }
                 .distinctUntilChanged()

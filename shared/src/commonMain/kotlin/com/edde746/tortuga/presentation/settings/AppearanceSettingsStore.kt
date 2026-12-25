@@ -6,6 +6,7 @@ import com.edde746.tortuga.data.settings.SettingsRepository
 import com.edde746.tortuga.log.Redactor
 import com.edde746.tortuga.presentation.board.PosterTemplate
 import com.edde746.tortuga.strings.T
+import com.edde746.tortuga.strings.onLanguageChange
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -46,6 +47,7 @@ class AppearanceSettingsStore internal constructor(
     val state: StateFlow<AppearanceSettingsUiState> = mutableState.asStateFlow()
 
     init {
+        scope.onLanguageChange(::publish)
         scope.launch {
             settings.observe(profileId).collect {
                 if (it != stored) {
@@ -104,7 +106,6 @@ class AppearanceSettingsStore internal constructor(
         scope.save(notice) {
             settings.set(profileId, ProfileSetting.InterfaceLanguage, tag)
             host.interfaceLanguageChanged(tag)
-            publish()
         }
     }
 

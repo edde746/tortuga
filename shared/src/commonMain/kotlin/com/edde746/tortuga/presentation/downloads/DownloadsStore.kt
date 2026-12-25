@@ -16,6 +16,7 @@ import com.edde746.tortuga.presentation.board.shownProgress
 import com.edde746.tortuga.presentation.detail.hidesSpoilers
 import com.edde746.tortuga.presentation.players.playWithMenu
 import com.edde746.tortuga.strings.T
+import com.edde746.tortuga.strings.onLanguageChange
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -113,6 +114,7 @@ class DownloadsStore internal constructor(
     val state: StateFlow<DownloadsUiState> = mutableState.asStateFlow()
 
     init {
+        scope.onLanguageChange(::publish)
         scope.launch {
             titles.downloads().collect {
                 all = it

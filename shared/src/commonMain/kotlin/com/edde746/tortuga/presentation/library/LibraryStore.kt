@@ -18,6 +18,7 @@ import com.edde746.tortuga.presentation.menu.mediaMenu
 import com.edde746.tortuga.presentation.menu.menuDownload
 import com.edde746.tortuga.presentation.player.localeOrder
 import com.edde746.tortuga.strings.T
+import com.edde746.tortuga.strings.onLanguageChange
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -86,6 +87,7 @@ class LibraryStore internal constructor(
     val state: StateFlow<LibraryUiState> = mutableState.asStateFlow()
 
     init {
+        scope.onLanguageChange(::publish)
         scope.launch {
             items.collect {
                 all = it

@@ -69,6 +69,7 @@ import com.edde746.tortuga.presentation.profiles.ParentCheck
 import com.edde746.tortuga.presentation.settings.save
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
+import com.edde746.tortuga.strings.onLanguageChange
 import com.edde746.tortuga.trackers.TrackerCoordinator
 import com.edde746.tortuga.trackers.UserScore
 import com.edde746.tortuga.trackers.UserScoreState
@@ -594,6 +595,10 @@ class DetailStore internal constructor(
     private var loadJob: Job? = null
 
     init {
+        scope.onLanguageChange {
+            headerSource = null
+            publish()
+        }
         followItem(null)
         scope.launch {
             settings.collect {

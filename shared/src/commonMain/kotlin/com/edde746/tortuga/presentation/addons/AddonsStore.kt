@@ -21,6 +21,7 @@ import com.edde746.tortuga.presentation.board.typeLabel
 import com.edde746.tortuga.presentation.board.typeOrder
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
+import com.edde746.tortuga.strings.onLanguageChange
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -120,6 +121,7 @@ class AddonsStore internal constructor(
     val state: StateFlow<AddonsUiState> = mutableState.asStateFlow()
 
     init {
+        scope.onLanguageChange { if (browseError != null) loadBrowse(again = true) else publish() }
         scope.launch {
             registry.installed.collect { profileAddons ->
                 val addons = profileAddons.map { it.descriptor }

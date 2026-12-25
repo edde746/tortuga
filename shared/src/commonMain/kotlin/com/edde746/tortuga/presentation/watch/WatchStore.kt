@@ -6,6 +6,7 @@ import com.edde746.tortuga.data.settings.RecentRoom
 import com.edde746.tortuga.presentation.settings.AccountText
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
+import com.edde746.tortuga.strings.onLanguageChange
 import com.edde746.tortuga.watch.WatchControlMode
 import com.edde746.tortuga.watch.WatchPlayback
 import com.edde746.tortuga.watch.WatchState
@@ -58,6 +59,7 @@ class WatchStore internal constructor(
     val state: StateFlow<WatchLobbyUiState> = mutableState.asStateFlow()
 
     init {
+        scope.onLanguageChange(::publish)
         scope.launch {
             combine(watch.state, watch.recentRooms, playback.attached, playback.searchFailed) { state, rooms, attached, failed ->
                 recent = rooms

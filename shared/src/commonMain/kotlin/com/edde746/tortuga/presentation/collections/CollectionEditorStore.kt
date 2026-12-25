@@ -24,6 +24,7 @@ import com.edde746.tortuga.presentation.settings.SettingToggleRow
 import com.edde746.tortuga.presentation.settings.serviceName
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
+import com.edde746.tortuga.strings.onLanguageChange
 import com.edde746.tortuga.trackers.catalog.stremioType
 import dev.edde746.trackers.TrackerException
 import dev.edde746.trackers.TrackerService
@@ -124,6 +125,7 @@ class CollectionEditorStore internal constructor(
     val state: StateFlow<CollectionEditorUiState> = mutableState.asStateFlow()
 
     init {
+        scope.onLanguageChange(::publish)
         if (collectionId != null) {
             scope.launch {
                 val collection = collections.collections(profileId).firstOrNull { it.id == collectionId }

@@ -11,6 +11,7 @@ import com.edde746.tortuga.playback.SystemCaptionStyle
 import com.edde746.tortuga.playback.SystemMediaAccessibility
 import com.edde746.tortuga.playback.of
 import com.edde746.tortuga.strings.T
+import com.edde746.tortuga.strings.onLanguageChange
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -50,6 +51,7 @@ class SubtitleSettingsStore internal constructor(
     val state: StateFlow<SubtitleSettingsUiState> = mutableState.asStateFlow()
 
     init {
+        scope.onLanguageChange(::publish)
         scope.launch {
             settings.observe().collect {
                 stored = it

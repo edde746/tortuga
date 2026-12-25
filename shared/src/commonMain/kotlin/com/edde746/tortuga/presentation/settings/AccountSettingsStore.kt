@@ -3,6 +3,7 @@ package com.edde746.tortuga.presentation.settings
 import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
+import com.edde746.tortuga.strings.onLanguageChange
 import com.edde746.tortuga.sync.account.AccountError
 import com.edde746.tortuga.sync.account.AccountException
 import com.edde746.tortuga.sync.account.AccountState
@@ -96,6 +97,10 @@ class AccountSettingsStore internal constructor(
     val state: StateFlow<AccountSettingsUiState> = mutableState.asStateFlow()
 
     init {
+        scope.onLanguageChange {
+            if (linkStep is LinkApprovalStep.Confirm) incoming?.let { linkStep = confirmStep(it) }
+            if (loadError != null) refresh() else publish()
+        }
         scope.launch {
             var previous: AccountState? = null
             account.state.collect { state ->
@@ -327,15 +332,7 @@ class AccountSettingsStore internal constructor(
             try {
                 val link = claimed()
                 incoming = link
-                val text = T.settings.account.link
-                linkStep = LinkApprovalStep.Confirm(
-                    code = link.code,
-                    deviceName = link.deviceName,
-                    devicePlatform = AccountText.platform(link.platform),
-                    question = text.question(isolate(link.deviceName)),
-                    check = text.check,
-                    consequence = text.consequence,
-                )
+                linkStep = confirmStep(link)
                 expiryJob = scope.launch {
                     delay((link.expiresAtMillis - now()).coerceAtLeast(0))
                     if (incoming === link && linkStep is LinkApprovalStep.Confirm) {
@@ -349,6 +346,18 @@ class AccountSettingsStore internal constructor(
             }
             publish()
         }
+    }
+
+    private fun confirmStep(link: IncomingDeviceLink): LinkApprovalStep.Confirm {
+        val text = T.settings.account.link
+        return LinkApprovalStep.Confirm(
+            code = link.code,
+            deviceName = link.deviceName,
+            devicePlatform = AccountText.platform(link.platform),
+            question = text.question(isolate(link.deviceName)),
+            check = text.check,
+            consequence = text.consequence,
+        )
     }
 
     private fun answer(approve: Boolean) {

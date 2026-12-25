@@ -10,6 +10,7 @@ import com.edde746.tortuga.downloads.DownloadManager
 import com.edde746.tortuga.downloads.DownloadStorage
 import com.edde746.tortuga.presentation.downloads.DownloadRows
 import com.edde746.tortuga.strings.T
+import com.edde746.tortuga.strings.onLanguageChange
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -56,6 +57,7 @@ class DownloadSettingsStore internal constructor(
     val state: StateFlow<DownloadSettingsUiState> = mutableState.asStateFlow()
 
     init {
+        scope.onLanguageChange(::publish)
         scope.launch {
             deviceSettings.observe().collect {
                 stored = it

@@ -39,6 +39,7 @@ import com.edde746.tortuga.playback.subtitles.ExternalSubtitle
 import com.edde746.tortuga.presentation.watch.PlayerWatchUi
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
+import com.edde746.tortuga.strings.onLanguageChange
 import com.edde746.tortuga.watch.RoomPlayer
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -322,6 +323,7 @@ class PlayerStore(
     internal val userPauses: SharedFlow<Unit> = mutableUserPauses.asSharedFlow()
 
     init {
+        scope.onLanguageChange { update {} }
         scope.launch { session.engineState.collect(::onEngineState) }
         scope.launch { session.info.collect(::onSessionInfo) }
         scope.launch { session.notices.collect { text -> update { showOsd(text) } } }

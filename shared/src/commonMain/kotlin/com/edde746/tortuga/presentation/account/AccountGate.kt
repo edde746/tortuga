@@ -10,6 +10,7 @@ import com.edde746.tortuga.data.settings.DeviceSettingsRepository
 import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.presentation.profiles.PinThrottle
 import com.edde746.tortuga.strings.T
+import com.edde746.tortuga.strings.onLanguageChange
 import com.edde746.tortuga.sync.account.AccountState
 import com.edde746.tortuga.sync.account.SignedOutReason
 import com.edde746.tortuga.sync.account.SyncAccount
@@ -115,6 +116,7 @@ class AccountGate internal constructor(
     val state: StateFlow<AccountGateUiState> = mutableState.asStateFlow()
 
     init {
+        scope.onLanguageChange(::publish)
         scope.launch {
             try {
                 startup()

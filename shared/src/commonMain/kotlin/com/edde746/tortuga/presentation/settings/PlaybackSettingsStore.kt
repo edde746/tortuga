@@ -11,6 +11,7 @@ import com.edde746.tortuga.input.InputProfile
 import com.edde746.tortuga.input.VideoClickAction
 import com.edde746.tortuga.playback.streams.StreamFilter
 import com.edde746.tortuga.strings.T
+import com.edde746.tortuga.strings.onLanguageChange
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -54,6 +55,7 @@ class PlaybackSettingsStore internal constructor(
     val state: StateFlow<PlaybackSettingsUiState> = mutableState.asStateFlow()
 
     init {
+        scope.onLanguageChange(::publish)
         scope.launch {
             settings.observe(profileId).collect {
                 stored = it

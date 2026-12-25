@@ -16,6 +16,7 @@ import com.edde746.tortuga.strings.InterfaceLocale
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.TimeFormat
 import com.edde746.tortuga.strings.isolate
+import com.edde746.tortuga.strings.onLanguageChange
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -83,6 +84,7 @@ class GuideStore internal constructor(
     val state: StateFlow<GuideUiState> = mutableState.asStateFlow()
 
     init {
+        scope.onLanguageChange(::publish)
         scope.launch {
             readingAddons(TAG) { installedAddons.collect(::onAddons) } ?: run {
                 addonsUnreadable = true

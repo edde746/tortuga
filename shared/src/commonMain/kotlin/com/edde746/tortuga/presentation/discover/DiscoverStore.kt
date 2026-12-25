@@ -38,6 +38,7 @@ import com.edde746.tortuga.presentation.menu.WatchlistMarks
 import com.edde746.tortuga.presentation.settings.serviceName
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
+import com.edde746.tortuga.strings.onLanguageChange
 import com.edde746.tortuga.trackers.catalog.previews
 import com.edde746.tortuga.trackers.catalog.stremioType
 import dev.edde746.trackers.TrackerService
@@ -237,6 +238,10 @@ class DiscoverStore internal constructor(
     val state: StateFlow<DiscoverUiState> = mutableState.asStateFlow()
 
     init {
+        scope.onLanguageChange {
+            reloadFailed()
+            publish()
+        }
         scope.launch {
             readingAddons(TAG) { installedAddons.collect(::onAddons) } ?: run {
                 addonsUnreadable = true

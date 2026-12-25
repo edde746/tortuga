@@ -2,6 +2,7 @@ package com.edde746.tortuga.presentation.account
 
 import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.strings.T
+import com.edde746.tortuga.strings.onLanguageChange
 import com.edde746.tortuga.sync.account.AccountError
 import com.edde746.tortuga.sync.account.AccountException
 import com.edde746.tortuga.sync.account.AccountState
@@ -98,6 +99,7 @@ class IdentityLinkStore internal constructor(
     }
 
     init {
+        scope.onLanguageChange(::load)
         load()
     }
 

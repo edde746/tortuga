@@ -11,6 +11,7 @@ import com.edde746.tortuga.playback.players.PlayerAppProgress
 import com.edde746.tortuga.playback.players.PlayerAppTemplates
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
+import com.edde746.tortuga.strings.onLanguageChange
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -54,6 +55,7 @@ class PlayerSettingsStore internal constructor(
     val state: StateFlow<PlayerSettingsUiState> = mutableState.asStateFlow()
 
     init {
+        scope.onLanguageChange(::publish)
         scope.launch { merge(catalog.players, catalog.settings, catalog.detecting, catalog.known).collect { publish() } }
     }
 

@@ -27,6 +27,7 @@ import com.edde746.tortuga.presentation.collections.CollectionEditorStore
 import com.edde746.tortuga.presentation.collections.CollectionImportStore
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
+import com.edde746.tortuga.strings.onLanguageChange
 import dev.edde746.trackers.TrackerService
 import dev.edde746.trackers.catalog.TrackerCatalogSource
 import kotlinx.coroutines.CoroutineScope
@@ -158,6 +159,7 @@ class HomeSettingsStore internal constructor(
     val state: StateFlow<HomeSettingsUiState> = mutableState.asStateFlow()
 
     init {
+        scope.onLanguageChange(::publish)
         scope.launch {
             readingAddons(TAG) {
                 installedAddons.collect { addons ->

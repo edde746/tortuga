@@ -10,6 +10,7 @@ import com.edde746.tortuga.presentation.profiles.ProfileAvatars
 import com.edde746.tortuga.presentation.profiles.profileInitial
 import com.edde746.tortuga.secrets.SecretStore
 import com.edde746.tortuga.strings.T
+import com.edde746.tortuga.strings.onLanguageChange
 import com.edde746.tortuga.sync.engine.SyncEngine
 import com.edde746.tortuga.trackers.TrackerAccounts
 import dev.edde746.trackers.TrackerService
@@ -82,6 +83,7 @@ class SettingsStore internal constructor(
     val state: StateFlow<SettingsUiState> = mutableState.asStateFlow()
 
     init {
+        scope.onLanguageChange(::publish)
         scope.launch {
             profiles.observeProfile(profileId).collect {
                 profile = it
