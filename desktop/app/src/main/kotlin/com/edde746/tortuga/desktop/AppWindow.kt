@@ -134,7 +134,8 @@ internal class AppWindow(private val test: TestLaunch?) {
                 // An exception in Compose's frame (its layout or drawing, input) goes where an uncaught one on the UI
                 // thread goes (stderr, crash reports) and the window keeps drawing; so does a failure of the window
                 // while it runs, before its Failure close request. One that stops Compose's recomposer (thrown while
-                // composing or in an effect) ends the window with a Failure close request.
+                // composing or in an effect) ends the window with a Failure close request, and one before onReady has
+                // returned, the first frame's included, ends this call.
                 exceptionHandler = { e -> Thread.currentThread().let { it.uncaughtExceptionHandler.uncaughtException(it, e) } },
                 onCloseRequest = { reason -> onClose(reason) },
                 onReady = { scope ->

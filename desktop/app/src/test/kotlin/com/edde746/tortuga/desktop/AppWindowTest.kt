@@ -19,6 +19,7 @@ import java.lang.foreign.ValueLayout.JAVA_LONG
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -26,7 +27,7 @@ import kotlin.test.assertTrue
 
 class AppWindowTest {
     /**
-     * An exception in one of the window's frames is reported once, as an uncaught one, and the window goes on drawing.
+     * An exception in a frame of the open window is reported once, as an uncaught one, and the window goes on drawing.
      * Where compose-dcomp opens a window: Windows, or Linux in a Wayland session.
      */
     @Test
@@ -35,6 +36,7 @@ class AppWindowTest {
         val reported = CopyOnWriteArrayList<Throwable>()
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { _, e -> reported += e }
+        val throwNext = AtomicBoolean()
         val drawnAfter = CountDownLatch(1)
         var thrown = false
         val window = AppWindow(test = null)
@@ -45,16 +47,17 @@ class AppWindowTest {
             Box(
                 Modifier.fillMaxSize().drawBehind {
                     tick
-                    if (!thrown) {
+                    if (throwNext.getAndSet(false)) {
                         thrown = true
                         throw IllegalStateException("a frame that throws")
                     }
-                    drawnAfter.countDown()
+                    if (thrown) drawnAfter.countDown()
                 },
             )
         }
         try {
             window.open {
+                throwNext.set(true)
                 assertTrue(drawnAfter.await(10, TimeUnit.SECONDS), "no frame was drawn after the exception (thrown: $thrown)")
                 assertEquals(1, reported.count { it.message == "a frame that throws" }, "the exception wasn't reported once: $reported")
             }
