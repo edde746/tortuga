@@ -245,6 +245,10 @@ struct PlayerScreen: View {
             _ = store.onInput(event: InputEventFocusMove.shared)
             return .ignored
         }
+        // The player's keys, from the video and from a focused control, which keeps those that work it.
+        .onKeyPress(phases: .all) { [focus = $focus] press in
+            Self.handle(press, onControl: focus.wrappedValue != .video, to: store) ? .handled : .ignored
+        }
         // Over the video the pointer goes with the controls; moving it brings both back (a pointer move).
         .onChange(of: state.controlsVisible) { _, visible in NSCursor.setHiddenUntilMouseMoves(!visible) }
         // The window's toolbar and title step aside for the player's own; its buttons come and go with the controls,
@@ -266,8 +270,8 @@ struct PlayerScreen: View {
         // menu buttons keep their menus as they opened (`PlayerMenuTracking.tracking`).
         .onReceive(NotificationCenter.default.publisher(for: NSMenu.didBeginTrackingNotification)) { notification in
             if Self.isPlayerMenu(notification) { PlayerMenuTracking.tracking += 1 }
-            guard Self.isPopUpMenu(notification), store.state.value.menu == nil, let menu = PlayerMenuTracking.hovered else { return }
-            store.dispatch(command: PlayerCommandOpenMenu(menu: menu))
+            guard Self.isPopUpMenu(notification), store.state.value.menu == nil else { return }
+            store.dispatch(command: PlayerCommandOpenMenu(menu: PlayerMenuTracking.hovered ?? .options))
         }
         .onReceive(NotificationCenter.default.publisher(for: NSMenu.didEndTrackingNotification)) { notification in
             if Self.isPlayerMenu(notification) { PlayerMenuTracking.tracking -= 1 }
@@ -311,6 +315,20 @@ struct PlayerScreen: View {
     #endif
 
     #if os(macOS)
+    /// A key press, to the store. `onControl`: a control has the keyboard, not the video; the arrows, Space, Return and
+    /// Tab going down are its own.
+    private static func handle(_ press: KeyPress, onControl: Bool, to store: PlayerStore) -> Bool {
+        guard let pressed = PressedKey(press) else { return false }
+        if press.phase == .up { return PlayerKeys.up(pressed.key, to: store) }
+        if onControl {
+            switch pressed.key {
+            case .up, .down, .left, .right, .space, .select, .tab: return false
+            default: break
+            }
+        }
+        return PlayerKeys.down(pressed.key, modifiers: pressed.modifiers, repeat: press.phase == .repeat, to: store)
+    }
+
     /// A pop-up menu (the controls' menus), not the menu bar's.
     private static func isPopUpMenu(_ notification: Notification) -> Bool {
         guard let menu = notification.object as? NSMenu else { return false }
@@ -364,7 +382,6 @@ private struct PlayerInputLayer: View {
     #endif
 
     #if os(macOS)
-    @FocusState private var focused: Bool
     /// The pointer is on the video, not on the controls over it: the scroll wheel there is the player's
     /// (`PlayerScrollWheel`).
     @State private var pointerOnVideo = false
@@ -425,16 +442,17 @@ private struct PlayerInputLayer: View {
                 }
                 .focusable()
                 .focusEffectDisabled()
-                .focused($focused)
-                // The Playback menu's player while the video has the keyboard, as the keys do.
+                .focused(focus, equals: .video)
+                // The Playback menu's player while the video has the keyboard.
                 .focusedValue(\.playbackCommands, commands)
-                .onKeyPress(phases: .all) { press in
-                    handle(press) ? .handled : .ignored
+                .onAppear { focus.wrappedValue = .video }
+                // Keys must keep reaching the store: the video takes focus back when the delay popover, which a click
+                // moved focus into, closes, and when the controls hide, a focused one with them. A system menu's
+                // button keeps the focus it was opened with.
+                .onChange(of: state.menu) { old, menu in
+                    if menu == nil, old?.isNativeMenu != true { focus.wrappedValue = .video }
                 }
-                .onAppear { focused = true }
-                // Keys must keep reaching the store: when the delay popover, which a click moved focus into, closes,
-                // the video takes focus back.
-                .onChange(of: state.menu) { _, menu in if menu == nil { focused = true } }
+                .onChange(of: state.controlsVisible) { _, visible in if !visible { focus.wrappedValue = .video } }
                 #else
                 // A pinch zooms the picture (the store's zoom from the pinch's start, by the pinch's scale), beside the
                 // taps.
@@ -553,14 +571,6 @@ private struct PlayerInputLayer: View {
     /// The least edge the system swipes from: about the status bar's height (20–24 pt with no sensor housing in it)
     /// and the home indicator's area (21 pt in landscape, 34 pt upright on an iPhone), with room for a finger's width.
     private static let systemEdge: CGFloat = 30
-    #endif
-
-    #if os(macOS)
-    private func handle(_ press: KeyPress) -> Bool {
-        guard let pressed = PressedKey(press) else { return false }
-        if press.phase == .up { return PlayerKeys.up(pressed.key, to: store) }
-        return PlayerKeys.down(pressed.key, modifiers: pressed.modifiers, repeat: press.phase == .repeat, to: store)
-    }
     #endif
 }
 

@@ -863,8 +863,9 @@ private struct DelayPopover: View {
 
 #if os(macOS)
 /// The Mac's menus report no opening of their own: `PlayerScreen` hears AppKit's menu tracking, and the menu button the
-/// pointer was last over tells which menu it is; it counts the player's menus AppKit tracks (a submenu as one of its
-/// own), which keep what they show meanwhile (`PlayerOptionsButton`'s `==`).
+/// pointer was last over tells which menu it is. Over none (a menu opened from the keyboard) it counts as the options
+/// menu: what matters is that the store has a menu open, which keeps the controls up. It counts the player's menus AppKit
+/// tracks (a submenu as one of its own), which keep what they show meanwhile (`PlayerOptionsButton`'s `==`).
 @MainActor
 enum PlayerMenuTracking {
     static var hovered: PlayerMenu?

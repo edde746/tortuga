@@ -548,6 +548,48 @@ extension PlayerTests {
         require("streams.row.1", "Escape returns to the Streams screen")
     }
 
+    /// The remux playing with the controls hidden (the pointer out of the window): Tab, which has no control to go to,
+    /// leaves the keyboard to the player, not to a list of the screens under it: 0 still jumps to the start.
+    func testTabLeavesTheKeyboardToThePlayer() throws {
+        try launchDev(addon: true, open: ["streams:movie:tt0111161:tt0111161"])
+        ready(require("streams.row.0", timeout: 60, "the Streams screen lists the remux")).click()
+        require("player.video", "a click on the remux stream opens the player")
+        requirePlayback(8, timeout: 90)
+        pointerOutOfTheWindow()
+        requireGone("player.playPause", timeout: 5, "the controls, the pointer out of the window")
+        app.typeKey(.tab, modifierFlags: [])
+        app.typeKey("0", modifierFlags: [])
+        if !waitUntil(3, { (playerPosition() ?? 99) < 5 }) { fail("0 after Tab leaves the video at \(playerPosition() ?? 0) s") }
+    }
+
+    /// With the system's Keyboard navigation (System Settings, Keyboard; the test needs it on), Tab moves the keyboard to
+    /// the speed button of the playing remux, where 0 still jumps to the start. Space opens its menu, under which the
+    /// controls stay past the 3 s they hide after; closed by Escape, they hide, and Space pauses again.
+    func testKeyboardNavigationKeepsTheKeysAndTheControls() throws {
+        try XCTSkipUnless(NSApplication.shared.isFullKeyboardAccessEnabled, "Keyboard navigation is off on this Mac")
+        try launchDev(addon: true, open: ["streams:movie:tt0111161:tt0111161"])
+        ready(require("streams.row.0", timeout: 60, "the Streams screen lists the remux")).click()
+        let video = require("player.video", "a click on the remux stream opens the player")
+        requirePlayback(8, timeout: 90)
+        showControls(video)
+        let speed = element("player.speed")
+        func focused() -> Bool { speed.exists && speed.value(forKey: "hasKeyboardFocus") as? Bool == true }
+        for _ in 0..<20 where !focused() { app.typeKey(.tab, modifierFlags: []) }
+        if !focused() { return fail("Tab doesn't reach the speed button") }
+        app.typeKey("0", modifierFlags: [])
+        if !waitUntil(3, { (playerPosition() ?? 99) < 5 }) { fail("0 with the speed button focused leaves the video at \(playerPosition() ?? 0) s") }
+        app.typeKey(" ", modifierFlags: [])
+        let entry = menuEntry("1.5×", "Space on the speed button opens its menu")
+        if !holds(for: 5, { entry.exists && speed.exists }) { fail("the controls hide under the open speed menu") }
+        shot("menu opened by the keyboard")
+        app.typeKey(.escape, modifierFlags: [])
+        requireGone("player.playPause", timeout: 10, "with the menu closed the controls hide")
+        app.typeKey(" ", modifierFlags: [])
+        if !waitUntil(5, { element("player.playPause").exists && element("player.playPause").label == "Play" }) {
+            fail("once the focused button has hidden, Space doesn't pause")
+        }
+    }
+
     /// The H.264 file on the AVFoundation output, seeking by the arrows forward and back while it plays and back while
     /// paused: no seek moves the display layer's clock (`player.displayClock`, mpv's host clock, which only runs on).
     /// On media time each seek set it to the new position, and on macOS 27 a clock set back behind frames already taken
@@ -1026,6 +1068,8 @@ extension PlayerTests {
             fail("the wheel the other way over the video leaves the volume message at \(second.map(String.init) ?? "nothing"), as the first way had it (\(first ?? 0))")
         }
         requireGone("player.osd", timeout: 5, "the volume message")
+        spot.scroll(byDeltaX: 100, deltaY: 10)
+        if !holds(for: 2, { !message.exists }) { fail("a swipe sideways over the video shows \(text(of: message))") }
         showControls(video)
         let controls = ready("player.playPause")
         controls.hover()
@@ -1082,8 +1126,6 @@ extension PlayerTests {
         ready("player.fullscreen").click()
         requireFullScreen(true, "16:9: the player's full screen button")
         playFromNearTheStart(video)
-        spot.scroll(byDeltaX: 100, deltaY: 10)
-        if !holds(for: 2, { !message.exists }) { fail("a swipe sideways over the video shows \(text(of: message))") }
         startPictureInPicture(video, "16:9 from full screen")
         requireWholePicture(wide, inPictureInPicture: "16:9: the PiP window from full screen")
         stopPictureInPicture(video, "16:9 from full screen")

@@ -103,6 +103,9 @@ struct AppShell: View {
             .playbackCommands(playerShown && coverShown && sheet == nil ? playback : nil)
             #endif
             #if os(macOS)
+            // The player lies over the screens in one window: disabled, their controls don't take the keyboard from it
+            // with Tab (their lists do: `PlayerWindowChrome`).
+            .disabled(playerShown)
             .overlay {
                 if playerShown, let playback {
                     PlayerScreen(playback: playback).id(ObjectIdentifier(playback))

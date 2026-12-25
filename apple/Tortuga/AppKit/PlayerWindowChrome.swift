@@ -30,6 +30,9 @@ import SwiftUI
 /// closed, the pointer still where the pick left it, out of the window's frame when the menu hung below the window.
 /// The pointer hasn't left the player then, the menu took it there: it is off the controls, which stay up on their
 /// timer, so a pick shows in them wherever the menu hung.
+///
+/// And it keeps Tab in the player: the lists of the screens under it take the keyboard though they are disabled
+/// (`AppShell`), where the player's keys would reach nothing, so the focus moves on past them, the way it was going.
 struct PlayerWindowChrome: NSViewRepresentable {
     let controlsVisible: Bool
     let onFullscreenChange: (Bool) -> Void
@@ -99,6 +102,8 @@ struct PlayerWindowChrome: NSViewRepresentable {
         private var titleBarWindows: [NSWindow] = []
         private var titleBarWindowMoves: [NSObjectProtocol] = []
         private var titleBarWindowFades: [NSKeyValueObservation] = []
+        /// The window's first responder (`passLists`).
+        private var responder: NSKeyValueObservation?
 
         /// The window in and out of full screen, as its notifications tell.
         private enum Phase {
@@ -190,6 +195,9 @@ struct PlayerWindowChrome: NSViewRepresentable {
             restore()
             styled = window
             chrome = StyledWindow.take(window, for: self)
+            responder = window.observe(\.firstResponder) { [weak self] _, _ in
+                MainActor.assumeIsolated { self?.passLists() }
+            }
             let center = NotificationCenter.default
             let names = [
                 NSWindow.willEnterFullScreenNotification, NSWindow.didEnterFullScreenNotification,
@@ -215,8 +223,22 @@ struct PlayerWindowChrome: NSViewRepresentable {
             updateTitleBarButtons()
         }
 
+        /// Moves the keyboard on from a list, once the move that brought it there is over.
+        private func passLists() {
+            guard styled?.firstResponder is NSTableView else { return }
+            DispatchQueue.main.async { [weak self] in
+                guard let window = self?.styled, window.firstResponder is NSTableView else { return }
+                if window.keyViewSelectionDirection == .selectingPrevious {
+                    window.selectPreviousKeyView(nil)
+                } else {
+                    window.selectNextKeyView(nil)
+                }
+            }
+        }
+
         /// Hands the window back as it was.
         func restore() {
+            responder = nil
             observers.forEach(NotificationCenter.default.removeObserver)
             observers = []
             let titleBars = titleBarWindows
