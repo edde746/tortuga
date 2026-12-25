@@ -719,6 +719,19 @@ class PlaybackSessionTest {
         assertEquals(emptyList(), h.events, "nobody is asked for a stream")
     }
 
+    @Test
+    fun goingOnRightAfterASeekIntoTheCreditsCountsTheEpisode() = runTest {
+        val h = SessionHarness(this)
+        h.redirectLinks()
+        h.open(firstEpisode())
+        h.playTo(5.0)
+        // Next before the engine got there.
+        h.session.onSeek(95.0)
+        h.session.playNextEpisode()
+        h.settle()
+        assertTrue(h.watched("tt1:1:1"))
+    }
+
     /** The film's sound plays on behind a picture that can't be decoded: the error is silent. */
     @Test
     fun aFileThatCantBeDecodedIsLetGoAsItsErrorShows() = runTest {

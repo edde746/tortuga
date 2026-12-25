@@ -453,6 +453,8 @@ class PlaybackSession internal constructor(
      */
     private fun playEpisode(request: PlayRequest, video: Video, pick: suspend () -> NextPick, advance: (suspend () -> Unit)?) {
         leavePick()
+        // A seek still settling counts where it was sent, as in [leaveVideo].
+        if (records(file)) pendingPosition = null
         saveProgress()
         stopObserved()
         if (advance != null && !probing) recorder.write(advance)
