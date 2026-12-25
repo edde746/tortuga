@@ -164,6 +164,49 @@ class ScrubTest {
         assertEquals(0, host.closed)
     }
 
+    /** Paused, a swipe to a scene, Play/Pause: it plays from the scene, also once the video had played to its end. */
+    @Test
+    fun playPauseDuringAScrubPlaysFromThePreview() = playerTest(InputProfile.TV) {
+        playing(position = 100.0, duration = 600.0)
+        dispatch(PlayerCommand.Pause)
+        dispatch(PlayerCommand.ScrubTo(0.5))
+        dispatch(PlayerCommand.TogglePause)
+        assertEquals(listOf(300.0 to true), engine.seeks)
+        assertNull(timeline.scrub)
+        assertEquals(listOf(true, false), engine.paused)
+
+        engineState { it.copy(positionSeconds = 600.0, eof = true, paused = true) }
+        dispatch(PlayerCommand.ScrubTo(0.25))
+        dispatch(PlayerCommand.Play)
+        assertEquals(listOf(300.0 to true, 150.0 to true), engine.seeks, "the end doesn't start it over")
+    }
+
+    /** In a room both go to the room: the seek to the preview, then the play. */
+    @Test
+    fun playDuringAScrubSeeksAndPlaysTheRoom() = playerTest(InputProfile.TV) {
+        playing(position = 100.0, duration = 600.0)
+        val watch = FakeWatch(canControl = true, canChangeEpisode = true)
+        store.attachWatch(watch)
+        watch.routesControls = true
+        advance(1.seconds)
+        dispatch(PlayerCommand.ScrubTo(0.5))
+        dispatch(PlayerCommand.TogglePause)
+        assertEquals(listOf(300.0), watch.seeks)
+        assertEquals(listOf("play"), watch.presses)
+    }
+
+    /** The system's pause and resume (a call) leave the place the viewer is choosing alone. */
+    @Test
+    fun theSystemsPauseAndResumeLeaveAScrubAsItIs() = playerTest(InputProfile.TV) {
+        playing(position = 100.0, duration = 600.0)
+        dispatch(PlayerCommand.ScrubTo(0.5))
+        dispatch(PlayerCommand.SystemPause)
+        dispatch(PlayerCommand.SystemResume)
+        assertEquals(listOf(true, false), engine.paused)
+        assertEquals("5:00", timeline.scrub?.position)
+        assertTrue(engine.seeks.isEmpty())
+    }
+
     @Test
     fun withTheControlsUpOnlyAFocusedSeekBarScrubs() = playerTest(InputProfile.TV) {
         playing(position = 100.0, duration = 600.0)

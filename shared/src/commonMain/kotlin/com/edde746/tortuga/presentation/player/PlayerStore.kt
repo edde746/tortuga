@@ -709,7 +709,7 @@ class PlayerStore(
      * Runs a command from the views, the system's controls or the keymap ([press]: the key that gave it, whose hold
      * makes a held seek or a remote's scrub): the one way the viewer's commands reach the engine. One a watch-together
      * room doesn't let this device give ([allowedInRoom]) goes no further, and the room's reason shows. [system] is a
-     * pause the system gave ([PlayerCommand.SystemPause]) rather than the viewer.
+     * pause or a play the system gave ([PlayerCommand.SystemPause], [PlayerCommand.SystemResume]) rather than the viewer.
      */
     private fun execute(command: PlayerCommand, press: InputEvent.KeyDown? = null, system: Boolean = false) {
         if (!allowedInRoom(command)) {
@@ -717,6 +717,11 @@ class PlayerStore(
             return
         }
         if (info.live && command.seeks && (rewindWindow() == null || !command.seeksLive)) return
+        // Play/Pause while the viewer picks a place on the timeline plays from there, as Apple TV's own player does.
+        if (scrubber.active && !system && (command == PlayerCommand.TogglePause || command == PlayerCommand.Play)) {
+            commitScrub()
+            return execute(PlayerCommand.Play)
+        }
         val pausing = command == PlayerCommand.Pause ||
             command == PlayerCommand.TogglePause && !ended() && !paused.resolve(engineState.paused)
         if (pausing && !system) mutableUserPauses.tryEmit(Unit)
@@ -743,7 +748,7 @@ class PlayerStore(
             // Whoever controls the room's playback, or anyone outside a room: the system's pause is Pause, its resume
             // Play.
             PlayerCommand.SystemPause -> execute(PlayerCommand.Pause, system = true)
-            PlayerCommand.SystemResume -> if (!stopsHereAlone()) execute(PlayerCommand.Play)
+            PlayerCommand.SystemResume -> if (!stopsHereAlone()) execute(PlayerCommand.Play, system = true)
             is PlayerCommand.SeekBy ->
                 if (press?.repeat == true) holdSeek(command.seconds, press.key) else seekFromControls(displayPosition() + command.seconds)
             is PlayerCommand.SeekTo -> seekFromControls(command.seconds)
@@ -982,13 +987,21 @@ class PlayerStore(
     private fun ended(): Boolean = engineState.eof && !info.resolving
 
     /**
+     * Play starts the file over: it is at its end, with no seek to an earlier place on its way. A live playback that
+     * ended has nothing to start over: its stream is gone.
+     */
+    private fun startsOver(): Boolean {
+        val end = seekDuration()
+        return engineState.loaded && ended() && !info.live && (pendingSeek ?: end) >= end
+    }
+
+    /**
      * Plays; at the end of the file it starts over. There mpv keeps the last frame and pauses again at once (keep-open),
      * so a bare unpause would leave the request to play pending and the button reading Pause while nothing plays. A live
      * playback paused until its window slid past the position plays from the window's start.
      */
     private fun playOrStartOver() = update {
-        // A live playback that ended has nothing to start over: its stream is gone.
-        if (engineState.loaded && ended() && !info.live) {
+        if (startsOver()) {
             val target = seekTo(0.0)
             watch?.onLocalSeek(target)
         }
@@ -1002,7 +1015,7 @@ class PlayerStore(
      * room played from its end at once, so a bare play would only show "Finished" again.
      */
     private fun playInRoom(room: PlayerWatch) {
-        if (engineState.loaded && ended() && !info.live) room.onLocalSeek(0.0)
+        if (startsOver()) room.onLocalSeek(0.0)
         room.play()
     }
 
