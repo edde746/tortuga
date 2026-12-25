@@ -139,14 +139,18 @@ internal class AppWindow(private val test: TestLaunch?) {
                 exceptionHandler = { e -> Thread.currentThread().let { it.uncaughtExceptionHandler.uncaughtException(it, e) } },
                 onCloseRequest = { reason -> onClose(reason) },
                 onReady = { scope ->
-                    // The minimum in the content's dp: the display's, or the test launch's own scale.
-                    val scale = state.dpiScale
-                    val pixels = pixelsPerDp ?: scale
+                    // The minimum in the content's dp: the display's, whichever the window is on, or the test launch's
+                    // own scale.
                     val (minWidth, minHeight) = MinimumWindowSize
-                    state.setMinMaxSizePx(
-                        minOf(minWidth * pixels, config.widthDp * scale).roundToInt(),
-                        minOf(minHeight * pixels, config.heightDp * scale).roundToInt(),
-                    )
+                    if (pixelsPerDp == null) {
+                        state.setMinMaxSizeDp(minOf(minWidth, config.widthDp), minOf(minHeight, config.heightDp))
+                    } else {
+                        val scale = state.dpiScale
+                        state.setMinMaxSizePx(
+                            minOf(minWidth * pixelsPerDp, config.widthDp * scale).roundToInt(),
+                            minOf(minHeight * pixelsPerDp, config.heightDp * scale).roundToInt(),
+                        )
+                    }
                     if (isLinux) KdeDecorationPalette.applyDark(scope.nativeDisplayHandle, scope.nativeSurfaceHandle)
                     // Shown with its first presented frame, which may be presented already.
                     if (test != null) {
