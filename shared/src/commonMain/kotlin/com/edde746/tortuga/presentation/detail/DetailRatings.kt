@@ -22,7 +22,7 @@ internal object DetailRatings {
     private const val FRESH = 60.0
 
     /** The lines whose score is the user's on the tracker, or will be: read, being saved, saved or queued. */
-    private val GIVEN = setOf(UserScoreState.READ, UserScoreState.SAVING, UserScoreState.SAVED, UserScoreState.QUEUED)
+    val GIVEN = setOf(UserScoreState.READ, UserScoreState.SAVING, UserScoreState.SAVED, UserScoreState.QUEUED)
 
     fun of(rating: TitleRating, imdbLink: String?): DetailRating {
         val name = name(rating.source)
