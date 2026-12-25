@@ -20,7 +20,7 @@
 #   BACKUP_S3_BUCKET                               bucket name
 #   BACKUP_S3_ACCESS_KEY_ID, BACKUP_S3_SECRET_ACCESS_KEY (or BACKUP_S3_SECRET_ACCESS_KEY_FILE; never both)
 #   BACKUP_S3_REGION      default us-east-1        BACKUP_S3_PROVIDER  rclone S3 provider, default Other
-#   BACKUP_S3_PREFIX      default tortuga/         key prefix inside the bucket
+#   BACKUP_S3_PREFIX      default tortuga/         folder inside the bucket; empty: its top
 #   BACKUP_SCHEDULE       default "17 3 * * *"     BACKUP_RETENTION_DAYS  default 30; 0 keeps everything
 #   BACKUP_AGE_RECIPIENTS                          age public keys (age1…), separated by spaces or commas
 #   BACKUP_AGE_IDENTITY_FILE  default /run/secrets/age-identity   the private key file, for restore only
@@ -38,6 +38,8 @@ from_file() {
     eval "[ -z \"\${$1:-}\" ]" || die "$1 and ${1}_FILE are both set: keep one"
     eval "$1=\$(cat \"\$file\")"
     export "$1"
+    # The scheduled runs inherit this environment: with both forms in it they would stop above.
+    unset "${1}_FILE"
 }
 from_file PGPASSWORD
 
@@ -59,6 +61,8 @@ setup_remote() {
     export RCLONE_CONFIG_BACKUP_NO_CHECK_BUCKET=true
     export RCLONE_CONFIG=/dev/null
     PREFIX="${BACKUP_S3_PREFIX-tortuga/}"
+    # A folder: without the slash, `list` and the retention would look beside what `backup` stores.
+    case "$PREFIX" in '' | */) ;; *) PREFIX="$PREFIX/" ;; esac
     DIR="backup:$BACKUP_S3_BUCKET/$PREFIX"
 }
 
@@ -104,7 +108,8 @@ restore() {
     setup_remote
     need PGDATABASE
     identity="${BACKUP_AGE_IDENTITY_FILE:-/run/secrets/age-identity}"
-    [ -r "$identity" ] || die "no age identity at $identity: mount the private key file there to restore"
+    [ -e "$identity" ] || die "no age identity at $identity: mount the private key file there to restore"
+    [ -r "$identity" ] || die "can't read the age identity at $identity as uid $(id -u): run the restore as the file's owner (docker compose run --user \"\$(id -u):70\")"
     name="${1:-latest}"
     if [ "$name" = latest ]; then
         name=$(list | tail -n 1)

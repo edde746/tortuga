@@ -8,7 +8,7 @@
 #     device flows, links a second GitHub user and deletes that account, which deletes both users' grants.
 #  3. psql and pg_dump: the database holds the records, but sealed at rest: none of the synced ids, URLs or titles,
 #     and not the data key.
-#  4. An age-encrypted backup goes to MinIO, once on demand and once from the schedule.
+#  4. An age-encrypted backup goes to MinIO, once on demand and once from the schedule, there with its secrets in files.
 #  5. The account is deleted through the API; psql shows no rows left.
 #  6. The backup is restored into an empty database, then over one that isn't empty and holds a table the backup
 #     doesn't (as a newer server's), which goes; a restore that fails changes nothing. The restored account syncs
@@ -37,8 +37,11 @@ base() { docker compose -f "$server_dir/compose.yaml" "$@"; }
 dev() { docker compose -f "$server_dir/compose.yaml" -f "$server_dir/compose.dev.yaml" --profile backup "$@"; }
 sql() { dev exec -T postgres psql -U tortuga -d tortuga -tA -c "$1"; }
 smoke() { (cd "$repo_dir" && ./gradlew -q :server:smoke --args="$*"); }
-# Restores the newest backup with the age private key in file $1.
-restore() { dev run --rm --no-deps -v "$1:/run/secrets/age-identity:ro" backup restore latest; }
+# Restores the newest backup with the age private key in file $1, which only its owner can read, as README.md makes it.
+restore() {
+    chmod 0600 "$1"
+    dev run --rm --no-deps --user "$(id -u):70" -v "$1:/run/secrets/age-identity:ro" backup restore latest
+}
 cleanup() {
     dev down -v --remove-orphans >/dev/null 2>&1 || true
     rm -rf "$work"
@@ -108,7 +111,25 @@ dev run --rm --no-deps backup backup
 dev run --rm --no-deps backup list
 
 step "scheduled backups: the backup service on a once-a-minute schedule"
-BACKUP_SCHEDULE='* * * * *' dev up -d --no-deps backup
+mkdir "$work/secrets"
+printf '%s' "$POSTGRES_PASSWORD" > "$work/secrets/postgres-password"
+printf '%s' tortuga-dev-secret > "$work/secrets/s3-secret"
+chmod 0755 "$work/secrets"
+chmod 0444 "$work/secrets"/*
+cat > "$work/file-secrets.yaml" <<EOF
+services:
+  backup:
+    environment:
+      BACKUP_SCHEDULE: '* * * * *'
+      PGPASSWORD: ''
+      PGPASSWORD_FILE: /run/smoke/postgres-password
+      BACKUP_S3_SECRET_ACCESS_KEY: ''
+      BACKUP_S3_SECRET_ACCESS_KEY_FILE: /run/smoke/s3-secret
+    volumes:
+      - $work/secrets:/run/smoke:ro
+EOF
+docker compose -f "$server_dir/compose.yaml" -f "$server_dir/compose.dev.yaml" -f "$work/file-secrets.yaml" \
+    --profile backup up -d --no-deps backup
 for _ in $(seq 1 45); do
     [ "$(dev run --rm --no-deps backup list 2>/dev/null | grep -c '\.dump\.age$')" -ge 2 ] && break
     sleep 3

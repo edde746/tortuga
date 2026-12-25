@@ -519,7 +519,7 @@ away every record.
    ```
 2. Set the `BACKUP_*` variables in `server/.env`: `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`,
    `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY`, `BACKUP_S3_REGION`, `BACKUP_S3_PROVIDER` (an rclone
-   S3 provider name, default `Other`), `BACKUP_S3_PREFIX` (default `tortuga/`), `BACKUP_SCHEDULE` (cron, UTC,
+   S3 provider name, default `Other`), `BACKUP_S3_PREFIX` (the folder, default `tortuga/`), `BACKUP_SCHEDULE` (cron, UTC,
    default `17 3 * * *`), `BACKUP_RETENTION_DAYS` (default 30; 0 keeps everything) and `BACKUP_AGE_RECIPIENTS`
    (one or more public keys).
 3. Start it: `docker compose -f server/compose.yaml --profile backup up -d`. One backup right away:
@@ -531,9 +531,11 @@ With the server stopped (`docker compose -f server/compose.yaml stop server`), o
 backup (or a named one from `backup list`) into the configured database:
 
 ```sh
-docker compose -f server/compose.yaml --profile backup run --rm \
+docker compose -f server/compose.yaml --profile backup run --rm --user "$(id -u):70" \
   -v "$HOME/tortuga-backup.key:/run/secrets/age-identity:ro" backup restore latest
 ```
+
+`--user` runs the restore as you, who alone can read the key file (the image's own user can't).
 
 The restore replaces the database's `public` schema, empty or not, in one transaction: it drops the schema with
 everything in it (also tables a newer server added that the backup doesn't have), creates it again and loads the
