@@ -5,6 +5,7 @@ Comment=Watch streams from Stremio addons
 Exec=tortuga %u
 Icon=com.edde746.tortuga
 Terminal=false
+StartupNotify=true
 Categories=AudioVideo;Video;Player;
 MimeType=x-scheme-handler/stremio;
 Keywords=stremio;addons;streaming;video;player;

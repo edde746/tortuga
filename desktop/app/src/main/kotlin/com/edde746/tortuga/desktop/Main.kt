@@ -667,10 +667,10 @@ private class DesktopApp(private val start: CoreStart, private val boot: AppBoot
         }
         test?.mark("contentSet")
         start.link?.let(::openLink)
-        instance?.receive { link ->
+        instance?.receiveStarts { start ->
             uiThread.execute {
-                window.raise()
-                link?.let(::openLink)
+                window.raise(start.activationToken)
+                start.link?.let(::openLink)
             }
         }
     }
