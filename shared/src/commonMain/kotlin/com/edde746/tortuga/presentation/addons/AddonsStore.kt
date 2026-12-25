@@ -114,14 +114,14 @@ class AddonsStore internal constructor(
     private var browseRequest: ResourceRequest? = null
     private var browseItems: List<Descriptor> = emptyList()
     private var browseLoading = false
-    private var browseError: String? = null
+    private var browseError: AddonError? = null
     private var browseJob: Job? = null
 
     private val mutableState = MutableStateFlow(buildState())
     val state: StateFlow<AddonsUiState> = mutableState.asStateFlow()
 
     init {
-        scope.onLanguageChange { if (browseError != null) loadBrowse(again = true) else publish() }
+        scope.onLanguageChange(::publish)
         scope.launch {
             registry.installed.collect { profileAddons ->
                 val addons = profileAddons.map { it.descriptor }
@@ -468,7 +468,7 @@ class AddonsStore internal constructor(
                 when (val state = states.single().state) {
                     Loadable.Loading -> return@collect
                     is Loadable.Ready -> browseItems = state.content
-                    is Loadable.Error -> browseError = state.error.message
+                    is Loadable.Error -> browseError = state.error
                 }
                 browseLoading = false
                 publish()
@@ -635,7 +635,7 @@ class AddonsStore internal constructor(
             body = browseError.let { error ->
                 when {
                     browseLoading -> AddonBrowseBody.Loading
-                    error != null -> AddonBrowseBody.Failed(error)
+                    error != null -> AddonBrowseBody.Failed(error.message)
                     else -> AddonBrowseBody.Results(
                         browseItems.mapIndexed { index, addon ->
                             AddonBrowseItem(

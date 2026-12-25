@@ -12,6 +12,7 @@ import com.edde746.tortuga.addons.json
 import com.edde746.tortuga.addons.mockClient
 import com.edde746.tortuga.model.transportUrl
 import com.edde746.tortuga.presentation.menu.FilterChip
+import com.edde746.tortuga.strings.InterfaceLocale
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
 import io.ktor.client.engine.mock.respond
@@ -24,6 +25,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -289,6 +291,32 @@ class AddonsStoreTest {
         runCurrent()
         assertEquals("Example Streams", f.state.install.preview?.name)
         assertEquals(AddonInstallAction.Install(T.addons.install.confirm), f.state.install.preview?.action)
+    }
+
+    /** The addon Browse failed for is switched off while the page is open, then on again. */
+    @Test
+    fun aBrowseFailureReadsInALanguageChosenSince() = runTest {
+        val f = fixture(browse = true)
+        f.addons.showSection(AddonsSection.BROWSE)
+        f.addons.selectBrowseCatalog(assertNotNull(f.state.browse).catalogs[1].id)
+        runCurrent()
+        val english = T.addons.error.http("500")
+        assertEquals(AddonBrowseBody.Failed(english), f.state.browse?.body)
+        f.addons.setEnabled(f.id("Cinemeta"), false)
+        runCurrent()
+        assertNull(f.state.browse)
+
+        try {
+            InterfaceLocale.showStrings("de")
+            runCurrent()
+            assertEquals(T.addons.install.action, f.state.installLabel)
+            f.addons.setEnabled(f.id("Cinemeta"), true)
+            runCurrent()
+            assertNotEquals(english, T.addons.error.http("500"))
+            assertEquals(AddonBrowseBody.Failed(T.addons.error.http("500")), f.state.browse?.body)
+        } finally {
+            InterfaceLocale.showStrings("en")
+        }
     }
 
     @Test
