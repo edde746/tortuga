@@ -126,8 +126,8 @@ class StreamsStore internal constructor(
     private val picks: StreamPicks? = null,
     /** Streams may open outside the app ([com.edde746.tortuga.app.BuildFlavor.opensVideoInOtherApps]). */
     private val opensVideoInOtherApps: Boolean = true,
-    /** The profile is a kids profile: no web page opens there ([StreamPlayability.forProfile]). */
-    private val kids: () -> Boolean = { false },
+    /** Whether the profile is a kids profile: no web page opens there ([StreamPlayability.forProfile]). */
+    private val kids: StateFlow<Boolean> = MutableStateFlow(false),
 ) {
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
 
@@ -619,7 +619,7 @@ class StreamsStore internal constructor(
         val listed = mutableListOf<PreparedStream>()
         var unplayable = 0
         streams.forEachIndexed { index, stream ->
-            val playability = stream.playability.forBuild(opensVideoInOtherApps).forProfile(kids())
+            val playability = stream.playability.forBuild(opensVideoInOtherApps).forProfile(kids.value)
             if (playability is StreamPlayability.Unsupported) {
                 unplayable++
                 return@forEachIndexed

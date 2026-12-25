@@ -302,7 +302,7 @@ class AppGraph internal constructor(
         fromStart = fromStart,
         picks = picks,
         opensVideoInOtherApps = flavor.opensVideoInOtherApps,
-        kids = { kidsGate(profileId).active.value },
+        kids = kidsGate(profileId).active,
     )
 
     /**
