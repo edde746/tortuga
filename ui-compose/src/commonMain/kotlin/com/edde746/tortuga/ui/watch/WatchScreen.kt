@@ -19,7 +19,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -176,7 +175,8 @@ class WatchIntents(
  * ([WatchRelayOverlay] edits it); in a room, the room ([WatchRoomContent]: the code beside
  * its QR code on TV and wide windows), where a guest waits for the host to play something, and, when an invite link to
  * another room came in, the room's Leave question ([ConfirmQuestion]). A failure shows as a notice over it until
- * dismissed, work in progress as a line with the actions off, and the room's latest event as a toast at the bottom
+ * dismissed, work in progress as a line with the actions off, both under the header, where the page's scrolling leaves
+ * them in view, and the room's latest event as a toast at the bottom
  * ([TimedToast], which TalkBack speaks) until it has shown ([WatchIntents.toastShown]). Focus moves into the page as it
  * opens and whenever it changes between the lobby and the room (a remote's user lands on the join field, then on Copy
  * once in the room). Back leaves it, as every pushed screen.
@@ -198,39 +198,46 @@ fun WatchScreen(state: WatchLobbyUiState, intents: WatchIntents, onBack: (() -> 
             ScreenHeader(state.title, Modifier.contentColumn().layoutProbe("watch.header", reportsFocus = false), onBack = onBack)
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val wide = tv || maxWidth >= 720.dp
-                Column(
-                    Modifier
-                        .contentColumn()
-                        .fillMaxSize()
-                        .layoutProbe("watch.column", reportsFocus = false)
-                        .focusRequester(content)
-                        .focusGroup()
-                        .verticalScroll(rememberScrollState())
-                        .padding(start = dimens.screenPadding, end = dimens.screenPadding, top = dimens.focus.reach, bottom = dimens.sectionSpacing),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    state.failure?.let { NoticeCard(it, intents.dismissFailure, Modifier.layoutProbe("watch.failure")) }
-                    state.busy?.let { ProgressLine(it, Modifier.layoutProbe("watch.busy")) }
-                    if (room != null) {
-                        WatchRoomContent(
-                            room,
-                            RoomActions(
-                                onCopy = intents.copyCode,
-                                onShare = if (intents.canShare) intents.share else null,
-                                onMakeHost = intents.makeHost,
-                                onKick = intents.kick,
-                                onControlMode = intents.setControlMode,
-                                onLock = intents.setLocked,
-                                onJoinPlayback = intents.joinPlayback,
-                                onLeave = intents.leave,
-                                onEnd = intents.end,
-                            ),
-                            wide = wide,
-                            qrSize = qrSize(),
-                            enabled = !busy,
-                        )
-                    } else {
-                        Lobby(state, intents, busy, onEditRelay = { editingRelay = true })
+                Column(Modifier.fillMaxSize().focusRequester(content).focusGroup()) {
+                    if (state.failure != null || busy) {
+                        Column(
+                            Modifier.contentColumn().padding(start = dimens.screenPadding, end = dimens.screenPadding, top = dimens.focus.reach),
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            state.failure?.let { NoticeCard(it, intents.dismissFailure, Modifier.layoutProbe("watch.failure")) }
+                            state.busy?.let { ProgressLine(it, Modifier.layoutProbe("watch.busy")) }
+                        }
+                    }
+                    Column(
+                        Modifier
+                            .contentColumn()
+                            .weight(1f)
+                            .layoutProbe("watch.column", reportsFocus = false)
+                            .verticalScroll(rememberScrollState())
+                            .padding(start = dimens.screenPadding, end = dimens.screenPadding, top = dimens.focus.reach, bottom = dimens.sectionSpacing),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        if (room != null) {
+                            WatchRoomContent(
+                                room,
+                                RoomActions(
+                                    onCopy = intents.copyCode,
+                                    onShare = if (intents.canShare) intents.share else null,
+                                    onMakeHost = intents.makeHost,
+                                    onKick = intents.kick,
+                                    onControlMode = intents.setControlMode,
+                                    onLock = intents.setLocked,
+                                    onJoinPlayback = intents.joinPlayback,
+                                    onLeave = intents.leave,
+                                    onEnd = intents.end,
+                                ),
+                                wide = wide,
+                                qrSize = qrSize(),
+                                enabled = !busy,
+                            )
+                        } else {
+                            Lobby(state, intents, busy, onEditRelay = { editingRelay = true })
+                        }
                     }
                 }
             }
@@ -304,7 +311,8 @@ private fun RelayStatus(relay: RelayStatusUi, onRetry: () -> Unit) {
 /**
  * The join field (a code, or an invite link pasted whole) and Join, enabled once it holds one; why it can't under it.
  * The field is a pill, as the search field, and Join beside it is as tall. Enter (the keyboard's, or the soft
- * keyboard's Go) joins. The field keeps its own text and tells the store each change; it empties itself as it joins.
+ * keyboard's Go) joins. The field keeps its own text and tells the store each change; it goes with the lobby once in the
+ * room, and a join that failed leaves what was typed to try again.
  * On TV the keyboard waits for the field to be pressed, and Right at the text's end goes on to Join ([remoteLeavesField]).
  */
 @Composable
@@ -313,12 +321,7 @@ private fun JoinField(state: WatchLobbyUiState, intents: WatchIntents) {
     val focusManager = LocalFocusManager.current
     // The cursor after what was typed, as the field comes back with it.
     val field = remember { TextFieldState(state.joinText) }
-    val submit = {
-        if (state.canJoin) {
-            intents.join()
-            field.clearText()
-        }
-    }
+    val submit = { if (state.canJoin) intents.join() }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // The row is as tall as the field; Join fills that height, so the two line up top and bottom.
         Row(Modifier.height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

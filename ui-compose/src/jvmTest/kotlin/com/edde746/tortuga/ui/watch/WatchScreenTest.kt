@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -21,6 +22,7 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onAllNodesWithText
@@ -107,8 +109,8 @@ class WatchScreenTest {
 
     /**
      * The join field tells the store what is typed (a pasted invite link too); Join is off until the store says it
-     * holds a code or a link, then joins and empties the field, telling the store so (Join off again). What can't be
-     * joined says why.
+     * holds a code or a link, then joins; the text stays, to try again should the join fail. What can't be joined says
+     * why.
      */
     @Test
     fun theJoinFieldTakesACodeOrALinkAndJoinsOnceItHoldsOne() = runComposeUiTest {
@@ -118,8 +120,8 @@ class WatchScreenTest {
         onNode(hasSetTextAction()).performTextInput("tortuga://watch?code=K7MQ2X")
         runOnIdle { assertEquals("setJoinText:tortuga://watch?code=K7MQ2X", calls.last()) }
         onNodeWithText(T.watch.joinLabel).assertIsEnabled().performClick()
-        runOnIdle { assertEquals(listOf("join", "setJoinText:"), calls.takeLast(2)) }
-        onNodeWithText(T.watch.joinLabel).assertIsNotEnabled()
+        runOnIdle { assertEquals("join", calls.last()) }
+        onNode(hasSetTextAction()).assertTextContains("tortuga://watch?code=K7MQ2X")
 
         state = testLobby(joinText = "K7Q", joinError = T.watch.joinInvalid)
         onNodeWithText(T.watch.joinInvalid).assertExists()
@@ -194,6 +196,18 @@ class WatchScreenTest {
         onNodeWithText("K7M-Q2X").performScrollTo().performClick()
         onNodeWithContentDescription(T.watch.removeRecentNamed("K7M-Q2X")).performScrollTo().performClick()
         runOnIdle { assertEquals(listOf("enter:K7MQ2X", "remove:K7MQ2X"), calls) }
+    }
+
+    /** A recent room entered from further down the list: what came of it is in sight without scrolling back up. */
+    @Test
+    fun aFailureShowsWithTheListScrolledDown() = runComposeUiTest {
+        val rooms = (0 until 20).map { testRecentRoom.copy(label = "K7M-Q$it", code = "K7MQ$it") }
+        var state by mutableStateOf(testLobby(recent = rooms))
+        lobby(FormFactor.HANDHELD) { state }
+        onNodeWithText("K7M-Q19").performScrollTo().performClick()
+        state = testLobby(recent = rooms, failure = T.watch.failure.connection)
+        onNodeWithText(T.watch.failure.connection).assertIsDisplayed()
+        onNodeWithText("K7M-Q19").assertIsDisplayed()
     }
 
     /** An unreachable relay says so with Try again; a failure shows until dismissed; busy turns the relay's row off. */

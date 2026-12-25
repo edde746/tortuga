@@ -65,13 +65,14 @@ struct WatchTogetherScreen: View {
         ScrollViewReader { proxy in
             Form {
                 if let failure = state.failure {
-                    Section { failureRow(failure) }
+                    Section { failureRow(failure).id(Self.failureRow) }
                 }
                 if let busy = state.busy {
                     Section {
                         ProgressLine(text: busy)
                             .accessibilityElement(children: .combine)
                             .accessibilityIdentifier("watch.busy")
+                            .id(Self.busyRow)
                     }
                 }
                 if let room = state.room {
@@ -88,14 +89,26 @@ struct WatchTogetherScreen: View {
                 if error != nil { proxy.scrollTo(Self.joinRow, anchor: .center) }
             }
             #endif
+            #if !os(tvOS)
+            // Entering a recent room further down shows what came of it at the page's top: the page goes there, once the
+            // row is in the form. On Apple TV focus takes the page back to the join field.
+            .onChange(of: state.failure ?? state.busy) { _, notice in
+                guard notice != nil else { return }
+                let row = state.failure == nil ? Self.busyRow : Self.failureRow
+                Task { withAnimation { proxy.scrollTo(row, anchor: .top) } }
+            }
+            #endif
         }
         .settingsForm(idle: state.busy != nil)
         .disabled(state.busy != nil)
         .pageTitle(state.title)
         .toast(state.toast, id: "watch.toast", onShown: store.toastShown)
         // The field keeps its own text (the store's state arrives a moment later and would undo fast typing): it
-        // starts from the store's, and Join empties it, as the store does.
+        // starts from the store's, and is empty once in a room, as the store's is; a join that failed leaves it.
         .onAppear { joinText = store.state.value.joinText }
+        .onChange(of: state.room == nil) { _, lobby in
+            if !lobby { joinText = "" }
+        }
         .onChange(of: joinText) { _, text in
             if text != store.state.value.joinText { store.setJoinText(text: text) }
         }
@@ -220,8 +233,10 @@ struct WatchTogetherScreen: View {
         #endif
     }
 
-    /// The join row's scroll identity.
+    /// The rows' scroll identities.
     private static let joinRow = "join"
+    private static let failureRow = "failure"
+    private static let busyRow = "busy"
 
     /// Why the join field's text isn't a room code (`watch.join.error` while there is one).
     private func joinError(_ text: String) -> some View {
@@ -302,7 +317,6 @@ struct WatchTogetherScreen: View {
         store.setJoinText(text: joinText)
         guard store.state.value.canJoin else { return }
         store.join()
-        joinText = ""
     }
 
     private var tvFocus: FocusState<String?>.Binding? {

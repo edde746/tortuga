@@ -10,7 +10,8 @@ import XCTest
 ///   disabled, and a code with no room behind it (typed with its hyphen) fails as the relay answers; the relay row
 ///   names the run's relay, and its editor refuses text that isn't a server's address, Cancel leaving the relay as it
 ///   was; on the Mac an invite link to a room on another relay asks first, naming the room's code and that relay,
-///   Cancel leaving the screen out of a room;
+///   Cancel leaving the screen out of a room; on iOS the code stays to be tried again, the failure coming into view of a
+///   page scrolled down;
 /// - hosting: a room started from the player's options (Only I control) shows its code (`K7M-Q2X`) with its QR code,
 ///   Copy code and Share in the room panel (on the Mac a sheet), then the host's own: who controls playback, the lock,
 ///   the offset (a +0.5 s step, then Reset), Leave and End room; the scripted guest Anna, started in it by the run,
@@ -63,6 +64,18 @@ final class WatchTests: TortugaUITestCase {
         shot("join error")
         activate(require("watch.failure.dismiss", "the failure can be dismissed"))
         requireGone("watch.failure", "Dismiss clears the failure")
+        #if os(iOS)
+        // The code stayed in the field: Join tries it again, and from further down the page the failure still shows.
+        addTeardownBlock { XCUIDevice.shared.orientation = .portrait }
+        turn(to: .landscapeLeft)
+        showOnScreen("watch.relay.setting", "the screen scrolls down to the relay")
+        activate(require("watch.join", "the screen has Join"))
+        let failure = require("watch.failure", timeout: 30, "Join tries the code again")
+        if !waitUntil(5, { failure.isHittable }) { fail("the failure is out of sight above the page's scroll") }
+        shot("join error scrolled down")
+        activate(require("watch.failure.dismiss", "the failure can be dismissed again"))
+        turn(to: .portrait)
+        #endif
 
         let row = showOnScreen("watch.relay.setting", "the screen lists the relay")
         let host = URL(string: scenario.relay)?.host ?? scenario.relay

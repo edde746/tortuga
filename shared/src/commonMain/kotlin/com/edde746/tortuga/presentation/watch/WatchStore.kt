@@ -68,6 +68,8 @@ class WatchStore internal constructor(
                 state
             }.collect { state ->
                 if (!state.inRoom && state.relay != checkedRelay) checkRelay()
+                // In the room: what was typed to get there is done with. A join that failed leaves it to try again.
+                if (state.inRoom) joinText = ""
                 publish()
             }
         }
@@ -87,12 +89,10 @@ class WatchStore internal constructor(
         publish()
     }
 
-    /** Joins the room the join field names (a code on this device's relay, or an invite link). */
+    /** Joins the room the join field names (a code on this device's relay, or an invite link); in it, the field is empty. */
     fun join() {
         if (busy()) return
         val invite = WatchInvite.parseInput(joinText, watch.state.value.relay) ?: return
-        joinText = ""
-        publish()
         scope.launch { watch.join(invite) }
     }
 
