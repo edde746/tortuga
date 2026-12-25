@@ -118,7 +118,7 @@ final class DetailTests: TortugaUITestCase {
     /// serves (test_trackers.py's AGES), each title opened in a launch of its own: Paddington (suggested 6+) and Toy
     /// Story (0+) open their pages, Play focused, no blocked page; The Shawshank Redemption (12+) shows the blocked page,
     /// saying "Suggested 12+". Settings → About lists agerating, which Down reaches and Select opens: its page shows its
-    /// licence texts (LICENSE first).
+    /// licence texts (LICENSE first), which Down scrolls, and no link.
     func testKidsProfileShowsSuggestedSixAndHidesTwelve() throws {
         let kids = ["--dev-kids", "2468"]
         for (id, name) in [("tt1109624", "Paddington"), ("tt0114709", "Toy Story")] {
@@ -140,6 +140,14 @@ final class DetailTests: TortugaUITestCase {
         requireText("settings.notice.text", contains: "LICENSE", timeout: 10, "agerating's page starts with its LICENSE")
         if !app.staticTexts["agerating"].exists { fail("agerating's page isn't titled agerating") }
         shot("agerating's page")
+        // No link on a kids profile: the remote still scrolls the page's text and goes back.
+        if element("settings.notice.link").exists { fail("agerating's page offers its project's web page on a kids profile") }
+        let heading = element("settings.notice.text")
+        let top = heading.frame.minY
+        press(.down)
+        if !waitUntil(3, { !heading.exists || heading.frame.minY < top - 100 }) { fail("Down leaves the licence text where it was") }
+        press(.menu)
+        requireFocus("settings.about.notice.11", timeout: 10, "Menu returns to About's list, focus on agerating")
     }
 
     func testRatingsRowFromTheTrackers() throws {

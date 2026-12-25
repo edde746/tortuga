@@ -44,8 +44,8 @@ import dev.edde746.focus.scrollPastControls
  * of its licence files, the file's path in a group heading's style over its paragraphs, nothing while they are read.
  * One lazy column in the panes' content column, a paragraph per item, since some components' texts run to megabytes
  * (Google Play services' AARs' third-party licences); on a remote, Down from the button scrolls the text with focus
- * staying on the button ([scrollPastControls]). Without the button (a kids profile) the card takes its focus. The text can be selected, but on TV, where the selection would be a
- * focus stop of its own.
+ * staying on the button ([scrollPastControls]), or on the card where there is no button (a kids profile's opens no web
+ * page). The text can be selected, but on TV, where the selection would be a focus stop of its own.
  *
  * Harness names: `settings.notice.link`, `settings.notice.text` (the first licence file's heading).
  */
