@@ -4,11 +4,16 @@ package com.edde746.tortuga.presentation.collections
 
 import com.edde746.tortuga.collections.Collection
 import com.edde746.tortuga.collections.CollectionSource
+import com.edde746.tortuga.collections.CollectionSources
 import com.edde746.tortuga.collections.CollectionViewMode
+import com.edde746.tortuga.collections.SourceState
 import com.edde746.tortuga.data.LocalData
+import com.edde746.tortuga.model.Descriptor
 import com.edde746.tortuga.model.PosterShape
+import com.edde746.tortuga.model.transportUrl
 import com.edde746.tortuga.presentation.board.BrowseEnv
 import com.edde746.tortuga.presentation.board.FakeCatalogSource
+import com.edde746.tortuga.presentation.board.RowFeed
 import com.edde746.tortuga.strings.T
 import dev.edde746.trackers.TrackerService
 import dev.edde746.trackers.catalog.TrackerCatalog
@@ -23,6 +28,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
@@ -38,12 +44,13 @@ class CollectionEditorStoreTest {
         collectionId: String?,
         saved: Collection? = null,
         trackers: List<TrackerCatalogSource> = emptyList(),
+        addons: List<Descriptor> = listOf(STUDIO),
     ): Fixture {
         val data = BrowseEnv(this) { respond("", HttpStatusCode.NotFound) }.data
         saved?.let { data.collections.save("p", it) }
         lateinit var fixture: Fixture
         val store = CollectionEditorStore(
-            "p", collectionId, data.collections, MutableStateFlow(listOf(STUDIO)), MutableStateFlow(trackers), traktLists = null,
+            "p", collectionId, data.collections, MutableStateFlow(addons), MutableStateFlow(trackers), traktLists = null,
             close = { fixture.closed++ }, parentScope = backgroundScope,
         )
         fixture = Fixture(data, store)
@@ -81,19 +88,14 @@ class CollectionEditorStoreTest {
         val addons = assertNotNull(f.state.picker).groups.first()
         assertEquals(text.picker.addons, addons.title)
         assertEquals(
-            listOf(
-                "\u2068Ember Movies\u2069 · Movies",
-                "\u2068Ember Series\u2069 · Series",
-                "\u2068\u2068Genres\u2069 · Movies\u2069 · Drama",
-                "\u2068\u2068Genres\u2069 · Movies\u2069 · Comedy",
-            ),
+            listOf("\u2068Ember Movies\u2069 · Movies", "\u2068Ember Series\u2069 · Series", "\u2068Genres\u2069 · Movies"),
             addons.choices.map { it.title },
-            "no search catalog; a catalog that requires a genre once per genre",
+            "no search catalog; a catalog that requires a genre once",
         )
         f.store.pick(addons.choices[1].key)
         assertNull(f.state.picker, "a pick closes the picker")
         f.store.openPicker()
-        assertEquals(listOf(false, true, false, false), f.state.picker?.groups?.first()?.choices?.map { it.added })
+        assertEquals(listOf(false, true, false), f.state.picker?.groups?.first()?.choices?.map { it.added })
         f.store.pick(addons.choices[0].key)
         assertEquals(listOf("Ember Series", "Ember Movies"), f.state.folder?.sources?.map { it.title })
         f.store.moveSourceUp(1)
@@ -112,6 +114,57 @@ class CollectionEditorStoreTest {
         assertEquals(PosterShape.LANDSCAPE, saved.shape)
         assertEquals("https://img.example/ember.jpg", folder.coverUrl)
         assertEquals(listOf("movie", "series"), folder.sources.map { (it as CollectionSource.AddonCatalog).type })
+    }
+
+    @Test
+    fun aCatalogThatRequiresAGenreOpensItsGenres() = runTest {
+        val f = fixture(collectionId = null)
+        f.store.addFolder()
+        f.store.openPicker()
+        val catalog = f.state.picker!!.groups.first().choices.last()
+        f.store.pick(catalog.key)
+        assertEquals(catalog.title, f.state.picker?.genresOf)
+        assertEquals(listOf("Drama", "Comedy"), f.state.picker?.groups?.single()?.choices?.map { it.title })
+        f.store.back()
+        assertEquals(2, f.state.picker?.groups?.size, "Back returns to the picker")
+
+        f.store.pick(catalog.key)
+        f.store.pick(f.state.picker!!.groups.single().choices[1].key)
+        assertNull(f.state.picker)
+        f.store.setFolderTitle("Comedies")
+        f.store.setTitle("Mine")
+        f.store.save()
+        runCurrent()
+        val source = f.data.collections.collections("p").single().folders.single().sources.single()
+        assertEquals("Comedy", (source as CollectionSource.AddonCatalog).genre)
+    }
+
+    @Test
+    fun aCatalogOfASecondInstallationIsStoredAsThatInstallations() = runTest {
+        val second = STUDIO.copy(transport = "https://studio.example/second/manifest.json".transportUrl())
+        val f = fixture(collectionId = null, addons = listOf(STUDIO, second))
+        f.store.addFolder()
+        f.store.openPicker()
+        val choices = f.state.picker!!.groups.first().choices
+        f.store.pick(choices[choices.size / 2].key)
+        f.store.setFolderTitle("Ember")
+        f.store.setTitle("Mine")
+        f.store.save()
+        runCurrent()
+        val saved = f.data.collections.collections("p").single()
+        val ready = CollectionSources.resolve(saved.folders.single().sources.single(), listOf(STUDIO, second), emptyList(), null) as SourceState.Ready
+        assertEquals(second, (ready.feed as RowFeed.Addon).planned.addon)
+        assertFalse("studio.example/second" in saved.toString(), "the link stays out of the collection")
+    }
+
+    @Test
+    fun aMovedSourceKeepsItsKeyAndTwoOfTheSameHaveTwo() = runTest {
+        val f = fixture(collectionId = "c", saved = collection(EMBER_MOVIES, EMBER_SERIES, EMBER_MOVIES))
+        f.store.openFolder(0)
+        val keys = f.state.folder!!.sources.map { it.key }
+        assertEquals(3, keys.toSet().size)
+        f.store.moveSourceUp(1)
+        assertEquals(listOf(keys[1], keys[0], keys[2]), f.state.folder!!.sources.map { it.key })
     }
 
     @Test

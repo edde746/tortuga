@@ -540,6 +540,7 @@ private fun SheetFrame(
             ) {
                 BottomSheetBody(
                     onDismiss = onDismiss,
+                    open = { shown.targetState },
                     modifier = modifier
                         .widthIn(max = 640.dp)
                         .fillMaxWidth()
@@ -612,12 +613,14 @@ internal fun SystemBackHandler(enabled: Boolean = true, onBack: () -> Unit) {
 /**
  * A bottom sheet's body: the drag handle, [title] and [content]; dragging it (or a list in it, from its top) down
  * dismisses it. A list's scroll moves the sheet only while a finger or the pointer is down on it: a scroll that focus
- * asks of a list (bringing an entry into view) the list can't take, or the mouse wheel's, never pulls the sheet down. On
+ * asks of a list (bringing an entry into view) the list can't take, or the mouse wheel's, never pulls the sheet down. A
+ * sheet still [open] after a drag dismissed it (it asks something first) slides back into place. On
  * [tv], where nothing drags, no handle, [title] on one line, and the sheet stays put.
  */
 @Composable
 private fun BottomSheetBody(
     onDismiss: () -> Unit,
+    open: () -> Boolean,
     modifier: Modifier,
     title: String?,
     contentTitle: Boolean,
@@ -631,10 +634,12 @@ private fun BottomSheetBody(
     val height = remember { floatArrayOf(0f) }
     val dismiss by rememberUpdatedState(onDismiss)
     fun settle(velocity: Float) {
-        if (offset > height[0] * 0.3f || velocity > 1200f) {
-            dismiss()
-        } else {
-            scope.launch { animate(offset, 0f, animationSpec = tween(180)) { value, _ -> offset = value } }
+        val dismissed = offset > height[0] * 0.3f || velocity > 1200f
+        if (dismissed) dismiss()
+        scope.launch {
+            // A dismissal closes the sheet with its caller's next pass.
+            if (dismissed) repeat(DISMISS_FRAMES) { withFrameNanos { } }
+            if (open()) animate(offset, 0f, animationSpec = tween(180)) { value, _ -> offset = value }
         }
     }
     val drag = rememberDraggableState { delta -> offset = (offset + delta).coerceAtLeast(0f) }
@@ -705,6 +710,9 @@ private fun BottomSheetBody(
         ForPass(pass) { content() }
     }
 }
+
+/** The frames a dismissed sheet has to close before it slides back into place. */
+private const val DISMISS_FRAMES = 3
 
 private val SheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 

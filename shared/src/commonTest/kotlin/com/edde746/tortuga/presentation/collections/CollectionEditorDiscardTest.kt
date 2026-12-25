@@ -84,6 +84,22 @@ class CollectionEditorDiscardTest {
     }
 
     @Test
+    fun closingFromAFoldersPageAsksOverItAndClosesAnUnchangedEditorAtOnce() = runTest {
+        val f = fixture(collectionId = "c", saved = collection(EMBER_MOVIES))
+        f.store.openFolder(0)
+        f.store.setFolderTitle("Other")
+        f.store.requestClose()
+        assertNotNull(f.state.discard)
+        assertEquals(0, f.closed)
+        f.store.back()
+        assertNull(f.state.discard)
+        assertEquals("Other", f.state.folder?.title, "the page and its changes stay")
+        f.store.setFolderTitle("Ember")
+        f.store.requestClose()
+        assertEquals(1, f.closed)
+    }
+
+    @Test
     fun aNewCollectionWithATitleAsksToo() = runTest {
         val f = fixture(collectionId = null)
         f.store.setTitle("Mine")

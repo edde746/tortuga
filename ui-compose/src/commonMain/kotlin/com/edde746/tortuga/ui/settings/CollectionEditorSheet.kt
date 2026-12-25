@@ -4,9 +4,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -22,7 +26,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,6 +51,7 @@ import com.edde746.tortuga.presentation.collections.CollectionEditorStore
 import com.edde746.tortuga.presentation.collections.CollectionEditorUiState
 import com.edde746.tortuga.presentation.collections.FolderEditorUiState
 import com.edde746.tortuga.presentation.collections.ListUrlForm
+import com.edde746.tortuga.presentation.collections.SourcePickerGroup
 import com.edde746.tortuga.presentation.collections.SourcePickerUiState
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.ui.adaptive.LocalWindowLayout
@@ -77,13 +85,14 @@ import dev.edde746.focus.remoteLeavesField
  * - A folder ([CollectionEditorUiState.folder]): its title, its cover's link, Hide title, its sources (each with its
  *   note when it can't show now; moved as the folders are, removed from its menu) and Add source.
  * - Add source ([CollectionEditorUiState.picker]): the addons' catalogs and each connected tracker's lists, by group;
- *   a press adds one (a list by its link asks for the link first, [ListUrlForm]).
+ *   a press adds one (a list by its link asks for the link first, [ListUrlForm]; a catalog that requires a genre opens
+ *   the page of its genres, and Back from it comes back to the catalog).
  *
  * Back (Esc, the remote's Back) leaves the page for the one before it, and from the collection closes the editor
  * ([CollectionEditorStore.back]): at once when nothing changed, else after "Discard changes?"
  * ([CollectionEditorUiState.discard]: Keep editing, which has focus first, or Discard); a click outside or a drag down
- * closes it unsaved ([onClose]). On TV the keyboard waits for a field to be pressed; every control is a stop of the
- * D-pad.
+ * closes it from any page, asking the same ([CollectionEditorStore.requestClose]). On TV the keyboard waits for a field to
+ * be pressed; every control is a stop of the D-pad.
  *
  * Harness names: `collections.editor` (the sheet), `collections.editor.title`, `collections.editor.viewMode`,
  * `collections.editor.allTab`, `collections.editor.shape`, `collections.editor.folder.<i>` (with its `OrderedRow`
@@ -94,22 +103,29 @@ import dev.edde746.focus.remoteLeavesField
  * the link's `collections.picker.url`, `collections.picker.url.add`.
  */
 @Composable
-internal fun CollectionEditorSheet(store: CollectionEditorStore, onClose: () -> Unit) {
+internal fun CollectionEditorSheet(store: CollectionEditorStore) {
     val state by store.state.collectAsState()
     val folder = state.folder
     val picker = state.picker
     val title = when {
         picker?.urlForm != null -> picker.urlForm?.title
-        picker != null -> T.collections.editor.addSource
+        picker != null -> picker.genresOf ?: T.collections.editor.addSource
         folder != null -> folder.heading
         else -> state.heading
     }
     val first = remember { FocusRequester() }
-    TortugaSheet(onDismiss = onClose, onBack = store::back, title = title, initialFocus = first, probe = "collections.editor") {
+    // The choice pressed last while the picker is open: it comes back to the catalog whose genres were opened.
+    var pressed by remember(picker != null) { mutableStateOf<String?>(null) }
+    TortugaSheet(onDismiss = store::requestClose, onBack = store::back, title = title, initialFocus = first, probe = "collections.editor") {
         val urlForm = picker?.urlForm
         when {
             urlForm != null -> ListUrlPage(urlForm, first, store::submitListUrl)
-            picker != null -> PickerPage(picker, first, store::pick)
+            picker != null -> key(picker.genresOf) {
+                PickerPage(picker, first, start = pressed) { choice ->
+                    if (picker.genresOf == null) pressed = choice
+                    store.pick(choice)
+                }
+            }
             folder != null -> FolderPage(folder, first, store)
             else -> CollectionPage(state, first, store)
         }
@@ -117,6 +133,7 @@ internal fun CollectionEditorSheet(store: CollectionEditorStore, onClose: () -> 
     // A page's first control takes focus as the page appears.
     val page = when {
         picker?.urlForm != null -> 3
+        picker?.genresOf != null -> 4
         picker != null -> 2
         folder != null -> 1
         else -> 0
@@ -163,30 +180,33 @@ private fun ColumnScope.CollectionPage(state: CollectionEditorUiState, first: Fo
             val count = state.folders.size + 1
             state.folders.forEachIndexed { index, row ->
                 val probe = "collections.editor.folder.$index"
-                EditorRow(
-                    title = row.title,
-                    detail = row.detail,
-                    note = null,
-                    probe = probe,
-                    index = index,
-                    count = state.folders.size,
-                    key = row.id,
-                    shapeIndex = index to count,
-                    reorder = reorder,
-                    draggable = !tv && state.folders.size > 1,
-                    canMoveUp = row.canMoveUp,
-                    canMoveDown = row.canMoveDown,
-                    moveUpLabel = row.moveUpLabel,
-                    moveDownLabel = row.moveDownLabel,
-                    dragLabel = row.dragLabel,
-                    moreLabel = row.moreLabel,
-                    removeLabel = row.deleteLabel,
-                    onClick = { store.openFolder(index) },
-                    onMoveUp = { store.moveFolderUp(index) },
-                    onMoveDown = { store.moveFolderDown(index) },
-                    onMoveTo = { to -> store.moveFolderTo(index, to) },
-                    onRemove = { store.deleteFolder(index) },
-                )
+                // Focus stays with a row that moves.
+                key(row.id) {
+                    EditorRow(
+                        title = row.title,
+                        detail = row.detail,
+                        note = null,
+                        probe = probe,
+                        index = index,
+                        count = state.folders.size,
+                        key = row.id,
+                        shapeIndex = index to count,
+                        reorder = reorder,
+                        draggable = !tv && state.folders.size > 1,
+                        canMoveUp = row.canMoveUp,
+                        canMoveDown = row.canMoveDown,
+                        moveUpLabel = row.moveUpLabel,
+                        moveDownLabel = row.moveDownLabel,
+                        dragLabel = row.dragLabel,
+                        moreLabel = row.moreLabel,
+                        removeLabel = row.deleteLabel,
+                        onClick = { store.openFolder(index) },
+                        onMoveUp = { store.moveFolderUp(index) },
+                        onMoveDown = { store.moveFolderDown(index) },
+                        onMoveTo = { to -> store.moveFolderTo(index, to) },
+                        onRemove = { store.deleteFolder(index) },
+                    )
+                }
             }
             GroupRow(
                 text.addFolder,
@@ -222,31 +242,32 @@ private fun ColumnScope.FolderPage(folder: FolderEditorUiState, first: FocusRequ
             if (folder.sources.isEmpty()) SettingsNote(text.noSources)
             val count = folder.sources.size + 1
             folder.sources.forEachIndexed { index, row ->
-                EditorRow(
-                    title = row.title,
-                    detail = row.detail,
-                    note = row.note,
-                    probe = "collections.folder.source.$index",
-                    index = index,
-                    count = folder.sources.size,
-                    // Two sources may read alike: the row's place keys it.
-                    key = "source:$index",
-                    shapeIndex = index to count,
-                    reorder = reorder,
-                    draggable = !tv && folder.sources.size > 1,
-                    canMoveUp = row.canMoveUp,
-                    canMoveDown = row.canMoveDown,
-                    moveUpLabel = row.moveUpLabel,
-                    moveDownLabel = row.moveDownLabel,
-                    dragLabel = row.dragLabel,
-                    moreLabel = row.moreLabel,
-                    removeLabel = row.removeLabel,
-                    onClick = null,
-                    onMoveUp = { store.moveSourceUp(index) },
-                    onMoveDown = { store.moveSourceDown(index) },
-                    onMoveTo = { to -> store.moveSourceTo(index, to) },
-                    onRemove = { store.removeSource(index) },
-                )
+                key(row.key) {
+                    EditorRow(
+                        title = row.title,
+                        detail = row.detail,
+                        note = row.note,
+                        probe = "collections.folder.source.$index",
+                        index = index,
+                        count = folder.sources.size,
+                        key = row.key,
+                        shapeIndex = index to count,
+                        reorder = reorder,
+                        draggable = !tv && folder.sources.size > 1,
+                        canMoveUp = row.canMoveUp,
+                        canMoveDown = row.canMoveDown,
+                        moveUpLabel = row.moveUpLabel,
+                        moveDownLabel = row.moveDownLabel,
+                        dragLabel = row.dragLabel,
+                        moreLabel = row.moreLabel,
+                        removeLabel = row.removeLabel,
+                        onClick = null,
+                        onMoveUp = { store.moveSourceUp(index) },
+                        onMoveDown = { store.moveSourceDown(index) },
+                        onMoveTo = { to -> store.moveSourceTo(index, to) },
+                        onRemove = { store.removeSource(index) },
+                    )
+                }
             }
             GroupRow(
                 text.addSource,
@@ -259,33 +280,57 @@ private fun ColumnScope.FolderPage(folder: FolderEditorUiState, first: FocusRequ
     }
 }
 
-/** Add source: each group under its heading, its choices (a check on the ones the folder has), a spinner, its notes. */
+/**
+ * Add source: each group under its heading, its choices (a check on the ones the folder has), a spinner, its notes. Only
+ * the rows near the view are composed: an addon can have hundreds of catalogs. It opens at the choice [start], else at
+ * the first one, which takes [first].
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ColumnScope.PickerPage(picker: SourcePickerUiState, first: FocusRequester, onPick: (String) -> Unit) {
-    val firstGroup = picker.groups.indexOfFirst { it.choices.isNotEmpty() }
-    PageColumn {
+private fun ColumnScope.PickerPage(picker: SourcePickerUiState, first: FocusRequester, start: String?, onPick: (String) -> Unit) {
+    val choices = picker.groups.flatMap { it.choices }
+    val focused = (choices.firstOrNull { it.key == start } ?: choices.firstOrNull())?.key
+    val list = rememberLazyListState(remember { picker.groups.placeOf(focused) })
+    LazyColumn(
+        Modifier.weight(1f, fill = false),
+        state = list,
+        contentPadding = PaddingValues(vertical = LocalTortugaDimens.current.focus.reach),
+        verticalArrangement = Arrangement.spacedBy(GroupGap),
+    ) {
         picker.groups.forEachIndexed { groupIndex, group ->
-            Column(verticalArrangement = Arrangement.spacedBy(GroupGap)) {
-                GroupHeader(group.title)
-                group.choices.forEachIndexed { index, choice ->
-                    val focus = if (groupIndex == firstGroup && index == 0) Modifier.focusRequester(first) else Modifier
-                    GroupRow(
-                        choice.title,
-                        onClick = { onPick(choice.key) },
-                        modifier = focus.layoutProbe("collections.picker.$groupIndex.$index"),
-                        shape = groupShape(index, group.choices.size),
-                        subtitle = choice.detail,
-                        trailing = if (choice.added) ({ Icon(TortugaIcons.Check, contentDescription = null) }) else null,
-                    )
-                }
-                if (group.loading) {
+            item(key = "header/$groupIndex") {
+                Box(Modifier.padding(top = if (groupIndex > 0) 16.dp - GroupGap else 0.dp)) { GroupHeader(group.title) }
+            }
+            itemsIndexed(group.choices, key = { _, choice -> choice.key }) { index, choice ->
+                val focus = if (choice.key == focused) Modifier.focusRequester(first) else Modifier
+                GroupRow(
+                    choice.title,
+                    onClick = { onPick(choice.key) },
+                    modifier = focus.layoutProbe("collections.picker.$groupIndex.$index"),
+                    shape = groupShape(index, group.choices.size),
+                    subtitle = choice.detail,
+                    trailing = if (choice.added) ({ Icon(TortugaIcons.Check, contentDescription = null) }) else null,
+                )
+            }
+            if (group.loading) {
+                item(key = "loading/$groupIndex") {
                     Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) { LoadingIndicator(Modifier.size(32.dp)) }
                 }
-                group.notes.forEach { SettingsNote(it) }
             }
+            itemsIndexed(group.notes, key = { index, _ -> "note/$groupIndex/$index" }) { _, note -> SettingsNote(note) }
         }
     }
+}
+
+/** The place of the choice [key] in [PickerPage]'s list; its top for the first choice, whose heading shows with it. */
+private fun List<SourcePickerGroup>.placeOf(key: String?): Int {
+    var place = 0
+    for (group in this) {
+        val index = group.choices.indexOfFirst { it.key == key }
+        if (index >= 0) return if (place + index == 0) 0 else place + 1 + index
+        place += 1 + group.choices.size + (if (group.loading) 1 else 0) + group.notes.size
+    }
+    return 0
 }
 
 /** A list by its link: the field, why the last link was refused, and Add (a spinner while the link is looked up). */

@@ -70,7 +70,7 @@ internal fun HomeSettingsRoute(store: HomeSettingsStore) {
     state.deleteDialog?.let { DeleteCollectionOverlay(it, store::confirmDelete, store::dismissDelete) }
     when (state.page) {
         HomeSettingsPage.IMPORT -> store.collectionImport?.let { CollectionImportSheet(it, store::closePage) }
-        HomeSettingsPage.EDITOR -> store.collectionEditor?.let { CollectionEditorSheet(it, store::closePage) }
+        HomeSettingsPage.EDITOR -> store.collectionEditor?.let { CollectionEditorSheet(it) }
         null -> {}
     }
 }

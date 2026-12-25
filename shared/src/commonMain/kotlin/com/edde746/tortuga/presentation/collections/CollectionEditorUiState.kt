@@ -83,10 +83,12 @@ data class FolderEditorUiState(
 /**
  * A source of the folder page: "Popular · Movies" from "Cinemeta", "Watchlist" from "Trakt".
  *
+ * @param key stays with the source as it moves; a source the folder holds twice has two.
  * @param note what it lacks on this profile now ("Needs the addon AIOMetadata", "Connect Trakt"); null when it can show.
  * @param moveUpLabel and the other labels name the source, [moreLabel] its menu button's.
  */
 data class EditorSourceRow(
+    val key: String,
     val title: String,
     val detail: String,
     val note: String?,
@@ -104,9 +106,11 @@ data class EditorSourceRow(
  * "Trackers", each connected tracker's lists and a list by its link (Trakt's in builds with Trakt, MDBList's while
  * MDBList is connected).
  *
+ * @param genresOf the title of the catalog whose genres the picker shows, one group of them in place of the others, over
+ *   the picker; null otherwise.
  * @param urlForm the list-by-link form while it is open, over the picker.
  */
-data class SourcePickerUiState(val groups: List<SourcePickerGroup>, val urlForm: ListUrlForm?)
+data class SourcePickerUiState(val groups: List<SourcePickerGroup>, val genresOf: String?, val urlForm: ListUrlForm?)
 
 /**
  * A group of the picker.
@@ -117,7 +121,8 @@ data class SourcePickerUiState(val groups: List<SourcePickerGroup>, val urlForm:
 data class SourcePickerGroup(val title: String, val choices: List<SourceChoice>, val loading: Boolean, val notes: List<String>)
 
 /**
- * A source to add ([CollectionEditorStore.pick] with its [key]), or, for a list by its link, the form that asks for it.
+ * A source to add ([CollectionEditorStore.pick] with its [key]), or, for a list by its link, the form that asks for it,
+ * and for a catalog that requires a genre, the page of its genres.
  *
  * @param detail where it comes from: the addon's name, the tracker's.
  * @param added the folder has it already: picking it again does nothing.

@@ -45,11 +45,12 @@ import kotlin.uuid.Uuid
  * The collection editor ([CollectionEditorUiState]) of [profileId]'s collection [collectionId], or of a new one (null).
  * Edits stay in the editor until [save] validates them (a title, at least one folder, each folder with a title and a
  * source, small enough to sync) and stores the collection ([CollectionsRepository.save]: a new one goes first on
- * Home); then it calls [close]. [back] from the editor itself closes it too, asking first whether to discard the
- * changes when the draft differs from the collection as loaded ([CollectionEditorUiState.discard]).
+ * Home); then it calls [close]. [back] from the editor itself closes it too, as [requestClose] does from any of its
+ * pages, asking first whether to discard the changes when the draft differs from the collection as loaded
+ * ([CollectionEditorUiState.discard]).
  *
  * The source picker ([openPicker]) offers the enabled [installedAddons]' catalogs that need no filter but a genre (one
- * choice per genre where the catalog requires one), the connected [trackerSources]' lists (read when the picker opens),
+ * that requires a genre opens the page of its genres), the connected [trackerSources]' lists (read when the picker opens),
  * and a public list by its link: Trakt's where the build has Trakt ([traktLists], no account needed), MDBList's while
  * MDBList is connected (its key reads it). A link is looked up for its list's name before the list is added.
  *
@@ -92,6 +93,9 @@ class CollectionEditorStore internal constructor(
     /** The folder whose page is open, by index in [folders]. */
     private var folderIndex: Int? = null
     private var pickerOpen = false
+
+    /** The catalog whose genres the picker shows, and its addon. */
+    private var genresOf: Pair<Descriptor, ManifestCatalog>? = null
     private var pickerTrackers: List<TrackerLists> = emptyList()
     private var pickerJob: Job? = null
 
@@ -107,8 +111,12 @@ class CollectionEditorStore internal constructor(
     private var addons: List<Descriptor> = emptyList()
     private var trackers: List<TrackerCatalogSource> = emptyList()
 
-    /** The picker's choices as last shown, by key. */
+    /** The number each source shown here has in its row's key ([EditorSourceRow.key]): a source can hold an addon's link. */
+    private val sourceNumbers = HashMap<CollectionSource, Int>()
+
+    /** The picker's choices as last shown, by key: the sources, and the catalogs that open their genres. */
     private var choices: Map<String, CollectionSource> = emptyMap()
+    private var genreCatalogs: Map<String, Pair<Descriptor, ManifestCatalog>> = emptyMap()
 
     private val mutableState = MutableStateFlow(buildState())
     val state: StateFlow<CollectionEditorUiState> = mutableState.asStateFlow()
@@ -132,6 +140,7 @@ class CollectionEditorStore internal constructor(
         scope.launch {
             installedAddons.collect {
                 addons = it
+                if (genresOf?.first !in it) genresOf = null
                 publish()
             }
         }
@@ -212,8 +221,15 @@ class CollectionEditorStore internal constructor(
         publish()
     }
 
-    /** Adds the source [key] ([SourceChoice.key]) to the open folder and closes the picker; a list by link opens its form. */
+    /**
+     * Adds the source [key] ([SourceChoice.key]) to the open folder and closes the picker; a list by link opens its form,
+     * a catalog that requires a genre its genres ([SourcePickerUiState.genresOf]).
+     */
     fun pick(key: String) {
+        genreCatalogs[key]?.let {
+            genresOf = it
+            return publish()
+        }
         if (key.startsWith(URL_PREFIX)) {
             urlService = TrackerService.fromId(key.removePrefix(URL_PREFIX)) ?: return
             urlError = null
@@ -222,6 +238,7 @@ class CollectionEditorStore internal constructor(
         val source = choices[key] ?: return
         change {
             editFolder { folder -> if (source in folder.sources) folder else folder.copy(sources = folder.sources + source) }
+            genresOf = null
             pickerOpen = false
         }
     }
@@ -260,24 +277,33 @@ class CollectionEditorStore internal constructor(
     }
 
     /**
-     * Back: closes the list-by-link form (dropping its lookup), else the picker, else the folder's page, else the discard
-     * question (keeping the draft), else the editor: at once when nothing changed, else after asking
-     * ([CollectionEditorUiState.discard]).
+     * Back: closes the discard question (keeping the draft), else the list-by-link form (dropping its lookup), else the
+     * picker's page of genres, else the picker, else the folder's page, else the editor ([requestClose]).
      */
     fun back() {
         when {
+            discardOpen -> discardOpen = false
             urlService != null -> {
                 urlJob?.cancel()
                 urlJob = null
                 urlResolving = false
                 urlService = null
             }
+            genresOf != null -> genresOf = null
             pickerOpen -> pickerOpen = false
             folderIndex != null -> folderIndex = null
-            discardOpen -> discardOpen = false
-            loaded && !saving && draft() != baseline -> discardOpen = true
-            else -> return close()
+            else -> return requestClose()
         }
+        publish()
+    }
+
+    /**
+     * Closes the editor from whichever page is open (a click beside the sheet, a drag down): at once when nothing
+     * changed, else after asking ([CollectionEditorUiState.discard]).
+     */
+    fun requestClose() {
+        if (!loaded || saving || draft() == baseline) return close()
+        discardOpen = true
         publish()
     }
 
@@ -433,6 +459,7 @@ class CollectionEditorStore internal constructor(
         val home = T.settings.home
         val states = folder.sources.map { CollectionSources.resolve(it, addons, trackers, traktLists) }
         val titles = sourceTitles(folder.sources.zip(states))
+        val seen = HashMap<CollectionSource, Int>()
         return FolderEditorUiState(
             heading = folder.title.ifBlank { text.newFolder },
             title = folder.title,
@@ -440,7 +467,10 @@ class CollectionEditorStore internal constructor(
             hideTitle = SettingToggleRow(HIDE_TITLE, text.hideTitle, text.hideTitleHint, folder.hideTitle),
             sources = folder.sources.mapIndexed { i, source ->
                 val name = isolate(titles[i])
+                val occurrence = seen.getOrElse(source) { 0 }
+                seen[source] = occurrence + 1
                 EditorSourceRow(
+                    key = "${sourceNumbers.getOrPut(source) { sourceNumbers.size }}.$occurrence",
                     title = titles[i],
                     detail = sourceOrigin(source, states[i]),
                     note = states[i].note,
@@ -456,18 +486,42 @@ class CollectionEditorStore internal constructor(
         )
     }
 
-    /** The picker's groups; [choices] follows them. */
+    /** The picker's groups; [choices] and [genreCatalogs] follow them. */
     private fun picker(): SourcePickerUiState {
         val text = T.collections.editor.picker
         val have = folderIndex?.let { folders.getOrNull(it) }?.sources.orEmpty().toSet()
         val choices = LinkedHashMap<String, CollectionSource>()
+        val genreCatalogs = LinkedHashMap<String, Pair<Descriptor, ManifestCatalog>>()
+        this.choices = choices
+        this.genreCatalogs = genreCatalogs
+
+        genresOf?.let { (addon, catalog) ->
+            val genres = catalog.extraProp(Extras.GENRE)?.options.orEmpty().mapIndexed { g, genre ->
+                val key = "genre/$g"
+                val source = addonSource(addon, catalog, genre)
+                choices[key] = source
+                SourceChoice(key, genre, addon.manifest.name, source in have)
+            }
+            val group = SourcePickerGroup(T.browse.discover.genre, genres, loading = false, notes = emptyList())
+            return SourcePickerUiState(listOf(group), genresOf = catalogTitle(catalog), urlForm = null)
+        }
 
         val addonChoices = addons.flatMapIndexed { a, addon ->
-            addon.manifest.catalogs.flatMapIndexed { c, catalog ->
-                addonSources(addon, catalog).mapIndexed { g, (title, source) ->
-                    val key = "addon/$a/$c/$g"
-                    choices[key] = source
-                    SourceChoice(key, title, addon.manifest.name, source in have)
+            addon.manifest.catalogs.mapIndexedNotNull { c, catalog ->
+                val required = catalog.extra.filter { it.isRequired }
+                val key = "addon/$a/$c"
+                when {
+                    // It needs a filter other than a genre (a search, a date), or a genre without naming one.
+                    required.any { it.name != Extras.GENRE || it.options.isEmpty() } -> null
+                    required.isEmpty() -> {
+                        val source = addonSource(addon, catalog, genre = null)
+                        choices[key] = source
+                        SourceChoice(key, catalogTitle(catalog), addon.manifest.name, source in have)
+                    }
+                    else -> {
+                        genreCatalogs[key] = addon to catalog
+                        SourceChoice(key, catalogTitle(catalog), addon.manifest.name, added = false)
+                    }
                 }
             }
         }
@@ -484,10 +538,10 @@ class CollectionEditorStore internal constructor(
             TrackerService.TRAKT.takeIf { traktLists != null },
             TrackerService.MDBLIST.takeIf { trackers.any { it.service == TrackerService.MDBLIST } },
         ).map { service -> SourceChoice("$URL_PREFIX${service.id}", text.byLink(serviceName(service)), serviceName(service), added = false) }
-        this.choices = choices
 
         val service = urlService
         return SourcePickerUiState(
+            genresOf = null,
             groups = listOf(
                 SourcePickerGroup(text.addons, addonChoices, loading = false, notes = if (addonChoices.isEmpty()) listOf(text.noAddons) else emptyList()),
                 SourcePickerGroup(
@@ -510,22 +564,14 @@ class CollectionEditorStore internal constructor(
         )
     }
 
-    /**
-     * [catalog] of [addon] as sources with their titles: none when it needs a filter other than a genre (a search, a
-     * date); one per genre when it requires one; else one, without a genre.
-     */
-    private fun addonSources(addon: Descriptor, catalog: ManifestCatalog): List<Pair<String, CollectionSource>> {
-        val required = catalog.extra.filter { it.isRequired }
-        if (required.any { it.name != Extras.GENRE }) return emptyList()
-        val name = catalog.title
-        fun source(genre: String?) = CollectionSource.AddonCatalog(
-            addonId = addon.manifest.id, type = catalog.type, catalogId = catalog.id, genre = genre,
-            addonName = addon.manifest.name, catalogName = name,
-        )
-        val title = T.browse.rowTitle(isolate(name), typeLabelInText(catalog.type))
-        if (required.isEmpty()) return listOf(title to source(null))
-        return catalog.extraProp(Extras.GENRE)?.options.orEmpty().map { genre -> T.browse.rowTitle(isolate(title), genre) to source(genre) }
-    }
+    /** [catalog] of [addon] as a source; it names this installation when others have the same manifest id. */
+    private fun addonSource(addon: Descriptor, catalog: ManifestCatalog, genre: String?) = CollectionSource.AddonCatalog(
+        addonId = addon.manifest.id, type = catalog.type, catalogId = catalog.id, genre = genre,
+        addonName = addon.manifest.name, catalogName = catalog.title,
+        installation = if (addons.count { it.manifest.id == addon.manifest.id } > 1) CollectionSources.installationId(addon) else null,
+    )
+
+    private fun catalogTitle(catalog: ManifestCatalog): String = T.browse.rowTitle(isolate(catalog.title), typeLabelInText(catalog.type))
 
     /** [this] with the item at [from] moved to [to] (kept within bounds); the same list when either is out of it. */
     private fun <T> List<T>.moved(from: Int, to: Int): List<T> {

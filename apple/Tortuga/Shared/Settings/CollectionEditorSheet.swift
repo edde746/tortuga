@@ -10,7 +10,8 @@ import TortugaKit
 /// - A folder (`CollectionEditorUiState.folder`): its title, its cover's link, Hide the title, its sources (each with
 ///   its note in the error colour when it can't show now; moved as the folders are, removed from ⋯) and Add source.
 /// - Add source (`CollectionEditorUiState.picker`): the addons' catalogs and each connected tracker's lists, by group,
-///   a check on the ones the folder has; a press adds one (a list by its link asks for the link first, `ListUrlForm`).
+///   a check on the ones the folder has; a press adds one (a list by its link asks for the link first, `ListUrlForm`; a
+///   catalog that requires a genre opens the page of its genres).
 ///
 /// Back (iOS and macOS: the bar's Cancel on the collection's page, Back on the others, Escape; tvOS: Menu) leaves the
 /// page for the one before it, and from the collection closes the editor (`CollectionEditorStore.back`): at once when
@@ -103,7 +104,7 @@ private enum EditorPage: Equatable {
         switch self {
         case .collection: 0
         case .folder: 1
-        case .picker: 2
+        case .picker(let picker): picker.genresOf == nil ? 2 : 4
         case .link: 3
         }
     }
@@ -114,7 +115,7 @@ private enum EditorPage: Equatable {
         switch self {
         case .collection: state.heading
         case .folder(let folder): folder.heading
-        case .picker: T.shared.collections.editor.addSource
+        case .picker(let picker): picker.genresOf ?? T.shared.collections.editor.addSource
         case .link(let form): form.title
         }
     }
@@ -138,6 +139,10 @@ private struct CollectionPage: View {
 
     #if os(macOS)
     @State private var dragged: String?
+    #elseif os(tvOS)
+    @FocusState private var arrow: MoveArrow?
+    /// The arrow last pressed: focus stays on its row as the row moves.
+    @State private var moved: MoveArrow?
     #endif
 
     var body: some View {
@@ -181,6 +186,12 @@ private struct CollectionPage: View {
                 SheetActionsSection(actions: [EditorPage.collection.confirm(state, store: store)].compactMap { $0 })
             }
         }
+        #if os(tvOS)
+        .onChange(of: state.folders.map(\.id)) { _, keys in
+            arrow = moved?.kept(in: keys) ?? arrow
+            moved = nil
+        }
+        #endif
     }
 
     private var folders: some View {
@@ -190,7 +201,7 @@ private struct CollectionPage: View {
         return ForEach(Array(state.folders.enumerated()), id: \.element.id) { index, row in
             let probe = "collections.editor.folder.\(index)"
             let moves = Moves(
-                probe: probe, canMoveUp: row.canMoveUp, canMoveDown: row.canMoveDown, moveUpLabel: row.moveUpLabel,
+                key: row.id, probe: probe, canMoveUp: row.canMoveUp, canMoveDown: row.canMoveDown, moveUpLabel: row.moveUpLabel,
                 moveDownLabel: row.moveDownLabel, removeLabel: row.deleteLabel, removeId: "\(probe).delete",
                 onMoveUp: { store.moveFolderUp(index: Int32(index)) },
                 onMoveDown: { store.moveFolderDown(index: Int32(index)) },
@@ -203,7 +214,7 @@ private struct CollectionPage: View {
             }
             .accessibilityIdentifier(probe)
             #if os(tvOS)
-            moves.tvRow { open }
+            moves.tvRow(arrow: $arrow, moved: $moved) { open }
             #elseif os(macOS)
             OrderedRow(
                 id: row.id, index: index, ids: ids, title: row.title, probe: probe, handleLabel: row.dragLabel, moreLabel: row.moreLabel,
@@ -236,6 +247,10 @@ private struct FolderPage: View {
 
     #if os(macOS)
     @State private var dragged: String?
+    #elseif os(tvOS)
+    @FocusState private var arrow: MoveArrow?
+    /// The arrow last pressed: focus stays on its row as the row moves.
+    @State private var moved: MoveArrow?
     #endif
 
     var body: some View {
@@ -263,17 +278,22 @@ private struct FolderPage: View {
                 Text(text.sourcesHeader)
             }
         }
+        #if os(tvOS)
+        .onChange(of: folder.sources.map(\.key)) { _, keys in
+            arrow = moved?.kept(in: keys) ?? arrow
+            moved = nil
+        }
+        #endif
     }
 
     private var sources: some View {
         #if os(macOS)
-        // Two sources may read alike: a row's place keys it.
-        let ids = folder.sources.indices.map { "source:\($0)" }
+        let ids = folder.sources.map(\.key)
         #endif
-        return ForEach(Array(folder.sources.enumerated()), id: \.offset) { index, row in
+        return ForEach(Array(folder.sources.enumerated()), id: \.element.key) { index, row in
             let probe = "collections.folder.source.\(index)"
             let moves = Moves(
-                probe: probe, canMoveUp: row.canMoveUp, canMoveDown: row.canMoveDown, moveUpLabel: row.moveUpLabel,
+                key: row.key, probe: probe, canMoveUp: row.canMoveUp, canMoveDown: row.canMoveDown, moveUpLabel: row.moveUpLabel,
                 moveDownLabel: row.moveDownLabel, removeLabel: row.removeLabel, removeId: "\(probe).remove",
                 onMoveUp: { store.moveSourceUp(index: Int32(index)) },
                 onMoveDown: { store.moveSourceDown(index: Int32(index)) },
@@ -284,10 +304,10 @@ private struct FolderPage: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier(probe)
             #if os(tvOS)
-            moves.tvRow { text }
+            moves.tvRow(arrow: $arrow, moved: $moved) { text }
             #elseif os(macOS)
             OrderedRow(
-                id: "source:\(index)", index: index, ids: ids, title: row.title, probe: probe, handleLabel: row.dragLabel,
+                id: row.key, index: index, ids: ids, title: row.title, probe: probe, handleLabel: row.dragLabel,
                 moreLabel: row.moreLabel, entries: moves.entries, dragged: $dragged
             ) { _, to in
                 store.moveSourceTo(index: Int32(index), to: Int32(to))
@@ -432,10 +452,29 @@ private struct EditorField: View {
     }
 }
 
+#if os(tvOS)
+/// An arrow beside a row of the editor's, by the row's key.
+private enum MoveArrow: Hashable {
+    case up(String)
+    case down(String)
+
+    /// Where focus goes once the row has moved by this arrow, the rows now in the order `keys`: the same arrow, or the
+    /// other one once the row is at that end.
+    func kept(in keys: [String]) -> MoveArrow {
+        switch self {
+        case .up(let key): keys.first == key ? .down(key) : self
+        case .down(let key): keys.last == key ? .up(key) : self
+        }
+    }
+}
+#endif
+
 /// A folder's or a source's Move up, Move down and Delete (Remove): its ⋯ menu's entries (iOS, macOS; each
-/// `<probe>.up`, `.down`, and `removeId`), or on tvOS round buttons beside the row (`tvRow`).
+/// `<probe>.up`, `.down`, and `removeId`), or on tvOS round buttons beside the row (`tvRow`). `key` stays with the row
+/// as it moves.
 @MainActor
 private struct Moves {
+    let key: String
     let probe: String
     let canMoveUp: Bool
     let canMoveDown: Bool
@@ -457,12 +496,21 @@ private struct Moves {
     }
 
     #if os(tvOS)
-    /// The row's `content`, then ↑, ↓ and the trash as round buttons, each a stop of the remote.
-    func tvRow(@ViewBuilder content: () -> some View) -> some View {
+    /// The row's `content`, then ↑, ↓ and the trash as round buttons, each a stop of the remote. `arrow` has the focused
+    /// arrow, and a pressed one goes to `moved`.
+    func tvRow(arrow: FocusState<MoveArrow?>.Binding, moved: Binding<MoveArrow?>, @ViewBuilder content: () -> some View) -> some View {
         HStack(spacing: 24) {
             content()
-            IconButton(systemImage: "arrow.up", label: moveUpLabel, id: "\(probe).up", enabled: canMoveUp, symbolBox: 40, action: onMoveUp)
-            IconButton(systemImage: "arrow.down", label: moveDownLabel, id: "\(probe).down", enabled: canMoveDown, symbolBox: 40, action: onMoveDown)
+            IconButton(systemImage: "arrow.up", label: moveUpLabel, id: "\(probe).up", enabled: canMoveUp, symbolBox: 40) {
+                moved.wrappedValue = .up(key)
+                onMoveUp()
+            }
+            .focused(arrow, equals: .up(key))
+            IconButton(systemImage: "arrow.down", label: moveDownLabel, id: "\(probe).down", enabled: canMoveDown, symbolBox: 40) {
+                moved.wrappedValue = .down(key)
+                onMoveDown()
+            }
+            .focused(arrow, equals: .down(key))
             IconButton(systemImage: "trash", label: removeLabel, id: removeId, symbolBox: 40, action: onRemove)
         }
         .glassGroup(spacing: 24)
