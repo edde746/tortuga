@@ -1522,9 +1522,9 @@
     },
     "shortLabel": {
       "board": "Accueil",
-      "library": "Collection",
+      "library": "Biblio",
       "search": "Recherche",
-      "settings": "Réglages"
+      "settings": "Paramètres"
     },
     "back": "Retour",
     "retry": "Réessayer",
