@@ -215,26 +215,31 @@ class SyncNoticesTest {
     }
 
     @Test
-    fun aSecretStoreThatCantKeepRefreshedTokensFailsSyncVisiblyUntilItCan() = runTest {
+    fun aSecretStoreThatCantKeepRefreshedTokensCostsNeitherTheSessionNorSync() = runTest {
         val store = FailingSecretStore()
         val tv = running("TV", store)
         tv.use {
-            // The access token's hour runs out while the store can't write: the periodic pull's refresh fails.
+            fun stored() = store.memory.entries.getValue("account.session").decodeToString()
+            val before = stored()
+            // The access token's hour runs out three times while the store can't write.
             store.failWrites = true
-            advanceTimeBy(FakeSyncServer.ACCESS_TTL_MILLIS + 60_000)
-            assertEquals(SyncStatus.Kind.Error(SyncStatus.Failure.UNKNOWN), tv.engine.status.value.kind)
-            // The stream, reopened, refreshes too and fails the same way: it opens again after its backoff.
-            server.endStreams()
+            repeat(3) {
+                advanceTimeBy(FakeSyncServer.ACCESS_TTL_MILLIS + 60_000)
+                server.endStreams()
+            }
             advanceTimeBy(5 * 60_000)
+            assertTrue(server.refreshes >= 3, "${server.refreshes} refreshes")
             assertIs<AccountState.SignedIn>(tv.account.state.value)
-            assertIs<SyncStatus.Kind.Error>(tv.engine.status.value.kind)
-            assertEquals(emptyList(), server.openStreams())
-
-            // The store writes again: the next refresh keeps its tokens, the stream opens and sync is up to date.
-            store.failWrites = false
-            advanceTimeBy(10 * 60_000)
-            assertEquals(listOf(server.account().id), server.openStreams())
             assertEquals(SyncStatus.Kind.Idle, tv.engine.status.value.kind)
+            assertEquals(listOf(server.account().id), server.openStreams())
+            assertEquals(before, stored())
+
+            // The store writes again: the next call saves the tokens, without another refresh.
+            store.failWrites = false
+            val refreshes = server.refreshes
+            tv.account.devices()
+            assertEquals(refreshes, server.refreshes)
+            assertTrue(server.sessions.single().refreshToken in stored(), "the store has the tokens in use")
         }
     }
 
