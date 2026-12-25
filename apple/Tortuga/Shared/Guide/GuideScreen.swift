@@ -211,7 +211,10 @@ struct GuideScreen: View {
                     GuideDetails(found: find(current), metrics: metrics, onPlay: current.map { cell in { play(cell) } })
                         .padding(sides.insets)
                 }
-                GuideGrid(state: state, metrics: metrics, picked: pickedCell, backToNow: backToNow, onLoadMore: { session.store.loadMore() }) { cell in
+                GuideGrid(
+                    state: state, metrics: metrics, picked: pickedCell, entry: entry, backToNow: backToNow,
+                    onLoadMore: { session.store.loadMore() }
+                ) { cell in
                     pick(cell)
                 }
                 #if os(tvOS)
@@ -405,7 +408,7 @@ private struct GuideChips: View {
                         .chipFocusKey(.day(day.epochDay))
                 }
                 if state.catalogs.count > 1 {
-                    Color.clear.frame(width: gap)
+                    Color.clear.frame(width: gap, height: 1)
                     ForEach(Array(state.catalogs.enumerated()), id: \.element.key) { index, catalog in
                         GuideChipButton(label: catalog.label, selected: catalog.selected, id: "guide.catalog.\(index)") { onSelectCatalog(catalog) }
                             .chipFocusKey(.catalog(catalog.key))
@@ -660,35 +663,46 @@ private struct GuideProgrammeSheet: View {
 /// scroll view's frame is the programmes' area alone, which focus keeps the focused programme within (tvOS); the
 /// ruler above it and the channel column beside it are drawn past that frame from inside the content, each held at its
 /// edge as the content scrolls (`visualEffect`), opaque over what scrolls under them, the grid clipped at their outer
-/// edges. The time shown opens half an hour before now on today, else at the first channel's first programme, and
-/// again on `backToNow`. The time runs from left to right in every language, as the player's timeline does, the channel
-/// column on the left; the names and titles keep the interface's direction (`GuideText`).
+/// edges. The time shown opens half an hour before now on today, else at the first channel's first programme, at the
+/// first channel; `backToNow` brings the time back there and keeps the channels where they are, and coming back from
+/// a screen over the guide moves neither. The time runs from left to right in every language, as the player's timeline
+/// does, the channel column on the left; the names and titles keep the interface's direction (`GuideText`).
 private struct GuideGrid: View {
     let state: GuideUiState
     let metrics: GuideMetrics
     /// Touch: the picked programme, drawn with the primary fill.
     let picked: GuideCell?
+    /// Where the grid takes focus (tvOS), built however far from the time shown.
+    let entry: GuideCell?
     let backToNow: Int
     let onLoadMore: () -> Void
     let onPick: (GuideCell) -> Void
 
-    /// Points past the day's start where the time shown begins: what a programme begun before it moves its text by.
-    @State private var shownFrom: CGFloat = 0
-    /// The programmes' area's width.
-    @State private var visible: CGFloat = 0
+    @State private var place = GuidePlace()
+    /// The programmes' area.
+    @State private var visible = CGSize.zero
+    /// The opening last scrolled to: the task that does runs again whenever the guide comes back on screen.
+    @State private var opened: OpeningTime?
     @Environment(\.layoutDirection) private var layoutDirection
 
     var body: some View {
         let dayWidth = minutes(state.dayEndMillis) * metrics.minute
+        let opening = min(max(minutes(state.openingMillis) * metrics.minute, 0), max(dayWidth - visible.width, 0))
+        let time = OpeningTime(
+            day: state.dayStartMillis, catalog: state.catalogs.first { $0.selected }?.key, measured: visible.width > 0, backToNow: backToNow
+        )
         let channelWidth = metrics.channel, rulerHeight = metrics.ruler
         ScrollViewReader { proxy in
             ScrollView([.horizontal, .vertical]) {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(state.channels.enumerated()), id: \.element.id) { index, channel in
-                        GuideRow(state: state, index: index, channel: channel, metrics: metrics, shownFrom: shownFrom, picked: picked, onPick: onPick)
-                            .onAppear {
-                                if state.hasMore, index >= state.channels.count - loadAhead { onLoadMore() }
-                            }
+                        GuideRow(
+                            state: state, index: index, channel: channel, metrics: metrics, place: place, opening: opening, visible: visible.width,
+                            picked: picked, entry: entry?.channel == channel.id ? entry?.programme : nil, onPick: onPick
+                        )
+                        .onAppear {
+                            if state.hasMore, index >= state.channels.count - loadAhead { onLoadMore() }
+                        }
                     }
                 }
                 .frame(width: dayWidth, alignment: .leading)
@@ -707,7 +721,8 @@ private struct GuideGrid: View {
                             return content.offset(x: -frame.minX - channelWidth, y: -frame.minY - rulerHeight)
                         }
                 }
-                .onGeometryChange(for: CGFloat.self) { max(0, -$0.frame(in: .scrollView).minX).rounded() } action: { shownFrom = $0 }
+                .onGeometryChange(for: CGFloat.self) { max(0, -$0.frame(in: .scrollView).minX).rounded() } action: { if opened != nil { place.from = $0 } }
+                .onGeometryChange(for: CGFloat.self) { max(0, -$0.frame(in: .scrollView).minY) } action: { place.top = $0 }
                 .id(contentID)
             }
             .scrollClipDisabled()
@@ -715,15 +730,25 @@ private struct GuideGrid: View {
             #if os(tvOS)
             .scrollIndicators(.hidden)
             #endif
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { visible = $0 }
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { visible = $0 }
             .accessibilityIdentifier("guide.grid")
             .padding(.leading, channelWidth)
             .padding(.top, rulerHeight)
             .clipped()
-            .task(id: OpeningTime(day: state.dayStartMillis, catalog: state.catalogs.first { $0.selected }?.key, measured: visible > 0, backToNow: backToNow)) {
-                guard visible > 0, dayWidth > visible else { return }
-                let opening = min(max(minutes(state.openingMillis) * metrics.minute, 0), dayWidth - visible)
-                proxy.scrollTo(contentID, anchor: UnitPoint(x: opening / (dayWidth - visible), y: 0))
+            .task(id: time) {
+                guard time.measured, time != opened else { return }
+                let sameList = time.day == opened?.day && time.catalog == opened?.catalog
+                opened = time
+                guard dayWidth > visible.width else { return }
+                let x = opening / (dayWidth - visible.width)
+                let row = Int(place.top / metrics.row)
+                if sameList, state.channels.indices.contains(row), visible.height > metrics.row {
+                    // The first channel shown stays where it is: a row, as wide as the day, scrolls the time alone.
+                    let y = (CGFloat(row) * metrics.row - place.top) / (visible.height - metrics.row)
+                    proxy.scrollTo(state.channels[row].id, anchor: UnitPoint(x: x, y: y))
+                } else {
+                    proxy.scrollTo(contentID, anchor: UnitPoint(x: x, y: 0))
+                }
             }
         }
         .environment(\.guideTextDirection, layoutDirection)
@@ -745,7 +770,17 @@ private struct GuideGrid: View {
     private let loadAhead = 4
 }
 
-/// When the grid scrolls to its opening time: a day or catalog shown, the area first measured, Today picked again.
+/// Where the grid is scrolled to.
+@Observable
+private final class GuidePlace {
+    /// Points past the day's start where the time shown begins, once the grid has scrolled from its opening time. The
+    /// rows alone read it, so a sideways scroll evaluates them and not the grid.
+    var from: CGFloat?
+    /// Points past the first channel's top where the channels shown begin.
+    @ObservationIgnored var top: CGFloat = 0
+}
+
+/// When the grid scrolls to its opening time: a day or catalog shown, the area first measured, Now pressed.
 private struct OpeningTime: Hashable {
     let day: Int64
     let catalog: String?
@@ -775,15 +810,24 @@ private struct GuideRuler: View {
 }
 
 /// A channel: its programmes on the day's time with a line at now behind them, and over them at the leading edge of
-/// what shows its logo and name (`guide.channel.<index>`), held there as the time scrolls. A focus section (tvOS).
+/// what shows its logo and name (`guide.channel.<index>`), held there as the time scrolls. A focus section (tvOS). It
+/// builds the programmes near the time shown alone (`built`), not the day's.
 private struct GuideRow: View {
     let state: GuideUiState
     let index: Int
     let channel: GuideChannel
     let metrics: GuideMetrics
-    let shownFrom: CGFloat
+    let place: GuidePlace
+    /// The time shown until the grid has scrolled, and how wide it shows, in points.
+    let opening: CGFloat
+    let visible: CGFloat
     let picked: GuideCell?
+    /// The programme the grid takes focus on, when it is this channel's.
+    let entry: String?
     let onPick: (GuideCell) -> Void
+
+    /// Points past the day's start where the time shown begins: what a programme begun before it moves its text by.
+    private var shownFrom: CGFloat { place.from ?? opening }
 
     var body: some View {
         let channelWidth = metrics.channel
@@ -794,11 +838,13 @@ private struct GuideRow: View {
                     cell: cell, title: channel.name, time: T.shared.guide.noProgrammes, start: T.shared.guide.noProgrammes,
                     value: T.shared.guide.noProgrammes,
                     onAir: false, past: false, picked: picked == cell, width: dayWidth - metrics.gap,
-                    textShift: shownFrom, nowAt: nil, metrics: metrics, id: "guide.empty.\(index)"
+                    textShift: min(shownFrom, dayWidth), nowAt: nil, metrics: metrics, id: "guide.empty.\(index)"
                 ) { onPick(cell) }
                 .layoutValue(key: TimeSpan.self, value: TimeSpan(x: 0, width: dayWidth - metrics.gap))
             } else {
-                ForEach(Array(channel.programmes.enumerated()), id: \.element.id) { programmeIndex, programme in
+                let programmes = channel.programmes
+                let built = built(programmes)
+                ForEach(Array(zip(built, programmes[built])), id: \.1.id) { programmeIndex, programme in
                     programmeCell(programmeIndex, programme)
                 }
             }
@@ -822,6 +868,20 @@ private struct GuideRow: View {
         minutes(state.dayEndMillis) * metrics.minute
     }
 
+    /// The `programmes` built: those in the time shown and at least as much again either side, in steps of the time
+    /// shown, so a scroll changes them only as it crosses one; and, however far, the next one past each end, which the
+    /// remote can move to, and all as far as `entry`.
+    private func built(_ programmes: [GuideProgramme]) -> Range<Int> {
+        guard visible > 0 else { return programmes.indices }
+        let step = (shownFrom / visible).rounded(.down)
+        let window = (step - 1) * visible..<(step + 3) * visible
+        let first = programmes.firstIndex { minutes($0.endMillis) * metrics.minute > window.lowerBound } ?? programmes.count
+        let last = programmes.lastIndex { minutes($0.startMillis) * metrics.minute < window.upperBound } ?? -1
+        let near = max(first - 1, 0)..<min(last + 2, programmes.count)
+        guard let entry, let index = programmes.firstIndex(where: { $0.id == entry }) else { return near }
+        return min(near.lowerBound, index)..<max(near.upperBound, index + 1)
+    }
+
     private func programmeCell(_ programmeIndex: Int, _ programme: GuideProgramme) -> some View {
         // A programme across midnight is cut flat at the day's ends.
         let start = max(minutes(programme.startMillis), 0) * metrics.minute
@@ -835,7 +895,7 @@ private struct GuideRow: View {
             cell: cell, title: programme.title, time: programme.cellTimeText, start: programme.startText,
             value: onAir ? "\(T.shared.guide.onNow), \(programme.timeText)" : programme.timeText,
             onAir: onAir, past: programme.past, picked: picked == cell, width: width,
-            textShift: shownFrom - start, nowAt: onAir ? minutes(state.nowMillis) * metrics.minute - start : nil,
+            textShift: min(max(shownFrom - start, 0), width), nowAt: onAir ? minutes(state.nowMillis) * metrics.minute - start : nil,
             metrics: metrics, id: "guide.programme.\(index).\(programmeIndex)"
         ) { onPick(cell) }
         .layoutValue(key: TimeSpan.self, value: TimeSpan(x: start, width: width))
@@ -933,8 +993,7 @@ private struct GuideCellButton: View {
     }
 
     private var label: some View {
-        let shift = min(max(textShift, 0), width)
-        let room = width - shift - 2 * metrics.textInset
+        let room = width - textShift - 2 * metrics.textInset
         return ZStack(alignment: .leading) {
             if let nowAt {
                 Rectangle()
@@ -953,7 +1012,7 @@ private struct GuideCellButton: View {
             }
             .lineLimit(1)
             .guideTextDirection()
-            .padding(.leading, metrics.textInset + shift)
+            .padding(.leading, metrics.textInset + textShift)
             .padding(.trailing, metrics.textInset)
             .opacity(room >= metrics.minText ? 1 : 0)
         }

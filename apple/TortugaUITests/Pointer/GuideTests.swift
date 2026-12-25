@@ -8,9 +8,10 @@ import XCTest
 ///   Mac show it in the details, iPhone in a sheet with its details and Play, Play whole at the sheet's half height,
 ///   which Close puts away;
 /// - the time scrolls sideways (a swipe on iOS, the wheel sideways on the Mac) with the channel column fixed, and the
-///   Now chip brings it back;
+///   Now chip brings it back, with the channels left where they are (`testNowKeepsTheChannelsShown`, on iPhone);
 /// - Tomorrow's chip shows tomorrow (nothing on now), the Now chip today again with the programme on now picked;
-/// - Play (iPhone: in the programme's sheet) plays the channel: the player plays its live stream;
+/// - Play (iPhone: in the programme's sheet) plays the channel: the player plays its live stream; back from it, the
+///   guide shows the time it was scrolled to (iOS);
 /// - in Arabic the channels are named beside the programmes, as in English (`testChannelsShowInArabic`).
 final class GuideTests: TortugaUITestCase {
     func testGuideOpensOnNowPicksScrollsSwitchesDaysAndPlaysAChannel() throws {
@@ -77,11 +78,60 @@ final class GuideTests: TortugaUITestCase {
         requirePicked(today.id, "today again, the programme on now")
         shot("today again")
 
+        #if os(iOS)
+        // The guide comes back from the player at the time it was scrolled to.
+        let cell = element(today.id)
+        let grid = ready("guide.grid")
+        grid.coordinate(withNormalizedOffset: CGVector(dx: later ? 0.6 : 0.4, dy: 0.2))
+            .press(forDuration: 0.05, thenDragTo: grid.coordinate(withNormalizedOffset: CGVector(dx: later ? 0.4 : 0.6, dy: 0.2)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        let scrolledX = cell.frame.minX
+        #endif
         if !hasDetails { activate(element(today.id)) }
         activate(require("guide.play", hasDetails ? "the details offer Play" : "\(Self.tapping) on the programme on now opens its sheet with Play"))
         requireChannelPlaying("Play on Tortuga One's programme on now")
         shot("playing")
+        #if os(iOS)
+        closePlayer(element("player.video"), "the player's back button closes the channel")
+        // The channel's own page lies between the player and the guide.
+        for _ in 0..<2 where !element("guide.grid").exists(within: 3) { goBack() }
+        if !waitUntil(5, { cell.exists }) { fail("the guide comes back without the programme on now") }
+        if !holds(for: 2, { abs(cell.frame.minX - scrolledX) < 5 }) {
+            fail("back from the player the programme on now lies at x \(Int(cell.frame.minX)), not where it was scrolled to (\(Int(scrolledX)))")
+        }
+        shot("back in the guide")
+        #endif
     }
+
+    #if os(iOS)
+    /// On an iPhone in landscape, too low for the four channels: scrolled down to the last ones, Now brings the time
+    /// back and leaves the channels where they are.
+    func testNowKeepsTheChannelsShown() throws {
+        try XCTSkipIf(isPad, "an iPad shows the test addon's four channels whole")
+        try launchDev(addon: true)
+        let shortcut = require("board.shortcut.guide", timeout: 90, "Home shows the TV Guide shortcut")
+        scrollAlong(element("board.shortcuts"), toShow: shortcut)
+        activate(shortcut)
+        requireOnNow(channel: 0, "the guide opens on today")
+        turn(to: .landscapeLeft)
+        defer { turn(to: .portrait) }
+        let last = require("guide.channel.3", "the guide lists its last channel")
+        let grid = ready("guide.grid")
+        let y = last.frame.minY
+        grid.swipeUp()
+        if !waitUntil(5, { last.frame.minY < y - 20 }) { fail("the channels don't scroll: the last one stays at y \(Int(last.frame.minY))") }
+        if Calendar.current.component(.hour, from: Date()) < 12 { grid.swipeLeft() } else { grid.swipeRight() }
+        let scrolled = last.frame.minY
+        shot("landscape: channels and time scrolled")
+        activate(element("guide.now"))
+        let shown = grid.frame
+        // Four's every other slot is empty.
+        if !waitUntil(10, { (guideCells(channel: 2) + guideCells(channel: 3)).contains { $0.onNow && $0.frame.intersects(shown) } }) {
+            fail("the Now chip doesn't bring the time back")
+        }
+        if abs(last.frame.minY - scrolled) > 5 { fail("the Now chip moved the last channel from y \(Int(scrolled)) to \(Int(last.frame.minY))") }
+        shot("landscape: back on now")
+    }
+    #endif
 
     /// In Arabic, laid out right to left, the time still runs from left to right, and the first channel's logo and name
     /// are whole on screen at the left of the programmes, as the guide opens (shot as "guide in arabic").
