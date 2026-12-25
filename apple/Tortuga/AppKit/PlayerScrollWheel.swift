@@ -63,10 +63,10 @@ struct PlayerScrollWheel: NSViewRepresentable {
             return onWheel?(notches) ?? false
         }
 
-        /// A scroll event's notches scrolled up on the device (natural scrolling undone), nil for none: a horizontal
-        /// scroll, momentum, a gesture's start.
+        /// A scroll event's notches scrolled up on the device (natural scrolling undone), nil for none: a scroll more
+        /// sideways than up or down (fingers swiping sideways drift), momentum, a gesture's start.
         nonisolated static func notches(_ event: NSEvent) -> Double? {
-            guard event.momentumPhase.isEmpty, event.deltaY != 0 else { return nil }
+            guard event.momentumPhase.isEmpty, event.deltaY != 0, abs(event.deltaY) >= abs(event.deltaX) else { return nil }
             let up = event.isDirectionInvertedFromDevice ? -event.deltaY : event.deltaY
             if event.hasPreciseScrollingDeltas { return Double(up) * 0.1 }
             return up > 0 ? 1 : -1

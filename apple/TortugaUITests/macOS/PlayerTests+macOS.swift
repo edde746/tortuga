@@ -993,7 +993,7 @@ extension PlayerTests {
 
     /// The scroll wheel over the video turns the volume, as on Windows and Linux: scrolled one way, then the other, the
     /// volume message (`player.osd`) reads a level each time, the second another than the first (from full volume the
-    /// way up stays there); over the controls the wheel shows nothing.
+    /// way up stays there); a scroll mostly sideways, and the wheel over the controls, show nothing.
     func testScrollWheelOverTheVideoTurnsTheVolume() throws {
         try launchDev(addon: true, open: ["streams:movie:tt0111161:tt0111161"])
         ready(require("streams.row.1", timeout: 60, "the Streams screen lists the H.264 stream")).click()
@@ -1068,6 +1068,8 @@ extension PlayerTests {
         ready("player.fullscreen").click()
         requireFullScreen(true, "16:9: the player's full screen button")
         playFromNearTheStart(video)
+        spot.scroll(byDeltaX: 100, deltaY: 10)
+        if !holds(for: 2, { !message.exists }) { fail("a swipe sideways over the video shows \(text(of: message))") }
         startPictureInPicture(video, "16:9 from full screen")
         requireWholePicture(wide, inPictureInPicture: "16:9: the PiP window from full screen")
         stopPictureInPicture(video, "16:9 from full screen")
