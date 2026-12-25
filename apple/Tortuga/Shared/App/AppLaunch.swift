@@ -51,10 +51,6 @@ final class AppLaunch {
     @ObservationIgnored private var pendingLink: String?
     /// Whether the scene is in the foreground, for the core that is still starting when the first phase arrives.
     @ObservationIgnored private var inForeground = false
-    #if os(tvOS)
-    /// The background task `settleAway` runs in.
-    @ObservationIgnored private var saving = UIBackgroundTaskIdentifier.invalid
-    #endif
     #if os(macOS)
     /// Whether the window can be seen, whichever app is frontmost, for the core that is still starting; nil before the
     /// first report.
@@ -175,11 +171,17 @@ final class AppLaunch {
 
     #if os(tvOS)
     /// Off the screen the system suspends the app, and may end it unasked: what the playback owes as `ApplePlayback`
-    /// pauses it (its progress, sync's push, the trackers' reports) goes out first, in the time of a background task.
+    /// pauses it (its progress, sync's push, the trackers' reports) goes out first, in the time of a background task: one
+    /// for each time it leaves, as the last one's may still run.
     private func settleAway() {
-        if saving == .invalid {
-            saving = UIApplication.shared.beginBackgroundTask(withName: "Saving the playback") { [weak self] in self?.endSaving() }
+        let application = UIApplication.shared
+        var saving = UIBackgroundTaskIdentifier.invalid
+        let endSaving = { @MainActor in
+            guard saving != .invalid else { return }
+            application.endBackgroundTask(saving)
+            saving = .invalid
         }
+        saving = application.beginBackgroundTask(withName: "Saving the playback") { endSaving() }
         Task {
             do {
                 switch phase {
@@ -197,12 +199,6 @@ final class AppLaunch {
             }
             endSaving()
         }
-    }
-
-    private func endSaving() {
-        guard saving != .invalid else { return }
-        UIApplication.shared.endBackgroundTask(saving)
-        saving = .invalid
     }
 
     nonisolated private static func settleAway(_ root: UncheckedBox<RootSession>) async throws {
