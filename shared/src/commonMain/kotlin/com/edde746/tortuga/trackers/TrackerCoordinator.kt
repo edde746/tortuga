@@ -512,7 +512,7 @@ class TrackerCoordinator internal constructor(
         when (mark) {
             is WatchedMark.Title -> {
                 if (mark.type == "movie") {
-                    single(TrackerItem(mark.metaId, mark.type, mark.metaId, mark.meta), TrackerMediaKind.MOVIE, mark.watched)
+                    title(mark.type, mark.metaId, mark.meta, TrackerMediaKind.MOVIE)?.let { dispatch(bound, it, mark.watched) }
                     return
                 }
                 // A library row carries no episodes: the addons have them.
@@ -965,9 +965,7 @@ class TrackerCoordinator internal constructor(
             else -> return null
         }
         val kind = if (movie) TrackerMediaKind.MOVIE else TrackerMediaKind.EPISODE
-        val tracked = tracked(TrackerItem(id, type, id, meta), kind)
-            ?: (if (meta == null) loadMeta(type, id)?.let { tracked(TrackerItem(id, type, id, it), kind) } else null)
-            ?: return null
+        val tracked = title(type, id, meta, kind) ?: return null
         val target = WatchlistTarget(movie, tracked.context.ids, tracked.context.anime)
         val factKeys = WatchlistMembership.titleKeys(target)
         return WatchlistTitle(target, tracked.contentType, factKeys, factKeys + WatchlistMembership.titleKey(type, id))
@@ -1288,6 +1286,16 @@ class TrackerCoordinator internal constructor(
     }
 
     // Ids
+
+    /**
+     * The title [type]/[id] as a whole. Without its [meta], that is loaded where the id alone names the title to none of
+     * the services that take catalog ids.
+     */
+    private suspend fun title(type: String, id: String, meta: MetaItem?, kind: TrackerMediaKind): TrackedItem? {
+        val known = tracked(TrackerItem(id, type, id, meta), kind)
+        if (meta != null || known != null && (!known.context.ids.isEmpty || bound.all { it.tracker.needsAnimeIds })) return known
+        return loadMeta(type, id)?.let { tracked(TrackerItem(id, type, id, it), kind) } ?: known
+    }
 
     private suspend fun tracked(item: TrackerItem, kind: TrackerMediaKind): TrackedItem? {
         // The ids decide whether the item is anime, so they are looked up whenever that changes where it goes: an

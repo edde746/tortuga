@@ -518,6 +518,18 @@ class TrackerCoordinatorTest {
         assertEquals(1, places(SIMKL).size)
     }
 
+    /** A card carries no details, and its anime id alone names a film to none of the services that take IMDb ids. */
+    @Test
+    fun anAnimeFilmMarkedFromItsCardIsKnownByItsDetails() = runTest {
+        val f = fixture()
+        f.connect(TRAKT)
+        val film = MetaItem(MetaItemPreview(id = "kitsu:11614", type = "movie", name = "A film", imdbId = "tt5311514"))
+        f.metas[film.id] = film
+        f.coordinator.marks.onMarked(WatchedMark.Title(film.id, "movie", null, watched = true))
+        f.drain()
+        assertEquals("tt5311514", f.log.single { it.service == TRAKT }.context?.ids?.imdb)
+    }
+
     /** A history counts every episode it is sent as another play; a list's counter goes to the last one either way. */
     @Test
     fun aSeasonOrShowMarkSendsHistoriesOnlyTheEpisodesThatWerentWatched() = runTest {
