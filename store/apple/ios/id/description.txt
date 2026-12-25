@@ -1,7 +1,7 @@
 Tortuga adalah pemutar video yang bekerja dengan add-on Stremio. Add-on yang Anda pasang menyediakan katalog dan stream, lalu Tortuga memutarnya. Tortuga tidak menyediakan konten sendiri.
 
 CARA KERJANYA
-• Pasang add-on melalui tautannya. Katalog, hasil pencarian, halaman judul, dan stream berasal dari add-on Anda, dan permintaan Anda langsung dikirim ke add-on tersebut.
+• Pasang add-on melalui tautannya. Katalog, hasil pencarian, halaman detail, dan stream berasal dari add-on Anda, dan permintaan Anda langsung dikirim ke add-on tersebut.
 • Beranda menampilkan Lanjutkan Menonton dan katalog add-on Anda. Di Jelajahi, Anda dapat memfilter menurut jenis dan genre. Di Cari, pencarian mencakup semua add-on.
 • Stream untuk film atau episode dikelompokkan per add-on. Pilih salah satu, lalu video langsung diputar.
 

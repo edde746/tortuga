@@ -10,10 +10,10 @@
       "unreadableBody": "Data yang tersimpan di perangkat ini rusak, atau tidak dapat diperbarui untuk versi Tortuga ini.",
       "newerTitle": "Tortuga perlu diperbarui",
       "newerBody": "Versi Tortuga yang lebih baru menyimpan data di perangkat ini. Perbarui Tortuga untuk membukanya.",
-      "resetExplanation": "Reset menyisihkan data yang tersimpan dan memulai dari awal. Yang sudah disinkronkan akan kembali; perubahan yang belum disinkronkan dan daftar unduhan akan hilang.",
-      "reset": "Reset data",
-      "resetConfirm": "Reset data Tortuga di perangkat ini?",
-      "resetFailed": "Tidak dapat mereset data. Coba lagi.",
+      "resetExplanation": "Menyetel ulang akan menyisihkan data yang tersimpan dan memulai dari awal. Yang sudah disinkronkan akan kembali; perubahan yang belum disinkronkan dan daftar unduhan akan hilang.",
+      "reset": "Setel ulang data",
+      "resetConfirm": "Setel ulang data Tortuga di perangkat ini?",
+      "resetFailed": "Tidak dapat menyetel ulang data. Coba lagi.",
       "copyDetails": "Salin detail",
       "cancel": "Batal"
     },
@@ -295,7 +295,7 @@
       "timeout": "Server stream terlalu lama merespons",
       "network": "Tidak dapat terhubung ke server stream",
       "unsupportedUrl": "Tautan stream ini tidak dapat dibuka",
-      "tooManyRedirects": "Tautan stream ini dialihkan terlalu banyak kali",
+      "tooManyRedirects": "Tautan stream ini terlalu sering dialihkan",
       "unexpected": "Aplikasi ini mengalami kesalahan saat membuka stream ini"
     },
     "badge": {
@@ -615,7 +615,7 @@
       "configure": "Konfigurasi",
       "remove": "Hapus",
       "enabled": "Gunakan add-on ini",
-      "enabledOff": "Mati: Tortuga tidak meminta apa pun darinya dan tidak menampilkan katalognya.",
+      "enabledOff": "Nonaktif: Tortuga tidak meminta apa pun darinya dan tidak menampilkan katalognya.",
       "shareTitle": "Tautan add-on",
       "shareWarning": "Tautan ini dapat berisi kunci akun yang digunakan untuk mengonfigurasi add-on ini. Bagikan hanya kepada orang yang Anda percayai.",
       "revealLink": "Tampilkan tautan",
@@ -739,7 +739,7 @@
       "hidePosterCaptionsHint": "Tampilkan gambarnya saja. Lanjutkan Menonton tetap menampilkan episode dan sisa waktu",
       "posterTemplate": "Template URL poster",
       "posterTemplateHint": "{imdb_id}, {tmdb_id}, dan {tvdb_id} diganti ID tiap judul, {type} diganti movie atau series",
-      "posterTemplateNone": "Poster dari addon",
+      "posterTemplateNone": "Poster dari add-on",
       "posterTemplatePlaceholder": "https://example.com/{imdb_id}.jpg",
       "posterTemplateInvalid": "Bukan alamat http atau https, jadi diabaikan"
     },
@@ -827,7 +827,7 @@
         "header": "Stream",
         "footer": "Filter berlaku untuk setiap daftar stream. Daftar tersebut menunjukkan berapa banyak stream yang disembunyikan dan tetap dapat menampilkannya.",
         "autoPlay": "Putar otomatis",
-        "autoPlayHint": "Melewati daftar stream untuk Putar, Lanjutkan, episode, dan episode berikutnya; dengan urutan, menunggu semua add-on menjawab",
+        "autoPlayHint": "Melewati daftar stream untuk Putar, Lanjutkan, episode, dan episode berikutnya; jika diurutkan, menunggu semua add-on merespons",
         "suggestions": "Sarankan stream",
         "suggestionsHint": "Mempelajari stream yang Anda pilih di profil ini dan menandai salah satunya di daftar",
         "autoPlayOff": "Nonaktif",
@@ -845,9 +845,9 @@
         "codecs": "Codec video",
         "codecsHint": "Codec video yang ditampilkan di daftar stream",
         "minSize": "Ukuran minimum",
-        "minSizeHint": "Menyembunyikan stream berkas yang lebih kecil; stream tanpa ukuran tetap ada",
+        "minSizeHint": "Menyembunyikan stream dengan file yang lebih kecil; stream tanpa ukuran tetap ada",
         "maxSize": "Ukuran maksimum",
-        "maxSizeHint": "Menyembunyikan stream berkas yang lebih besar; stream tanpa ukuran tetap ada",
+        "maxSizeHint": "Menyembunyikan stream dengan file yang lebih besar; stream tanpa ukuran tetap ada",
         "sizeAny": "Ukuran apa pun",
         "includePattern": "Hanya stream yang cocok",
         "includePatternHint": "Ekspresi reguler yang dicocokkan dengan nama, deskripsi, dan nama file setiap stream, tanpa membedakan huruf besar/kecil",
@@ -875,8 +875,8 @@
       "audioHeader": "Audio",
       "audioPassthrough": "Audio passthrough",
       "audioPassthroughHint": "Kirim suara surround (Dolby Digital, DTS, TrueHD) ke receiver tanpa didekode",
-      "audioPassthroughHintApple": "Kirim Dolby Digital dan Dolby Digital Plus, termasuk Atmos, ke dekoder Dolby sistem; DTS dan TrueHD diputar sebagai PCM multisaluran. Matikan jika tidak ada suara.",
-      "audioPassthroughHintAppleSpatial": "Kirim Dolby Digital dan Dolby Digital Plus, termasuk Atmos, ke dekoder Dolby sistem, dan putar TrueHD Atmos dan DTS:X sebagai audio spasial; trek DTS dan TrueHD lainnya diputar sebagai PCM multisaluran. Matikan jika tidak ada suara.",
+      "audioPassthroughHintApple": "Kirim Dolby Digital dan Dolby Digital Plus, termasuk Atmos, ke dekoder Dolby sistem; DTS dan TrueHD diputar sebagai PCM multisaluran. Nonaktifkan jika tidak ada suara.",
+      "audioPassthroughHintAppleSpatial": "Kirim Dolby Digital dan Dolby Digital Plus, termasuk Atmos, ke dekoder Dolby sistem, dan putar TrueHD Atmos dan DTS:X sebagai audio spasial; trek DTS dan TrueHD lainnya diputar sebagai PCM multisaluran. Nonaktifkan jika tidak ada suara.",
       "audioPassthroughNormalized": "Nonaktif selama normalisasi volume aktif",
       "gesturesHeader": "Gestur",
       "swipeGestures": "Geser untuk kecerahan dan volume",
@@ -1040,7 +1040,7 @@
         "other": "${n} perubahan tidak dapat dikirim (terakhir: ${reason})"
       },
       "notSentReason": {
-        "answered": "${service} membalas dengan kesalahan ${status}",
+        "answered": "${service} merespons dengan kesalahan ${status}",
         "refused": "${service} menolaknya",
         "unreadable": "tidak dapat dibaca"
       },
@@ -1165,7 +1165,7 @@
       "signedOut": "Belum masuk",
       "failed": {
         "server": "Server sinkronisasi mengalami masalah. Akan dicoba lagi sebentar lagi.",
-        "rateLimited": "Server sinkronisasi meminta untuk memperlambat. Akan dicoba lagi sebentar lagi.",
+        "rateLimited": "Server sinkronisasi menerima terlalu banyak permintaan. Akan segera dicoba lagi.",
         "quotaExceeded": "Penyimpanan akun penuh, jadi perubahan tidak disinkronkan.",
         "tooLarge": "Beberapa perubahan terlalu besar untuk disinkronkan.",
         "addonsTooLarge": "Add-on salah satu profil terlalu besar untuk disinkronkan. Hapus add-on yang tidak dipakainya.",
@@ -1330,11 +1330,11 @@
         "capLittle": "Anak kecil",
         "capLittleAges": "Disarankan 0+",
         "capKids": "Anak-anak",
-        "capKidsAges": "Anak kecil, ditambah disarankan 6+",
+        "capKidsAges": "Anak kecil, ditambah judul yang disarankan untuk 6+",
         "capTeen": "Remaja",
-        "capTeenAges": "Anak-anak, ditambah disarankan 12+",
+        "capTeenAges": "Anak-anak, ditambah judul yang disarankan untuk 12+",
         "allowUnrated": "Izinkan judul tanpa rating",
-        "allowUnratedNote": "Judul tanpa usia yang disarankan. Selama ini nonaktif, orang tua mengizinkannya satu per satu.",
+        "allowUnratedNote": "Judul tanpa usia yang disarankan. Jika opsi ini nonaktif, orang tua mengizinkannya satu per satu.",
         "homeRows": "Baris Beranda",
         "homeRowsNote": "Opsional. Judul di baris ini tetap harus sesuai dengan usia tertinggi yang disarankan.",
         "familyMovies": "Film keluarga",
@@ -1426,7 +1426,7 @@
       "airing": "Sedang tayang",
       "list": "Daftar",
       "unreachable": "Tidak dapat terhubung ke ${service}.",
-      "signedOut": "${service} mengeluarkan Anda. Hubungkan lagi di Pengaturan.",
+      "signedOut": "Sesi ${service} Anda telah berakhir. Hubungkan lagi di Pengaturan.",
       "failed": "${service} tidak merespons seperti yang diharapkan."
     },
     "discover": {
@@ -1851,7 +1851,7 @@
         "packageNameMissing": "Masukkan nama paket aplikasi.",
         "argumentsNeedUrl": "Argumen harus berisi {url}.",
         "urlTemplateNeedsUrl": "Template URL harus berisi {url} atau {url_raw}.",
-        "packageNameInvalid": "Itu bukan nama paket yang valid, misalnya org.videolan.vlc."
+        "packageNameInvalid": "Itu bukan nama paket yang valid. Masukkan nama seperti org.videolan.vlc."
       }
     }
   },
@@ -1937,7 +1937,7 @@
       "unsupported": {
         "other": "${kind}: ${n} sumber dilewati"
       },
-      "unsupportedHint": "Tortuga membaca katalog add-on dan daftar tracker, bukan sumber ini. Gunakan katalog add-on sebagai gantinya, seperti milik AIOMetadata atau MDBList.",
+      "unsupportedHint": "Tortuga membaca katalog add-on dan daftar pelacak, bukan sumber ini. Gunakan katalog add-on sebagai gantinya, seperti milik AIOMetadata atau MDBList.",
       "folderDropped": "Folder “${folder}” di “${collection}” dilewati: tidak ada sumbernya yang bisa dibaca",
       "collectionDropped": "Koleksi “${title}” dilewati: tidak ada foldernya yang bisa dibaca",
       "tooLarge": "Koleksi “${title}” tidak diimpor: terlalu besar untuk disinkronkan"
@@ -1989,8 +1989,8 @@
       },
       "notWeb": "Masukkan tautan yang diawali http:// atau https://.",
       "tooLarge": "File ini lebih besar dari 4 MB.",
-      "httpError": "Tautan menjawab dengan galat ${status}.",
-      "timeout": "Tautan tidak menjawab tepat waktu.",
+      "httpError": "Tautan merespons dengan kesalahan ${status}.",
+      "timeout": "Tautan terlalu lama merespons.",
       "unreachable": "Tautan tidak dapat dijangkau. Periksa tautan dan koneksi Anda.",
       "unreadable": "File ini tidak bisa dibaca sebagai teks.",
       "failed": "Koleksi tidak dapat disimpan."
