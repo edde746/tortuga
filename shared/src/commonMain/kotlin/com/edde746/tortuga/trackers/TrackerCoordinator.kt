@@ -201,7 +201,10 @@ class TrackerCoordinator internal constructor(
     init {
         scope.launch {
             accounts.bound(profileId).collect {
+                val ended = bound.filter { b -> it.none { now -> now.tracker === b.tracker } }
                 boundFlow.value = it
+                // An ended sign-in's writes went with it: nothing of them shows on the account that comes next.
+                if (ended.isNotEmpty()) watchlistSends.update { sends -> sends.filterKeys { key -> ended.none { b -> key.startsWith("${b.service.id}|") } } }
                 connectedFlow.value = it.isNotEmpty()
                 loaded.complete(Unit)
             }

@@ -187,6 +187,16 @@ class TrackerWatchlistTest {
     }
 
     @Test
+    fun aNewSignInShowsNothingOfTheLastOnesFailedWrite() = runTest {
+        val f = fixture(TRAKT)
+        f.watchlist(TRAKT).failNext("add", TrackerException.Unsupported(TRAKT, "no such title"))
+        assertEquals(WatchlistState.FAILED, f.set(TRAKT, listed = true))
+        f.hub.accounts.disconnect(f.profileId, TRAKT)
+        f.connect(TRAKT)
+        assertEquals(listOf("trakt null IDLE"), f.lines().last())
+    }
+
+    @Test
     fun withoutATrackerThatKeepsAListThereIsNoLine() = runTest {
         assertEquals(emptyList(), fixture().lines().last(), "no tracker connected")
         assertEquals(emptyList(), fixture(MYANIMELIST, ANILIST).lines().last(), "only anime lists, and the title isn't anime")
