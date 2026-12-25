@@ -177,6 +177,24 @@ class SyncStore internal constructor(private val db: Db) {
     }
 
     /**
+     * Stamps this device's own records from while its clock ran ahead again, by the clock as it is now, as changes to
+     * push: other devices refuse them as they are ([HybridClock]). Only its own, and only those: an old copy of another
+     * device's record would win over what that device wrote since. Not while this device's clock may be behind instead.
+     */
+    suspend fun restampAhead() {
+        db.write {
+            val from = takeAhead()?.toString() ?: return@write
+            val hlc = tick().toString()
+            q.profileQueries.restamp(hlc, from, node)
+            q.addonQueries.restamp(hlc, from, node)
+            q.libraryItemQueries.restamp(hlc, from, node)
+            q.streamHistoryQueries.restamp(hlc, from, node)
+            q.settingQueries.restamp(hlc, from, node)
+            q.streamPickQueries.restamp(hlc, from, node)
+        }
+    }
+
+    /**
      * Drops every synced record, tombstones and unpushed changes included, the pull cursors with the account the data
      * belonged to, and what this device keeps for the account's profiles (tracker connections and their write queue,
      * the active-profile choice, recent searches, recent watch-together rooms, each profile's back stacks, the PIN
@@ -239,10 +257,13 @@ class SyncStore internal constructor(private val db: Db) {
         if (record.key.recordId() != remote.recordId) {
             return RejectedRecord(remote.recordId, RejectedRecord.Reason.ID_MISMATCH, "Payload key doesn't match the record id")
         }
-        try {
-            receive(record.hlc)
-        } catch (e: ClockDriftException) {
-            return RejectedRecord(remote.recordId, RejectedRecord.Reason.CLOCK_DRIFT, e.message ?: "Clock drift", e.acceptedFromMillis)
+        // This device's own write from while its clock ran ahead isn't refused here: restampAhead mends it.
+        if (!isOwnAhead(record.hlc)) {
+            try {
+                receive(record.hlc)
+            } catch (e: ClockDriftException) {
+                return RejectedRecord(remote.recordId, RejectedRecord.Reason.CLOCK_DRIFT, e.message ?: "Clock drift", e.acceptedFromMillis)
+            }
         }
         when (val key = record.key) {
             is RecordKey.Profile -> applyProfile(key, record, remote)
@@ -406,6 +427,8 @@ class SyncStore internal constructor(private val db: Db) {
         val order = remote.hlc.compareTo(local.hlc)
         // The same write: this device's own, echoed back, or one applied before.
         if (order == 0) return Resolution(local.body, local.hlc, dirty = false)
+        // This device's own write from while its clock ran ahead: what is stored was written after it.
+        if (order > 0 && isOwnAhead(remote.hlc)) return Resolution(local.body, local.hlc, dirty = true)
         val remoteWins = order > 0
         val winner = if (remoteWins) remote.body else local.body
         val loser = if (remoteWins) local.body else remote.body

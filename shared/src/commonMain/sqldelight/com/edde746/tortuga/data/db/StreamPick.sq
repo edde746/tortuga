@@ -116,3 +116,6 @@ DELETE FROM stream_pick;
 
 forgetServerVersions:
 UPDATE stream_pick SET server_version = NULL, dirty = 1;
+
+restamp:
+UPDATE stream_pick SET hlc = :hlc, dirty = 1 WHERE hlc >= :ahead AND substr(hlc, 19) = :node;

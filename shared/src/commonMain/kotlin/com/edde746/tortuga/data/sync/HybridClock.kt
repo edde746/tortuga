@@ -1,5 +1,6 @@
 package com.edde746.tortuga.data.sync
 
+import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
@@ -16,7 +17,8 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
  * The one exception to monotonicity follows from the guard: a clock whose last timestamp is more than [maxDriftMillis]
  * ahead of the wall clock (it issued timestamps while the wall clock was set ahead, which was then put right) starts
  * again from the wall clock, counter 0. Kept, every later write would be stamped that far ahead, and other devices
- * would refuse each until real time caught up.
+ * would refuse each until real time caught up. What it stamped meanwhile and is stored is stamped again too
+ * ([takeAhead]).
  *
  * Thread-safe; the data layer additionally serializes writes.
  *
@@ -36,12 +38,16 @@ internal class HybridClock(
     /** The last timestamp this clock issued or received (with this clock's node id). */
     val last: Hlc get() = state.load()
 
+    /** Timestamps of this clock from while it ran ahead may be stored: not known at the start, so then too. */
+    @Volatile private var mayHoldAhead = true
+
     /** A timestamp for a local write. */
     fun send(): Hlc {
         while (true) {
             val prev = state.load()
             val now = wallNow()
             val next = if (ranAhead(prev, now)) {
+                mayHoldAhead = true
                 Hlc(now, 0, node)
             } else {
                 val wall = maxOf(prev.wallMillis, now)
@@ -63,7 +69,7 @@ internal class HybridClock(
         if (remote.wallMillis - now > maxDriftMillis) throw ClockDriftException(remote, now, remote.wallMillis - maxDriftMillis)
         while (true) {
             val prev = state.load()
-            val last = if (ranAhead(prev, now)) Hlc(0, 0, node) else prev
+            val last = if (ranAhead(prev, now)) Hlc(0, 0, node).also { mayHoldAhead = true } else prev
             val wall = maxOf(last.wallMillis, remote.wallMillis, now)
             val counter = when {
                 wall == last.wallMillis && wall == remote.wallMillis -> maxOf(last.counter, remote.counter) + 1
@@ -87,6 +93,21 @@ internal class HybridClock(
             val prev = state.load()
             if (prev >= next || ranAhead(next, wallNow()) || state.compareAndSet(prev, next)) return next
         }
+    }
+
+    /** Whether [stored] is this device's own timestamp from while its clock ran ahead: other devices refuse it. */
+    fun isOwnAhead(stored: Hlc): Boolean =
+        (stored.node == node && ranAhead(stored, wallNow())).also { if (it) mayHoldAhead = true }
+
+    /**
+     * The earliest timestamp other devices refuse, when this clock's own from there on may be stored and are to be
+     * stamped again; null when there can be none since the last call.
+     */
+    fun takeAhead(): Hlc? {
+        val now = wallNow()
+        if (!mayHoldAhead && !ranAhead(last, now)) return null
+        mayHoldAhead = false
+        return Hlc((now + maxDriftMillis + 1).coerceAtMost(Hlc.MAX_WALL_MILLIS), 0, Hlc.ZERO.node)
     }
 
     /** [last] is further ahead of the wall clock reading [now] than other devices accept: this clock starts again. */

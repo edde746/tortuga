@@ -60,3 +60,6 @@ DELETE FROM addon_list;
 
 forgetServerVersions:
 UPDATE addon_list SET server_version = NULL, dirty = 1;
+
+restamp:
+UPDATE addon_list SET hlc = :hlc, dirty = 1 WHERE hlc >= :ahead AND substr(hlc, 19) = :node;

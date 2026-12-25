@@ -23,8 +23,8 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 /**
  * One app install against a [FakeSyncServer]: its secret store, database (in memory unless [database] is given), account
  * and engine, all on the test's virtual clock and dispatcher so scheduling runs in virtual time. [clockSkewMillis] sets
- * the device's clock that far ahead of the server's (behind if negative). The account keeps its session in [store],
- * [secrets] unless another is given (a [FailingSecretStore] around it).
+ * the device's clock that far ahead of the server's (behind if negative), at any time. The account keeps its session in
+ * [store], [secrets] unless another is given (a [FailingSecretStore] around it).
  */
 internal class TestDevice(
     val name: String,
@@ -33,7 +33,7 @@ internal class TestDevice(
     engineScope: CoroutineScope,
     val secrets: MemorySecretStore = MemorySecretStore(),
     config: SyncEngineConfig = SyncEngineConfig(),
-    clockSkewMillis: Long = 0,
+    var clockSkewMillis: Long = 0,
     database: DatabaseFactory = inMemoryDatabase(),
     store: SecretStore = secrets,
 ) : AutoCloseable {

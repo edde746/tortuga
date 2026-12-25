@@ -185,6 +185,12 @@ internal class Tx(private val db: Db, private val clock: HybridClock, private va
     /** This device's id in the timestamps it issues. */
     val node: String get() = clock.node
 
+    /** See [HybridClock.isOwnAhead]. */
+    fun isOwnAhead(stored: Hlc): Boolean = clock.isOwnAhead(stored)
+
+    /** See [HybridClock.takeAhead]. */
+    fun takeAhead(): Hlc? = clock.takeAhead()
+
     /** Folds in a remote timestamp; see [HybridClock.receive]. */
     fun receive(remote: Hlc): Hlc = clock.receive(remote)
 

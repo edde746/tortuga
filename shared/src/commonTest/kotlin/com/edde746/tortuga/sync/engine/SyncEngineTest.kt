@@ -40,6 +40,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -692,6 +693,56 @@ class SyncEngineTest {
             tv.sync()
             assertEquals(listOf("Ahead", "Wednesday"), tv.data.profiles.profiles().map { it.name }.sorted())
         } } }
+    }
+
+    @Test
+    fun whatADeviceWroteWhileItsClockRanAheadSyncsOnceTheClockIsRight() = runTest {
+        val (phone, tv) = pair()
+        phone.use { tv.use {
+            val profile = phone.data.profiles.create("Wednesday", null)
+            phone.sync()
+            tv.sync()
+            // The phone's date goes a month ahead: it renames the profile, which syncs, and adds a film, which doesn't yet.
+            phone.clockSkewMillis = 30 * DAY_MILLIS
+            phone.data.profiles.rename(profile.id, "Ahead")
+            phone.sync()
+            phone.data.library.addToLibrary(profile.id, movie())
+            assertEquals(SyncStatus.Kind.Error(SyncStatus.Failure.CLOCK_WRONG), tv.engine.syncNow().kind)
+            assertEquals("Wednesday", tv.data.profiles.profiles().single().name)
+
+            advanceTimeBy(60 * 60_000)
+            phone.clockSkewMillis = 0
+            phone.sync()
+            tv.sync()
+            assertEquals("Ahead", tv.data.profiles.profiles().single().name)
+            assertNotNull(tv.data.library.item(profile.id, "tt0111161"))
+
+            // Later changes elsewhere hold: nothing is stamped again a second time.
+            advanceTimeBy(60_000)
+            tv.data.profiles.rename(profile.id, "Later")
+            tv.sync()
+            phone.sync()
+            assertEquals("Later", phone.data.profiles.profiles().single().name)
+            assertTrue(phone.data.sync.dirtyRecords(null, 10).isEmpty())
+        } }
+    }
+
+    @Test
+    fun aDeviceWhoseClockFallsBehindLeavesItsRecordsTimesAlone() = runTest {
+        val (phone, tv) = pair()
+        phone.use { tv.use {
+            val profile = phone.data.profiles.create("Wednesday", null)
+            phone.sync()
+            tv.sync()
+            tv.data.library.addToLibrary(profile.id, movie())
+            tv.sync()
+            phone.data.profiles.rename(profile.id, "Unsynced")
+            val stamped = phone.data.sync.dirtyRecords(null, 10).single().hlc
+            // The TV's film, stored just now by the server's clock, looks far ahead to the phone.
+            phone.clockSkewMillis = -30 * DAY_MILLIS
+            assertEquals(SyncStatus.Kind.Error(SyncStatus.Failure.CLOCK_WRONG), phone.engine.syncNow().kind)
+            assertEquals(stamped.toString(), server.account().records.getValue("profile/${profile.id}").payload.getValue("hlc").jsonPrimitive.content)
+        } }
     }
 
     @Test

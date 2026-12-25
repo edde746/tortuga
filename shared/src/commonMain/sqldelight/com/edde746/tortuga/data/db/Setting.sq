@@ -42,3 +42,6 @@ DELETE FROM setting;
 
 forgetServerVersions:
 UPDATE setting SET server_version = NULL, dirty = 1;
+
+restamp:
+UPDATE setting SET hlc = :hlc, dirty = 1 WHERE hlc >= :ahead AND substr(hlc, 19) = :node;

@@ -117,3 +117,6 @@ DELETE FROM library_item;
 
 forgetServerVersions:
 UPDATE library_item SET server_version = NULL, dirty = 1;
+
+restamp:
+UPDATE library_item SET hlc = :hlc, dirty = 1 WHERE hlc >= :ahead AND substr(hlc, 19) = :node;

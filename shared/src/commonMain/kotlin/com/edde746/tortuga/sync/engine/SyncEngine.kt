@@ -96,8 +96,10 @@ data class SyncEngineConfig(
  *    last one ended. Held records are pulled again (from the stored cursor; applying a record twice changes nothing)
  *    by the first pull after a restart, an update included, and once this device's clock reaches the time a record
  *    refused for drift is accepted from; while one is refused for drift the status says a clock is wrong
- *    ([SyncStatus.Failure.CLOCK_WRONG]). After the last page, what a deleted profile still owns becomes tombstones
- *    ([com.edde746.tortuga.data.sync.SyncStore.deleteOrphans]).
+ *    ([SyncStatus.Failure.CLOCK_WRONG]). A newer version of a held record takes its place. After the last page, what a
+ *    deleted profile still owns becomes tombstones ([com.edde746.tortuga.data.sync.SyncStore.deleteOrphans]), and what
+ *    this device wrote while its own clock ran ahead is stamped again and goes with the push
+ *    ([com.edde746.tortuga.data.sync.SyncStore.restampAhead]), unless the pull shows that its clock is behind.
  * 2. Push: dirty records oldest first (by HLC, then record id), in batches of at most
  *    [SyncProtocol.MAX_WRITES_PER_PUSH] writes and under [SyncProtocol.MAX_REQUEST_BYTES]. Accepted writes are
  *    acknowledged; a stale write's current record is merged (furthest progress wins, else last writer by HLC), which
@@ -523,15 +525,13 @@ class SyncEngine internal constructor(
      * back and none of them may apply yet. The cursor stored with each page stays before the first record held back
      * (a newer format, or refused for clock drift), so the first pull after a restart, and the first once this
      * device's clock reaches a drifted record's [RejectedRecord.acceptedFromMillis], gets it again; [drift] says
-     * whether one is refused for drift.
+     * whether one is refused for drift. A record is held back until a newer version of it comes.
      */
     private suspend fun pull(target: SyncTarget) {
         val ahead = pulledAhead?.takeIf { it.accountId == target.accountId && it.generation == target.generation && clock() < it.retryAt }
         var cursor = ahead?.cursor ?: data.syncState.pullCursor(target.accountId) ?: 0L
-        // The version before the first record held back: the stored cursor goes no further.
-        var held: Long? = ahead?.held
-        var retryAt = ahead?.retryAt ?: Long.MAX_VALUE
-        var clockWrong = ahead?.clockWrong ?: false
+        // The records held back, by id: the stored cursor stays before the first.
+        val held = HashMap(ahead?.held.orEmpty())
         var history = data.syncState.historyId(target.accountId)
         val pulled = data.syncState.pulled()
         while (true) {
@@ -545,38 +545,37 @@ class SyncEngine internal constructor(
             }
             val pageHistory = page.historyId ?: history
             if (maxOf(since, highestAccepted) > page.latestVersion || history != null && pageHistory != history) throw RestoreDetected()
+            page.changes.forEach { held.remove(it.recordId) }
             val records = page.changes.mapNotNull { remote(it) }
             if (records.isNotEmpty() || page.cursor != since || pageHistory != history || !page.hasMore && !pulled) {
                 guarded(target) {
                     if (records.isNotEmpty()) {
                         val rejected = data.sync.applyRemote(records)
                         logRejected(rejected)
-                        val versions = records.associate { it.recordId to it.serverVersion }
+                        val changes = page.changes.associateBy { it.recordId }
                         for (record in rejected) {
                             when (record.reason) {
-                                RejectedRecord.Reason.CLOCK_DRIFT -> {
-                                    clockWrong = true
-                                    retryAt = minOf(retryAt, record.acceptedFromMillis ?: Long.MAX_VALUE)
+                                RejectedRecord.Reason.CLOCK_DRIFT, RejectedRecord.Reason.NEWER_FORMAT -> {
+                                    val change = changes.getValue(record.recordId)
+                                    held[record.recordId] = HeldRecord(change.version, record.acceptedFromMillis, change.updatedAtMillis)
                                 }
-                                RejectedRecord.Reason.NEWER_FORMAT -> {}
-                                RejectedRecord.Reason.UNREADABLE, RejectedRecord.Reason.ID_MISMATCH -> continue
+                                RejectedRecord.Reason.UNREADABLE, RejectedRecord.Reason.ID_MISMATCH -> {}
                             }
-                            val before = versions.getValue(record.recordId) - 1
-                            held = minOf(held ?: before, before)
                         }
                     }
                     if (!page.hasMore) data.sync.deleteOrphans()
-                    data.syncState.setPullCursor(target.accountId, held ?: page.cursor, pageHistory, pulled || !page.hasMore)
+                    data.syncState.setPullCursor(target.accountId, held.before() ?: page.cursor, pageHistory, pulled || !page.hasMore)
                 }
                 history = pageHistory
             }
             cursor = page.cursor
             if (!page.hasMore) {
                 lastPulledAt = clock()
-                val heldFrom = held
-                pulledAhead = heldFrom?.let { PulledAhead(target.accountId, target.generation, cursor, it, retryAt, clockWrong) }
+                pulledAhead = if (held.isEmpty()) null else PulledAhead(target.accountId, target.generation, cursor, held)
+                val clockWrong = held.values.any { it.acceptedFrom != null }
                 drift = if (clockWrong) Refusal(target.accountId, target.generation, SyncStatus.Failure.CLOCK_WRONG) else null
-                if (heldFrom != null) Log.w(TAG) { "Records are held back (clock drift or a newer format); pulled again from version ${heldFrom + 1}" }
+                held.before()?.let { Log.w(TAG) { "Records are held back (clock drift or a newer format); pulled again from version ${it + 1}" } }
+                if (held.values.none { it.saysThisClockIsBehind }) guarded(target) { data.sync.restampAhead() }
                 page.trackersVersion?.let { trackerVersions.tryEmit(it) }
                 return
             }
@@ -724,18 +723,25 @@ class SyncEngine internal constructor(
     private class Refusal(val accountId: String, val generation: Long, val failure: SyncStatus.Failure)
 
     /**
-     * A pull that held records back ended at [cursor] for [accountId]'s data [generation]: the stored cursor is [held],
-     * and the next pulls go on from [cursor] until [retryAt] (a drifted record may apply then; never for a newer
-     * format only, which waits for a restart).
+     * A record a pull held back at [version], stored on the server at [updatedAt] by the server's clock. [acceptedFrom]:
+     * this device's clock reading from which a drifted record is no longer refused; null for a newer format, which waits
+     * for a restart.
      */
-    private class PulledAhead(
-        val accountId: String,
-        val generation: Long,
-        val cursor: Long,
-        val held: Long,
-        val retryAt: Long,
-        val clockWrong: Boolean,
-    )
+    private class HeldRecord(val version: Long, val acceptedFrom: Long?, updatedAt: Long) {
+        /** The record wasn't too far ahead of the server's clock as it came there: it is this device's that is behind. */
+        val saysThisClockIsBehind: Boolean = acceptedFrom != null && updatedAt >= acceptedFrom
+    }
+
+    /** The version before the first of these records: the stored cursor goes no further. Null when there are none. */
+    private fun Map<String, HeldRecord>.before(): Long? = values.minOfOrNull { it.version }?.minus(1)
+
+    /**
+     * A pull that held the records [held] back (by id) ended at [cursor] for [accountId]'s data [generation]: the stored
+     * cursor is before them, and the next pulls go on from [cursor] until [retryAt], when a drifted one may apply.
+     */
+    private class PulledAhead(val accountId: String, val generation: Long, val cursor: Long, val held: Map<String, HeldRecord>) {
+        val retryAt: Long = held.values.minOf { it.acceptedFrom ?: Long.MAX_VALUE }
+    }
 
     /** A write of a push: [text] is its JSON, [bytes] that text's UTF-8 size. */
     private class PendingWrite(val recordId: String, val baseVersion: Long, val hlc: Hlc, val text: String, val bytes: Int)

@@ -59,3 +59,6 @@ DELETE FROM stream_history;
 
 forgetServerVersions:
 UPDATE stream_history SET server_version = NULL, dirty = 1;
+
+restamp:
+UPDATE stream_history SET hlc = :hlc, dirty = 1 WHERE hlc >= :ahead AND substr(hlc, 19) = :node;

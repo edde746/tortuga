@@ -66,3 +66,7 @@ DELETE FROM profile;
 -- The server was restored from a backup: every row is pushed again as if the server never had it.
 forgetServerVersions:
 UPDATE profile SET server_version = NULL, dirty = 1;
+
+-- The rows this device (its node id, the end of an HLC) stamped from :ahead on, stamped again (SyncStore.restampAhead).
+restamp:
+UPDATE profile SET hlc = :hlc, dirty = 1 WHERE hlc >= :ahead AND substr(hlc, 19) = :node;
