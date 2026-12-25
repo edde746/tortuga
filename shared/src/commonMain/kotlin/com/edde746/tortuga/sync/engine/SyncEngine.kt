@@ -106,8 +106,9 @@ data class SyncEngineConfig(
  *    [SyncProtocol.MAX_RECORD_BYTES] (or with an id over [SyncProtocol.MAX_RECORD_ID_LENGTH]) stays local and the
  *    status reports it, naming a profile's addon list when one is among them ([SyncStatus.Failure.ADDONS_TOO_LARGE]).
  *
- * **A restore from a backup on the server**: the server's `latestVersion` below the pull cursor or below a version it
- * gave this device's writes, a stale answer older than the version the write was based on, or a push refused for a
+ * **A restore from a backup on the server**: another history id than the one the pull cursor was stored with
+ * (`PullResponse.historyId`; the first one seen is taken as it is), the server's `latestVersion` below the pull cursor
+ * or below a version it gave this device's writes, a stale answer older than the version the write was based on, or a push refused for a
  * base version the server doesn't have ([ApiErrorCode.UNKNOWN_BASE_VERSION], also after its data key was lost): every
  * local record's server version is forgotten and marked dirty, the pull restarts at 0 (merging what the server still
  * has), and what the server lacks is pushed as new. Any other refusal of a push as malformed
@@ -524,6 +525,7 @@ class SyncEngine internal constructor(
         var held: Long? = ahead?.held
         var retryAt = ahead?.retryAt ?: Long.MAX_VALUE
         var clockWrong = ahead?.clockWrong ?: false
+        var history = data.syncState.historyId(target.accountId)
         while (true) {
             val since = cursor
             val page = account.sessions.authorized { url, token -> account.api.pull(url, token, since, config.pullLimit) }
@@ -533,9 +535,10 @@ class SyncEngine internal constructor(
                 highestAccepted = 0
                 ownAccepted.clear()
             }
-            if (maxOf(since, highestAccepted) > page.latestVersion) throw RestoreDetected()
+            val pageHistory = page.historyId ?: history
+            if (maxOf(since, highestAccepted) > page.latestVersion || history != null && pageHistory != history) throw RestoreDetected()
             val records = page.changes.mapNotNull { remote(it) }
-            if (records.isNotEmpty() || page.cursor != since) {
+            if (records.isNotEmpty() || page.cursor != since || pageHistory != history) {
                 guarded(target) {
                     if (records.isNotEmpty()) {
                         val rejected = data.sync.applyRemote(records)
@@ -554,8 +557,9 @@ class SyncEngine internal constructor(
                             held = minOf(held ?: before, before)
                         }
                     }
-                    data.syncState.setPullCursor(target.accountId, held ?: page.cursor)
+                    data.syncState.setPullCursor(target.accountId, held ?: page.cursor, pageHistory)
                 }
+                history = pageHistory
             }
             cursor = page.cursor
             if (!page.hasMore) {

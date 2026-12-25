@@ -75,9 +75,9 @@ class SyncRecords(
             // start before PAGE_BYTES, and how many there were: more than the page takes means more to pull.
             val rows = query(
                 """
-                SELECT a.sync_version, a.trackers_version, r.id_index, r.sealed_record_id, r.version, r.deleted,
+                SELECT a.sync_version, a.trackers_version, h.history_id, r.id_index, r.sealed_record_id, r.version, r.deleted,
                        r.sealed_payload, r.updated_at, r.upcoming
-                FROM accounts a
+                FROM accounts a CROSS JOIN sync_history h
                 LEFT JOIN LATERAL (
                     SELECT * FROM (
                         SELECT next_changes.*, count(*) OVER () AS upcoming,
@@ -95,7 +95,7 @@ class SyncRecords(
                 since, limit + 1, PAGE_BYTES, session.accountId,
             ) { row ->
                 PulledRow(
-                    row.getLong("sync_version"), row.getLong("trackers_version"),
+                    row.getLong("sync_version"), row.getLong("trackers_version"), row.getString("history_id"),
                     row.getBytes("id_index")?.let { row.toSealed() }, row.getInt("upcoming"),
                 )
             }
@@ -110,7 +110,7 @@ class SyncRecords(
             .ascii(",\"hasMore\":").ascii((counters.upcoming > page.size).toString())
             .ascii(",\"latestVersion\":").number(counters.syncVersion)
             .ascii(",\"trackersVersion\":").number(counters.trackersVersion)
-            .ascii("}")
+            .ascii(",\"historyId\":\"").ascii(counters.historyId).ascii("\"}")
     }
 
     /**
@@ -297,10 +297,16 @@ class SyncRecords(
     }
 
     /**
-     * One row of a pull: the account's counters, a change unless the page is empty, and how many changes came after
+     * One row of a pull: the account's counters, the database's history id, a change unless the page is empty, and how many changes came after
      * the cursor (at most the limit + 1).
      */
-    private class PulledRow(val syncVersion: Long, val trackersVersion: Long, val change: SealedChange?, val upcoming: Int)
+    private class PulledRow(
+        val syncVersion: Long,
+        val trackersVersion: Long,
+        val historyId: String,
+        val change: SealedChange?,
+        val upcoming: Int,
+    )
 
     private class PushOutcome(
         val accepted: List<Pair<String, Long>>,

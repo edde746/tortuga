@@ -70,8 +70,9 @@ object TestPostgres {
         }
     }
 
+    /** Empties every table but the one row a migration makes and nothing writes again: the database's history id. */
     fun reset() = runBlocking {
-        val tables = tables()
+        val tables = tables() - "sync_history"
         database.transaction { update("TRUNCATE ${tables.joinToString()} CASCADE") }
     }
 

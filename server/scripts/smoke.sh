@@ -121,19 +121,22 @@ step "delete the account through the API"
 smoke delete --state "$work/state.json"
 counts=$(table_counts)
 echo "$counts"
-# Only the replay guard and the data key's check may keep rows: SHA-256 hashes of used ID tokens until they expire,
-# linked to no account, and the one row of data_key.
-echo "$counts" | awk -F= '$1 != "used_id_tokens" && $1 != "data_key" && $2 != 0 { left = 1 } END { exit left }' ||
+# Only the replay guard, the data key's check and the database's history id may keep rows: SHA-256 hashes of used ID
+# tokens until they expire, linked to no account, and the one row each of data_key and sync_history.
+echo "$counts" | awk -F= '$1 != "used_id_tokens" && $1 != "data_key" && $1 != "sync_history" && $2 != 0 { left = 1 } END { exit left }' ||
     { echo "rows left behind after account deletion" >&2; exit 1; }
 sql "SELECT count(*) FROM used_id_tokens WHERE expires_at > now() + interval '1 hour'" | grep -qx 0
 echo "no rows left (used_id_tokens: $(sql 'SELECT count(*) FROM used_id_tokens') unlinked token hashes)"
 
 step "restore the backup into an empty database"
+history=$(sql "SELECT history_id FROM sync_history")
 dev stop server
 dev exec -T postgres psql -U tortuga -d postgres -q -c 'DROP DATABASE tortuga WITH (FORCE)' -c 'CREATE DATABASE tortuga OWNER tortuga'
 test "$(sql "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'")" = 0
 restore "$work/age-identity.txt"
 restored=$(table_counts)
+# The devices learn of the restore by the database's new history id.
+test "$(sql "SELECT count(*) FROM sync_history WHERE history_id <> '$history'")" = 1
 echo "$restored"
 
 step "restore it again over a database that isn't empty"

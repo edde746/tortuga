@@ -85,6 +85,18 @@ class SyncTest {
     }
 
     @Test
+    fun everyPullNamesTheHistoryARestoreReplaces() = serverTest {
+        val token = signIn("alice").session.accessToken
+        // Also an account without a record, whose pull reads none.
+        val before = assertNotNull(pull(token).historyId)
+        push(token, write("a", 0, "one")).ok<PushResponse>()
+        assertEquals(before, pull(token).historyId)
+        // As backup/tortuga-backup.sh does at the end of a restore.
+        TestPostgres.database.transaction { update("UPDATE sync_history SET history_id = gen_random_uuid()") }
+        assertNotEquals(before, assertNotNull(pull(token).historyId))
+    }
+
+    @Test
     fun recordsComeBackAsWritten() = serverTest {
         val token = signIn("alice").session.accessToken
         val recordId = "library/profile%2F1/tt0111161 ünïcode"

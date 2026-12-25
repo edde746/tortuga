@@ -536,8 +536,11 @@ cut-off backup, an error in the database) leaves the database as it was and exit
 Then `docker compose -f server/compose.yaml up -d server`, with the same data key as when the backup was made: with
 another key the server doesn't start ([The data key](#the-data-key)). The server migrates a backup from an older
 version as it starts. The database is as it was at the backup: devices whose session was refreshed since then sign in
-again, and records written since come back with each device's next push (pulls tell devices the server went back in
-time, and so does a push based on a version the server doesn't have: 409 `unknown_base_version`).
+again, and records written since come back with each device's next push: the restore gives the database a new history id
+(`sync_history`), which every pull names, so a device learns that the server went back in time however long it was away
+(an app from before the id by a version counter below its own, or a push based on a version the server doesn't have: 409
+`unknown_base_version`). A dump you load another way needs it too, before the server starts:
+`UPDATE sync_history SET history_id = gen_random_uuid();`.
 
 ## Hosted instance
 

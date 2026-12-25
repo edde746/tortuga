@@ -114,11 +114,14 @@ restore() {
     # One transaction drops the public schema, whatever it holds (a newer server's tables too), and creates the
     # backup's in its place. COMMIT is sent only once the whole backup has been read and decrypted: a restore that
     # fails part-way ends psql's input without it, Postgres rolls everything back, and the database is as it was.
+    # The restored database gets a new history id, by which every device learns that writes it saw may be gone (a backup
+    # from before the table gets one from the server's migration).
     if ! {
         printf 'SET client_min_messages = warning;\nBEGIN;\nDROP SCHEMA public CASCADE;\nCREATE SCHEMA public;\n'
         rclone cat "$DIR$name" | age --decrypt --identity "$identity" |
             pg_restore --no-owner --no-privileges --exit-on-error --file=- &&
-            printf 'COMMIT;\n'
+            printf '%s\n' "DO \$\$ BEGIN IF to_regclass('public.sync_history') IS NOT NULL THEN" \
+                'UPDATE public.sync_history SET history_id = gen_random_uuid(); END IF; END $$;' 'COMMIT;'
     } | psql --no-psqlrc --quiet --set ON_ERROR_STOP=1 --dbname "$PGDATABASE" >/dev/null; then
         die "restore of $name failed; $PGDATABASE is as it was"
     fi

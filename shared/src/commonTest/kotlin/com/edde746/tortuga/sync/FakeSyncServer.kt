@@ -190,8 +190,12 @@ internal class FakeSyncServer {
     /** A deep copy of the account's records and version, for [restore] (a backup). */
     fun snapshot(): Pair<Long, Map<String, RecordChange>> = account().let { it.version to LinkedHashMap(it.records) }
 
+    /** The database's history id, which a [restore] replaces; null: a server from before it. */
+    var historyId: String? = null
+
     /** Puts the account's records back to a [snapshot], as a restore from a backup does. */
     fun restore(snapshot: Pair<Long, Map<String, RecordChange>>) {
+        historyId = historyId?.let { next("history") }
         val account = account()
         account.version = snapshot.first
         account.records.clear()
@@ -399,7 +403,7 @@ internal class FakeSyncServer {
                 val page = newer.take(limit)
                 ok(
                     PullResponse.serializer(),
-                    PullResponse(page, page.lastOrNull()?.version ?: since, newer.size > limit, account.version),
+                    PullResponse(page, page.lastOrNull()?.version ?: since, newer.size > limit, account.version, historyId = historyId),
                 )
             }
             path == SyncPaths.SYNC_PUSH -> {

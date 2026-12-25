@@ -316,6 +316,43 @@ class SyncEngineTest {
     }
 
     @Test
+    fun aDeviceThatComesBackOnceARestoredServerIsPastItsCursorStillGetsAndSendsTheLostWrites() = runTest {
+        server.historyId = "history"
+        val (phone, tv) = pair()
+        phone.use {
+            tv.use {
+                val profile = phone.data.profiles.create("Wednesday", null)
+                phone.sync()
+                tv.sync()
+                val backup = server.snapshot()
+                // Only the TV has this one when the server goes back to the backup.
+                tv.data.library.addToLibrary(profile.id, series())
+                tv.sync()
+                server.restore(backup)
+
+                // The phone goes on first, until the counter is past the TV's cursor.
+                phone.data.library.addToLibrary(profile.id, movie())
+                phone.sync()
+                repeat(3) {
+                    phone.data.library.recordProgress(profile.id, "tt0111161", "tt0111161", 60_000L * (it + 1), 8_520_000)
+                    phone.sync()
+                }
+
+                tv.sync()
+                phone.sync()
+                for (device in listOf(phone, tv)) {
+                    assertNotNull(device.data.library.item(profile.id, "tt0903747"))
+                    assertEquals(180_000, device.data.library.item(profile.id, "tt0111161")?.state?.timeOffset)
+                }
+                // Noticed once: the next pull goes on from the cursor.
+                server.requests.clear()
+                tv.sync()
+                assertEquals(listOf(PULL), server.requests)
+            }
+        }
+    }
+
+    @Test
     fun aPushOfARecordTheRestoredServerLacksReSyncsFromVersionZero() = runTest {
         val (phone, tv) = pair()
         phone.use {

@@ -38,6 +38,9 @@ data class RecordChange(
  * @property trackersVersion the account's tracker connections counter (`TrackerConnectionList.version`): it changes
  *   whenever a connection is added, replaced or removed, and not when a token is refreshed. A device lists the
  *   connections again when it differs from the listing it holds; `null` from a server older than the field.
+ * @property historyId names the history these versions belong to: a random id a restore from a backup replaces. The
+ *   client keeps the one it pulled with beside its cursor; another one means the same as a [latestVersion] below `since`,
+ *   also once new writes have moved the counter past it. `null` from a server older than the field.
  */
 @Serializable
 data class PullResponse(
@@ -46,6 +49,7 @@ data class PullResponse(
     val hasMore: Boolean,
     val latestVersion: Long,
     val trackersVersion: Long? = null,
+    val historyId: String? = null,
 )
 
 /**

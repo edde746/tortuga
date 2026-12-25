@@ -146,8 +146,9 @@ class AtRestEncryptionTest {
 
         delete(SyncPaths.ACCOUNT, token).ok<AccountDeletionResponse>()
         val remaining = TestPostgres.dump().filterValues { it.isNotBlank() }
-        // Only the replay guard keeps hashes of this account's ID tokens until they expire; they name no account.
-        assertEquals(setOf("used_id_tokens"), remaining.keys)
+        // The replay guard keeps hashes of this account's ID tokens until they expire; they name no account. The
+        // database's history id is no account's.
+        assertEquals(setOf("sync_history", "used_id_tokens"), remaining.keys)
         assertFalse(remaining.values.any { phone.account.accountId in it })
         // The approval went with the account: the laptop finds nothing to collect.
         pollLink(link.linkId, secret.secret).assertError(HttpStatusCode.NotFound, ApiErrorCode.NOT_FOUND)

@@ -11,8 +11,12 @@ class SyncStateRepository internal constructor(private val db: Db) {
     /** `null` while [accountId] isn't the data's account. */
     suspend fun pullCursor(accountId: String): Long? = db.read { syncStateQueries.selectCursor(accountId).executeAsOneOrNull() }
 
-    suspend fun setPullCursor(accountId: String, cursor: Long) {
-        db.write { q.syncStateQueries.upsert(Sync_state(accountId, cursor, now())) }
+    /** The history [pullCursor] counts in (`PullResponse.historyId`); null until a server that names it was pulled from. */
+    suspend fun historyId(accountId: String): String? =
+        db.read { syncStateQueries.selectHistoryId(accountId).executeAsOneOrNull()?.history_id }
+
+    suspend fun setPullCursor(accountId: String, cursor: Long, historyId: String? = null) {
+        db.write { q.syncStateQueries.upsert(Sync_state(accountId, cursor, now(), historyId)) }
     }
 
     /** The account the local synced data belongs to, or null when it belongs to none. */

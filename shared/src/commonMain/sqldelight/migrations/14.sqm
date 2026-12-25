@@ -1,0 +1,4 @@
+-- Version 14 → 15: the pull cursor keeps the server's history id it counts in, by which a device notices a server that was
+-- restored from a backup. A cursor from before takes the id of its next pull.
+
+ALTER TABLE sync_state ADD COLUMN history_id TEXT;

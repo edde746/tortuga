@@ -5,11 +5,16 @@ CREATE TABLE sync_state (
     account_id TEXT NOT NULL PRIMARY KEY,
     pull_cursor INTEGER NOT NULL,
     -- Epoch milliseconds of the last cursor move.
-    updated_at INTEGER NOT NULL
+    updated_at INTEGER NOT NULL,
+    -- The server's history the cursor counts in (PullResponse.historyId); NULL until a pull named one.
+    history_id TEXT
 );
 
 selectCursor:
 SELECT pull_cursor FROM sync_state WHERE account_id = ?;
+
+selectHistoryId:
+SELECT history_id FROM sync_state WHERE account_id = ?;
 
 upsert:
 INSERT OR REPLACE INTO sync_state VALUES ?;
