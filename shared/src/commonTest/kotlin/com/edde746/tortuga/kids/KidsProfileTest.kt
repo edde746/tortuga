@@ -13,8 +13,10 @@ import com.edde746.tortuga.data.settings.ProfileSetting
 import com.edde746.tortuga.downloads.cdnChoice
 import com.edde746.tortuga.downloads.downloadsTest
 import com.edde746.tortuga.model.DeepLink
+import com.edde746.tortuga.model.ExtraValue
 import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.model.MetaItemPreview
+import com.edde746.tortuga.presentation.navigation.TopLevelDestination
 import com.edde746.tortuga.playback.resolve.lcgBytes
 import com.edde746.tortuga.presentation.board.BoardBody
 import com.edde746.tortuga.presentation.board.BoardStore
@@ -139,6 +141,15 @@ class KidsProfileTest {
         assertEquals(listOf("\u2068Preset\u2069 · Series"), board.state.value.rows.map { it.title })
         assertEquals(ids(BLUEY), board.ids("Preset", "Series"))
         assertEquals(listOf("/catalog/series/preset.json"), w.addonPaths)
+
+        // See all opens the preset as it is asked, its extra included.
+        val preset = HomeCatalog(KIDS_ADDON_URL, "movie", "family", listOf(ExtraValue("skip", "0")))
+        w.catalog("movie/family/skip=0", TOY_STORY)
+        w.graph.data.profiles.setKids(w.kids.id, kids = true, homeCatalogs = listOf(preset))
+        runCurrent()
+        board.seeAll(0)
+        assertEquals(DeepLink.Discover(preset.addonUrl, preset.type, preset.id, preset.extra), app.navigator.discoverLink.value)
+        app.navigator.select(TopLevelDestination.BOARD)
 
         // Without a preset, the profile's catalogs, filtered.
         w.graph.data.profiles.setKids(w.kids.id, kids = true, homeCatalogs = emptyList())

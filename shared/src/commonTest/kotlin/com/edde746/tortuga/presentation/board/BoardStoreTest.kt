@@ -100,6 +100,33 @@ class BoardStoreTest {
         }
     }
 
+    private val deep = catalogAddon("deep", """[{"type":"movie","id":"n","name":"N","extra":[{"name":"skip"}]}]""")
+
+    @Test
+    fun aPageWithNothingToShowBringsTheNextUpToALimit() = runTest {
+        val some = Fixture(this, listOf(deep), hidden = setOf("n2", "n3"))
+        val none = Fixture(this, listOf(deep), hidden = (1..100).map { "n$it" }.toSet())
+        runCurrent()
+        some.store.loadNextPage(0)
+        none.store.loadNextPage(0)
+        runCurrent()
+        assertEquals(listOf("n0", "n1", "n4", "n5"), some.store.state.value.rows.single().items.map { it.id })
+        assertEquals(listOf("n0"), none.store.state.value.rows.single().items.map { it.id })
+        assertEquals(1 + HIDDEN_PAGES, none.env.http.requests.size, "a row of titles all left out stops asking")
+    }
+
+    @Test
+    fun aRowReadAgainKeepsThePagesScrolledTo() = runTest {
+        val f = Fixture(this, listOf(deep))
+        runCurrent()
+        f.store.loadNextPage(0)
+        runCurrent()
+        f.stale.tryEmit(Unit)
+        runCurrent()
+        assertEquals(3, f.env.http.requests.size, "its first page is asked again")
+        assertEquals(listOf("n0", "n1", "n2", "n3"), f.store.state.value.rows.single().items.map { it.id })
+    }
+
     private class Fixture(
         scope: TestScope,
         addons: List<Descriptor>,
@@ -125,6 +152,10 @@ class BoardStoreTest {
                     "movie/trending/skip=3" -> json("""{"metas":[{"id":"tt2","type":"movie","name":"Two"},{"id":"tt3","type":"movie","name":"Three"}]}""")
                     "movie/trending/skip=5" -> json("""{"metas":[]}""")
                     else -> respond("", HttpStatusCode.InternalServerError)
+                }
+                // Two titles a page without end: n0 and n1, then n2 and n3, …
+                "deep.example.com" -> request.catalogPath.substringAfter("skip=", "0").toInt().let { skip ->
+                    json("""{"metas":[${(skip..skip + 1).joinToString(",") { """{"id":"n$it","type":"movie","name":"N$it"}""" }}]}""")
                 }
                 "v3-cinemeta.strem.io" -> json(cinemeta("catalog-movie-top.json"))
                 else -> respond("", HttpStatusCode.NotFound)

@@ -87,9 +87,9 @@ import kotlin.coroutines.cancellation.CancellationException
  *   ([MetaCard.menu], [ContinueWatchingCard.menu]), and says so over the app's screens when one can't be.
  * - While the device is offline ([network]) the Board says so ([BoardBody.Offline]), pointing to Downloads where
  *   the device has them ([offersDownloads]); once it is back, the rows that failed load again.
- * - Back after a long time out of sight ([staleReturns]), online, the rows loaded load again, each showing what it has
- *   until the answer replaces it (a failed answer leaves it), and the failed ones load again too: a TV's launcher
- *   resumes the process of the day before.
+ * - Back after a long time out of sight ([staleReturns]), online, the rows loaded load their first page again, each
+ *   showing what it has until the answer replaces it (a failed answer leaves it), and the failed ones load again too: a
+ *   TV's launcher resumes the process of the day before.
  * - Home's shortcuts ([BoardUiState.shortcuts], [openShortcut]): Watch together, not on a kids profile ([kidsProfile]),
  *   saying how many are in this device's room while it is in one ([watchingTogether]); Downloads where the device has
  *   them ([offersDownloads]), saying how many are on their way and how far while the profile has some
@@ -109,7 +109,8 @@ import kotlin.coroutines.cancellation.CancellationException
  * - The catalog and tracker rows leave out the titles of [hiddenTitles] (the finished ones while "Hide watched
  *   titles" is on; Continue Watching keeps them). A row whose first page has more than half of its cards left out
  *   loads its next page itself, once per load of the row (unless a page after the first was asked for already), so it
- *   isn't left nearly empty; further pages come as it is scrolled to its end. A row left with no card is left out.
+ *   isn't left nearly empty; further pages come as it is scrolled to its end, the next one by itself after a page that
+ *   shows nothing ([FeedRow.fillLeftOut]). A row left with no card is left out.
  * - The catalog and tracker rows' cards show their captions as [posterCaptions] says ([MetaCard.caption]); Continue
  *   Watching's always do.
  * - The profile's [collections] are rows of folder tiles ([BoardRow.folders]), first in Home's default order (after
@@ -420,7 +421,7 @@ class BoardStore internal constructor(
         when (val feed = row.feed) {
             is RowFeed.Addon -> {
                 val request = feed.planned.request
-                host.openDiscover(DeepLink.Discover(request.base.value, request.path.type, request.path.id))
+                host.openDiscover(DeepLink.Discover(request.base.value, request.path.type, request.path.id, request.path.extra))
             }
             // A list of both types opens on the type of its first item.
             is RowFeed.Tracker -> {

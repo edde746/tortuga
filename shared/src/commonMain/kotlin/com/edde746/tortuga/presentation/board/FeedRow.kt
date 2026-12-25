@@ -65,7 +65,7 @@ internal open class FeedRow(
     /**
      * Requests its first page again, dropping what it loaded: nothing without a [feed]. With [keepShown] (a reload the
      * user didn't ask for) what it shows stays until the answer replaces it, and a failed answer, logged where it
-     * failed, leaves it as it was.
+     * failed, leaves it as it was; the pages after the first stay, so a row scrolled along isn't cut back to its start.
      */
     fun load(keepShown: Boolean = false) {
         cancel()
@@ -81,7 +81,7 @@ internal open class FeedRow(
                     empty = (state as? Loadable.Error)?.error == AddonError.EmptyContent
                     items = if (state is Loadable.Ready) state.content else emptyList()
                     firstSize = (state as? Loadable.Ready)?.sent ?: 0
-                    more.clear()
+                    if (!keepShown || empty) more.clear()
                     onChange()
                 }
             }
@@ -102,7 +102,7 @@ internal open class FeedRow(
                     items = emptyList()
                     next = null
                 }
-                more.clear()
+                if (!keepShown || empty) more.clear()
                 onChange()
             }
         }
@@ -128,13 +128,14 @@ internal open class FeedRow(
 
     /**
      * Loads its next page when more than half of its first page is [leftOut] and no page after the first was asked
-     * for since the row loaded: at most one page per load of the row. True when it asked.
+     * for since the row loaded, and after a page that came with every card [leftOut], at most [HIDDEN_PAGES] in a row.
+     * True when it asked.
      */
     fun fillLeftOut(): Boolean {
         val leftOut = leftOut()
-        if (leftOut.isEmpty() || status !is RowStatus.Ready || more.asked > 0 || more.loading) return false
-        if (items.count { it.id in leftOut } * 2 <= items.size) return false
-        return loadNext()
+        if (leftOut.isEmpty() || status !is RowStatus.Ready || more.loading) return false
+        val fill = if (more.asked == 0) items.count { it.id in leftOut } * 2 > items.size else more.hiddenPages(leftOut) in 1 until HIDDEN_PAGES
+        return fill && loadNext()
     }
 
     /** Ready with no page on its way and every card [leftOut]: the screen leaves it out. */

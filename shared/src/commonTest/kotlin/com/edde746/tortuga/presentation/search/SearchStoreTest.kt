@@ -74,7 +74,10 @@ class SearchStoreTest {
                     }
                 "v3-cinemeta.strem.io series/top/search=chernobyl" -> json(cinemeta("search-series-chernobyl.json"))
                 // Cinemeta's search answers a skip with its first page again.
-                "v3-cinemeta.strem.io series/top/skip=10&search=chernobyl" -> json(cinemeta("search-series-chernobyl.json"))
+                "v3-cinemeta.strem.io series/top/skip=10&search=chernobyl",
+                "v3-cinemeta.strem.io series/top/skip=20&search=chernobyl",
+                "v3-cinemeta.strem.io series/top/skip=30&search=chernobyl",
+                -> json(cinemeta("search-series-chernobyl.json"))
                 "lists.example.com movie/people/search=shawshank" -> respond("", HttpStatusCode.InternalServerError)
                 "lists.example.com movie/titles/search=shawshank" -> {
                     delay(5.seconds)
@@ -325,7 +328,7 @@ class SearchStoreTest {
     }
 
     @Test
-    fun aPageThatAddsNoNewTitleEndsTheGroup() = runTest {
+    fun threePagesThatAddNoNewTitleEndTheGroup() = runTest {
         val f = Fixture(this)
         val store = f.store(listOf(CINEMETA))
         store.search("chernobyl")
@@ -334,7 +337,11 @@ class SearchStoreTest {
 
         store.loadNextPage(0)
         runCurrent()
-        assertEquals("v3-cinemeta.strem.io series/top/skip=10&search=chernobyl", f.env.http.catalogRequests.last())
+        assertEquals(
+            listOf(10, 20, 30).map { "v3-cinemeta.strem.io series/top/skip=$it&search=chernobyl" },
+            f.env.http.catalogRequests.takeLast(3),
+            "it asks past a page of titles the group has, as an addon may have rounded the skip down",
+        )
         val group = store.state.value.groups.single()
         assertEquals(first, group.items.map { it.id })
         assertEquals(SearchGroupStatus.Ready(loadingMore = false), group.status)
@@ -342,7 +349,7 @@ class SearchStoreTest {
         val asked = f.env.http.requests.size
         store.loadNextPage(0)
         runCurrent()
-        assertEquals(asked, f.env.http.requests.size, "a page of titles the group has already ends it, as an empty page does")
+        assertEquals(asked, f.env.http.requests.size, "three pages of titles the group has already end it, as an empty page does")
     }
 }
 
