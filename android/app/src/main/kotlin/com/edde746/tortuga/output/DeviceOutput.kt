@@ -90,7 +90,7 @@ internal object DeviceOutput {
     /**
      * The compressed formats the current audio route plays undecoded, as mpv's `audio-spdif` names them. API 33+ asks
      * the route for its direct profiles; API 29–32 asks per format (as Media3's `AudioCapabilities` does); older
-     * releases read the formats of an HDMI sink from the sticky HDMI plug broadcast. DTS also needs the sink itself to
+     * releases read the formats of an HDMI sink from the sticky HDMI plug broadcast, none while Bluetooth plays. DTS also needs the sink itself to
      * list it ([passthroughCodecs] with [sinkEncodings]).
      */
     fun passthroughCodecs(context: Context): List<String> = passthroughCodecs(encodings(context), sinkEncodings(context))
@@ -121,6 +121,9 @@ internal object DeviceOutput {
             @Suppress("DEPRECATION")
             AudioTrack.isDirectPlaybackSupported(format, ATTRIBUTES)
         }.toSet()
+        // Nothing says what the route takes: a connected Bluetooth output has it, HDMI plugged in or not, and plays PCM.
+        context.getSystemService(AudioManager::class.java)?.getDevices(AudioManager.GET_DEVICES_OUTPUTS).orEmpty()
+            .any { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP } -> emptySet()
         else -> {
             val plug = context.registerReceiver(null, IntentFilter(AudioManager.ACTION_HDMI_AUDIO_PLUG))
             if (plug?.getIntExtra(AudioManager.EXTRA_AUDIO_PLUG_STATE, 0) == 1) plug.encodings() else emptySet()
