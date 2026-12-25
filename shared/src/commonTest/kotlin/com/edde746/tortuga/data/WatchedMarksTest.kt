@@ -250,6 +250,22 @@ class WatchedMarksTest {
         assertEquals(before, watched())
     }
 
+    @Test
+    fun anEpisodeCountedOverTheRoomsOwnTitleStaysOutOfContinueWatching() = runTest {
+        data.library.upsertFromMeta(p, MetaSnapshot("tt9", "series", "Show", null, "poster"))
+        data.library.markSeasonWatched(p, show, 1, watched = true)
+        val room = RoomMedia(type = "series", metaId = "tt9", videoId = "tt9:2:1", title = "Show", season = 2, episode = 1).minimalMeta()
+        data.library.recordProgress(p, "tt9", "tt9:2:1", 80_000, 100_000, show)
+        assertTrue(data.library.recordProgress(p, "tt9", "tt9:2:1", 90_000, 100_000, room, watched = true)!!.crossedWatchedThreshold)
+
+        // The room plays on to the credits, and the guest leaves before them.
+        data.library.recordProgress(p, "tt9", "tt9:2:1", 92_000, 100_000, room, watched = true)
+        data.library.recordSeek(p, "tt9", "tt9:2:1", 91_000, 100_000, room)
+        val item = assertNotNull(data.library.item(p, "tt9"))
+        assertFalse(item.isInContinueWatching)
+        assertEquals(10_000, item.state.overallTimeWatched, "what was played counts once")
+    }
+
     /** A stored field that can't be read reads as no marks, and no mark replaces it: what it holds would be gone everywhere. */
     @Test
     fun aFieldThatCantBeReadIsNotReplacedByAMark() = runTest {

@@ -150,7 +150,8 @@ class LibraryRepository internal constructor(private val db: Db) {
      * - Unlike Stremio, a rewatch (an episode of [meta] already watched that the pointer isn't on) leaves the pointer
      *   where it is: Continue Watching keeps the episode it had, and the rewatch's position is the player's alone. With
      *   no position to keep, the item moves to the next episode not watched after it ([movedOnFrom]). So does an episode
-     *   of a saved [meta] that the marks are past ([WatchedBitField.isPast]), watched or not.
+     *   of a saved [meta] that the marks are past ([WatchedBitField.isPast]), watched or not, and the one the pointer is
+     *   on once it counted: its mark isn't set to say so, and a later position would bring it back to Continue Watching.
      *
      * The item is [itemId]'s, the one [upsertFromMeta] gave as the playback began; once that is gone, [meta]'s title's.
      * Returns `null` when there is none. [at] as for [addToLibrary].
@@ -168,7 +169,7 @@ class LibraryRepository internal constructor(private val db: Db) {
         db.write(at) {
             val row = playedRow(profileId, itemId, meta) ?: return@write null
             val past = meta != null && WatchedBitField.isPast(row.watched, meta)
-            if (past && row.video_id != videoId) {
+            if (past && (row.video_id != videoId || row.flagged_watched == 1L)) {
                 return@write ProgressUpdate(save(row.copy(last_watched = now())).toModel(), crossedWatchedThreshold = false)
             }
             if (meta != null && row.video_id != videoId && meta.isEpisode(videoId) && WatchedBitField.of(row.watched, meta).isWatched(videoId)) {
@@ -206,11 +207,13 @@ class LibraryRepository internal constructor(private val db: Db) {
 
     /**
      * A seek in [videoId] to [timeMs] (stremio-core `ActionPlayer::Seek`): moves the position without counting watched
-     * time, when the pointer is on [videoId] (a rewatch leaves it where it was, [recordProgress], whose item this is).
+     * time, when the pointer is on [videoId] (a rewatch leaves it where it was, [recordProgress], whose item this is) and
+     * the video hasn't counted over a saved [meta] that the marks are past, as there.
      */
     suspend fun recordSeek(profileId: String, itemId: String, videoId: String, timeMs: Long, durationMs: Long, meta: MetaItem? = null) {
         db.write {
             val row = playedRow(profileId, itemId, meta)?.takeIf { it.video_id == videoId } ?: return@write
+            if (row.flagged_watched == 1L && meta != null && WatchedBitField.isPast(row.watched, meta)) return@write
             save(row.copy(last_watched = now(), time_offset = timeMs.coerceAtLeast(0), duration = durationMs.coerceAtLeast(0)))
         }
     }
