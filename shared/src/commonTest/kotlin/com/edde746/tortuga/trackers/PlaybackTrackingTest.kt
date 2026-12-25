@@ -1,10 +1,12 @@
 package com.edde746.tortuga.trackers
 
+import com.edde746.tortuga.data.library.librarySnapshot
 import com.edde746.tortuga.model.MetaItemBehaviorHints
 import com.edde746.tortuga.playback.resolve.lcgBytes
 import com.edde746.tortuga.playback.resolve.redirect
 import com.edde746.tortuga.playback.session.MOVIE
 import com.edde746.tortuga.playback.session.PlayRequest
+import com.edde746.tortuga.playback.session.PlaybackPosition
 import com.edde746.tortuga.playback.session.SessionHarness
 import com.edde746.tortuga.playback.session.choice
 import com.edde746.tortuga.playback.session.urlStream
@@ -150,6 +152,30 @@ class PlaybackTrackingTest {
             assertEquals(750_000L, h.item(MOVIE.id)?.state?.timeOffset)
             // 75 % is short of Trakt's own 80 %: the profile's 70 % counts it, so a history write follows the stop.
             assertEquals(listOf("scrobble START 0", "scrobble STOP 75", "reconcile 75"), f.calls(TRAKT))
+        } finally {
+            f.close()
+        }
+    }
+
+    /** Stopped where the film counted and finished later: one viewing, so one watch; a rewatch from the start is another. */
+    @Test
+    fun aFilmResumedPastWhereItCountedIsNotFiledAsARewatch() = runTest {
+        val h = SessionHarness(this)
+        val f = TrackerFixture(this)
+        try {
+            f.connect(TRAKT)
+            f.data.library.markWatched(f.profileId, MOVIE.librarySnapshot(), watched = true)
+            val observer = f.coordinator.observer()
+            observer.onVideoStarted(MOVIE, MOVIE.id, PlaybackPosition(750_000, 1_000_000), playing = true)
+            observer.onPosition(PlaybackPosition(751_000, 1_000_000))
+            observer.onVideoStopped(PlaybackPosition(990_000, 1_000_000))
+            f.drain()
+            assertEquals(emptyList(), f.calls(TRAKT))
+
+            observer.onVideoStarted(MOVIE, MOVIE.id, PlaybackPosition(0, 1_000_000), playing = true)
+            observer.onVideoStopped(PlaybackPosition(990_000, 1_000_000))
+            f.drain()
+            assertEquals(listOf("scrobble START 0", "scrobble STOP 99", "reconcile 99"), f.calls(TRAKT))
         } finally {
             f.close()
         }

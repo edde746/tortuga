@@ -84,7 +84,9 @@ import kotlin.time.TimeSource
  *   and [RealtimeScrobble.reconcileWatchedAfterStop] record it, and the threshold mark leaves it out. A pause or stop
  *   of a session whose start never landed isn't sent (it would only invent one); if its start or its stop didn't
  *   land, the watch falls back to a history write. From the moment the video counts until that is through, the watch
- *   also waits in the [TrackerWriteQueue], so it isn't lost with a process that dies before the stop.
+ *   also waits in the [TrackerWriteQueue], so it isn't lost with a process that dies before the stop. A playback
+ *   resumed past where the video counted, of a video the library has as watched, is the end of a watch the services
+ *   have: no [EpisodeHistory] tracker hears of it, as each would file a rewatch.
  * - **Manual marks** from Detail and Library ([marks]) go out one at a time, in the order they were made, to
  *   [Tracker.markWatched]/[Tracker.markUnwatched]: a movie or episode to every tracker (an unwatched episode only to
  *   [EpisodeHistory] ones, since a series counter can't lose one episode); a season or show to [EpisodeHistory]
@@ -124,6 +126,8 @@ class TrackerCoordinator internal constructor(
     private val queue: TrackerWriteQueue,
     private val settings: SettingsRepository,
     private val loadMeta: suspend (type: String, id: String) -> MetaItem?,
+    /** Whether the profile's library has the video of the title as watched. */
+    private val isWatched: suspend (meta: MetaItem, videoId: String) -> Boolean,
     private val clock: Clock,
     private val timeSource: TimeSource.WithComparableMarks,
     parentScope: CoroutineScope,
@@ -330,14 +334,16 @@ class TrackerCoordinator internal constructor(
             videoId == meta.titleVideoId -> TrackerMediaKind.MOVIE
             else -> return
         }
-        val context = context(TrackerItem(meta.id, meta.type, videoId, meta), kind) ?: return
         val threshold = settings.settings(profileId).watchedThresholdPercent
+        // Read before anything else: this playback's own progress marks the video too.
+        val resumedPastWatch = countsAsWatched(at.positionMillis, at.durationMillis, threshold, at.creditsStartMillis) && isWatched(meta, videoId)
+        val context = context(TrackerItem(meta.id, meta.type, videoId, meta), kind) ?: return
         // The playback belongs to the accounts connected when it began; a reconnect mid-playback doesn't inherit it.
-        val targets = bound.mapNotNull { b ->
+        val targets = if (resumedPastWatch) emptyList() else bound.mapNotNull { b ->
             val realtime = b.tracker as? RealtimeScrobble ?: return@mapNotNull null
             if (b.takes(context.contentType)) PlaybackTarget(b.service, realtime) else null
         }
-        val p = Playback(context, threshold, targets)
+        val p = Playback(context, threshold, targets, resumedPastWatch)
         p.move(at)
         playback = p
         if (playing) report(p, ScrobbleState.START)
@@ -402,9 +408,13 @@ class TrackerCoordinator internal constructor(
         }
     }
 
-    /** Trackers that don't own the watch of [p]: everyone whose playback report didn't start. */
-    private fun nonOwners(p: Playback): List<BoundTracker> =
-        bound.filter { b -> p.targets.none { it.sessionStarted && it.tracker === b.tracker } }
+    /**
+     * Trackers that mark the watch of [p] themselves: everyone whose playback report didn't start, but no history when
+     * the watch is one they have.
+     */
+    private fun nonOwners(p: Playback): List<BoundTracker> = bound.filter { b ->
+        p.targets.none { it.sessionStarted && it.tracker === b.tracker } && !(p.resumedPastWatch && b.tracker is EpisodeHistory)
+    }
 
     /** Queues [state] for the playback's targets that take it now. */
     private fun report(p: Playback, state: ScrobbleState) {
@@ -1279,8 +1289,16 @@ class TrackerCoordinator internal constructor(
     /** Whether [service] is waiting out a rate limit. */
     private fun held(service: TrackerService): Boolean = holds[service]?.hasNotPassedNow() == true
 
-    /** The playback in progress, with the realtime trackers pinned when it began. */
-    private class Playback(val context: TrackerContext, private val thresholdPercent: Int, val targets: List<PlaybackTarget>) {
+    /**
+     * The playback in progress, with the realtime trackers pinned when it began; [resumedPastWatch]: it only finishes a
+     * video already watched.
+     */
+    private class Playback(
+        val context: TrackerContext,
+        private val thresholdPercent: Int,
+        val targets: List<PlaybackTarget>,
+        val resumedPastWatch: Boolean,
+    ) {
         var positionMillis = 0L
             private set
         private var durationMillis = 0L
