@@ -176,9 +176,11 @@ internal class AndroidMediaControls(context: Context, private val seekStepSecond
 
     /**
      * The app is in front ([com.edde746.tortuga.MainActivity.onStart]): a playback without its service gets it now, and
-     * one a call paused plays on if the call ended meanwhile.
+     * one a call paused plays on if the call ended meanwhile; one whose headphones went meanwhile stays paused
+     * ([PlaybackAudioFocus.onForeground]).
      */
     fun onForeground() {
+        focus.onForeground()
         if (session != null) startService()
         focus.onScreen = true
     }

@@ -5,8 +5,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -30,7 +32,11 @@ import com.edde746.tortuga.presentation.player.MediaCommand
  * - The user pausing lets focus go, unless a transient loss is waiting to resume.
  * - [AudioManager.ACTION_AUDIO_BECOMING_NOISY] (headphones unplugged, Bluetooth gone) pauses while playing, except
  *   while the display switches mode for the playback ([displaySwitching]): HDMI renegotiates and its audio route drops
- *   for a moment, which is the switch's, not the viewer's, so the playback plays on once the display has settled.
+ *   for a moment, which is the switch's, not the viewer's, so the playback plays on once the display has settled. While
+ *   a transient loss waits to resume, it ends the wait instead: the playback stays paused until the viewer's Play.
+ * - Off the screen the engine pauses for its lost Surface and plays on by itself with the next one. Nothing holds focus
+ *   then, and Android need not say that headphones went: back on screen ([onForeground]) without the ones there were at
+ *   the pause, the playback is paused for good first.
  *
  * Each of these pauses is the system's, not the viewer's: it goes through [perform] as [MediaCommand.SystemPause], and
  * a resume on the gain as [MediaCommand.SystemResume], so that in a watch-together room a guest's device pauses alone
@@ -58,6 +64,9 @@ internal class PlaybackAudioFocus(
     private var resumeOffScreen = false
     private var noisyRegistered = false
 
+    /** Headphones were connected as the playback last paused. */
+    private var pausedWithHeadphones = false
+
     /** The app shows, picture-in-picture included: a resume its absence held back happens as it comes back. */
     var onScreen = false
         set(value) {
@@ -68,13 +77,14 @@ internal class PlaybackAudioFocus(
 
     private val noisy = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action != AudioManager.ACTION_AUDIO_BECOMING_NOISY || !playing) return
+            if (intent.action != AudioManager.ACTION_AUDIO_BECOMING_NOISY) return
             if (displaySwitching()) {
                 Log.i(TAG, "Audio becoming noisy during a display switch: the switch's, not the viewer's; playing on")
                 return
             }
-            Log.i(TAG, "Audio becoming noisy: pausing")
-            perform(MediaCommand.SystemPause)
+            Log.i(TAG, if (playing) "Audio becoming noisy: pausing" else "Audio becoming noisy: not resuming")
+            resumeOnGain = false
+            if (playing) perform(MediaCommand.SystemPause) else letGo()
         }
     }
 
@@ -94,9 +104,22 @@ internal class PlaybackAudioFocus(
             }
             registerNoisy()
         } else {
-            unregisterNoisy()
-            if (!resumeOnGain) abandon()
+            pausedWithHeadphones = headphonesConnected()
+            if (!resumeOnGain) letGo()
         }
+    }
+
+    /**
+     * The app is back on screen, before the video's Surface is: a playback that paused with headphones connected, and
+     * comes back without any, stays paused rather than play on through the speaker.
+     */
+    fun onForeground() {
+        if (playing || !pausedWithHeadphones || headphonesConnected()) return
+        Log.i(TAG, "The headphones went while paused: not resuming")
+        pausedWithHeadphones = false
+        resumeOnGain = false
+        letGo()
+        perform(MediaCommand.SystemPause)
     }
 
     /**
@@ -107,15 +130,15 @@ internal class PlaybackAudioFocus(
     fun userPaused() {
         if (!resumeOnGain) return
         resumeOnGain = false
-        if (!playing) abandon()
+        if (!playing) letGo()
     }
 
     /** The playback ended. */
     fun release() {
         playing = false
         resumeOnGain = false
-        unregisterNoisy()
-        abandon()
+        pausedWithHeadphones = false
+        letGo()
     }
 
     private fun onFocusChange(change: Int) {
@@ -127,7 +150,7 @@ internal class PlaybackAudioFocus(
             }
             AudioManager.AUDIOFOCUS_LOSS -> {
                 resumeOnGain = false
-                abandon()
+                letGo()
                 if (playing) perform(MediaCommand.SystemPause)
             }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
@@ -149,7 +172,9 @@ internal class PlaybackAudioFocus(
         perform(MediaCommand.SystemResume)
     }
 
-    private fun abandon() {
+    /** Nothing plays or waits to resume any more. */
+    private fun letGo() {
+        unregisterNoisy()
         if (!requested) return
         audio.abandonAudioFocusRequest(request)
         requested = false
@@ -168,7 +193,25 @@ internal class PlaybackAudioFocus(
         noisyRegistered = false
     }
 
+    /** An output on the viewer's ears is connected (or one Android can't tell from it: a Bluetooth or USB speaker). */
+    private fun headphonesConnected(): Boolean =
+        audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { it.type in HEADPHONES }
+
     private companion object {
         const val TAG = "AudioFocus"
+
+        /** The outputs whose loss Android calls noisy, without HDMI's, which goes and comes with a TV's mode and power. */
+        val HEADPHONES = buildSet {
+            add(AudioDeviceInfo.TYPE_WIRED_HEADSET)
+            add(AudioDeviceInfo.TYPE_WIRED_HEADPHONES)
+            add(AudioDeviceInfo.TYPE_USB_HEADSET)
+            add(AudioDeviceInfo.TYPE_USB_DEVICE)
+            add(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) add(AudioDeviceInfo.TYPE_HEARING_AID)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                add(AudioDeviceInfo.TYPE_BLE_HEADSET)
+                add(AudioDeviceInfo.TYPE_BLE_SPEAKER)
+            }
+        }
     }
 }
