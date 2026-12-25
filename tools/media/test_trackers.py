@@ -65,10 +65,12 @@ PLANNING list) is kept in memory: the reads list it, the app's adds and removes 
   POST /mdblist/watchlist/items/{add,remove}    MDBList's
   GET  /mdblist/watchlist/items                 MDBList's list
   GET  /simkl/sync/all-items/{movies|shows|anime}/plantowatch  Simkl's list, by type
-  PUT, DELETE /mal/v2/anime/<id>/my_list_status MyAnimeList's: status plan_to_watch puts the entry on it
+  PUT, DELETE /mal/v2/anime/<id>/my_list_status MyAnimeList's: status plan_to_watch puts the entry on it; another status
+                                                (the title watched) takes it off and none (a score) leaves it, neither
+                                                a watchlist write in /_log
   GET  /mal/v2/anime/<id>?fields=my_list_status the entry's status (plan_to_watch while on it)
-  POST /anilist                                 AniList's SaveMediaListEntry (status PLANNING), Media's mediaListEntry
-                                                and DeleteMediaListEntry
+  POST /anilist                                 AniList's SaveMediaListEntry (status PLANNING; another or none as on
+                                                MyAnimeList), Media's mediaListEntry and DeleteMediaListEntry
 The Tortuga account server's tracker connection routes (shared/…/trackers/connections/TrackerConnectionsApi.kt), in
 memory, under /tortuga: any `Authorization: Bearer` passes (none: 401), errors are the server's {"code", "message"}.
   GET    /tortuga/v2/trackers/connections  the stored connections, oldest first, without tokens
@@ -539,6 +541,11 @@ class State:
                 "grants": list(self.grants),
             }
 
+    def unlist(self, service, entry):
+        """The anime [entry] off [service]'s watchlist by a change of its status, not a watchlist write."""
+        with self.lock:
+            self.watchlists[service] = [e for e in self.watchlists[service] if e != entry]
+
     def watchlist_write(self, service, op, items):
         """[service]'s watchlist write ([op]: add or remove) of [items], (kind, ids) each for Trakt, Simkl and MDBList,
         entry ids for the anime lists: logged, and applied unless the service's watchlist writes fail. Returns the
@@ -962,7 +969,13 @@ def main():
                 if "SaveMediaListEntry" in query or "DeleteMediaListEntry" in query:
                     adding = "SaveMediaListEntry" in query
                     anilist = variables.get("mediaId") if adding else (variables.get("id") or 0) - ANILIST_ENTRY
-                    failing = state.watchlist_write("anilist", "add" if adding else "remove", [anilist])
+                    literal = re.search(r"\bstatus: *([A-Z]+)", query)
+                    status = variables.get("status") or (literal and literal.group(1))
+                    failing = None
+                    if not adding or status == "PLANNING":
+                        failing = state.watchlist_write("anilist", "add" if adding else "remove", [anilist])
+                    elif status:
+                        state.unlist("anilist", anilist)
                     if failing:
                         return self.reply(failing, {"errors": [{"message": "refused", "status": failing}], "data": None})
                     if adding:
@@ -982,14 +995,18 @@ def main():
 
         def mal_list_status(self):
             """MyAnimeList's /anime/<id>/my_list_status, PUT (status plan_to_watch puts the entry on the list, any other
-            takes it off) or DELETE, answered; False for another path."""
+            takes it off, none leaves it) or DELETE, answered; False for another path."""
             found = re.fullmatch(r"/mal/v2/anime/(\d+)/my_list_status", urllib.parse.urlsplit(self.path).path)
             if not found:
                 return False
             mal = int(found.group(1))
             if self.command == "PUT":
                 status = self.body().get("status")
-                failing = state.watchlist_write("mal", "add" if status == "plan_to_watch" else "remove", [mal])
+                failing = None
+                if status == "plan_to_watch":
+                    failing = state.watchlist_write("mal", "add", [mal])
+                elif status:
+                    state.unlist("mal", mal)
                 if failing:
                     self.reply(failing, {"error": "refused"})
                 else:
