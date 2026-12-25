@@ -20,7 +20,7 @@ XEM CÙNG NHAU
 Tạo phòng rồi chia sẻ mã phòng hoặc liên kết mời. Việc phát luôn được đồng bộ, và mỗi người phát nội dung qua tiện ích của riêng mình.
 
 TÀI KHOẢN VÀ HỒ SƠ CỦA BẠN
-• Đăng nhập bằng Apple, Google hoặc GitHub trên TV, hoặc liên kết TV từ iPhone hay iPad đã đăng nhập bằng mã QR hoặc mã ngắn. Hồ sơ, tiện ích, thư viện, tiến độ xem và cài đặt hồ sơ của bạn được đồng bộ trên các thiết bị.
+• Đăng nhập bằng Apple, Google hoặc GitHub trên TV, hoặc dùng mã QR hay mã ngắn để liên kết TV từ iPhone hoặc iPad đã đăng nhập. Hồ sơ, tiện ích, thư viện, tiến độ xem và cài đặt hồ sơ của bạn được đồng bộ trên các thiết bị.
 • Mỗi người trong gia đình có một hồ sơ, với tiện ích, thư viện và cài đặt riêng. Mã PIN là tùy chọn.
 • Kết nối Trakt, Simkl, MDBList, MyAnimeList hoặc AniList: ghi nhận lượt xem, lịch sử xem, đánh giá và danh sách.
 • Tính năng đồng bộ chạy trên máy chủ Tortuga, hoặc trên máy chủ do bạn tự vận hành.
