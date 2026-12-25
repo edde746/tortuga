@@ -161,7 +161,7 @@ class PlayerStore(
 
     private var controlsShown = true
     private var pointerOverControls = false
-    /** The presses down on the controls ([InputEvent.PointerDown]), by the platform's pointer id: they hold them up. */
+    /** The presses that went down on the shown controls ([InputEvent.PointerDown]), by the platform's pointer id: they hold them up. */
     private val pressedPointers = mutableSetOf<Long>()
     /** An assistive technology that moves through the controls one at a time runs ([onAssistiveTechnologyChanged]). */
     private var assistiveTechnology = false
@@ -519,9 +519,10 @@ class PlayerStore(
             hideControls()
             true
         }
-        // The platform handles the press itself; the store only holds the controls while it lasts.
+        // The platform handles the press itself; the store only holds the controls while it lasts. On the prompt with the
+        // controls down it brings none up: they would move the button from under the press.
         is InputEvent.PointerDown -> {
-            update { pressedPointers += event.pointer }
+            if (controlsVisible()) update { pressedPointers += event.pointer }
             false
         }
         is InputEvent.PointerUp -> {

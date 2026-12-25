@@ -63,7 +63,7 @@ sealed interface InputEvent {
     /**
      * A press (a finger, a mouse button: [pointer], the platform's id for it) went down on the controls: they stay up
      * until it lifts ([PointerUp]), so their timer never takes a button away under a tap or a slider from under a drag.
-     * The platform still handles the press itself.
+     * With the controls down (the prompt button alone) it leaves them down. The platform still handles the press itself.
      */
     data class PointerDown(val pointer: Long) : InputEvent
 

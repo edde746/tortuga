@@ -193,6 +193,18 @@ class ControlsVisibilityTest {
         assertFalse(state.controlsVisible)
     }
 
+    /** A press on the prompt button with the controls down: they would move the button away before the finger lifts. */
+    @Test
+    fun aFingerOnThePromptLeavesHiddenControlsDown() = playerTest(InputProfile.TOUCH) {
+        playing()
+        advance(5.seconds)
+        assertFalse(state.controlsVisible)
+        input(InputEvent.PointerDown(pointer = 1))
+        assertFalse(state.controlsVisible)
+        input(InputEvent.PointerUp(pointer = 1))
+        assertFalse(state.controlsVisible)
+    }
+
     /** A drag on the controls (a slider) that leaves the window keeps them up until the mouse button comes up. */
     @Test
     fun aDragOutOfTheWindowKeepsTheControlsUntilItEnds() = playerTest {
