@@ -1810,6 +1810,7 @@
       "streamGone": "Der Link ist abgelaufen, und sein Add-on bietet diesen Stream nicht mehr an.",
       "diskFull": "Auf dem Gerät ist kein Speicherplatz mehr frei. Die Downloads wurden angehalten.",
       "notEnoughSpace": "Für diesen Download ist nicht genug Speicherplatz frei.",
+      "fileTooLarge": "Diese Datei ist zu groß für das Laufwerk. Wählen Sie einen anderen Speicherort und versuchen Sie es erneut.",
       "sizeMismatch": "Die heruntergeladene Datei ist unvollständig.",
       "unsupported": "Dieser Stream kann nicht heruntergeladen werden.",
       "locationUnavailable": "Der Speicherort für Downloads ist nicht verfügbar.",

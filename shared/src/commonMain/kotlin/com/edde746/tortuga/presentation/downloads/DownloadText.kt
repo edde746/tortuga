@@ -36,6 +36,7 @@ internal object DownloadText {
             DownloadFailureKind.STREAM_GONE -> text.streamGone
             DownloadFailureKind.DISK_FULL -> text.diskFull
             DownloadFailureKind.NOT_ENOUGH_SPACE -> text.notEnoughSpace
+            DownloadFailureKind.FILE_TOO_LARGE -> text.fileTooLarge
             DownloadFailureKind.SIZE_MISMATCH -> text.sizeMismatch
             DownloadFailureKind.UNSUPPORTED -> text.unsupported
             DownloadFailureKind.ERROR_VIDEO -> T.player.errorVideo.sent

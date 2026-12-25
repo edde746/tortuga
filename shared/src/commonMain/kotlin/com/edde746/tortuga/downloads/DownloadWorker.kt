@@ -58,11 +58,14 @@ internal sealed interface Outcome {
  * the original stream, else finding the same stream in its addon's answer again; once more each time the `.part` grew
  * since the last recovery, so a link that delivers nothing ends it), restarts from zero only when the file isn't the
  * same, retries network and server failures [MAX_RETRIES] times [RETRY_DELAY] apart (counted again from zero after an
- * attempt that left more of the file than it started with; a server that never answered then leaves the download
- * [Outcome.Unreachable], not failed), verifies the size and moves the file into place. A part that can't be deleted,
- * and a failed write when the location has [StorageFloor.BYTES] free or more, end it as the location unavailable; a
- * failed write with less free ends it as a full volume (the queue stops): the transport's error can't tell, its text
- * being the OS's, in the user's language.
+ * attempt that left more of the file than it started with; one that brought nothing resolves the stream again, as its
+ * link may lead to a server that is down; a server that never answered then leaves the download [Outcome.Unreachable],
+ * not failed), verifies the size the server gave (an addon's is a guess, for the free space alone) and moves the file
+ * into place. A file past what the volume holds in one ([DownloadPlatform.maxFileBytes]), or a write that fails at
+ * FAT32's limit, ends it as too large for the volume. A part that can't be deleted, and a failed write when the
+ * location has [StorageFloor.BYTES] free or more, end it as the location unavailable; a failed write with less free ends
+ * it as a full volume (the queue stops): the transport's error can't tell, its text being the OS's, in the user's
+ * language.
  */
 internal class DownloadWorker(private val env: DownloadEnv, private val transfers: Transfers, private val timeSource: TimeSource) {
     /** Each download's last resolve, in memory only (its URL and headers carry keys), by download id. Main thread. */
@@ -111,7 +114,7 @@ internal class DownloadWorker(private val env: DownloadEnv, private val transfer
                 }
                 row = env.repo.download(id) ?: return Outcome.Gone
                 if (reused == null) resolves[id] = LastResolve(stream, row.stream, timeSource.markNow())
-                val size = stream.size
+                val size = stream.size.takeIf { stream.sizeFromServer }
                 if (row.totalBytes != null && size != null && size != row.totalBytes) {
                     Log.i(TAG) { "download $id: the file changed size; starting over" }
                     row = restart(row) { return it }
@@ -131,9 +134,14 @@ internal class DownloadWorker(private val env: DownloadEnv, private val transfer
                     offset = 0
                 }
                 startedWith = maxOf(offset, row.downloadedBytes)
-                if (size != null) {
+                val left = stream.size?.let { (it - offset).coerceAtLeast(0) }
+                if (left != null) {
                     val free = env.io { env.platform.freeBytes(directory) }
-                    if (!StorageFloor.fits(free, size - offset)) return Outcome.Failed(DownloadFailureKind.NOT_ENOUGH_SPACE)
+                    val needed = if (offset > 0 && env.platform.transport.resumesThroughCopy) 2 * left else left
+                    if (!StorageFloor.fits(free, needed)) return Outcome.Failed(DownloadFailureKind.NOT_ENOUGH_SPACE)
+                }
+                if (size != null && env.io { env.platform.maxFileBytes(directory) }?.let { size > it } == true) {
+                    return Outcome.Failed(DownloadFailureKind.FILE_TOO_LARGE)
                 }
                 env.repo.setResolved(id, size, stream.videoHash, stream.filename)
                 expected = size
@@ -161,8 +169,8 @@ internal class DownloadWorker(private val env: DownloadEnv, private val transfer
             transfers.clear(id)
             val video = child(directory, path)
             val partBytes = if (result is TransferResult.Completed) 0L else env.io { size(Path("$video${DownloadNames.PART}")) } ?: 0L
+            val progress = maxOf(partBytes, reported)
             if (result !is TransferResult.Completed) {
-                val progress = maxOf(partBytes, reported)
                 env.repo.setProgress(id, progress)
                 if (progress > startedWith && retries > 0) {
                     retries = 0
@@ -183,8 +191,10 @@ internal class DownloadWorker(private val env: DownloadEnv, private val transfer
                         if (++restarts > MAX_RESTARTS) return Outcome.Failed(DownloadFailureKind.HTTP, result.status)
                         row = restart(row) { return it }
                     }
-                    result.status >= 500 || result.status == TOO_MANY_REQUESTS ->
+                    result.status >= 500 || result.status == TOO_MANY_REQUESTS -> {
+                        if (progress <= startedWith) forget(id)
                         row = retry(row, ++retries, DownloadFailure(DownloadFailureKind.HTTP, result.status)) { return it }
+                    }
                     else -> return Outcome.Failed(DownloadFailureKind.HTTP, result.status)
                 }
                 TransferResult.Changed -> {
@@ -196,12 +206,17 @@ internal class DownloadWorker(private val env: DownloadEnv, private val transfer
                 is TransferResult.Network -> {
                     Log.i(TAG) { "download $id: transfer failed (${result.kind})" }
                     if (!env.networkAllows()) return Outcome.Requeue
+                    if (progress <= startedWith) forget(id)
                     row = retry(row, ++retries, DownloadFailure(DownloadFailureKind.NETWORK)) { return it }
                 }
                 TransferResult.DiskFull -> return Outcome.DiskFull
                 TransferResult.WriteFailed -> {
                     val free = env.io { env.platform.freeBytes(directory) }
-                    return if (!StorageFloor.fits(free, 0)) Outcome.DiskFull else Outcome.Failed(DownloadFailureKind.LOCATION_UNAVAILABLE)
+                    return when {
+                        !StorageFloor.fits(free, 0) -> Outcome.DiskFull
+                        partBytes in FAT32_MAX_BYTES - StorageFloor.SAMPLE_BYTES..FAT32_MAX_BYTES -> Outcome.Failed(DownloadFailureKind.FILE_TOO_LARGE)
+                        else -> Outcome.Failed(DownloadFailureKind.LOCATION_UNAVAILABLE)
+                    }
                 }
                 TransferResult.Stopped -> return Outcome.Requeue
             }
@@ -366,6 +381,9 @@ internal class DownloadWorker(private val env: DownloadEnv, private val transfer
 
     companion object {
         const val MAX_RETRIES = 3
+
+        /** The largest file FAT32 holds. */
+        const val FAT32_MAX_BYTES = 0xFFFF_FFFFL
 
         /** How long a resolve is reused for the same download's next attempts (resolved links live for hours). */
         val REUSE_WINDOW: Duration = 30.minutes

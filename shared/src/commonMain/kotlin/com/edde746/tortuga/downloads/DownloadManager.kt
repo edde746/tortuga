@@ -1238,7 +1238,7 @@ class DownloadManager internal constructor(
             status = status,
             failure = failure.takeIf { status == DownloadStatus.FAILED },
             bytes = live?.bytes ?: downloadedBytes,
-            totalBytes = totalBytes ?: live?.totalBytes,
+            totalBytes = totalBytes ?: live?.totalBytes ?: hintedSize.takeIf { relativePath != null },
             bytesPerSecond = live?.bytesPerSecond?.takeIf { status == DownloadStatus.DOWNLOADING },
             waitingForWifi = waitingForWifi && status == DownloadStatus.QUEUED,
             addedAt = addedAt,
@@ -1247,6 +1247,10 @@ class DownloadManager internal constructor(
             keepSyncedEpisode = keepSynced,
         )
     }
+
+    /** The addon's size of its stream, a guess: shown where the server, once asked (the path is set), gave none. */
+    private val DownloadRow.hintedSize: Long?
+        get() = (stream as? DownloadStream.Picked)?.choice?.stream?.behaviorHints?.videoSize
 
     /** [url] as saved on the device: a `file://` URL where [artwork] has it under [locationId]'s directory, else [url]. */
     private fun savedUrl(url: String?, artwork: Map<String, String>, locationId: String?, locations: DownloadLocations): String? {

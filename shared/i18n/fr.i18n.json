@@ -1854,6 +1854,7 @@
       "streamGone": "Le lien a expiré et son add-on ne propose plus cette source.",
       "diskFull": "L’appareil n’a plus d’espace libre. Les téléchargements sont arrêtés.",
       "notEnoughSpace": "Il n’y a pas assez d’espace libre pour ce téléchargement.",
+      "fileTooLarge": "Ce fichier est trop volumineux pour ce support. Choisissez un autre emplacement de téléchargement, puis réessayez.",
       "sizeMismatch": "Le fichier téléchargé est incomplet.",
       "unsupported": "Cette source ne peut pas être téléchargée.",
       "locationUnavailable": "L’emplacement de téléchargement n’est pas disponible.",

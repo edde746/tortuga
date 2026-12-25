@@ -1895,6 +1895,7 @@
       "streamGone": "Link wygasł, a jego dodatek nie oferuje już tego źródła.",
       "diskFull": "Na urządzeniu zabrakło miejsca. Pobieranie zostało zatrzymane.",
       "notEnoughSpace": "Za mało wolnego miejsca, aby to pobrać.",
+      "fileTooLarge": "Ten plik jest za duży dla tego dysku. Wybierz inną lokalizację pobierania i spróbuj ponownie.",
       "sizeMismatch": "Pobrany plik jest niekompletny.",
       "unsupported": "Tego źródła nie można pobrać.",
       "locationUnavailable": "Lokalizacja pobierania jest niedostępna.",

@@ -342,6 +342,62 @@ class DownloadManagerTest {
         assertTrue(h.fakeTransport.started.isEmpty())
     }
 
+    /** Where the rest arrives as a file of its own that is then copied (Apple), it takes its size twice. */
+    @Test
+    fun aResumeThroughACopyNeedsRoomForTheRestTwiceAndKeepsWhatArrived() = downloadsTest(fake = true) { h ->
+        h.serveCdn(bytes)
+        h.fakeTransport.resumesThroughCopy = true
+        val manager = h.install()
+        val id = manager.enqueue(h.profileId, FILM, FILM.id, cdnChoice()).id
+        h.settle()
+        val first = h.fakeTransport.started.single()
+        writePart(first, 100_000)
+        manager.pause(id)
+        h.settle()
+
+        h.platform.free = StorageFloor.BYTES + 599_999
+        manager.resume(id)
+        h.settle()
+        assertEquals(DownloadFailure(DownloadFailureKind.NOT_ENOUGH_SPACE), h.download(id)?.failure)
+        assertTrue(SystemFileSystem.exists(Path(first.partPath)))
+
+        h.platform.free = StorageFloor.BYTES + 600_000
+        manager.retry(id)
+        h.settle()
+        assertEquals(100_000L, h.fakeTransport.started.last().offset)
+    }
+
+    @Test
+    fun aFileLargerThanTheVolumeHoldsIsRefusedBeforeTransferring() = downloadsTest(fake = true) { h ->
+        h.serveCdn(bytes)
+        h.platform.largestFile = bytes.size - 1L
+        val manager = h.install()
+
+        val id = manager.enqueue(h.profileId, FILM, FILM.id, cdnChoice()).id
+        h.settle()
+
+        assertEquals(DownloadFailure(DownloadFailureKind.FILE_TOO_LARGE), h.download(id)?.failure)
+        assertTrue(h.fakeTransport.started.isEmpty())
+    }
+
+    @Test
+    fun anAddonsSizeIsShownButNotHeldAgainstTheFile() = downloadsTest(fake = true) { h ->
+        // The server never says how large the file is.
+        h.routes["cdn.example"] = { respond(ByteReadChannel(bytes), HttpStatusCode.OK) }
+        val manager = h.install()
+        val choice = cdnChoice().let { it.copy(stream = it.stream.copy(behaviorHints = it.stream.behaviorHints.copy(videoSize = 450_000))) }
+        val id = manager.enqueue(h.profileId, FILM, FILM.id, choice).id
+        h.settle()
+
+        val request = h.fakeTransport.started.single()
+        assertNull(request.expectedSize)
+        assertEquals(450_000L, h.download(id)?.totalBytes)
+
+        h.complete(request, size = bytes.size.toLong())
+        assertEquals(DownloadStatus.COMPLETED, h.download(id)?.status)
+        assertEquals(bytes.size.toLong(), h.download(id)?.totalBytes)
+    }
+
     @Test
     fun aMissingLocationFailsTheDownload() = downloadsTest(fake = true) { h ->
         h.serveCdn(bytes)

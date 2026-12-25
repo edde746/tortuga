@@ -1766,6 +1766,7 @@
       "streamGone": "Tautan sudah kedaluwarsa dan add-on-nya tidak lagi menyediakan stream ini.",
       "diskFull": "Ruang penyimpanan perangkat habis. Unduhan dihentikan.",
       "notEnoughSpace": "Ruang kosong tidak cukup untuk unduhan ini.",
+      "fileTooLarge": "File ini terlalu besar untuk drive ini. Pilih lokasi unduhan lain, lalu coba lagi.",
       "sizeMismatch": "File yang diunduh tidak lengkap.",
       "unsupported": "Stream ini tidak dapat diunduh.",
       "locationUnavailable": "Lokasi unduhan tidak tersedia.",

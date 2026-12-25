@@ -1854,6 +1854,7 @@
       "streamGone": "Platnost odkazu vypršela a jeho doplněk už tento stream nenabízí.",
       "diskFull": "V zařízení došlo místo. Stahování se zastavilo.",
       "notEnoughSpace": "Na toto stahování není dost volného místa.",
+      "fileTooLarge": "Soubor je na tento disk příliš velký. Vyberte jiné umístění pro stahování a zkuste to znovu.",
       "sizeMismatch": "Stažený soubor je neúplný.",
       "unsupported": "Tento stream nelze stáhnout.",
       "locationUnavailable": "Umístění pro stahování není dostupné.",

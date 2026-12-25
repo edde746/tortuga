@@ -95,6 +95,9 @@ final class BackgroundTransport: NSObject, DownloadTransport, @unchecked Sendabl
 
     // MARK: DownloadTransport
 
+    /// A resumed task's body is a file of its own until `adopt` has copied it onto the part file.
+    var resumesThroughCopy: Bool { true }
+
     func start(request: TransferRequest, listener: any TransferListener) {
         let call = UncheckedBox((request, listener))
         queue.async { self.begin(call.value.0, call.value.1) }
@@ -173,7 +176,9 @@ final class BackgroundTransport: NSObject, DownloadTransport, @unchecked Sendabl
         urlRequest.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
         if request.offset > 0 || last != nil {
             urlRequest.setValue("bytes=\(request.offset)-\(last.map(String.init) ?? "")", forHTTPHeaderField: "Range")
-            if let validator = request.validator { urlRequest.setValue(validator, forHTTPHeaderField: "If-Range") }
+            if let condition = TransferFiles.shared.ifRange(validator: request.validator) {
+                urlRequest.setValue(condition, forHTTPHeaderField: "If-Range")
+            }
         }
         if request.wifiOnly {
             urlRequest.allowsExpensiveNetworkAccess = false
@@ -672,7 +677,7 @@ private struct Answer: Codable, Equatable {
         status == 200 || range?.first == offset
     }
 
-    /// What a later resume sends as `If-Range`.
+    /// What a later resume is held to (`TransferFiles.ifRange`).
     var validator: String? { etag ?? lastModified }
 
     /// The answer a task's body file is described by. A task the system continued by itself after its connection

@@ -74,6 +74,7 @@ internal class FakeTransport : DownloadTransport {
     var stillRunning: Set<String> = emptySet()
     var listener: TransferListener? = null
     var onStart: (TransferRequest, TransferListener) -> Unit = { _, _ -> }
+    override var resumesThroughCopy = false
 
     override fun start(request: TransferRequest, listener: TransferListener) {
         started += request
@@ -133,6 +134,7 @@ internal class FakeDownloadPlatform(
     override val wifiOnlyDefault: Boolean? = true,
 ) : DownloadPlatform {
     var free: Long? = 1L shl 40
+    var largestFile: Long? = null
     var locationList: List<DownloadLocation> = listOf(DownloadLocation(DownloadLocation.INTERNAL, root.toString(), "Internal storage", removable = false))
     var locationFailures = 0
     val queueActive = mutableListOf<Pair<Boolean, Boolean>>()
@@ -147,6 +149,8 @@ internal class FakeDownloadPlatform(
     }
 
     override fun freeBytes(path: String): Long? = free
+
+    override fun maxFileBytes(path: String): Long? = largestFile
 
     override fun onQueueActive(active: Boolean, wifiOnly: Boolean) {
         queueActive += active to wifiOnly

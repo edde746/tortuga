@@ -24,6 +24,12 @@ interface DownloadPlatform {
     /** Free bytes on the volume holding [path]; null where it can't be told. */
     fun freeBytes(path: String): Long?
 
+    /**
+     * The largest file the volume holding [path] can hold, where the system names a format with a limit (FAT32: a byte
+     * under 4 GiB); null for none, or where it can't be told.
+     */
+    fun maxFileBytes(path: String): Long? = null
+
     /** Moves the bytes. */
     val transport: DownloadTransport
 
@@ -79,7 +85,8 @@ data class DownloadLocation(val id: String, val path: String, val label: String,
  * @param partPath where the bytes go: `<video path>.part`, renamed to the video path once complete and verified.
  * @param offset bytes already in [partPath] to keep: sent as `Range: bytes=<offset>-`; 0 starts over.
  * @param expectedSize the file's size from the resolve, when known: a resumed answer's `Content-Range` total must match.
- * @param validator the `ETag` (or else `Last-Modified`) the bytes in [partPath] came with, sent as `If-Range`.
+ * @param validator the `ETag` (or else `Last-Modified`) the bytes in [partPath] came with, sent as `If-Range`
+ *   ([TransferFiles.ifRange]).
  * @param title the video's display name, for a platform notification (no URL in it).
  * @param wifiOnly the transfer may only use an unmetered network (Apple: no expensive or constrained access).
  */
@@ -138,7 +145,7 @@ interface TransferListener {
 
     /**
      * The server accepted the transfer's request (a 200, or a 206 continuing the file): the bytes arriving now carry
-     * [validator] (`ETag`, else `Last-Modified`), which a later resume sends as `If-Range`.
+     * [validator] (`ETag`, else `Last-Modified`), which a later resume is held to ([TransferRequest.validator]).
      */
     fun onResponse(id: String, validator: String?)
 
@@ -151,6 +158,12 @@ interface TransferListener {
  * [KtorTransport] (Android, desktop) and by the Apple apps over a background `URLSession`.
  */
 interface DownloadTransport {
+    /**
+     * The rest of a resumed file arrives as a file of its own, then copied onto the part (Apple's background tasks): it
+     * takes its size twice until the copy is done.
+     */
+    val resumesThroughCopy: Boolean get() = false
+
     /** Starts [request]; it reports to [listener] until its [TransferListener.onResult]. */
     fun start(request: TransferRequest, listener: TransferListener)
 

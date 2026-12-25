@@ -1809,6 +1809,7 @@
       "streamGone": "The link expired and its addon no longer offers this stream.",
       "diskFull": "The device ran out of space. Downloads stopped.",
       "notEnoughSpace": "There isn't enough free space for this download.",
+      "fileTooLarge": "This file is too large for this drive. Choose another download location, then try again.",
       "sizeMismatch": "The downloaded file is incomplete.",
       "unsupported": "This stream can't be downloaded.",
       "locationUnavailable": "The download location isn't available.",

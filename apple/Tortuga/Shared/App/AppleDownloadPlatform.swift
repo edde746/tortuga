@@ -44,6 +44,9 @@ final class AppleDownloadPlatform: DownloadPlatform {
         BackgroundTransport.availableCapacity(atPath: path).map { KotlinLong(value: $0) }
     }
 
+    /// The app's own storage is APFS, whose files have no limit that matters.
+    func maxFileBytes(path: String) -> KotlinLong? { nil }
+
     /// Wi-Fi only is offered on iPhone and iPad, on by default; not on the Mac.
     var wifiOnlyDefault: KotlinBoolean? {
         #if os(macOS)

@@ -49,6 +49,9 @@ enum class DownloadFailureKind {
     /** There isn't room for the file's size before it starts. */
     NOT_ENOUGH_SPACE,
 
+    /** The location's volume can't hold a file this large (FAT32's limit of 4 GiB). */
+    FILE_TOO_LARGE,
+
     /** The finished file's size isn't the size the server announced. */
     SIZE_MISMATCH,
 

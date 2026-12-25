@@ -46,10 +46,11 @@ import kotlin.time.TimeSource
 /**
  * [DownloadTransport] over the app's Ktor client ([AppGraph.http][com.edde746.tortuga.app.AppGraph.http]), in this
  * process: Android (inside its foreground worker) and desktop. Each transfer is one GET with `Range: bytes=<offset>-`
- * and `If-Range` when resuming, `Cache-Control: no-store` and `Accept-Encoding: identity`, the request timeout lifted
- * as the stream resolver lifts it (the socket's idle timeout stays, at [STALL_TIMEOUT], so a dead connection ends), the
- * body appended to the `.part` file; a 206 must start at the offset with the expected total, a 200 to a resumed request
- * means the file changed ([TransferResult.Changed]; the `.part` is emptied and the manager restarts it).
+ * and `If-Range` when resuming ([TransferFiles.ifRange]), `Cache-Control: no-store` and `Accept-Encoding: identity`, the
+ * request timeout lifted as the stream resolver lifts it (the socket's idle timeout stays, at [STALL_TIMEOUT], so a dead
+ * connection ends), the body appended to the `.part` file; a 206 must start at the offset and be of the same file
+ * ([TransferFiles.sameFile]), a 200 to a resumed request means the file changed ([TransferResult.Changed]; the `.part`
+ * is emptied and the manager restarts it).
  *
  * Redirects are followed here, at most 10, under the resolve's rule for every hop of a stream request
  * ([StreamResolver.redirectTarget], [StreamResolver.redirectHeaders]): `Authorization`, `Cookie` and
@@ -163,7 +164,7 @@ class KtorTransport internal constructor(
                 }
                 if (request.offset > 0) {
                     header(HttpHeaders.Range, "bytes=${request.offset}-")
-                    request.validator?.let { header(HttpHeaders.IfRange, it) }
+                    TransferFiles.ifRange(request.validator)?.let { header(HttpHeaders.IfRange, it) }
                 }
                 header(HttpHeaders.CacheControl, "no-store")
                 if (request.headers.keys.none { it.equals(HttpHeaders.AcceptEncoding, ignoreCase = true) }) {
@@ -196,7 +197,9 @@ class KtorTransport internal constructor(
         val total: Long? = when (status) {
             PARTIAL -> {
                 val range = ContentRange.parse(response.headers[HttpHeaders.ContentRange])
-                if (range?.first != request.offset || !sameTotal(request.expectedSize, range.total)) return changed(part)
+                if (range?.first != request.offset || !TransferFiles.sameFile(request, range.total, response.headers[HttpHeaders.ETag])) {
+                    return changed(part)
+                }
                 range.total ?: request.expectedSize
             }
             OK -> {
@@ -279,17 +282,38 @@ class KtorTransport internal constructor(
  * the shared rules for what a response means for the `.part` file.
  */
 object TransferFiles {
+    private const val WEAK = "W/"
+
+    /**
+     * What a resume of bytes that came with [validator] sends as `If-Range`; null for a weak tag (`W/"…"`): RFC 9110
+     * (13.1.5) forbids one there, and servers answer it with the whole file. The answer is compared with it instead
+     * ([sameFile]).
+     */
+    fun ifRange(validator: String?): String? = validator?.takeUnless { it.startsWith(WEAK) }
+
+    /**
+     * Whether a 206 of a file [total] bytes long, tagged [etag], continues [request]'s: its size is the expected one
+     * (where both are known) and, when no condition could be sent ([ifRange]), its tag is the stored one's, or, without
+     * a tag, its size is known to be the same.
+     */
+    internal fun sameFile(request: TransferRequest, total: Long?, etag: String?): Boolean {
+        val expected = request.expectedSize
+        if (expected != null && total != null && total != expected) return false
+        val weak = request.validator?.takeIf { it.startsWith(WEAK) } ?: return true
+        return if (etag != null) etag.removePrefix(WEAK) == weak.removePrefix(WEAK) else expected != null && total == expected
+    }
+
     /**
      * Puts the body at [incomingPath], answered to [request] with [status] and these headers, into
      * [TransferRequest.partPath] and deletes [incomingPath]: appended after a 206 whose `Content-Range` starts at the
-     * request's offset (with the expected total), in place of it after a 200 to a request from offset 0 whose
+     * request's offset and is of the same file ([sameFile]), in place of it after a 200 to a request from offset 0 whose
      * [contentLength] is the expected size (or either is unknown). A 200 to a resumed request or of another length, or
      * a 206 that doesn't continue the file, is [TransferResult.Changed] (the part emptied after a 200, as
      * [KtorTransport] does); another status is [TransferResult.Http]. A 206 to a request for the rest of the file
      * ([last] null) that leaves the part short of the file's size (the expected one, else the `Content-Range` total)
      * is [TransferResult.Network] `Truncated`, as [KtorTransport] answers a body ending early, what arrived kept; one
-     * for a range ending at byte [last] is [TransferResult.Completed], the caller asking for what follows. Only the
-     * request's part path, offset and expected size are read (not its URL or headers).
+     * for a range ending at byte [last] is [TransferResult.Completed], the caller asking for what follows. Of the
+     * request, its URL and headers aren't read.
      */
     fun adopt(
         request: TransferRequest,
@@ -330,7 +354,7 @@ object TransferFiles {
                     val range = ContentRange.parse(contentRange)
                     val existing = fileSystem.metadataOrNull(part)?.size ?: 0L
                     val expected = request.expectedSize
-                    if (range?.first != request.offset || existing != request.offset || (expected != null && range.total != null && range.total != expected)) {
+                    if (range?.first != request.offset || existing != request.offset || !sameFile(request, range.total, etag)) {
                         TransferResult.Changed
                     } else {
                         fileSystem.sink(part, append = true).buffered().use { sink ->

@@ -72,6 +72,25 @@ class KtorTransportTest {
         assertEquals("\"abc\"", sent.headers[HttpHeaders.IfRange])
     }
 
+    /** A weak tag is no `If-Range`: a server that follows RFC 9110 answers one with the whole file. */
+    @Test
+    fun aWeakTagIsComparedWithTheAnswersInsteadOfSentAsTheCondition() = runTest {
+        var tag = "W/\"abc\""
+        val http = FakeHttp(this) { request ->
+            if (request.headers[HttpHeaders.IfRange] != null) serveVideo(request, file, "never") else serveVideo(request, file, tag)
+        }
+        write(file.copyOf(100_000))
+
+        val resumed = transport(http).transfer(request(offset = 100_000, validator = "W/\"abc\""), RecordingListener())
+
+        assertEquals(TransferResult.Completed(file.size.toLong(), "W/\"abc\""), resumed)
+        assertContentEquals(file, read())
+
+        tag = "W/\"other\""
+        write(file.copyOf(100_000))
+        assertEquals(TransferResult.Changed, transport(http).transfer(request(offset = 100_000, validator = "W/\"abc\""), RecordingListener()))
+    }
+
     @Test
     fun aWholeFileAnsweringAResumeIsAChangedFileAndEmptiesThePart() = runTest {
         write(file.copyOf(100_000))
@@ -230,6 +249,22 @@ class KtorTransportTest {
         writeTo(incoming, ByteArray(0))
         assertEquals(TransferResult.Http(410), TransferFiles.adopt(request(offset = 0), null, incoming.toString(), 410, null, null, null, null))
         assertFalse(SystemFileSystem.exists(incoming))
+    }
+
+    @Test
+    fun adoptComparesAWeakTagWithTheAnswers() {
+        SystemFileSystem.createDirectories(directory)
+        val incoming = Path(directory, "video.mkv.part.incoming")
+        val range = "bytes 100000-${file.size - 1}/${file.size}"
+        fun adopt(etag: String?): TransferResult {
+            write(file.copyOf(100_000))
+            writeTo(incoming, file.copyOfRange(100_000, file.size))
+            return TransferFiles.adopt(request(offset = 100_000, validator = "W/\"e\""), null, incoming.toString(), 206, range, null, etag, null)
+        }
+
+        assertEquals(TransferResult.Completed(file.size.toLong(), "W/\"e\""), adopt("W/\"e\""))
+        assertEquals(TransferResult.Changed, adopt("W/\"f\""))
+        assertEquals(TransferResult.Completed(file.size.toLong(), null), adopt(null), "the size alone tells")
     }
 
     @Test

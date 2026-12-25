@@ -104,6 +104,7 @@ class StreamResolver(
             filename = request.filename ?: head.filename(),
             errorVideo = ErrorVideoSign.ofResolve(head.url, size, request.videoSize, head.body),
             needsHlsDemuxer = !head.probedAsHls() && (request.hls || head.bytesFrom(0)?.let(LivePlaylist::isHls) == true),
+            sizeFromServer = size != null,
         )
         if (hintedHash != null || size == null || size == 0L) return ResolveResult.Resolved(stream)
         val length = OpenSubtitlesHash.chunkLength(size)

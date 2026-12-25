@@ -1766,6 +1766,7 @@
       "streamGone": "Liên kết đã hết hạn và tiện ích không còn cung cấp nguồn phát này.",
       "diskFull": "Thiết bị đã hết dung lượng. Đã dừng tải xuống.",
       "notEnoughSpace": "Không đủ dung lượng trống cho bản tải xuống này.",
+      "fileTooLarge": "Tệp này quá lớn so với ổ này. Hãy chọn vị trí tải xuống khác rồi thử lại.",
       "sizeMismatch": "Tệp đã tải xuống không đầy đủ.",
       "unsupported": "Không thể tải xuống nguồn phát này.",
       "locationUnavailable": "Vị trí tải xuống không khả dụng.",

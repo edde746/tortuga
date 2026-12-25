@@ -1852,6 +1852,7 @@
       "streamGone": "El enlace caducó y su complemento ya no ofrece esta transmisión.",
       "diskFull": "El dispositivo se quedó sin espacio. Las descargas se detuvieron.",
       "notEnoughSpace": "No hay suficiente espacio libre para esta descarga.",
+      "fileTooLarge": "Este archivo es demasiado grande para esta unidad. Elige otra ubicación de descarga e inténtalo de nuevo.",
       "sizeMismatch": "El archivo descargado está incompleto.",
       "unsupported": "Esta transmisión no se puede descargar.",
       "locationUnavailable": "La ubicación de las descargas no está disponible.",

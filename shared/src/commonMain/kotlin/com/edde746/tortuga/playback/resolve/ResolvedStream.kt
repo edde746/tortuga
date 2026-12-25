@@ -19,6 +19,7 @@ import com.edde746.tortuga.playback.ErrorVideoSign
  *   server's answers didn't allow computing it.
  * @param filename the addon's `filename`, else the response's `Content-Disposition`, else the final URL's last path
  *   segment when it looks like a file name.
+ * @param sizeFromServer [size] is the server's; false for the addon's, which can be rounded or a whole season's.
  * @param errorVideo the server answered with an error video instead of the file, as the first answer shows (its final
  *   URL or its size, [ErrorVideoSign.ofResolve]); null when nothing says so.
  * @param needsHlsDemuxer an HLS playlist, by the first answer's text ([LivePlaylist.isHls]) or by the addon's word
@@ -35,6 +36,7 @@ data class ResolvedStream(
     val filename: String?,
     val errorVideo: ErrorVideoSign? = null,
     val needsHlsDemuxer: Boolean = false,
+    val sizeFromServer: Boolean = true,
 ) {
     /** The `User-Agent` the addon asked for, if any. */
     val userAgent: String? get() = headers[StreamHeaders.USER_AGENT]

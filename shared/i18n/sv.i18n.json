@@ -1809,6 +1809,7 @@
       "streamGone": "Länken har gått ut och tillägget erbjuder inte längre den här strömmen.",
       "diskFull": "Enheten fick slut på utrymme. Nedladdningarna stoppades.",
       "notEnoughSpace": "Det finns inte tillräckligt med ledigt utrymme för den här nedladdningen.",
+      "fileTooLarge": "Filen är för stor för den här enheten. Välj en annan nedladdningsplats och försök igen.",
       "sizeMismatch": "Den nedladdade filen är ofullständig.",
       "unsupported": "Den här strömmen kan inte laddas ned.",
       "locationUnavailable": "Nedladdningsplatsen är inte tillgänglig.",

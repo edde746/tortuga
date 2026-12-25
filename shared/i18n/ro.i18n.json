@@ -1852,6 +1852,7 @@
       "streamGone": "Linkul a expirat, iar extensia lui nu mai oferă acest stream.",
       "diskFull": "Dispozitivul a rămas fără spațiu. Descărcările s-au oprit.",
       "notEnoughSpace": "Nu există suficient spațiu liber pentru această descărcare.",
+      "fileTooLarge": "Fișierul este prea mare pentru această unitate. Alege altă locație pentru descărcări, apoi încearcă din nou.",
       "sizeMismatch": "Fișierul descărcat este incomplet.",
       "unsupported": "Acest stream nu poate fi descărcat.",
       "locationUnavailable": "Locația descărcărilor nu este disponibilă.",

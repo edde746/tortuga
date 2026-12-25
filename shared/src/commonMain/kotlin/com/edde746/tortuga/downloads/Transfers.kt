@@ -4,7 +4,9 @@ import com.edde746.tortuga.log.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -42,6 +44,9 @@ internal class Transfers(
 ) : TransferListener {
     private val pending = mutableMapOf<String, CompletableDeferred<TransferResult>>()
     private val mutableLive = MutableStateFlow<Map<Long, LiveProgress>>(emptyMap())
+
+    /** Each transfer's wait for its next progress, by download id: past [SPEED_STALE] its speed goes. Main thread. */
+    private val stalls = mutableMapOf<Long, Job>()
 
     /** Progress of the transfers running now, by download id. */
     val live: StateFlow<Map<Long, LiveProgress>> = mutableLive.asStateFlow()
@@ -96,6 +101,7 @@ internal class Transfers(
 
     /** Forgets [id]'s live progress (its transfer ended). */
     fun clear(id: Long) {
+        stalls.remove(id)?.cancel()
         mutableLive.update { it - id }
     }
 
@@ -104,10 +110,11 @@ internal class Transfers(
         var due = false
         mutableLive.update { all ->
             val previous = all[id]
-            val next = if (previous == null) {
-                LiveProgress(bytes, totalBytes, null, now, bytes, persistedAt = null)
+            val elapsed = previous?.sampledAt?.elapsedNow()
+            // The first progress, or the first after a stall ([stall]): the speed is measured from here.
+            val next = if (previous == null || elapsed == null || elapsed >= SPEED_STALE) {
+                LiveProgress(bytes, totalBytes ?: previous?.totalBytes, null, now, bytes, previous?.persistedAt)
             } else {
-                val elapsed = previous.sampledAt.elapsedNow()
                 val sampled = elapsed >= SPEED_WINDOW
                 LiveProgress(
                     bytes = bytes,
@@ -122,11 +129,19 @@ internal class Transfers(
             all + (id to if (due) next.copy(persistedAt = now) else next)
         }
         if (due) persist(id, bytes)
+        stalls.put(id, scope.launch { stall(id) })?.cancel()
+    }
+
+    /** No byte came for [SPEED_STALE]: the last speed no longer holds. */
+    private suspend fun stall(id: Long) {
+        delay(SPEED_STALE)
+        mutableLive.update { all -> all[id]?.let { all + (id to it.copy(bytesPerSecond = null)) } ?: all }
     }
 
     companion object {
         val PERSIST_INTERVAL: Duration = 2.seconds
         val SPEED_WINDOW: Duration = 1.seconds
+        val SPEED_STALE: Duration = 5.seconds
         val STOP_WAIT: Duration = 10.seconds
         private const val TAG = "downloads"
     }

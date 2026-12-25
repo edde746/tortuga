@@ -1810,6 +1810,7 @@
       "streamGone": "De link is verlopen en de add-on biedt deze stream niet meer aan.",
       "diskFull": "Het apparaat heeft geen ruimte meer. Downloads zijn gestopt.",
       "notEnoughSpace": "Er is niet genoeg vrije ruimte voor deze download.",
+      "fileTooLarge": "Dit bestand is te groot voor deze schijf. Kies een andere downloadlocatie en probeer het opnieuw.",
       "sizeMismatch": "Het gedownloade bestand is onvolledig.",
       "unsupported": "Deze stream kan niet worden gedownload.",
       "locationUnavailable": "De downloadlocatie is niet beschikbaar.",

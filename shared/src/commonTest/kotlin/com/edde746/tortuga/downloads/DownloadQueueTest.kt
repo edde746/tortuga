@@ -21,6 +21,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 /** The queue's state machine over a scripted transport: pause, cancel, retries, stops, the network, the launch. */
 class DownloadQueueTest {
@@ -162,6 +163,58 @@ class DownloadQueueTest {
         manager.resume(id)
         h.settle()
         assertEquals(3, minted, "a resolve older than the window isn't reused")
+    }
+
+    @Test
+    fun aLinkThatBroughtNothingIsResolvedAgainAndOneThatDroppedMidwayIsNot() = downloadsTest(fake = true) { h ->
+        h.serveCdn(bytes)
+        var minted = 0
+        h.routes["resolve.example"] = {
+            respond(ByteArray(0), HttpStatusCode.Found, headers(HttpHeaders.Location to "https://cdn.example/film.mkv?token=${++minted}"))
+        }
+        val manager = h.install()
+        manager.enqueue(h.profileId, FILM, FILM.id, choice(urlStream("https://resolve.example/resolve/abc")))
+        h.settle()
+
+        h.fakeTransport.finish(h.fakeTransport.started.last().id, TransferResult.Network("ConnectException"))
+        h.advance(DownloadWorker.RETRY_DELAY)
+        assertEquals(2, minted, "the link's server may be down")
+
+        val second = h.fakeTransport.started.last()
+        writePart(second, 50_000)
+        h.fakeTransport.finish(second.id, TransferResult.Network("IOException"))
+        h.advance(DownloadWorker.RETRY_DELAY)
+        assertEquals(second.url, h.fakeTransport.started.last().url)
+        assertEquals(2, minted)
+
+        h.fakeTransport.finish(second.id, TransferResult.Http(503))
+        h.advance(DownloadWorker.RETRY_DELAY)
+        assertEquals(3, minted)
+    }
+
+    @Test
+    fun aStalledTransferShowsNoSpeedUntilBytesComeAgain() = downloadsTest(fake = true) { h ->
+        h.serveCdn(bytes)
+        val manager = h.install()
+        val id = manager.enqueue(h.profileId, FILM, FILM.id, cdnChoice()).id
+        h.settle()
+        val transfer = h.fakeTransport.started.single().id
+        h.fakeTransport.progress(transfer, 0, bytes.size.toLong())
+        h.advance(1.seconds)
+        h.fakeTransport.progress(transfer, 10_000, bytes.size.toLong())
+        h.settle()
+        assertEquals(10_000L, h.download(id)?.bytesPerSecond)
+
+        h.advance(Transfers.SPEED_STALE)
+        assertNull(h.download(id)?.bytesPerSecond)
+        assertEquals(10_000L, h.download(id)?.bytes)
+
+        h.advance(1.minutes)
+        h.fakeTransport.progress(transfer, 10_000, bytes.size.toLong())
+        h.advance(1.seconds)
+        h.fakeTransport.progress(transfer, 30_000, bytes.size.toLong())
+        h.settle()
+        assertEquals(20_000L, h.download(id)?.bytesPerSecond, "the stall doesn't count in the new speed")
     }
 
     @Test

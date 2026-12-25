@@ -1809,6 +1809,7 @@
       "streamGone": "Bağlantının süresi doldu ve eklentisi artık bu akışı sunmuyor.",
       "diskFull": "Cihazda yer kalmadı. İndirmeler durduruldu.",
       "notEnoughSpace": "Bu indirme için yeterli boş alan yok.",
+      "fileTooLarge": "Bu dosya bu sürücü için çok büyük. Başka bir indirme konumu seçip tekrar deneyin.",
       "sizeMismatch": "İndirilen dosya eksik.",
       "unsupported": "Bu akış indirilemez.",
       "locationUnavailable": "İndirme konumu kullanılamıyor.",

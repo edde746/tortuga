@@ -10,6 +10,7 @@ import dev.edde746.desktop.linux.Flatpak
 import dev.edde746.desktop.windows.WindowsKnownFolders
 import io.ktor.client.HttpClient
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.TimeUnit
@@ -30,8 +31,17 @@ internal class DesktopDownloads(http: HttpClient, private val root: Path) : Down
     override val choosesFolder: Boolean = true
 
     /** The free bytes for this user on the volume holding [path] (its nearest directory that exists yet). */
-    override fun freeBytes(path: String): Long? =
-        generateSequence(File(path).absoluteFile) { it.parentFile }.firstOrNull { it.exists() }?.usableSpace
+    override fun freeBytes(path: String): Long? = existing(path)?.usableSpace
+
+    override fun maxFileBytes(path: String): Long? = try {
+        val format = existing(path)?.let { Files.getFileStore(it.toPath()).type() }
+        if (format?.lowercase() in FAT32_NAMES) FAT32_MAX_BYTES else null
+    } catch (e: IOException) {
+        Log.w(TAG) { "The download folder's volume can't be read: ${e::class.simpleName}" }
+        null
+    }
+
+    private fun existing(path: String): File? = generateSequence(File(path).absoluteFile) { it.parentFile }.firstOrNull { it.exists() }
 
     override val transport: DownloadTransport = KtorTransport(http, ::freeBytes)
 
@@ -39,6 +49,10 @@ internal class DesktopDownloads(http: HttpClient, private val root: Path) : Down
 
     companion object {
         private const val TAG = "DesktopDownloads"
+        private const val FAT32_MAX_BYTES = 0xFFFF_FFFFL
+
+        /** FAT32 as Windows and as Linux name it. */
+        private val FAT32_NAMES = setOf("fat32", "vfat")
         private val isWindows = System.getProperty("os.name").startsWith("Windows")
 
         /**
