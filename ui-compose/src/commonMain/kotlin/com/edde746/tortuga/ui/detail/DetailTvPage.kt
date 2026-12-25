@@ -214,8 +214,10 @@ internal fun TvDetailPage(state: DetailUiState, header: DetailHeader, focus: Foc
         Animatable(0f).animateTo(1f, tween(SCREEN_FADE_IN_MILLIS, easing = LinearEasing))
         below = true
     }
+    var failedBackdrop by remember { mutableStateOf<String?>(null) }
+    val backdrop = header.background.takeIf { it != failedBackdrop }
     Box(Modifier.fillMaxSize()) {
-        TvBackdrop(header.background ?: header.poster, dim = { page.value.coerceAtMost(1f) * EPISODES_DIM })
+        TvBackdrop(backdrop ?: header.poster, dim = { page.value.coerceAtMost(1f) * EPISODES_DIM }, onError = { if (backdrop != null) failedBackdrop = backdrop })
         TvSections(
             progress = { page.value },
             hasEpisodes = episodes,
@@ -1021,7 +1023,7 @@ private fun TvMorePanel(header: DetailHeader, onDismiss: () -> Unit, onOpenLink:
  * Harness name: `detail.backdrop`.
  */
 @Composable
-private fun TvBackdrop(url: String?, dim: () -> Float) {
+private fun TvBackdrop(url: String?, dim: () -> Float, onError: () -> Unit) {
     val context = LocalPlatformContext.current
     val background = TortugaColors.Background
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -1048,6 +1050,7 @@ private fun TvBackdrop(url: String?, dim: () -> Float) {
                     compositingStrategy = CompositingStrategy.ModulateAlpha
                 },
                 contentScale = ContentScale.FillBounds,
+                onError = { onError() },
             )
         }
     }

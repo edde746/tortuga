@@ -57,6 +57,8 @@ import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.ui.adaptive.AdaptiveLayout
 import com.edde746.tortuga.ui.image.toCoilBitmap
 import com.edde746.tortuga.ui.theme.TortugaTheme
+import okio.IOException
+import java.util.Collections
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.test.AfterTest
@@ -187,6 +189,28 @@ class DetailTitleTest {
     }
 
     /** The page's title is a heading, which a screen reader can move to: the name, and the logo that stands for it. */
+    /** A backdrop that fails to load is none: the poster stands at the page's top, on TV behind it. */
+    @Test
+    fun aFailedBackdropGivesWayToThePoster() {
+        for ((formFactor, size) in listOf(FormFactor.HANDHELD to phone, FormFactor.HANDHELD to DpSize(1000.dp, 700.dp), FormFactor.TV to DpSize(960.dp, 540.dp))) {
+            val asked = Collections.synchronizedList(mutableListOf<String>())
+            val fetcher = object : Fetcher.Factory<Uri> {
+                override fun create(data: Uri, options: Options, imageLoader: ImageLoader) = object : Fetcher {
+                    override suspend fun fetch(): FetchResult {
+                        asked += data.toString()
+                        throw IOException("gone")
+                    }
+                }
+            }
+            SingletonImageLoader.setUnsafe(ImageLoader.Builder(PlatformContext.INSTANCE).components { add(fetcher) }.build())
+            val state = movie.copy(body = DetailBody.Loaded(header.copy(background = "https://art.test/backdrop.jpg", poster = "https://art.test/poster.jpg")))
+            runComposeUiTest {
+                detail(state, formFactor, size, 1f)
+                waitUntil("the poster on $formFactor $size", timeoutMillis = 5_000) { "https://art.test/poster.jpg" in asked }
+            }
+        }
+    }
+
     @Test
     fun theTitleIsAHeadingAsNameAndAsLogo() {
         val art = ImageBitmap(160, 90).also {

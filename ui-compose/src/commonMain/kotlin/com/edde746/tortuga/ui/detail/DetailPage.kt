@@ -166,7 +166,8 @@ internal fun NarrowPage(state: DetailUiState, header: DetailHeader, focus: Focus
     val compact = LocalWindowLayout.current.widthClass == WidthClass.COMPACT
     // About 16:10, never more than most of a landscape window.
     val heroHeight = minOf(width * 0.62f, height * 0.6f, 420.dp)
-    val backdrop = header.background
+    var failedBackdrop by remember { mutableStateOf<String?>(null) }
+    val backdrop = header.background.takeIf { it != failedBackdrop }
     // Over a backdrop the title's box rises from the picture's 16:10 bottom by a clear logo's transparent bottom; under
     // the back button it gives up its top instead.
     val box = DpSize((width - dimens.screenPadding * 2) * 0.8f, NarrowLogoHeight)
@@ -197,7 +198,10 @@ internal fun NarrowPage(state: DetailUiState, header: DetailHeader, focus: Focus
         item(key = "hero") {
             Box(Modifier.fillMaxWidth()) {
                 if (backdrop != null) {
-                    Backdrop(backdrop, titleTop, titleTop + titleBox.height, nameLift, textTop, Modifier.fillMaxWidth().height(textTop + PictureUnderText))
+                    Backdrop(
+                        backdrop, titleTop, titleTop + titleBox.height, nameLift, textTop, onMissing = { failedBackdrop = backdrop },
+                        Modifier.fillMaxWidth().height(textTop + PictureUnderText),
+                    )
                 }
                 Column(
                     Modifier
@@ -277,8 +281,13 @@ internal fun WidePage(state: DetailUiState, header: DetailHeader, focus: FocusMe
     val titleBox = box.copy(height = wholeLogoTop + box.height - rise - detailsTop)
     val platformScroll = LocalBringIntoViewSpec.current
     val stayInView = remember(platformScroll) { StayInViewSpec(platformScroll) }
+    var failedBackdrop by remember { mutableStateOf<String?>(null) }
+    val backdrop = header.background.takeIf { it != failedBackdrop }
     Box(Modifier.fillMaxSize()) {
-        WideBackdrop(header.background, navigationInset + dimens.screenPadding + infoWidth, softEdge = (width * 0.25f).coerceIn(200.dp, 400.dp), dim = series, Modifier.fillMaxSize())
+        WideBackdrop(
+            backdrop, navigationInset + dimens.screenPadding + infoWidth, softEdge = (width * 0.25f).coerceIn(200.dp, 400.dp), dim = series,
+            onMissing = { failedBackdrop = backdrop }, Modifier.fillMaxSize(),
+        )
         CompositionLocalProvider(LocalBringIntoViewSpec provides stayInView) {
             Column(
                 Modifier
@@ -290,7 +299,7 @@ internal fun WidePage(state: DetailUiState, header: DetailHeader, focus: FocusMe
                     .padding(top = detailsTop, bottom = dimens.sectionSpacing * 2),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
-                if (header.background == null) PosterFallback(header, 200.dp)
+                if (backdrop == null) PosterFallback(header, 200.dp)
                 Headline(state, header, focus, intents, centred = false, titleBox)
                 if (!state.preview) {
                     state.related?.let { related ->
@@ -331,10 +340,10 @@ internal fun WidePage(state: DetailUiState, header: DetailHeader, focus: FocusMe
  * runs under it, dimmed there ([NavigationBackdrop]). Harness name: `detail.backdrop`.
  */
 @Composable
-private fun Backdrop(url: String, titleTop: Dp, boxBottom: Dp, lift: Dp, textTop: Dp, modifier: Modifier) {
+private fun Backdrop(url: String, titleTop: Dp, boxBottom: Dp, lift: Dp, textTop: Dp, onMissing: () -> Unit, modifier: Modifier) {
     val black = TortugaColors.Background
     NavigationBackdrop(modifier.layoutProbe("detail.backdrop")) {
-        RemoteImage(url, contentDescription = null, modifier = Modifier.matchParentSize())
+        RemoteImage(url, contentDescription = null, modifier = Modifier.matchParentSize(), onMissing = onMissing)
         Box(
             Modifier.matchParentSize().drawWithCache {
                 val bars = BackButtonSpace.toPx() / size.height
@@ -369,11 +378,11 @@ private fun Backdrop(url: String, titleTop: Dp, boxBottom: Dp, lift: Dp, textTop
  * episodes).
  */
 @Composable
-private fun WideBackdrop(url: String?, infoEnd: Dp, softEdge: Dp, dim: Boolean, modifier: Modifier) {
+private fun WideBackdrop(url: String?, infoEnd: Dp, softEdge: Dp, dim: Boolean, onMissing: () -> Unit, modifier: Modifier) {
     val black = TortugaColors.Background
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     NavigationBackdrop(modifier) {
-        RemoteImage(url, contentDescription = null, modifier = Modifier.matchParentSize(), growing = true)
+        RemoteImage(url, contentDescription = null, modifier = Modifier.matchParentSize(), growing = true, onMissing = onMissing)
         // The scrims in one layer, each drawn only where it isn't clear.
         Box(
             Modifier.matchParentSize().drawWithCache {
@@ -415,7 +424,7 @@ private const val SERIES_DIM = 0.7f
 /** How dark the wide backdrop stays at the details' column's far edge, where its scrim starts to clear. */
 private const val COLUMN_SCRIM = 0.86f
 
-/** The poster ([LocalPosterTemplate]'s, else the addon's), only for a title without a backdrop. */
+/** The poster ([LocalPosterTemplate]'s, else the addon's), only for a title without a backdrop or whose backdrop fails to load. */
 @Composable
 private fun PosterFallback(header: DetailHeader, width: Dp) {
     val poster = LocalPosterTemplate.current?.url(header.type, header.id, header.imdbId) ?: header.poster ?: return
