@@ -857,6 +857,60 @@ class SyncEngineTest {
     }
 
     @Test
+    fun aWaitThatBeganWhileTheDateWasAheadEndsOnceItIsRight() = runTest {
+        // A server without the notice stream, whose opening would end any wait.
+        server.refuseEvents = HttpStatusCode.NotFound
+        val (phone, tv) = pair()
+        phone.use {
+            tv.close()
+            phone.engine.start()
+            runCurrent()
+
+            // In the background, after a cycle that failed.
+            phone.clockSkewMillis = 30 * DAY_MILLIS
+            server.down = true
+            val profile = phone.data.profiles.create("Wednesday", null)
+            advanceTimeBy(60 * 60_000)
+            assertEquals(SyncStatus.Kind.Offline, phone.engine.status.value.kind)
+            phone.clockSkewMillis = 0
+            server.down = false
+            advanceTimeBy(6 * 60_000)
+            assertTrue(phone.data.sync.dirtyRecords(null, 10).isEmpty(), "synced after the retry's wait")
+
+            // After a 429.
+            phone.clockSkewMillis = 30 * DAY_MILLIS
+            server.rateLimitNext = 1
+            server.rateLimitSeconds = 90
+            phone.data.profiles.rename(profile.id, "Thursday")
+            advanceTimeBy(2_500)
+            assertEquals(SyncStatus.Kind.Error(SyncStatus.Failure.RATE_LIMITED), phone.engine.status.value.kind)
+            phone.clockSkewMillis = 0
+            advanceTimeBy(6 * 60_000)
+            assertTrue(phone.data.sync.dirtyRecords(null, 10).isEmpty(), "synced after the server's wait")
+
+            // In front, after a pull: the next periodic one, and the one of a return to the app.
+            phone.clockSkewMillis = 30 * DAY_MILLIS
+            phone.engine.onForeground()
+            runCurrent()
+            phone.clockSkewMillis = 0
+            server.requests.clear()
+            advanceTimeBy(6 * 60_000)
+            assertTrue(pulls() >= 1, "the periodic pull")
+            phone.clockSkewMillis = 30 * DAY_MILLIS
+            phone.engine.syncNow()
+            phone.engine.onForeground()
+            runCurrent()
+            phone.clockSkewMillis = 0
+            phone.engine.onBackground()
+            runCurrent()
+            server.requests.clear()
+            phone.engine.onForeground()
+            runCurrent()
+            assertEquals(1, pulls(), "the return's pull")
+        }
+    }
+
+    @Test
     fun aStaleWriteWhoseCurrentRecordIsRefusedIsPushedOncePerCycle() = runTest {
         val (phone, tv) = pair()
         val laptop = laptopAhead()

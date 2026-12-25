@@ -152,6 +152,25 @@ class SyncNoticesTest {
     }
 
     @Test
+    fun aBusyServersWaitFromWhileTheDateWasAheadEndsOnceItIsRight() = runTest {
+        val tv = signedIn("TV")
+        tv.use {
+            tv.clockSkewMillis = 30 * 86_400_000L
+            server.refuseEvents = HttpStatusCode.ServiceUnavailable
+            server.eventsRetryAfterSeconds = 120
+            tv.engine.start()
+            tv.engine.onForeground()
+            runCurrent()
+            assertEquals(emptyList(), server.openStreams())
+            tv.clockSkewMillis = 0
+            server.refuseEvents = null
+            tv.engine.onNetworkRestored()
+            advanceTimeBy(5 * 60_000)
+            assertEquals(listOf(server.account().id), server.openStreams())
+        }
+    }
+
+    @Test
     fun aServerWithoutTheStreamIsPolledAsBefore() = runTest {
         server.refuseEvents = HttpStatusCode.NotFound
         val tv = running("TV")

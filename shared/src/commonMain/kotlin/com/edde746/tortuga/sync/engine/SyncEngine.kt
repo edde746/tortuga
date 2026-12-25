@@ -163,7 +163,7 @@ class SyncEngine internal constructor(
     private val playing = MutableStateFlow(false)
     private val wake = Channel<Unit>(Channel.CONFLATED)
 
-    /** The [wake] pending is more than local changes to push, which wait for a pending retry ([retryAt]). */
+    /** The [wake] pending is more than local changes to push, which wait for a pending retry ([retryWait]). */
     private val urgent = AtomicBoolean(false)
     private val cycleLock = Mutex()
     private val json = SyncProtocol.json
@@ -177,8 +177,8 @@ class SyncEngine internal constructor(
     /** The server that answered the notice stream with 404 (it predates it): this process only polls it. */
     @Volatile private var noNotices: String? = null
 
-    /** A server that asked to wait before its notice stream is opened again, and until when. */
-    @Volatile private var noticesBlocked: Pair<String, Long>? = null
+    /** A server that asked to wait before its notice stream is opened again, and that wait. */
+    @Volatile private var noticesBlocked: Pair<String, Wait>? = null
 
     /** A sync completed at [at] for the account and data generation it ran for. */
     private class Synced(val accountId: String, val generation: Long, val at: Long)
@@ -190,10 +190,12 @@ class SyncEngine internal constructor(
     @Volatile private var lastPullStartedAt: Long? = null
     @Volatile private var lastPushAt: Long = 0
     @Volatile private var failures = 0
-    @Volatile private var notBefore: Long = 0
 
-    /** When the failed cycle is tried again; null once a cycle worked. */
-    @Volatile private var retryAt: Long? = null
+    /** The wait the server asked for before any further cycle. */
+    @Volatile private var serverWait: Wait? = null
+
+    /** The wait before the failed cycle is tried again; null once a cycle worked. */
+    @Volatile private var retryWait: Wait? = null
 
     /**
      * A push the server refused as too large or over the account's quota (413): the same batch would get the same
@@ -288,7 +290,7 @@ class SyncEngine internal constructor(
     fun onForeground() {
         foreground.value = true
         val startedAt = lastPullStartedAt
-        if (startedAt == null || clock() - startedAt >= config.foregroundPullAfterMillis) {
+        if (startedAt == null || left(startedAt, config.foregroundPullAfterMillis) == 0L) {
             refused = null
             pullWanted.store(true)
         }
@@ -354,28 +356,41 @@ class SyncEngine internal constructor(
     private suspend fun worker() {
         var ready = true
         while (true) {
-            val deadline = when {
+            val wait = when {
                 !ready -> Long.MAX_VALUE
-                else -> retryAt ?: if (foreground.value) nextPullAt() else Long.MAX_VALUE
+                else -> retryWait?.left() ?: if (foreground.value) nextPullIn() else Long.MAX_VALUE
             }
-            val wait = deadline - clock()
             if (wait > 0) withTimeoutOrNull(wait) { wake.receive() }
-            val retry = retryAt
-            if (!urgent.exchange(false) && retry != null && clock() < retry) continue
-            val blocked = notBefore - clock()
-            if (blocked > 0) delay(blocked)
+            if (!urgent.exchange(false) && (retryWait?.left() ?: 0) > 0) continue
+            serverWait?.let { delay(it.left()) }
             // In the background a wish to pull waits for the foreground; only pushes go out.
-            val pull = foreground.value && (pullWanted.exchange(false) || clock() >= nextPullAt())
+            val pull = foreground.value && (pullWanted.exchange(false) || nextPullIn() == 0L)
             if (pull) lastPullStartedAt = clock()
             val result = runCycle(pull)
             ready = result != null
-            retryAt = if (result == false) clock() + backoff() else null
+            retryWait = if (result == false) Wait(backoff()) else null
             if (pull && result != true) pullWanted.store(true)
         }
     }
 
-    /** When the periodic pull is due: an interval after the last one, or now if there was none. */
-    private fun nextPullAt(): Long = lastPulledAt?.let { it + config.pullIntervalMillis } ?: clock()
+    /** How long until the periodic pull is due: an interval after the last one, or now if there was none. */
+    private fun nextPullIn(): Long = lastPulledAt?.let { left(it, config.pullIntervalMillis) } ?: 0
+
+    /**
+     * What is left of a wait of [length] that began when the clock read [since]. Nothing once the clock reads earlier
+     * than that: a date that was ahead was put right, and the wait would last as long as it was ahead.
+     */
+    private fun left(since: Long, length: Long): Long {
+        val passed = clock() - since
+        return if (passed < 0) 0 else (length - passed).coerceAtLeast(0)
+    }
+
+    /** A wait of [length] from now, by the clock, which goes on while the device sleeps. */
+    private inner class Wait(private val length: Long) {
+        private val since = clock()
+
+        fun left(): Long = left(since, length)
+    }
 
     /**
      * A push [SyncEngineConfig.pushDebounceMillis] after each new local change
@@ -388,7 +403,7 @@ class SyncEngine internal constructor(
             combine(data.sync.observeNewestDirty(), playing) { newest, playing -> newest to playing }.collectLatest { (newest, playing) ->
                 if (newest == null) return@collectLatest
                 val debounce = if (playing) {
-                    maxOf(config.pushDebounceMillis, lastPushAt + config.playingPushIntervalMillis - clock())
+                    maxOf(config.pushDebounceMillis, left(lastPushAt, config.playingPushIntervalMillis))
                 } else {
                     config.pushDebounceMillis
                 }
@@ -426,7 +441,7 @@ class SyncEngine internal constructor(
     private suspend fun listen(server: String) {
         var failures = 0
         while (true) {
-            noticesBlocked?.let { (blocking, until) -> if (blocking == server) delay(until - clock()) }
+            noticesBlocked?.let { (blocking, wait) -> if (blocking == server) delay(wait.left()) }
             var openedAt: Long? = null
             var asked = false
             try {
@@ -451,7 +466,7 @@ class SyncEngine internal constructor(
                     AccountError.SessionEnded, AccountError.NotSignedIn -> return
                     is AccountError.RateLimited -> {
                         asked = true
-                        noticesBlocked = server to clock() + Backoff.afterRetryAfter(error.retryAfterMillis)
+                        noticesBlocked = server to Wait(Backoff.afterRetryAfter(error.retryAfterMillis))
                     }
                     else -> Log.i(TAG) { "The notice stream failed: $error" }
                 }
@@ -486,7 +501,7 @@ class SyncEngine internal constructor(
             engine.value = SyncStatus.Kind.Syncing
             sync(target, pull, pushing = refusal == null)
             failures = 0
-            retryAt = null
+            retryWait = null
             lastSynced = Synced(target.accountId, target.generation, clock())
             val clockWrong = drift?.takeIf { it.accountId == target.accountId && it.generation == target.generation }
             engine.value = (refusal ?: clockWrong)?.let { SyncStatus.Kind.Error(it.failure) } ?: SyncStatus.Kind.Idle
@@ -500,7 +515,7 @@ class SyncEngine internal constructor(
             null
         } catch (e: RecordsTooLarge) {
             failures = 0
-            retryAt = null
+            retryWait = null
             lastSynced = Synced(target.accountId, target.generation, clock())
             engine.value = SyncStatus.Kind.Error(e.failure)
             true
@@ -537,7 +552,7 @@ class SyncEngine internal constructor(
             AccountError.Network -> SyncStatus.Kind.Offline
             AccountError.ClockWrong -> SyncStatus.Kind.Error(SyncStatus.Failure.CLOCK_WRONG)
             is AccountError.RateLimited -> {
-                notBefore = clock() + Backoff.afterRetryAfter(error.retryAfterMillis)
+                serverWait = Wait(Backoff.afterRetryAfter(error.retryAfterMillis))
                 SyncStatus.Kind.Error(SyncStatus.Failure.RATE_LIMITED)
             }
             is AccountError.Server -> SyncStatus.Kind.Error(SyncStatus.Failure.SERVER)
