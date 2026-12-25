@@ -10,6 +10,7 @@ import com.edde746.tortuga.playback.resolve.ResolveFailure
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
@@ -214,10 +215,10 @@ class ControlsVisibilityTest {
         dispatch(PlayerCommand.ScrubTo(0.5))
 
         dispatch(PlayerCommand.Back)
-        assertEquals(null, timeline.scrub)
-        assertEquals(PlayerMenu.AUDIO, state.menu)
-        dispatch(PlayerCommand.Back)
         assertEquals(null, state.menu)
+        assertNotNull(timeline.scrub, "the menu closes over a scrub that waits")
+        dispatch(PlayerCommand.Back)
+        assertEquals(null, timeline.scrub)
         assertTrue(state.infoVisible)
         dispatch(PlayerCommand.Back)
         assertFalse(state.infoVisible)

@@ -340,9 +340,10 @@ struct PlayerScreen: View {
         return !state.controlsVisible || focus == .scrub
     }
 
-    /// A swipe down opens the playback info from the same places (live: play/pause in the timeline's).
+    /// A swipe down opens the playback info from the same places (live: play/pause in the timeline's), as Down does: not
+    /// during a scrub, which the info would hide.
     private func swipeOpensInfo(_ state: PlayerUiState) -> Bool {
-        guard !state.remoteHeld else { return false }
+        guard !state.remoteHeld, !state.scrubbing else { return false }
         return !state.controlsVisible || focus == .scrub || focus == .playPause
     }
     #endif
