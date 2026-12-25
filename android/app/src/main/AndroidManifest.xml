@@ -12,6 +12,9 @@
     <!-- Downloads run in a foreground dataSync worker (DownloadWorker) with a progress notification, asked for at the
          first download (Android 13+). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- Downloads started with the app on screen run in a user-initiated data transfer job on Android 14+
+         (DownloadJobService). -->
+    <uses-permission android:name="android.permission.RUN_USER_INITIATED_JOBS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Android TV's Watch Next row (WatchNext): the TV provider takes this app's rows only with it on some boxes. -->
     <uses-permission android:name="com.android.providers.tv.permission.WRITE_EPG_DATA" />
@@ -125,6 +128,12 @@
             android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:foregroundServiceType="dataSync"
             tools:node="merge" />
+        <!-- The user's data transfer job on Android 14+ (DownloadJobService); only the system can start it. -->
+        <service
+            android:name=".downloads.android.DownloadJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            tools:targetApi="34" />
         <!-- The download notification's Pause and Cancel actions (DownloadNotifications). -->
         <receiver
             android:name=".downloads.android.DownloadActionReceiver"

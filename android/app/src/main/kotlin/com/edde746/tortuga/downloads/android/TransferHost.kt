@@ -21,7 +21,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * A graph's [DownloadTransport] on Android: [KtorTransport]'s transfers, run by the [TransferHost] inside the download
- * worker. [token] names it in the notification's Cancel action.
+ * worker or job. [token] names it in the notification's Cancel action.
  */
 internal class WorkerTransport(val ktor: KtorTransport, private val host: TransferHost) : DownloadTransport {
     val token: Int = tokens.incrementAndGet()
@@ -36,10 +36,10 @@ internal class WorkerTransport(val ktor: KtorTransport, private val host: Transf
 }
 
 /**
- * Runs transfers in the download worker's coroutine ([attach]) and nowhere else, so bytes only move while its foreground
- * service runs. A transfer started while no worker runs waits for the next one; the worker ending (or the system
- * stopping it) cancels what runs, which reports [TransferResult.Stopped] and keeps its `.part` file: the manager
- * queues it again. Callable from any thread.
+ * Runs transfers in the coroutine of the download worker or job ([attach]) and nowhere else, so bytes only move while
+ * that runs, with its notification. A transfer started while neither runs waits for the next one; the worker or job
+ * ending (or the system stopping it) cancels what runs, which reports [TransferResult.Stopped] and keeps its `.part`
+ * file: the manager queues it again. Callable from any thread.
  */
 internal class TransferHost {
     /** One transfer, waiting or running: what its notification shows, and its progress on the way to the manager. */

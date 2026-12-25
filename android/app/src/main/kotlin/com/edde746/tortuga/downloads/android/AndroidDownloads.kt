@@ -19,33 +19,46 @@ import com.edde746.tortuga.downloads.KtorTransport
 import com.edde746.tortuga.downloads.installDownloads
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.strings.T
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import java.io.File
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Downloads on Android, one per process (`TortugaApplication.downloads`): the [DownloadPlatform] of each graph with
- * downloads ([install]: the product's, a debug launch's dev session) and the WorkManager worker their bytes move in.
+ * downloads ([install]: the product's, a debug launch's dev session) and the worker or job their bytes move in.
  *
  * - **Locations:** the app's internal storage (`noBackupFilesDir`, so backups leave the files out), then every other
  *   volume the system gives the app a directory on (an SD card, a USB drive: `volume:<uuid>`), named as the system names
  *   it. No storage permission: both are the app's own directories.
- * - **Transfers:** each graph's [WorkerTransport] hands its requests to [DownloadWorker], which runs them in its own
- *   coroutine while it runs in the foreground ([TransferHost]), so bytes never move without its `dataSync` service and
- *   notification. The manager's [DownloadPlatform.onQueueActive] enqueues the worker ([DownloadScheduler]); it ends
- *   once no graph's queue is active.
- * - **Wi-Fi only:** on by default on phones and tablets, off on Android TV; the worker's network constraint follows it.
+ * - **Transfers:** each graph's [WorkerTransport] hands its requests to the [DownloadJobService] (Android 14+, for
+ *   downloads started with the app on screen) or the [DownloadWorker], which runs them in its own coroutine ([serve],
+ *   [TransferHost]), so bytes never move without the system knowing of the transfer. The manager's
+ *   [DownloadPlatform.onQueueActive] has the one or the other run ([DownloadScheduler]); it ends once no graph's queue
+ *   is active.
+ * - **Wi-Fi only:** on by default on phones and tablets, off on Android TV; the network constraint follows it.
  * - `POST_NOTIFICATIONS` (Android 13+) is asked once, through the activity, as the first download starts.
  *
- * @param buildProduct builds the product's graph (which installs its downloads): the worker's way to the queue when
- *   WorkManager started the process without an activity. Main thread.
+ * @param buildProduct builds the product's graph (which installs its downloads): the worker's or job's way to the queue
+ *   when the system started the process without an activity. Main thread.
  */
 internal class AndroidDownloads(
     context: Context,
@@ -58,12 +71,15 @@ internal class AndroidDownloads(
     /** A graph's downloads: its manager and the transport its platform hands it. */
     class Installed(val graph: AppGraph, val manager: DownloadManager, val transport: WorkerTransport)
 
-    /** Where transfers run: the worker's coroutine while it runs. */
+    /** Where transfers run: the worker's or the job's coroutine while it runs. */
     val host = TransferHost()
+
+    /** The data transfer job runs ([DownloadJobService]). Main thread. */
+    var jobRuns = false
 
     val notifications = DownloadNotifications(this.context, this)
 
-    private val scheduler = DownloadScheduler(this.context)
+    private val scheduler = DownloadScheduler(this.context, this)
 
     private val mutableInstalled = MutableStateFlow<List<Installed>>(emptyList())
 
@@ -107,7 +123,31 @@ internal class AndroidDownloads(
         if (mutableInstalled.value.isEmpty()) buildProduct()
     }
 
-    /** The worker runs: every graph's downloads waiting for a server that gave no answer try again. Main thread. */
+    /**
+     * Runs the transfers in the caller's coroutine, the worker's or the job's, until no queue has been active for a
+     * moment, with [alongside] (the notification) meanwhile. While downloads wait for the network it goes on for
+     * [offlineGrace].
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    suspend fun serve(offlineGrace: Duration = END_GRACE, alongside: suspend () -> Unit) = coroutineScope {
+        val transfers = CoroutineScope(coroutineContext + SupervisorJob(coroutineContext.job) + Dispatchers.IO)
+        host.attach(transfers)
+        val meanwhile = launch { alongside() }
+        try {
+            active.transformLatest { active ->
+                if (!active) {
+                    delay(if (offline()) offlineGrace else END_GRACE)
+                    emit(Unit)
+                }
+            }.first()
+        } finally {
+            host.detach(transfers)
+            transfers.cancel()
+            meanwhile.cancel()
+        }
+    }
+
+    /** The worker or the job runs: every graph's downloads waiting for a server that gave no answer try again. Main thread. */
     fun retryUnreachable() {
         mutableInstalled.value.forEach { it.manager.retryUnreachable() }
     }
@@ -146,9 +186,12 @@ internal class AndroidDownloads(
      * then asks WorkManager to run it again, once its network constraint holds and after its backoff, so they go on
      * even when the process is gone by then.
      */
-    fun waitingForNetwork(): Boolean = mutableInstalled.value.any { entry ->
+    fun waitingForNetwork(): Boolean = offline() || mutableInstalled.value.any { it.manager.waitingForServer }
+
+    /** Some graph has downloads under way without a network they may use. */
+    private fun offline(): Boolean = mutableInstalled.value.any { entry ->
         val downloads = entry.manager.all.value.filter { it.status in UNDER_WAY }
-        downloads.isNotEmpty() && (!entry.graph.network.value.online || downloads.any { it.waitingForWifi } || entry.manager.waitingForServer)
+        downloads.isNotEmpty() && (!entry.graph.network.value.online || downloads.any { it.waitingForWifi })
     }
 
     /** The Wi-Fi only setting of each graph whose queue is active ([DownloadPlatform.onQueueActive]), by its transport. */
@@ -228,6 +271,16 @@ internal class AndroidDownloads(
         private const val VOLUME_PREFIX = "volume:"
         private const val NOTIFICATIONS_ASKED = "downloads-notifications-asked"
         private const val REQUEST_NOTIFICATIONS = 0x7D01
+
+        /** After a process start the queue reconciles first (milliseconds): how long it has to come up with work. */
+        val START_GRACE = 10.seconds
+        private val END_GRACE = 2.seconds
+
+        /** How often the notification follows the transfers. */
+        val UPDATE_INTERVAL = 1.seconds
+
+        /** From the activity's start until the system counts the app as on screen. */
+        val FOREGROUND_SETTLE = 1.seconds
 
         /** Downloads the queue still has to finish: the notification counts them, Pause pauses them. */
         val UNDER_WAY = setOf(DownloadStatus.QUEUED, DownloadStatus.RESOLVING, DownloadStatus.DOWNLOADING)

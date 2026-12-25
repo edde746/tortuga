@@ -22,9 +22,9 @@ import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
 
 /**
- * The download worker's notification on the "Downloads" channel: the first running transfer's title and percentage,
- * how many downloads are under way, Pause (pauses them all) and Cancel (the one shown); a tap opens the app. Built from
- * the transfers' titles only ([TransferRequest.title]): never a URL.
+ * The notification of the download worker or job on the "Downloads" channel: the first running transfer's title and
+ * percentage, how many downloads are under way, Pause (pauses them all) and Cancel (the one shown); a tap opens the
+ * app. Built from the transfers' titles only ([TransferRequest.title]): never a URL.
  */
 internal class DownloadNotifications(private val context: Context, private val downloads: AndroidDownloads) {
     private val notifications = NotificationManagerCompat.from(context)
@@ -42,7 +42,7 @@ internal class DownloadNotifications(private val context: Context, private val d
     /** What the worker's foreground service shows. */
     fun foregroundInfo(): ForegroundInfo = ForegroundInfo(ID, build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
 
-    /** Shows the transfers as they are now (while the worker is in the foreground). */
+    /** Shows the transfers as they are now (while the worker is in the foreground, or the job runs). */
     fun update() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -52,7 +52,7 @@ internal class DownloadNotifications(private val context: Context, private val d
         notifications.notify(ID, build())
     }
 
-    private fun build(): Notification {
+    fun build(): Notification {
         val transfer = downloads.host.running.value.firstOrNull()
         val count = downloads.underWay()
         val builder = NotificationCompat.Builder(context, CHANNEL)
@@ -99,8 +99,8 @@ internal class DownloadNotifications(private val context: Context, private val d
     )
 
     companion object {
+        const val ID = 0x7D01
         private const val CHANNEL = "downloads"
-        private const val ID = 0x7D01
         private const val REQUEST_OPEN = 0
         private const val REQUEST_PAUSE = 1
         private const val REQUEST_CANCEL = 2
