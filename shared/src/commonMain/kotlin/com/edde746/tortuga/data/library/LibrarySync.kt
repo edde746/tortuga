@@ -8,8 +8,7 @@ import kotlinx.serialization.json.Json
 /**
  * Merges two versions of one library item: the one with the later HLC wins, except that progress
  * keeps the furthest `timeWatched` (of the same video; a newer pointer to another video restarts it), the latest
- * `lastWatched` and the larger `overallTimeWatched`, so time played on a device that lost the race still counts, and
- * the age ratings stay when the winner has none (a build before they were kept wrote it).
+ * `lastWatched` and the larger `overallTimeWatched`, so time played on a device that lost the race still counts.
  */
 internal fun mergeLibraryItem(winner: LibraryItemBody, loser: LibraryItemBody): LibraryItemBody {
     val w = winner.state
@@ -19,8 +18,12 @@ internal fun mergeLibraryItem(winner: LibraryItemBody, loser: LibraryItemBody): 
         lastWatched = listOfNotNull(w.lastWatched, l.lastWatched).maxOrNull(),
         overallTimeWatched = maxOf(w.overallTimeWatched, l.overallTimeWatched),
     )
-    return winner.copy(state = state, certifications = winner.certifications ?: loser.certifications)
+    return winner.copy(state = state)
 }
+
+/** [winner] with [loser]'s age ratings when it has none (a build before they were kept wrote it). */
+internal fun keepAgeRatings(winner: LibraryItemBody, loser: LibraryItemBody): LibraryItemBody =
+    winner.copy(certifications = winner.certifications ?: loser.certifications)
 
 /** An item's age ratings as its column keeps them, a JSON list; null for none. */
 internal fun encodeCertifications(certifications: List<String>): String? =

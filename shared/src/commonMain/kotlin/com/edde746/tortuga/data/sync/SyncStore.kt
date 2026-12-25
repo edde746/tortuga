@@ -11,6 +11,7 @@ import com.edde746.tortuga.data.db.Stream_history
 import com.edde746.tortuga.data.db.Stream_pick
 import com.edde746.tortuga.data.db.TortugaDatabase
 import com.edde746.tortuga.data.downloads.dropAllDownloadOwners
+import com.edde746.tortuga.data.library.keepAgeRatings
 import com.edde746.tortuga.data.library.mergeLibraryItem
 import com.edde746.tortuga.data.library.toBody
 import com.edde746.tortuga.data.library.toRow
@@ -302,9 +303,12 @@ class SyncStore internal constructor(private val db: Db) {
     private fun Tx.applyLibraryItem(key: RecordKey.LibraryItem, record: SyncRecord, remote: RemoteRecord) {
         val row = q.libraryItemQueries.select(key.profileId, key.itemId).executeAsOneOrNull()
         val local = row?.let { Local(Hlc.parse(it.hlc), if (it.deleted) null else it.toBody()) }
-        val resolved = resolve(local, record) { winner, loser ->
-            mergeLibraryItem(winner as LibraryItemBody, loser as LibraryItemBody)
-        } ?: return
+        val resolved = resolve(
+            local,
+            record,
+            merge = { winner, loser -> mergeLibraryItem(winner as LibraryItemBody, loser as LibraryItemBody) },
+            keep = { merged, loser -> keepAgeRatings(merged as LibraryItemBody, loser as LibraryItemBody) },
+        ) ?: return
         val body = resolved.body as LibraryItemBody?
         val next = body?.toRow(key.profileId, key.itemId, remote.recordId, resolved.hlc.toString(), remote.serverVersion, resolved.dirty)
             ?: checkNotNull(row).copy(hlc = resolved.hlc.toString(), server_version = remote.serverVersion, dirty = resolved.dirty, deleted = true)
@@ -377,13 +381,15 @@ class SyncStore internal constructor(private val db: Db) {
     private class Resolution(val body: RecordBody?, val hlc: Hlc, val dirty: Boolean)
 
     /**
-     * Last writer wins between [local] and [remote], with [merge] combining two live versions (winner first).
+     * Last writer wins between [local] and [remote], with [merge] combining two live versions (winner first) and [keep]
+     * adding to the outcome what the app itself had kept with the loser, no change of the user's ([Tx.after]).
      * Returns `null` when there is nothing to store: a tombstone for a record this device never had.
      */
     private fun Tx.resolve(
         local: Local?,
         remote: SyncRecord,
         merge: (RecordBody, RecordBody) -> RecordBody = { winner, _ -> winner },
+        keep: (RecordBody, RecordBody) -> RecordBody = { merged, _ -> merged },
     ): Resolution? {
         if (local == null) return remote.body?.let { Resolution(it, remote.hlc, dirty = false) }
         val order = remote.hlc.compareTo(local.hlc)
@@ -392,11 +398,14 @@ class SyncStore internal constructor(private val db: Db) {
         val remoteWins = order > 0
         val winner = if (remoteWins) remote.body else local.body
         val loser = if (remoteWins) local.body else remote.body
-        val body = if (winner != null && loser != null) merge(winner, loser) else winner
+        val winnerHlc = if (remoteWins) remote.hlc else local.hlc
+        val merged = if (winner != null && loser != null) merge(winner, loser) else winner
+        val body = if (merged != null && loser != null) keep(merged, loser) else merged
         return when {
-            remoteWins && body == remote.body -> Resolution(body, remote.hlc, dirty = false)
-            // The server's copy is older than this device's: push this one over it.
-            !remoteWins && body == local.body -> Resolution(body, local.hlc, dirty = true)
+            // The server's copy, when it is the older one, still needs this device's pushed over it.
+            body == winner -> Resolution(body, winnerHlc, dirty = !remoteWins)
+            // Nobody changed anything: what another device recorded since the winner still has to win over this.
+            merged == winner -> Resolution(body, after(winnerHlc), dirty = true)
             // Content from both sides: a new write that every device will converge on.
             else -> Resolution(body, tick(), dirty = true)
         }

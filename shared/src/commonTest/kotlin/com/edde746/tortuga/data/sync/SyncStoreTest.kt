@@ -475,6 +475,43 @@ class SyncStoreTest {
         }
     }
 
+    /** A pull that keeps the age ratings of an item written without them records nothing new, whichever version is the later. */
+    @Test
+    fun ageRatingsKeptByAPullDontUndoWhatADeviceRecordedOffline() = runTest {
+        val show = MetaItem(
+            MetaItemPreview(id = "tt0903747", type = "series", name = "Breaking Bad"),
+            (1..3).map { Video(id = "tt0903747:1:$it", seriesInfo = SeriesInfo(1, it)) },
+        )
+        a.library.addToLibrary("p", series())
+        syncBoth()
+        a.library.keepCertifications("p", show, listOf("TV-MA"))
+        clockB.now += 1_000
+        b.library.recordProgress("p", show.id, "tt0903747:1:1", 600_000, 2_900_000)
+        b.syncOnce()
+
+        // B's later progress waits offline while A pulls the earlier one, which has no ratings.
+        clockB.now += 1_000
+        b.library.recordProgress("p", show.id, "tt0903747:1:2", 700_000, 2_900_000, show, watched = true)
+        val onB = assertNotNull(b.library.item("p", show.id)).state
+        clockA.now += 60_000
+        a.syncOnce()
+
+        // A's own, later still, waits while B pulls the ratings into what it recorded before.
+        clockA.now += 1_000
+        clockB.now += 120_000
+        b.syncOnce()
+        assertEquals(onB, b.library.item("p", show.id)?.state)
+        a.library.recordProgress("p", show.id, "tt0903747:1:3", 800_000, 2_900_000)
+        repeat(2) { syncBoth() }
+
+        for (device in listOf(a, b)) {
+            val item = assertNotNull(device.library.item("p", show.id))
+            assertEquals("tt0903747:1:3", item.state.videoId)
+            assertEquals(800_000, item.state.timeOffset)
+            assertEquals(listOf("TV-MA"), item.certifications)
+        }
+    }
+
     /** A kids profile's page teaches a parent's rule the title's other ids: not over a rule made on a device offline. */
     @Test
     fun whatAParentsRuleLearnsDoesntUndoABlockMadeOffline() = runTest {
