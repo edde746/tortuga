@@ -97,6 +97,7 @@ class TortugaApplication : Application() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         // The system's languages or region changed, or this app's language in the system settings (Android 13+).
+        InterfaceLocale.setAppLanguage(appLanguage())
         InterfaceLocale.setSystemLanguages(languages(newConfig))
         DeviceRegion.setSystemRegion(systemRegion())
     }
@@ -122,6 +123,7 @@ class TortugaApplication : Application() {
         val captioning = getSystemService(CaptioningManager::class.java)
         val accessibility = getSystemService(AccessibilityManager::class.java)
         fun audioDescriptions() = Build.VERSION.SDK_INT >= 33 && accessibility.isAudioDescriptionRequested
+        InterfaceLocale.setAppLanguage(appLanguage())
         SystemInputs.report(languages(resources.configuration), systemRegion(), captioning.isEnabled, audioDescriptions())
         SystemMediaAccessibility.reportCaptionStyle(captionStyle(captioning))
         fun reportMediaAccessibility() = SystemMediaAccessibility.report(captioning.isEnabled, audioDescriptions())
@@ -159,11 +161,15 @@ class TortugaApplication : Application() {
         )
     }
 
-    /** The languages the system asks this app for, most preferred first (the per-app language first, where set). */
+    /** The system's languages, most preferred first: not [configuration]'s on Android 13+, which starts with this app's own. */
     private fun languages(configuration: Configuration): List<String> {
-        val locales = configuration.locales
+        val locales = if (Build.VERSION.SDK_INT >= 33) getSystemService(LocaleManager::class.java).systemLocales else configuration.locales
         return List(locales.size()) { locales[it].toLanguageTag() }
     }
+
+    /** This app's own language in the system's settings (Android 13+), or null for none. */
+    private fun appLanguage(): String? =
+        if (Build.VERSION.SDK_INT >= 33) getSystemService(LocaleManager::class.java).applicationLocales.takeUnless { it.isEmpty }?.get(0)?.toLanguageTag() else null
 
     /**
      * The system's region, for streams' country lists: its first language's country. Not this process's locales, which

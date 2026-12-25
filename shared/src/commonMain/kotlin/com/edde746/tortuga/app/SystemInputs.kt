@@ -20,8 +20,8 @@ object SystemInputs {
     internal var reported = false
 
     /**
-     * @param languages the system's preferred languages as BCP 47 tags, most preferred first (the app's own first where
-     *   the system's per-app language setting is used).
+     * @param languages the system's preferred languages as BCP 47 tags, most preferred first. Apple's per-app language
+     *   comes first among them; Android's goes to [InterfaceLocale.setAppLanguage] instead.
      * @param region the system's region as ISO 3166-1 alpha-2 (`US`, any case); null when the system names none.
      * @param captions captions whenever there is speech; off where the system has no such setting.
      * @param audioDescriptions an audio description of the picture; off where the system has no such setting.

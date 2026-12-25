@@ -8,12 +8,17 @@ import kotlinx.coroutines.flow.asStateFlow
  * Which language the interface is in, and the observable behind `T.locale`. The platform reports the system's
  * languages as it starts ([com.edde746.tortuga.app.SystemInputs.report]) and again when they change
  * ([setSystemLanguages]); the running profile's "Interface language" setting, when it isn't "System default", overrides
- * them ([setChosen]). Either way dates, times and numbers follow the system's region ([tag]). The UI redraws itself when
- * [tag] changes and lays out right to left when [isRightToLeft] says so. Main thread only.
+ * them ([setChosen]). Until a profile runs, the language the system's settings give this app alone ([setAppLanguage])
+ * comes before the system's. Either way dates, times and numbers follow the system's region ([tag]). The UI redraws
+ * itself when [tag] changes and lays out right to left when [isRightToLeft] says so. Main thread only.
  */
 object InterfaceLocale {
     private var system: List<String> = emptyList()
+    private var app: String? = null
     private var chosen: String? = null
+
+    /** Whether a profile has said its language ([setChosen]) in this process; internal for the tests, which start a case without. */
+    internal var profileRan = false
 
     private val shown = MutableStateFlow(T.locale)
 
@@ -41,9 +46,21 @@ object InterfaceLocale {
         apply()
     }
 
+    /**
+     * This app's own language in the system's settings (Android 13+), or null for none. It stands before the system's
+     * languages only until a profile runs: a language the user picked there has become the running profile's by then
+     * ([com.edde746.tortuga.app.AppSession]), and one picked in the app is another profile's, not this one's.
+     */
+    fun setAppLanguage(tag: String?) {
+        if (tag == app) return
+        app = tag
+        apply()
+    }
+
     /** The profile's interface language, or null for the system's. */
     fun setChosen(tag: String?) {
-        if (tag == chosen) return
+        if (tag == chosen && profileRan) return
+        profileRan = true
         chosen = tag
         apply()
     }
@@ -64,7 +81,8 @@ object InterfaceLocale {
     }
 
     private fun apply() {
-        showStrings(withSystemRegion(chosen ?: system.firstOrNull { Locales.hasStrings(it) } ?: system.firstOrNull() ?: Locales.available[0]))
+        val languages = if (profileRan) system else listOfNotNull(app) + system
+        showStrings(withSystemRegion(chosen ?: languages.firstOrNull { Locales.hasStrings(it) } ?: languages.firstOrNull() ?: Locales.available[0]))
     }
 
     /**

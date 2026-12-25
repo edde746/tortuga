@@ -24,7 +24,11 @@ import kotlin.test.assertNull
  */
 class AppLanguageTest {
     @AfterTest
-    fun restoreLanguage() = InterfaceLocale.setChosen(null)
+    fun restoreLanguage() {
+        InterfaceLocale.setAppLanguage(null)
+        InterfaceLocale.setSystemLanguages(listOf("en"))
+        InterfaceLocale.setChosen(null)
+    }
 
     @Test
     fun aChangeInTheSystemSettingsBecomesTheProfilesLanguage() = runTest {
@@ -94,6 +98,22 @@ class AppLanguageTest {
         runCurrent()
         assertEquals(listOf("ja", null), system.picks)
         assertNull(language(graph))
+        app.close()
+    }
+
+    /** Another profile picked German, which the app wrote to the system's setting too: this profile follows the system. */
+    @Test
+    fun aProfileOnTheSystemsLanguageDoesntTakeAnotherProfilesPick() = runTest {
+        InterfaceLocale.profileRan = false
+        InterfaceLocale.setSystemLanguages(listOf("en-GB"))
+        InterfaceLocale.setAppLanguage("de")
+        assertEquals("de-GB", InterfaceLocale.tag.value, "the app's own language until a profile runs")
+        val graph = testGraph()
+        graph.data.deviceSettings.set(DeviceSetting.SystemAppLanguageWritten, "de")
+        val app = app(graph, FakeAppLanguage("de"))
+        runCurrent()
+        assertNull(language(graph))
+        assertEquals("en-GB", InterfaceLocale.tag.value)
         app.close()
     }
 

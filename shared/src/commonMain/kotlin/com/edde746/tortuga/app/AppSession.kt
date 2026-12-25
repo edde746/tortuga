@@ -321,10 +321,16 @@ class AppSession internal constructor(
     internal val playerAppHandoff: PlayerAppHandoff? = playerApps?.let { graph.playerAppHandoff(profileId, it, PlayerAppHost()) }
 
     init {
-        // The profile's interface language, as it is stored and as another device changes it (null: the system's).
-        scope.launch { graph.data.settings.observe(profileId).map { it.interfaceLanguage }.distinctUntilChanged().collect(InterfaceLocale::setChosen) }
-        // The system's own setting of the app's language: the user's change there becomes the profile's language.
-        platform.appLanguage?.let { system -> scope.launch { system.picked.collect(::followSystemLanguage) } }
+        scope.launch {
+            // The system's own setting of the app's language: the user's change there becomes the profile's language, one
+            // made while the app was closed before the profile's is shown.
+            platform.appLanguage?.let { system ->
+                followSystemLanguage(system.picked.value)
+                launch { system.picked.collect(::followSystemLanguage) }
+            }
+            // The profile's interface language, as it is stored and as another device changes it (null: the system's).
+            graph.data.settings.observe(profileId).map { it.interfaceLanguage }.distinctUntilChanged().collect(InterfaceLocale::setChosen)
+        }
         // Continue Watching holds to the library's rule for states written without their meta: a sync from another
         // device's older build, a file import, a state an older build left here (LibraryRepository.settleContinueWatching).
         scope.launch { graph.data.library.settleContinueWatching(profileId) { type, id -> graph.firstMeta(profileId, type, id) } }
