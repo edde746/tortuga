@@ -173,7 +173,7 @@ struct InstallSheet: View {
             .toolbar { toolbar }
             #endif
         }
-        .keepsUnsavedInput(entersLink && !link.isEmpty)
+        .keepsUnsavedInput(!link.isEmpty && !installed)
         .onAppear { linkFocused = entersLink }
         .onChange(of: linkError) { _, error in if error != nil { reseed() } }
     }
@@ -187,6 +187,10 @@ struct InstallSheet: View {
 
     private var entersLink: Bool {
         if case .enterLink = onEnum(of: install.step) { true } else { false }
+    }
+
+    private var installed: Bool {
+        if case .installed = onEnum(of: install.step) { true } else { false }
     }
 
     /// Why the last link failed, while the page asks for one.

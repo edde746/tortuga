@@ -326,17 +326,18 @@ final class WatchTests: TortugaUITestCase {
         let cancel = require("watch.relay.cancel", timeout: 10, "the relay row opens its editor")
         #endif
         #if os(iOS)
-        // The host's title waits for a sheet with something typed in it, and opens once the sheet closes.
-        openSection("appearance")
-        activate(showOnScreen("settings.appearance.posterTemplate", "Appearance has the poster URL template"))
-        let template = require("settings.appearance.posterTemplate.field", "the template opens its editor")
-        activate(template)
-        template.typeText("x")
+        // The host's title waits for a sheet that holds something typed, on its next step too (the addon behind the
+        // link, not installed yet), and opens once the sheet closes.
+        openSection("addons")
+        activate(require("addons.install", "Settings' Addons row opens Addons"))
+        requireTypingFocus("addons.install.link", "Install asks for the addon's link").typeText(try configurableAddonURL)
+        activate(require("addons.install.submit", "Install has Continue"))
+        let install = require("addons.install.confirm", timeout: 30, "the fetched manifest offers Install")
         openFromOutside(scenario.hostInvite)
         // Short of the 10 s the file search takes at least, which the player opens on.
-        if !holds(for: 5, { template.exists }) { fail("the host's title took away a sheet with something typed in it") }
-        shot("guest typing as the title starts")
-        activate(require("settings.appearance.posterTemplate.cancel", "the editor has Cancel"))
+        if !holds(for: 5, { install.exists }) { fail("the host's title took away the install of a typed link") }
+        shot("guest installing as the title starts")
+        activate(require("addons.install.cancel", "the install has Cancel"))
         #else
         openFromOutside(scenario.hostInvite)
         #endif

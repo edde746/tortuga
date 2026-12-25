@@ -29,6 +29,7 @@ struct AccountSettingsRoute: View {
             )
             .settingsSheet(item: state.linkApproval, onDismiss: store.closeLinkApproval) { link in
                 LinkApprovalSheet(link: link, store: store)
+                    .task { await model.observer.observe() }
             }
     }
 }
@@ -278,10 +279,18 @@ private struct LinkApprovalSheet: View {
             .sheetToolbar(cancel: cancel, confirm: confirm)
         }
         .backAction(store.closeLinkApproval)
-        .keepsUnsavedInput(Self.storeCode(link.step) != nil && !code.isEmpty)
+        .keepsUnsavedInput(!code.isEmpty && !answered)
         .onAppear { codeFocused = Self.storeCode(link.step) != nil }
         .onChange(of: link) { _, link in
             if case .enterCode(let entry) = onEnum(of: link.step), entry.error != nil { reseed(entry.code) }
+        }
+    }
+
+    /// The device is approved or rejected: the code has done its work.
+    private var answered: Bool {
+        switch onEnum(of: link.step) {
+        case .approved, .rejected: true
+        case .enterCode, .checking, .confirm, .approving, .rejecting: false
         }
     }
 

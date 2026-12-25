@@ -39,9 +39,11 @@ struct HomeSettingsRoute: View {
             )
             .settingsSheet(item: state.page == .`import` ? store.collectionImport : nil, size: .fullHeightForm, onDismiss: store.closePage) {
                 CollectionImportSheet(store: $0, onClose: store.closePage).id(ObjectIdentifier($0))
+                    .task { await model.observer.observe() }
             }
             .settingsSheet(item: state.page == .editor ? store.collectionEditor : nil, size: .fullHeightForm, onDismiss: store.closePage) {
                 CollectionEditorSheet(store: $0).id(ObjectIdentifier($0))
+                    .task { await model.observer.observe() }
             }
             #if !os(tvOS)
             .fileExporter(

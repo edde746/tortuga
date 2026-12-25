@@ -64,7 +64,7 @@ struct CollectionImportSheet: View {
         }
         .task { await observer.observe() }
         .backAction(onClose)
-        .keepsUnsavedInput(!link.isEmpty)
+        .keepsUnsavedInput(holdsInput(state.step))
         #if !os(tvOS)
         // Any file, so one saved under another type is still offered; the store tells what it holds.
         .fileImporter(isPresented: $opening, allowedContentTypes: [.json, .data]) { result in
@@ -75,6 +75,15 @@ struct CollectionImportSheet: View {
             }
         }
         #endif
+    }
+
+    /// The sheet holds a link or an opened file not imported yet.
+    private func holdsInput(_ step: CollectionImportStep) -> Bool {
+        switch onEnum(of: step) {
+        case .idle, .loading, .failed: !link.isEmpty
+        case .summary: true
+        case .done: false
+        }
     }
 
     /// The link step: the note, the field, Get and Open file, then the spinner or why it failed.

@@ -19,6 +19,7 @@ struct PlayerSettingItem: View {
         .task { await model.observer.observe() }
         .settingsSheet(isPresented: Binding(get: { state.pageOpen }, set: { if !$0 { store.closePage() } })) {
             PlayerSettingsPage(model: model)
+                .task { await model.observer.observe() }
         }
     }
 }

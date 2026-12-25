@@ -14,6 +14,10 @@ import TortugaKit
 /// it again when the view reappears. While no view observes, `state` is the flow's value itself, so a view's first
 /// frame never renders an empty placeholder, nor what the flow held when a view last observed it (a tab or a retained
 /// screen coming back, before its `observe()` starts).
+///
+/// A sheet a store's state holds open, whose form stays for the user to close (`keepsUnsavedInput`), observes that state
+/// too: a link followed into the app may show another tab under it, whose hidden view observes no more, and the sheet
+/// would no longer follow its own Cancel.
 @MainActor
 @Observable
 final class StoreObserver<State> {

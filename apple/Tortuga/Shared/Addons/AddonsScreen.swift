@@ -8,7 +8,7 @@ struct AddonsSettingsRoute: View {
     let model: StoreModel<AddonsStore, AddonsUiState>
 
     var body: some View {
-        AddonsScreen(state: model.observer.state, store: model.store)
+        AddonsScreen(model: model)
             .task { await model.observer.observe() }
     }
 }
@@ -40,8 +40,10 @@ struct AddonsSettingsRoute: View {
 /// `addons.details.<enabled|watchActivity|link|reveal|hide|copy|configure|remove|close>`,
 /// `addons.remove.<confirm|cancel>`.
 struct AddonsScreen: View {
-    let state: AddonsUiState
-    let store: AddonsStore
+    let model: StoreModel<AddonsStore, AddonsUiState>
+
+    private var state: AddonsUiState { model.observer.state }
+    private var store: AddonsStore { model.store }
 
     /// "Link copied." shows under the link of this addon until its details close.
     @State private var copiedFor: String?
@@ -96,6 +98,7 @@ struct AddonsScreen: View {
         // presents one sheet at a time.
         .settingsSheet(item: state.details == nil ? openInstall : nil, onDismiss: store.closeInstall) { install in
             InstallSheet(install: install, store: store)
+                .task { await model.observer.observe() }
         }
         .settingsSheet(item: state.details, size: .fullHeightForm, onDismiss: closeDetails) { details in
             AddonDetailsSheet(
@@ -112,6 +115,7 @@ struct AddonsScreen: View {
                 },
                 onClose: closeDetails
             )
+            .task { await model.observer.observe() }
         }
         .removeConfirmation(state.details == nil ? state.removeDialog : nil, store: store)
     }

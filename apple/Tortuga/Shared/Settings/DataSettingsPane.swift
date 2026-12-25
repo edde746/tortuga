@@ -44,6 +44,7 @@ struct DataSettingsRoute: View {
             }
             .settingsSheet(item: state.review, size: .fullHeightForm, onDismiss: store.cancelImport) { review in
                 DataImportSheet(review: review, store: store)
+                    .task { await model.observer.observe() }
             }
     }
 }
@@ -199,6 +200,8 @@ private struct DataImportSheet: View {
             )
         }
         .backAction(store.cancelImport)
+        // The file picked and what to take from it, until Import.
+        .keepsUnsavedInput(true)
     }
 }
 #endif
