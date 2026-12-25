@@ -61,10 +61,11 @@ interface TortugaPlatform : AppPlatform {
 
     /**
      * Opens the platform's folder picker titled [title], at [initial] (an absolute path) where it can, and hands the
-     * picked folder's absolute path to [onChosen]; nothing when the user cancels. Desktop only (Settings → Downloads'
-     * folder: `DownloadSettingsUiState.folder` is null elsewhere), a no-op on the others.
+     * picked folder's absolute path to [onChosen]; nothing when the user cancels. [onFailed] when the picker couldn't
+     * open, with whether a desktop portal shows it (Linux). Desktop only (Settings → Downloads' folder:
+     * `DownloadSettingsUiState.folder` is null elsewhere), a no-op on the others.
      */
-    fun chooseFolder(title: String, initial: String?, onChosen: (String) -> Unit) {}
+    fun chooseFolder(title: String, initial: String?, onChosen: (String) -> Unit, onFailed: (portal: Boolean) -> Unit) {}
 
     /**
      * Shows the system's save dialog for a JSON file, [fileName] proposed, writes [text] into the chosen file as UTF-8

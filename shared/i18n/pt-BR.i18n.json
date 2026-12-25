@@ -1124,7 +1124,9 @@
         "hint": "Onde os novos downloads são salvos. Os downloads já salvos continuam onde estão.",
         "deviceStorage": "Armazenamento interno",
         "external": "Armazenamento externo",
-        "change": "Alterar pasta"
+        "change": "Alterar pasta",
+        "pickerFailed": "Não foi possível abrir o seletor de pastas.",
+        "pickerFailedPortal": "Não foi possível abrir o seletor de pastas. Talvez falte o pacote xdg-desktop-portal-gtk."
       },
       "transferHeader": "Download",
       "wifiOnly": "Baixar somente com Wi-Fi",

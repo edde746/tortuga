@@ -562,7 +562,8 @@ private class DesktopApp(private val start: CoreStart, private val boot: AppBoot
             window.scope.setClipboardText(text)
         }
 
-        override fun chooseFolder(title: String, initial: String?, onChosen: (String) -> Unit) = files.chooseDirectory(title, initial, onChosen)
+        override fun chooseFolder(title: String, initial: String?, onChosen: (String) -> Unit, onFailed: (portal: Boolean) -> Unit) =
+            files.chooseDirectory(title, initial, onChosen, failed = { onFailed(isLinux) })
 
         override val hasFileDialogs = true
 

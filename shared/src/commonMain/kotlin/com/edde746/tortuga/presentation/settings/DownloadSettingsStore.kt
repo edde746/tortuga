@@ -37,7 +37,7 @@ class DownloadSettingsStore internal constructor(
     /** The profile's settings: its subtitle languages, the default of the ones saved. */
     private val profileSettings: Flow<ProfileSettings>,
     parentScope: CoroutineScope,
-    /** The app's notice: a change wasn't saved. */
+    /** The app's notice: a change wasn't saved, the folder picker didn't open. */
     private val notice: (String) -> Unit,
 ) {
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
@@ -112,6 +112,15 @@ class DownloadSettingsStore internal constructor(
     /** New downloads go to the folder at [path], picked with the platform's folder picker ([DownloadSettingsUiState.folder]). */
     fun setFolder(path: String) {
         if (downloads.choosesFolder && path.isNotBlank()) downloads.setLocation(DownloadLocation.folder(path).id)
+    }
+
+    /**
+     * The platform's folder picker couldn't open, which a notice says; [portal]: a Linux desktop's portal shows it, and
+     * the notice names the package that has one.
+     */
+    fun chooseFolderFailed(portal: Boolean) {
+        val text = T.settings.downloads.location
+        notice(if (portal) text.pickerFailedPortal else text.pickerFailed)
     }
 
     /** One step up or down of downloads at once, within 1 to 3. */

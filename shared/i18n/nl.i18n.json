@@ -1103,7 +1103,9 @@
         "hint": "Waar nieuwe downloads worden opgeslagen. Downloads die al zijn opgeslagen, blijven waar ze staan.",
         "deviceStorage": "Interne opslag",
         "external": "Externe opslag",
-        "change": "Map wijzigen"
+        "change": "Map wijzigen",
+        "pickerFailed": "Het venster om een map te kiezen kon niet worden geopend.",
+        "pickerFailedPortal": "Het venster om een map te kiezen kon niet worden geopend. Mogelijk ontbreekt het pakket xdg-desktop-portal-gtk."
       },
       "transferHeader": "Downloaden",
       "wifiOnly": "Alleen downloaden via wifi",

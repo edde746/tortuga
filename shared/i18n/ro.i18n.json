@@ -1124,7 +1124,9 @@
         "hint": "Unde se salvează descărcările noi. Descărcările deja salvate rămân unde sunt.",
         "deviceStorage": "Stocare internă",
         "external": "Stocare externă",
-        "change": "Schimbă dosarul"
+        "change": "Schimbă dosarul",
+        "pickerFailed": "Fereastra de alegere a dosarului nu a putut fi deschisă.",
+        "pickerFailedPortal": "Fereastra de alegere a dosarului nu a putut fi deschisă. Este posibil să lipsească pachetul xdg-desktop-portal-gtk."
       },
       "transferHeader": "Descărcare",
       "wifiOnly": "Descarcă doar prin Wi-Fi",

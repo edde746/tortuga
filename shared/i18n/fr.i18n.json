@@ -1124,7 +1124,9 @@
         "hint": "Où sont enregistrés les nouveaux téléchargements. Ceux déjà enregistrés restent à leur emplacement actuel.",
         "deviceStorage": "Stockage interne",
         "external": "Stockage externe",
-        "change": "Changer de dossier"
+        "change": "Changer de dossier",
+        "pickerFailed": "Impossible d’ouvrir le sélecteur de dossier.",
+        "pickerFailedPortal": "Impossible d’ouvrir le sélecteur de dossier. Il manque peut-être le paquet xdg-desktop-portal-gtk."
       },
       "transferHeader": "Téléchargement",
       "wifiOnly": "Télécharger en Wi-Fi uniquement",

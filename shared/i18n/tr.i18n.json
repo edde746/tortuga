@@ -1103,7 +1103,9 @@
         "hint": "Yeni indirmelerin kaydedileceği yer. Önceden kaydedilmiş indirmeler oldukları yerde kalır.",
         "deviceStorage": "Dahili depolama",
         "external": "Harici depolama",
-        "change": "Klasörü değiştir"
+        "change": "Klasörü değiştir",
+        "pickerFailed": "Klasör seçme penceresi açılamadı.",
+        "pickerFailedPortal": "Klasör seçme penceresi açılamadı. xdg-desktop-portal-gtk paketi eksik olabilir."
       },
       "transferHeader": "İndirme",
       "wifiOnly": "Yalnızca Wi-Fi ile indir",

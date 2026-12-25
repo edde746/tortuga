@@ -1082,7 +1082,9 @@
         "hint": "新しいダウンロードの保存先です。保存済みのダウンロードは移動されません。",
         "deviceStorage": "内部ストレージ",
         "external": "外部ストレージ",
-        "change": "フォルダーを変更"
+        "change": "フォルダーを変更",
+        "pickerFailed": "フォルダーの選択画面を開けませんでした。",
+        "pickerFailedPortal": "フォルダーの選択画面を開けませんでした。パッケージxdg-desktop-portal-gtkがインストールされていない可能性があります。"
       },
       "transferHeader": "ダウンロード",
       "wifiOnly": "Wi-Fi接続時のみダウンロード",

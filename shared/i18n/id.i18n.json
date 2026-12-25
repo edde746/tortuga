@@ -1082,7 +1082,9 @@
         "hint": "Tempat unduhan baru disimpan. Unduhan yang sudah tersimpan tetap di tempatnya.",
         "deviceStorage": "Penyimpanan internal",
         "external": "Penyimpanan eksternal",
-        "change": "Ubah folder"
+        "change": "Ubah folder",
+        "pickerFailed": "Pemilih folder tidak dapat dibuka.",
+        "pickerFailedPortal": "Pemilih folder tidak dapat dibuka. Paket xdg-desktop-portal-gtk mungkin belum terpasang."
       },
       "transferHeader": "Pengunduhan",
       "wifiOnly": "Unduh hanya via Wi-Fi",

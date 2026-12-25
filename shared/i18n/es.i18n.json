@@ -1124,7 +1124,9 @@
         "hint": "Dónde se guardan las descargas nuevas. Las que ya están guardadas se quedan donde están.",
         "deviceStorage": "Almacenamiento interno",
         "external": "Almacenamiento externo",
-        "change": "Cambiar carpeta"
+        "change": "Cambiar carpeta",
+        "pickerFailed": "No se pudo abrir el selector de carpetas.",
+        "pickerFailedPortal": "No se pudo abrir el selector de carpetas. Puede que falte el paquete xdg-desktop-portal-gtk."
       },
       "transferHeader": "Descarga",
       "wifiOnly": "Descargar solo con Wi-Fi",

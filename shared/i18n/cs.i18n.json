@@ -1124,7 +1124,9 @@
         "hint": "Kam se ukládají nová stažená videa. Už uložená videa zůstanou tam, kde jsou.",
         "deviceStorage": "Interní úložiště",
         "external": "Externí úložiště",
-        "change": "Změnit složku"
+        "change": "Změnit složku",
+        "pickerFailed": "Výběr složky se nepodařilo otevřít.",
+        "pickerFailedPortal": "Výběr složky se nepodařilo otevřít. Možná chybí balíček xdg-desktop-portal-gtk."
       },
       "transferHeader": "Stahování",
       "wifiOnly": "Stahovat jen přes Wi-Fi",

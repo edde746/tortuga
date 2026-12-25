@@ -1145,7 +1145,9 @@
         "hint": "Gdzie zapisywane są nowe pobrane pliki. Pliki już pobrane pozostają na swoim miejscu.",
         "deviceStorage": "Pamięć wewnętrzna",
         "external": "Pamięć zewnętrzna",
-        "change": "Zmień folder"
+        "change": "Zmień folder",
+        "pickerFailed": "Nie udało się otworzyć okna wyboru folderu.",
+        "pickerFailedPortal": "Nie udało się otworzyć okna wyboru folderu. Być może brakuje pakietu xdg-desktop-portal-gtk."
       },
       "transferHeader": "Pobieranie",
       "wifiOnly": "Pobieraj tylko przez Wi-Fi",

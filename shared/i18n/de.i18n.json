@@ -1103,7 +1103,9 @@
         "hint": "Wo neue Downloads gespeichert werden. Bereits gespeicherte Downloads bleiben, wo sie sind.",
         "deviceStorage": "Interner Speicher",
         "external": "Externer Speicher",
-        "change": "Ordner ändern"
+        "change": "Ordner ändern",
+        "pickerFailed": "Die Ordnerauswahl konnte nicht geöffnet werden.",
+        "pickerFailedPortal": "Die Ordnerauswahl konnte nicht geöffnet werden. Möglicherweise fehlt das Paket xdg-desktop-portal-gtk."
       },
       "transferHeader": "Herunterladen",
       "wifiOnly": "Nur über WLAN herunterladen",

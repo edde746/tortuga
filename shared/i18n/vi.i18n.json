@@ -1082,7 +1082,9 @@
         "hint": "Nơi lưu nội dung tải xuống mới. Nội dung đã tải xuống vẫn được giữ nguyên vị trí.",
         "deviceStorage": "Bộ nhớ trong",
         "external": "Bộ nhớ ngoài",
-        "change": "Đổi thư mục"
+        "change": "Đổi thư mục",
+        "pickerFailed": "Không thể mở hộp thoại chọn thư mục.",
+        "pickerFailedPortal": "Không thể mở hộp thoại chọn thư mục. Có thể thiếu gói xdg-desktop-portal-gtk."
       },
       "transferHeader": "Tải xuống",
       "wifiOnly": "Chỉ tải xuống qua Wi-Fi",

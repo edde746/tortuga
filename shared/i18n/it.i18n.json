@@ -1124,7 +1124,9 @@
         "hint": "Dove vengono salvati i nuovi download. I download già salvati restano dove sono.",
         "deviceStorage": "Memoria interna",
         "external": "Memoria esterna",
-        "change": "Cambia cartella"
+        "change": "Cambia cartella",
+        "pickerFailed": "Impossibile aprire la selezione della cartella.",
+        "pickerFailedPortal": "Impossibile aprire la selezione della cartella. Potrebbe mancare il pacchetto xdg-desktop-portal-gtk."
       },
       "transferHeader": "Scaricamento",
       "wifiOnly": "Scarica solo con Wi-Fi",

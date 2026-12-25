@@ -1103,7 +1103,9 @@
         "hint": "Var nya nedladdningar sparas. Nedladdningar som redan har sparats ligger kvar där de är.",
         "deviceStorage": "Intern lagring",
         "external": "Extern lagring",
-        "change": "Byt mapp"
+        "change": "Byt mapp",
+        "pickerFailed": "Det gick inte att öppna mappväljaren.",
+        "pickerFailedPortal": "Det gick inte att öppna mappväljaren. Paketet xdg-desktop-portal-gtk kanske saknas."
       },
       "transferHeader": "Nedladdning",
       "wifiOnly": "Ladda ned bara via Wi-Fi",

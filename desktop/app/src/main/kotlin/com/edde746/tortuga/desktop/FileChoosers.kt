@@ -2,6 +2,7 @@ package com.edde746.tortuga.desktop
 
 import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.ui.app.SaveResult
+import dev.edde746.desktop.DialogAlreadyOpenException
 import dev.edde746.desktop.FileDialogs
 import dev.edde746.desktop.FileType
 import java.io.ByteArrayOutputStream
@@ -39,9 +40,10 @@ internal class FileChoosers(private val window: AppWindow) : AutoCloseable {
 
     /**
      * The folder picker of Settings → Downloads' folder, titled [title], opened at [initial] where that folder exists:
-     * [chosen] gets the picked folder's absolute path, nothing when the user cancels or the dialog fails (logged).
+     * [chosen] gets the picked folder's absolute path, nothing when the user cancels. [failed] when the dialog fails,
+     * but for one asked for while another is open, which stays the answer to both.
      */
-    fun chooseDirectory(title: String, initial: String?, chosen: (String) -> Unit) {
+    fun chooseDirectory(title: String, initial: String?, chosen: (String) -> Unit, failed: () -> Unit) {
         open = Request("FOLDER", title, null)
         dialogs.value.chooseDirectory(
             title, initial,
@@ -52,6 +54,7 @@ internal class FileChoosers(private val window: AppWindow) : AutoCloseable {
             failed = { e ->
                 open = null
                 Log.w(TAG) { "The folder picker failed: ${e.javaClass.simpleName}" }
+                if (e !is DialogAlreadyOpenException) failed()
             },
         )
     }

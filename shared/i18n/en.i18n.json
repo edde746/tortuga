@@ -1103,7 +1103,9 @@
         "hint": "Where new downloads are saved. Downloads already saved stay where they are.",
         "deviceStorage": "Internal storage",
         "external": "External storage",
-        "change": "Change folder"
+        "change": "Change folder",
+        "pickerFailed": "The folder picker couldn't be opened.",
+        "pickerFailedPortal": "The folder picker couldn't be opened. The package xdg-desktop-portal-gtk may be missing."
       },
       "transferHeader": "Downloading",
       "wifiOnly": "Download on Wi-Fi only",

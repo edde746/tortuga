@@ -52,7 +52,7 @@ internal fun DownloadSettingsRoute(store: DownloadSettingsStore) {
         state = state,
         onChoose = store::choose,
         onToggle = store::toggle,
-        onChangeFolder = { folder -> platform.chooseFolder(folder.changeLabel, folder.path.ifBlank { null }, store::setFolder) },
+        onChangeFolder = { folder -> platform.chooseFolder(folder.changeLabel, folder.path.ifBlank { null }, store::setFolder, store::chooseFolderFailed) },
         onStepAtOnce = store::stepAtOnce,
         onOpenLanguages = store::openLanguages,
         onUseProfileLanguages = store::useProfileLanguages,

@@ -101,6 +101,21 @@ class DownloadSettingsStoreTest {
         assertEquals(picked, state.folder?.path)
     }
 
+    /** A folder picker that can't open says so, naming the portal's package on Linux, and leaves the folder alone. */
+    @Test
+    fun aFolderPickerThatCantOpenSaysSo() {
+        for ((portal, text) in listOf(false to text.location.pickerFailed, true to text.location.pickerFailedPortal)) downloadsTest { h ->
+            installOn(h, object : DownloadPlatform by h.platform {
+                override val choosesFolder: Boolean = true
+            })
+            val store = h.store()
+            store.chooseFolderFailed(portal)
+            h.settle()
+            assertEquals(text, h.graph.menuNotices.value[h.profileId])
+            assertEquals(h.root.toString(), store.state.value.folder?.path)
+        }
+    }
+
     @Test
     fun anAndroidDeviceWithAnSdCardChoosesWhereDownloadsGo() = downloadsTest { h ->
         val internal = h.platform.locationList.single()
