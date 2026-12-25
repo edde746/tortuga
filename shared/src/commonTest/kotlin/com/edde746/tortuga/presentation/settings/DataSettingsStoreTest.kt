@@ -52,7 +52,7 @@ class DataSettingsStoreTest {
         val data = LocalData(inMemoryDatabase(), { nowMillis + clockAheadMillis }, dispatcher, HybridClock.DEFAULT_MAX_DRIFT_MILLIS)
         val seeded = mutableListOf<String>()
         val store = DataSettingsStore(
-            data.profiles, data.transfer, "1.0.0", { nowMillis }, { utcOffset }, dispatcher,
+            "open", data.profiles, data.transfer, "1.0.0", { nowMillis }, { utcOffset }, dispatcher,
             { seedAddons(it); seeded += it }, scope.backgroundScope,
         )
         val state get() = store.state.value
@@ -152,6 +152,32 @@ class DataSettingsStoreTest {
         assertNull(f.state.review)
         assertFalse(f.state.working)
         source.data.close()
+        f.data.close()
+    }
+
+    /** A file is read by whoever has it: a profile another person locked goes into none from here, nor is written to. */
+    @Test
+    fun aLockedProfileOfAnotherTakesNoPartInAnExportOrAnImport() = runTest {
+        val f = Fixture(this)
+        f.data.profiles.create("Ana", null)
+        val locked = f.data.profiles.create("Ben", null)
+        f.data.library.addToLibrary(locked.id, movie())
+        runCurrent()
+        val both = exportText(f)
+
+        f.data.profiles.setPin(locked.id, "1234")
+        runCurrent()
+        val text = exportText(f)
+        assertFalse("Ben" in text)
+        assertFalse(movie().name in text)
+
+        f.data.library.removeFromLibrary(locked.id, movie().id)
+        val before = f.data.library.item(locked.id, movie().id)
+        f.store.open(both)
+        runCurrent()
+        f.store.confirmImport()
+        runCurrent()
+        assertEquals(before, f.data.library.item(locked.id, movie().id))
         f.data.close()
     }
 

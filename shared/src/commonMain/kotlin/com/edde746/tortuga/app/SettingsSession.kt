@@ -157,7 +157,7 @@ class SettingsSession internal constructor(private val app: AppSession, private 
 
     /** The export and import section's store, created on first use; null on a kids profile or once released. */
     val data: DataSettingsStore?
-        get() = dataStore ?: if (released || app.kidsActive) null else app.graph.dataSettingsStore().also { dataStore = it }
+        get() = dataStore ?: if (released || app.kidsActive) null else app.graph.dataSettingsStore(app.profileId).also { dataStore = it }
 
     /** The Addons section's store, created on first use; null on a kids profile or once released. */
     val addons: AddonsStore?

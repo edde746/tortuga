@@ -36,15 +36,19 @@ private const val TAG = "DataTransfer"
  * Settings → Export and import: exports the ticked categories of the ticked
  * profiles to Tortuga's file, and imports such a file after the user reviewed it (which categories, which profiles,
  * and where each goes). The file is built and read on [work] and written to the database in one transaction; the
- * platform only saves and opens it ([DataSettingsUiState]). Neither the file nor its addon links are ever logged.
+ * platform only saves and opens it ([DataSettingsUiState]). Neither the file nor its addon links are ever logged. A
+ * profile with a PIN is left out, of the export and of where an import goes, but for the running one, whose PIN was
+ * entered: its data is read and written only from within it.
  *
  * Call everything on the main thread; [release] ends it.
  *
+ * @param profileId the running profile.
  * @param utcOffset the device time zone's offset from UTC at an instant (milliseconds since the epoch), in seconds:
  *   the export's file name and an opened file's export date are the device's dates.
  * @param seedAddons gives a profile the import created the default addons, unless the import gave it some.
  */
 class DataSettingsStore internal constructor(
+    private val profileId: String,
     private val profiles: ProfileRepository,
     private val transfer: DataTransfer,
     private val appVersion: String,
@@ -56,6 +60,7 @@ class DataSettingsStore internal constructor(
 ) {
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
 
+    /** The account's profiles, once read; [unlocked] of them take part. */
     private var local: List<Profile>? = null
     private var exportCategories: Set<DataCategory> = DataCategory.entries.toSet()
     private var exportExcluded: Set<String> = emptySet()
@@ -145,7 +150,7 @@ class DataSettingsStore internal constructor(
             val ids = local.orEmpty().mapTo(HashSet()) { it.id }
             opened = file
             importCategories = file.categories.toSet()
-            importProfiles = file.profiles.mapTo(HashSet()) { it.first }
+            importProfiles = file.profiles.map { it.first }.filterTo(HashSet()) { it !in lockedIds() }
             importTargets = file.profiles.filter { it.first !in ids }.associate { it.first to DataImportProfileRow.NEW_PROFILE }
         }
     }
@@ -238,7 +243,12 @@ class DataSettingsStore internal constructor(
         }
     }
 
-    private fun exportProfileIds(): Set<String> = local.orEmpty().map { it.id }.filterTo(HashSet()) { it !in exportExcluded }
+    /** The profiles that take part: without a PIN, or running. */
+    private fun unlocked(): List<Profile> = local.orEmpty().filter { !it.hasPin || it.id == profileId }
+
+    private fun lockedIds(): Set<String> = local.orEmpty().filter { it.hasPin && it.id != profileId }.mapTo(HashSet()) { it.id }
+
+    private fun exportProfileIds(): Set<String> = unlocked().map { it.id }.filterTo(HashSet()) { it !in exportExcluded }
 
     private fun refusal(reason: Reason): String = when (reason) {
         Reason.NOT_TORTUGA -> T.settings.data.notTortuga
@@ -252,16 +262,16 @@ class DataSettingsStore internal constructor(
 
     private fun buildState(): DataSettingsUiState {
         val text = T.settings.data
-        val profiles = local
+        val profiles = unlocked()
         val ticked = exportProfileIds()
         return DataSettingsUiState(
-            loading = profiles == null,
+            loading = local == null,
             exportHeader = text.exportHeader,
             exportCategories = DataCategory.entries.map { category ->
                 DataCategoryRow(category, SettingToggleRow("export.${category.name}", categoryTitle(category), categoryHint(category), category in exportCategories))
             },
             profilesHeader = text.profilesHeader,
-            exportProfiles = profiles.orEmpty().takeIf { it.size > 1 }.orEmpty().map {
+            exportProfiles = profiles.takeIf { it.size > 1 }.orEmpty().map {
                 DataProfileRow(it.id, SettingToggleRow("export.profile.${it.id}", it.name, null, it.id in ticked))
             },
             privacyNote = text.privateNote.takeIf { DataCategory.ADDONS in exportCategories || DataCategory.STREAMS in exportCategories },
@@ -281,7 +291,8 @@ class DataSettingsStore internal constructor(
 
     private fun review(file: TransferFile): DataImportReview {
         val text = T.settings.data
-        val here = local.orEmpty()
+        val here = unlocked()
+        val locked = lockedIds()
         val exported = file.exportedInstant()
         return DataImportReview(
             title = text.reviewTitle,
@@ -296,7 +307,7 @@ class DataSettingsStore internal constructor(
                 DataCategoryRow(category, SettingToggleRow("review.${category.name}", categoryTitle(category), countText(category, count), category in importCategories))
             },
             profilesHeader = text.profilesHeader,
-            profiles = file.profiles.map { (id, body) ->
+            profiles = file.profiles.filter { it.first !in locked }.map { (id, body) ->
                 val same = here.firstOrNull { it.id == id }
                 val ticked = id in importProfiles
                 DataImportProfileRow(

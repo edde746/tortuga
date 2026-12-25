@@ -137,10 +137,11 @@ fun AppGraph.homeSettingsStore(profileId: String, offersFiles: Boolean): HomeSet
 )
 
 /**
- * Export and import of the account's profiles as a file; a profile the import creates gets the default addons unless
- * the file gave it some, as a profile created here does ([AppGraph.createProfile]).
+ * Export and import of the account's profiles as a file, from within [profileId]; a profile the import creates gets the
+ * default addons unless the file gave it some, as a profile created here does ([AppGraph.createProfile]).
  */
-fun AppGraph.dataSettingsStore(): DataSettingsStore = DataSettingsStore(
+fun AppGraph.dataSettingsStore(profileId: String): DataSettingsStore = DataSettingsStore(
+    profileId = profileId,
     profiles = data.profiles,
     transfer = data.transfer,
     appVersion = appVersion,
