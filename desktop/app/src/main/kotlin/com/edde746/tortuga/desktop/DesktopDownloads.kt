@@ -23,10 +23,8 @@ import java.util.concurrent.TimeUnit
  * tell a metered network: no Wi-Fi only setting.
  */
 internal class DesktopDownloads(http: HttpClient, private val root: Path) : DownloadPlatform {
-    override fun locations(): List<DownloadLocation> {
-        val path = root.toAbsolutePath().toString()
-        return listOf(DownloadLocation.folder(path).copy(removable = false))
-    }
+    /** Like a folder the user picked, [root] can go away: the Videos folder may be on another drive or a share. */
+    override fun locations(): List<DownloadLocation> = listOf(DownloadLocation.folder(root.toAbsolutePath().toString()))
 
     override val choosesFolder: Boolean = true
 

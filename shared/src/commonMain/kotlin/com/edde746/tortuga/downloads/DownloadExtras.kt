@@ -38,11 +38,14 @@ import kotlin.time.Duration.Companion.seconds
  */
 internal class DownloadExtras(private val env: DownloadEnv) {
     /**
-     * Saves what [id] misses. [metas]: the saved metas read so far, by meta id (null when there is none), with the
-     * artwork saved since: a title's (a long series' is megabytes) is read once for all of its downloads.
+     * Saves what the completed [id] misses, unless its location isn't there: folders made where a drive belongs would
+     * pass for the drive's own ([DownloadEnv.presentPath]). [metas]: the saved metas read so far, by meta id (null when
+     * there is none), with the artwork saved since: a title's (a long series' is megabytes) is read once for all of its
+     * downloads.
      */
     suspend fun save(id: Long, metas: MutableMap<String, SavedMeta?>) {
         val row = env.repo.download(id) ?: return
+        if (env.presentPath(row.locationId, row.relativePath) == null) return
         if (!row.artworkSaved) env.repo.setArtworkSaved(row.id, saveArtwork(row, metas))
         if (!row.subtitlesSaved) env.repo.setSubtitlesSaved(row.id, saveSubtitles(row))
     }
@@ -79,7 +82,8 @@ internal class DownloadExtras(private val env: DownloadEnv) {
         // A saved meta that can't be read names no artwork: it stays missing until the meta is saved again (the next
         // download of the title, a Keep synced run) and is fetched then.
         val meta = saved.meta ?: return false
-        val directory = env.locationPath(saved.locationId) ?: return false
+        // It can be another location than the download's.
+        val directory = env.presentPath(saved.locationId, null) ?: return false
         var complete = true
         val added = mutableMapOf<String, String>()
         for (url in meta.pictureUrls(row.videoId)) {

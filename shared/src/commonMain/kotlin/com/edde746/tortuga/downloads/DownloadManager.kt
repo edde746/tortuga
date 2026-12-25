@@ -1081,6 +1081,7 @@ class DownloadManager internal constructor(
         val selected = mutableLocations.value.selected
         if (row.locationId == selected) return
         if (row.failure?.kind != DownloadFailureKind.FILE_TOO_LARGE && env.presentPath(row.locationId, row.relativePath) != null) return
+        if (row.stream == DownloadStream.None) return
         Log.i(TAG) { "download ${row.id}: moved from its location to the one chosen now" }
         repo.move(row.id, selected)
     }

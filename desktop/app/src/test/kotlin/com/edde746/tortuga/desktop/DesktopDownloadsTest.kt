@@ -56,6 +56,7 @@ class DesktopDownloadsTest {
         val location = DesktopDownloads(http, root).locations().single()
         assertEquals(root.absolutePathString(), DownloadLocation.folderPath(location.id))
         assertEquals(root.absolutePathString(), location.path)
+        assertTrue(location.removable, "the Videos folder can be on a drive that goes away")
     }
 
     @Test

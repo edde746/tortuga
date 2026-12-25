@@ -35,6 +35,20 @@ class DownloadLocationsTest {
         return id
     }
 
+    /** A download of [videoId] an earlier session completed at [locationId], as `Movies/<videoId>.mkv`. */
+    private suspend fun DownloadsHarness.completed(metaId: String, videoId: String, locationId: String): Long {
+        val repo = data.downloads
+        val meta = if (metaId == SHOW.id) SHOW else FILM
+        val new = NewDownload(
+            type = meta.type, metaId = metaId, videoId = videoId, title = meta.name, year = null, episodeTitle = null, season = null,
+            episode = null, poster = null, thumbnail = null, stream = cdnChoice("$videoId.mkv"), locationId = locationId, keepSynced = metaId == SHOW.id,
+        )
+        val id = repo.enqueue(profileId, new, meta).id
+        repo.setPath(id, "Movies/$videoId.mkv")
+        repo.complete(id, 1000, null)
+        return id
+    }
+
     private fun touch(path: Path) {
         path.parent?.let { SystemFileSystem.createDirectories(it) }
         SystemFileSystem.sink(path).buffered().use { it.writeString("x") }
@@ -133,6 +147,48 @@ class DownloadLocationsTest {
         assertTrue(SystemFileSystem.exists(others))
     }
 
+    /** A PC's Videos folder can be on a drive that isn't there at the launch. */
+    @Test
+    fun aPcsDefaultFolderWhoseDriveIsAwayKeepsItsDownloadsAndTheOnesDeletedGoOnceItIsBack() = downloadsTest(fake = true) { h ->
+        val folder = DownloadLocation.folder(Path(h.root, "Videos").toString())
+        h.platform.choosesFolder = true
+        h.platform.locationList = listOf(folder)
+        val film = h.completed(FILM.id, FILM.id, folder.id)
+        val episode = h.completed(SHOW.id, "tt0903747:1:1", folder.id)
+        val files = listOf(FILM.id, "tt0903747:1:1").map { Path(folder.path, "Movies", "$it.mkv") }
+        files.forEach(::touch)
+        val away = Path(h.root, "away")
+        SystemFileSystem.atomicMove(Path(folder.path), away)
+
+        val manager = h.install()
+        assertEquals(listOf<DownloadStatus?>(DownloadStatus.COMPLETED, DownloadStatus.COMPLETED), listOf(film, episode).map { h.download(it)?.status })
+        manager.delete(h.profileId, film)
+        h.settle()
+
+        SystemFileSystem.atomicMove(away, Path(folder.path))
+        manager.refreshStorage()
+        h.settle()
+        assertEquals(files.drop(1), files.filter(SystemFileSystem::exists))
+        assertNotNull(manager.localVideo(h.profileId, SHOW.id, "tt0903747:1:1"))
+    }
+
+    @Test
+    fun resumeAllLeavesAnEpisodeWithoutAStreamWaitingForAPickWhenItsCardIsGone() = downloadsTest(fake = true) { h ->
+        h.serveCdn(bytes)
+        h.serveStreams { videoId -> if (videoId.endsWith(":1:2")) emptyList() else listOf(urlStream("https://cdn.example/$videoId.mkv")) }
+        h.platform.locationList = listOf(h.device, h.card)
+        h.data.deviceSettings.set(DeviceSetting.DownloadLocation, h.card.id)
+        val manager = h.install()
+        manager.enqueueEpisodes(h.profileId, SHOW, season = 1, SeasonPick.ALL, reference = null)
+        h.settle()
+        h.platform.locationList = listOf(h.device)
+
+        manager.resumeAll(h.profileId)
+        h.settle()
+
+        assertEquals(DownloadFailure(DownloadFailureKind.NO_STREAM), manager.all.value.single { it.videoId == "tt0903747:1:2" }.failure)
+    }
+
     @Test
     fun theLaunchDeletesWhatAResetLeftInTheDevicesOwnStorageAlone() = downloadsTest(fake = true) { h ->
         h.platform.locationList = listOf(h.device, h.card)
@@ -159,19 +215,8 @@ class DownloadLocationsTest {
         h.serveStreams { videoId -> listOf(urlStream("https://cdn.example/$videoId.mkv")) }
         h.platform.locationList = listOf(h.device, h.card)
         val repo = h.data.downloads
-        suspend fun completed(metaId: String, videoId: String, locationId: String): Long {
-            val meta = if (metaId == SHOW.id) SHOW else FILM
-            val new = NewDownload(
-                type = meta.type, metaId = metaId, videoId = videoId, title = meta.name, year = null, episodeTitle = null, season = null,
-                episode = null, poster = null, thumbnail = null, stream = cdnChoice("$videoId.mkv"), locationId = locationId, keepSynced = metaId == SHOW.id,
-            )
-            val id = repo.enqueue(h.profileId, new, meta).id
-            repo.setPath(id, "Movies/$videoId.mkv")
-            repo.complete(id, 1000, null)
-            return id
-        }
-        val episode = completed(SHOW.id, "tt0903747:1:1", h.device.id)
-        val film = completed(FILM.id, FILM.id, h.card.id)
+        val episode = h.completed(SHOW.id, "tt0903747:1:1", h.device.id)
+        val film = h.completed(FILM.id, FILM.id, h.card.id)
         repo.setRule(h.profileId, SHOW.id, "series", 1, SHOW.name, null)
         h.network(online = false)
 
