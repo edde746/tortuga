@@ -15,7 +15,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasStateDescription
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -100,7 +100,10 @@ class GuideScreenTest {
         assertEquals(placed["guide.programme.0.0"], placed["guide.selected"], "the opening programme isn't picked")
     }
 
-    /** A screen reader hears which programme is on now and which one is picked, and nothing of the others. */
+    /**
+     * A screen reader hears which programme is on now and which one is picked, also of one that is both (a state
+     * description would replace TalkBack's "Selected"), and nothing of the others.
+     */
     @Test
     fun aProgrammeSaysThatItIsOnNowAndThatItIsPicked() = runComposeUiTest {
         val guide = twoChannels(secondHasProgrammes = true)
@@ -116,9 +119,12 @@ class GuideScreenTest {
                 }
             }
         }
-        onNode(hasClickAction() and hasText("first 0")).assert(hasStateDescription(T.guide.onNow)).assertIsSelected()
-        onNode(hasClickAction() and hasText("second 0"))
+        onNode(hasClickAction() and hasText("first 0"))
+            .assert(hasContentDescription(T.guide.onNow, substring = true))
             .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
+            .assertIsSelected()
+        onNode(hasClickAction() and hasText("second 0"))
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
             .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Selected))
     }
 

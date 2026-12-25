@@ -56,8 +56,8 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -605,7 +605,8 @@ private fun Cell(
         modifier = modifier
             .onFocusChanged { focused = it.isFocused }
             .then(if (picked) Modifier.layoutProbe("guide.selected", reportsFocus = false) else Modifier)
-            .then(if (onAir) Modifier.semantics { stateDescription = T.guide.onNow } else Modifier),
+            // No state description: TalkBack would say it in place of "Selected".
+            .then(if (onAir) Modifier.semantics { contentDescription = listOf(title, T.guide.onNow, time).joinToString(T.detail.listSeparator) } else Modifier),
         shape = MaterialTheme.shapes.small,
         color = when {
             pickedFill -> MaterialTheme.colorScheme.primary
