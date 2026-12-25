@@ -62,7 +62,7 @@ internal class AppWindow(private val test: TestLaunch?) {
     private val ended = CountDownLatch(1)
     private val slot = mutableStateOf<@Composable () -> Unit>({})
 
-    /** The placement fullscreen leaves to (normal or maximized); the UI thread's. */
+    /** The placement fullscreen leaves to: the last one the window showed in out of it, whoever entered it; the UI thread's. */
     private var beforeFullscreen = WindowPlacementMode.Normal
 
     /** The placement the window shows in while it isn't minimized, which a restore brings back. */
@@ -166,7 +166,10 @@ internal class AppWindow(private val test: TestLaunch?) {
                 slot.value()
                 Icons()
                 LaunchedEffect(Unit) {
-                    snapshotFlow { state.placementMode }.filter { it != WindowPlacementMode.Minimized }.collect { restoresTo = it }
+                    snapshotFlow { state.placementMode }.filter { it != WindowPlacementMode.Minimized }.collect {
+                        restoresTo = it
+                        if (it != WindowPlacementMode.Fullscreen) beforeFullscreen = it
+                    }
                 }
                 if (test != null) {
                     // Marked at the next frame's start, as the report's other milestones are.
@@ -204,7 +207,6 @@ internal class AppWindow(private val test: TestLaunch?) {
     /** Enters or leaves fullscreen, back to the placement it had before. On the UI thread. */
     fun setFullscreen(fullscreen: Boolean) {
         if (fullscreen == isFullscreen) return
-        if (fullscreen) beforeFullscreen = state.placementMode.takeIf { it == WindowPlacementMode.Maximized } ?: WindowPlacementMode.Normal
         val mode = if (fullscreen) WindowPlacementMode.Fullscreen else beforeFullscreen
         restoresTo = mode
         state.placementMode = mode
