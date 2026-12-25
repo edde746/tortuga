@@ -32,14 +32,12 @@ import kotlin.time.Duration.Companion.seconds
 
 /** Playback reports and watched marks as the services get them. */
 class TrackerCoordinatorTest {
-    private var fixture: TrackerFixture? = null
+    private val fixtures = mutableListOf<TrackerFixture>()
 
     @AfterTest
-    fun close() {
-        fixture?.close()
-    }
+    fun close() = fixtures.forEach { it.close() }
 
-    private fun kotlinx.coroutines.test.TestScope.fixture() = TrackerFixture(this).also { fixture = it }
+    private fun kotlinx.coroutines.test.TestScope.fixture() = TrackerFixture(this).also { fixtures += it }
 
     /** A 1000 s kitsu anime episode (`kitsu:100:3`), which Trakt knows as `tt5626028` S1E3. */
     private val anime = MetaItem(
@@ -190,30 +188,36 @@ class TrackerCoordinatorTest {
         assertEquals(emptyList(), f.queued(), "both took the stop")
     }
 
-    /** Credits at 85 % count the film before the profile's 95 %, from where Simkl and MDBList record a stop, Trakt from 80 %. */
+    /**
+     * Credits at 85 % count the film before the profile's 95 %, from where Simkl and MDBList record a stop, Trakt from
+     * 80 %. A profile's 40 % counts it before any of them does: Simkl and MDBList take no threshold below 50 %.
+     */
     @Test
     fun aStopShortOfTheServicesThresholdLeavesTheWatchQueuedUntilItIsRecorded() = runTest {
-        val f = fixture()
         val services = listOf(TRAKT, SIMKL, MDBLIST)
-        for (service in services) f.connect(service)
-        f.data.settings.set(f.profileId, com.edde746.tortuga.data.settings.ProfileSetting.WatchedThresholdPercent, 95)
-        fun at(second: Int) = PlaybackPosition(second * 1000L, 1_000_000, creditsStartMillis = 850_000)
-        f.observer.onVideoStarted(movieMeta(), "tt0111161", at(0), playing = true)
-        f.observer.onPosition(at(860))
-        f.drain()
-        assertEquals(3, f.queued().size)
-        for (service in services) f.tracker(service).latency = 2_100.milliseconds
-        f.observer.onVideoStopped(at(860))
-        // The app quits between the stop and the history write behind it.
-        f.hub.settle()
-        assertEquals(
-            setOf("simkl simkl|movie|imdb=tt0111161 watched=true attempts=0", "mdblist mdblist|movie|imdb=tt0111161 watched=true attempts=0"),
-            f.queued().toSet(),
-        )
-        f.drain()
-        assertEquals(emptyList(), f.queued())
-        assertEquals(setOf<Int?>(95), f.log.mapTo(HashSet()) { it.watchedPercent }, "every report carries the profile's threshold")
-        assertEquals(List(3) { "reconcile 86" }, services.map { f.calls(it).last() })
+        for ((threshold, stop, unrecorded) in listOf(Triple(95, 86, listOf(SIMKL, MDBLIST)), Triple(40, 45, services))) {
+            val f = fixture()
+            for (service in services) f.connect(service)
+            f.data.settings.set(f.profileId, com.edde746.tortuga.data.settings.ProfileSetting.WatchedThresholdPercent, threshold)
+            fun at(percent: Int) = PlaybackPosition(percent * 10_000L, 1_000_000, creditsStartMillis = 850_000)
+            f.observer.onVideoStarted(movieMeta(), "tt0111161", at(0), playing = true)
+            f.observer.onPosition(at(stop))
+            f.drain()
+            assertEquals(3, f.queued().size)
+            for (service in services) f.tracker(service).latency = 2_100.milliseconds
+            f.observer.onVideoStopped(at(stop))
+            // The app quits between the stop and the history write behind it.
+            f.hub.settle()
+            assertEquals(
+                unrecorded.mapTo(HashSet()) { "${it.id} ${it.id}|movie|imdb=tt0111161 watched=true attempts=0" },
+                f.queued().toSet(),
+                "at $threshold %",
+            )
+            f.drain()
+            assertEquals(emptyList(), f.queued())
+            assertEquals(setOf<Int?>(threshold), f.log.mapTo(HashSet()) { it.watchedPercent }, "every report carries the profile's threshold")
+            assertEquals(List(3) { "reconcile $stop" }, services.map { f.calls(it).last() })
+        }
     }
 
     /** A quit doesn't wait for the entry behind the stop, which the service's spacing holds back. */
@@ -598,7 +602,7 @@ class TrackerCoordinatorTest {
                 AnimeListEntry(18886, 424536, SeasonRef.of(2), tmdbTvId = 209867, tmdbSeason = SeasonRef.of(1), tmdbOffset = 28),
             ),
         )
-        val f = TrackerFixture(this, idResolver = StremioTrackerIdResolver(mappings)).also { fixture = it }
+        val f = TrackerFixture(this, idResolver = StremioTrackerIdResolver(mappings)).also { fixtures += it }
         val services = listOf(TRAKT, MDBLIST, SIMKL)
         for (service in services) f.connect(service)
         f.tracker(TRAKT).failNext("watched", TrackerException.Api(TRAKT, 500))
@@ -623,7 +627,7 @@ class TrackerCoordinatorTest {
     /** Simkl reads a season as TVDB's unless it is told: also of a mark that waited in the queue. */
     @Test
     fun aTmdbAddonsNumbersAreSentAsTmdbs() = runTest {
-        val f = TrackerFixture(this, idResolver = StremioTrackerIdResolver(FixtureMappings())).also { fixture = it }
+        val f = TrackerFixture(this, idResolver = StremioTrackerIdResolver(FixtureMappings())).also { fixtures += it }
         f.connect(SIMKL)
         val show = seriesMeta("tt0944947", 2).let { it.copy(preview = it.preview.copy(id = "tmdb:1399")) }
         f.tracker(SIMKL).failNext("watched", TrackerException.Api(SIMKL, 503))

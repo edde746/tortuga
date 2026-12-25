@@ -1674,9 +1674,12 @@ class TrackerCoordinator internal constructor(
 
         const val SEEK_JUMP_MILLIS = 5_000L
 
-        /** The percentage from which [service] records a watch from a stop reported with the profile's [thresholdPercent]. */
+        /**
+         * The percentage from which [service] records a watch from a stop reported with the profile's [thresholdPercent]:
+         * Trakt has its own, Simkl and MDBList take the profile's from 50 up.
+         */
         private fun recordsStopFrom(service: TrackerService, thresholdPercent: Int): Int =
-            if (service == TrackerService.TRAKT) 80 else thresholdPercent
+            if (service == TrackerService.TRAKT) 80 else thresholdPercent.coerceAtLeast(50)
 
         /** The player reports a state several times around one change. */
         val DUPLICATE_STATE_DEBOUNCE = 1.seconds
