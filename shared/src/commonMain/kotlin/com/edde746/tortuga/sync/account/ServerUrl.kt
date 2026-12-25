@@ -5,8 +5,8 @@ import io.ktor.http.parseUrl
 
 /**
  * A sync server's base URL, checked once where it comes in ([parse]: typed, scanned, a launch's setting): [value] is
- * canonical (`https://` assumed, no default port, no trailing slash), so two of them are equal when they name the same
- * server.
+ * canonical (`https://` assumed, the host in lower case, no default port, no trailing slash), so two of them are equal
+ * when they name the same server.
  */
 class ServerUrl private constructor(val value: String) {
     override fun equals(other: Any?): Boolean = other is ServerUrl && other.value == value
@@ -24,7 +24,8 @@ class ServerUrl private constructor(val value: String) {
 
         /**
          * [input] as a server base URL: `https://` is assumed when no scheme is given; the scheme, host, port and path
-         * are kept, a trailing slash dropped. Paths are allowed, for servers behind a reverse proxy under a prefix.
+         * are kept, the host in lower case (its case means nothing, the path's may), a trailing slash dropped. Paths are
+         * allowed, for servers behind a reverse proxy under a prefix.
          * Plain `http` is only for a host on this device or its network ([isLocalHost]), the same rule on every
          * platform: anywhere else the sign-in, the session's tokens and the synced data would cross the internet
          * unencrypted.
@@ -46,7 +47,7 @@ class ServerUrl private constructor(val value: String) {
             }
             if (url.protocol.name == "http" && !isLocalHost(url.host)) throw AccountException(AccountError.InsecureServerUrl)
             val port = if (url.specifiedPort == 0 || url.specifiedPort == url.protocol.defaultPort) "" else ":${url.specifiedPort}"
-            return ServerUrl("${url.protocol.name}://${url.host}$port${url.encodedPath.trimEnd('/')}")
+            return ServerUrl("${url.protocol.name}://${url.host.lowercase()}$port${url.encodedPath.trimEnd('/')}")
         }
     }
 }

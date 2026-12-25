@@ -185,7 +185,7 @@ class SyncApiTest {
         val local = listOf(
             "http://127.0.0.1:18180", "http://localhost:8080", "http://[::1]:8080", "http://10.0.2.2:8080", "http://172.31.0.4",
             "http://192.168.1.5:8080", "http://169.254.10.1", "http://100.101.102.103", "http://[fd12:3456::1]", "http://[fe80::1]",
-            "http://NAS.local:8080", "http://nas",
+            "http://nas.local:8080", "http://nas",
         )
         assertEquals(local, local.map { ServerUrl.parse(it).value })
         val internet = listOf(
@@ -196,6 +196,12 @@ class SyncApiTest {
             assertEquals(AccountError.InsecureServerUrl, assertFailsWith<AccountException>(url) { ServerUrl.parse(url).value }.error)
         }
         assertEquals("https://sync.example.com", ServerUrl.parse("https://sync.example.com").value)
+    }
+
+    @Test
+    fun aHostsCapitalsNameTheSameServerWhileAPathsStay() {
+        assertEquals(ServerUrl.parse("https://sync.example.com"), ServerUrl.parse("Sync.Example.COM"))
+        assertEquals("https://sync.example.com/Tortuga", ServerUrl.parse("https://Sync.example.com/Tortuga").value)
     }
 
     @Test
