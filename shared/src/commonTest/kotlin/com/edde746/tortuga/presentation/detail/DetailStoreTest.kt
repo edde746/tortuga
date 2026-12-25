@@ -43,6 +43,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -51,6 +52,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -126,6 +128,8 @@ class DetailStoreTest {
             inMemoryDatabase(), { NOW },
             StandardTestDispatcher(scope.testScheduler), HybridClock.DEFAULT_MAX_DRIFT_MILLIS,
         )
+        /** Addresses that fail while set, as without a connection. */
+        var streamsFail = false
         val http = FakeHttp(scope) { request ->
             when (request.url.host) {
                 "v3-cinemeta.strem.io" -> when (request.url.encodedPath) {
@@ -145,6 +149,7 @@ class DetailStoreTest {
                 // Chernobyl as an addon may list it: an episode with no title of its own (a blank one counts as none).
                 "untitled.example.com" -> json("""{"meta":{"id":"tt7366338","type":"series","name":"Chernobyl","videos":[{"id":"tt7366338:1:1","title":" ","season":1,"episode":1}]}}""")
                 "streams.example.com" -> {
+                    if (streamsFail) throw IOException("unreachable")
                     delay(2.seconds)
                     val episode = Regex("""(\d+)\.json$""").find(request.url.encodedPath)?.groupValues?.get(1)
                     if (request.url.encodedPath.startsWith("/stream/series/") && episode != null) {
@@ -198,6 +203,8 @@ class DetailStoreTest {
             videoAction: DetailVideoAction = DetailVideoAction.STREAMS,
             videoActionAgain: Flow<Unit> = emptyFlow(),
             trackerMarks: WatchedMarkListener? = null,
+            network: StateFlow<NetworkState> = MutableStateFlow(NetworkState.ONLINE),
+            addonChanges: MutableStateFlow<List<Descriptor>> = MutableStateFlow(addons),
         ) = DetailStore(
             profileId = "p",
             type = type,
@@ -205,7 +212,8 @@ class DetailStoreTest {
             videoId = videoId,
             shownVideoId = null,
             aggregator = aggregator,
-            installedAddons = { addons },
+            installedAddons = { addonChanges.value },
+            addonChanges = addonChanges,
             library = data.library,
             streamHistory = data.streamHistory,
             settings = data.settings.observe("p"),
@@ -215,7 +223,7 @@ class DetailStoreTest {
                 override fun now() = Instant.fromEpochMilliseconds(NOW)
             },
             parentScope = scope.backgroundScope,
-            network = MutableStateFlow(NetworkState.ONLINE),
+            network = network,
             preview = preview,
             covered = covered,
             videoAction = videoAction,
@@ -763,6 +771,42 @@ class DetailStoreTest {
         advanceTimeBy(1.seconds)
         runCurrent()
         assertNull(store.state.value.primaryAction!!.noStreams)
+    }
+
+    /** The streams asked for as the page opened, without a connection: asked for again once there is one. */
+    @Test
+    fun streamsThatFailedAreAskedForAgainOnceTheNetworkIsBack() = runTest {
+        val f = Fixture(this, listOf(cinemeta, streamAddon))
+        f.streamsFail = true
+        val network = MutableStateFlow(NetworkState.ONLINE)
+        val store = f.store("movie", "tt0111161", network = network)
+        runCurrent()
+        assertEquals("No streams found", store.state.value.primaryAction?.noStreams)
+        network.value = NetworkState.OFFLINE
+        runCurrent()
+        f.streamsFail = false
+        network.value = NetworkState.ONLINE
+        advanceTimeBy(3.seconds)
+        runCurrent()
+        assertNull(assertNotNull(store.state.value.primaryAction).noStreams)
+    }
+
+    /** An addon installed while the page is open is asked too, for the title no addon had and for its streams. */
+    @Test
+    fun anAddonInstalledWhileThePageIsOpenIsAsked() = runTest {
+        val f = Fixture(this, emptyList())
+        val addons = MutableStateFlow(listOf(streamsOnly("empty")))
+        val store = f.store("movie", "tt0111161", addonChanges = addons)
+        runCurrent()
+        assertIs<DetailBody.Failed>(store.state.value.body)
+        addons.value = listOf(cinemeta, streamsOnly("empty"))
+        advanceTimeBy(2.seconds)
+        runCurrent()
+        assertEquals("No streams found", store.state.value.primaryAction?.noStreams)
+        addons.value = listOf(cinemeta, streamsOnly("empty"), streamAddon)
+        advanceTimeBy(3.seconds)
+        runCurrent()
+        assertNull(assertNotNull(store.state.value.primaryAction).noStreams)
     }
 
     /** The video asked for is the first addon's, still answering, and the title shown meanwhile doesn't list it. */

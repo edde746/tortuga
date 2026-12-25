@@ -232,6 +232,8 @@ class DetailStore internal constructor(
     private val shownVideoId: String?,
     private val aggregator: AddonAggregator,
     private val installedAddons: suspend () -> List<Descriptor>,
+    /** The same addons as the user changes them while the page is open. */
+    private val addonChanges: Flow<List<Descriptor>> = emptyFlow(),
     private val library: LibraryRepository,
     private val streamHistory: StreamHistoryRepository,
     /** The profile's settings: auto-play, the stream filters and the blur of unwatched episodes' stills. */
@@ -283,7 +285,9 @@ class DetailStore internal constructor(
 ) {
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
 
-    private var addons: List<Descriptor> = emptyList()
+    /** The enabled addons as [load] read them, then as they change ([addonChanges]); null until read. */
+    private var readAddons: List<Descriptor>? = null
+    private val addons: List<Descriptor> get() = readAddons.orEmpty()
     private var metaStates: List<AddonLoadable<MetaItem>> = emptyList()
     private var addonsKnown = false
     private var addonsUnreadable = false
@@ -626,10 +630,20 @@ class DetailStore internal constructor(
                 online = state.online
                 if (back && userScores.orEmpty().any { it.state == UserScoreState.UNREADABLE }) scoresFor = null
                 if (back && related == RelatedTitles.Result.None) relatedFor = null
+                if (back && asked?.states?.value.orEmpty().any { it.state is Loadable.Error }) forgetAnswers()
                 // The addons' title replaces the saved one or the error: an action still waiting is dropped, not done
                 // now, when the user may be elsewhere (the player).
                 if (back && (showingSaved || mutableState.value.body is DetailBody.Failed)) load(dropAction = true)
                 publish()
+            }
+        }
+        scope.launch {
+            addonChanges.collect { changed ->
+                if (readAddons == null || changed == readAddons) return@collect
+                readAddons = changed
+                forgetAnswers()
+                // An addon installed since can have the title none had.
+                if (meta == null) load() else publish()
             }
         }
         if (relatedTitles != null) {
@@ -1368,7 +1382,7 @@ class DetailStore internal constructor(
         loadJob?.cancel()
         loadJob = scope.launch {
             addonsUnreadable = false
-            addons = readingAddons(TAG) { installedAddons() } ?: run {
+            readAddons = readingAddons(TAG) { installedAddons() } ?: run {
                 addonsUnreadable = true
                 publish()
                 return@launch
@@ -1511,10 +1525,8 @@ class DetailStore internal constructor(
      * that no press took is cancelled. A video the device has downloaded isn't asked for: Play plays the download.
      */
     private fun askStreams(meta: MetaItem, videoId: String?) {
-        val previous = asked
-        if (videoId != null && previous?.isFor(meta, videoId) == true) return
-        if (previous != null && !previous.taken) previous.job.cancel()
-        asked = null
+        if (videoId != null && asked?.isFor(meta, videoId) == true) return
+        forgetAnswers()
         if (videoId == null || downloaded(videoId)) return
         val job = Job(scope.coroutineContext[Job])
         val asking = AskedStreams(meta, videoId, job)
@@ -1533,6 +1545,12 @@ class DetailStore internal constructor(
                 publish()
             }
         }
+    }
+
+    /** Drops [asked], so the page asks again as it next publishes; a request no press took is cancelled. */
+    private fun forgetAnswers() {
+        asked?.takeUnless { it.taken }?.job?.cancel()
+        asked = null
     }
 
     /**

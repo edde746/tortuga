@@ -50,6 +50,7 @@ fun AppGraph.detailStore(
         covered = covered,
         aggregator = aggregator,
         installedAddons = { registry.current() },
+        addonChanges = registry.addons,
         library = data.library,
         streamHistory = data.streamHistory,
         settings = data.settings.observe(profileId),
