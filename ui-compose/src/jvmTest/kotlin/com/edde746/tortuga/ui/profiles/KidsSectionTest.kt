@@ -9,15 +9,18 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasImeAction
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.edde746.tortuga.kids.AgeStep
 import com.edde746.tortuga.model.FormFactor
@@ -124,6 +127,27 @@ class KidsSectionTest {
         )
     }
 
+    /** A software keyboard's Done closes it over the rest of the form; a desktop's Enter in the name saves. */
+    @Test
+    fun theNamesDoneKeySavesOnADesktopOnly() {
+        for ((formFactor, saves) in listOf(FormFactor.HANDHELD to 0, FormFactor.TV to 0, FormFactor.DESKTOP to 1)) {
+            calls.clear()
+            runComposeUiTest {
+                setContent {
+                    TortugaTheme {
+                        Box(Modifier.size(960.dp, 760.dp)) {
+                            AdaptiveLayout(formFactor) { ProfileEditorScreen(editor(kids = off), intents) }
+                        }
+                    }
+                }
+                waitForIdle()
+                onNode(hasImeAction(ImeAction.Done)).performImeAction()
+                waitForIdle()
+                assertEquals(List(saves) { "save" }, calls, "$formFactor")
+            }
+        }
+    }
+
     private fun ComposeUiTest.phone(state: ProfileEditorUiState) {
         setContent {
             TortugaTheme {
@@ -180,7 +204,7 @@ class KidsSectionTest {
 
     private val intents = ProfileEditorIntents(
         setName = {}, selectAvatar = {}, startPinSetup = {}, pinDigit = {}, pinBackspace = {}, cancelPinSetup = {},
-        removePin = {}, save = {}, cancel = {}, requestDelete = {}, cancelDelete = {}, confirmDelete = {},
+        removePin = {}, save = { calls += "save" }, cancel = {}, requestDelete = {}, cancelDelete = {}, confirmDelete = {},
         setKids = { calls += "kids:$it" },
         setKidsCap = { calls += "cap:$it" },
         setAllowUnrated = { calls += "unrated:$it" },
