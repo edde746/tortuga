@@ -305,6 +305,10 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
         let box = UncheckedBox(layout)
         queue.async { [self] in
             videoLayout = box.value
+            // Under a crop mpv's margins don't tell the picture's shape (`osdDimensionsChanged`). A picture of another shape
+            // than the surface's gets new margins as the crop goes, and so its stretch; one of the same shape gets none,
+            // and would keep the stretch of a picture before it.
+            if videoLayout.fit == .cover { pictureStretch = (x: 1.0, y: 1.0) }
             log.notice("video layout \(box.value.fit.name, privacy: .public) zoom=\(box.value.zoom)")
             applyVideoLayout()
         }
