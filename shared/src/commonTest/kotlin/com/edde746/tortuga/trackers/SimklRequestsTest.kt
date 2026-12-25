@@ -94,6 +94,21 @@ class SimklRequestsTest {
     }
 
     @Test
+    fun aCollectionsFilmsAndSeriesOfOneListIdAreKeptApart() = runTest {
+        val simkl = Simkl(this)
+        val f = connected(simkl)
+        suspend fun titles(hub: TrackerHub) = hub.accounts.catalogSources(f.profileId).first().single().let { source ->
+            source.catalogs().map { catalog -> source.page(catalog.copy(id = "plantowatch"), cursor = null).items.map { it.name } }
+        }
+        val expected = listOf(listOf("The Shawshank Redemption"), emptyList())
+        assertEquals(expected, titles(f.hub))
+        simkl.asked()
+
+        assertEquals(expected, titles(f.newHub()))
+        assertEquals(listOf("/sync/activities"), simkl.asked())
+    }
+
+    @Test
     fun anotherAccountsListIsNotShown() = runTest {
         val simkl = Simkl(this)
         val f = connected(simkl)

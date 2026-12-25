@@ -5,7 +5,7 @@
 -- read again once those moved. In parts, so no row outgrows Android's cursor window; an empty list has one part.
 CREATE TABLE simkl_list (
     profile_id TEXT NOT NULL,
-    -- The trackers library's id of the list (`plantowatch.movie`).
+    -- The trackers library's id of the list and the type of its titles (`plantowatch.movie movie`).
     list_id TEXT NOT NULL,
     part INTEGER NOT NULL,
     activity TEXT NOT NULL,

@@ -41,8 +41,10 @@ internal class SimklLists(
     override suspend fun page(catalog: TrackerCatalog, cursor: String?): TrackerCatalogPage = reading.withLock {
         // Before the list, as a change made while the list is on its way must show as one next time.
         val activity = activity(catalog.type)
-        cache.list(profileId, catalog.id, activity)?.let { return@withLock TrackerCatalogPage(it, next = null) }
-        source.page(catalog, cursor).also { cache.keepList(profileId, connectedAt, catalog.id, activity, it.items) }
+        // The type picks the titles: a collection's sources can name one id with either.
+        val list = "${catalog.id} ${catalog.type?.stremioType}"
+        cache.list(profileId, list, activity)?.let { return@withLock TrackerCatalogPage(it, next = null) }
+        source.page(catalog, cursor).also { cache.keepList(profileId, connectedAt, list, activity, it.items) }
     }
 
     override suspend fun addToWatchlist(target: WatchlistTarget) = writing { watchlist.addToWatchlist(target) }
