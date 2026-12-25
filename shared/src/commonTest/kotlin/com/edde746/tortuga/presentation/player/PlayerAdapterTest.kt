@@ -68,6 +68,33 @@ class PlayerAdapterTest {
         assertTrue(seek.isCompleted)
     }
 
+    /**
+     * The next episode's stream resolves while the engine still says that the file left, stopped at 0, is loaded: the
+     * room, far from there, gets a loading player and its seek doesn't wait for a file that is gone.
+     */
+    @Test
+    fun aFileLeftIsNotTheRoomsWhileTheNextOpens() = playerTest {
+        playing(position = 300.0, duration = 600.0)
+        engineState { it.copy(playbackRestarts = 1) }
+        val player = store.watchPlayer
+        var changes = 0
+        player.onChanged = { changes++ }
+
+        sessionInfo { it.copy(resolving = true) }
+        engineState { it.copy(positionSeconds = 0.0) }
+        assertEquals(1, changes)
+        assertTrue(player.buffering)
+        assertFalse(player.firstFrameShown)
+        assertTrue(start { player.seek(300_000) }.isCompleted)
+        assertEquals(emptyList(), engine.seeks)
+
+        sessionInfo { it.copy(resolving = false, judging = true) }
+        assertFalse(player.firstFrameShown, "the engine hasn't taken the next file yet")
+        sessionInfo { it.copy(judging = false) }
+        assertEquals(2, changes)
+        assertTrue(player.firstFrameShown)
+    }
+
     @Test
     fun theRoomRepeatingTheViewersSeekDoesntSeekTwice() = playerTest {
         playing()

@@ -1665,7 +1665,14 @@ class PlayerStore(
         }
     }
 
-    private fun onSessionInfo(new: SessionInfo) = update {
+    private fun onSessionInfo(new: SessionInfo) {
+        val old = info
+        applySessionInfo(new)
+        // After the state is published, as for the engine's ([onEngineState]).
+        watchAdapter.onSessionInfo(old, new)
+    }
+
+    private fun applySessionInfo(new: SessionInfo) = update {
         val failed = info.failure == null && new.failure != null
         if (new.live && !info.live) {
             liveWatched = Duration.ZERO
@@ -1943,17 +1950,21 @@ class PlayerStore(
      * [watchPlayer]: the room's play, pause and seek go the way the viewer's do (the session saves the seek, the
      * trackers hear it) without the controls or the OSD, each returning once the engine reports it done; the speed shows
      * as the room's ([roomSpeed]) while the room nudges it. A seek waits for the file to load first; one the viewer
-     * just made here (the room repeating it) isn't made twice.
+     * just made here (the room repeating it) isn't made twice. While the session has no file it took as the video
+     * ([hasVideo]), the engine's state can be the one left's: the player loads, and takes no seek, which the room asks
+     * again of the file that opens.
      */
     private inner class StoreAdapter : RoomPlayer {
         override var onChanged: (() -> Unit)? = null
 
+        private val hasVideo: Boolean get() = session.info.value.hasVideo()
+
         override val positionMs: Long get() = (engineState.positionSeconds * 1000).roundToLong()
         override val durationMs: Long?
-            get() = engineState.durationSeconds.takeIf { engineState.loaded && it > 0 }?.let { (it * 1000).roundToLong() }
+            get() = engineState.durationSeconds.takeIf { hasVideo && engineState.loaded && it > 0 }?.let { (it * 1000).roundToLong() }
         override val paused: Boolean get() = this@PlayerStore.paused.resolve(engineState.paused) || engineState.eof
-        override val buffering: Boolean get() = engineState.buffering
-        override val firstFrameShown: Boolean get() = engineState.loaded && engineState.playbackRestarts > 0
+        override val buffering: Boolean get() = !hasVideo || engineState.buffering
+        override val firstFrameShown: Boolean get() = hasVideo && engineState.loaded && engineState.playbackRestarts > 0
         override val canSetRate: Boolean get() = !engineState.audioPassthrough
 
         /**
@@ -1976,7 +1987,7 @@ class PlayerStore(
         }
 
         override suspend fun seek(positionMs: Long) {
-            if (released || info.live) return
+            if (released || info.live || !hasVideo) return
             awaitEngine { it.loaded }
             if (released || !engineState.loaded) return
             val target = positionMs / 1000.0
@@ -2005,6 +2016,12 @@ class PlayerStore(
                 old.seekable != new.seekable
             if (changed) onChanged?.invoke()
         }
+
+        fun onSessionInfo(old: SessionInfo, new: SessionInfo) {
+            if (old.hasVideo() != new.hasVideo()) onChanged?.invoke()
+        }
+
+        private fun SessionInfo.hasVideo(): Boolean = !resolving && !judging && failure == null
 
         private suspend fun awaitEngine(done: (EngineState) -> Boolean) {
             withTimeoutOrNull(COMMAND_TIMEOUT) { session.engineState.first(done) }

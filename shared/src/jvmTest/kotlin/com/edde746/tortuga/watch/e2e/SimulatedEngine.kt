@@ -112,14 +112,14 @@ internal class SimulatedEngine(
 
     override fun setPaused(paused: Boolean) {
         val s = state
-        move(positionAt(), running = !paused && s.loaded && !s.eof)
+        move(positionAt(), running = !paused && s.playable && !s.eof)
         report { it.copy(paused = paused, positionSeconds = positionAt()) }
     }
 
     override fun seek(seconds: Double, exact: Boolean) {
         seeks += seconds
         val s = state
-        if (!s.loaded || !s.seekable) return
+        if (!s.playable || !s.seekable) return
         val target = seconds.coerceIn(0.0, s.durationSeconds)
         move(target, running = !s.paused)
         report { it.copy(positionSeconds = target, eof = false, playbackRestarts = it.playbackRestarts + 1) }
@@ -140,7 +140,13 @@ internal class SimulatedEngine(
     override fun setVideoLayout(layout: VideoLayout) = Unit
     override fun setAudioNormalization(enabled: Boolean) = Unit
     override fun setAudioChannels(channels: AudioChannels, downmix: Downmix) = Unit
-    override fun stop() = Unit
+
+    /** As mpv: the file is gone with its position and length; the state still says it showed a frame. */
+    override fun stop() {
+        opening?.cancel()
+        move(0.0, running = false, durationSeconds = 0.0)
+        report { it.copy(eof = false, buffering = false, positionSeconds = 0.0, durationSeconds = 0.0) }
+    }
     override fun setShaders(paths: List<String>) = Unit
     override fun setAudioDevice(name: String) = Unit
     override fun setStatsWanted(wanted: Boolean) = Unit
@@ -158,6 +164,9 @@ internal class SimulatedEngine(
         ticker?.cancel()
         move(positionAt(), running = false)
     }
+
+    /** A file is open: loaded, and not gone again ([stop]). */
+    private val EngineState.playable: Boolean get() = loaded && durationSeconds > 0
 
     private fun move(seconds: Double, running: Boolean, durationSeconds: Double = motion.durationSeconds) {
         val was = motion
