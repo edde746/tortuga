@@ -175,32 +175,37 @@ extension View {
 /// by your filters" or "Opens outside the app" note at its top trailing corner, level with the name's first line (the
 /// last note says what picking an external row does; picking any other plays it), then its description, styled
 /// (`StreamDescriptionText`), and its solid badges. The name wraps, and then truncates, before the note, which keeps its
-/// one line whole. The suggested stream (`StreamRow.suggestion`, while the profile's "Suggest a stream" is on) says so
-/// above its name ("Suggested") and why under it.
+/// one line whole; at the accessibility text sizes the note goes under the name, both whole on as many lines as they
+/// take. The suggested stream (`StreamRow.suggestion`, while the profile's "Suggest a stream" is on) says so above its
+/// name ("Suggested") and why under it.
 struct StreamRowLabel: View {
     let row: StreamRow
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
+        let stacked = dynamicTypeSize.isAccessibilitySize
+        let heading = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
         VStack(alignment: .leading, spacing: 4) {
             if let suggestion = row.suggestion {
                 Label(suggestion.label, systemImage: "sparkles")
                     .font(.caption.weight(.semibold))
             }
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
+            heading {
                 Text(row.name)
                     .font(.headline)
-                    .lineLimit(2)
+                    .lineLimit(stacked ? nil : 2)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if let note = row.note {
                     // An icon and a title of its own rather than a Label: a list lays a Label's icon out in a column of
                     // its own, wide of the title.
-                    HStack(spacing: 4) {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
                         Image(systemName: noteSymbol).accessibilityHidden(true)
-                        Text(note).lineLimit(1)
+                        Text(note).lineLimit(stacked ? nil : 1)
                     }
                     .font(.caption.weight(.semibold))
                     .opacity(0.8)
-                    .fixedSize()
+                    .fixedSize(horizontal: !stacked, vertical: true)
                 }
             }
             if let description = row.descriptionText, let runs = row.descriptionRuns {
