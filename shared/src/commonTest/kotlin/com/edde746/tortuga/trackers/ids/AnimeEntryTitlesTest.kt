@@ -1,6 +1,7 @@
 package com.edde746.tortuga.trackers.ids
 
 import com.edde746.tortuga.model.StremioId
+import com.edde746.tortuga.trackers.InlineMappings
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
@@ -86,6 +87,16 @@ class AnimeEntryTitlesTest {
                 EntryTitle("movie", "anidb:11829", null),
             ),
             of("mal:32281", type = "movie"),
+        )
+    }
+
+    /** Angel's Egg: an OVA on MyAnimeList, so a series in its row, and a film on IMDb and TMDB. */
+    @Test
+    fun aFilmTheListCallsAnOvaOpensAsAFilm() = runTest {
+        val egg = InlineMappings(FribbRow(type = "OVA", anidb = 318, anilist = 885, kitsu = 785, mal = 885, imdb = "tt0208502", tmdbMovie = 15916))
+        assertEquals(
+            listOf(EntryTitle("movie", "tt0208502", null), EntryTitle("movie", "tmdb:15916", null), EntryTitle("series", "kitsu:785", "kitsu:785:1")),
+            AnimeEntryTitles(egg).of("series", StremioId.parse("mal:885") as StremioId.Anime)?.take(3),
         )
     }
 

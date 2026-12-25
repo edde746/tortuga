@@ -276,7 +276,7 @@ private class MalList(scope: TestScope, private val progress: MutableMap<Int, In
 private class Answer(val status: Int, val body: String = "", val headers: Map<String, String> = emptyMap())
 
 /** Fribb rows given inline, which Anime-Lists has no entry for. */
-private class InlineMappings(vararg rows: FribbRow) : AnimeMappingSource {
+internal class InlineMappings(vararg rows: FribbRow) : AnimeMappingSource {
     private val fribb = FribbIndex.Builder().apply { rows.forEach { add(it) } }.build()
 
     override suspend fun fribb(): FribbIndex = fribb

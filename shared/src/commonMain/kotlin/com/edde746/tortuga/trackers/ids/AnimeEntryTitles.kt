@@ -18,6 +18,9 @@ internal data class EntryTitle(val type: String, val id: String, val videoId: St
  * - its TMDB title (`tmdb:…`, the TMDB addons' ids), a series at the episode's place on TMDB's seasons;
  * - the entry's ids on the other anime lists, Kitsu's first, a series at the entry's own episode.
  *
+ * Its IMDb and TMDB titles are films when the list says so, and also when the mapping has a TMDB film and no TMDB
+ * series: the lists call a short film an OVA or a special, which comes here as a series.
+ *
  * The episode is placed as the trackers place it ([FribbRow.episodeOn]): an entry that is a sequel season opens on
  * that season, one that starts mid-season (a second cour) on its own first episode. An entry Fribb doesn't know has
  * none; with Fribb's dataset not to be had (offline with no copy, its download failed) there are none to give: null.
@@ -30,7 +33,8 @@ internal class AnimeEntryTitles(private val mappings: AnimeMappingSource) {
         val animeLists = if (type == MOVIE) null else async { mappings.animeLists() }
         val fribb = mappings.fribb()
         val row = fribb?.byEntry(entry)?.firstOrNull()
-        if (row?.anidb == null) animeLists?.cancel()
+        val film = type == MOVIE || row?.tmdbMovie != null && row.tmdbTv == null
+        if (film || row?.anidb == null) animeLists?.cancel()
         if (fribb == null) return@coroutineScope null
         if (row == null) return@coroutineScope emptyList()
         val episode = entry.episode?.takeIf { it > 0 } ?: 1
@@ -43,10 +47,10 @@ internal class AnimeEntryTitles(private val mappings: AnimeMappingSource) {
             val title = "${list.prefix}:$id"
             EntryTitle(type, title, if (type == MOVIE) null else "$title:$episode")
         }
-        if (animeLists == null) {
+        if (film) {
             return@coroutineScope listOfNotNull(row.imdb, row.tmdbMovie?.let { "$TMDB_PREFIX$it" }).map { EntryTitle(MOVIE, it, null) } + others
         }
-        val lists = if (row.anidb != null) animeLists.await() else null
+        val lists = if (row.anidb != null) animeLists?.await() else null
         fun at(id: String, provider: AnimeListProvider) =
             EntryTitle(SERIES, id, row.episodeOn(provider, episode, lists)?.let { "$id:${it.season}:${it.episode}" })
         listOfNotNull(
