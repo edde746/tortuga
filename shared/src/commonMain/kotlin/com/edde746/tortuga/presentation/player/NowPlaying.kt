@@ -19,9 +19,9 @@ import kotlin.time.TimeSource
  * media session and its notification, Windows' SMTC, Apple's `MPNowPlayingInfoCenter`, Linux's MPRIS; and, on the
  * desktop and the Mac, Discord's Rich Presence ([DiscordActivity]).
  *
- * Published on the changes that matter to those controls, never per frame ([MediaControls]): while [status] is
- * [NowPlayingStatus.PLAYING] the OS advances the position itself from [positionSeconds] at [rate], counting from when
- * it received this value; a seek or a drift publishes again.
+ * Published on the changes that matter to those controls, never per frame ([MediaControls]): while the position
+ * [advances] the OS moves it on itself from [positionSeconds] at [rate], counting from when it received this value; a
+ * seek or a drift publishes again.
  *
  * @param subtitle the secondary line: the episode (`S1E2 · Pilot`), or null for a movie.
  * @param artworkUrl an absolute http(s) image: the episode's thumbnail, else the backdrop, else the poster; or null.
@@ -56,6 +56,12 @@ data class NowPlaying(
     /** The playback plays, or plays as soon as it has the data: the OS shows a pause button. */
     val playing: Boolean get() = status == NowPlayingStatus.PLAYING || status == NowPlayingStatus.BUFFERING
 
+    /**
+     * The position moves on by itself: the playback plays, and not in a live rewind window, which moves on with it so
+     * that its place in the window stays.
+     */
+    val advances: Boolean get() = status == NowPlayingStatus.PLAYING && !(live && durationSeconds > 0)
+
     companion object {
         /**
          * The media controls' view of the player: [ui] (the store's state: title, status, the episode buttons),
@@ -69,7 +75,9 @@ data class NowPlaying(
             positionSeconds = timeline.positionSeconds.coerceAtLeast(0.0),
             rate = engine.speed,
             status = when (ui.status) {
-                PlaybackStatus.RESOLVING, PlaybackStatus.OPENING, PlaybackStatus.BUFFERING -> NowPlayingStatus.BUFFERING
+                // Paused while it opens, it stays paused once open.
+                PlaybackStatus.RESOLVING, PlaybackStatus.OPENING, PlaybackStatus.BUFFERING ->
+                    if (ui.paused) NowPlayingStatus.PAUSED else NowPlayingStatus.BUFFERING
                 PlaybackStatus.PLAYING -> NowPlayingStatus.PLAYING
                 PlaybackStatus.PAUSED -> NowPlayingStatus.PAUSED
                 PlaybackStatus.ENDED, PlaybackStatus.FAILED -> NowPlayingStatus.STOPPED
@@ -230,7 +238,7 @@ class MediaControls internal constructor(
         /** Whether [next] differs from [last], published [elapsedSeconds] ago, in anything the OS can't work out itself. */
         fun changed(last: NowPlaying, elapsedSeconds: Double, next: NowPlaying): Boolean {
             if (last.copy(positionSeconds = next.positionSeconds) != next) return true
-            val advanced = if (last.status == NowPlayingStatus.PLAYING) elapsedSeconds * last.rate else 0.0
+            val advanced = if (last.advances) elapsedSeconds * last.rate else 0.0
             return abs(next.positionSeconds - (last.positionSeconds + advanced)) > DRIFT_SECONDS
         }
     }

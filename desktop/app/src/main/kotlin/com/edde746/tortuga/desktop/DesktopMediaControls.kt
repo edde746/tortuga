@@ -62,7 +62,8 @@ internal class DesktopMediaControls(
         artworkUrl = artworkUrl,
         durationSeconds = durationSeconds,
         positionSeconds = positionSeconds,
-        rate = rate,
+        // The OS moves the position on at this rate while the status is playing.
+        rate = if (status == NowPlayingStatus.PLAYING && !advances) 0.0 else rate,
         status = when (status) {
             NowPlayingStatus.BUFFERING -> PlaybackStatus.BUFFERING
             NowPlayingStatus.PLAYING -> PlaybackStatus.PLAYING

@@ -313,8 +313,8 @@ internal class AndroidMediaControls(context: Context, private val seekStepSecond
                 NowPlayingStatus.PAUSED -> PlaybackState.STATE_PAUSED
                 NowPlayingStatus.STOPPED -> PlaybackState.STATE_STOPPED
             }
-            // While it plays, the system carries the position on at this speed from now.
-            val speed = if (now.status == NowPlayingStatus.PLAYING) now.rate.toFloat() else 0f
+            // The system carries the position on at this speed from now.
+            val speed = if (now.advances) now.rate.toFloat() else 0f
             return PlaybackState.Builder()
                 .setActions(actions)
                 .setState(state, (now.positionSeconds * 1000).roundToLong(), speed, SystemClock.elapsedRealtime())

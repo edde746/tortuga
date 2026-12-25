@@ -2,6 +2,7 @@ package com.edde746.tortuga.presentation.player
 
 import com.edde746.tortuga.input.InputProfile
 import com.edde746.tortuga.input.PlayerCommand
+import com.edde746.tortuga.playback.session.LiveWindow
 import com.edde746.tortuga.playback.session.NextEpisode
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.update
@@ -84,6 +85,32 @@ class MediaControlsTest {
 
         player.engineState { it.copy(paused = false, eof = true) }
         assertEquals(NowPlayingStatus.STOPPED, last.status)
+    }
+
+    @Test
+    fun aPlaybackPausedWhileItOpensShowsPaused() = controlsTest {
+        perform(MediaCommand.Pause)
+        assertEquals(NowPlayingStatus.PAUSED, last.status)
+        assertFalse(last.playing)
+        perform(MediaCommand.Play)
+        assertEquals(NowPlayingStatus.BUFFERING, last.status)
+    }
+
+    /** A place in a live window stays while the channel plays on: the window moves with it. */
+    @Test
+    fun aLiveWindowPlayingOnPublishesNothing() = controlsTest {
+        player.sessionInfo {
+            it.copy(live = true, liveWindow = LiveWindow(90.0, 2.0, joinedBehindSeconds = 40.0, joinedPositionSeconds = 0.0, joinedAt = player.timeSource.markNow()))
+        }
+        player.playing(position = 0.0, duration = 6.0)
+        val published = host.shown.size
+        assertEquals(50.0, last.positionSeconds, 0.001)
+        assertFalse(last.advances)
+        repeat(30) { second ->
+            player.advance(1.seconds)
+            player.position(second + 1.0)
+        }
+        assertEquals(published, host.shown.size)
     }
 
     @Test

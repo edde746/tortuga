@@ -15,7 +15,6 @@ import com.edde746.tortuga.R
 import com.edde746.tortuga.TortugaApplication
 import com.edde746.tortuga.presentation.player.MediaCommand
 import com.edde746.tortuga.presentation.player.NowPlaying
-import com.edde746.tortuga.presentation.player.NowPlayingStatus
 import com.edde746.tortuga.strings.T
 import kotlin.math.roundToLong
 
@@ -47,7 +46,7 @@ internal class PlaybackNotification(private val context: Context) {
         canPlayPause = now.canPlayPause,
         canSkipPrevious = now.canSkipPrevious,
         canSkipNext = now.canSkipNext,
-        playedMillis = if (now.status == NowPlayingStatus.PLAYING && now.rate == 1.0) (now.positionSeconds * 1000).roundToLong() else null,
+        playedMillis = if (now.advances && now.rate == 1.0) (now.positionSeconds * 1000).roundToLong() else null,
     )
 
     fun build(content: Content, artwork: Bitmap?, session: MediaSession.Token, open: PendingIntent): Notification {
