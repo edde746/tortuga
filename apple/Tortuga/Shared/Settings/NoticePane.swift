@@ -273,11 +273,13 @@ final class RemoteScroll {
 
     /// The scrolling view's frame on screen.
     var viewport: CGRect = .zero
-    /// Each tracked row's last frame on screen, across. Kept for a row the lazy stack has let go of too: Up goes by it.
+    /// Each tracked row's frame on screen, across. Kept for a row the lazy stack has let go of too: Up goes by it.
     private var frames: [NoticeRow: ClosedRange<CGFloat>] = [:]
     /// The tracked rows, in their order. Each frame of a scroll moves every row on screen, and mpv-build's texts have
     /// some 11,000: a row's frame is found by its id, and a row first seen goes in its place, not the whole list sorted.
     private var rows: [NoticeRow] = []
+    /// The row whose frame came last, which is where it says (`placeRows`).
+    private var lastReported: NoticeRow?
 
     /// Records where `row` is as it moves.
     func tracking(_ row: NoticeRow) -> some ViewModifier {
@@ -286,6 +288,7 @@ final class RemoteScroll {
 
     /// Where a press towards `direction` scrolls `texts`; nil for Left and Right, at the end, or at the top.
     func target(_ direction: MoveCommandDirection, in texts: [NoticeText]) -> Target? {
+        placeRows()
         let half = viewport.height / 2
         switch direction {
         case .down:
@@ -299,6 +302,10 @@ final class RemoteScroll {
         case .up:
             guard let first = rows.first, top(first) < viewport.minY else { return nil }
             guard let row = rows.last(where: { top($0) <= viewport.minY - half }) else { return Target() }
+            // A tall row all above the view would come in past text that hasn't shown on the way: the row under it first.
+            if top(row) < viewport.minY - viewport.height, frames[row]!.upperBound < viewport.minY - 1 {
+                return row.next(in: texts).map { Target(row: $0) }
+            }
             return Target(row: row, anchor: anchor(of: row, at: top(row) + half))
         default:
             return nil
@@ -306,6 +313,26 @@ final class RemoteScroll {
     }
 
     private func top(_ row: NoticeRow) -> CGFloat { frames[row]!.lowerBound }
+
+    /// Puts each row where the last one reported has it by the heights between them: the rows touch, and a lazy stack
+    /// doesn't report the ones it drops when the page jumps (Reduce Motion).
+    private func placeRows() {
+        guard let last = lastReported, let index = rows.firstIndex(of: last), let frame = frames[last] else { return }
+        var edge = frame.lowerBound
+        for row in rows[..<index].reversed() {
+            let top = edge - height(row)
+            frames[row] = top...edge
+            edge = top
+        }
+        edge = frame.upperBound
+        for row in rows[(index + 1)...] {
+            let bottom = edge + height(row)
+            frames[row] = edge...bottom
+            edge = bottom
+        }
+    }
+
+    private func height(_ row: NoticeRow) -> CGFloat { frames[row]!.upperBound - frames[row]!.lowerBound }
 
     /// The anchor that puts the top of `row` at `y`, as near as keeps a row taller than the view filling it; a row that
     /// fits goes to the view's top.
@@ -316,6 +343,7 @@ final class RemoteScroll {
     }
 
     fileprivate func record(_ row: NoticeRow, _ frame: ClosedRange<CGFloat>) {
+        lastReported = row
         guard frames.updateValue(frame, forKey: row) == nil else { return }
         var low = 0, high = rows.count
         while low < high {
