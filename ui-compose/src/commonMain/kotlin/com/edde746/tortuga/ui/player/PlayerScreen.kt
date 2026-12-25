@@ -348,8 +348,9 @@ fun PlayerScreen(
     // when Down brings them up from the prompt button and when the button, past its own seconds, comes back with them
     // ([PlayerPrompt.withControls]); once a menu sheet has slid away and given focus back to the player, the menu's
     // button takes it (play/pause when the button is gone). The prompt button gone with focus on it sends focus to
-    // play/pause; a control the viewer moved to from it keeps it. Focus that drops otherwise (the focused control
-    // disabled or gone: Previous at the first episode) goes where [home] puts it ([focusHome]).
+    // play/pause; a control the viewer moved to from it keeps it. On the desktop too a control the viewer moved to (Tab)
+    // keeps focus while the controls stay up, whatever comes or goes beside it. Focus that drops otherwise (the focused
+    // control disabled or gone: Previous at the first episode) goes where [home] puts it ([focusHome]).
     var openMenu by remember { mutableStateOf<PlayerMenu?>(null) }
     var promptWasShown by remember { mutableStateOf(false) }
     val stillWatchingShown = state.stillWatching != null
@@ -392,7 +393,14 @@ fun PlayerScreen(
             }
             // The phone and tablet sheets give focus back themselves (to the player, in touch mode).
             closed != null && formFactor == FormFactor.HANDHELD -> Unit
-            else -> rootFocus.requestFocus()
+            else -> {
+                if (closed == null && state.controlsVisible && focus.onControl) {
+                    // The focus a control that went had is gone by the next frame.
+                    withFrameNanos { }
+                    if (focus.onControl) return@LaunchedEffect
+                }
+                rootFocus.requestFocus()
+            }
         }
     }
     // The system back: Android's back gesture, and a remote's Back from Android 13 (predictive back) before its key-up,

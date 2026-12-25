@@ -15,6 +15,8 @@ import com.edde746.tortuga.input.PlayerCommand
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.presentation.player.EpisodeButtons
 import com.edde746.tortuga.presentation.player.ErrorAction
+import com.edde746.tortuga.presentation.player.PlayerPrompt
+import com.edde746.tortuga.presentation.player.PromptKind
 import com.edde746.tortuga.strings.T
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -93,6 +95,30 @@ class PlayerFocusTest {
         assertEquals(null, probe.focused)
         press(Key.DirectionUp)
         assertEquals("player.playPause", probe.focused)
+    }
+
+    /**
+     * On the desktop a control the viewer moved to with Tab keeps focus as the skip button comes and goes; once the
+     * control itself goes, the player has it again, so the keys still reach it.
+     */
+    @Test
+    fun onDesktopTheFocusedControlKeepsFocusAsThePromptComesAndGoes() = runComposeUiTest {
+        val probe = PlayerProbe()
+        var state by mutableStateOf(testPlayerState())
+        player(FormFactor.DESKTOP, probe = probe) { state }
+        for (press in 1..12) if (probe.focused != "player.next") press(Key.Tab)
+        assertEquals("player.next", probe.focused)
+        val intro = PlayerPrompt(PromptKind.INTRO, lead = null, text = T.player.skip.intro, progress = null, secondsLeft = null, command = PlayerCommand.SkipSegment, withControls = false)
+        state = state.copy(prompt = intro)
+        waitForIdle()
+        assertEquals("player.next", probe.focused, "as the skip button came")
+        state = state.copy(prompt = null)
+        waitForIdle()
+        assertEquals("player.next", probe.focused, "as the skip button went")
+        state = state.copy(episodes = null, prompt = intro)
+        waitForIdle()
+        assertEquals(null, probe.focused, "the control gone")
+        onNode(playerItself, useUnmergedTree = true).assertIsFocused()
     }
 
     /** The player's own focus target: the outermost one, around the video and every control. */
