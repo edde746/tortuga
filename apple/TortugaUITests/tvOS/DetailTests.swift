@@ -603,11 +603,12 @@ final class DetailTests: TortugaUITestCase {
         if !problems.isEmpty { fail(problems.joined(separator: "\n")) }
     }
 
-    /// The More panel of a movie whose overview is taller than the screen, with links under it and without: Down
-    /// brings the overview's end onto the screen (and then, with links, focus onto the first), Up its start again.
+    /// The More panel of a movie whose overview is taller than the screen, with links under it and without, or fits the
+    /// screen but not with the links: Down brings the overview's end onto the screen (and then, with links, focus onto the
+    /// first), Up its start again.
     func testTheMorePanelShowsALongOverviewWhole() throws {
         var problems: [String] = []
-        for id in ["tortuga-long-overview", "tortuga-long-overview-plain"] {
+        for id in ["tortuga-long-overview", "tortuga-long-overview-plain", "tortuga-medium-overview"] {
             try launchDev(addon: true, open: ["detail:movie:\(id)"])
             requireFocus("detail.play", timeout: 60, "Play has focus once \(id)'s details show")
             moveFocus(to: "detail.more", with: .up, limit: 3, "Up from the actions reaches More")
@@ -624,7 +625,7 @@ final class DetailTests: TortugaUITestCase {
             }
             shot("\(id): after Down")
             if !sawEnd { problems.append("\(id): Down never brings the overview's end on screen (it ends at \(Int(overview.frame.maxY)))") }
-            if id == "tortuga-long-overview" {
+            if !id.hasSuffix("plain") {
                 for _ in 0..<3 where focusedId?.hasPrefix("detail.link.") != true { press(.down) }
                 if focusedId?.hasPrefix("detail.link.") != true {
                     problems.append("\(id): Down past the overview's end leaves focus on \(focusedId ?? "nothing"), not on a link")

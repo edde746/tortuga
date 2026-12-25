@@ -9,6 +9,8 @@ import TortugaKit
 struct DetailInformation: View {
     let header: DetailHeader
     let onOpenLink: (String) -> Void
+    /// Where the first group of links ends in the scroll view around it, as that moves (Apple TV's More panel).
+    var onFirstLinksEnd: ((CGFloat) -> Void)?
 
     @Environment(\.formFactor) private var formFactor
 
@@ -29,9 +31,13 @@ struct DetailInformation: View {
                         }
                     }
                     ForEach(Array(groups.enumerated()), id: \.offset) { groupIndex, group in
+                        let followed = groupIndex == 0 && onFirstLinksEnd != nil
                         GridRow {
                             Text(group.title).foregroundStyle(Palette.onSurfaceVariant)
                             DetailLinkLine(links: group.links, groupIndex: groupIndex, onOpenLink: onOpenLink)
+                                .onGeometryChange(for: CGFloat?.self) { followed ? $0.frame(in: .scrollView).maxY : nil } action: { end in
+                                    if let end { onFirstLinksEnd?(end) }
+                                }
                         }
                     }
                 }

@@ -92,6 +92,8 @@ Routes (the addon protocol; ids are URL-decoded):
   /meta/movie/tortuga-long-overview.json   a movie whose overview is taller than the screen, its sentences numbered,
                                            with genres and cast (links under it in Apple TV's More panel); and
   /meta/movie/tortuga-long-overview-plain.json  the same overview alone, no links (tvOS DetailTests)
+  /meta/movie/tortuga-medium-overview.json  that movie with the first sentences only: they fit the screen, but not
+                                           together with the facts and the links under them (tvOS DetailTests)
   /meta/series/tortuga-unnumbered.json     a series of three episodes without season or episode numbers, as some
   /stream/series/tortuga-unnumbered:<n>.json  addons' are, with Cast & crew under them: no season chips over them
                                            (tvOS DetailTests), and no streams for any ({"streams": []}: the empty
@@ -480,6 +482,9 @@ FRAMES_SERIES_ID = "tortuga-frames-series"
 LONG_OVERVIEW_ID = "tortuga-long-overview"
 LONG_OVERVIEW_PLAIN_ID = "tortuga-long-overview-plain"
 LONG_OVERVIEW = " ".join(f"Sentence {n} of the long overview, which runs on past the screen's height." for n in range(1, 61))
+# That movie with an overview that fits the screen by itself, but not with what is under it.
+MEDIUM_OVERVIEW_ID = "tortuga-medium-overview"
+MEDIUM_OVERVIEW = " ".join(LONG_OVERVIEW.split(" Sentence ")[:1] + [f"Sentence {n} of a longer overview, which fits the screen's height." for n in range(2, 15)])
 # A series whose episodes carry no season or episode numbers, with cast and a director, and whose streams answer none.
 UNNUMBERED_ID = "tortuga-unnumbered"
 UNNUMBERED_EPISODES = 3
@@ -1295,9 +1300,9 @@ def unnumbered_meta(base):
     return found
 
 
-def long_overview_meta(base, links):
-    """A movie whose overview is LONG_OVERVIEW; with `links`, genres and cast too."""
-    found = meta(base, LONG_OVERVIEW_ID if links else LONG_OVERVIEW_PLAIN_ID, "Tortuga Long Overview Test", LONG_OVERVIEW)
+def long_overview_meta(base, links, overview=LONG_OVERVIEW):
+    """A movie whose overview is `overview`; with `links`, genres and cast too."""
+    found = meta(base, LONG_OVERVIEW_ID if links else LONG_OVERVIEW_PLAIN_ID, "Tortuga Long Overview Test", overview)
     if links:
         found["meta"]["genres"] = ["Drama", "Mystery"]
         found["meta"]["cast"] = ["Ada Lovelace", "Alan Turing"]
@@ -2360,6 +2365,7 @@ def main():
         ]},
         f"/meta/movie/{LONG_OVERVIEW_ID}.json": lambda base: long_overview_meta(base, True),
         f"/meta/movie/{LONG_OVERVIEW_PLAIN_ID}.json": lambda base: long_overview_meta(base, False),
+        f"/meta/movie/{MEDIUM_OVERVIEW_ID}.json": lambda base: long_overview_meta(base, True, MEDIUM_OVERVIEW),
         f"/meta/series/{UNNUMBERED_ID}.json": unnumbered_meta,
         f"/meta/movie/{MISSING_ID}.json": lambda base: meta(
             base, MISSING_ID, "Tortuga Missing File Test", "missing.mkv: the media server answers 404."),

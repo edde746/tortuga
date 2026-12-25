@@ -922,28 +922,30 @@ private struct DetailTvCastRow: View {
 /// The rest of the title's information, opened by More, in a side panel (`detail.morePanel`): the whole description,
 /// then the information block (`DetailInformation`: the facts, the genres, cast, directors and writers as links). The
 /// panel scrolls as focus moves down its links; opening one closes the panel (`onOpenLink`). Without a link it holds
-/// focus itself, so the remote's Menu closes it. A title and overview taller than the panel (tvOS 18 and later) are one
-/// focus stop, focused as the panel opens, that Down and Up scroll by half the panel (`MorePanelPaging`): the focus engine
-/// scrolls only to what it can focus, so the overview's end, or with links its start, was out of reach. The links take
-/// focus from it once its end shows.
+/// focus itself, so the remote's Menu closes it. Where all of it is taller than the panel (tvOS 18 and later), the title
+/// and the overview are one focus stop, focused as the panel opens, that Down and Up scroll by half the panel
+/// (`MorePanelPaging`): the focus engine scrolls only to what it can focus, so the text's start, or without links its end,
+/// was out of reach. The links take focus from it once the first of them shows.
 private struct DetailTvMorePanel: View {
     let header: DetailHeader
     let onOpenLink: (String) -> Void
 
-    /// The title and overview's frame in the panel's visible area, and that area's height.
-    @State private var overview: CGRect = .zero
+    /// The content's frame in the panel's visible area, that area's height, and where the first group of links ends in it.
+    @State private var content: CGRect = .zero
     @State private var viewport: CGFloat = 0
+    @State private var firstLinksEnd: CGFloat?
     @State private var turn = PageTurn()
     @FocusState private var overviewFocused: Bool
 
-    /// The title and overview don't fit the panel: Down and Up turn their pages.
+    /// The content doesn't fit the panel: Down and Up turn its pages from the title and overview.
     private var paged: Bool {
-        if #available(tvOS 18, *) { return viewport > 0 && overview.height > viewport }
+        if #available(tvOS 18, *) { return viewport > 0 && content.height > viewport + 1 }
         return false
     }
 
     var body: some View {
-        let endShown = overview.maxY <= viewport + 1
+        // What the title and overview turn the pages to: the first links, which take focus from there, else the end.
+        let endShown = (firstLinksEnd ?? content.maxY) <= viewport + 1
         ScrollView {
             VStack(alignment: .leading, spacing: 32) {
                 VStack(alignment: .leading, spacing: 32) {
@@ -957,20 +959,20 @@ private struct DetailTvMorePanel: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .scrollView) } action: { overview = $0 }
                 .focusable(paged)
                 .focused($overviewFocused)
                 .focusEffectDisabled()
                 .onMoveCommand { direction in
                     if direction == .down, !endShown { turn.ask(down: true) }
-                    if direction == .up, overview.minY < 0 { turn.ask(down: false) }
+                    if direction == .up, content.minY < 0 { turn.ask(down: false) }
                 }
-                DetailInformation(header: header, onOpenLink: onOpenLink)
-                    // While the overview's end is still to come, Down turns its page rather than leaving it.
+                DetailInformation(header: header, onOpenLink: onOpenLink) { firstLinksEnd = $0 }
+                    // While the first links are still to come, Down turns the page rather than leaving the text.
                     .disabled(paged && overviewFocused && !endShown)
             }
             .padding(.trailing, 48)
             .padding(.vertical, 48)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .scrollView) } action: { content = $0 }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewport = $0 }
         .modifier(MorePanelPaging(turn: turn))
@@ -980,7 +982,7 @@ private struct DetailTvMorePanel: View {
     }
 }
 
-/// A page turn the More panel's overview asks for: how many so far, and whether the last goes down.
+/// A page turn the More panel's text asks for: how many so far, and whether the last goes down.
 private struct PageTurn: Equatable {
     private(set) var count = 0
     private(set) var down = true
@@ -1008,6 +1010,7 @@ private struct MorePanelPaging: ViewModifier {
 private struct ScrollPaging: ViewModifier {
     let turn: PageTurn
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var position = ScrollPosition()
     @State private var metrics = Metrics()
 
@@ -1029,7 +1032,7 @@ private struct ScrollPaging: ViewModifier {
                 let end = max(metrics.height - metrics.viewport, 0)
                 let step = metrics.viewport / 2
                 let next = turn.down ? min(metrics.offset + step, end) : max(metrics.offset - step, 0)
-                withAnimation(.easeOut(duration: 0.15)) { position.scrollTo(y: next) }
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.15)) { position.scrollTo(y: next) }
             }
     }
 }
