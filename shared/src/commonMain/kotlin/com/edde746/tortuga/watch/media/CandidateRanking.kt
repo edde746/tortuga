@@ -29,6 +29,13 @@ import kotlin.math.abs
  *    filters, then the rest; each group in the list's order (addons as installed, then each one's order).
  */
 internal object CandidateRanking {
+    /** Whether [stream] is a candidate at all: playable, and not marked as not ready. */
+    fun takes(stream: Stream): Boolean = badges(stream) != null
+
+    /** [stream]'s badges when it is a candidate ([takes]), else null. */
+    private fun badges(stream: Stream): StreamBadges? =
+        if (stream.playability is StreamPlayability.Playable) StreamBadgeParser.parse(stream).takeIf { it.cached != false } else null
+
     fun rank(
         states: List<AddonLoadable<List<Stream>>>,
         host: FileFingerprint,
@@ -48,9 +55,7 @@ internal object CandidateRanking {
         for (addonState in states) {
             val streams = (addonState.state as? Loadable.Ready)?.content ?: continue
             for (stream in streams) {
-                if (stream.playability !is StreamPlayability.Playable) continue
-                val badges = StreamBadgeParser.parse(stream)
-                if (badges.cached == false) continue
+                val badges = badges(stream) ?: continue
                 val guestRank = when {
                     stream === autoPick -> 0
                     stream === lastLink -> 1

@@ -125,6 +125,17 @@ class FileMatcherTest {
         assertTrue(currentTime < 10_000, "$currentTime ms")
     }
 
+    /** Links to other services and streams that aren't ready end no wait: none of them is a file. */
+    @Test
+    fun anAnswerWithNothingToPlayDoesntCutTheSlowAddonShort() = runTest {
+        val f = WatchMediaFixture(this, addon("links"), streams)
+        f.streams("links", media.videoId, """{"externalUrl":"https://video.example/title/1","name":"Video Example"}""", streamJson("download", name = "[Not ready] Addon A\n1080p"))
+        f.latency["streams"] = 10.seconds
+        f.streams("streams", media.videoId, streamJson("a"))
+
+        assertEquals(listOf("a"), f.files())
+    }
+
     @Test
     fun aSearchWithoutAnswersEndsWithinItsTimeAsFailed() = runTest {
         val f = WatchMediaFixture(this, addon("hanging"))

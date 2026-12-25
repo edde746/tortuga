@@ -57,7 +57,7 @@ class RoomFiles internal constructor(val files: List<RoomFile>, val searchFailed
  *    size, then the profile's own order (auto-play's pick, the last link, the filters). Streams an addon marks not
  *    ready are left out, so an answer of only those asks the mapped ids too.
  *
- * Only stream lists are fetched; nothing is opened here. Once some addon sent streams, the others have [SETTLE_TIME] from
+ * Only stream lists are fetched; nothing is opened here. Once some addon sent a candidate, the others have [SETTLE_TIME] from
  * the start of the request; without any, the request has all the time there is but [LATER_TIME] for each later id some
  * addon takes. An addon that fails or doesn't answer by then is reported ([RoomFiles.searchFailed]), so the guest is told
  * the search failed rather than that it has no stream.
@@ -123,7 +123,7 @@ class FileMatcher internal constructor(
         return StreamSearch(emptyList(), failed)
     }
 
-    /** What the addons sent for one request: every answer, or those there are after [SETTLE_TIME] (streams among them) or [within]. */
+    /** What the addons sent for one request: every answer, or those there are after [SETTLE_TIME] (a candidate among them) or [within]. */
     private suspend fun answers(found: Flow<List<AddonLoadable<List<Stream>>>>, within: Duration): List<AddonLoadable<List<Stream>>> {
         var latest = emptyList<AddonLoadable<List<Stream>>>()
         val settled = flow {
@@ -134,7 +134,7 @@ class FileMatcher internal constructor(
         withTimeoutOrNull(within) {
             combine(found, settled) { states, enough ->
                 latest = states
-                states.none { it.state == Loadable.Loading } || enough && states.any { (it.state as? Loadable.Ready)?.content?.isNotEmpty() == true }
+                states.none { it.state == Loadable.Loading } || enough && states.any { (it.state as? Loadable.Ready)?.content?.any(CandidateRanking::takes) == true }
             }.first { it }
         }
         return latest
@@ -150,7 +150,7 @@ class FileMatcher internal constructor(
          */
         val SEARCH_TIME: Duration = 26.seconds
 
-        /** How long the addons have once one of them sent streams. */
+        /** How long the addons have once one of them sent a candidate. */
         val SETTLE_TIME: Duration = 8.seconds
 
         /** What a request leaves of the search's time for each id asked after it. */
