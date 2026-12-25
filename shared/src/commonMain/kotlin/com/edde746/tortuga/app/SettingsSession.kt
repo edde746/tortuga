@@ -48,8 +48,9 @@ import com.edde746.tortuga.sync.account.DeviceLinkQr
  */
 class SettingsSession internal constructor(private val app: AppSession, private val platform: AppPlatform) {
     private val hosts = Hosts()
-    /** What the platform detects, and Discord's switch where the platform speaks to Discord. */
-    private fun deviceFeatures() = platform.deviceFeatures().copy(discordPresence = platform.discordPresence != null)
+    /** What the platform detects, Discord's switch where the platform speaks to Discord, and the cache its memory holds. */
+    private fun deviceFeatures() =
+        platform.deviceFeatures().copy(discordPresence = platform.discordPresence != null, largestCacheMegabytes = platform.largestCacheMegabytes)
     private var released = false
 
     /** The first page and the section on screen. */

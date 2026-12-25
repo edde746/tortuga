@@ -4,6 +4,7 @@ package com.edde746.tortuga.presentation.settings
 
 import com.edde746.tortuga.data.LocalData
 import com.edde746.tortuga.data.inMemoryDatabase
+import com.edde746.tortuga.data.settings.CacheSizes
 import com.edde746.tortuga.data.settings.DeviceSetting
 import com.edde746.tortuga.data.sync.HybridClock
 import com.edde746.tortuga.format.formatByteSize
@@ -93,6 +94,31 @@ class DeviceSettingsStoreTest {
         assertEquals(256, f.data.deviceSettings.settings().cacheSizeMegabytes)
         assertFalse(f.state.cacheSize.options.any { it.id == "300" })
         f.data.close()
+    }
+
+    @Test
+    fun aDeviceOffersTheCacheSizesItsMemoryHoldsAndShowsALargerStoredOneAsTheLargest() = runTest {
+        val f = fixture(everything.copy(largestCacheMegabytes = 256))
+        assertEquals(listOf("auto", "64", "128", "256"), f.state.cacheSize.options.map { it.id })
+        f.store.choose("cacheSize", "2048")
+        runCurrent()
+        assertNull(f.data.deviceSettings.settings().cacheSizeMegabytes, "a size not offered")
+
+        f.data.deviceSettings.set(DeviceSetting.CacheSizeMegabytes, 4096)
+        runCurrent()
+        assertEquals(listOf("auto", "64", "128", "256"), f.state.cacheSize.options.map { it.id })
+        assertEquals(listOf("256"), f.state.cacheSize.options.filter { it.selected }.map { it.id })
+        f.data.close()
+    }
+
+    @Test
+    fun theLargestCacheIsAQuarterOfTheAppsMemoryAndNeverRefusedByA32BitPlayer() {
+        fun largest(appMegabytes: Long) = CacheSizes.largest(appMegabytes shl 20)
+        assertEquals(64, largest(480), "a 1 GB stick, whose system reports a little less")
+        assertEquals(128, largest(970), "a 2 GB box")
+        assertEquals(512, largest(2048), "all a 32-bit process counts on: mpv there takes less than 2048")
+        assertEquals(1024, largest(6000))
+        assertEquals(64, largest(100), "never nothing")
     }
 
     @Test

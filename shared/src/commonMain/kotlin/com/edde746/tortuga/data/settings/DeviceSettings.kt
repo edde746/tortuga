@@ -287,6 +287,9 @@ data class DeviceSettings(
      */
     fun audioPassthroughOn(formFactor: FormFactor): Boolean = audioPassthrough ?: (formFactor == FormFactor.TV)
 
+    /** [cacheSizeMegabytes] as this device can hold it: at most [largest] ([CacheSizes.largest]; null is no limit). */
+    internal fun cacheSizeWithin(largest: Int?): Int? = cacheSizeMegabytes?.coerceAtMost(largest ?: Int.MAX_VALUE)
+
     companion object {
         val DEFAULT: DeviceSettings = fromStored(emptyMap())
 

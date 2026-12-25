@@ -283,7 +283,9 @@ class PlaybackController internal constructor(
             notOpened(e)
             return null
         }
-        val session = graph.playbackSession(profileId, playback.engine, playback.hardwareDecoder, picks, playback.subtitleMargins)
+        val session = graph.playbackSession(
+            profileId, playback.engine, playback.hardwareDecoder, picks, playback.subtitleMargins, platform.largestCacheMegabytes,
+        )
         session.trackCarries = trackCarries
         val config = graph.playerConfig(platform.playerConfig)
         val store = graph.playerStore(session, host, config, platform.shaderFiles, platform.hasFileDialogs)

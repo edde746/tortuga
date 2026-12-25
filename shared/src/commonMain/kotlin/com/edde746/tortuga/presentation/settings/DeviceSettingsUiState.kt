@@ -23,7 +23,7 @@ data class DeviceSettingsUiState(
     /** Swipes up and down the video change the brightness and the volume: phones and tablets, on by default. */
     val swipeGestures: SettingToggleRow? = null,
     val streamingHeader: String,
-    /** The read-ahead cache: Automatic or a preset size. */
+    /** The read-ahead cache: Automatic or a preset size, up to [DeviceFeatures.largestCacheMegabytes]. */
     val cacheSize: SettingChoiceRow,
     val discordHeader: String? = null,
     /** Discord's Rich Presence: the desktop and the Mac ([DeviceFeatures.discordPresence]). */
@@ -45,6 +45,8 @@ data class DeviceSettingsUiState(
  * @param passthroughTarget what passthrough hands the encoded audio to here, which its hint says.
  * @param hdrSubtitleBrightness subtitles over HDR video can be dimmed
  *   ([com.edde746.tortuga.app.PlatformPlayback.setHdrSubtitleBrightness]): Android on an HDR display.
+ * @param largestCacheMegabytes the largest read-ahead cache this device can hold, from
+ *   [com.edde746.tortuga.app.AppPlatform.appMemoryBytes]; null for any size.
  */
 data class DeviceFeatures(
     val hardwareDecoding: Boolean,
@@ -54,6 +56,7 @@ data class DeviceFeatures(
     val discordPresence: Boolean = false,
     val passthroughTarget: PassthroughTarget = PassthroughTarget.RECEIVER,
     val hdrSubtitleBrightness: Boolean = false,
+    val largestCacheMegabytes: Int? = null,
 )
 
 /** What audio passthrough sends Dolby and DTS to, undecoded ([DeviceFeatures.passthroughTarget]). */

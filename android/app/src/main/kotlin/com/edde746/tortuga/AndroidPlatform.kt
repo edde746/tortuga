@@ -2,6 +2,7 @@ package com.edde746.tortuga
 
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Activity
+import android.app.ActivityManager
 import android.app.UiModeManager
 import android.content.ClipData
 import android.content.ClipDescription
@@ -15,6 +16,7 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.PersistableBundle
+import android.os.Process
 import android.view.ViewConfiguration
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
@@ -212,6 +214,16 @@ internal class AndroidPlatform(context: Context) : TortugaPlatform {
     }
 
     override fun deviceFeatures(): DeviceFeatures = DeviceOutput.features(context, isTelevision)
+
+    /**
+     * Half the device's memory: Android names no limit for an app's native memory, and the system and its other apps
+     * hold about as much. A 32-bit process has half its 4 GB of addresses at most.
+     */
+    override val appMemoryBytes: Long by lazy {
+        val memory = ActivityManager.MemoryInfo().also(this.context.getSystemService(ActivityManager::class.java)::getMemoryInfo)
+        val half = memory.totalMem / 2
+        if (Process.is64Bit()) half else half.coerceAtMost(2L shl 30)
+    }
 
     override fun videoCapabilities(): VideoCapabilities = DeviceOutput.videoCapabilities(context)
 

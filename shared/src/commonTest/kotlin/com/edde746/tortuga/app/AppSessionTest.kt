@@ -173,6 +173,16 @@ class AppSessionTest {
     }
 
     @Test
+    fun aPlaybackReadsNoFurtherAheadThanTheAppsMemoryHoldsWhateverIsStored() = runTest {
+        val (app, platform) = app(platform = FakeAppPlatform(appMemoryBytes = 1L shl 30))
+        app.graph.data.deviceSettings.set(DeviceSetting.CacheSizeMegabytes, 2048)
+        app.playback.play(downloaded("tt1:1:1"))
+        runCurrent()
+        assertEquals(256L shl 20, platform.playbacks.single().scripted.loads.last().options.demuxerMaxBytes)
+        app.close()
+    }
+
+    @Test
     fun leavingThePlayerEndsThePlaybackAndClosingItAsTheOnlyScreenLeavesTheApp() = runTest {
         val (app, platform) = app()
         app.playback.play(MOVIE_REQUEST)

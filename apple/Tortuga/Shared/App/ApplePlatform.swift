@@ -125,6 +125,16 @@ final class AppleAppPlatform: @preconcurrency AppPlatform {
         ApplePlatform.deviceFeatures
     }
 
+    /// The memory the system lets the app hold (`ApplePlatform.memoryLimit`), which bounds the read-ahead cache; none on
+    /// the Mac, which swaps.
+    var appMemoryBytes: KotlinLong? {
+        #if os(macOS)
+        nil
+        #else
+        KotlinLong(value: ApplePlatform.memoryLimit)
+        #endif
+    }
+
     func videoCapabilities() -> VideoCapabilities {
         ApplePlatform.videoCapabilities
     }

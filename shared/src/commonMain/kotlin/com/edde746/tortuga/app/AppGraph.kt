@@ -327,12 +327,12 @@ class AppGraph internal constructor(
 
     /**
      * A playback session over the platform's [engine], whose files load with [PlaybackOptions] from this device's
-     * settings for the platform's [decoder], whose subtitles follow this device's subtitle style and the system's caption
-     * style ([SubtitleStyle]), plain-text ones in the bands around the picture where [subtitleMargins]
-     * ([PlatformPlayback.subtitleMargins]), and whose tracks follow the system's caption and audio-description settings
-     * ([SystemMediaAccessibility]); start it
-     * with `PlaybackSession.start` and hand it to [playerStore]. [PlaybackSession.close] saves the progress and releases
-     * the engine. What comes of a hand-picked stream, and the player's next stream as a pick, go to [picks].
+     * settings for the platform's [decoder], the read-ahead cache at most [largestCacheMegabytes], whose subtitles
+     * follow this device's subtitle style and the system's caption style ([SubtitleStyle]), plain-text ones in the bands
+     * around the picture where [subtitleMargins] ([PlatformPlayback.subtitleMargins]), and whose tracks follow the
+     * system's caption and audio-description settings ([SystemMediaAccessibility]); start it with
+     * `PlaybackSession.start` and hand it to [playerStore]. [PlaybackSession.close] saves the progress and releases the
+     * engine. What comes of a hand-picked stream, and the player's next stream as a pick, go to [picks].
      */
     fun playbackSession(
         profileId: String,
@@ -340,6 +340,7 @@ class AppGraph internal constructor(
         decoder: HardwareDecoder,
         picks: StreamPicks? = null,
         subtitleMargins: Boolean = false,
+        largestCacheMegabytes: Int? = null,
     ): PlaybackSession = PlaybackSession(
         engine = engine,
         profileId = profileId,
@@ -352,7 +353,7 @@ class AppGraph internal constructor(
         settings = data.settings,
         playbackOptions = {
             val settings = data.deviceSettings.settings()
-            PlaybackOptions.of(settings.hardwareDecoding, settings.cacheSizeMegabytes, decoder)
+            PlaybackOptions.of(settings.hardwareDecoding, settings.cacheSizeWithin(largestCacheMegabytes), decoder)
         },
         subtitleStyle = SubtitleStyle.follow(data.deviceSettings.observe()).map { it.copy(useMargins = subtitleMargins) },
         mediaAccessibility = SystemMediaAccessibility.preferences,

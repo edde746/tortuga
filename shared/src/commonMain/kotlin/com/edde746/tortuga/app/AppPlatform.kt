@@ -3,6 +3,7 @@ package com.edde746.tortuga.app
 import dev.edde746.mpv.engine.HardwareDecoder
 import dev.edde746.mpv.engine.PlayerEngine
 import dev.edde746.mpv.engine.ShaderFiles
+import com.edde746.tortuga.data.settings.CacheSizes
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.playback.output.PlaybackOutputHost
 import com.edde746.tortuga.playback.output.VideoCapabilities
@@ -77,6 +78,12 @@ interface AppPlatform {
     fun deviceFeatures(): DeviceFeatures
 
     /**
+     * The memory this app can hold before the system ends it, in bytes, which bounds the read-ahead cache; null where
+     * the system swaps instead (Windows, Linux, the Mac).
+     */
+    val appMemoryBytes: Long? get() = null
+
+    /**
      * What the screen and the decoders take, which stream picks record and suggestions weigh streams against; where the
      * platform can't tell more, HDR as [deviceFeatures] says it and nothing else.
      */
@@ -134,6 +141,9 @@ interface AppPlatform {
     /** Leaves the app: Close with nothing left to go back to. Where the system leaves apps itself, nothing happens. */
     fun exit()
 }
+
+/** The largest read-ahead cache in MiB this device can hold; null for any size. */
+internal val AppPlatform.largestCacheMegabytes: Int? get() = appMemoryBytes?.let(CacheSizes::largest)
 
 /**
  * The OS side of one playback, made by [AppPlatform.createPlayback]: the [engine], where the OS media controls show it,

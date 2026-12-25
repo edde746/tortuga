@@ -1,5 +1,6 @@
 package com.edde746.tortuga.presentation.settings
 
+import com.edde746.tortuga.data.settings.CacheSizes
 import com.edde746.tortuga.data.settings.DeviceSetting
 import com.edde746.tortuga.data.settings.DeviceSettings
 import com.edde746.tortuga.data.settings.DeviceSettingsRepository
@@ -68,7 +69,7 @@ class DeviceSettingsStore internal constructor(
         when (key) {
             "cacheSize" -> when (optionId) {
                 AUTOMATIC_ID -> storeCacheSize(null)
-                else -> optionId.toIntOrNull()?.takeIf { it in CACHE_PRESETS }?.let { storeCacheSize(it) }
+                else -> optionId.toIntOrNull()?.takeIf { it in CacheSizes.offered(features.largestCacheMegabytes) }?.let { storeCacheSize(it) }
             }
             else -> error("Device settings have no choice row $key")
         }
@@ -142,7 +143,7 @@ class DeviceSettingsStore internal constructor(
             gesturesHeader = if (handheld) text.gesturesHeader else null,
             swipeGestures = toggle(handheld, "swipeGestures", text.swipeGestures, text.swipeGesturesHint, values.swipeGestures),
             streamingHeader = text.streamingHeader,
-            cacheSize = cacheSizeRow(text.cacheSize, text.cacheSizeHint, values.cacheSizeMegabytes),
+            cacheSize = cacheSizeRow(text.cacheSize, text.cacheSizeHint, values.cacheSizeWithin(features.largestCacheMegabytes), features.largestCacheMegabytes),
             discordHeader = if (features.discordPresence) text.discordHeader else null,
             discordPresence = toggle(features.discordPresence, "discordPresence", text.discordPresence, text.discordPresenceHint, values.discordPresence),
             privacyHeader = text.privacyHeader,
@@ -151,17 +152,14 @@ class DeviceSettingsStore internal constructor(
     }
 }
 
-/** The read-ahead cache sizes offered, in MiB, after Automatic. */
-private val CACHE_PRESETS = listOf(64, 128, 256, 512, 1024, 2048, 4096)
-
 private const val AUTOMATIC_ID = "auto"
 
 /**
- * Automatic and the preset sizes, the stored one selected. A size no preset has (typed in an earlier version, or a
+ * Automatic and the preset sizes up to [largest], the stored one selected. A size no preset has (typed in an earlier version, or a
  * development session's `--dev-setting`) is listed in its place among them, so the stored value always shows selected.
  */
-private fun cacheSizeRow(title: String, subtitle: String, megabytes: Int?): SettingChoiceRow {
-    val sizes = (CACHE_PRESETS + listOfNotNull(megabytes)).distinct().sorted()
+private fun cacheSizeRow(title: String, subtitle: String, megabytes: Int?, largest: Int?): SettingChoiceRow {
+    val sizes = (CacheSizes.offered(largest) + listOfNotNull(megabytes)).distinct().sorted()
     val options = listOf(SettingChoiceOption(AUTOMATIC_ID, T.settings.automatic, megabytes == null)) +
         sizes.map { SettingChoiceOption(it.toString(), formatByteSize(it.toLong() * 1024 * 1024), it == megabytes) }
     return SettingChoiceRow("cacheSize", title, subtitle, options)

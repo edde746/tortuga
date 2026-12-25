@@ -66,6 +66,7 @@ internal class FakeAppPlatform(
     override val formFactor: FormFactor = FormFactor.DESKTOP,
     override val appLanguage: FakeAppLanguage? = null,
     private val exitRestore: CompletableDeferred<Unit>? = null,
+    override val appMemoryBytes: Long? = null,
 ) : AppPlatform {
     val log = mutableListOf<String>()
     val playbacks = mutableListOf<FakePlatformPlayback>()

@@ -18,8 +18,8 @@ extension ApplePlatform {
     /// frame-rate switch only on a Mac
     /// with a screen whose current resolution comes with more than one refresh rate (any screen, since the window can
     /// move; `DisplayModeSwitch`): tvOS asks the TV for every video's rate and its own Match Content setting decides, and
-    /// iOS can't force a mode. Discord's switch follows `AppleAppPlatform.discordPresence`, which the shared settings
-    /// session reads itself.
+    /// iOS can't force a mode. Discord's switch follows `AppleAppPlatform.discordPresence` and the largest cache
+    /// `AppleAppPlatform.appMemoryBytes`, which the shared settings session reads itself.
     static var deviceFeatures: DeviceFeatures {
         #if os(macOS)
         let matchFrameRate = NSScreen.screens.contains { (DisplayModeSwitch.modes(on: $0)?.variants.count ?? 0) > 1 }
@@ -33,9 +33,26 @@ extension ApplePlatform {
             audioPassthrough: true,
             discordPresence: false,
             passthroughTarget: passthroughTarget,
-            hdrSubtitleBrightness: false
+            hdrSubtitleBrightness: false,
+            largestCacheMegabytes: nil
         )
     }
+
+    #if !os(macOS)
+    /// The memory in bytes at which the system ends the app: what it holds now and what it has left, the same whenever
+    /// it is read. Half the device's where the system names no limit (the simulator).
+    static var memoryLimit: Int64 {
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size)
+        let result = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
+            }
+        }
+        guard result == KERN_SUCCESS, info.limit_bytes_remaining > 0 else { return Int64(ProcessInfo.processInfo.physicalMemory / 2) }
+        return Int64(clamping: info.phys_footprint + info.limit_bytes_remaining)
+    }
+    #endif
 
     /// What passthrough hands the encoded audio to here (`MpvAppleOutput.audioOutput`): the system's Dolby decoder
     /// everywhere, and from iOS and tvOS 26 TrueHD Atmos and DTS:X as spatial audio.
