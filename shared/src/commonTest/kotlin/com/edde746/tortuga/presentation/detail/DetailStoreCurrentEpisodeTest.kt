@@ -305,6 +305,23 @@ class DetailStoreCurrentEpisodeTest {
         assertEquals(episode(2, 7), state.shownEpisode)
     }
 
+    /** The same episode marked watched on the page: the user is at it, and the list stays. */
+    @Test
+    fun anEarlierEpisodeMarkedOnThePageLeavesTheListThere() = runTest {
+        val f = fixture()
+        f.leaveAt(episode(2, 7))
+        val store = f.store(videoId = episode(1, 3))
+        runCurrent()
+        store.episodeShown()
+        store.episodeMenuAction(episode(1, 3), MediaAction.MARK_WATCHED)
+        runCurrent()
+        val state = store.state.value
+        assertTrue(state.episodes[2].watched)
+        assertEquals(1, state.selectedSeason)
+        assertEquals(episode(1, 3), state.currentEpisode)
+        assertNull(state.shownEpisode)
+    }
+
     @Test
     fun anotherSeasonChosenStaysAsTheCurrentEpisodeMovesOnAndItsSeasonBringsItBack() = runTest {
         val f = fixture()

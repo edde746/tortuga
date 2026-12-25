@@ -27,6 +27,7 @@ import com.edde746.tortuga.playback.session.SERIES
 import com.edde746.tortuga.playback.session.STREAMS_URL
 import com.edde746.tortuga.playback.session.SUBTITLE_ADDON
 import com.edde746.tortuga.playback.session.choice
+import com.edde746.tortuga.playback.session.episode
 import com.edde746.tortuga.playback.session.json
 import com.edde746.tortuga.playback.session.localPlayRequest
 import com.edde746.tortuga.playback.session.urlStream
@@ -548,6 +549,37 @@ class PlayerAppHandoffTest {
         assertNull(detail.state.value.playerApp)
         val item = w.data.library.observeContinueWatching(w.profileId, 10).first().single()
         assertEquals(title.id to "tt1:1:2", item.id to item.state.videoId)
+        detail.release()
+        app.close()
+    }
+
+    /** An episode skipped before, finished in a player app: no screen covers the page, and the list goes to Play's episode. */
+    @Test
+    fun anEarlierEpisodeFinishedInAPlayerAppBringsTheListBackToWherePlayLeads() = runTest {
+        val w = PlayerAppsWorld(this)
+        w.serveHostedLinks()
+        w.installMetaAddon()
+        val title = SERIES.copy(videos = (1..3).map { episode(1, it, "Episode $it") })
+        w.routes["meta.example"] = {
+            val videos = (1..3).joinToString(",") { """{"id":"tt1:1:$it","title":"Episode $it","season":1,"episode":$it}""" }
+            json("""{"meta":{"id":"${title.id}","type":"series","name":"${title.name}","videos":[$videos]}}""")
+        }
+        w.data.library.upsertFromMeta(w.profileId, title.librarySnapshot())
+        w.data.library.markVideoWatched(w.profileId, title, "tt1:1:2", true)
+        w.data.library.recordProgress(w.profileId, title.id, "tt1:1:3", 600_000, 3_000_000, title)
+        val app = w.open()
+        val detail = app.detailStore(Route.Detail("series", title.id, shownVideoId = "tt1:1:1"))
+        w.settle()
+        assertEquals("tt1:1:1", detail.state.value.currentEpisode)
+        assertEquals("tt1:1:3", detail.state.value.primaryAction?.videoId)
+        app.playback.play(PlayRequest(title, "tt1:1:1", choice(urlStream("https://addon.example/s01e01"))), INFUSE.id)
+        w.settle()
+
+        detail.answerPlayerApp(finished = true)
+        w.settle()
+        assertEquals("tt1:1:3", detail.state.value.primaryAction?.videoId)
+        assertEquals("tt1:1:3", detail.state.value.currentEpisode)
+        assertEquals("tt1:1:3", detail.state.value.shownEpisode)
         detail.release()
         app.close()
     }
