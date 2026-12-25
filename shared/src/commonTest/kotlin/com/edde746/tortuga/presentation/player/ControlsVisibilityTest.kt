@@ -128,6 +128,18 @@ class ControlsVisibilityTest {
         assertFalse(state.controlsVisible)
     }
 
+    /** The control under a resting mouse gone (clicked away): the controls hide by themselves again. */
+    @Test
+    fun aControlGoneFromUnderTheMouseLetsTheControlsHide() = playerTest {
+        playing()
+        input(InputEvent.PointerMove(overControls = true))
+        advance(30.seconds)
+        input(InputEvent.PointerOffControls)
+        assertTrue(state.controlsVisible)
+        advance(3.seconds)
+        assertFalse(state.controlsVisible)
+    }
+
     @Test
     fun anAssistiveTechnologyKeepsTheControlsUpUntilItStops() = playerTest {
         playing()

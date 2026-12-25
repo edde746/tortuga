@@ -376,6 +376,27 @@ class PromptButtonTest {
     }
 
     /**
+     * The button gone from under a mouse that rests there (it was clicked) tells the store the mouse is off the
+     * controls, once and as no move of the viewer's, so the controls hide again by themselves.
+     */
+    @Test
+    fun theButtonGoneFromUnderAMouseLetsTheControlsGo() = runComposeUiTest {
+        val probe = PlayerProbe()
+        val events = mutableListOf<InputEvent>()
+        var state by mutableStateOf(hidden.copy(prompt = intro))
+        player(FormFactor.DESKTOP, probe = probe, onInput = { events += it; true }) { state }
+        waitForIdle()
+        onRoot().performMouseInput { moveTo(probe.bounds.getValue("player.skip").center) }
+        waitForIdle()
+        assertEquals(InputEvent.PointerMove(overControls = true), events.last { it is InputEvent.PointerMove }, "the mouse over the button")
+        events.clear()
+
+        state = state.copy(prompt = null)
+        waitForIdle()
+        assertEquals(listOf<InputEvent>(InputEvent.PointerOffControls), events.filter { it is InputEvent.PointerMove || it == InputEvent.PointerOffControls })
+    }
+
+    /**
      * An open track menu stays where it opened while the skip button goes (the intro over) and comes back: none of its
      * rows moves from under the pointer. On the desktop the menu, opened over the button, is clear of it; on phones
      * and TV it is a sheet. In the desktop app's smallest window.

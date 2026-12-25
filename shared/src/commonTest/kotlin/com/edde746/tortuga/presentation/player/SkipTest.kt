@@ -215,6 +215,17 @@ class SkipTest {
         assertNull(state.prompt, "as in Show button: gone 8 s after the input")
     }
 
+    /** A control going from under a resting mouse is nothing the viewer does. */
+    @Test
+    fun aControlGoneFromUnderTheMouseLeavesTheCountdown() = playerTest {
+        modes(intros = SkipMode.AUTO)
+        input(InputEvent.PointerMove(overControls = true))
+        clipAt(4.0)
+        advance(1.seconds)
+        input(InputEvent.PointerOffControls)
+        assertNotNull(state.prompt?.progress)
+    }
+
     @Test
     fun aKeyOrATapStopsTheCountdownToo() = playerTest(InputProfile.TOUCH) {
         modes(recaps = SkipMode.AUTO)

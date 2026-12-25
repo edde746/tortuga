@@ -26,6 +26,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -41,6 +42,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -219,6 +221,15 @@ fun PlayerScreen(
     val rootFocus = remember { FocusRequester() }
     val focus = remember { PlayerFocus() }
     val regions = remember { ControlRegions() }
+    // What the mouse rested on gone from under it: Compose need not say so, as the mouse didn't move.
+    LaunchedEffect(regions) {
+        snapshotFlow { regions.underMouse }.collect { under ->
+            if (!under && regions.holding) {
+                regions.holding = false
+                input(InputEvent.PointerOffControls)
+            }
+        }
+    }
     // The key each physical key's press gave, which its release goes as: a key-up may type nothing (AltGr let go
     // first), so it can't be read again from the event.
     val downKeys = remember { HashMap<Key, InputKey>() }
@@ -284,7 +295,6 @@ fun PlayerScreen(
             // window too, or the system takes the touch away (a back swipe, a screenshot), a lift Compose has consumed.
             .pointerInput(Unit) {
                 awaitPointerEventScope {
-                    var at = Offset.Unspecified
                     val pressed = HashSet<Long>()
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
@@ -297,12 +307,14 @@ fun PlayerScreen(
                         val change = event.changes.firstOrNull() ?: continue
                         if (change.type != PointerType.Mouse) continue
                         when (event.type) {
-                            PointerEventType.Move, PointerEventType.Enter -> if (change.position != at) {
-                                at = change.position
-                                input(InputEvent.PointerMove(regions.contains(change.position)))
+                            PointerEventType.Move, PointerEventType.Enter -> if (change.position != regions.mouse) {
+                                regions.mouse = change.position
+                                regions.holding = regions.underMouse
+                                input(InputEvent.PointerMove(regions.holding))
                             }
                             PointerEventType.Exit -> {
-                                at = Offset.Unspecified
+                                regions.mouse = Offset.Unspecified
+                                regions.holding = false
                                 input(InputEvent.PointerExit)
                             }
                         }
@@ -1003,7 +1015,15 @@ private suspend fun PointerInputScope.detectPinch(onInput: (InputEvent) -> Boole
 private class ControlRegions {
     /** The player's own position in the root. */
     var origin: Offset = Offset.Zero
-    val rects = HashMap<String, Rect>()
+    val rects = mutableStateMapOf<String, Rect>()
+
+    /** Where in the player the mouse is, unspecified while it is elsewhere. */
+    var mouse by mutableStateOf(Offset.Unspecified)
+
+    /** The mouse's last move was over the controls, and what it rested on is still there. */
+    var holding = false
+
+    val underMouse: Boolean get() = mouse.isSpecified && contains(mouse)
 
     fun contains(local: Offset): Boolean {
         val point = local + origin

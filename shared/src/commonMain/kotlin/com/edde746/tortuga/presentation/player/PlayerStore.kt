@@ -379,12 +379,12 @@ class PlayerStore(
     }
 
     /**
-     * Something the viewer does now: not focus moving by itself (the controls taking it as they show), nor the rest of
-     * a press or a touch whose start counted, during which the prompt can have come up (a seek into the credits, a
-     * finger held for speed until they start).
+     * Something the viewer does now: not focus moving by itself (the controls taking it as they show) or a control going
+     * from under the mouse, nor the rest of a press or a touch whose start counted, during which the prompt can have
+     * come up (a seek into the credits, a finger held for speed until they start).
      */
     private fun InputEvent.isNewInput(): Boolean = when (this) {
-        is InputEvent.ControlFocus, is InputEvent.KeyUp, is InputEvent.PointerUp, InputEvent.PinchEnd -> false
+        is InputEvent.ControlFocus, InputEvent.PointerOffControls, is InputEvent.KeyUp, is InputEvent.PointerUp, InputEvent.PinchEnd -> false
         is InputEvent.KeyDown -> !repeat
         is InputEvent.Hold -> held
         else -> true
@@ -396,7 +396,7 @@ class PlayerStore(
      */
     private fun InputEvent.touchesVideo(): Boolean = when (this) {
         is InputEvent.KeyDown, is InputEvent.KeyUp, InputEvent.FocusMove, is InputEvent.ControlFocus, is InputEvent.PointerDown,
-        is InputEvent.PointerUp -> false
+        is InputEvent.PointerUp, InputEvent.PointerOffControls -> false
         is InputEvent.Click, is InputEvent.PointerMove, InputEvent.PointerExit, is InputEvent.Wheel,
         is InputEvent.Pinch, InputEvent.PinchEnd, is InputEvent.Swipe, is InputEvent.Hold -> true
     }
@@ -505,6 +505,10 @@ class PlayerStore(
                     show()
                 }
             }
+            true
+        }
+        InputEvent.PointerOffControls -> {
+            update { pointerOverControls = false }
             true
         }
         InputEvent.PointerExit -> {
