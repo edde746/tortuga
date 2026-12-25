@@ -30,6 +30,8 @@ final class TouchLevels: NSObject, @preconcurrency DeviceLevels {
     private let volumeView: MPVolumeView
     /// The player's place for it (`SystemVolumeControl`).
     fileprivate weak var volumeHost: UIView?
+    /// When `volumeView` was last put there.
+    private var volumeViewCame = ContinuousClock.now
     /// Takes `volumeView` out again.
     private var volumeViewLeaves: Task<Void, Never>?
 
@@ -74,7 +76,6 @@ final class TouchLevels: NSObject, @preconcurrency DeviceLevels {
         let session = AVAudioSession.sharedInstance()
         let now = ContinuousClock.now
         let swiping = volume.map { now - $0.at < Self.volumeSettles } ?? false
-        let ready = volumeView.window != nil
         showVolumeView()
         guard volumeView.window != nil, let slider = volumeSlider else {
             // No volume to set where the control shows no slider (the simulators, a route without one): the level
@@ -96,9 +97,11 @@ final class TouchLevels: NSObject, @preconcurrency DeviceLevels {
         }
         let level = min(max(from + Float(delta), 0), 1)
         volume = (level, now)
-        // A control just put there takes a moment to keep the system's panel away. By then the swipe may have gone on.
+        // A control just put there takes a moment to keep the system's panel away: no move of the swipe sets the slider
+        // before that, and by then the swipe may have gone on.
+        let ready = max(volumeViewCame + .milliseconds(100), .now + .milliseconds(10))
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(ready ? 10 : 100))
+            try? await Task.sleep(until: ready, clock: .continuous)
             if let latest = self.volume { slider.value = latest.level }
         }
         return Double(level)
@@ -106,7 +109,10 @@ final class TouchLevels: NSObject, @preconcurrency DeviceLevels {
 
     /// Puts the volume control among the player's views until 2 seconds after the last call.
     private func showVolumeView() {
-        if let volumeHost, volumeView.superview !== volumeHost { volumeHost.addSubview(volumeView) }
+        if let volumeHost, volumeView.superview !== volumeHost {
+            volumeHost.addSubview(volumeView)
+            volumeViewCame = .now
+        }
         volumeViewLeaves?.cancel()
         volumeViewLeaves = Task { [volumeView] in
             do { try await Task.sleep(for: .seconds(2)) } catch { return }

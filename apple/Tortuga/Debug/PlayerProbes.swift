@@ -513,7 +513,7 @@ private final class BackgroundWatch: NSObject {
 /// Debug builds: what the swipes and the holds did, as the value of an element the UI tests read (`player.gestures`):
 /// `brightness=<b>; volume=<v>; slider=<yes|no>; level=<label|none>; holds=<n>; held=<text|none>; heldSpeed=<x|none>;
 /// after=<x|none>`, the screen's brightness and the system's output volume now, whether the hidden volume control has
-/// its slider in a window (`TouchLevels`), the last level a swipe showed (`PlayerUiState.level`'s label), the holds so
+/// a slider (`TouchLevels`), the last level a swipe showed (`PlayerUiState.level`'s label), the holds so
 /// far, what showed while the last one was held (`PlayerUiState.heldSpeed`) and the engine's speed then (the highest
 /// read), and the engine's speed since it ended (`player.engine`'s `speed`). XCUITest does nothing while it holds a
 /// finger down (`press(forDuration:)`), so it reads the hold here afterwards. Sampled ten times a second.
