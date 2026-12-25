@@ -200,6 +200,24 @@ class DetailStoreUserRatingTest {
     }
 
     @Test
+    fun theScoreOneTrackerHasCanBeGivenToTheOthers() = runTest {
+        val f = trackers(TRAKT, SIMKL)
+        f.tracker(TRAKT).scores[TITLE] = 8
+        val store = detail(f)
+        assertEquals(8, store.state.value.userRating?.score)
+
+        store.rate(8)
+        f.drain()
+        assertEquals(8, f.tracker(SIMKL).scores[TITLE])
+
+        // Both have it now: the same score again writes nothing.
+        f.log.clear()
+        store.rate(8)
+        f.drain()
+        assertEquals(emptyList(), f.log)
+    }
+
+    @Test
     fun removingTheRatingRemovesItFromEveryTracker() = runTest {
         val f = trackers(TRAKT, SIMKL)
         f.tracker(TRAKT).scores[TITLE] = 8

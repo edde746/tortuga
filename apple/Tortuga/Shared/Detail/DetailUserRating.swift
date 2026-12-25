@@ -333,7 +333,7 @@ struct DetailRatingStars: View {
 
     private func give(_ point: Int) {
         pending = nil
-        if point != score { onRate(point) }
+        onRate(point)
     }
 
     #if os(macOS)

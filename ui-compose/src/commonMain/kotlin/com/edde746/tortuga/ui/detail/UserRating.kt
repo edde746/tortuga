@@ -165,7 +165,7 @@ private fun Stars(selected: Int?, onRate: (Int) -> Unit, initial: FocusRequester
     val (lower, higher) = if (rtl) Key.DirectionRight to Key.DirectionLeft else Key.DirectionLeft to Key.DirectionRight
     fun give(score: Int) {
         pending = null
-        if (score != selected) onRate(score)
+        onRate(score)
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val room = maxWidth - ScoreWidth - StarsGap - StarsPadding * 2

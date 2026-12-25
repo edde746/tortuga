@@ -1137,13 +1137,14 @@ class DetailStore internal constructor(
 
     /**
      * Rates the title [score] (1–10) on the profile's trackers that rate it, or with `null` removes the rating
-     * ([DetailUiState.userRating]). Each line shows the score being saved at once, then what its write came to; a read
+     * ([DetailUiState.userRating]); nothing to do when every one of them has just that already. Each line shows the score being saved at once, then what its write came to; a read
      * still answering is dropped, being older. The writes don't depend on the page: leaving it stops none.
      */
     fun rate(score: Int?) {
         val meta = meta ?: return
         val trackers = coordinator ?: return
         val lines = userScores?.takeIf { it.isNotEmpty() } ?: return
+        if (lines.all { it.state in GIVEN && it.score == score }) return
         scoresJob?.cancel()
         rateJob?.cancel()
         userScores = lines.map { UserScore(it.service, score, UserScoreState.SAVING) }
@@ -2005,6 +2006,9 @@ class DetailStore internal constructor(
 
         private const val TAG = "detail"
         private const val TRAILER_PREFIX = "trailer:"
+
+        /** A tracker's line that shows the score it has, or gets from a write on its way. */
+        private val GIVEN = setOf(UserScoreState.READ, UserScoreState.SAVING, UserScoreState.SAVED, UserScoreState.QUEUED)
         private const val SERIES = "series"
         private const val MOVIE = "movie"
 
