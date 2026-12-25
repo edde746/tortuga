@@ -40,7 +40,9 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -191,6 +193,7 @@ class DetailStoreTest {
             preview: MetaItemPreview? = null,
             covered: Flow<Boolean> = flowOf(false),
             videoAction: DetailVideoAction = DetailVideoAction.STREAMS,
+            videoActionAgain: Flow<Unit> = emptyFlow(),
             trackerMarks: WatchedMarkListener? = null,
         ) = DetailStore(
             profileId = "p",
@@ -213,6 +216,7 @@ class DetailStoreTest {
             preview = preview,
             covered = covered,
             videoAction = videoAction,
+            videoActionAgain = videoActionAgain,
             trackerMarks = trackerMarks,
         )
     }
@@ -798,6 +802,35 @@ class DetailStoreTest {
         assertEquals(listOf("tt0111161/tt0111161"), f.host.streams)
         assertEquals(listOf<String?>(null), f.host.notices)
         assertFalse(store.state.value.primaryAction!!.busy)
+    }
+
+    @Test
+    fun aLinkFollowedAgainWhileItsStreamIsBeingFoundStartsOneSearch() = runTest {
+        suspend fun followedTwice(): Pair<Fixture, DetailStore> {
+            val f = Fixture(this, listOf(cinemeta, streamAddon))
+            f.data.settings.set("p", ProfileSetting.StreamAutoPlay, AutoPlayMode.FIRST_MATCH)
+            val again = MutableSharedFlow<Unit>()
+            val store = f.store("movie", "tt0111161", videoId = "tt0111161", videoAction = DetailVideoAction.PLAY, videoActionAgain = again)
+            advanceTimeBy(1.seconds)
+            runCurrent()
+            assertTrue(store.state.value.primaryAction!!.busy, "the addon hasn't answered yet")
+            again.emit(Unit)
+            runCurrent()
+            assertTrue(store.state.value.primaryAction!!.busy)
+            return f to store
+        }
+
+        val (left, store) = followedTwice()
+        store.chooseStream()
+        advanceTimeBy(5.seconds)
+        runCurrent()
+        assertEquals(emptyList(), left.host.played, "the list ends both")
+        assertEquals(listOf("tt0111161/tt0111161"), left.host.streams)
+
+        val (waited, _) = followedTwice()
+        advanceTimeBy(5.seconds)
+        runCurrent()
+        assertEquals("https://streams.example.com/play/2160", waited.host.played.single().url)
     }
 
     /** Chernobyl's Detail with [streamAddon] (each episode's 2160p, 1080p and 720p after two seconds), 4K hidden, and [mode]. */

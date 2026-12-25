@@ -637,6 +637,8 @@ class DetailStore internal constructor(
         }
         scope.launch {
             videoActionAgain.collect {
+                // The playback still being started would go on beside the new one, out of [cancelPick]'s reach.
+                cancelPick()
                 videoActionDone = false
                 publish()
             }
