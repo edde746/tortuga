@@ -674,5 +674,6 @@ struct SettingTextSheet: View {
             .sheetToolbar(cancel: cancel, confirm: save)
         }
         .backAction(onClose)
+        .keepsUnsavedInput(text != value)
     }
 }

@@ -173,6 +173,7 @@ struct InstallSheet: View {
             .toolbar { toolbar }
             #endif
         }
+        .keepsUnsavedInput(entersLink && !link.isEmpty)
         .onAppear { linkFocused = entersLink }
         .onChange(of: linkError) { _, error in if error != nil { reseed() } }
     }

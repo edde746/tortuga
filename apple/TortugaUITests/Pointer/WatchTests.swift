@@ -325,7 +325,21 @@ final class WatchTests: TortugaUITestCase {
         activate(showOnScreen("watch.relay.setting", "the screen lists the relay"))
         let cancel = require("watch.relay.cancel", timeout: 10, "the relay row opens its editor")
         #endif
+        #if os(iOS)
+        // The host's title waits for a sheet with something typed in it, and opens once the sheet closes.
+        openSection("appearance")
+        activate(showOnScreen("settings.appearance.posterTemplate", "Appearance has the poster URL template"))
+        let template = require("settings.appearance.posterTemplate.field", "the template opens its editor")
+        activate(template)
+        template.typeText("x")
         openFromOutside(scenario.hostInvite)
+        // Short of the 10 s the file search takes at least, which the player opens on.
+        if !holds(for: 5, { template.exists }) { fail("the host's title took away a sheet with something typed in it") }
+        shot("guest typing as the title starts")
+        activate(require("settings.appearance.posterTemplate.cancel", "the editor has Cancel"))
+        #else
+        openFromOutside(scenario.hostInvite)
+        #endif
         require("player.watch.matching", timeout: 60, "the invite joins the room, whose title opens the player, which finds a file matching the host's")
         #if os(macOS)
         if !cancel.isEnabled { fail("the relay's editor is disabled over the player") }

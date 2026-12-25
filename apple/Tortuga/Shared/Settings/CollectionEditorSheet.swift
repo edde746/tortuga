@@ -64,6 +64,7 @@ struct CollectionEditorSheet: View {
         .task { await observer.observe() }
         .backAction(store.back)
         .interactiveDismissDisabled()
+        .keepsUnsavedInput(state.changed)
         .confirmation(
             state.discard.map { question in
                 Confirmation(

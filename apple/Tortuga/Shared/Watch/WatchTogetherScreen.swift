@@ -415,6 +415,7 @@ private struct WatchRelaySheet: View {
             .sheetToolbar(cancel: cancel, confirm: save)
         }
         .backAction(onClose)
+        .keepsUnsavedInput(text != row.value)
         .onChange(of: text) { refused = false }
     }
 }

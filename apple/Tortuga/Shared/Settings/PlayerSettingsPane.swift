@@ -256,6 +256,7 @@ private struct CustomPlayerSheet: View {
             .sheetToolbar(cancel: cancel, confirm: save)
         }
         .backAction(store.closeAddCustom)
+        .keepsUnsavedInput(!name.isEmpty || !command.isEmpty || arguments != form.argumentsDefault)
     }
 
     /// A field of a command line or a link: typed as is, never corrected or capitalised.

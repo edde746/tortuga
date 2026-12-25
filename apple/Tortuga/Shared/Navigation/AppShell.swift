@@ -34,7 +34,8 @@ import Combine
 /// The player is never part of a `NavigationStack`: it covers the whole window while it is the top screen (a
 /// full-screen cover on iOS and tvOS, on tvOS up at once: `showCover`; an overlay in the Mac window). A stream picked in
 /// a sheet over Detail replaces the sheet with the player, which comes up once the sheet has gone (a view presents one
-/// thing at a time); Back from the player returns to Detail. Tabs, the sidebar, the menus' destinations (`AppCommands`),
+/// thing at a time), as it does once anything else over the screens has as it opens by itself (`ScreenPresentations`);
+/// Back from the player returns to Detail. Tabs, the sidebar, the menus' destinations (`AppCommands`),
 /// Back, swipe-back and closing a sheet all go through the navigator, which keeps the stacks and each route's store
 /// (`TortugaNavigator.pick`, `.pop`): a tab picked shows its stack as it was left, the selected tab picked again pops its
 /// stack to its root.
@@ -50,6 +51,8 @@ struct AppShell: View {
     @State private var coverShown = false
     /// The sheet over the screens is up, or still going away.
     @State private var screensSheetUp = false
+    /// The player waits for what is presented over the screens to go (`openCover`).
+    @State private var coverWait: Task<Void, Never>?
     /// How many times the player's cover has gone (`playerDismissals`).
     @State private var playerDismissals = 0
     #endif
@@ -148,10 +151,11 @@ struct AppShell: View {
             // The screens learn when the player's cover has gone (`DetailPage` takes focus back then).
             .environment(\.playerDismissals, playerDismissals)
             .onChange(of: playerShown, initial: true) { _, shown in
+                coverWait?.cancel()
                 if !shown {
                     coverShown = false
                 } else if !screensSheetUp {
-                    showCover()
+                    openCover()
                 }
             }
             #endif
@@ -382,7 +386,16 @@ struct AppShell: View {
     /// The sheet over the screens has gone: a player that came up meanwhile (a stream picked in it) shows now.
     private func screensSheetGone() {
         screensSheetUp = false
-        if BackStackLayout.companion.of(backStack: app.backStack).screens.last is RoutePlayer { showCover() }
+        if BackStackLayout.companion.of(backStack: app.backStack).screens.last is RoutePlayer { openCover() }
+    }
+
+    /// The player's cover, at once with nothing presented over the screens, else once that has gone.
+    private func openCover() {
+        guard !ScreenPresentations.isEmpty else { return showCover() }
+        coverWait = Task {
+            await ScreenPresentations.close()
+            if !Task.isCancelled { showCover() }
+        }
     }
 
     /// Puts the player's cover up: on Apple TV at once, without the system's cross-fade, as the Compose player replaces

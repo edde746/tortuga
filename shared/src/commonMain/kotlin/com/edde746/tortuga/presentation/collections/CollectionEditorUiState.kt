@@ -23,6 +23,7 @@ import com.edde746.tortuga.presentation.settings.SettingToggleRow
  * @param folder the folder page while it is open ([CollectionEditorStore.openFolder], [CollectionEditorStore.addFolder]).
  * @param picker the source picker over the folder page while it is open ([CollectionEditorStore.openPicker]).
  * @param discard the question Back asks when the draft changed; null otherwise.
+ * @param changed the draft differs from the collection as loaded.
  */
 data class CollectionEditorUiState(
     val heading: String,
@@ -37,6 +38,7 @@ data class CollectionEditorUiState(
     val folder: FolderEditorUiState?,
     val picker: SourcePickerUiState?,
     val discard: DiscardQuestion?,
+    val changed: Boolean,
 )
 
 /**

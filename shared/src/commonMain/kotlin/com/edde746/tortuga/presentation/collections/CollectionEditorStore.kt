@@ -455,6 +455,7 @@ class CollectionEditorStore internal constructor(
             folder = folderIndex?.let { folders.getOrNull(it) }?.let(::folderPage),
             picker = if (pickerOpen) picker() else null,
             discard = if (discardOpen) DiscardQuestion(text.discardTitle, text.discard, text.keepEditing) else null,
+            changed = loaded && draft() != baseline,
         )
     }
 

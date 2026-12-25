@@ -231,6 +231,11 @@ final class WatchTests: TortugaUITestCase {
         try launchDev(addon: true, settings: scenario.settings)
         requireFocus("board.row.0.item.0", timeout: 90, "the Board's first card has focus once its shelves load")
         requireWatchTogetherShortcut(reading: "Watch Together", "Home's shortcuts offer Watch together")
+        // The host's title opens over a panel left open with nothing typed in it, the panel put away.
+        openSection("appearance")
+        moveFocus(to: "settings.appearance.posterTemplate", with: .down, limit: 10, "Down reaches the poster URL template")
+        press(.select)
+        require("settings.appearance.posterTemplate.field", "the template opens its editor")
         openFromOutside(scenario.hostInvite)
         require("player.watch.matching", timeout: 60, "the invite joins the room, whose title opens the player, which finds a file matching the host's")
         shot("guest finding a file")

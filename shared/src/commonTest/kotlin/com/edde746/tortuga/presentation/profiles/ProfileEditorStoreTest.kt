@@ -151,7 +151,12 @@ class ProfileEditorStoreTest {
             assertEquals("sea", loaded.avatar.id)
             assertTrue(loaded.hasPin)
             assertTrue(loaded.canDelete)
+            assertFalse(loaded.changed)
 
+            store.setName("Children")
+            assertTrue(store.state.value.changed)
+            store.setName("Kids")
+            assertFalse(store.state.value.changed)
             store.setName("Children")
             store.selectAvatar("sand")
             store.removePin()

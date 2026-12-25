@@ -45,6 +45,7 @@ struct ProfileEditorScreen: View {
 
     var body: some View {
         ScrollViewReader { page($0) }
+            .keepsUnsavedInput(state.changed)
     }
 
     @ViewBuilder

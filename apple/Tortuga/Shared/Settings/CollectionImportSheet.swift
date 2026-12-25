@@ -64,6 +64,7 @@ struct CollectionImportSheet: View {
         }
         .task { await observer.observe() }
         .backAction(onClose)
+        .keepsUnsavedInput(!link.isEmpty)
         #if !os(tvOS)
         // Any file, so one saved under another type is still offered; the store tells what it holds.
         .fileImporter(isPresented: $opening, allowedContentTypes: [.json, .data]) { result in

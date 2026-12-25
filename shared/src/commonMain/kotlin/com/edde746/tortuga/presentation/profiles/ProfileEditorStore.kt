@@ -126,6 +126,7 @@ data class KidsSectionUiState(
  * @param kids the Kids profile section.
  * @param deleteConfirmation the delete question ("Delete Alice? …"), while it is asked.
  * @param error why saving or deleting failed.
+ * @param changed closing the editor now would lose something entered.
  */
 data class ProfileEditorUiState(
     val creating: Boolean,
@@ -145,6 +146,7 @@ data class ProfileEditorUiState(
     val canSave: Boolean,
     val saving: Boolean,
     val error: String?,
+    val changed: Boolean = false,
 )
 
 /** Where the profile editor goes; called on the main thread. */
@@ -606,8 +608,16 @@ class ProfileEditorStore internal constructor(
             canSave = loaded && problem == null && !kidsProblem() && !saving,
             saving = saving,
             error = error,
+            changed = changed(),
         )
     }
+
+    /** Something differs from what the form opened with. */
+    private fun changed(): Boolean = loaded && (
+        name.trim() != loadedProfile?.name.orEmpty() || avatarPicked || pinChange != PinChange.Keep || digits.isNotEmpty() || firstPin.isNotEmpty() ||
+            kids != (loadedProfile?.kids == true) || homeCatalogs != loadedProfile?.homeCatalogs.orEmpty() ||
+            cap != storedCap || allowUnrated != storedAllowUnrated || removedAllowed.isNotEmpty() || removedBlocked.isNotEmpty()
+        )
 
     private fun kidsSection(): KidsSectionUiState {
         val text = T.profiles.editor.kids

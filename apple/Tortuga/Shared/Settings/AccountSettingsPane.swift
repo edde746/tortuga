@@ -278,6 +278,7 @@ private struct LinkApprovalSheet: View {
             .sheetToolbar(cancel: cancel, confirm: confirm)
         }
         .backAction(store.closeLinkApproval)
+        .keepsUnsavedInput(Self.storeCode(link.step) != nil && !code.isEmpty)
         .onAppear { codeFocused = Self.storeCode(link.step) != nil }
         .onChange(of: link) { _, link in
             if case .enterCode(let entry) = onEnum(of: link.step), entry.error != nil { reseed(entry.code) }
