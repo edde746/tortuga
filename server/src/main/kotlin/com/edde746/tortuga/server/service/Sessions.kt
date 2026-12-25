@@ -72,6 +72,26 @@ class Sessions(
     }
 
     /**
+     * New tokens for session [id], inside the caller's transaction: the ones it was opened with never reached its
+     * device. A use of the refresh token they replace ends the session ([refresh]).
+     */
+    fun reissue(tx: Tx, id: UUID): SessionTokens {
+        val now = clock.instant()
+        val access = Secrets.generate(Secrets.ACCESS_PREFIX)
+        val refresh = Secrets.generate(Secrets.REFRESH_PREFIX)
+        tx.update(
+            """
+            UPDATE sessions SET access_hash = ?, access_expires_at = ?, replaced_refresh_hash = refresh_hash,
+                previous_refresh_valid_until = NULL, refresh_hash = ?, refresh_expires_at = ?, last_seen_at = ?
+            WHERE id = ?
+            """,
+            Secrets.sha256(access), now + accessTtl.toJavaDuration(), Secrets.sha256(refresh), now + idleTtl.toJavaDuration(),
+            now, id,
+        )
+        return tokens(id, access, refresh)
+    }
+
+    /**
      * Runs [block] in one transaction with the session [bearer]'s access token belongs to, looked up in that same
      * transaction. Fails with [ApiErrorCode.UNAUTHORIZED] for an unknown token and [ApiErrorCode.TOKEN_EXPIRED] for an
      * expired one. After [block], so the session row is locked after the account row [block] may lock, in the order

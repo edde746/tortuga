@@ -138,10 +138,12 @@ class DeviceLinks(
 
     /**
      * The new device's poll. Only [secret] whose hash started the link sees it; anything else is "no such link" and
-     * changes nothing. An answer is handed over once and the link deleted; an approval opens the device's session.
+     * changes nothing. A rejection is handed over once and the link deleted. An approval opens the device's session; the
+     * link stays until it expires, and a poll that finds the session opened, as the answer that carried it was lost, gets
+     * new tokens for it ([Sessions.reissue]). A session that ended took its link with it.
      *
-     * The approving account's row is locked before the link's, the order account deletion takes them in (the account,
-     * then its approved links by cascade), so a poll racing its approver's deletion waits for it instead of deadlocking.
+     * The approving account's row is locked before the session's and the link's, the order account deletion and a
+     * session's end take them in (the links by cascade), so a poll racing either waits for it instead of deadlocking.
      */
     suspend fun poll(linkId: String, secret: String): LinkPollResponse {
         val id = runCatching { UUID.fromString(linkId) }.getOrNull() ?: throw notFound("No such link")
@@ -154,9 +156,10 @@ class DeviceLinks(
                 """,
                 id,
             ) { it.uuid("id") }
+            queryOne("SELECT s.id FROM device_links l JOIN sessions s ON s.id = l.session_id WHERE l.id = ? FOR UPDATE OF s", id) { it.uuid("id") }
             val link = queryOne(
                 """
-                SELECT secret_hash, device_name, platform, status, approved_account_id FROM device_links
+                SELECT secret_hash, device_name, platform, status, approved_account_id, session_id FROM device_links
                 WHERE id = ? AND expires_at > ? FOR UPDATE
                 """,
                 id, clock.instant(),
@@ -166,6 +169,7 @@ class DeviceLinks(
                     device = DeviceDescriptor(it.getString("device_name"), it.getString("platform")),
                     status = it.getString("status"),
                     approvedAccount = it.getObject("approved_account_id", UUID::class.java),
+                    session = it.getObject("session_id", UUID::class.java),
                 )
             }
             if (link == null || !MessageDigest.isEqual(link.secretHash, presented)) throw notFound("No such link")
@@ -178,9 +182,14 @@ class DeviceLinks(
                     val accountId = checkNotNull(link.approvedAccount)
                     // Approved after the account lock was looked for: the device's next poll collects it.
                     if (accountId != locked) return@transaction LinkPollResponse(LinkStatus.PENDING)
-                    update("DELETE FROM device_links WHERE id = ?", id)
-                    val tokens = sessions.create(this, accountId, link.device)
-                    log.atInfo().addKeyValue("accountId", accountId).log("Device linked")
+                    val tokens = if (link.session != null) {
+                        sessions.reissue(this, link.session)
+                    } else {
+                        sessions.create(this, accountId, link.device).also {
+                            update("UPDATE device_links SET session_id = ? WHERE id = ?", UUID.fromString(it.deviceId), id)
+                            log.atInfo().addKeyValue("accountId", accountId).log("Device linked")
+                        }
+                    }
                     LinkPollResponse(LinkStatus.APPROVED, accountId.toString(), tokens)
                 }
                 else -> LinkPollResponse(LinkStatus.PENDING)
@@ -198,6 +207,8 @@ class DeviceLinks(
         val device: DeviceDescriptor,
         val status: String,
         val approvedAccount: UUID?,
+        /** The session an earlier poll opened. */
+        val session: UUID?,
     )
 
     private companion object {

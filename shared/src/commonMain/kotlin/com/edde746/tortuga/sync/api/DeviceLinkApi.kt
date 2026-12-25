@@ -12,7 +12,8 @@ import kotlinx.serialization.Serializable
  *    show which device asks, and on the user's confirmation approves ([SyncPaths.LINK_APPROVE]) or rejects
  *    ([SyncPaths.LINK_REJECT]) it.
  * 3. The new device polls with its secret ([LinkPollRequest]) until the link is approved, rejected or gone. The poll
- *    that finds it approved creates the new device's own session on the approver's account and returns it once.
+ *    that finds it approved creates the new device's own session on the approver's account and returns it. Until the
+ *    link expires, another poll with the secret (the answer was lost) returns the same session with new tokens.
  *
  * Only the device that started the link can collect the session: the server keeps only the secret's hash, and the
  * code a user types or scans names the link without authorizing its poll.
@@ -57,10 +58,10 @@ data class LinkClaimResponse(val device: DeviceDescriptor, val expiresInMillis: 
 data class LinkPollRequest(val linkId: String, val secret: String)
 
 /**
- * Response to [LinkPollRequest]. [ApiErrorCode.NOT_FOUND] once the link has expired or its answer was collected, and
- * for a secret that doesn't match.
+ * Response to [LinkPollRequest]. [ApiErrorCode.NOT_FOUND] once the link has expired, its rejection was collected or the
+ * session it opened has ended, and for a secret that doesn't match.
  *
- * @property status one of [LinkStatus]. An approved or rejected answer is returned once and the link is deleted.
+ * @property status one of [LinkStatus].
  * @property accountId set when approved: the account joined.
  * @property session set when approved: the new device's own session on the account.
  */

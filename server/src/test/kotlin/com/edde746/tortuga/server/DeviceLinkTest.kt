@@ -68,11 +68,29 @@ class DeviceLinkTest {
         assertEquals(setOf("Test phone", "Living room TV"), devices.map { it.name }.toSet())
         assertEquals(session.deviceId, devices.single { it.current }.deviceId)
 
-        // Collected once: the link is gone.
-        pollLink(started.linkId, secret.secret).assertError(HttpStatusCode.NotFound, ApiErrorCode.NOT_FOUND)
+        // The code is spent.
         post(SyncPaths.LINK_CLAIM, LinkCodeRequest(started.code), phone.session.accessToken)
             .assertError(HttpStatusCode.NotFound, ApiErrorCode.NOT_FOUND)
-        assertEquals(0, TestPostgres.count("device_links"))
+    }
+
+    @Test
+    fun aDeviceWhoseApprovalWasLostCollectsTheSameSessionAgain() = serverTest {
+        val phone = signIn("alice").session.accessToken
+        val secret = LinkSecret()
+        val started = startLink(secret, tv)
+        post(SyncPaths.LINK_APPROVE, LinkCodeRequest(started.code), phone)
+        // This answer never reaches the TV.
+        val lost = assertNotNull(pollLink(started.linkId, secret.secret).ok<LinkPollResponse>().session)
+
+        val session = assertNotNull(pollLink(started.linkId, secret.secret).ok<LinkPollResponse>().session)
+        assertEquals(lost.deviceId, session.deviceId)
+        assertEquals(listOf("Living room TV", "Test phone"), get(SyncPaths.DEVICES, session.accessToken).ok<DeviceList>().devices.map { it.name }.sorted())
+        get(SyncPaths.ACCOUNT, lost.accessToken).assertError(HttpStatusCode.Unauthorized, ApiErrorCode.UNAUTHORIZED)
+
+        // Signed out meanwhile, it doesn't come back through its link.
+        assertEquals(HttpStatusCode.NoContent, delete("${SyncPaths.DEVICES}/${session.deviceId}", phone).status)
+        pollLink(started.linkId, secret.secret).assertError(HttpStatusCode.NotFound, ApiErrorCode.NOT_FOUND)
+        assertEquals(1, TestPostgres.count("sessions"))
     }
 
     @Test
@@ -128,8 +146,7 @@ class DeviceLinkTest {
         assertEquals(1, TestPostgres.count("device_links"))
 
         assertNotNull(pollLink(started.linkId, secret.secret).ok<LinkPollResponse>().session)
-        assertEquals(2, TestPostgres.count("sessions"))
-        pollLink(started.linkId, secret.secret).assertError(HttpStatusCode.NotFound, ApiErrorCode.NOT_FOUND)
+        for (guess in wrong) pollLink(started.linkId, guess).assertError(HttpStatusCode.NotFound, ApiErrorCode.NOT_FOUND)
         assertEquals(2, TestPostgres.count("sessions"))
 
         // Unknown link ids are not found either.
