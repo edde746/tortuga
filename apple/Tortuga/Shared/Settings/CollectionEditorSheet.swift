@@ -400,6 +400,8 @@ private struct LinkPage: View {
             }
             SheetActionsSection(actions: [action])
         }
+        // The store has the link only once it is added.
+        .keepsUnsavedInput(!link.isEmpty)
         #if !os(tvOS)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
