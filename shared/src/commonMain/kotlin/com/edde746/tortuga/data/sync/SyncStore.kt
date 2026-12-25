@@ -83,7 +83,8 @@ data class RejectedRecord(val recordId: String, val reason: Reason, val message:
  * items, stream history entries, settings and stream picks; everything else stays on the device.
  *
  * Merge rules ([applyRemote]): last writer wins per record by HLC; for library items, progress keeps the furthest
- * `timeWatched` and the latest `lastWatched`. Deletes are tombstones and win or lose by HLC like any write.
+ * `timeWatched` and the latest `lastWatched`. Deletes are tombstones and win or lose by HLC like any write, except a
+ * profile's, which wins over any edit: what it owned is deleted with it, and an edit would bring it back empty.
  */
 class SyncStore internal constructor(private val db: Db) {
     /**
@@ -112,11 +113,6 @@ class SyncStore internal constructor(private val db: Db) {
             settingQueries.selectDirty(hlc, id, max).executeAsList().forEach { add(Dirty(it.hlc, it.record_id) { it.toDirty() }) }
             streamPickQueries.selectDirty(hlc, id, max).executeAsList().forEach { add(Dirty(it.hlc, it.record_id) { it.toDirty() }) }
         }.sortedWith(DIRTY_ORDER).take(limit).map { it.encode() }
-    }
-
-    /** The local changes to live profiles the server has, oldest first; [dirtyRecords] gives them too. */
-    suspend fun dirtyProfileEdits(): List<DirtyRecord> = db.read {
-        profileQueries.selectDirtyEdits().executeAsList().map { it.toDirty() }
     }
 
     /** A dirty row by its place in [dirtyRecords]'s order, [encode]d only once it makes the page. */
@@ -165,7 +161,7 @@ class SyncStore internal constructor(private val db: Db) {
     /**
      * Makes a tombstone to push of every live record whose profile is deleted: one a device wrote before it learned of
      * the deletion would outlive the profile on the server. Only for the end of a complete pull: before it, the
-     * deleting device's own tombstones, or a later edit that brings the profile back, may still be to come.
+     * deleting device's own tombstones may still be to come.
      */
     suspend fun deleteOrphans() {
         db.write {
@@ -257,7 +253,12 @@ class SyncStore internal constructor(private val db: Db) {
 
     private fun Tx.applyProfile(key: RecordKey.Profile, record: SyncRecord, remote: RemoteRecord) {
         val row = q.profileQueries.select(key.profileId).executeAsOneOrNull()
-        val resolved = resolve(row?.let { Local(Hlc.parse(it.hlc), if (it.deleted) null else it.toBody()) }, record) ?: return
+        val resolved = when {
+            row != null && !row.deleted && record.body == null -> Resolution(null, record.hlc, dirty = false)
+            // Another device edited it before it knew of the deletion, or lets the later write win: deleted once more.
+            row != null && row.deleted && record.body != null -> Resolution(null, tick(), dirty = true)
+            else -> resolve(row?.let { Local(Hlc.parse(it.hlc), if (it.deleted) null else it.toBody()) }, record) ?: return
+        }
         val body = resolved.body as ProfileBody?
         val next = if (body != null) {
             ProfileRow(

@@ -406,6 +406,48 @@ class SyncStoreTest {
         assertEquals(emptyList(), b.trackerAccounts.accounts(profile.id))
     }
 
+    /** A profile's data goes with it, so an edit made elsewhere meanwhile can't bring it back: it would come back empty. */
+    @Test
+    fun aDeletedProfileStaysDeletedWhateverWasEditedLater() = runTest {
+        for (deletedFirst in listOf(true, false)) {
+            val profile = a.profiles.create("Kids", null)
+            a.library.addToLibrary(profile.id, movie())
+            syncBoth()
+
+            clockA.now += 1_000
+            clockB.now = clockA.now + 1_000
+            a.profiles.delete(profile.id)
+            b.profiles.rename(profile.id, "Renamed later")
+            if (deletedFirst) {
+                a.syncOnce()
+                b.syncOnce()
+            } else {
+                b.syncOnce()
+                a.syncOnce()
+            }
+            syncBoth()
+            assertEquals(emptyList(), a.profiles.profiles(), "deletion synced first: $deletedFirst")
+            assertEquals(emptyList(), b.profiles.profiles(), "deletion synced first: $deletedFirst")
+            assertEquals(emptyList(), a.sync.dirtyRecords(null, 10))
+            assertEquals(emptyList(), b.sync.dirtyRecords(null, 10))
+        }
+    }
+
+    /** A build that doesn't know the age ratings writes the item without them. */
+    @Test
+    fun anItemsAgeRatingsOutlastALaterWriteWithoutThem() = runTest {
+        a.library.addToLibrary("p", movie().copy(certifications = listOf("TV-MA")))
+        val record = a.sync.dirtyRecords(null, 10).single()
+        clockB.now += 1_000
+        b.library.addToLibrary("p", movie())
+        val later = b.sync.dirtyRecords(null, 10).single()
+        assertFalse("certifications" in later.payload)
+
+        a.sync.applyRemote(listOf(RemoteRecord(later.recordId, 1, json(later.payload))))
+        assertEquals(listOf("TV-MA"), a.library.item("p", "tt0111161")?.certifications)
+        assertEquals(record.recordId, later.recordId)
+    }
+
     @Test
     fun whatAnotherDeviceRecordedForADeletedProfileGoesFromTheServerToo() = runTest {
         val profile = a.profiles.create("Kids", null)
