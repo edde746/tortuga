@@ -177,8 +177,9 @@ session against the media server and two test servers in `tools/media/`:
 1. `tools/media/make-matrix.sh` builds the test media into `tools/media/out/matrix/`; `make-live.sh` and
    `make-error-video.sh` add the live channel and the error videos the player tests play.
 2. `python3 tools/media/serve.py 8765` serves `tools/media/out/` with Range support.
-3. `python3 tools/media/test_addon.py --media http://127.0.0.1:8765/matrix --search --pages --live` is the test
-   addon, on port 8766, its manifest at `/manifest.json`.
+3. `python3 tools/media/test_addon.py --media http://127.0.0.1:8765/matrix --search --pages --live --similar
+   --title series:tt5626028:MyHeroAcademia --title series:tt0962826:BlackLagoon --title movie:tt5311514:YourName` (one
+   command) is the test addon, on port 8766, its manifest at `/manifest.json`.
 4. `python3 tools/media/test_trackers.py --approve-after 12` is the fake Trakt, on port 8772.
 
 The test runner reads these variables; `xcodebuild test` passes each as `TEST_RUNNER_<name>`
@@ -191,6 +192,18 @@ The test runner reads these variables; `xcodebuild test` passes each as `TEST_RU
 | `TORTUGA_LANGUAGE` | the app's languages, most preferred first, comma-separated; default `en` |
 | `TORTUGA_MUTE` | `1` starts the player muted |
 | `TORTUGA_DEV_SETTINGS` | device settings for every launch, `key=value` separated by spaces |
+
+These classes need servers started otherwise, each in a run of its own, since the other tests don't expect what the
+flags add to Home:
+
+| Test class | Also needs |
+|---|---|
+| `GuideTests` | `--guide` on the test addon |
+| `CollectionsTests` | `--collections` on the test addon |
+| `DownloadsTests` | `--downloads --download-rate 128 --download-hold slow --download-hold-lazy lazy` on the test addon, `TORTUGA_DOWNLOAD_HOLD_SLOW=http://127.0.0.1:8765/hold/slow` and `TORTUGA_DOWNLOAD_HOLD_LAZY=http://127.0.0.1:8765/hold/lazy` |
+| `EarlyDetailTests` (Apple TV) | `--airing` on the fake Trakt |
+| `CrashReportTests` | `python3 tools/media/fake_sentry.py`, its base URL (`http://127.0.0.1:8773`) in `TORTUGA_SENTRY` |
+| `ShaderTests` and `SettingsTests` on the Mac | `TORTUGA_FILES`: a folder with `not-tortuga.json` (any JSON), `tortuga-test.glsl` (a shader that shows the picture as it is) and `oversized.glsl` (one byte over 32 MiB) |
 
 Tests that read `TORTUGA_SERVER`, `TORTUGA_EXCHANGE` or `TORTUGA_WATCH_RELAY` also need a running sync server, a
 watch-together relay, or a process on the host that acts on the files the test writes (pointer clicks and drags on
