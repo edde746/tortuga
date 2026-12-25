@@ -1,5 +1,6 @@
 package com.edde746.tortuga.presentation.detail
 
+import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.presentation.calendar.MILLIS_PER_DAY
 import com.edde746.tortuga.presentation.calendar.civilDate
 import com.edde746.tortuga.strings.T
@@ -8,9 +9,9 @@ import kotlin.time.Instant
 
 /** The Detail screen's formatting of addon values. */
 internal object DetailText {
-    private val MINUTES = Regex("""^\s*(\d{1,5})\s*min\.?\s*$""", RegexOption.IGNORE_CASE)
+    private val RUNTIME = Regex("""^\s*(?:(\d{1,3})\s*h)?\s*(?:(\d{1,5})\s*m(?:in\.?)?)?\s*$""", RegexOption.IGNORE_CASE)
 
-    /** `142 min` (Cinemeta's form) as `2 h 22 min`; any other text as the addon wrote it. */
+    /** A length ([runtimeMinutes]) as `2 h 22 min`; any other text as the addon wrote it. */
     fun runtime(text: String?): String? = runtime(text) { it }
 
     /** [runtime] as a part of an info line ([join]): the addon's own text isolated, this app's `2 h 22 min` as it is. */
@@ -22,8 +23,14 @@ internal object DetailText {
         return minutes(minutes)
     }
 
-    /** The minutes of a runtime in Cinemeta's form (`142 min`); null for any other text. */
-    fun runtimeMinutes(text: String?): Int? = text?.let { MINUTES.matchEntire(it)?.groupValues?.get(1)?.toInt() }
+    /** The minutes of a runtime: `142 min` (Cinemeta's form), `120m`, `2h22min`, `2h 22m`, `2h`; null for any other text. */
+    fun runtimeMinutes(text: String?): Int? {
+        val (hours, minutes) = text?.let { RUNTIME.matchEntire(it) }?.destructured ?: return null
+        return if (hours.isEmpty() && minutes.isEmpty()) null else (hours.toIntOrNull() ?: 0) * 60 + (minutes.toIntOrNull() ?: 0)
+    }
+
+    /** The minutes of [videoId] of [meta]: the video's own, else the title's. */
+    fun runtimeMinutes(meta: MetaItem, videoId: String): Int? = runtimeMinutes(meta.video(videoId)?.runtime) ?: runtimeMinutes(meta.preview.runtime)
 
     /** [minutes] as `2 h 22 min`, `2 h` or `22 min`. */
     fun minutes(minutes: Int): String {

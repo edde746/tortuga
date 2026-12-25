@@ -553,7 +553,7 @@ class StreamsStore internal constructor(
         if (candidates.size < 2) return groups
         val rows = candidates.map { it.first }
         val streams = candidates.map { it.second }
-        val runtime = DetailText.runtimeMinutes(meta.preview.runtime)?.let { it * 60L }
+        val runtime = DetailText.runtimeMinutes(meta, videoId)?.let { it * 60L }
         val best = scorer.best(streams.map { StreamScorer.features(it, context, runtime, languages) }) ?: return groups
         val reason = StreamSuggestionText.reason(best, streams[best.index], languages, policy.cacheBadge) ?: return groups
         val id = rows[best.index].row.id

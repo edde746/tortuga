@@ -203,8 +203,8 @@ class CalendarStore internal constructor(
 
     private fun episode(meta: MetaItem, video: Video, blurred: Boolean): CalendarEpisode {
         val overview = video.overview?.trim()?.takeIf { it.isNotEmpty() }
-        // Addons give no runtime per video: an episode's is its series' (Detail's episode line has it so).
-        val runtime = if (video.seriesInfo != null) DetailText.runtimePart(meta.preview.runtime) else null
+        // As Detail's episode line has it: the episode's own, else its series'.
+        val runtime = DetailText.runtimePart(video.runtime) ?: DetailText.runtimePart(meta.preview.runtime).takeIf { video.seriesInfo != null }
         return CalendarEpisode(
             type = meta.type,
             metaId = meta.id,

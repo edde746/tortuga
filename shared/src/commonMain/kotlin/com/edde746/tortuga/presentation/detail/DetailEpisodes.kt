@@ -147,8 +147,8 @@ internal fun DetailStore.episode(inputs: EpisodeInputs): DetailEpisode {
     val ownTitle = video.title.trim()
     val title = ownTitle.ifEmpty { number?.let { T.detail.episodeNumbered(it) }.orEmpty() }
     val date = video.released?.let(DetailText::date)?.let { if (upcoming) T.detail.airs(it) else it }
-    // Addons give no runtime per video; a series' runtime is its episodes' (Cinemeta's, from IMDb).
-    val runtime = if (video.seriesInfo != null) inputs.runtime else null
+    // An episode without a runtime of its own (all of Cinemeta's) has its series'.
+    val runtime = DetailText.runtimePart(video.runtime) ?: inputs.runtime.takeIf { video.seriesInfo != null }
     val download = inputs.download
     // Where Play starts it (the library's position, PlaybackSession.resumePoint): how much is left from there, and
     // whether its menu offers Play from the beginning.

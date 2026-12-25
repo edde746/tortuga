@@ -146,7 +146,7 @@ class StreamPicks internal constructor(
             id = id,
             metaId = meta.id,
             videoId = videoId,
-            runtimeSeconds = DetailText.runtimeMinutes(meta.preview.runtime)?.let { it * 60L },
+            runtimeSeconds = DetailText.runtimeMinutes(meta, videoId)?.let { it * 60L },
             pickedAt = 0,
             context = context(),
             source = source,

@@ -268,6 +268,11 @@ data class Video(
     val imdb: ImdbEpisode? = null,
     /** Set when the video is a scheduled programme of a live channel ([Programme]). */
     val programme: Programme? = null,
+    /**
+     * `runtime`, the video's own length where the addon knows it, free text (`24 min`, `1h5min`); a number, minutes, as
+     * `24 min`. Null for a programme, which has its own.
+     */
+    val runtime: String? = null,
 )
 
 /**
@@ -534,6 +539,7 @@ internal object VideoSerializer : JsonTreeSerializer<Video>("Video") {
         val o = element.asObject("video")
         val season = o.uint("season")
         val episode = o.uint("episode")
+        val programme = readProgramme(o)
         val streams = when (val s = o["streams"] ?: o["stream"]) {
             null, JsonNull -> emptyList()
             is JsonArray -> decodeEach(s, drops) { StreamSerializer.read(it, drops) }
@@ -553,7 +559,8 @@ internal object VideoSerializer : JsonTreeSerializer<Video>("Video") {
                 val imdbEpisode = o.uint("imdbEpisode")
                 if (imdbSeason != null && imdbEpisode != null) ImdbEpisode(id, imdbSeason, imdbEpisode) else null
             },
-            programme = readProgramme(o),
+            programme = programme,
+            runtime = if (programme == null) o.textLenient("runtime") ?: o.uint("runtime")?.takeIf { it > 0 }?.let { "$it min" } else null,
         )
     }
 
@@ -620,6 +627,7 @@ internal object VideoSerializer : JsonTreeSerializer<Video>("Video") {
             put("imdbSeason", it.season)
             put("imdbEpisode", it.episode)
         }
+        putIfNotNull("runtime", value.runtime)
         value.programme?.let { programme ->
             put("startTime", programme.start.toString())
             put("endTime", programme.end.toString())
