@@ -150,7 +150,7 @@ class DataSettingsStore internal constructor(
             val ids = local.orEmpty().mapTo(HashSet()) { it.id }
             opened = file
             importCategories = file.categories.toSet()
-            importProfiles = file.profiles.map { it.first }.filterTo(HashSet()) { it !in lockedIds() }
+            importProfiles = file.profiles.mapTo(HashSet()) { it.first }
             importTargets = file.profiles.filter { it.first !in ids }.associate { it.first to DataImportProfileRow.NEW_PROFILE }
         }
     }
@@ -257,7 +257,19 @@ class DataSettingsStore internal constructor(
     }
 
     private fun publish() {
+        leaveOutLocked()
         mutableState.value = buildState()
+    }
+
+    /**
+     * Unticks the review's profiles that are locked here or go into one that is: a profile can get its PIN, on another
+     * device too, while the review is open. One that went into another profile can be ticked again, for a new one.
+     */
+    private fun leaveOutLocked() {
+        val locked = lockedIds()
+        val intoLocked = importTargets.filterValues { it in locked }.keys
+        importProfiles = importProfiles - locked - intoLocked
+        importTargets = importTargets + intoLocked.associateWith { DataImportProfileRow.NEW_PROFILE }
     }
 
     private fun buildState(): DataSettingsUiState {

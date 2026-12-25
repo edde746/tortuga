@@ -182,6 +182,44 @@ class DataSettingsStoreTest {
         f.data.close()
     }
 
+    /** A PIN set on another device arrives while the file is reviewed. */
+    @Test
+    fun aProfileLockedDuringTheReviewIsNotWrittenTo() = runTest {
+        val source = Fixture(this)
+        val ana = source.data.profiles.create("Ana", null)
+        source.data.library.addToLibrary(ana.id, movie())
+        runCurrent()
+        val anas = exportText(source)
+
+        val f = Fixture(this)
+        val ben = f.data.profiles.create("Ben", null)
+        f.data.library.addToLibrary(ben.id, movie())
+        runCurrent()
+        val bens = exportText(f)
+        f.data.library.removeFromLibrary(ben.id, movie().id)
+        val before = f.data.library.item(ben.id, movie().id)
+
+        // Ben's own profile in the file, then another's that goes into his.
+        for (text in listOf(bens, anas)) {
+            f.data.profiles.setPin(ben.id, null)
+            runCurrent()
+            f.store.open(text)
+            runCurrent()
+            if (text == anas) f.store.setImportTarget(ana.id, ben.id)
+            assertTrue(assertNotNull(f.state.review).canConfirm)
+
+            f.data.profiles.setPin(ben.id, "1234")
+            runCurrent()
+            assertFalse(assertNotNull(f.state.review).canConfirm)
+            f.store.confirmImport()
+            runCurrent()
+            assertEquals(before, f.data.library.item(ben.id, movie().id))
+            f.store.cancelImport()
+        }
+        source.data.close()
+        f.data.close()
+    }
+
     @Test
     fun anExportThatFailsOnThisDevicesDataSaysSo() = runTest {
         val f = Fixture(this)
