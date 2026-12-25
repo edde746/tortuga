@@ -324,6 +324,14 @@ class AccountSettingsStoreTest {
             assertEquals(listOf("Phone"), names())
             store.setShown(false)
 
+            server.down = true
+            store.setShown(true)
+            runCurrent()
+            assertEquals(T.account.error.network, store.state.value.loadError, "the list on screen may be old")
+            assertEquals(listOf("Phone"), names())
+            server.down = false
+            store.setShown(false)
+
             device("Tablet").use { tablet ->
                 tablet.signInExisting()
                 store.setShown(true)

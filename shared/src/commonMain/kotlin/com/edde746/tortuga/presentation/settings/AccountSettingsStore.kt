@@ -133,7 +133,7 @@ class AccountSettingsStore internal constructor(
 
     /**
      * Reads the account's sign-ins and devices again: to retry, as the screen shows again, and by itself after any
-     * identity link. What was read before stays on screen meanwhile, and when reading it again fails.
+     * identity link. What was read before stays on screen meanwhile, and under the error when reading it again fails.
      */
     fun refresh() {
         val server = serverUrl() ?: return
@@ -153,7 +153,7 @@ class AccountSettingsStore internal constructor(
                 }
             } catch (e: AccountException) {
                 Log.i(TAG) { "Reading the account failed: ${e.error}" }
-                if (info == null) loadError = e.error.message
+                loadError = e.error.message
             }
             loading = false
             publish()
