@@ -1,6 +1,8 @@
 package com.edde746.tortuga.ui.settings
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,11 +34,11 @@ import com.edde746.tortuga.presentation.settings.HomeSettingsPage
 import com.edde746.tortuga.presentation.settings.HomeSettingsStore
 import com.edde746.tortuga.presentation.settings.HomeSettingsUiState
 import com.edde746.tortuga.strings.T
+import com.edde746.tortuga.ui.account.ErrorLine
 import com.edde746.tortuga.ui.adaptive.LocalWindowLayout
 import com.edde746.tortuga.ui.app.LocalTortugaPlatform
 import com.edde746.tortuga.ui.app.SaveResult
 import com.edde746.tortuga.ui.components.ButtonStyle
-import com.edde746.tortuga.ui.components.ErrorState
 import com.edde746.tortuga.ui.components.GroupGap
 import com.edde746.tortuga.ui.components.GroupHeader
 import com.edde746.tortuga.ui.components.ItemMenuEntry
@@ -133,7 +135,8 @@ private fun DeleteCollectionOverlay(dialog: CollectionDeleteDialog, onConfirm: (
  * ([HomeSettingsUiState.notice]) heads the page until dismissed.
  *
  * Harness names: `settings.home.continueWatching`, `settings.home.row.<i>` with `.handle`, `.more` (⋮), its menu
- * `.menu.<up|down|edit|delete>` and TV's `.up` and `.down`, `settings.home.reset`, `settings.home.notice`.
+ * `.menu.<up|down|edit|delete>` and TV's `.up` and `.down`, `settings.home.failed.<service>.retry`,
+ * `settings.home.reset`, `settings.home.notice`.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -197,7 +200,18 @@ internal fun HomeSettingsPane(
             }
         }
         items(state.failedLists, key = { "failed:${it.service.id}" }) { lists ->
-            ErrorState(lists.text, Modifier.padding(vertical = 8.dp), onRetry = { onRetryLists(lists.service) })
+            // Not an ErrorState: it can come while a row is in use, and its Retry would take the remote's focus.
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ErrorLine(lists.text, Modifier.weight(1f, fill = false))
+                TortugaButton(
+                    T.nav.retry, { onRetryLists(lists.service) }, Modifier.layoutProbe("settings.home.failed.${lists.service.id}.retry"),
+                    icon = TortugaIcons.Refresh,
+                )
+            }
         }
         item(key = "reset") {
             Box(Modifier.padding(top = 16.dp)) {

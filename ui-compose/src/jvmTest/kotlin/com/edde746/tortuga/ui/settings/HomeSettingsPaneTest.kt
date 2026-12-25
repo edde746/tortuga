@@ -4,12 +4,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.edde746.tortuga.model.FormFactor
+import com.edde746.tortuga.presentation.settings.FailedTrackerLists
 import com.edde746.tortuga.presentation.settings.HomeCollectionActions
 import com.edde746.tortuga.presentation.settings.HomeRowSetting
 import com.edde746.tortuga.presentation.settings.HomeSettingsBody
@@ -17,6 +21,7 @@ import com.edde746.tortuga.presentation.settings.HomeSettingsUiState
 import com.edde746.tortuga.presentation.settings.SettingToggleRow
 import com.edde746.tortuga.ui.adaptive.AdaptiveLayout
 import com.edde746.tortuga.ui.theme.TortugaTheme
+import dev.edde746.trackers.TrackerService
 import kotlin.test.Test
 
 /** Settings → Home while its store reads the installed addons and the stored layout, then once both are read. */
@@ -42,9 +47,27 @@ class HomeSettingsPaneTest {
         onNodeWithText(RESET).assertIsEnabled()
     }
 
+    /** A tracker's request can fail long after the page opened: the remote stays on the row it is on. */
+    @Test
+    fun onTvAFailedReadLeavesFocusOnTheRow() = runComposeUiTest {
+        var state by mutableStateOf(loaded)
+        setContent {
+            TortugaTheme {
+                AdaptiveLayout(FormFactor.TV) { HomeSettingsPane(state, { _, _ -> }, { _, _ -> }, { _, _ -> }, { _, _ -> }, {}, {}, {}, {}, {}) }
+            }
+        }
+        val row = onNode(isToggleable() and hasText(ROW))
+        row.requestFocus()
+
+        state = loaded.copy(failedLists = listOf(FailedTrackerLists(TrackerService.TRAKT, FAILED)))
+        onNodeWithText(FAILED).assertIsDisplayed()
+        row.assertIsFocused()
+    }
+
     private companion object {
         const val ROW = "Popular · Movies"
         const val RESET = "Reset to default"
+        const val FAILED = "Couldn't reach Trakt."
 
         val loaded = HomeSettingsUiState(
             note = "Per profile, synced to your other devices.",
