@@ -28,8 +28,9 @@ internal object ThirdPartyNotices {
      * Plezy, the default addons' manifests, agerating's database of suggested ages, the player's video shaders
      * (NVIDIA Image Scaling, ArtCNN, Anime4K) and the shared core's libraries,
      * then per platform:
-     * - Android and desktop: Compose Multiplatform with the AndroidX libraries it builds on, Coil, ZXing (QR codes),
-     *   Sentry's Java SDK (crash reports), and OkHttp (Ktor's engine there) with the libraries the JVM builds pull in;
+     * - Android and desktop: Compose Multiplatform with the AndroidX libraries it builds on, Material Icons (path data in
+     *   the UI's code), Coil, ZXing (QR codes), Sentry's Java SDK (crash reports), and OkHttp (Ktor's engine there) with
+     *   the libraries the JVM builds pull in;
      * - Android: AndroidX Core, Activity and Browser, Guava's ListenableFuture (which AndroidX brings), Accompanist
      *   (Coil's), Sentry's Android SDK with its native SDK (libsentry.so), and native Google sign-in: Google Play
      *   services and Google's googleid library, closed source under the Android SDK's terms;
@@ -188,6 +189,8 @@ internal object ThirdPartyNotices {
         ThirdPartyNotice("Navigation 3", "Apache-2.0", "https://github.com/JetBrains/compose-multiplatform-core", composeCore),
         ThirdPartyNotice("Lifecycle", "Apache-2.0", "https://github.com/JetBrains/compose-multiplatform-core", composeCore),
         ThirdPartyNotice("AndroidX", "Apache-2.0", "https://github.com/androidx/androidx"),
+        // Material Icons and Material Symbols: the icons' path data, copied into the Compose UI.
+        ThirdPartyNotice("Material Icons", "Apache-2.0", "https://github.com/google/material-design-icons"),
         ThirdPartyNotice("Coil", "Apache-2.0", "https://github.com/coil-kt/coil"),
         ThirdPartyNotice("ZXing", "Apache-2.0", "https://github.com/zxing/zxing"),
         ThirdPartyNotice("OkHttp", "Apache-2.0", "https://github.com/lysine-dev/okhttp"),

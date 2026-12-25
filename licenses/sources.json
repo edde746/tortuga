@@ -207,6 +207,15 @@
       "LICENSE.txt": "https://android.googlesource.com/platform/frameworks/support/+/ee9b3bd4e15861a649335dca51923b358357b151/LICENSE.txt?format=TEXT"
     }
   },
+  "compose/material-icons": {
+    "notices": [
+      "Material Icons"
+    ],
+    "version": "master of 25 Dec 2026, which has Material Symbols (Material Icons 4.0.0: the same file)",
+    "files": {
+      "LICENSE": "https://raw.githubusercontent.com/google/material-design-icons/10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7/LICENSE"
+    }
+  },
   "compose/coil": {
     "notices": [
       "Coil"

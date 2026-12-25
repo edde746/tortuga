@@ -31,7 +31,7 @@ class ThirdPartyNoticesTest {
     /** Android's and the desktop's, never Apple's: Compose and the JVM libraries. */
     private val compose = setOf(
         "Compose Multiplatform", "Material 3 for Compose", "Navigation 3", "Lifecycle", "AndroidX", "Coil", "ZXing", "OkHttp", "Okio",
-        "Public Suffix List", "SLF4J", "JSpecify", "JetBrains Java Annotations", "Sentry Java SDK",
+        "Public Suffix List", "SLF4J", "JSpecify", "JetBrains Java Annotations", "Sentry Java SDK", "Material Icons",
     )
 
     /** Android's and Apple's, never the desktop's: the subtitle font libass falls back to. */
