@@ -19,6 +19,7 @@ import com.edde746.tortuga.playback.streams.StreamSort
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import kotlin.time.Instant
 
 /**
@@ -66,7 +67,7 @@ internal class EpisodePicker(private val env: DownloadEnv) {
      * `bingeGroup` (as the binge picker finds the next episode's), else the profile's auto-play rule (first match when
      * auto-play is off) with its filters; the streams [meta] carries for the video count as its addon's, first.
      * Streams an addon marks not ready are never picked (picking one makes its service fetch the file). Null when
-     * nothing qualifies.
+     * nothing qualifies. The streams' texts are read on the addons' parse dispatcher, as auto-play's are.
      */
     suspend fun stream(
         profileId: String,
@@ -79,11 +80,13 @@ internal class EpisodePicker(private val env: DownloadEnv) {
         val group = reference?.stream?.behaviorHints?.bingeGroup
         if (group != null && reference != null) {
             val sameAddon = addons.filter { it.transportUrl == reference.addonUrl }
-            val match = env.aggregator.streams(sameAddon, meta, videoId).last().filter { it.addon.transportUrl == reference.addonUrl }
-                .firstNotNullOfOrNull { answer ->
+            val answers = env.aggregator.streams(sameAddon, meta, videoId).last().filter { it.addon.transportUrl == reference.addonUrl }
+            val match = withContext(env.aggregator.parseDispatcher) {
+                answers.firstNotNullOfOrNull { answer ->
                     val streams = (answer.state as? Loadable.Ready)?.content.orEmpty()
                     streams.firstOrNull { it.behaviorHints.bingeGroup == group && pickable(it) }?.let { StreamChoice(it, answer.addon.transportUrl, answer.addon.manifest.name) }
                 }
+            }
             if (match != null) return match
         }
         val mode = settings.streamAutoPlay
@@ -95,7 +98,9 @@ internal class EpisodePicker(private val env: DownloadEnv) {
         val filter = StreamFilter.of(settings)
         val sort = StreamSort.of(settings)
         val decision = env.aggregator.streams(addons, meta, videoId)
-            .map { states -> AutoPickRule.decide(states.map { it.withoutUncached() }, filter, remembered, sort = sort) }
+            .map { states ->
+                withContext(env.aggregator.parseDispatcher) { AutoPickRule.decide(states.map { it.withoutUncached() }, filter, remembered, sort = sort) }
+            }
             .firstOrNull { it != AutoPickRule.Decision.Pending }
         return (decision as? AutoPickRule.Decision.Picked)?.choice
     }

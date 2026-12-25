@@ -1,11 +1,14 @@
 package com.edde746.tortuga.playback.session
 
+import com.edde746.tortuga.addons.AddonAggregator
 import com.edde746.tortuga.addons.AddonError
 import com.edde746.tortuga.addons.AddonLoadable
+import com.edde746.tortuga.addons.AddonTransport
 import com.edde746.tortuga.addons.Loadable
 import com.edde746.tortuga.data.settings.AutoPlayMode
 import com.edde746.tortuga.data.settings.StreamQuality
 import com.edde746.tortuga.data.settings.StreamSortKey
+import com.edde746.tortuga.downloads.HeldDispatcher
 import com.edde746.tortuga.model.Descriptor
 import com.edde746.tortuga.model.Manifest
 import com.edde746.tortuga.model.ResourcePath
@@ -16,11 +19,15 @@ import com.edde746.tortuga.model.StreamSource
 import com.edde746.tortuga.model.transportUrl
 import com.edde746.tortuga.playback.streams.StreamFilter
 import com.edde746.tortuga.playback.streams.StreamSort
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 
@@ -230,6 +237,23 @@ class StreamAutoPickerTest {
         val undecided = flowOf(listOf(loading(first), ready(second, fhd)))
         assertNull(picker.pick(h.profileId, SERIES, "tt1:1:2", h.installed, AutoPlayMode.FIRST_MATCH, no4k, StreamSort.ADDON_ORDER, undecided))
         assertNull(picker.pick(h.profileId, SERIES, "tt1:1:2", h.installed, AutoPlayMode.FIRST_MATCH, no4k, StreamSort.ADDON_ORDER, emptyFlow()))
+    }
+
+    /** A pattern can take long over hundreds of streams: never on the main thread. */
+    @Test
+    fun theChoiceIsMadeOnTheParseDispatcher() = runTest {
+        val h = SessionHarness(this)
+        val parse = HeldDispatcher(StandardTestDispatcher(testScheduler))
+        val picker = StreamAutoPicker(AddonAggregator(AddonTransport(h.http.client, parseDispatcher = parse)), h.data.streamHistory)
+        parse.held = true
+        val pick = async {
+            picker.pick(h.profileId, SERIES, "tt1:1:2", h.installed, AutoPlayMode.FIRST_MATCH, no4k, StreamSort.ADDON_ORDER, flowOf(listOf(ready(first, uhd, fhd))))
+        }
+        runCurrent()
+        assertFalse(pick.isCompleted)
+
+        parse.held = false
+        assertEquals(fhd, pick.await()?.stream?.stream)
     }
 }
 

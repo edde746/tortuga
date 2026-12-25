@@ -1,5 +1,6 @@
 package com.edde746.tortuga.downloads
 
+import com.edde746.tortuga.app.addonRegistry
 import com.edde746.tortuga.data.downloads.DownloadStream
 import com.edde746.tortuga.data.library.librarySnapshot
 import com.edde746.tortuga.model.SeriesInfo
@@ -7,8 +8,11 @@ import com.edde746.tortuga.model.Stream
 import com.edde746.tortuga.model.StreamSource
 import com.edde746.tortuga.model.Video
 import com.edde746.tortuga.playback.resolve.lcgBytes
+import com.edde746.tortuga.playback.session.STREAM_ADDON
+import com.edde746.tortuga.playback.session.SUBTITLE_ADDON
 import com.edde746.tortuga.playback.session.urlStream
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -80,6 +84,26 @@ class DownloadEpisodesTest {
         assertEquals(DownloadStatus.FAILED, failed.status)
         assertEquals(DownloadFailure(DownloadFailureKind.NO_STREAM), failed.failure)
         assertEquals(DownloadStream.None, h.data.downloads.download(failed.id)?.stream)
+    }
+
+    /** Hundreds of streams are matched and read on the parse dispatcher, never on the main thread. */
+    @Test
+    fun anEpisodesStreamIsPickedOnTheParseDispatcher() = downloadsTest(fake = true) { h ->
+        h.serveCdn(bytes)
+        // Only the pick is left to run there: no addon to ask, the title carries its streams, and the addons are read.
+        val profile = h.createProfile("Sam", listOf(SUBTITLE_ADDON))
+        val manager = h.install()
+        h.graph.addonRegistry(profile).load()
+        val show = SHOW.copy(videos = SHOW.videos.map { it.copy(streams = releases(it.id)) }, addon = STREAM_ADDON)
+
+        h.parse.held = true
+        launch { manager.enqueueEpisodes(profile, show, season = 1, SeasonPick.ALL, reference = null) }
+        h.settle()
+        assertNull(picked(h, "tt0903747:1:1"))
+
+        h.parse.held = false
+        h.settle()
+        assertEquals("1-1-720", picked(h, "tt0903747:1:1"))
     }
 
     @Test

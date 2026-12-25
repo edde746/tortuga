@@ -11,6 +11,7 @@ import com.edde746.tortuga.playback.session.StreamChoice
 import com.edde746.tortuga.playback.streams.StreamFilter
 import com.edde746.tortuga.playback.streams.StreamSort
 import kotlinx.coroutines.flow.last
+import kotlinx.coroutines.withContext
 
 /**
  * A file of the room's media on this device: [choice] for [title], or the download [local] (from its [choice]). The
@@ -85,7 +86,9 @@ class FileMatcher internal constructor(
             failed = failed || states.any { it.state is Loadable.Error }
             val remembered = streamHistory.lastStream(profileId, video.metaId, video.videoId)
                 ?.let { StreamChoice.fromHistory(it, addonName = "") }
-            val ranked = CandidateRanking.rank(states, host, StreamFilter.of(loaded), StreamSort.of(loaded), loaded.streamAutoPlay, remembered)
+            val ranked = withContext(aggregator.parseDispatcher) {
+                CandidateRanking.rank(states, host, StreamFilter.of(loaded), StreamSort.of(loaded), loaded.streamAutoPlay, remembered)
+            }
             if (ranked.isNotEmpty()) return StreamSearch(ranked, failed)
         }
         return StreamSearch(emptyList(), failed)

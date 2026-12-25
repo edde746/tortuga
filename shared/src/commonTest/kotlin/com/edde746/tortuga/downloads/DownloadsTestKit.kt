@@ -178,6 +178,9 @@ internal class DownloadsHarness(val scope: TestScope, fake: Boolean = false, fla
     val http = FakeHttp(scope) { request -> routes[request.url.host]?.invoke(this, request) ?: respond("", HttpStatusCode.NotFound) }
     val wallClock = TestClock()
 
+    /** Where addons' answers are read and their streams weighed: [HeldDispatcher.held] holds all of it. */
+    val parse = HeldDispatcher(StandardTestDispatcher(scope.testScheduler))
+
     /** Where file operations run: [HeldDispatcher.held] holds every one. */
     val io = HeldDispatcher(StandardTestDispatcher(scope.testScheduler))
 
@@ -196,7 +199,7 @@ internal class DownloadsHarness(val scope: TestScope, fake: Boolean = false, fla
         clock = object : Clock {
             override fun now(): Instant = Instant.fromEpochMilliseconds(wallClock.now)
         },
-        parseDispatcher = StandardTestDispatcher(scope.testScheduler),
+        parseDispatcher = parse,
     )
     val fakeTransport = FakeTransport()
     val transport: DownloadTransport = if (fake) fakeTransport else KtorTransport(http.client, io, SystemFileSystem, scope.testTimeSource)
