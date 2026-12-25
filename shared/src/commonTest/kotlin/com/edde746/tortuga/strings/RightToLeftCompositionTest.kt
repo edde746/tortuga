@@ -106,6 +106,12 @@ class RightToLeftCompositionTest {
         assertReadsRightToLeftAround(catalogRowTitle(ManifestCatalog(id = "top", type = "anime", name = "Popular")), "Popular", "Anime")
     }
 
+    @Test
+    fun aVideosSizeKeepsWidthBeforeHeight() {
+        assertEquals(listOf("1920×1080"), isolatedRuns(T.player.info.size("1920", "1080")))
+        assertEquals(listOf("1000 / 400"), isolatedRuns(T.player.info.lightLevelValue("1000", "400")))
+    }
+
     /** [text] holds [contents], in order, each whole in an isolate of its own, and reads right to left (rule P2). */
     private fun assertReadsRightToLeftAround(text: String, vararg contents: String) {
         val shown = text.map { if (it in '\u200E'..'\u200F' || it in '\u2066'..'\u2069') "\\u" + it.code.toString(16).uppercase() else it.toString() }.joinToString("")
