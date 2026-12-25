@@ -954,6 +954,7 @@
     "subtitles": {
       "title": "Napisy",
       "note": "Te ustawienia dotyczą tylko tego urządzenia i nie są synchronizowane. Określają wygląd napisów tekstowych, np. SRT; napisy ze stylami zachowują własny wygląd, chyba że zastosujesz ten styl również do nich.",
+      "systemStyle": "Napisy używają stylu z ustawień ułatwień dostępu tego urządzenia, dopóki nie zmienisz ich wyglądu tutaj.",
       "previewText": "Tak wyglądają napisy",
       "textHeader": "Tekst",
       "size": "Rozmiar",

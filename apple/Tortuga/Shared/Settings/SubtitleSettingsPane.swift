@@ -78,10 +78,14 @@ struct SubtitleSettingsPane: View {
 
     private var form: some View {
         Form {
-            Section(state.textHeader) {
+            Section {
                 number(state.size, .size, "size")
                 choice(state.textColor)
                 toggle(state.bold)
+            } header: {
+                Text(state.textHeader)
+            } footer: {
+                if let systemStyle = state.systemStyle { Text(systemStyle) }
             }
             Section(state.outlineHeader) {
                 choice(state.outline)
@@ -153,6 +157,11 @@ private struct SubtitlePreviewFrame: View {
             .foregroundStyle(Color(argb: preview.textColor))
             .multilineTextAlignment(.center)
             .background {
+                if let shadow = preview.shadowColor {
+                    text.foregroundStyle(Color(argb: shadow.int64Value))
+                        .multilineTextAlignment(.center)
+                        .offset(x: height * preview.shadowOffset, y: height * preview.shadowOffset)
+                }
                 // libass draws the outline outside each letter: copies of the text in its colour around the fill.
                 if outline > 0 {
                     ZStack {

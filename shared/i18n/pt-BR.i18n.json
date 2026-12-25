@@ -936,6 +936,7 @@
     "subtitles": {
       "title": "Legendas",
       "note": "Estas configurações valem apenas para este dispositivo e não são sincronizadas. Elas estilizam legendas de texto simples, como SRT; legendas com estilo próprio mantêm sua aparência, a menos que você aplique o estilo a elas também.",
+      "systemStyle": "As legendas usam o estilo definido nos ajustes de acessibilidade deste dispositivo até você mudar a aparência delas aqui.",
       "previewText": "As legendas ficarão assim",
       "textHeader": "Texto",
       "size": "Tamanho",

@@ -900,6 +900,7 @@
     "subtitles": {
       "title": "Phụ đề",
       "note": "Các cài đặt này chỉ áp dụng cho thiết bị này và không được đồng bộ. Chúng định dạng phụ đề văn bản thuần, như SRT; phụ đề có định dạng riêng giữ nguyên giao diện của chúng, trừ khi bạn cũng áp dụng kiểu này cho chúng.",
+      "systemStyle": "Phụ đề dùng kiểu phụ đề trong phần cài đặt trợ năng của thiết bị này cho đến khi bạn thay đổi giao diện phụ đề tại đây.",
       "previewText": "Phụ đề sẽ trông như thế này",
       "textHeader": "Văn bản",
       "size": "Cỡ chữ",

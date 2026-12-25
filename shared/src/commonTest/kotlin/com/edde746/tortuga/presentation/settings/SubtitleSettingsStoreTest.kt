@@ -10,6 +10,9 @@ import com.edde746.tortuga.data.settings.SubtitleAppearance
 import com.edde746.tortuga.data.settings.SubtitleColor
 import com.edde746.tortuga.data.settings.SubtitleOutline
 import com.edde746.tortuga.data.sync.HybridClock
+import com.edde746.tortuga.playback.CaptionEdge
+import com.edde746.tortuga.playback.SystemCaptionStyle
+import com.edde746.tortuga.playback.SystemMediaAccessibility
 import com.edde746.tortuga.strings.T
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -173,5 +176,39 @@ class SubtitleSettingsStoreTest {
         assertEquals(6.0 / 720, styled.boxPadding)
         assertEquals(34.0 / 720 + 0.1, styled.bottom)
         f.data.close()
+    }
+
+    /** With the default look the player draws the system's caption style: the preview shows it, and the page says so. */
+    @Test
+    fun theSystemsCaptionStyleShowsInThePreviewUntilTheLookIsChangedHere() = runTest {
+        try {
+            val f = fixture()
+            SystemMediaAccessibility.reportCaptionStyle(
+                SystemCaptionStyle(textScale = 1.5, textColor = 0xFFFFFF00.toInt(), backgroundColor = 0, edge = CaptionEdge.SHADOW, edgeColor = 0xFF0000FF.toInt()),
+            )
+            runCurrent()
+            assertNull(f.state.systemStyle, "the system's captions are off")
+            assertEquals(38.0 / 720, f.state.preview.fontSize)
+
+            SystemMediaAccessibility.report(captions = true, audioDescriptions = false)
+            runCurrent()
+            assertEquals(T.settings.subtitles.systemStyle, f.state.systemStyle)
+            val drawn = f.state.preview
+            assertEquals(57.0 / 720, drawn.fontSize)
+            assertEquals(0xFFFFFF00L, drawn.textColor)
+            assertEquals(0xFF0000FFL to 3.0 / 720, drawn.shadowColor to drawn.shadowOffset)
+            assertEquals(0.0, drawn.outlineWidth)
+            assertNull(drawn.boxColor)
+
+            f.store.toggle("bold", true)
+            runCurrent()
+            assertNull(f.state.systemStyle)
+            assertEquals(38.0 / 720, f.state.preview.fontSize)
+            assertNull(f.state.preview.shadowColor)
+            f.data.close()
+        } finally {
+            SystemMediaAccessibility.report(captions = false, audioDescriptions = false)
+            SystemMediaAccessibility.reportCaptionStyle(null)
+        }
     }
 }

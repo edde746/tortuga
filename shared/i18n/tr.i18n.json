@@ -918,6 +918,7 @@
     "subtitles": {
       "title": "Altyazılar",
       "note": "Bu ayarlar yalnızca bu cihaz için geçerlidir ve eşitlenmez. SRT gibi düz metin altyazıların stilini belirler; stilli altyazılar, bu stili onlara da uygulamadığınız sürece kendi görünümlerini korur.",
+      "systemStyle": "Altyazılar, görünümlerini buradan değiştirene kadar bu cihazın erişilebilirlik ayarlarındaki altyazı stilini kullanır.",
       "previewText": "Altyazılar böyle görünür",
       "textHeader": "Metin",
       "size": "Boyut",

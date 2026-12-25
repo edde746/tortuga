@@ -918,6 +918,7 @@
     "subtitles": {
       "title": "Ondertiteling",
       "note": "Deze instellingen gelden alleen voor dit apparaat en worden niet gesynchroniseerd. Ze bepalen de stijl van ondertiteling in platte tekst, zoals SRT; opgemaakte ondertiteling behoudt haar eigen uiterlijk, tenzij je de stijl ook daarop toepast.",
+      "systemStyle": "Ondertitels gebruiken de ondertitelingsstijl uit de toegankelijkheidsinstellingen van dit apparaat totdat je hun uiterlijk hier wijzigt.",
       "previewText": "Zo ziet ondertiteling eruit",
       "textHeader": "Tekst",
       "size": "Grootte",

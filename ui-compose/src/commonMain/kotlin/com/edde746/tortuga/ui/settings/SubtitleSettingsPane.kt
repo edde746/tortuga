@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -105,6 +106,7 @@ private fun LazyListScope.rows(
     fun toggle(row: SettingToggleRow) =
         SettingsItem(row.id) { shape -> SettingToggleItem(row, { onToggle(row.id, it) }, shape, Modifier.layoutProbe("settings.subtitles.${row.id}")) }
     item(key = "note") { SettingsNote(state.note) }
+    state.systemStyle?.let { note -> item(key = "systemStyle") { SettingsNote(note) } }
     settingsGroup(
         "text",
         state.textHeader,
@@ -163,6 +165,10 @@ private fun SubtitlePreviewFrame(preview: SubtitlePreview, modifier: Modifier) {
                 .padding(start = 8.dp, end = 8.dp, bottom = height * preview.bottom.toFloat())
                 .then(if (box != null) Modifier.background(Color(box)).padding(height * preview.boxPadding.toFloat()) else Modifier),
         ) {
+            preview.shadowColor?.let { color ->
+                val offset = height * preview.shadowOffset.toFloat()
+                Text(preview.text, Modifier.absoluteOffset(offset, offset), style = text.copy(color = Color(color)))
+            }
             // libass draws the outline outside each letter: a stroke twice as wide under the fill.
             if (outline > 0f) {
                 Text(

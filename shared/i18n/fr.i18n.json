@@ -936,6 +936,7 @@
     "subtitles": {
       "title": "Sous-titres",
       "note": "Ces paramètres s’appliquent uniquement à cet appareil et ne sont pas synchronisés. Ils mettent en forme les sous-titres en texte brut, comme le SRT ; les sous-titres stylisés gardent leur propre apparence, sauf si vous leur appliquez aussi ce style.",
+      "systemStyle": "Les sous-titres utilisent le style défini dans les réglages d’accessibilité de cet appareil jusqu’à ce que vous modifiiez leur apparence ici.",
       "previewText": "Voici l’apparence des sous-titres",
       "textHeader": "Texte",
       "size": "Taille",

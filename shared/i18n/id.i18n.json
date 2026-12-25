@@ -900,6 +900,7 @@
     "subtitles": {
       "title": "Subtitel",
       "note": "Pengaturan ini hanya berlaku untuk perangkat ini dan tidak disinkronkan. Gaya ini diterapkan ke subtitel teks biasa, seperti SRT; subtitel bergaya tetap memakai tampilannya sendiri kecuali Anda juga menerapkan gaya ini padanya.",
+      "systemStyle": "Subtitel memakai gaya teks dari pengaturan aksesibilitas perangkat ini sampai Anda mengubah tampilannya di sini.",
       "previewText": "Beginilah tampilan subtitel",
       "textHeader": "Teks",
       "size": "Ukuran",

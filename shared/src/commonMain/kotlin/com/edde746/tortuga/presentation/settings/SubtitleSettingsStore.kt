@@ -7,6 +7,8 @@ import com.edde746.tortuga.data.settings.DeviceSettingsRepository
 import com.edde746.tortuga.data.settings.SubtitleAppearance
 import com.edde746.tortuga.data.settings.SubtitleColor
 import com.edde746.tortuga.data.settings.SubtitleOutline
+import com.edde746.tortuga.playback.SystemCaptionStyle
+import com.edde746.tortuga.playback.SystemMediaAccessibility
 import com.edde746.tortuga.playback.of
 import com.edde746.tortuga.strings.T
 import kotlinx.coroutines.CoroutineScope
@@ -17,7 +19,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlin.math.roundToLong
 
 /**
  * This device's subtitle style screen: size, text colour and bold, outline and its colour, a box behind
@@ -25,7 +26,8 @@ import kotlin.math.roundToLong
  * where the device has it, their brightness over HDR video ([DeviceSettings.hdrSubtitleBrightness]).
  * Values are never synced; every change is written at once, and the screen and a playing video ([SubtitleStyle])
  * follow the stored values. A step applies to the stored value, so quick steps add up. The preview draws a sample
- * line with the values the player gets. [notice] says when a change can't be stored.
+ * line with the values the player gets: the system's caption style too, where it takes the place of the default look
+ * ([SystemMediaAccessibility]), which the page then says. [notice] says when a change can't be stored.
  *
  * Call everything on the main thread; [release] ends it.
  */
@@ -41,6 +43,9 @@ class SubtitleSettingsStore internal constructor(
 
     private var stored: DeviceSettings? = null
 
+    /** The system's caption style, while its captions are on. */
+    private var system: SystemCaptionStyle? = null
+
     private val mutableState = MutableStateFlow(buildState())
     val state: StateFlow<SubtitleSettingsUiState> = mutableState.asStateFlow()
 
@@ -48,6 +53,12 @@ class SubtitleSettingsStore internal constructor(
         scope.launch {
             settings.observe().collect {
                 stored = it
+                publish()
+            }
+        }
+        scope.launch {
+            SystemMediaAccessibility.captionStyleInUse.collect {
+                system = it
                 publish()
             }
         }
@@ -106,12 +117,14 @@ class SubtitleSettingsStore internal constructor(
         val settings = stored ?: DeviceSettings.DEFAULT
         val values = settings.subtitles
         val text = T.settings.subtitles
+        val style = SubtitleStyle.of(values, system)
         fun number(field: SubtitleNumber, title: String, subtitle: String?) = field.spec.row(title, subtitle, numberValue(field, settings))
         return SubtitleSettingsUiState(
             loading = stored == null,
             title = text.title,
             note = text.note,
-            preview = subtitlePreview(values),
+            systemStyle = text.systemStyle.takeIf { style != SubtitleStyle.of(values) },
+            preview = subtitlePreview(style),
             textHeader = text.textHeader,
             size = number(SubtitleNumber.SIZE, text.size, null),
             textColor = colorRow("textColor", text.textColor, values.textColor),
@@ -135,24 +148,27 @@ class SubtitleSettingsStore internal constructor(
         SettingChoiceRow(id, title, null, options.map { (optionId, label) -> SettingChoiceOption(optionId, label, optionId == selected) })
 }
 
-/** The sample line drawn with [appearance]'s [SubtitleStyle], its lengths as shares of the picture's height. */
-internal fun subtitlePreview(appearance: SubtitleAppearance): SubtitlePreview {
-    val style = SubtitleStyle.of(appearance)
+/** The sample line drawn in [style], its lengths as shares of the picture's height. */
+private fun subtitlePreview(style: SubtitleStyle): SubtitlePreview {
     val height = SubtitleStyle.SCALED_HEIGHT
+    val box = style.borderStyle == SubtitleStyle.BACKGROUND_BOX
     return SubtitlePreview(
         text = T.settings.subtitles.previewText,
         fontSize = style.fontSize / height,
         bold = style.bold,
-        textColor = opaque(appearance.textColor),
-        outlineColor = opaque(appearance.outlineColor),
+        textColor = argb(style.color),
+        outlineColor = argb(style.outlineColor),
         outlineWidth = style.outlineSize / height,
-        boxColor = if (appearance.backgroundPercent > 0) (appearance.backgroundPercent * 255 / 100.0).roundToLong() shl 24 else null,
-        boxPadding = style.shadowOffset / height,
+        boxColor = argb(style.backColor).takeIf { box },
+        boxPadding = if (box) style.shadowOffset / height else 0.0,
+        shadowColor = argb(style.backColor).takeIf { !box && style.shadowOffset > 0 },
+        shadowOffset = if (box) 0.0 else style.shadowOffset / height,
         bottom = SubtitleStyle.MARGIN_Y / height + style.lift,
     )
 }
 
-private fun opaque(color: SubtitleColor): Long = 0xFF000000L or color.rgb.toLong()
+/** mpv's `#AARRGGBB` as a number. */
+private fun argb(color: String): Long = color.removePrefix("#").toLong(16)
 
 private val SubtitleColor.label: String
     get() = T.settings.subtitles.colors.let {

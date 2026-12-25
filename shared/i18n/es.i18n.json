@@ -936,6 +936,7 @@
     "subtitles": {
       "title": "Subtítulos",
       "note": "Estos ajustes solo se aplican a este dispositivo y no se sincronizan. Dan estilo a los subtítulos de texto simple, como SRT; los subtítulos con estilo conservan su aspecto, salvo que también les apliques este estilo.",
+      "systemStyle": "Los subtítulos usan el estilo de los ajustes de accesibilidad de este dispositivo hasta que cambies su aspecto aquí.",
       "previewText": "Así se ven los subtítulos",
       "textHeader": "Texto",
       "size": "Tamaño",

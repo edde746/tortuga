@@ -936,6 +936,7 @@
     "subtitles": {
       "title": "Sottotitoli",
       "note": "Queste impostazioni valgono solo per questo dispositivo e non vengono sincronizzate. Definiscono lo stile dei sottotitoli in testo semplice, come gli SRT; i sottotitoli con stile mantengono il proprio aspetto, a meno che tu non applichi lo stile anche a loro.",
+      "systemStyle": "I sottotitoli usano lo stile impostato nell’accessibilità di questo dispositivo finché non ne modifichi l’aspetto qui.",
       "previewText": "Ecco come appaiono i sottotitoli",
       "textHeader": "Testo",
       "size": "Dimensione",

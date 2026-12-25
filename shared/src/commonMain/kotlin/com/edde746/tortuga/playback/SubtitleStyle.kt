@@ -40,13 +40,10 @@ fun SubtitleStyle.Companion.of(appearance: SubtitleAppearance, system: SystemCap
 
 /**
  * The style of the device's subtitle settings ([of]), again whenever they, the system's captions or its caption style
- * change ([SystemMediaAccessibility]): the system's style applies while its captions are on, the switch Android's and
- * Apple's own players follow it by.
+ * change ([SystemMediaAccessibility.captionStyleInUse]).
  */
 fun SubtitleStyle.Companion.follow(settings: Flow<DeviceSettings>): Flow<SubtitleStyle> =
-    combine(settings, SystemMediaAccessibility.preferences, SystemMediaAccessibility.captionStyle) { device, media, system ->
-        of(device.subtitles, system.takeIf { media.captions })
-    }
+    combine(settings, SystemMediaAccessibility.captionStyleInUse) { device, system -> of(device.subtitles, system) }
 
 /** [color] at [opacityPercent] (0–100) as mpv's `#AARRGGBB`. */
 fun SubtitleStyle.Companion.argb(color: SubtitleColor, opacityPercent: Int): String {

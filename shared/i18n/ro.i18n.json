@@ -936,6 +936,7 @@
     "subtitles": {
       "title": "Subtitrări",
       "note": "Aceste setări se aplică doar acestui dispozitiv și nu se sincronizează. Ele stilizează subtitrările de tip text simplu, precum SRT; subtitrările stilizate își păstrează aspectul propriu, dacă nu le aplici și lor acest stil.",
+      "systemStyle": "Subtitrările folosesc stilul din setările de accesibilitate ale acestui dispozitiv până când le schimbi aspectul aici.",
       "previewText": "Așa arată subtitrările",
       "textHeader": "Text",
       "size": "Mărime",

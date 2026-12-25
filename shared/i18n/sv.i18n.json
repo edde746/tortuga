@@ -918,6 +918,7 @@
     "subtitles": {
       "title": "Undertexter",
       "note": "De här inställningarna gäller bara den här enheten och synkroniseras inte. De formaterar undertexter i ren text, som SRT. Formaterade undertexter behåller sitt eget utseende om du inte tillämpar stilen på dem också.",
+      "systemStyle": "Undertexter använder stilen från enhetens hjälpmedelsinställningar tills du ändrar deras utseende här.",
       "previewText": "Så här ser undertexterna ut",
       "textHeader": "Text",
       "size": "Storlek",

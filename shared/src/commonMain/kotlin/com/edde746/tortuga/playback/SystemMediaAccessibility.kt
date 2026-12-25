@@ -1,9 +1,11 @@
 package com.edde746.tortuga.playback
 
 import com.edde746.tortuga.log.Log
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 
 /**
  * The system's media accessibility settings that the track choice follows (`TrackChooser`).
@@ -52,6 +54,12 @@ object SystemMediaAccessibility {
     internal val preferences: StateFlow<MediaAccessibilityPreferences> = mutablePreferences.asStateFlow()
     private val mutableCaptionStyle = MutableStateFlow<SystemCaptionStyle?>(null)
     internal val captionStyle: StateFlow<SystemCaptionStyle?> = mutableCaptionStyle.asStateFlow()
+
+    /**
+     * [captionStyle] while the system's captions are on, the switch Android's and Apple's own players follow it by; null
+     * otherwise.
+     */
+    internal val captionStyleInUse: Flow<SystemCaptionStyle?> = combine(preferences, captionStyle) { media, style -> style.takeIf { media.captions } }
 
     fun report(captions: Boolean, audioDescriptions: Boolean) {
         val reported = MediaAccessibilityPreferences(captions, audioDescriptions)

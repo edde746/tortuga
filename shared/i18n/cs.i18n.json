@@ -936,6 +936,7 @@
     "subtitles": {
       "title": "Titulky",
       "note": "Tato nastavení platí jen pro toto zařízení a nesynchronizují se. Upravují vzhled prostých textových titulků, např. SRT; stylované titulky si zachovají vlastní vzhled, pokud styl nepoužijete i na ně.",
+      "systemStyle": "Titulky používají styl titulků z nastavení přístupnosti tohoto zařízení, dokud jejich vzhled nezměníte zde.",
       "previewText": "Takto vypadají titulky",
       "textHeader": "Text",
       "size": "Velikost",

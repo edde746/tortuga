@@ -918,6 +918,7 @@
     "subtitles": {
       "title": "Untertitel",
       "note": "Diese Einstellungen gelten nur für dieses Gerät und werden nicht synchronisiert. Sie gestalten reine Text-Untertitel wie SRT; formatierte Untertitel behalten ihr eigenes Aussehen, sofern Sie den Stil nicht auch auf sie anwenden.",
+      "systemStyle": "Untertitel verwenden den Untertitelstil aus den Bedienungshilfen dieses Geräts, bis Sie ihr Aussehen hier ändern.",
       "previewText": "So sehen Untertitel aus",
       "textHeader": "Text",
       "size": "Größe",

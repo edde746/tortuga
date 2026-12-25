@@ -918,6 +918,7 @@
     "subtitles": {
       "title": "Subtitles",
       "note": "These settings apply to this device only and don't sync. They style plain-text subtitles, such as SRT; styled subtitles keep their own look unless you apply the style to them too.",
+      "systemStyle": "Subtitles use the caption style from this device's accessibility settings until you change their look here.",
       "previewText": "This is how subtitles look",
       "textHeader": "Text",
       "size": "Size",
