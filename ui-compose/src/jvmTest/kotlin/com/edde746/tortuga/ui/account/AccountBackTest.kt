@@ -118,6 +118,26 @@ class AccountBackTest {
         onNodeWithText("GitHub").assertIsFocused()
     }
 
+    /** An attempt cancelled (or failed) shows the providers again with focus on the first of them, not on the back button. */
+    @Test
+    fun anEndedAttemptToAddASignInMethodFocusesTheFirstProvider() = runComposeUiTest {
+        val offered = IdentityLinkStep.Choose(
+            IdentityLinkOptions.Buttons(listOf(SignInOptionUi("github", SignInMethod.GITHUB_WEB, "GitHub"))),
+            error = null,
+        )
+        var step by mutableStateOf<IdentityLinkStep>(IdentityLinkStep.Working("Waiting for the browser…"))
+        page(FormFactor.TV) {
+            IdentityLinkScreen(
+                IdentityLinkUiState(step),
+                onLink = {}, onOpenPageAgain = {}, onCancel = { step = offered }, onRetry = {}, onClose = {},
+            )
+        }
+        waitForIdle()
+        backButton().assertIsFocused().performKeyInput { pressKey(Key.Enter) }
+        waitForIdle()
+        onNodeWithText("GitHub").assertIsFocused()
+    }
+
     private fun ComposeUiTest.backButton() = onNodeWithContentDescription(T.nav.back)
 
     /** One back button, and no Cancel control at all. */

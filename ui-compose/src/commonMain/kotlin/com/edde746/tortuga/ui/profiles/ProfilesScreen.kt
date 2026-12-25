@@ -31,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -232,7 +233,11 @@ fun ProfilePickerScreen(state: ProfilePickerUiState, intents: ProfilePickerInten
         is ProfilePickerBody.Empty -> 0
         is ProfilePickerBody.Tiles -> body.profiles.size
     }
-    LaunchedEffect(tileCount) { if (tileCount != null) first.requestFocus() }
+    LaunchedEffect(tileCount) {
+        if (tileCount == null) return@LaunchedEffect
+        withFrameNanos { }
+        first.requestFocus()
+    }
 }
 
 @Composable

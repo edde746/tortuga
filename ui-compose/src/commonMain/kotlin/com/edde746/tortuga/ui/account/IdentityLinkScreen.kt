@@ -61,7 +61,11 @@ fun IdentityLinkScreen(
             ProgressLine(step.progress)
             if (step.page != null) OpenPageButton(onOpenPageAgain, Modifier.layoutProbe("identityLink.openPage"))
         }
-        is IdentityLinkStep.Choose -> AccountPage(title, intro, modifier, onBack = onClose, backProbe = "identityLink.back", focusBack = true) {
+        is IdentityLinkStep.Choose -> AccountPage(
+            title, intro, modifier, onBack = onClose, backProbe = "identityLink.back",
+            // The providers and Retry take focus themselves.
+            focusBack = step.options is IdentityLinkOptions.Loading || step.options is IdentityLinkOptions.Empty,
+        ) {
             when (val options = step.options) {
                 IdentityLinkOptions.Loading -> ProgressLine(null)
                 is IdentityLinkOptions.Failed -> {
