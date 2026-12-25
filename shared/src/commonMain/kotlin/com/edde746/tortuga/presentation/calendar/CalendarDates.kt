@@ -32,8 +32,12 @@ internal fun isoDate(epochDay: Long): String {
  */
 internal expect fun localizedDate(epochDay: Long, skeleton: String, locale: String): String
 
-/** The BCP 47 extension that asks a locale for the Gregorian calendar, which Saudi Arabia's and Iran's don't default to. */
-internal const val GREGORIAN = "u-ca-gregory"
+/**
+ * BCP 47 [locale], which names no calendar, asking for the Gregorian one, which Saudi Arabia's and Iran's don't default
+ * to: in the Unicode extension it has (`ar-SA-u-nu-latn`), as a tag has one at most, else in a new one.
+ */
+internal fun gregorian(locale: String): String =
+    if ("-u-" in locale) locale.replaceFirst("-u-", "-u-ca-gregory-") else "$locale-u-ca-gregory"
 
 internal const val MILLIS_PER_DAY = 86_400_000L
 

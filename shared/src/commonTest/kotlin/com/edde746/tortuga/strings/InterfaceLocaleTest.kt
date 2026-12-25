@@ -36,8 +36,16 @@ class InterfaceLocaleTest {
     }
 
     @Test
+    fun theDigitsChosenInTheSystemsSettingsStay() {
+        InterfaceLocale.setSystemLanguages(listOf("ar-EG-u-fw-sat-nu-latn"))
+        assertEquals("1.5", localizedDecimal(1.5, 1, 1, InterfaceLocale.formats))
+        InterfaceLocale.setSystemFormats("SA", null)
+        assertEquals("1.5", localizedDecimal(1.5, 1, 1, InterfaceLocale.formats), "in another region's formats too")
+    }
+
+    @Test
     fun monthsAreGregorianWhereTheRegionsOwnCalendarIsnt() {
-        for (locale in listOf("en-SA", "en-IR", "th-TH")) {
+        for (locale in listOf("en-SA", "en-IR", "th-TH", "ar-SA-u-nu-latn")) {
             assertTrue("2026" in localizedDate(20_752, "yMMMM", locale), "$locale: ${localizedDate(20_752, "yMMMM", locale)}")
         }
     }

@@ -64,12 +64,15 @@ object InterfaceLocale {
     /**
      * The locale of dates, times and numbers, as a BCP 47 tag: the language of the strings with the region whose formats
      * the system uses ([setSystemFormats]), as `en-SE` for American English on a system with Swedish formats; `T.locale`
-     * itself where the system names no region, or the region would change the language's words (`zh-TW`).
+     * itself where the system names no region, or the region would change the language's words (`zh-TW`). Of `T.locale`'s
+     * Unicode extension it keeps the digits chosen in the system's settings (`ar-EG-u-nu-latn`, Android's).
      */
     val formats: String
         get() {
-            val tag = T.locale.substringBefore("-u-")
-            return formatRegion?.let { withRegion(tag, it) } ?: tag
+            val tag = T.locale.substringBefore(UNICODE_EXTENSION)
+            val regional = formatRegion?.let { withRegion(tag, it) } ?: tag
+            val digits = T.locale.substringAfter(UNICODE_EXTENSION, "").split('-').zipWithNext().firstOrNull { it.first == "nu" }?.second
+            return if (digits == null) regional else "$regional${UNICODE_EXTENSION}nu-$digits"
         }
 
     /** The times of day's: in [formats], on the system's clock. */
@@ -137,6 +140,9 @@ object InterfaceLocale {
         .takeWhile { it.length > 1 }
         .firstOrNull { (it.length == 2 && it.all(Char::isLetter)) || (it.length == 3 && it.all(Char::isDigit)) }
         ?.uppercase()
+
+    /** What starts a BCP 47 tag's Unicode extension: the calendar, digits and the like asked of the locale. */
+    private const val UNICODE_EXTENSION = "-u-"
 
     // The scripts of the languages this build can show are Arabic only; the rest are for when a language is added.
     private val RIGHT_TO_LEFT = setOf("ar", "fa", "he", "ur", "ps", "sd", "ug", "yi", "dv")

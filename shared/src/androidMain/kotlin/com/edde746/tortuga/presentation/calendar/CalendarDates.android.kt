@@ -6,6 +6,6 @@ import android.icu.util.ULocale
 import java.util.Date
 
 internal actual fun localizedDate(epochDay: Long, skeleton: String, locale: String): String =
-    DateFormat.getInstanceForSkeleton(skeleton, ULocale.forLanguageTag("$locale-$GREGORIAN"))
+    DateFormat.getInstanceForSkeleton(skeleton, ULocale.forLanguageTag(gregorian(locale)))
         .apply { timeZone = TimeZone.GMT_ZONE }
         .format(Date(epochDay * 86_400_000L))
