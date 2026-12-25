@@ -292,7 +292,8 @@ struct WatchRoomSections: View {
 
 /// One participant: its initial in a circle, its name (the store's, "Anna (you)" for this device) with the host's
 /// badge, its status in its tone (`ParticipantTone`) and its offset ("Offset +2.5 s"), then, where this device hosts,
-/// Make host (a glass button) and Remove (a round one), which asks first (`ParticipantUi.kick`). Apple TV moves focus
+/// Make host (a glass button) and Remove (a round one), which asks first (`ParticipantUi.kick`), under the rest where
+/// they would squeeze the name (`SettingsRowLayout`), which wraps at the accessibility text sizes. Apple TV moves focus
 /// between the two along the row; for a guest, whose rows have neither, the row takes focus itself (`takesFocus`), so the
 /// remote scrolls through a long list to Leave under it.
 struct WatchParticipantRow: View {
@@ -309,24 +310,14 @@ struct WatchParticipantRow: View {
 
     /// Remove's question shows.
     @State private var confirmingKick = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var id: String { "watch.room.participant.\(index)" }
 
     var body: some View {
-        HStack(spacing: 12) {
+        row {
             details
-            if participant.canMakeHost {
-                Button(makeHostLabel, action: onMakeHost)
-                    .glassButtonStyle()
-                    .modifier(WatchFocus(focus: focus, key: "makeHost.\(participant.peerId)"))
-                    .accessibilityLabel(T.shared.watch.room.makeHostNamed(name: IsolateKt.isolate(text: participant.name)))
-                    .accessibilityInputLabels([makeHostLabel, T.shared.watch.room.makeHostNamed(name: participant.name)])
-                    .accessibilityIdentifier("\(id).makeHost")
-            }
-            if let kick = participant.kick {
-                IconButton(systemImage: "person.badge.minus", label: kick.label, id: "\(id).kick") { confirmingKick = true }
-                    .modifier(WatchFocus(focus: focus, key: "kick.\(participant.peerId)"))
-            }
+            if participant.canMakeHost || participant.kick != nil { buttons }
         }
         #if os(tvOS)
         .modifier(FocusedRow(takesFocus: takesFocus, focus: focus, key: "participant.\(participant.peerId)"))
@@ -349,6 +340,33 @@ struct WatchParticipantRow: View {
         }
     }
 
+    private var row: AnyLayout {
+        #if os(tvOS)
+        AnyLayout(HStackLayout(spacing: 12))
+        #else
+        let text = SettingsRowLayout.leastTextWidth(title: participant.name, subtitle: nil, dynamicTypeSize: dynamicTypeSize)
+        return AnyLayout(SettingsRowLayout(leastTextWidth: WatchMetrics.avatar + 12 + text, spacing: 12))
+        #endif
+    }
+
+    /// Make host and Remove.
+    private var buttons: some View {
+        HStack(spacing: 12) {
+            if participant.canMakeHost {
+                Button(makeHostLabel, action: onMakeHost)
+                    .glassButtonStyle()
+                    .modifier(WatchFocus(focus: focus, key: "makeHost.\(participant.peerId)"))
+                    .accessibilityLabel(T.shared.watch.room.makeHostNamed(name: IsolateKt.isolate(text: participant.name)))
+                    .accessibilityInputLabels([makeHostLabel, T.shared.watch.room.makeHostNamed(name: participant.name)])
+                    .accessibilityIdentifier("\(id).makeHost")
+            }
+            if let kick = participant.kick {
+                IconButton(systemImage: "person.badge.minus", label: kick.label, id: "\(id).kick") { confirmingKick = true }
+                    .modifier(WatchFocus(focus: focus, key: "kick.\(participant.peerId)"))
+            }
+        }
+    }
+
     /// The initial, the name with the host's badge, the status and the offset.
     private var details: some View {
         HStack(spacing: 12) {
@@ -363,7 +381,7 @@ struct WatchParticipantRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 8) {
                     Text(participant.name)
-                        .lineLimit(1)
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                         .accessibilityIdentifier("\(id).name")
                     if participant.isHost { BadgeView(text: hostBadge, emphasis: .strong) }
                 }
