@@ -24,6 +24,7 @@ import com.edde746.tortuga.presentation.settings.homeSettingsStore
 import com.edde746.tortuga.presentation.settings.playbackSettingsStore
 import com.edde746.tortuga.presentation.settings.subtitleSettingsStore
 import com.edde746.tortuga.strings.InterfaceLocale
+import com.edde746.tortuga.strings.T
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
@@ -33,6 +34,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
 
 /** A screen kept behind another (a tab, the page under Settings) while the interface language changes. */
 class LanguageChangeTest {
@@ -99,5 +101,21 @@ class LanguageChangeTest {
             assertNotEquals(english.getValue(screen), german, "$screen has words of the language")
             assertEquals(german, changed.getValue(screen), screen)
         }
+    }
+
+    @Test
+    fun thePlayersWatchTogetherReadsInTheNewLanguage() = runTest {
+        val graph = testGraph()
+        val app = AppSession(graph, "profile-1", FakeAppPlatform(), null, profileAccount = null, startProfile = graph.data.addProfile("profile-1"))
+        app.playback.play(MOVIE_REQUEST)
+        runCurrent()
+        val player = assertNotNull(app.state.value.playback).store.state
+        val english = assertNotNull(player.value.watch).startTitle
+
+        InterfaceLocale.showStrings("de")
+        runCurrent()
+        assertNotEquals(english, T.watch.player.startTitle)
+        assertEquals(T.watch.player.startTitle, player.value.watch?.startTitle)
+        app.close()
     }
 }

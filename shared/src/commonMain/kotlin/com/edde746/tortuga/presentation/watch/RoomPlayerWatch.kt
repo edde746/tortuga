@@ -2,6 +2,7 @@ package com.edde746.tortuga.presentation.watch
 
 import com.edde746.tortuga.input.WatchCommand
 import com.edde746.tortuga.presentation.player.PlayerWatch
+import com.edde746.tortuga.strings.InterfaceLocale
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
 import com.edde746.tortuga.watch.RoomPlayback
@@ -28,7 +29,8 @@ import kotlin.math.roundToLong
 
 /**
  * Watch together in [active]'s player ([PlayerWatch]): the room from [watch], this playback's part in it from
- * [playback] (attached to the room or not, a guest's search for its file, paused here alone), formatted for the views.
+ * [playback] (attached to the room or not, a guest's search for its file, paused here alone), formatted for the views
+ * in the interface language.
  * [state] follows them until [close]: the playback has ended, and nothing of it stays reachable from [scope], the app
  * session's, which outlives it.
  */
@@ -42,7 +44,7 @@ internal class RoomPlayerWatch(
     private val sharing = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
 
     override val state: StateFlow<PlayerWatchUi?> = combine(
-        watch.state,
+        combine(watch.state, InterfaceLocale.tag) { state, _ -> state },
         playback.attached,
         playback.following,
         combine(playback.pickFailed, playback.away, playback.searchFailed, ::Triple),
