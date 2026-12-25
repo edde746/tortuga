@@ -1177,6 +1177,23 @@ class WatchTogetherEndToEndTest {
         until("the film over for Anna") { anna.party.media == null && anna.active == null }
     }
 
+    /** Another title the host opens while its connection is down is the room's once it is back, as its first one is. */
+    @Test
+    fun aHostsSecondTitleOpenedWhileTheConnectionIsDownIsSharedOnceBack() = world {
+        val link = link()
+        val host = host(link)
+        val anna = anna()
+        openRoom(host, WatchControlMode.HOST_ONLY, anna)
+        val both = listOf(host, anna)
+        playMovieTogether(host, anna)
+
+        drop(link, host)
+        host.play("series", SHOW, "$SHOW:1:1")
+        until("Sam's episode open") { host.plays(hostEpisodes[0]) && host.engine.state.loaded }
+        restore(link, host)
+        until("both playing it", 40.seconds) { anna.plays(annaEpisodes[0]) && both.all { it.playing() && it.attached() } && inSync(both) }
+    }
+
     /** A trailer is never the room's: its controls work while the host's connection is down. */
     @Test
     fun aHostsTrailerObeysItWhileTheConnectionIsDown() = world {

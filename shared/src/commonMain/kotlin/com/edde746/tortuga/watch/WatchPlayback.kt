@@ -363,7 +363,6 @@ internal class WatchPlayback(
         unfollow()
         sentMedia = null
         sentRef = null
-        sharedSerial = null
         lastEpoch = null
         hadMedia = false
         wasHost = false
@@ -371,7 +370,6 @@ internal class WatchPlayback(
         pauseShared = null
         clearOnReturn = false
         guestTitle = null
-        liveSerial = null
         mutablePickFailed.value = false
         mutableSearchFailed.value = false
     }
@@ -592,6 +590,9 @@ internal class WatchPlayback(
         opening = null
         probing = null
         picking = false
+        // Each playback counts its files from 1.
+        sharedSerial = null
+        liveSerial = null
         // No player follows: what was in picture in picture, or stopped here, no longer counts.
         pictureInPicture = false
         mutableAway.value = if (appHidden) setOf(Away.OUT_OF_SIGHT) else emptySet()
