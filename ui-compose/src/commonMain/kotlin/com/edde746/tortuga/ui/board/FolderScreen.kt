@@ -282,6 +282,9 @@ private fun SourceRows(rows: List<FolderRow>, focus: FocusMemory, intents: Folde
             val placed = navigation.item(index)
             val note = row.note
             val status = row.status
+            val failure = rememberShelfFailure(
+                (status as? RowStatus.Failed)?.text, status == RowStatus.Loading, focus, rowRetryKey(row), row.items.firstOrNull()?.let { rowItemKey(row, it) },
+            )
             when {
                 note != null -> MessageShelf(row.title, note.text, note.icon, placed.layoutProbe("folder.row.$index.note", reportsFocus = false)) {
                     NoteButton(note, { intents.noteAction(currentIndex) }, Modifier.rememberFocus(focus, "note:${row.key}").layoutProbe("folder.row.$index.note.action"))
@@ -307,12 +310,13 @@ private fun SourceRows(rows: List<FolderRow>, focus: FocusMemory, intents: Folde
                         modifier = Modifier.rememberFocus(focus, rowItemKey(row, card)),
                     )
                 }
-                status is RowStatus.Failed -> FailedShelf(
+                failure != null -> FailedShelf(
                     title = row.title,
-                    message = status.text,
+                    message = failure,
+                    loading = status == RowStatus.Loading,
                     onRetry = { intents.retry(currentIndex) },
                     modifier = placed,
-                    retryModifier = Modifier.rememberFocus(focus, "retry:${row.key}").layoutProbe("folder.row.$index.retry"),
+                    retryModifier = Modifier.rememberFocus(focus, rowRetryKey(row)).layoutProbe("folder.row.$index.retry"),
                 )
                 // A source with no titles comes with its note.
                 status is RowStatus.Ready -> {}
@@ -342,3 +346,5 @@ private fun tabKey(index: Int) = "tab:$index"
 private fun gridKey(card: MetaCard) = "item:${card.type}:${card.id}"
 
 private fun rowItemKey(row: FolderRow, card: MetaCard) = "${row.key}|${card.id}"
+
+private fun rowRetryKey(row: FolderRow) = "retry:${row.key}"

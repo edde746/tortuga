@@ -258,6 +258,29 @@ class BoardScreenTest {
     }
 
     /**
+     * On TV a failed row's Retry keeps its place and focus while the row loads again, whether it fails once more or
+     * answers; then focus goes to the row's first card, not to another row's.
+     */
+    @Test
+    fun onTvRetryKeepsFocusInItsRow() = runComposeUiTest {
+        val failed = catalogs[1].copy(status = RowStatus.Failed("The addon didn't answer"), items = emptyList())
+        fun with(row: BoardRow) = loaded.withRows(listOf(catalogs[0], row) + catalogs.drop(2))
+        var state by mutableStateOf(with(failed))
+        val probe = FocusedProbe()
+        screenOnTv(probe) { state }
+        onNodeWithText(T.browse.retry).requestFocus()
+        waitForIdle()
+        for (status in listOf(RowStatus.Loading, RowStatus.Failed("It still doesn't"), RowStatus.Loading)) {
+            state = with(failed.copy(status = status))
+            waitForIdle()
+            assertEquals("board.row.1.retry", probe.focused, "$status")
+        }
+        state = with(catalogs[1])
+        waitForIdle()
+        assertEquals("board.row.1.item.0", probe.focused)
+    }
+
+    /**
      * On TV focus on a row's See all stays there as the row reloads without its last poster, and comes back to it from
      * the row above; when See all itself goes, focus goes to the last card.
      */

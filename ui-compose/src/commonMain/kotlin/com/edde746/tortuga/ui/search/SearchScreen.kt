@@ -82,6 +82,7 @@ import com.edde746.tortuga.ui.board.AddonLabel
 import com.edde746.tortuga.ui.board.FailedShelf
 import com.edde746.tortuga.ui.board.LoadingShelf
 import com.edde746.tortuga.ui.board.MetaPoster
+import com.edde746.tortuga.ui.board.rememberShelfFailure
 import com.edde746.tortuga.ui.board.rememberShelfNavigation
 import com.edde746.tortuga.ui.components.EmptyState
 import com.edde746.tortuga.ui.components.HeaderAction
@@ -445,6 +446,11 @@ private fun Results(
             val shelf = navigation.item(groupIndex)
             val currentIndex by rememberUpdatedState(groupIndex)
             val status = group.status
+            val retryKey = "retry:${group.key}"
+            val failure = rememberShelfFailure(
+                (status as? SearchGroupStatus.Failed)?.text, status == SearchGroupStatus.Loading, focus, retryKey,
+                group.items.firstOrNull()?.let { resultKey(group, it) },
+            )
             when {
                 group.items.isNotEmpty() -> ShelfRow(
                     title = group.title,
@@ -464,15 +470,16 @@ private fun Results(
                         onClick = { onOpenItem(card) },
                         onMenu = { action -> onItemMenu(card, action) },
                         probe = "search.group.$groupIndex.item.$index",
-                        modifier = Modifier.rememberFocus(focus, "result:${group.key}|${card.id}"),
+                        modifier = Modifier.rememberFocus(focus, resultKey(group, card)),
                     )
                 }
-                status is SearchGroupStatus.Failed -> FailedShelf(
+                failure != null -> FailedShelf(
                     title = group.title,
-                    message = status.text,
+                    message = failure,
+                    loading = status == SearchGroupStatus.Loading,
                     onRetry = onRetry,
                     modifier = shelf,
-                    retryModifier = Modifier.rememberFocus(focus, "retry:${group.key}").layoutProbe("search.group.$groupIndex.retry"),
+                    retryModifier = Modifier.rememberFocus(focus, retryKey).layoutProbe("search.group.$groupIndex.retry"),
                 )
                 else -> LoadingShelf(group.title, shelf, trailing = { AddonLabel(group.addonName) })
             }
@@ -481,6 +488,8 @@ private fun Results(
 }
 
 private const val FIELD = "field"
+
+private fun resultKey(group: SearchGroup, card: MetaCard) = "result:${group.key}|${card.id}"
 
 /** The loading indicator's size in the field's trailing slot, and the room the clear button keeps for it. */
 private val LoadingIndicatorSize = 28.dp

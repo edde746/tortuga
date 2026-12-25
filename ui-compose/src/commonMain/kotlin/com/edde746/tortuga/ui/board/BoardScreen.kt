@@ -423,6 +423,7 @@ private fun CatalogShelf(
     modifier: Modifier = Modifier,
 ) {
     val status = row.status
+    val failure = rememberShelfFailure((status as? RowStatus.Failed)?.text, status == RowStatus.Loading, focus, retryKey(row), firstKey(row))
     when {
         row.folders.isNotEmpty() -> ShelfRow(
             title = row.title,
@@ -482,12 +483,13 @@ private fun CatalogShelf(
                     .onFocusChanged { if (it.hasFocus) onFocusItem(card) },
             )
         }
-        status is RowStatus.Failed -> FailedShelf(
+        failure != null -> FailedShelf(
             title = row.title,
-            message = status.text,
+            message = failure,
+            loading = status == RowStatus.Loading,
             onRetry = onRetry,
             modifier = modifier,
-            retryModifier = Modifier.rememberFocus(focus, "retry:${row.key}").layoutProbe("board.row.$index.retry"),
+            retryModifier = Modifier.rememberFocus(focus, retryKey(row)).layoutProbe("board.row.$index.retry"),
         )
         else -> LoadingShelf(row.title, modifier, trailing = {
             AddonLabel(row.sourceName, onPhones = row.fromTracker, modifier = Modifier.layoutProbe("board.row.$index.source"))
@@ -637,6 +639,8 @@ private fun continueWatchingKey(card: ContinueWatchingCard) = "cw:${card.id}"
 private fun itemKey(row: BoardRow, card: MetaCard) = "${row.key}|${card.id}"
 
 private fun folderKey(row: BoardRow, tile: FolderTile) = "${row.key}|folder:${tile.id}"
+
+private fun retryKey(row: BoardRow) = "retry:${row.key}"
 
 /** The focus key of [row]'s first card or tile; null while it has neither. */
 private fun firstKey(row: BoardRow): String? =

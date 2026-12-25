@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -58,6 +59,7 @@ import com.edde746.tortuga.ui.components.ShelfRow
 import com.edde746.tortuga.ui.components.TortugaButton
 import com.edde746.tortuga.ui.components.aspectRatio
 import com.edde746.tortuga.ui.components.menuGestures
+import com.edde746.tortuga.ui.components.rememberFocusHandOff
 import com.edde746.tortuga.ui.icons.TortugaIcons
 import com.edde746.tortuga.ui.probe.LocalPerfProbe
 import com.edde746.tortuga.ui.probe.layoutProbe
@@ -70,6 +72,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
+import dev.edde746.focus.FocusMemory
 
 // Pieces the Board, Discover and Search share: a catalog item's card and a shelf's loading and failed forms.
 
@@ -161,32 +164,58 @@ private fun BlankCard(shape: PosterShape) {
 }
 
 /**
- * A shelf that failed: [title], the store's [message] and a retry button (it takes [retryModifier]: focus memory, the
- * harness probe).
+ * Why a shelf without items shows as failed ([FailedShelf]), or null: [failed], the store's reason, kept while the shelf
+ * is [loading] again, so its Retry (under [retryKey] in [focus]) stays in place with its focus. Once the shelf has
+ * cards, focus Retry still has goes to the first of them ([firstCard]).
+ */
+@Composable
+internal fun rememberShelfFailure(failed: String?, loading: Boolean, focus: FocusMemory, retryKey: String, firstCard: String?): String? {
+    val last = remember { ShelfFailure() }
+    val handOff = rememberFocusHandOff()
+    val shown = failed ?: last.text.takeIf { loading }
+    // Before the change is applied, while Retry still has focus.
+    val target = firstCard.takeIf { last.text != null && shown == null && focus.focusedKey == retryKey }
+    SideEffect {
+        last.text = shown
+        if (target != null) handOff.start { focus.focus(target) }
+    }
+    return shown
+}
+
+/** Why a shelf failed, as last shown. */
+private class ShelfFailure(var text: String? = null)
+
+/**
+ * A shelf that failed: [title], the store's [message] ([rememberShelfFailure]) and a retry button (it takes
+ * [retryModifier]: focus memory, the harness probe). While the retry is [loading] the loading indicator stands in the
+ * error mark's place, and the button does nothing.
  */
 @Composable
 internal fun FailedShelf(
     title: String,
     message: String,
+    loading: Boolean,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     retryModifier: Modifier = Modifier,
 ) {
-    MessageShelf(title, message, TortugaIcons.ErrorOutline, modifier) {
-        TortugaButton(T.browse.retry, onRetry, retryModifier, style = ButtonStyle.PRIMARY, icon = TortugaIcons.Refresh)
+    MessageShelf(title, message, TortugaIcons.ErrorOutline, modifier, loading) {
+        TortugaButton(T.browse.retry, { if (!loading) onRetry() }, retryModifier, style = ButtonStyle.PRIMARY, icon = TortugaIcons.Refresh)
     }
 }
 
 /**
- * A shelf whose items can't show: [title], then [message] after [icon] on one filled row, with [action] (a button) at
- * its end.
+ * A shelf whose items can't show: [title], then [message] after [icon] (the loading indicator while [loading]) on one
+ * filled row, with [action] (a button) at its end.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun MessageShelf(
     title: String,
     message: String,
     icon: ImageVector,
     modifier: Modifier = Modifier,
+    loading: Boolean = false,
     action: (@Composable () -> Unit)? = null,
 ) {
     val dimens = LocalTortugaDimens.current
@@ -201,7 +230,7 @@ internal fun MessageShelf(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Icon(icon, contentDescription = null, tint = TortugaColors.TextMuted)
+            if (loading) LoadingIndicator(Modifier.size(24.dp)) else Icon(icon, contentDescription = null, tint = TortugaColors.TextMuted)
             Text(message, style = MaterialTheme.typography.bodyMedium, color = TortugaColors.TextMuted, modifier = Modifier.weight(1f))
             action?.invoke()
         }
