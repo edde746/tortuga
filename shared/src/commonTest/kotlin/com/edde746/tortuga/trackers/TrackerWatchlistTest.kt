@@ -197,6 +197,17 @@ class TrackerWatchlistTest {
         assertEquals(emptyList(), f.queuedWatchlist())
     }
 
+    /** A card's menu goes by the id alone, which doesn't say that the title is anime. */
+    @Test
+    fun aTitleTheSwitchesLeaveOutIsNotAFailedWrite() = runTest {
+        val f = fixture(TRAKT)
+        f.resolver.animeTt["tt5626028"] = 31964
+        f.hub.accounts.setContentFilter(f.profileId, TRAKT, TrackerContentType.ANIME, on = false)
+        f.settle()
+        assertEquals(null, f.set(TRAKT, listed = true, meta = seriesMeta("tt5626028", 3)))
+        assertEquals(emptyList(), f.calls(TRAKT))
+    }
+
     @Test
     fun aNewSignInShowsNothingOfTheLastOnesFailedWrite() = runTest {
         val f = fixture(TRAKT)

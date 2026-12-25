@@ -809,7 +809,8 @@ class TrackerCoordinator internal constructor(
      * limit, queues it for a retry as a watched write is; a write that can't be queued, or whose retries are given up
      * on, goes back, and so does an add to a list that is full. Answers what the write came to: [WatchlistState.IDLE]
      * through, [WatchlistState.QUEUED], [WatchlistState.FULL] or [WatchlistState.FAILED], also when no ids the
-     * tracker knows the title by were found; `null` when its account signed out meanwhile.
+     * tracker knows the title by were found; `null` when its account signed out meanwhile, or its switches leave out what
+     * the title turned out to be (a card's menu goes by the id alone, which doesn't say that a show is anime).
      */
     fun setWatchlisted(type: String, id: String, meta: MetaItem?, service: TrackerService, listed: Boolean): Deferred<WatchlistState?> {
         val done = CompletableDeferred<WatchlistState?>()
@@ -820,7 +821,8 @@ class TrackerCoordinator internal constructor(
                     val title = watchlistTitle(type, id, meta)
                     val lister = title?.let { listers(bound, it) }?.firstOrNull { it.first.service == service }
                     if (lister == null) {
-                        if (bound.any { it.service == service }) done.complete(WatchlistState.FAILED)
+                        val b = bound.firstOrNull { it.service == service }
+                        if (b != null && (title == null || b.takes(title.contentType))) done.complete(WatchlistState.FAILED)
                         return@withLock null
                     }
                     val (b, list) = lister
