@@ -46,6 +46,7 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -151,8 +152,9 @@ class DetailStoreReleaseTest {
         assertNull(episode3().download, "nothing to download before its release")
         assertEquals(DetailDownloadState.DOWNLOADED, store.state.value.download?.state, "every episode out is downloaded")
 
+        // The device sleeps through the hour: only its wall clock goes on.
         h.wallClock.now += 1.hours.inWholeMilliseconds
-        h.advance(1.hours)
+        h.advance(1.minutes)
         assertFalse(episode3().upcoming)
         assertEquals(DetailDownloadState.AVAILABLE, assertNotNull(episode3().download).state)
         assertEquals(DetailDownloadState.PARTIAL, store.state.value.download?.state)

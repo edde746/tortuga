@@ -38,6 +38,7 @@ import com.edde746.tortuga.model.Video
 import com.edde746.tortuga.model.videoIsTitle
 import com.edde746.tortuga.net.NetworkState
 import com.edde746.tortuga.net.WebUrl
+import com.edde746.tortuga.net.delayWhileLeft
 import com.edde746.tortuga.playback.players.PlayerAppHandoff
 import com.edde746.tortuga.playback.players.PlayerAppTitle
 import com.edde746.tortuga.playback.session.PlayPurpose
@@ -1403,7 +1404,7 @@ class DetailStore internal constructor(
         val next = meta?.let { it.releases.getOrNull(releasedBy(it, now)) }
         releaseJob = next?.let {
             scope.launch {
-                delay(it - now)
+                delayWhileLeft { it - clock.now() }
                 releasesOf = null
                 publish()
             }
