@@ -230,6 +230,11 @@ struct GuideScreen: View {
                             session.store.retry()
                         }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    #if os(tvOS)
+                    // As wide as the grid: Down from a programme at any time reaches Retry.
+                    .focusSection()
+                    #endif
                     .padding(sides.insets)
                 }
             }

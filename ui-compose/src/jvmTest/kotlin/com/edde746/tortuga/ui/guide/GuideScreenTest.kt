@@ -8,24 +8,33 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.model.MetaItemPreview
 import com.edde746.tortuga.presentation.guide.GuideBody
+import com.edde746.tortuga.presentation.guide.GuideCatalogChoice
 import com.edde746.tortuga.presentation.guide.GuideChannel
 import com.edde746.tortuga.presentation.guide.GuideDay
 import com.edde746.tortuga.presentation.guide.GuideProgramme
@@ -36,6 +45,7 @@ import com.edde746.tortuga.ui.components.OverlayHostBox
 import com.edde746.tortuga.ui.probe.LayoutProbe
 import com.edde746.tortuga.ui.probe.LocalLayoutProbe
 import com.edde746.tortuga.ui.theme.TortugaTheme
+import dev.edde746.focus.arrowKeyFocus
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -163,6 +173,54 @@ class GuideScreenTest {
         onNode(hasClickAction() and hasText("second 0"))
             .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
             .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Selected))
+    }
+
+    /** Another catalog's guide opens on its first channel, though it has the same channels; the same one's stays put. */
+    @Test
+    fun anotherCatalogOpensOnItsFirstChannel() = runComposeUiTest {
+        fun catalogGuide(catalog: Int, channels: Int) = twoChannels(secondHasProgrammes = true).copy(
+            catalogs = List(2) { GuideCatalogChoice("c$it", "Catalog $it", selected = it == catalog) },
+            body = GuideBody.Grid(List(channels) { channel("channel $it", programmes = false) }),
+        )
+        // The channel with focus stays placed out of sight.
+        fun shows(channel: Int) = placed["guide.channel.$channel"]?.isEmpty == false
+        var shown by mutableStateOf(catalogGuide(catalog = 0, channels = 40))
+        guide(FormFactor.DESKTOP) { shown }
+        onNode(hasScrollToIndexAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).performScrollToIndex(30)
+        waitForIdle()
+        assertTrue(shows(30) && !shows(0), "not scrolled")
+
+        shown = catalogGuide(catalog = 0, channels = 60)
+        waitForIdle()
+        assertTrue(shows(30) && !shows(0), "more channels moved the list")
+
+        shown = catalogGuide(catalog = 1, channels = 60)
+        waitForIdle()
+        assertTrue(shows(0) && !shows(30), "the other catalog didn't open at its top")
+    }
+
+    /** On TV Down from the last channel reaches the Retry under a guide some of which failed to load. */
+    @Test
+    fun onTvDownFromTheLastChannelReachesRetry() = runComposeUiTest {
+        guide(FormFactor.TV) { twoChannels(secondHasProgrammes = true).copy(partFailed = "Some of the guide is missing") }
+        repeat(2) {
+            onRoot().performKeyInput { pressKey(Key.DirectionDown) }
+            waitForIdle()
+        }
+        onNode(hasText(T.nav.retry) and hasClickAction()).assertIsFocused()
+    }
+
+    private fun ComposeUiTest.guide(formFactor: FormFactor, state: () -> GuideUiState) = setContent {
+        val probe = LayoutProbe { name, bounds -> if (bounds != null) placed[name] = bounds else placed -= name }
+        CompositionLocalProvider(LocalLayoutProbe provides probe) {
+            TortugaTheme {
+                Box(Modifier.size(960.dp, 540.dp)) {
+                    AdaptiveLayout(formFactor, Modifier.arrowKeyFocus()) {
+                        GuideScreen(state(), GuideIntents({}, {}, {}, {}, {}), onBack = null)
+                    }
+                }
+            }
+        }
     }
 
     /** Two channels of two-hour programmes, the second without any unless [secondHasProgrammes]. */

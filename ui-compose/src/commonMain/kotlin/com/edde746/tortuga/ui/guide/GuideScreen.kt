@@ -92,6 +92,7 @@ import com.edde746.tortuga.ui.navigation.statusBarOverlap
 import com.edde746.tortuga.ui.probe.layoutProbe
 import com.edde746.tortuga.ui.theme.LocalTortugaDimens
 import com.edde746.tortuga.ui.theme.TortugaColors
+import com.edde746.tortuga.ui.theme.TvSafeVertical
 import dev.edde746.focus.FocusMemory
 import dev.edde746.focus.LocalFocusVisibility
 import dev.edde746.focus.RestoreFocus
@@ -246,8 +247,10 @@ fun GuideScreen(state: GuideUiState, intents: GuideIntents, onBack: (() -> Unit)
 /** Under the grid: that some of the guide is missing and why, with Retry. */
 @Composable
 private fun PartFailed(text: String, onRetry: () -> Unit) {
+    val padding = LocalTortugaDimens.current.screenPadding
+    val bottom = if (LocalWindowLayout.current.formFactor == FormFactor.TV) TvSafeVertical else 8.dp
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = LocalTortugaDimens.current.screenPadding, vertical = 8.dp),
+        Modifier.fillMaxWidth().padding(start = padding, end = padding, top = 8.dp, bottom = bottom),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
