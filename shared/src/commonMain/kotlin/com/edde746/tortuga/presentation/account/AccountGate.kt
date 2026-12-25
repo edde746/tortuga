@@ -2,10 +2,12 @@ package com.edde746.tortuga.presentation.account
 
 import com.edde746.tortuga.app.StartupFailedException
 import com.edde746.tortuga.app.StartupFailure
+import com.edde746.tortuga.data.databaseFault
 import com.edde746.tortuga.data.profile.Profile
 import com.edde746.tortuga.data.profile.ProfileRepository
 import com.edde746.tortuga.data.settings.DeviceSetting
 import com.edde746.tortuga.data.settings.DeviceSettingsRepository
+import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.presentation.profiles.PinThrottle
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.sync.account.AccountState
@@ -20,6 +22,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
 
 /** The app's top-level screen, which [AccountGate] decides; only [Main] runs as a profile. */
 sealed interface AccountDestination {
@@ -35,7 +38,7 @@ sealed interface AccountDestination {
     /** The app itself, running as [profileId]. */
     data class Main(val profileId: String) : AccountDestination
 
-    /** The start couldn't open the database: the startup failure screen. */
+    /** The start couldn't open the database, or read the profiles or this device's settings: the startup failure screen. */
     data class Failed(val failure: StartupFailure) : AccountDestination
 }
 
@@ -79,6 +82,8 @@ class AccountGate internal constructor(
     internal val clock: () -> Long,
     parentScope: CoroutineScope,
     internal val syncNow: suspend () -> SyncStatus = { syncStatus.value },
+    /** The app's version, which a failed start's details name ([StartupFailure.details]). */
+    private val appVersion: String = "",
 ) {
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
 
@@ -124,22 +129,44 @@ class AccountGate internal constructor(
         scope.launch { account.state.collect { onAccountState(it) } }
         scope.launch { syncStatus.collect { publish() } }
         scope.launch {
-            profiles.observeProfiles().collect { list ->
-                profileList = list
-                if (sessionProfileId != null && list.none { it.id == sessionProfileId }) {
-                    sessionProfileId = null
-                    choosing = false
+            readForStart(isRead = { profileList != null }) {
+                profiles.observeProfiles().collect { list ->
+                    profileList = list
+                    if (sessionProfileId != null && list.none { it.id == sessionProfileId }) {
+                        sessionProfileId = null
+                        choosing = false
+                    }
+                    if (lockedProfileId != null && list.none { it.id == lockedProfileId }) lockedProfileId = null
+                    publish()
                 }
-                if (lockedProfileId != null && list.none { it.id == lockedProfileId }) lockedProfileId = null
-                publish()
             }
         }
         scope.launch {
-            deviceSettings.observe().collect { settings ->
-                storedActiveId = settings.activeProfileId
-                settingsLoaded = true
-                publish()
+            readForStart(isRead = { settingsLoaded }) {
+                deviceSettings.observe().collect { settings ->
+                    storedActiveId = settings.activeProfileId
+                    settingsLoaded = true
+                    publish()
+                }
             }
+        }
+    }
+
+    /**
+     * Runs [read], which follows what the first screen waits for. When it fails before its first value, the start fails
+     * with it, as with a database that can't open: opening one reads its header and schema only, so damage in these tables
+     * shows here first. A failure after that is the failure boundary's.
+     */
+    private suspend fun readForStart(isRead: () -> Boolean, read: suspend () -> Unit) {
+        try {
+            read()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (isRead()) throw e
+            Log.e("AccountGate", e) { "Reading what the first screen needs failed" }
+            failure = StartupFailure.of(databaseFault(e), appVersion)
+            publish()
         }
     }
 

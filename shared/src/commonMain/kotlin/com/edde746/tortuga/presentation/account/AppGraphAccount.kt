@@ -57,6 +57,7 @@ fun AppGraph.accountGate(account: SyncAccount, engine: SyncEngine, startup: Star
     clock = account.clock,
     parentScope = scope,
     syncNow = engine::syncNow,
+    appVersion = appVersion,
 )
 
 /**
