@@ -522,7 +522,7 @@
         "retry": "Zkusit stáhnout znovu",
         "pickStream": "Vybrat stream",
         "cancel": "Zrušit stahování",
-        "delete": "Smazat staženou epizodu",
+        "delete": "Smazat stažené video",
         "queued": "Ve frontě",
         "downloading": "${percent} %",
         "paused": "Pozastaveno",
@@ -557,7 +557,7 @@
   "mediaMenu": {
     "markWatched": "Označit jako zhlédnuté",
     "markUnwatched": "Označit jako nezhlédnuté",
-    "removeFromContinueWatching": "Odebrat z Pokračovat ve sledování",
+    "removeFromContinueWatching": "Odebrat z „Pokračovat ve sledování“",
     "details": "Zobrazit podrobnosti",
     "addToLibrary": "Přidat do knihovny",
     "removeFromLibrary": "Odebrat z knihovny",
@@ -570,7 +570,7 @@
     "resumeDownload": "Pokračovat ve stahování",
     "retryDownload": "Zkusit stáhnout znovu",
     "cancelDownload": "Zrušit stahování",
-    "deleteDownload": "Smazat staženou epizodu",
+    "deleteDownload": "Smazat stažené video",
     "pickStream": "Vybrat stream",
     "trailer": "Upoutávka",
     "markFailed": "Titul ${title} se nepodařilo označit: podrobnosti se nenačetly. Zkontrolujte připojení a zkuste to znovu."
@@ -768,9 +768,9 @@
       "blurUnwatched": "Rozmazat nezhlédnuté epizody",
       "blurUnwatchedHint": "Rozmazat obrázky a skrýt popisy epizod, které jste ještě nezačali, aby nic neprozradily",
       "hideWatched": "Skrýt zhlédnuté tituly",
-      "hideWatchedHint": "Vynechat filmy a seriály, které jste dokončili, z řad na domovské stránce a z Objevit. Seriál se vrátí, když vyjde nová epizoda",
+      "hideWatchedHint": "Vynechat filmy a seriály, které jste dokončili, z řádků stránky Domů a ze stránky Objevit. Seriál se vrátí, když vyjde nová epizoda",
       "hidePosterCaptions": "Skrýt názvy pod plakáty",
-      "hidePosterCaptionsHint": "Zobrazit jen obrázek. Pokračovat ve sledování si ponechá epizodu a zbývající čas",
+      "hidePosterCaptionsHint": "Zobrazit jen obrázek. „Pokračovat ve sledování“ si ponechá epizodu a zbývající čas",
       "posterTemplate": "Šablona URL plakátů",
       "posterTemplateHint": "{imdb_id}, {tmdb_id} a {tvdb_id} jsou ID každého titulu, {type} je movie nebo series",
       "posterTemplateNone": "Plakáty z doplňků",
@@ -808,10 +808,10 @@
       "subtitleLanguages": "Jazyky titulků",
       "subtitleLanguagesHint": "Které titulky se zapnou, v pořadí podle preference",
       "subtitleLanguagesNone": "Vypnuto",
-      "subtitleLanguagesExplanation": "Zapnou se titulky v prvním z těchto jazyků, který video má. Pokud žádný nevyberete, titulky zůstanou vypnuté, pokud je video nevynutí.",
+      "subtitleLanguagesExplanation": "Zapnou se titulky v prvním z těchto jazyků, který video má. Pokud žádný nevyberete, titulky se zapnou jen tehdy, když je video vynutí.",
       "secondSubtitleLanguage": "Jazyk druhých titulků",
       "secondSubtitleLanguageHint": "Zobrazí se nahoře v obraze spolu s prvními",
-      "secondSubtitleLanguageExplanation": "Titulky v tomto jazyce se zobrazí nahoře v obraze spolu s prvními titulky. Pokud žádný nevyberete, druhé titulky se nezobrazí, pokud je nevyberete v přehrávači.",
+      "secondSubtitleLanguageExplanation": "Titulky v tomto jazyce se zobrazí nahoře v obraze spolu s prvními titulky. Pokud žádný nevyberete, druhé titulky se zobrazí, jen když je vyberete v přehrávači.",
       "secondSubtitleLanguageNone": "Vypnuto",
       "showSubtitles": "Zobrazit titulky",
       "showSubtitlesHint": "Vždy: titulky i v mluveném jazyce, nejdřív SDH",
@@ -876,8 +876,8 @@
         "qualityUnknown": "Neznámá",
         "ranges": "Dynamický rozsah",
         "rangesHint": "Které z SDR, HDR a Dolby Vision seznamy streamů zobrazují",
-        "codecs": "Video kodeky",
-        "codecsHint": "Které video kodeky seznamy streamů zobrazují",
+        "codecs": "Videokodeky",
+        "codecsHint": "Které videokodeky seznamy streamů zobrazují",
         "minSize": "Minimální velikost",
         "minSizeHint": "Skryje streamy menších souborů; stream bez uvedené velikosti zůstane",
         "maxSize": "Maximální velikost",
@@ -920,7 +920,7 @@
       "cacheSizeHint": "Kolik ze streamu se načte s předstihem před přehráváním",
       "discordHeader": "Discord",
       "discordPresence": "Zobrazovat, co sledujete",
-      "discordPresenceHint": "Vaši přátelé na Discordu uvidí název a díl, zatímco se video přehrává. Discord musí běžet na tomto počítači.",
+      "discordPresenceHint": "Vaši přátelé na Discordu uvidí název a epizodu, zatímco se video přehrává. Discord musí běžet na tomto počítači.",
       "privacyHeader": "Soukromí",
       "crashReports": "Odesílat hlášení o pádech",
       "crashReportsHint": "Při pádu aplikace nebo selhání její části odešle, co se pokazilo, nikdy ale odkazy doplňků ani účty"
@@ -1260,7 +1260,7 @@
       "unexpected": "Něco se pokazilo. Zkuste to znovu."
     },
     "deletion": {
-      "done": "Účet i jeho data byla smazána.",
+      "done": "Účet i jeho data byly smazány.",
       "appleRevoked": "Účet i jeho data byly smazány a Tortuga už nepoužívá váš účet Apple.",
       "appleManual": "Účet i jeho data byly smazány. Nakonec odeberte aplikaci Tortuga v Nastavení → [vaše jméno] → Přihlášení přes Apple.",
       "githubManual": "Aplikaci Tortuga můžete ze svého účtu GitHub odebrat na ${address}.",
@@ -1735,7 +1735,7 @@
     "storage": "Využito ${used} · volno ${free}",
     "storageUsed": "Využito ${used}",
     "pauseAll": "Pozastavit vše",
-    "resumeAll": "Pokračovat ve všech",
+    "resumeAll": "Pokračovat ve stahování",
     "actionFailed": "Stahování se nepodařilo změnit. Zkuste to znovu.",
     "actionsFailed": "Stahování se nepodařilo změnit. Zkuste to znovu.",
     "episodes": {
@@ -1968,18 +1968,18 @@
     "nextMonth": "Další měsíc",
     "today": "Dnes",
     "tomorrow": "Zítra",
-    "emptyLibrary": "Přidejte seriály do knihovny a uvidíte tu jejich díly.",
+    "emptyLibrary": "Přidejte seriály do knihovny a uvidíte tu jejich epizody.",
     "noAddon": "Žádný z vašich doplňků nemá kalendář pro seriály ve vaší knihovně.",
-    "emptyMonth": "Žádné díly.",
+    "emptyMonth": "Žádné epizody.",
     "newEpisodes": {
-      "one": "${n} nový díl",
-      "few": "${n} nové díly",
-      "other": "${n} nových dílů"
+      "one": "${n} nová epizoda",
+      "few": "${n} nové epizody",
+      "other": "${n} nových epizod"
     },
     "episodes": {
-      "one": "${n} díl",
-      "few": "${n} díly",
-      "other": "${n} dílů"
+      "one": "${n} epizoda",
+      "few": "${n} epizody",
+      "other": "${n} epizod"
     }
   },
   "watchlist": {
@@ -2032,16 +2032,16 @@
         "other": "${n} zdrojů vyžaduje doplněk ${name}"
       },
       "needsTracker": {
-        "one": "${n} zdroj vyžaduje připojení ${service}",
-        "few": "${n} zdroje vyžadují připojení ${service}",
-        "other": "${n} zdrojů vyžaduje připojení ${service}"
+        "one": "${n} zdroj vyžaduje připojení ke službě ${service}",
+        "few": "${n} zdroje vyžadují připojení ke službě ${service}",
+        "other": "${n} zdrojů vyžaduje připojení ke službě ${service}"
       },
       "unsupported": {
         "one": "${kind}: vynechán ${n} zdroj",
         "few": "${kind}: vynechány ${n} zdroje",
         "other": "${kind}: vynecháno ${n} zdrojů"
       },
-      "unsupportedHint": "Tortuga čte katalogy doplňků a seznamy trackerů, ne tyto zdroje. Použijte místo nich katalog doplňku, například od AIOMetadata nebo MDBList.",
+      "unsupportedHint": "Tortuga čte katalogy doplňků a seznamy sledovacích služeb, ne tyto zdroje. Použijte místo nich katalog doplňku, například od AIOMetadata nebo MDBList.",
       "folderDropped": "Složka „${folder}“ v „${collection}“ vynechána: žádný z jejích zdrojů nelze přečíst",
       "collectionDropped": "Kolekce „${title}“ vynechána: žádnou z jejích složek nelze přečíst",
       "tooLarge": "Kolekce „${title}“ nebyla importována: je příliš velká na synchronizaci"
@@ -2162,7 +2162,7 @@
         "add": "Přidat",
         "notAList": "Toto není odkaz na seznam ze služby ${service}.",
         "notFound": "${service} na tomto odkazu žádný seznam nemá.",
-        "unreachable": "${service} teď není dostupná."
+        "unreachable": "Služba ${service} teď není dostupná."
       }
     }
   }
