@@ -22,8 +22,9 @@ private let log = Logger(subsystem: "com.edde746.tortuga", category: "player")
 /// playback (`NowPlaying.live`) shows as a live stream, without a seek bar or the skip buttons (`canSeek` is off then).
 ///
 /// On tvOS the Siri Remote's Play/Pause reaches the app either way: as the command center's play, pause or toggle, or
-/// as the press the player's screen takes (`remotePlayPause`), and one press can arrive both ways at once. Play, pause,
-/// toggle and the press all toggle, and a second one within 0.2 s is the same press.
+/// as the press the player's screen takes (`remotePlayPause`), and one press can arrive both ways at once: a second one
+/// within 0.2 s of one that changed something is the same press. Play only plays and Pause only pauses, as another remote
+/// or a home automation sends them.
 @MainActor
 @Observable
 final class NowPlayingCenter: @preconcurrency MediaControlsHost {
@@ -43,7 +44,7 @@ final class NowPlayingCenter: @preconcurrency MediaControlsHost {
     @ObservationIgnored private var artwork: (url: String, image: MPMediaItemArtwork?)?
     @ObservationIgnored private var artworkTask: Task<Void, Never>?
     #if os(tvOS)
-    /// When the last play/pause was taken (`deliver`), on the system's uptime clock.
+    /// When the last play, pause or toggle that changed something was taken (`deliver`), on the system's uptime clock.
     @ObservationIgnored private var lastPlayPause: TimeInterval = -.infinity
     #endif
 
@@ -116,7 +117,7 @@ final class NowPlayingCenter: @preconcurrency MediaControlsHost {
     func userPaused() {}
 
     #if os(tvOS)
-    /// The Siri Remote's Play/Pause the player's screen took: the command center's toggle, at most once per press.
+    /// The Siri Remote's Play/Pause the player's screen took: a toggle, at most once per press.
     func remotePlayPause() {
         deliver(MediaCommandTogglePause.shared)
     }
@@ -158,15 +159,17 @@ final class NowPlayingCenter: @preconcurrency MediaControlsHost {
         targets.append((command, target))
     }
 
-    /// Hands `command` to the playback; on tvOS play, pause and toggle as one toggle, a repeat within 0.2 s dropped.
+    /// Hands `command` to the playback; on tvOS a play, pause or toggle within 0.2 s of one that changed something is
+    /// dropped. A play while it plays (the system may send one for a press while the video buffers, its rate 0) or a pause
+    /// while paused changes nothing, so the press it may have come with still counts.
     private func deliver(_ command: any MediaCommand) {
         #if os(tvOS)
         if command is MediaCommandPlay || command is MediaCommandPause || command is MediaCommandTogglePause {
             let now = ProcessInfo.processInfo.systemUptime
             guard now - lastPlayPause >= 0.2 else { return }
-            lastPlayPause = now
-            commands?.perform(command: MediaCommandTogglePause.shared)
-            return
+            let playing = current?.status == .playing || current?.status == .buffering
+            let changesNothing = playing ? command is MediaCommandPlay : command is MediaCommandPause
+            if !changesNothing { lastPlayPause = now }
         }
         #endif
         commands?.perform(command: command)
