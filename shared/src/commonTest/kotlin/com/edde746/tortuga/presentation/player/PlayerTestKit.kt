@@ -244,7 +244,7 @@ class FakeSession(title: String = "Big Buck Bunny") : PlayerSession {
  * [presses] the plays and pauses it was asked for while the player [routesControls], [here] the player's stops on this
  * device alone and their ends ("stop", "resume"). A stop detaches the player (it no longer routes its controls) and
  * shows [PlayerWatchUi.pausedHere]; its end attaches it again, and [onResume] is the room catching it up. [outOfSight]
- * the app can't be seen, which detaches the player as well.
+ * the app can't be seen, which detaches the player as well, and keeps it detached when a stop ends.
  */
 class FakeWatch(canControl: Boolean, canChangeEpisode: Boolean) : PlayerWatch {
     val seeks = mutableListOf<Double>()
@@ -289,8 +289,9 @@ class FakeWatch(canControl: Boolean, canChangeEpisode: Boolean) : PlayerWatch {
     override fun resumeHere() {
         here += "resume"
         stoppedHere = false
-        routesControls = true
         state.update { it?.copy(pausedHere = null) }
+        if (outOfSight) return
+        routesControls = true
         onResume()
     }
 

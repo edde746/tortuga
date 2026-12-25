@@ -195,6 +195,32 @@ class RoomStopTest {
     }
 
     @Test
+    fun outOfSightTheResumePlaysTheDeviceOfOneWhoControlsTheRoom() = runTest {
+        for (resume in listOf(MediaCommand.SystemResume, MediaCommand.Play, MediaCommand.TogglePause)) {
+            val watch = FakeWatch(canControl = true, canChangeEpisode = false)
+            Fixture(this, watch).run {
+                watch.outOfSight = true
+                watch.routesControls = false
+                os(MediaCommand.SystemPause)
+                os(resume)
+                assertEquals(listOf(true, false), player.engine.paused, "$resume")
+            }
+            assertEquals(listOf("stop", "resume"), watch.here, "$resume")
+            assertEquals(emptyList(), watch.presses, "the room hears nothing")
+        }
+    }
+
+    @Test
+    fun outOfSightTheResumeLeavesAGuestWaitingForTheRoom() = guest { watch ->
+        watch.outOfSight = true
+        watch.routesControls = false
+        os(MediaCommand.SystemPause)
+        os(MediaCommand.SystemResume)
+        assertEquals(listOf(true), player.engine.paused)
+        assertEquals(listOf("stop", "resume"), watch.here)
+    }
+
+    @Test
     fun theHostsNextEpisodeEndsItsStop() = runTest {
         val watch = FakeWatch(canControl = true, canChangeEpisode = true)
         Fixture(this, watch).run {

@@ -940,11 +940,14 @@ class PlayerStore(
 
     /**
      * Ends [stopHere]: the player joins the room's playback again, and the room catches it up, playing it if the room
-     * plays. One who controls playback plays the room too.
+     * plays. One who controls playback plays the room too; while something else still keeps the player out of the room's
+     * playback (the app out of sight, whose sound goes on), they play this device alone, and the room catches it up
+     * once it joins.
      */
     private fun resumeHere(watch: PlayerWatch) {
         watch.resumeHere()
-        if (watchUi?.canControl == true && watch.routesControls) playInRoom(watch)
+        if (watchUi?.canControl != true) return
+        if (watch.routesControls) playInRoom(watch) else playOrStartOver()
     }
 
     /**

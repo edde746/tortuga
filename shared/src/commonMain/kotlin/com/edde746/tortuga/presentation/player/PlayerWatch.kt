@@ -25,7 +25,8 @@ interface PlayerWatch {
 
     /**
      * This player follows a room that plays on without it for now, whoever controls it: the app is out of sight, the
-     * player paused here alone ([stoppedHere]), or its file failed.
+     * player paused here alone ([stoppedHere]), or its file failed. Never while the room has nothing to play, as beside a
+     * host's live stream.
      */
     val away: Boolean
 

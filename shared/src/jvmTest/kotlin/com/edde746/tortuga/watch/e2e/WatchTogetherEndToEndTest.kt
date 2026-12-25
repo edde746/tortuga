@@ -47,7 +47,12 @@ class WatchTogetherEndToEndTest {
 
     private val metas = mapOf(MOVIE to """{"id":"$MOVIE","type":"movie","name":"$TITLE"}""")
 
-    private val hostAddon = FakeAddon("host", "Host streams", metas, mapOf(MOVIE to listOf(Offer(movieHost, "Host 1080p"))))
+    /** The host's addon also has a live station, which can't be a room's. */
+    private val hostAddon = FakeAddon(
+        "host", "Host streams",
+        metas + (STATION to """{"id":"$STATION","type":"movie","name":"Station","behaviorHints":{"isLive":true}}"""),
+        mapOf(MOVIE to listOf(Offer(movieHost, "Host 1080p")), STATION to listOf(Offer(movieFar, "Station"))),
+    )
 
     /** Anna's addon: a file of the host's length among others, listed in an order the ranking overrides. */
     private val annaAddon = FakeAddon(
@@ -554,6 +559,57 @@ class WatchTogetherEndToEndTest {
     }
 
     /**
+     * The host's sound goes on while the app is out of sight (an iPhone locked), and a call or the headphones going stop
+     * it there: the call's end, or one Play, plays the host's device again at once, out of the room's playback, which
+     * catches it up in sight.
+     */
+    @Test
+    fun aStopOutOfSightEndsThereForTheHost() = world {
+        val host = host()
+        val anna = anna()
+        openRoom(host, WatchControlMode.HOST_ONLY, anna)
+        playMovieTogether(host, anna)
+        host.on { host.graph.setWindowVisible(true) }
+        host.on { host.graph.setWindowVisible(false) }
+        until("the host out of the room's playback, playing") { !host.attached() && host.playing() }
+
+        for (resume in listOf(PlayerCommand.SystemResume, PlayerCommand.TogglePause)) {
+            host.dispatch(PlayerCommand.SystemPause)
+            until("the host paused") { host.paused() }
+            host.dispatch(resume)
+            until("the host playing again after $resume") { host.playing() }
+            assertFalse(host.attached(), "still out of sight")
+        }
+        assertFalse(anna.heard("pause", "Sam"), "the room heard no pause of the host's")
+
+        host.on { host.graph.setWindowVisible(true) }
+        until("the host caught up with the room") { host.attached() && host.playing() && inSync(listOf(host, anna)) }
+    }
+
+    /**
+     * A host's live stream is never the room's, so nothing plays on without it: stopped out of sight it is only paused,
+     * with no word of a room to catch up with, and its Play plays it.
+     */
+    @Test
+    fun aHostsLiveStreamStoppedOutOfSightIsOnlyPaused() = world {
+        val host = host()
+        openRoom(host, WatchControlMode.HOST_ONLY)
+        host.play("movie", STATION, STATION)
+        until("the station playing", 40.seconds) { host.playing() && host.state.failure == WatchFailure.LIVE }
+        host.on { host.graph.setWindowVisible(true) }
+        host.on { host.graph.setWindowVisible(false) }
+        until("the host out of sight") { WatchPlayback.Away.OUT_OF_SIGHT in host.watch.playback.away.value }
+
+        host.dispatch(PlayerCommand.SystemPause)
+        until("the station paused") { host.paused() }
+        host.on { host.graph.setWindowVisible(true) }
+        until("nothing keeping the host out of the room's playback") { host.watch.playback.away.value.isEmpty() }
+        assertNull(host.store.state.value.watch?.pausedHere)
+        host.dispatch(PlayerCommand.TogglePause)
+        until("the station playing again") { host.playing() }
+    }
+
+    /**
      * A guest whose file fails for good leaves the room's playback: the room plays on without holding anyone for her, and
      * Join playback brings her back with the room.
      */
@@ -658,6 +714,7 @@ class WatchTogetherEndToEndTest {
 
     private companion object {
         const val MOVIE = "tt9000001"
+        const val STATION = "tt9000002"
         const val TITLE = "The Long Night"
 
         /** How far apart two players following one room may be at one instant, in seconds. */
