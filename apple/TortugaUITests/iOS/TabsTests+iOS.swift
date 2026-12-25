@@ -256,7 +256,8 @@ extension TabsTests {
             fail("the spinner's centre is at y \(Int(shown.midY)), the heading's text's at y \(Int(headingPlace.midY))")
         }
         let loading = (heading: heading.frame, card: card.frame)
-        if !waitUntil(10, { spinner() == nil }) { return fail("the spinner stays once the next page has come") }
+        // Three pages without a new title, each 6 s late, end the group.
+        if !waitUntil(30, { spinner() == nil }) { return fail("the spinner stays once the next pages have come") }
         shot("search group loaded more")
         if abs(heading.frame.minY - loading.heading.minY) > 1 || abs(card.frame.minY - loading.card.minY) > 1 {
             fail("the heading at y \(Int(loading.heading.minY)) and the first card at y \(Int(loading.card.minY)) while the page loaded move to y \(Int(heading.frame.minY)) and y \(Int(card.frame.minY)) once it came")
