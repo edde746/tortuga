@@ -1917,8 +1917,8 @@ class DetailStore internal constructor(
             ?: HashMap<String, Download>().also { map -> titleDownloads.forEach { map.getOrPut(it.videoId) { it } } }
         val pointed = setOfNotNull(item?.state?.videoId, pickVideoId?.takeIf { picking }, nextUp)
         fun inputsOf(video: Video) = episodeInputs(
-            video, shared.runtime, item, shared.marks, now, nextUp, downloadOf[video.id], shared.offersDownloads, shared.chooseStream, shared.seasonWatched,
-            shared.blurUnwatched,
+            video, shared.locale, shared.runtime, item, shared.marks, now, nextUp, downloadOf[video.id], shared.offersDownloads, shared.chooseStream,
+            shared.seasonWatched, shared.blurUnwatched,
         )
 
         // A row built again that comes out as before stays that instance: the UIs skip it by identity.
