@@ -354,15 +354,15 @@ class FolderStore internal constructor(
         return Triple(row.shownStatus(items), items, null)
     }
 
-    /** The titles of [lists] taken in turn, one from each, each title once. */
+    /** The titles of [lists] taken in turn, one from each, each title once: a movie and a series may share an id. */
     private fun merge(lists: List<List<MetaCard>>): List<MetaCard> {
-        val seen = HashSet<String>()
+        val seen = HashSet<Pair<String, String>>()
         val merged = ArrayList<MetaCard>()
         val longest = lists.maxOfOrNull { it.size } ?: 0
         for (i in 0 until longest) {
             for (list in lists) {
                 val card = list.getOrNull(i) ?: continue
-                if (seen.add(card.id)) merged += card
+                if (seen.add(card.type to card.id)) merged += card
             }
         }
         return merged

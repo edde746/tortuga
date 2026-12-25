@@ -195,7 +195,8 @@ private fun TabGrid(grid: FolderGrid, tab: Int, focus: FocusMemory, intents: Fol
         note != null -> EmptyState(note.text, Modifier.layoutProbe("folder.grid.note", reportsFocus = false), icon = note.icon) {
             NoteButton(note, { intents.noteAction(tab) }, Modifier.rememberFocus(focus, "note").layoutProbe("folder.grid.note.action"))
         }
-        grid.items.isNotEmpty() -> ItemGrid(grid, focus, intents) { intents.retry(tab) }
+        // Each tab's grid is its own, at its top.
+        grid.items.isNotEmpty() -> key(tab) { ItemGrid(grid, focus, intents) { intents.retry(tab) } }
         status is RowStatus.Failed -> ErrorState(status.text, Modifier.layoutProbe("folder.grid.failed", reportsFocus = false), onRetry = { intents.retry(tab) })
         // A source with no titles comes with its note.
         status is RowStatus.Ready -> {}
@@ -218,7 +219,7 @@ private fun ItemGrid(grid: FolderGrid, focus: FocusMemory, intents: FolderIntent
         horizontalArrangement = Arrangement.spacedBy(dimens.gutter),
         verticalArrangement = Arrangement.spacedBy(dimens.gutter),
     ) {
-        itemsIndexed(grid.items, key = { _, card -> card.id }) { index, card ->
+        itemsIndexed(grid.items, key = { _, card -> gridKey(card) }) { index, card ->
             MetaPoster(
                 card = card,
                 onClick = { intents.openItem(card) },
@@ -337,6 +338,7 @@ private val FolderNote.icon: ImageVector
 
 private fun tabKey(index: Int) = "tab:$index"
 
-private fun gridKey(card: MetaCard) = "item:${card.id}"
+/** A movie and a series of the folder may share an id. */
+private fun gridKey(card: MetaCard) = "item:${card.type}:${card.id}"
 
 private fun rowItemKey(row: FolderRow, card: MetaCard) = "${row.key}|${card.id}"

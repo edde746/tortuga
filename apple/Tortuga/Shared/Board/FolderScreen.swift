@@ -151,7 +151,7 @@ struct FolderScreen: View {
 
     fileprivate static func tabKey(_ index: Int) -> String { "tab:\(index)" }
 
-    fileprivate static func gridKey(_ card: MetaCard) -> String { "item:\(card.id)" }
+    fileprivate static func gridKey(_ card: MetaCard) -> String { card.gridKey }
 
     fileprivate static func rowKey(_ row: FolderRow, _ card: MetaCard) -> String { "\(row.key)|\(card.id)" }
 }
@@ -242,7 +242,8 @@ private struct TabGrid: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("folder.grid.note")
         } else if !grid.items.isEmpty {
-            ItemGrid(grid: grid, focus: focus, intents: intents) { intents.retry(tab) }
+            // Each tab's grid is its own, at its top.
+            ItemGrid(grid: grid, focus: focus, intents: intents) { intents.retry(tab) }.id(tab)
         } else {
             switch onEnum(of: grid.status) {
             case .failed(let failed):
@@ -257,6 +258,11 @@ private struct TabGrid: View {
             }
         }
     }
+}
+
+private extension MetaCard {
+    /// The card's key in the grid: a movie and a series of the folder may share an id.
+    var gridKey: String { "item:\(type):\(id)" }
 }
 
 /// The posters of every page loaded, in as many columns of the card width as fit; the next page is asked for once a
@@ -280,7 +286,7 @@ private struct ItemGrid: View {
                         alignment: .leading,
                         spacing: dimens.gutter * 1.5
                     ) {
-                        ForEach(Array(grid.items.enumerated()), id: \.element.id) { index, card in
+                        ForEach(Array(grid.items.enumerated()), id: \.element.gridKey) { index, card in
                             MetaPoster(
                                 card: card,
                                 width: layout.cell,

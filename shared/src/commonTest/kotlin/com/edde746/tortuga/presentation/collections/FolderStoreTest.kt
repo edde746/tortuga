@@ -71,7 +71,10 @@ class FolderStoreTest {
         assertEquals(FolderLayout.TABS, f.state.layout)
         assertEquals(listOf(T.collections.folder.all, "Ember Movies", "Ember Series", "Missing Top"), f.state.tabs.map { it.title })
         assertEquals(0, f.state.selectedTab)
-        assertEquals(listOf("m1", "s1", "m2", "both", "s2"), f.grid.items.map { it.id }, "one from each in turn, each title once")
+        assertEquals(
+            listOf("m1", "s1", "m2", "both", "both", "s2"), f.grid.items.map { it.id },
+            "one from each in turn; a movie and a series with one id are two titles",
+        )
         assertEquals(ready, f.grid.status)
 
         f.store.selectTab(2)
@@ -93,7 +96,7 @@ class FolderStoreTest {
         f.store.gridNearEnd()
         runCurrent()
         assertTrue("studio.example.com movie/ember/skip=3" in f.env.http.catalogRequests)
-        assertEquals(listOf("m1", "s1", "m2", "both", "s2", "m4"), f.grid.items.map { it.id })
+        assertEquals(listOf("m1", "s1", "m2", "both", "both", "s2", "m4"), f.grid.items.map { it.id })
         f.store.gridNearEnd()
         runCurrent()
         f.store.gridNearEnd()
