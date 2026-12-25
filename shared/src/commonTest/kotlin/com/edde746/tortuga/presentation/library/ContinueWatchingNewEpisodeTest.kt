@@ -23,6 +23,7 @@ import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.model.MetaItemPreview
 import com.edde746.tortuga.model.SeriesInfo
 import com.edde746.tortuga.model.Video
+import com.edde746.tortuga.net.NetworkState
 import com.edde746.tortuga.playback.resolve.FakeHttp
 import com.edde746.tortuga.presentation.board.BoardStore
 import com.edde746.tortuga.presentation.calendar.episodesAnswer
@@ -30,6 +31,8 @@ import com.edde746.tortuga.presentation.items
 import com.edde746.tortuga.presentation.menu.MediaAction
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.trackers.ids.FixtureMappings
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -67,12 +70,13 @@ class ContinueWatchingNewEpisodeTest {
         /** The addon lists only this many of each series' last videos, the whole series only as its details. */
         var latest: Int? = null
         var wholeAsked = 0
+        var wholeDown = false
         private val addon = FakeHttp(scope) { request ->
             val asked = latest
             when {
                 request.url.encodedPath.startsWith("/meta/") -> {
                     wholeAsked++
-                    json("""{"meta":${encoded(meta(request.url.segments.last().removeSuffix(".json")))}}""")
+                    if (wholeDown) respond("", HttpStatusCode.InternalServerError) else json("""{"meta":${encoded(meta(request.url.segments.last().removeSuffix(".json")))}}""")
                 }
                 asked != null -> json("""{"metasDetailed":[${releases.keys.joinToString(",") { id -> encoded(meta(id).let { it.copy(videos = it.videos.takeLast(asked)) }) }}]}""")
                 else -> episodesAnswer(request, releases.mapValues { (_, times) -> times.map { it.toString() } })
@@ -94,6 +98,11 @@ class ContinueWatchingNewEpisodeTest {
             if (kids) data.settings.set(profileId, ProfileSetting.KidsCap, AgeStep.KIDS)
             data.addons.install(profileId, "https://episodes.example.com/manifest.json", manifest)
             graph.setForeground(true)
+        }
+
+        fun network(online: Boolean) {
+            graph.setNetwork(NetworkState(online, metered = false))
+            scope.runCurrent()
         }
 
         /** The app open on Home's row and the Continue Watching screen, on a TV with a home screen. */
@@ -171,6 +180,26 @@ class ContinueWatchingNewEpisodeTest {
         w.data.library.recordProgress(w.profileId, MOVIE.id, MOVIE.id, 600_000, 6_000_000)
         assertEquals(setOf("tt1", MOVIE.id), w.shown().toSet())
         assertEquals(1, w.wholeAsked, "asked for once")
+        w.app.close()
+    }
+
+    @Test
+    fun aSeriesWhoseDetailsFailedIsAskedForAgainOnceTheNetworkReturns() = runTest {
+        val w = World(this)
+        w.start(manifest = MANIFEST.replace("[\"catalog\"]", "[\"catalog\",\"meta\"]"))
+        w.releases["tt1"] = listOf(START - 2.days, START - 1.days)
+        w.watch("tt1", 2)
+        w.releases["tt1"] = w.releases.getValue("tt1") + List(5) { START + (it + 1).hours }
+        w.latest = 3
+        w.wholeDown = true
+        advanceTimeBy(6.hours)
+        w.open()
+        assertEquals(emptyList(), w.shown())
+
+        w.network(online = false)
+        w.wholeDown = false
+        w.network(online = true)
+        assertEquals(listOf("tt1"), w.shown())
         w.app.close()
     }
 

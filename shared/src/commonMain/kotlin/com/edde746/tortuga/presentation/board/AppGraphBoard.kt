@@ -8,6 +8,7 @@ import com.edde746.tortuga.presentation.library.continueWatching
 import com.edde746.tortuga.presentation.menu.mediaActions
 import dev.edde746.trackers.catalog.TrackerCatalogSource
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
@@ -79,3 +80,7 @@ internal fun AppGraph.installedAddonsFlow(profileId: String): Flow<List<Descript
         emitAll(registry.addons)
     }.distinctUntilChanged()
 }
+
+/** What [profileId]'s addons answer by: another value (the addons changed, the network is back) can bring an answer that failed. */
+internal fun AppGraph.answersMayDiffer(profileId: String): Flow<Any> =
+    combine(installedAddonsFlow(profileId), network.map { it.online }.distinctUntilChanged(), ::Pair)

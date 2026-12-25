@@ -30,7 +30,7 @@ import com.edde746.tortuga.presentation.board.BoardHost
 import com.edde746.tortuga.presentation.board.BoardStore
 import com.edde746.tortuga.presentation.board.boardStore
 import com.edde746.tortuga.presentation.board.PosterTemplate
-import com.edde746.tortuga.presentation.board.installedAddonsFlow
+import com.edde746.tortuga.presentation.board.answersMayDiffer
 import com.edde746.tortuga.presentation.calendar.CalendarHost
 import com.edde746.tortuga.presentation.calendar.CalendarStore
 import com.edde746.tortuga.presentation.calendar.calendarStore
@@ -348,8 +348,7 @@ class AppSession internal constructor(
         // Continue Watching holds to the library's rule for states written without their meta: a sync from another
         // device's older build, a file import, a state an older build left here (LibraryRepository.settleContinueWatching).
         scope.launch {
-            val answersMayDiffer = combine(graph.installedAddonsFlow(profileId), graph.network.map { it.online }.distinctUntilChanged(), ::Pair)
-            graph.data.library.settleContinueWatching(profileId, answersMayDiffer) { type, id -> graph.firstMeta(profileId, type, id) }
+            graph.data.library.settleContinueWatching(profileId, graph.answersMayDiffer(profileId)) { type, id -> graph.firstMeta(profileId, type, id) }
         }
         // The profile's addons' manifests, fetched again a while after each return to the foreground, as an addon
         // reconfigured on its site or updated by its author serves them now.

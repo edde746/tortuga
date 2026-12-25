@@ -7,6 +7,7 @@ import com.edde746.tortuga.model.Extras
 import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.net.asTimeSource
 import com.edde746.tortuga.net.delayWhileLeft
+import com.edde746.tortuga.presentation.board.answersMayDiffer
 import com.edde746.tortuga.presentation.board.installedAddonsFlow
 import com.edde746.tortuga.presentation.library.libraryFlows
 import com.edde746.tortuga.trackers.firstMeta
@@ -42,7 +43,7 @@ internal fun AppGraph.newEpisodeCounts(profileId: String): Flow<Map<String, Int>
  * The library series that new episodes bring back to Continue Watching, on their Up next ([newEpisodesUpNext]); none
  * until the addons answer. Collecting it asks what [newEpisodeCounts] asks, and a series comes back as its episode's
  * release passes, as the badge counts it. A series the last videos have [leftBehind] is asked for whole, one at a time,
- * and comes back once that answers ([AppGraph.wholeTitles]).
+ * and comes back once that answers ([AppGraph.wholeTitles]); one that didn't, again as it may ([answersMayDiffer]).
  */
 internal fun AppGraph.newEpisodesUpNext(profileId: String): Flow<List<LibraryItem>> = channelFlow {
     class Answered(val items: List<LibraryItem>, val metas: List<MetaItem>, val now: Instant)
@@ -52,7 +53,8 @@ internal fun AppGraph.newEpisodesUpNext(profileId: String): Flow<List<LibraryIte
         AskedMetas({ clock.now().toEpochMilliseconds() }) { type, id -> firstMeta(profileId, type, id) }
     }
     launch {
-        answered.filterNotNull().collect { last ->
+        combine(answered.filterNotNull(), answersMayDiffer(profileId), ::Pair).collect { (last, answers) ->
+            asked.answersAsOf(answers)
             for ((item, meta) in leftBehind(last.items, last.metas, last.now)) {
                 // A title kept from before serves until an episode it doesn't list comes out.
                 val newest = meta.videos.filter { it.released != null && it.released <= last.now }.maxBy { it.released ?: Instant.DISTANT_PAST }.id

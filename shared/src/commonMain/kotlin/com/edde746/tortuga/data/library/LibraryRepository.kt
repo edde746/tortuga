@@ -424,10 +424,8 @@ class LibraryRepository internal constructor(private val db: Db) {
     ) {
         val metas = AskedMetas(db.wallClock, metaOf)
         val items = db.observeList(db.database.libraryItemQueries.selectContinueWatching(profileId, Long.MAX_VALUE))
-        var asOf: Any? = null
         combine(items, answersMayDiffer, ::Pair).collect { (rows, answers) ->
-            if (answers != asOf) metas.forgetFailures()
-            asOf = answers
+            metas.answersAsOf(answers)
             try {
                 for (row in rows) {
                     if (row.video_id == null || row.video_id == row.item_id || row.watched == null) continue
