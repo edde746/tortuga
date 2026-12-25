@@ -12,14 +12,13 @@ import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
 /**
- * In-memory cache of decoded addon responses, keyed by request URL, honouring the response's own [CacheHints] as
- * HTTP caches honour `Cache-Control`:
+ * In-memory cache of decoded addon responses, keyed by request URL, honouring the response's own [CacheHints] (its
+ * body's, else its `Cache-Control` header's) as HTTP caches honour `Cache-Control`:
  * - younger than `cacheMaxAge`: [Lookup.Fresh], served without a request;
  * - within `staleRevalidate` after that: [Lookup.Stale], served while the caller refreshes it in the background;
  * - within `staleError` after `cacheMaxAge`: served by [staleIfError] when a new request fails.
  *
- * A response with hints, none of them positive, is not stored. A meta answer without any hint (Cinemeta's: its server
- * lets HTTP caches keep them 3 h) is kept as fresh for [RECENT_META_AGE], the [RECENT_METAS] most recent of them, so
+ * A response with hints, none of them positive, is not stored. A meta answer without any hint is kept as fresh for [RECENT_META_AGE], the [RECENT_METAS] most recent of them, so
  * Detail opened again (back and forth from Home) asks nothing. The cache is bounded by the total size of the stored
  * bodies ([maxBodyChars]), evicting the least recently used entry first. Keys are addon URLs, which are secrets
  * (configured addons embed API keys in them): the cache never leaves memory and is never logged. Safe to use from

@@ -3,6 +3,7 @@ package com.edde746.tortuga.addons
 import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.log.Redactor
 import com.edde746.tortuga.model.AddonResponse
+import com.edde746.tortuga.model.CacheHints
 import com.edde746.tortuga.model.DropCounter
 import com.edde746.tortuga.model.Extras
 import com.edde746.tortuga.model.Manifest
@@ -19,6 +20,7 @@ import io.ktor.client.plugins.HttpTimeoutConfig
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.HttpResponse
+import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.readBuffer
 import kotlinx.coroutines.CancellationException
@@ -71,7 +73,7 @@ class AddonTransport(
     /** Fetches and decodes the manifest at [transportUrl]. */
     suspend fun manifest(transportUrl: TransportUrl): FetchedManifest =
         withContext(parseDispatcher) {
-            val body = get(transportUrl.value)
+            val body = get(transportUrl.value).text
             val drops = DropCounter()
             val manifest = try {
                 Manifest.decode(body, drops)
@@ -199,24 +201,29 @@ class AddonTransport(
     private suspend fun fetch(url: String, request: ResourceRequest): AddonResponse = withContext(parseDispatcher) {
         // An addon may look through many sources before it answers with streams.
         val body = get(url, slow = request.path.resource == Resources.STREAM)
-        val response = try {
-            AddonResponse.decode(body, metaAsked = request.path.resource == Resources.META)
+        val decoded = try {
+            AddonResponse.decode(body.text, metaAsked = request.path.resource == Resources.META)
         } catch (e: SerializationException) {
             throw AddonException(AddonError.InvalidResponse(Redactor.redact(e.message.orEmpty())), e)
         } catch (e: IllegalArgumentException) {
             throw AddonException(AddonError.InvalidResponse(Redactor.redact(e.message.orEmpty())), e)
         }
+        val response = if (decoded.cache == CacheHints()) decoded.copy(cache = body.cache) else decoded
         if (response.everyElementDropped) {
             throw AddonException(AddonError.InvalidResponse(Redactor.redact("all ${response.sent} elements malformed, the first: ${response.firstDrop}")))
         }
-        cache?.store(url, response, body.length.toLong())
+        cache?.store(url, response, body.text.length.toLong())
         response
     }
 
-    private suspend fun get(url: String, slow: Boolean = false): String = exchange(url, slow) { response ->
+    /** An answer's text, and how long its headers let it be kept. */
+    private class Body(val text: String, val cache: CacheHints)
+
+    private suspend fun get(url: String, slow: Boolean = false): Body = exchange(url, slow) { response ->
         val body = response.readBody { it.readBuffer(MAX_BODY_BYTES + 1) }
         if (body.size > MAX_BODY_BYTES) throw AddonException(AddonError.InvalidResponse("longer than $MAX_BODY_BYTES bytes"))
-        body.readString()
+        val cacheControl = response.headers.getAll(HttpHeaders.CacheControl)?.joinToString(",")
+        Body(body.readString(), CacheHints.ofHeaders(cacheControl, response.headers[HttpHeaders.Age]))
     }
 
     /**

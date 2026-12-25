@@ -102,7 +102,7 @@ sealed interface ResourceContent {
 
 /**
  * The SDK's cache hints, in seconds: [cacheMaxAge] (`max-age`), [staleRevalidate] (`stale-while-revalidate`) and
- * [staleError] (`stale-if-error`). A missing or malformed value is null.
+ * [staleError] (`stale-if-error`): the body's, else those its headers give. A missing or malformed value is null.
  */
 data class CacheHints(
     val cacheMaxAge: Long? = null,
@@ -111,6 +111,20 @@ data class CacheHints(
 ) {
     internal companion object {
         fun read(o: JsonObject) = CacheHints(o.seconds("cacheMaxAge"), o.seconds("staleRevalidate"), o.seconds("staleError"))
+
+        /**
+         * The hints of an answer's `Cache-Control` ([cacheControl], the header's values joined) and `Age` ([age]: how long
+         * a cache on the way has kept it). `no-store` and `no-cache` read as a [cacheMaxAge] of 0, which keeps nothing.
+         */
+        fun ofHeaders(cacheControl: String?, age: String?): CacheHints {
+            val directives = cacheControl.orEmpty().split(',').associate { directive ->
+                directive.substringBefore('=').trim().lowercase() to directive.substringAfter('=', "").trim().trim('"')
+            }
+            if ("no-store" in directives || "no-cache" in directives) return CacheHints(cacheMaxAge = 0)
+            fun seconds(name: String) = directives[name]?.toLongOrNull()?.takeIf { it >= 0 }
+            val kept = age?.trim()?.toLongOrNull()?.takeIf { it > 0 } ?: 0
+            return CacheHints(seconds("max-age")?.let { maxOf(0, it - kept) }, seconds("stale-while-revalidate"), seconds("stale-if-error"))
+        }
 
         private fun JsonObject.seconds(key: String): Long? =
             (this[key] as? JsonPrimitive)?.takeUnless { it.isString }?.longOrNull?.takeIf { it >= 0 }

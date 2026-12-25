@@ -109,6 +109,34 @@ class AddonTransportTest {
         assertEquals(2, server.requests)
     }
 
+    /** Many addons give the times only in the header; the body's win where it has any. */
+    @Test
+    fun theCacheControlHeaderCountsWhereTheBodyGivesNoTimes() = runTest {
+        suspend fun asked(cacheControl: String, hints: String = "", age: String? = null, after: Int = 0): Int {
+            val clock = TestTimeSource()
+            var requests = 0
+            val transport = AddonTransport(
+                mockClient {
+                    requests++
+                    val headers = listOfNotNull(HttpHeaders.CacheControl to listOf(cacheControl), age?.let { HttpHeaders.Age to listOf(it) })
+                    respond(streamsBody("https://cdn.example.com/a.mkv", extra = hints), HttpStatusCode.OK, headersOf(*headers.toTypedArray()))
+                },
+                AddonResponseCache(timeSource = clock),
+                parseDispatcher = StandardTestDispatcher(testScheduler),
+            )
+            transport.resource(request)
+            clock += after.seconds
+            transport.resource(request)
+            return requests
+        }
+        assertEquals(1, asked("public, max-age=60, stale-while-revalidate=30", after = 59))
+        assertEquals(2, asked("max-age=60", after = 60))
+        assertEquals(2, asked("max-age=60", age = "50", after = 10), "a cache on the way kept it 50 s already")
+        assertEquals(2, asked("max-age=60, no-cache"))
+        assertEquals(2, asked("no-store"))
+        assertEquals(2, asked("max-age=60", hints = ""","cacheMaxAge":0"""))
+    }
+
     /**
      * Asked again while its answer is on its way (Detail asked, then the Streams list opened before a slow addon
      * answered), the addon is asked once and both get its answer. A caller that gives up doesn't stop the request
