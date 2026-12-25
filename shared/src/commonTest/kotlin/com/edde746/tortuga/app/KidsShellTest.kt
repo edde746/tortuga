@@ -34,6 +34,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
@@ -89,7 +90,7 @@ class KidsShellTest {
 
             app.switchProfile()
             runCurrent()
-            assertEquals(AppOverlay.ParentPin, app.state.value.overlay)
+            assertIs<AppOverlay.ParentPin>(app.state.value.overlay)
             assertSame(app, root.running, "the picker waits for the PIN")
             val closed = app.parentPinStore()
             assertEquals(T.kids.pin.title, closed.state.value.title)
@@ -103,7 +104,7 @@ class KidsShellTest {
             pad.type("5555")
             runCurrent()
             assertEquals(T.profiles.pin.wrong, pad.state.value.error, "the kids profile's own PIN doesn't let it out")
-            assertEquals(AppOverlay.ParentPin, app.state.value.overlay)
+            assertIs<AppOverlay.ParentPin>(app.state.value.overlay)
             assertSame(app, root.running)
             pad.type("1234")
             runCurrent()
@@ -138,7 +139,7 @@ class KidsShellTest {
             val parent = device.data.profiles.profiles().single { !it.kids }
             root.openUrl(HomeScreenLink.Detail(parent.id, "series", "tt0903747").toUrl())
             runCurrent()
-            assertEquals(AppOverlay.ParentPin, app.state.value.overlay)
+            assertIs<AppOverlay.ParentPin>(app.state.value.overlay)
             app.parentPinStore().cancel()
             assertNull(app.state.value.overlay)
 
@@ -149,6 +150,37 @@ class KidsShellTest {
             root.gate.enterProfile(parent.id)
             runCurrent()
             assertEquals(listOf<Route>(Route.Board), root.running.navigator.backStack.value)
+            root.close()
+        }
+    }
+
+    /** A card opened again while the pad shows asks anew: the pad it gets is another one, which works. */
+    @Test
+    fun aCardOpenedAgainOverThePinPadGetsAPadThatWorks() = runTest {
+        TestDevice("Living room TV", server, this, backgroundScope).use { device ->
+            val root = kidsShell(device, miaPin = null)
+            val app = root.running
+            val parent = device.data.profiles.profiles().single { !it.kids }
+            val card = HomeScreenLink.Detail(parent.id, "series", "tt0903747").toUrl()
+
+            root.openUrl(card)
+            val first = app.state.value.overlay
+            root.openUrl(card)
+            val second = app.state.value.overlay
+            assertNotEquals(first, second)
+            app.parentPinStore().cancel()
+            assertNull(app.state.value.overlay)
+
+            root.openUrl(card)
+            val replaced = app.parentPinStore()
+            root.openUrl(card)
+            replaced.release()
+            app.parentPinStore().type("1234")
+            runCurrent()
+            assertEquals(RootScreen.Profiles, root.screen.value)
+            root.gate.enterProfile(parent.id)
+            runCurrent()
+            assertEquals("tt0903747", assertIs<Route.Detail>(root.running.navigator.current).id)
             root.close()
         }
     }
@@ -180,7 +212,7 @@ class KidsShellTest {
             assertEquals(T.profiles.pin.lockedOut(remainingText(until, device.clock())), locked.state.value.error)
             locked.type("1234")
             runCurrent()
-            assertEquals(AppOverlay.ParentPin, again.state.value.overlay, "a parent's PIN isn't taken while locked out")
+            assertIs<AppOverlay.ParentPin>(again.state.value.overlay, "a parent's PIN isn't taken while locked out")
             assertSame(again, relaunched.running)
             locked.release()
             relaunched.close()
@@ -211,7 +243,7 @@ class KidsShellTest {
             assertNull(app.state.value.overlay, "the kids profile isn't edited from itself")
 
             settings.main.manageProfiles()
-            assertEquals(AppOverlay.ParentPin, app.state.value.overlay)
+            assertIs<AppOverlay.ParentPin>(app.state.value.overlay)
             val pad = app.parentPinStore()
             assertEquals(T.kids.pin.settings, pad.state.value.subtitle)
             pad.type("1234")

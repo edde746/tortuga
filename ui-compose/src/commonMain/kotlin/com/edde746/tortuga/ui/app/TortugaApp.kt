@@ -262,7 +262,7 @@ internal fun AppContent(app: AppSession) {
                 is AppOverlay.EditProfile -> OverlayPage { ProfileEditorRoute(graph = app.graph, profileId = overlay.profileId, onClose = app::closeOverlay) }
                 AppOverlay.LinkIdentity -> OverlayPage { IdentityLinkRoute(app) }
                 is AppOverlay.OpenOnPhone -> OpenOnPhoneOverlay(overlay, app::closeOverlay)
-                AppOverlay.ParentPin -> OverlayPage { ParentPinRoute(app) }
+                is AppOverlay.ParentPin -> key(overlay.ask) { OverlayPage { ParentPinRoute(app) } }
                 null -> Unit
             }
             state.playerApp?.let { PlayerAppBannerLine(it, app::playInTortuga, app::dismissPlayerApp) }

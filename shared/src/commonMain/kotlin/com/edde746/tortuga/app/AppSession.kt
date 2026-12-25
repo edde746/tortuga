@@ -144,9 +144,9 @@ sealed interface AppOverlay {
 
     /**
      * A parent's PIN, asked on a kids profile before what it guards ([AppSession.askParent]); the UI renders
-     * [AppSession.parentPinStore]'s state.
+     * [AppSession.parentPinStore]'s state, a new store for each [ask]: a later ask replaces the one that shows.
      */
-    data object ParentPin : AppOverlay
+    data class ParentPin(val ask: Int) : AppOverlay
 }
 
 /**
@@ -311,6 +311,9 @@ class AppSession internal constructor(
     /** What a parent's PIN guards while [AppOverlay.ParentPin] shows. */
     private var parentCheck: PendingParentCheck? = null
 
+    /** How many times a parent's PIN was asked ([AppOverlay.ParentPin.ask]). */
+    private var parentAsks = 0
+
     /** The wall clock PIN lockouts count in: the account gate's (a development session, which has none: the graph's). */
     private val pinClock: () -> Long = profileAccount?.gate?.clock ?: { graph.clock.now().toEpochMilliseconds() }
 
@@ -463,17 +466,19 @@ class AppSession internal constructor(
      * one. While no such profile has a PIN ([parentHasPin]), none could unlock it: [onUnlocked] runs at once.
      */
     internal fun askParent(check: ParentCheck, cancelled: () -> Unit = {}, onUnlocked: suspend () -> Unit) {
-        val replaced = parentCheck
-        if (parentHasPin) {
-            parentCheck = PendingParentCheck(check, cancelled, onUnlocked)
-            mutableState.update { it.copy(overlay = AppOverlay.ParentPin) }
-        } else {
+        if (!parentHasPin) {
+            if (parentCheck != null) closeOverlay()
             scope.launch { onUnlocked() }
+            return
         }
+        val replaced = parentCheck
+        parentCheck = PendingParentCheck(check, cancelled, onUnlocked)
+        parentAsks++
+        mutableState.update { it.copy(overlay = AppOverlay.ParentPin(parentAsks)) }
         replaced?.cancelled?.invoke()
     }
 
-    /** The parent's PIN pad while [AppOverlay.ParentPin] shows; the UI releases it when the overlay goes. */
+    /** The parent's PIN pad while [AppOverlay.ParentPin] shows; the UI releases it when the overlay goes or is replaced. */
     fun parentPinStore(): ParentPinStore {
         val pending = checkNotNull(parentCheck) { "no parent's PIN is asked (AppOverlay.ParentPin isn't shown)" }
         return ParentPinStore(

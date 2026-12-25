@@ -473,8 +473,9 @@ private struct OverlayView: View {
             IdentityLinkRoute(app: app)
         case .openOnPhone(let link):
             OpenOnPhonePage(link: link, onClose: app.session.closeOverlay)
-        case .parentPin:
-            ParentPinRoute(app: app)
+        case .parentPin(let pin):
+            // Asked again while it shows: another pad in the same sheet, over the new ask's store.
+            ParentPinRoute(app: app).id(pin.ask)
         }
     }
 }

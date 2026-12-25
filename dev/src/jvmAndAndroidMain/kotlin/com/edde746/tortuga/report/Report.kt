@@ -899,7 +899,7 @@ class Report(private val listLimit: Int = Int.MAX_VALUE) {
             is AppOverlay.EditProfile -> "editProfile"
             AppOverlay.LinkIdentity -> "linkIdentity"
             is AppOverlay.OpenOnPhone -> "openOnPhone"
-            AppOverlay.ParentPin -> "parentPin"
+            is AppOverlay.ParentPin -> "parentPin"
         },
     )
 

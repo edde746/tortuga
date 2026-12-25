@@ -37,6 +37,7 @@ import com.edde746.tortuga.strings.isolate
 import com.edde746.tortuga.trackers.ids.FixtureMappings
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.days
@@ -348,7 +349,7 @@ class KidsProfileTest {
         runCurrent()
         detail.askParent()
         runCurrent()
-        assertEquals(AppOverlay.ParentPin, app.state.value.overlay)
+        assertIs<AppOverlay.ParentPin>(app.state.value.overlay)
         val pad = app.parentPinStore()
         assertEquals(T.kids.pin.allow(isolate(DEADPOOL.name)), pad.state.value.subtitle)
         pad.type("0000")
@@ -394,7 +395,7 @@ class KidsProfileTest {
         runCurrent()
         detail.askParent()
         runCurrent()
-        assertEquals(AppOverlay.ParentPin, app.state.value.overlay)
+        assertIs<AppOverlay.ParentPin>(app.state.value.overlay)
         assertEquals(T.kids.pin.allowThis, app.parentPinStore().state.value.subtitle)
         app.close()
     }
