@@ -761,10 +761,13 @@ private fun ScrubBar(
             .hoverable(interaction)
             .pointerInput(seekable) {
                 if (!seekable) return@pointerInput
-                // The bar starts and ends [reach] inside the pointer area.
+                // The bar starts and ends [reach] inside the pointer area, as wide as the player is now: this block goes
+                // on through a resize.
                 val past = reach.roundToPx()
-                val bar = size.width - 2 * past
-                fun fraction(x: Float) = if (bar > 0) ((x - past) / bar).coerceIn(0f, 1f).toDouble() else 0.0
+                fun fraction(x: Float): Double {
+                    val bar = size.width - 2 * past
+                    return if (bar > 0) ((x - past) / bar).coerceIn(0f, 1f).toDouble() else 0.0
+                }
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     down.consume()
@@ -776,6 +779,8 @@ private fun ScrubBar(
                             val change = event.changes.firstOrNull { it.id == down.id }
                             if (change == null) break
                             if (!change.pressed) {
+                                // Consumed before it got here: the system took the gesture, nobody let go of the bar.
+                                if (change.isConsumed) break
                                 change.consume()
                                 ended = true
                                 onCommand(PlayerCommand.CommitScrub)
@@ -787,7 +792,8 @@ private fun ScrubBar(
                             }
                         }
                     } finally {
-                        // Not released on the bar: the pointer went, or the bar did mid-drag (picture in picture).
+                        // Not released on the bar: the pointer went, the system took the gesture (the window lost focus,
+                        // a system swipe), or the bar went mid-drag (picture in picture).
                         if (!ended) onCommand(PlayerCommand.CancelScrub)
                     }
                 }

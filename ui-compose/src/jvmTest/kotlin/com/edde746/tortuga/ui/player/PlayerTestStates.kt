@@ -235,6 +235,8 @@ internal fun ComposeUiTest.player(
     size: DpSize = DpSize(960.dp, 540.dp),
     timeline: StateFlow<TimelineState> = MutableStateFlow(testTimeline),
     platform: TortugaPlatform? = null,
+    /** What the player lies in: [size], or a test's own, resized or taking pointer events before the player does. */
+    frame: () -> Modifier = { Modifier.size(size) },
     video: @Composable () -> Unit = {},
     state: () -> PlayerUiState,
 ) = setContent {
@@ -250,7 +252,7 @@ internal fun ComposeUiTest.player(
     )
     CompositionLocalProvider(*locals.toTypedArray()) {
         TortugaTheme {
-            Box(Modifier.size(size)) {
+            Box(frame()) {
                 AdaptiveLayout(formFactor, Modifier.arrowKeyFocus()) {
                     OverlayHostBox {
                         PlayerScreen(state(), timeline, testPlayerConfig, onCommand = onCommand, onInput = onInput, onTimelineFocusChanged = {}, onControlsHeightChanged = {}, video = video)
