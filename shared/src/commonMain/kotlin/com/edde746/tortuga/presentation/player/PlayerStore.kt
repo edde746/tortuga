@@ -498,7 +498,11 @@ class PlayerStore(
     private fun handleInput(event: InputEvent): Boolean = when (event) {
         is InputEvent.KeyDown -> onKeyDown(event)
         is InputEvent.KeyUp -> onKeyUp(event)
-        is InputEvent.Click -> clicks.onClick(event, keymap, inputContext())
+        is InputEvent.Click -> {
+            // A click that waits for a second one acts on the controls the viewer saw: they don't hide meanwhile.
+            if (controlsVisible()) restartAutoHide()
+            clicks.onClick(event, keymap, inputContext())
+        }
         is InputEvent.PointerMove -> {
             if (event.overControls == pointerOverControls && controlsVisible()) {
                 restartAutoHide()

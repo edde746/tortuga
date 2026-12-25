@@ -131,6 +131,17 @@ class ClickTest {
     }
 
     @Test
+    fun aTapJustBeforeTheControlsWouldHideHidesThem() = playerTest {
+        playing()
+        input(InputEvent.PointerMove(overControls = false))
+        advance(2900.milliseconds)
+        assertTrue(state.controlsVisible)
+        input(InputEvent.Click(x = 0.5f, touch = true))
+        advance(500.milliseconds)
+        assertFalse(state.controlsVisible)
+    }
+
+    @Test
     fun withTheControlsChosenADoubleClickOnlyTogglesFullscreen() = playerTest {
         playing()
         sessionInfo { it.copy(videoClick = VideoClickAction.CONTROLS) }
