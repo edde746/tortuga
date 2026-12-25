@@ -59,7 +59,7 @@ internal class WatchNext private constructor(context: Context) : HomeScreen {
     private fun write(items: List<HomeScreenItem>) {
         val rows = rows() ?: return
         val programs = items.map { it.toWatchNextProgram(intentUri(it.link)) }
-        val plan = planWatchNext(items.firstOrNull()?.profileId, programs, rows, removed())
+        val plan = planWatchNext(programs, rows, removed())
         val operations = ArrayList<ContentProviderOperation>()
         plan.delete.forEach { operations += ContentProviderOperation.newDelete(programUri(it)).build() }
         plan.update.forEach { (id, program) -> operations += ContentProviderOperation.newUpdate(programUri(id)).withValues(program.values()).build() }

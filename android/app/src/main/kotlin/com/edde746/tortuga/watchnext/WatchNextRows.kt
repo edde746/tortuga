@@ -76,18 +76,18 @@ internal data class WatchNextPlan(
 )
 
 /**
- * The changes that make this app's Watch Next rows [rows] show [programs], [profileId]'s items (null for none: a
- * profile with a PIN, signed out), touching only what differs: a row whose values changed is updated in place (a saved
- * position updates its one row), a program without a row goes in, and a row whose item left (finished, removed from
- * Continue Watching, another profile's) goes out, as do a key's extra rows.
+ * The changes that make this app's Watch Next rows [rows] show [programs] (none for a profile with a PIN or signed out),
+ * touching only what differs: a row whose values changed is updated in place (a saved position updates its one row), a
+ * program without a row goes in, and a row whose item left (finished, removed from Continue Watching, another profile's)
+ * goes out, as do a key's extra rows.
  *
  * The user's removals ([removed], updated in the result): a row the home screen no longer shows ([PublishedRow.browsable]
  * false) was removed by the user. It is deleted and its item recorded, and a recorded item stays off the home screen
- * until it is watched again, its last engagement moving past the one recorded. A record goes once its item leaves
- * [profileId]'s list; another profile's records stay for when it runs again.
+ * until it is watched again, its last engagement moving past the one recorded. An item missing from [programs] keeps its
+ * record: they are the first of Continue Watching, on a kids profile only those rated so far, so it may be back in the
+ * next publish. The [MAX_REMOVALS] last watched are kept.
  */
 internal fun planWatchNext(
-    profileId: String?,
     programs: List<WatchNextProgram>,
     rows: List<PublishedRow>,
     removed: Map<String, Long>,
@@ -97,10 +97,6 @@ internal fun planWatchNext(
         if (!row.browsable) removals[row.program.key] = maxOf(removals[row.program.key] ?: Long.MIN_VALUE, row.program.lastEngagementMillis)
     }
     val keys = programs.mapTo(HashSet()) { it.key }
-    if (profileId != null) {
-        val prefix = watchNextKey(profileId, "")
-        removals.keys.removeAll { it.startsWith(prefix) && it !in keys }
-    }
     val shown = programs.filter { program ->
         val at = removals[program.key]
         if (at != null && program.lastEngagementMillis > at) removals.remove(program.key)
@@ -121,5 +117,9 @@ internal fun planWatchNext(
             row.program != program -> update += row.id to program
         }
     }
-    return WatchNextPlan(insert, update, delete, removals)
+    val remembered = if (removals.size <= MAX_REMOVALS) removals else removals.entries.sortedByDescending { it.value }.take(MAX_REMOVALS).associate { it.toPair() }
+    return WatchNextPlan(insert, update, delete, remembered)
 }
+
+/** How many of the user's removals are remembered, over all profiles. */
+internal const val MAX_REMOVALS = 200

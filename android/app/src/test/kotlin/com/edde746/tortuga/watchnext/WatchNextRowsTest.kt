@@ -59,57 +59,65 @@ class WatchNextRowsTest {
 
     @Test
     fun aPublishTouchesOnlyWhatChanged() {
-        val first = planWatchNext(ALICE, listOf(program(item("a")), program(item("b"))), emptyList(), emptyMap())
+        val first = planWatchNext(listOf(program(item("a")), program(item("b"))), emptyList(), emptyMap())
         assertEquals(listOf("$ALICE/a", "$ALICE/b"), first.insert.map { it.key })
         val rows = apply(emptyList(), first)
 
-        assertEquals(WatchNextPlan(emptyList(), emptyList(), emptyList(), emptyMap()), planWatchNext(ALICE, listOf(program(item("a")), program(item("b"))), rows, emptyMap()))
+        assertEquals(WatchNextPlan(emptyList(), emptyList(), emptyList(), emptyMap()), planWatchNext(listOf(program(item("a")), program(item("b"))), rows, emptyMap()))
 
         // Saved progress updates the one row; an item that left Continue Watching goes.
         val moved = program(item("a", positionMillis = 700_000, engaged = 2_000))
-        val plan = planWatchNext(ALICE, listOf(moved), rows, emptyMap())
+        val plan = planWatchNext(listOf(moved), rows, emptyMap())
         assertEquals(listOf(rows[0].id to moved), plan.update)
         assertEquals(listOf(rows[1].id), plan.delete)
         assertEquals(emptyList(), plan.insert)
 
         // A key's extra rows (a write that half failed before) go too.
         val doubled = rows + PublishedRow(9, rows[0].program, browsable = true)
-        assertEquals(listOf(9L), planWatchNext(ALICE, listOf(program(item("a")), program(item("b"))), doubled, emptyMap()).delete)
+        assertEquals(listOf(9L), planWatchNext(listOf(program(item("a")), program(item("b"))), doubled, emptyMap()).delete)
     }
 
     @Test
     fun anotherProfileReplacesTheRowsAndNoProfileClearsThem() {
-        val rows = apply(emptyList(), planWatchNext(ALICE, listOf(program(item("a"))), emptyList(), emptyMap()))
-        val bob = planWatchNext(BOB, listOf(program(item("a", profileId = BOB))), rows, emptyMap())
+        val rows = apply(emptyList(), planWatchNext(listOf(program(item("a"))), emptyList(), emptyMap()))
+        val bob = planWatchNext(listOf(program(item("a", profileId = BOB))), rows, emptyMap())
         assertEquals(listOf(rows.single().id), bob.delete)
         assertEquals(listOf("$BOB/a"), bob.insert.map { it.key })
-        assertEquals(listOf(rows.single().id), planWatchNext(null, emptyList(), rows, emptyMap()).delete)
+        assertEquals(listOf(rows.single().id), planWatchNext(emptyList(), rows, emptyMap()).delete)
     }
 
     @Test
     fun anItemTheUserRemovedStaysOffUntilItIsWatchedAgain() {
-        val rows = apply(emptyList(), planWatchNext(ALICE, listOf(program(item("a")), program(item("b"))), emptyList(), emptyMap()))
+        val rows = apply(emptyList(), planWatchNext(listOf(program(item("a")), program(item("b"))), emptyList(), emptyMap()))
         // The launcher hid "a"'s row: it goes, and "a" is recorded with the engagement it had.
         val hidden = listOf(rows[0].copy(browsable = false), rows[1])
-        val removal = planWatchNext(ALICE, listOf(program(item("a")), program(item("b"))), hidden, emptyMap())
+        val removal = planWatchNext(listOf(program(item("a")), program(item("b"))), hidden, emptyMap())
         assertEquals(listOf(rows[0].id), removal.delete)
         assertEquals(emptyList(), removal.insert)
         assertEquals(mapOf("$ALICE/a" to 1_000L), removal.removed)
         val left = apply(hidden, removal)
 
         // Saved again without being watched (a sync, a restart): still off.
-        assertEquals(emptyList(), planWatchNext(ALICE, listOf(program(item("a")), program(item("b"))), left, removal.removed).insert)
+        assertEquals(emptyList(), planWatchNext(listOf(program(item("a")), program(item("b"))), left, removal.removed).insert)
         // Another profile, a PIN, signing out: the record waits for its profile.
-        assertEquals(removal.removed, planWatchNext(BOB, listOf(program(item("c", profileId = BOB))), left, removal.removed).removed)
-        assertEquals(removal.removed, planWatchNext(null, emptyList(), left, removal.removed).removed)
+        assertEquals(removal.removed, planWatchNext(listOf(program(item("c", profileId = BOB))), left, removal.removed).removed)
+        assertEquals(removal.removed, planWatchNext(emptyList(), left, removal.removed).removed)
 
         // Watched again: back on the home screen, the record gone.
-        val watched = planWatchNext(ALICE, listOf(program(item("a", engaged = 5_000)), program(item("b"))), left, removal.removed)
+        val watched = planWatchNext(listOf(program(item("a", engaged = 5_000)), program(item("b"))), left, removal.removed)
         assertEquals(listOf("$ALICE/a"), watched.insert.map { it.key })
         assertEquals(emptyMap(), watched.removed)
 
-        // A record goes once its item leaves the profile's Continue Watching, so a later watch starts clean.
-        assertEquals(emptyMap(), planWatchNext(ALICE, listOf(program(item("b"))), left, removal.removed).removed)
+        // Missing from one publish (past the first items, its rating not known yet) and back in the next: still off.
+        val without = planWatchNext(listOf(program(item("b"))), left, removal.removed)
+        assertEquals(emptyList(), planWatchNext(listOf(program(item("a")), program(item("b"))), left, without.removed).insert)
+    }
+
+    @Test
+    fun onlyTheLastWatchedRemovalsAreRemembered() {
+        val removed = (1L..MAX_REMOVALS + 5L).associateBy { "$ALICE/$it" }
+        val kept = planWatchNext(emptyList(), emptyList(), removed).removed
+        assertEquals((6L..MAX_REMOVALS + 5L).toSet(), kept.values.toSet())
     }
 
     private companion object {
