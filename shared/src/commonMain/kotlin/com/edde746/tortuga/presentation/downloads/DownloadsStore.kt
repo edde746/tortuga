@@ -49,7 +49,8 @@ import kotlinx.coroutines.launch
  * - A completed download whose file is gone fails as it is played (Play, a press, "Play with…"), its row saying why
  *   (its location unavailable, its file missing) and offering Retry and Delete; nothing opens
  *   ([DownloadManager.localVideo]'s `failIfGone`).
- * - A download plays with the meta saved with it ([DownloadManager.savedMeta]), so it plays offline.
+ * - A download plays with the title's meta of now where the addons give it at once, else with the one saved with it
+ *   ([DownloadManager.metaToPlay]), so it plays offline.
  * - Offline ([network]), queued downloads say they wait for a connection ([DownloadsUiState.offlineNote]); once three
  *   in a row failed, a note says that the rest wait for Resume all ([DownloadsUiState.stoppedNote]).
  * - Player apps ([playerApps], where other apps can open the files): a completed download's row offers "Play with…"
@@ -270,7 +271,7 @@ class DownloadsStore internal constructor(
         scope.launch {
             val request = try {
                 val local = downloads.localVideo(profileId, download.metaId, download.videoId, failIfGone = true) ?: return@launch
-                val meta = downloads.savedMeta(download.type, download.metaId) ?: DownloadRows.minimalMeta(download)
+                val meta = downloads.metaToPlay(profileId, download.type, download.metaId, download.videoId) ?: DownloadRows.minimalMeta(download)
                 localPlayRequest(meta, download.videoId, local)
             } catch (e: CancellationException) {
                 throw e

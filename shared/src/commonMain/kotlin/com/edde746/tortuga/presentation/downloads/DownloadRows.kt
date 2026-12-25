@@ -126,7 +126,11 @@ internal object DownloadRows {
         } else {
             null
         }
-        return MetaItem(MetaItemPreview(id = download.metaId, type = download.type, name = download.title, poster = download.poster), listOfNotNull(video))
+        return MetaItem(
+            MetaItemPreview(id = download.metaId, type = download.type, name = download.title, poster = download.poster),
+            listOfNotNull(video),
+            saved = true,
+        )
     }
 
     private fun title(download: Download): String {

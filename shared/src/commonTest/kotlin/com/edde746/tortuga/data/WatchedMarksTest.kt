@@ -178,6 +178,30 @@ class WatchedMarksTest {
         assertEquals((1..6).map { "tt2934286:1:$it" }, meta.videos.map { it.id }.filter(marks::isWatched))
     }
 
+    /** The title as it was saved with a download lists no season 2 yet: what is written over it leaves the marks past it. */
+    @Test
+    fun anOlderSavedListDoesntReplaceTheMarksPastIt() = runTest {
+        val saved = show.copy(videos = show.videos.filter { it.seriesInfo?.season == 1 }, saved = true)
+        data.library.upsertFromMeta(p, MetaSnapshot("tt9", "series", "Show", null, "poster"))
+        data.library.markSeasonWatched(p, show, 1, watched = true)
+        data.library.markVideoWatched(p, show, "tt9:1:2", watched = false)
+        data.library.recordProgress(p, "tt9", "tt9:2:1", 90_000, 100_000, show, watched = true)
+        val before = data.library.item(p, "tt9")!!.state
+        assertEquals("tt9:2:2", before.videoId)
+
+        val update = assertNotNull(data.library.recordProgress(p, "tt9", "tt9:1:2", 90_000, 100_000, saved, watched = true))
+        assertFalse(update.crossedWatchedThreshold)
+        data.library.advanceToVideo(p, saved, "tt9:1:3")
+        assertFalse(data.library.markVideoWatched(p, saved, "tt9:1:2", watched = true))
+        assertEquals(emptyList(), data.library.markSeasonWatched(p, saved, 1, watched = true))
+        assertEquals(emptyList(), data.library.markAllWatched(p, saved, watched = true))
+        assertEquals(before, data.library.item(p, "tt9")!!.state)
+
+        // The addon's list of now without the anchor starts over: the series' episode ids changed.
+        assertTrue(data.library.markVideoWatched(p, saved.copy(saved = false), "tt9:1:2", watched = true))
+        assertEquals(listOf("tt9:1:2"), watched())
+    }
+
     /** A stored field that can't be read reads as no marks, and no mark replaces it: what it holds would be gone everywhere. */
     @Test
     fun aFieldThatCantBeReadIsNotReplacedByAMark() = runTest {

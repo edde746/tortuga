@@ -63,6 +63,21 @@ internal class WatchedBitField private constructor(private val bits: BitField8, 
         /** [serialized]'s marks are of [meta]'s videos: it reads, and its anchor is one of them (else they start over, [parse]). */
         fun isOf(serialized: String, meta: MetaItem): Boolean = anchor(serialized)?.let(meta::video) != null
 
+        /** [serialized] marks any video, whichever title's; none when it is absent or unreadable (logged). */
+        fun marksAny(serialized: String?): Boolean = serialized != null && try {
+            WatchedField.parse(serialized).bits.lastIndexOf(true) != null
+        } catch (e: IllegalArgumentException) {
+            Log.w(TAG, e) { "a stored watched field doesn't read: its marks read as none" }
+            false
+        }
+
+        /**
+         * [serialized] marks videos later than the ones [meta] lists: [meta] is the title as it was saved with downloads
+         * ([MetaItem.saved]), and the anchor isn't in it. Read over it they'd be none, and a mark would replace them all.
+         */
+        fun isPast(serialized: String?, meta: MetaItem): Boolean =
+            meta.saved && serialized != null && !isOf(serialized, meta) && marksAny(serialized)
+
         /** The id of the video [serialized] is anchored on; null when it is unreadable (logged). */
         fun anchor(serialized: String): String? = try {
             WatchedField.parse(serialized).anchor

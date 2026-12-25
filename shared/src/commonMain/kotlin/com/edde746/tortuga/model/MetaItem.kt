@@ -118,6 +118,12 @@ data class MetaItem(
      * the answer shows the id ([unprovenId]) only what is itself of this title. It isn't written with the item.
      */
     val askedId: String? = null,
+    /**
+     * This is the item kept with the title's downloads on this device: its [videos] are those of when it was saved, and
+     * an addon can list later ones by now. What the library keeps of a video it doesn't list isn't gone
+     * ([com.edde746.tortuga.data.library.LibraryRepository]). It isn't written with the item.
+     */
+    val saved: Boolean = false,
 ) {
     val id: String get() = preview.id
     val type: String get() = preview.type

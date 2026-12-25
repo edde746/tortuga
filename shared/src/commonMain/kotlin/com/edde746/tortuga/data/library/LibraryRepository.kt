@@ -35,7 +35,9 @@ import kotlin.time.Instant
  * what it finds under the meta's id.)
  *
  * Its marks are read over the videos of the meta at hand: where two addons list a title's videos differently before the
- * anchor, they shift as they do when one addon's list changes ([WatchedBitField]).
+ * anchor, they shift as they do when one addon's list changes ([WatchedBitField]). Over the title as it was saved with
+ * downloads, whose list ends before the anchor ([WatchedBitField.isPast]), they can't be read: a write then leaves the
+ * marks and the video the item rests on as they are.
  */
 class LibraryRepository internal constructor(private val db: Db) {
     fun observeItem(profileId: String, itemId: String): Flow<LibraryItem?> =
@@ -135,7 +137,8 @@ class LibraryRepository internal constructor(private val db: Db) {
      *   ([LibraryItemState.settled]).
      * - Unlike Stremio, a rewatch (an episode of [meta] already watched that the pointer isn't on) leaves the pointer
      *   where it is: Continue Watching keeps the episode it had, and the rewatch's position is the player's alone. With
-     *   no position to keep, the item moves to the next episode not watched after it ([movedOnFrom]).
+     *   no position to keep, the item moves to the next episode not watched after it ([movedOnFrom]). So does an episode
+     *   of a saved [meta] that the marks are past ([WatchedBitField.isPast]), watched or not.
      *
      * The item is [itemId]'s, the one [upsertFromMeta] gave as the playback began; once that is gone, [meta]'s title's.
      * Returns `null` when there is none. [at] as for [addToLibrary].
@@ -152,6 +155,10 @@ class LibraryRepository internal constructor(private val db: Db) {
     ): ProgressUpdate? =
         db.write(at) {
             val row = playedRow(profileId, itemId, meta) ?: return@write null
+            val past = meta != null && WatchedBitField.isPast(row.watched, meta)
+            if (past && row.video_id != videoId) {
+                return@write ProgressUpdate(save(row.copy(last_watched = now())).toModel(), crossedWatchedThreshold = false)
+            }
             if (meta != null && row.video_id != videoId && meta.isEpisode(videoId) && WatchedBitField.of(row.watched, meta).isWatched(videoId)) {
                 return@write ProgressUpdate(save(movedOnFrom(row, meta, videoId).copy(last_watched = now()), meta).toModel(), crossedWatchedThreshold = false)
             }
@@ -177,6 +184,8 @@ class LibraryRepository internal constructor(private val db: Db) {
                 if (meta != null && meta.videos.isNotEmpty()) {
                     marksToChange(next, meta)?.let { marks -> next = next.copy(watched = marks.apply { set(videoId, true) }.serialize()) }
                 }
+                // Watched, but not in the marks, which would move the item on: it leaves Continue Watching.
+                if (past) next = next.copy(time_offset = 0)
             }
             if (next.temp && next.times_watched == 0L) next = next.copy(removed = true)
             if (next.removed) next = next.copy(temp = true)
@@ -263,7 +272,8 @@ class LibraryRepository internal constructor(private val db: Db) {
      * keeps its marks ([marksToChange]). Unwatched, an item with videos also rests on none of them, at no position, so the
      * title starts over at its first; and it is every item of the title ([itemOf]), or another one's marks would be the
      * title's next. Returns the videos whose mark changed on the title's item, as [markSeasonWatched]; null for unwatched
-     * without an item, which marks nothing.
+     * without an item, which marks nothing. Marks past a saved [meta] ([WatchedBitField.isPast]) stay when marking
+     * watched; unwatched clears them with the rest.
      */
     suspend fun markAllWatched(profileId: String, meta: MetaItem, watched: Boolean): List<String>? = db.write {
         val row = rowForMarks(profileId, meta, watched) ?: return@write null
@@ -279,10 +289,13 @@ class LibraryRepository internal constructor(private val db: Db) {
 
     /** [row] with [meta]'s title and videos marked, and the videos whose mark that changed ([markAllWatched]). */
     private fun Tx.allMarked(row: Library_item, meta: MetaItem, watched: Boolean): Pair<Library_item, List<String>> {
+        val past = WatchedBitField.isPast(row.watched, meta)
+        if (past && watched) return row to emptyList()
         val marked = row.markedWatched(watched, now())
         if (meta.videos.isEmpty() || !watched && row.watched == null && row.video_id == null) return marked to emptyList()
         // Its marks field stays, if empty: by its anchor the item is still known as this title's (imdbTitle).
         val next = if (watched) marked else marked.copy(video_id = null, time_offset = 0, time_watched = 0)
+        if (past) return next.copy(watched = WatchedBitField.empty(meta.watchedOrder).serialize()) to meta.videos.map { it.id }
         val marks = marksToChange(row, meta) ?: return next to emptyList()
         val videos = meta.videos.filter { !watched || isReleased(it) }
         val changed = videos.filter { marks.isWatched(it.id) != watched }.map { it.id }
@@ -291,10 +304,15 @@ class LibraryRepository internal constructor(private val db: Db) {
     }
 
     /**
-     * [row]'s marks of [meta]'s videos to change; null when its stored field can't be read, which stays as it is
-     * (logged): marks set over none would replace every mark it holds, here and, through sync, everywhere.
+     * [row]'s marks of [meta]'s videos to change; null when its stored field can't be read, or not over a saved [meta]
+     * ([WatchedBitField.isPast]), and stays as it is (logged): marks set over none would replace every mark it holds,
+     * here and, through sync, everywhere.
      */
     private fun marksToChange(row: Library_item, meta: MetaItem): WatchedBitField? {
+        if (WatchedBitField.isPast(row.watched, meta)) {
+            Log.w("library") { "${row.item_id}: its marks are past the episodes saved with its downloads, and a mark doesn't replace them" }
+            return null
+        }
         val marks = WatchedBitField.readable(row.watched, meta)
         if (marks == null) Log.e("library") { "${row.item_id}: its watched field can't be read, and a mark doesn't replace it" }
         return marks
@@ -342,12 +360,13 @@ class LibraryRepository internal constructor(private val db: Db) {
      * Moves the pointer to [videoId] of [meta] (stremio-core `advance_to_video`) as the user asks for it as the next one:
      * it starts unwatched at position 1 ms, which keeps the item in Continue Watching; a video already watched moves on
      * past it ([LibraryItemState.settled]). An item that rests on the episode this ends at, with a position (a later one
-     * left partway, then an earlier one played), keeps it. [itemId]: the item the playback records to, as for
-     * [recordProgress]; null is the title's.
+     * left partway, then an earlier one played), keeps it, and one whose marks are past a saved [meta] stays where it
+     * rests ([WatchedBitField.isPast]). [itemId]: the item the playback records to, as for [recordProgress]; null is the
+     * title's.
      */
     suspend fun advanceToVideo(profileId: String, meta: MetaItem, videoId: String, itemId: String? = null) {
         db.write {
-            val row = playedRow(profileId, itemId, meta) ?: return@write
+            val row = playedRow(profileId, itemId, meta)?.takeUnless { WatchedBitField.isPast(it.watched, meta) } ?: return@write
             val advanced = row.advancedTo(videoId).settled(meta, now())
             save(if (row.time_offset > 0 && advanced.video_id == row.video_id) row else advanced, meta)
         }
@@ -558,12 +577,14 @@ private fun Library_item.imdbTitle(): ImdbId? {
 /**
  * This item can go on as [meta]'s: it is kept under one of [meta]'s ids or is of its IMDb title, a movie's for a movie;
  * it rests on no video, or on one that [meta] lists or plays the title as ([MetaItem.titleVideoId]); and its marks, if
- * any, are of [meta]'s videos ([WatchedBitField.isOf]). An item that rests on another id for the movie stays as it is,
+ * any, are of [meta]'s videos ([WatchedBitField.isOf]); of a saved [meta]'s own IMDb title, it can also be past the
+ * videos listed then ([MetaItem.saved]). An item that rests on another id for the movie stays as it is,
  * for the devices that play it by that one. One with neither, under an id nothing in [meta] shows ([MetaItem.unprovenId]),
  * has to have [meta]'s name.
  */
 private fun Library_item.isOf(meta: MetaItem): Boolean {
     if ((type == MOVIE) != (meta.type == MOVIE) || item_id !in meta.ids && imdbTitle() != meta.imdbTitle) return false
+    if (meta.saved && type != MOVIE && meta.imdbTitle != null && imdbTitle() == meta.imdbTitle) return true
     val video = video_id
     if (video == null && watched == null) return item_id != meta.unprovenId || meta.isNamed(name)
     return (video == null || meta.plays(video)) && watched.let { it == null || WatchedBitField.isOf(it, meta) }

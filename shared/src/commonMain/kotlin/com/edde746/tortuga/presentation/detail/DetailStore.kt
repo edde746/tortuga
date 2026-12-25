@@ -315,6 +315,9 @@ class DetailStore internal constructor(
     /** The titles saved with downloads of [followedIds], by the id they are saved under, as read. */
     private val savedMetas = HashMap<String, MetaItem>()
 
+    /** The addons' answer last handed to the downloads to keep ([keepCurrent]). */
+    private var keptCurrent: MetaItem? = null
+
     /** The profile's downloads of [followedIds], newest first, cancelled ones left out. */
     private var followedDownloads: List<Download> = emptyList()
 
@@ -1032,6 +1035,25 @@ class DetailStore internal constructor(
         }
     }
 
+    /** Saves [answer], the title as the addons list it now, with its downloads: offline it then has the episodes out since. */
+    private fun keepCurrent(answer: MetaItem) {
+        val downloads = downloads ?: return
+        keptCurrent = answer
+        val ids = titleDownloads.mapTo(LinkedHashSet()) { it.metaId }
+        scope.launch {
+            for (metaId in ids) {
+                try {
+                    if (downloads.keepCurrent(metaId, answer) == null) continue
+                    downloads.savedMeta(type, metaId)?.let { saved -> savedMetas[metaId] = saved.askedBy(id) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e(TAG, e) { "saving the title with its downloads failed (${e::class.simpleName})" }
+                }
+            }
+        }
+    }
+
     /** The title's Keep synced rule: its own id's, else one kept under another of [titleIds]. */
     private fun syncRule(): KeepSyncedRule? = titleIds.firstNotNullOfOrNull { titleId ->
         syncRules.firstOrNull { it.metaId == titleId && (titleId != unprovenId || meta?.isNamed(it.title) == true) }
@@ -1405,6 +1427,7 @@ class DetailStore internal constructor(
         fun isTitles(download: Download) = download.metaId in titleIds && (download.metaId != unprovenId || next?.plays(download.videoId) == true)
         titleDownloads = if (followedDownloads.all(::isTitles)) followedDownloads else followedDownloads.filter(::isTitles)
         showingSaved = next != null && next === saved
+        if (online && !asking && ready != null && ready !== keptCurrent && titleDownloads.isNotEmpty()) keepCurrent(ready)
         followReleases(meta)
         if (meta != null) judge()
         if (hidden) {

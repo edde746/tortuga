@@ -124,6 +124,36 @@ class DownloadsStoreTest {
         assertNull(manager.localVideo(h.profileId, FILM.id, FILM.id))
     }
 
+    /** Online a download plays with the episodes the addons list now, which its saved title then has offline too. */
+    @Test
+    fun aDownloadPlaysWithTheEpisodesOutSinceItWasSaved() = downloadsTest { h ->
+        h.serveCdn(bytes)
+        h.installMetaAddon()
+        var reachable = false
+        h.serveMeta(SHOW, reachable = { reachable })
+        h.install()
+        val older = SHOW.copy(videos = SHOW.videos.filter { it.seriesInfo?.season == 1 })
+        val download = h.downloaded(older, "tt0903747:1:1", cdnChoice("pilot.mkv"))
+        val host = Host()
+        val store = assertNotNull(h.graph.downloadsStore(h.profileId, host))
+        h.settle()
+
+        store.open(download.id)
+        h.settle()
+        assertEquals(older.videos.size, host.played.single().meta.videos.size, "no addon answers: the saved title")
+
+        reachable = true
+        store.open(download.id)
+        h.settle()
+        assertEquals(SHOW.videos.size, host.played.last().meta.videos.size)
+
+        h.network(online = false)
+        store.open(download.id)
+        h.settle()
+        assertEquals(SHOW.videos.size, host.played.last().meta.videos.size)
+        assertEquals(3, host.played.size)
+    }
+
     @Test
     fun aKidsProfileListsOnlyTheDownloadsItsRulesAllowAndKeepsNoOtherSynced() = downloadsTest(fake = true) { h ->
         h.serveCdn(bytes)

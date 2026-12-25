@@ -625,7 +625,7 @@ private fun streamOf(id: Long, json: String?, addonUrl: String?, addonName: Stri
 private fun Download_meta.toModel() = SavedMeta(meta_id, type, metaOf(meta_id, meta_json), location_id, ArtworkJson.decode(meta_id, artwork_json))
 
 private fun metaOf(metaId: String, json: String): MetaItem? = try {
-    AddonJson.decodeFromString(MetaItem.serializer(), json)
+    AddonJson.decodeFromString(MetaItem.serializer(), json).copy(saved = true)
 } catch (e: IllegalArgumentException) {
     Log.w(TAG, e) { "the saved meta of $metaId doesn't decode" }
     null

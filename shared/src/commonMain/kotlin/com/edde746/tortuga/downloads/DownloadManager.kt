@@ -32,6 +32,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -493,6 +494,48 @@ class DownloadManager internal constructor(
             videos = meta.videos.map { it.copy(thumbnail = local(it.thumbnail)) },
         )
     }
+
+    /**
+     * The meta to play a download of [videoId] of the title [id] with, for [profileId]: online the addons' of now, so
+     * that what is watched is recorded over all the title's episodes, when it comes within [CURRENT_META_WAIT] and lists
+     * the video; else the saved one ([savedMeta]), or null without one. A later answer is still saved for the next time
+     * ([keepCurrent]).
+     */
+    suspend fun metaToPlay(profileId: String, type: String, id: String, videoId: String): MetaItem? {
+        if (env.network.value.online) {
+            val asked = scope.async {
+                var current: MetaItem? = null
+                logFailures("asking the addons for $id as its download plays") { current = fetchMeta(profileId, type, id)?.let { keepCurrent(id, it) } }
+                current
+            }
+            withTimeoutOrNull(CURRENT_META_WAIT) { asked.await() }?.takeIf { it.plays(videoId) }?.let { return it }
+        }
+        return savedMeta(type, id)
+    }
+
+    /**
+     * [answer], what an addon says of the title [id] now, becomes the meta saved with its downloads, where it is that
+     * title ([isTitle]) and still lists every video downloaded; returns it as [id]'s, or null when it can't.
+     */
+    suspend fun keepCurrent(id: String, answer: MetaItem): MetaItem? {
+        val rows = repo.forMeta(id)
+        if (rows.isEmpty() || !answer.isTitle(id, rows.first().title)) return null
+        val current = answer.withId(id)
+        if (rows.any { it.videoId != id && !current.plays(it.videoId) }) return null
+        if (repo.savedMeta(id)?.meta != current.copy(addon = null, askedId = null, saved = true)) save(id, current)
+        return current
+    }
+
+    /** Saves [meta] as the one of [id]'s downloads, and then the pictures they miss of it. */
+    private suspend fun save(id: String, meta: MetaItem) {
+        if (repo.hasSavedMeta(id) && repo.saveMeta(id, meta, mutableLocations.value.selected)) scope.launch { saveMissingExtras() }
+    }
+
+    /** This answer is the title [id] (named [title], where that is known) whatever id of it the addon gave ([MetaItem.ids]). */
+    private fun MetaItem.isTitle(id: String, title: String?): Boolean = id in ids && (id != unprovenId || title != null && isNamed(title))
+
+    /** This meta as [id]'s, under which its downloads are kept. */
+    private fun MetaItem.withId(id: String): MetaItem = if (this.id == id) this else copy(preview = preview.copy(id = id), askedId = null)
 
     /** [meta] with the addon's address of each picture a screen had from the file saved for it ([savedMeta]). */
     private suspend fun withAddonPictures(meta: MetaItem): MetaItem {
@@ -1329,14 +1372,14 @@ class DownloadManager internal constructor(
         }
 
         val answered = fetched ?: known ?: repo.savedMeta(metaId)?.meta ?: return ran(null, failed)
-        val rulesOwn = fetched == null || metaId in fetched.ids && (metaId != fetched.unprovenId || rule.title?.let(fetched::isNamed) == true)
-        val meta = if (!rulesOwn || answered.id == metaId) answered else answered.copy(preview = answered.preview.copy(id = metaId), askedId = null)
+        val rulesOwn = fetched == null || fetched.isTitle(metaId, rule.title)
+        val meta = if (rulesOwn) answered.withId(metaId) else answered
         if (!env.allows(profileId, meta, if (rulesOwn) answered.ids + metaId else answered.ids)) return null
         // Paused or stopped while the meta was fetched.
         if (repo.rule(profileId, metaId)?.paused != false) return null
         if (rulesOwn) {
             repo.setRuleTitle(metaId, meta.name, meta.preview.poster)
-            if (repo.hasSavedMeta(metaId) && repo.saveMeta(metaId, meta, mutableLocations.value.selected)) scope.launch { saveMissingExtras() }
+            save(metaId, meta)
         }
         val item = env.library.item(profileId, answered)
         val marks = WatchedBitField.of(item?.state?.watchedVideos, meta)
@@ -1506,6 +1549,10 @@ class DownloadManager internal constructor(
         /** Why an episode Keep synced wants failed, when its next run looks for it again. */
         private val FETCHED_AGAIN = setOf(DownloadFailureKind.NO_STREAM, DownloadFailureKind.FILE_MISSING)
         private val META_TIMEOUT: Duration = 30.seconds
+
+        /** How long a download's start waits for the addons' meta ([metaToPlay]): a cached or quick answer's time. */
+        private val CURRENT_META_WAIT: Duration = 1.seconds
+
         private val REATTACH_TIMEOUT: Duration = 30.seconds
         private const val TAG = "downloads"
 

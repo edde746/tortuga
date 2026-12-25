@@ -474,7 +474,7 @@ class PlayerAppHandoff internal constructor(
         }
         Log.i(TAG) { "${pending.player} answered a launch made before the app was restarted" }
         val play = HandedOff(
-            PlayRequest(pending.meta, pending.videoId, StreamChoice(pending.stream, pending.addonUrl, pending.addonName)),
+            PlayRequest(pending.meta.copy(saved = pending.metaSaved), pending.videoId, StreamChoice(pending.stream, pending.addonUrl, pending.addonName)),
             pending.player,
             pending.startSeconds,
             pending.startSeekMillis?.let { PlaybackPosition(it, pending.startSeekDurationMillis ?: 0) },
@@ -768,6 +768,7 @@ class PlayerAppHandoff internal constructor(
             watchedThresholdPercent = watchedThresholdPercent,
             launchedAtMillis = clock.now().toEpochMilliseconds(),
             watched = watched,
+            metaSaved = request.meta.saved,
         )
 
         private inline fun tell(event: PlaybackObserver.() -> Unit) = recorder.notifyObservers(observers, event)
@@ -815,6 +816,8 @@ internal data class PendingPlayerAppLaunch(
     val watchedThresholdPercent: Int,
     val launchedAtMillis: Long,
     val watched: Boolean = false,
+    /** [MetaItem.saved], which isn't written with [meta]. */
+    val metaSaved: Boolean = false,
 ) {
     fun sameLaunch(other: PendingPlayerAppLaunch): Boolean = launchedAtMillis == other.launchedAtMillis && videoId == other.videoId
 
