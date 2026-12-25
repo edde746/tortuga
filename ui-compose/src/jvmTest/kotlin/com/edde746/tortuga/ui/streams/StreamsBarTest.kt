@@ -45,6 +45,7 @@ import com.edde746.tortuga.presentation.streams.GroupStatus
 import com.edde746.tortuga.presentation.streams.StreamFilterBar
 import com.edde746.tortuga.presentation.streams.StreamGroup
 import com.edde746.tortuga.presentation.streams.StreamRow
+import com.edde746.tortuga.presentation.streams.StreamSortMenu
 import com.edde746.tortuga.presentation.streams.StreamsAddon
 import com.edde746.tortuga.presentation.streams.StreamsBody
 import com.edde746.tortuga.presentation.streams.StreamsUiState
@@ -77,9 +78,10 @@ class StreamsBarTest {
 
     /**
      * The arrows walk the row and its ends hold; Enter on a chip lists its addon alone with focus kept on the chip; Down
-     * goes to the list's first stream and Up back to the selected chip. Up from the row reaches Refresh at the end of
-     * the header's line, where Left, Right and Up hold; Refresh keeps focus while every addon reloads, its rows going and
-     * coming back, and Down from it goes back into the row on the selected chip.
+     * goes to the list's first stream and Up back to the selected chip. Up from the row reaches the sort button in the
+     * header's line, Right Refresh at its end and Left the sort button again, and the line's ends and Up hold; Refresh
+     * keeps focus while every addon reloads, its rows going and coming back, and Down from either goes back into the row
+     * on the selected chip.
      */
     @Test
     fun aKeyboardPicksAnAddonAndFocusStaysInTheRow() = runComposeUiTest {
@@ -105,11 +107,7 @@ class StreamsBarTest {
         press(Key.DirectionLeft)
         assertFocused(T.streams.all)
         press(Key.DirectionUp)
-        assertRefreshFocused()
-        for (key in listOf(Key.DirectionLeft, Key.DirectionRight, Key.DirectionUp)) {
-            press(key)
-            assertRefreshFocused()
-        }
+        walkTheTitlesLine()
         press(Key.Enter)
         runOnIdle { assertEquals(1, refreshes) }
         // Every addon asked again: the groups load without rows, then answer.
@@ -118,6 +116,10 @@ class StreamsBarTest {
         state = listed("second")
         waitForIdle()
         assertRefreshFocused()
+        press(Key.DirectionDown)
+        assertFocused("Tortuga Second")
+        press(Key.DirectionUp)
+        assertSortFocused()
         press(Key.DirectionDown)
         assertFocused("Tortuga Second")
 
@@ -130,9 +132,10 @@ class StreamsBarTest {
     }
 
     /**
-     * On TV Refresh is in the side panel's top trailing corner, level with the title: Up from the row reaches it, and
-     * Left, Right and Up hold there; Select asks every addon again, focus staying on it; Down goes back into the row on
-     * the selected chip (All, then Tortuga Second once it is picked).
+     * On TV Refresh is in the side panel's top trailing corner, level with the title: Up from the row reaches the sort
+     * button before it, Right goes on to Refresh, and the line's ends and Up hold; Select asks every addon again, focus
+     * staying on it; Down from either goes back into the row on the selected chip (All, then Tortuga Second once it is
+     * picked).
      */
     @Test
     fun onTvTheRemoteReachesRefreshInThePanelsCorner() = runComposeUiTest {
@@ -141,12 +144,8 @@ class StreamsBarTest {
         press(Key.DirectionUp)
         assertFocused(T.streams.all)
         press(Key.DirectionUp)
-        assertRefreshFocused()
+        walkTheTitlesLine()
         assertRefreshInTheCorner("1080p")
-        for (key in listOf(Key.DirectionLeft, Key.DirectionRight, Key.DirectionUp)) {
-            press(key)
-            assertRefreshFocused()
-        }
         press(Key.Enter)
         runOnIdle { assertEquals(1, refreshes) }
         assertRefreshFocused()
@@ -157,7 +156,7 @@ class StreamsBarTest {
         press(Key.Enter)
         assertFocused("Tortuga Second")
         press(Key.DirectionUp)
-        assertRefreshFocused()
+        assertSortFocused()
         press(Key.DirectionDown)
         assertFocused("Tortuga Second")
     }
@@ -176,15 +175,20 @@ class StreamsBarTest {
         runOnIdle { assertEquals(1, refreshes) }
     }
 
-    /** On TV with one addon (no row) Up from the list's first stream reaches Refresh in the corner, and Down goes back. */
+    /** On TV with one addon (no row) Up from the list's first stream reaches the sort button, and Down from it and Refresh goes back. */
     @Test
-    fun onTvWithOneAddonUpFromTheListReachesRefresh() = runComposeUiTest {
+    fun onTvWithOneAddonUpFromTheListReachesTheTitlesLine() = runComposeUiTest {
         state = oneAddon()
         sheet(FormFactor.TV)
         assertFocused("2160p")
         onNodeWithText(T.streams.all).assertDoesNotExist()
         assertRefreshInTheCorner("2160p")
         press(Key.DirectionUp)
+        assertSortFocused()
+        press(Key.DirectionDown)
+        assertFocused("2160p")
+        press(Key.DirectionUp)
+        press(Key.DirectionRight)
         assertRefreshFocused()
         press(Key.Enter)
         runOnIdle { assertEquals(1, refreshes) }
@@ -243,6 +247,28 @@ class StreamsBarTest {
         onNode(isFocused()).assert(hasContentDescription(T.streams.refresh))
     }
 
+    private fun ComposeUiTest.assertSortFocused() {
+        onNode(isFocused()).assert(hasContentDescription(SORT.spoken))
+    }
+
+    /** From the sort button: its line's ends and Up hold, Right goes to Refresh and Left back; ends on Refresh. */
+    private fun ComposeUiTest.walkTheTitlesLine() {
+        assertSortFocused()
+        for (key in listOf(Key.DirectionLeft, Key.DirectionUp)) {
+            press(key)
+            assertSortFocused()
+        }
+        press(Key.DirectionRight)
+        assertRefreshFocused()
+        press(Key.DirectionLeft)
+        assertSortFocused()
+        press(Key.DirectionRight)
+        for (key in listOf(Key.DirectionRight, Key.DirectionUp)) {
+            press(key)
+            assertRefreshFocused()
+        }
+    }
+
     /**
      * Focus coming up from the list onto the selected chip shows there, as focus moved along the row does: the ring;
      * also once a click picked the chip (a mouse press hides focus until the next key).
@@ -262,11 +288,16 @@ class StreamsBarTest {
         assertRing("Left and Right")
     }
 
-    /** The focused element's ring, 2 dp wide 2 dp inside its edge: black at the middle of its top, 3 dp in. */
+    /**
+     * The focused element's light fill and the ring on it, 2 dp wide 2 dp inside its edge: at the middle of its top,
+     * light 1 dp in and black 3 dp in. A selected chip without focus is dark at both.
+     */
     private fun ComposeUiTest.assertRing(how: String) {
         val image = onNode(isFocused()).captureToImage().toPixelMap()
-        val pixel = image[image.width / 2, 6]
-        assertTrue(pixel.luminance() < 0.2f, "$how: no ring on the focused chip ($pixel)")
+        val fill = image[image.width / 2, 2]
+        val ring = image[image.width / 2, 6]
+        assertTrue(fill.luminance() > 0.5f, "$how: no focus fill on the focused chip ($fill)")
+        assertTrue(ring.luminance() < 0.2f, "$how: no ring on the focused chip ($ring)")
     }
 
     /**
@@ -349,7 +380,7 @@ class StreamsBarTest {
     }
 
     /**
-     * On TV the panel opens while the addon is asked (focus on Refresh, its one control); once the addon answers with
+     * On TV the panel opens while the addon is asked (focus on its first control, the sort button); once the addon answers with
      * every stream hidden by the filters, focus goes to the filters' Show, the list's one control. Select lists the
      * hidden streams, and focus the list placed moves on to the first one.
      */
@@ -361,7 +392,7 @@ class StreamsBarTest {
             toggles++
             state = oneAddon().copy(filter = StreamFilterBar("Showing 2 streams your filters hide", "Hide", showing = true))
         })
-        assertRefreshFocused()
+        assertSortFocused()
         val hidden = StreamFilterBar("2 streams hidden by your filters", "Show", showing = false)
         state = oneAddon().copy(body = StreamsBody.Groups(listOf(second.copy(streams = emptyList()))), filter = hidden)
         waitForIdle()
@@ -383,6 +414,7 @@ class StreamsBarTest {
             StreamsAddon("second", "Tortuga Second", selected == "second"),
             StreamsAddon("broken", "Tortuga Broken", selected == "broken"),
         ),
+        sort = SORT,
     )
 
     /** One addon with streams, so no chips: Tortuga Second's group alone. */
@@ -461,4 +493,9 @@ class StreamsBarTest {
 
     private fun row(id: String, name: String) =
         StreamRow(id, name, null, emptyList(), external = false, lastUsed = false, filtered = false, noteKind = null)
+
+    private companion object {
+        /** The store's list always has the sort button: in Addon order here. */
+        val SORT = StreamSortMenu("Sort", "Addon order", sorted = false, options = emptyList())
+    }
 }
