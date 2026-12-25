@@ -47,9 +47,11 @@ class KeepSyncedStore internal constructor(
     private val now: () -> Long,
     parentScope: CoroutineScope,
     /** The profile's kids rules; without them every rule is listed. */
-    private val kids: KidsGate? = null,
+    kids: KidsGate? = null,
 ) {
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
+
+    private val titles = DownloadedTitles(profileId, downloads, kids)
 
     /** The rules listed: [all] but those of titles a kids profile doesn't allow. */
     private var rules: List<KeepSyncedRule> = emptyList()
@@ -77,9 +79,8 @@ class KeepSyncedStore internal constructor(
                 publish()
             }
         }
-        kids?.let { gate -> scope.launch { gate.changes.collect { publish() } } }
         scope.launch {
-            downloads.downloads(profileId).collect {
+            titles.downloads().collect {
                 list = it
                 publish()
             }
@@ -149,7 +150,7 @@ class KeepSyncedStore internal constructor(
     }
 
     private fun publish() {
-        rules = if (kids == null) all else all.filter { kids.shows(it.type, it.metaId, preview = null) }
+        rules = all.filter { titles.shows(it.type, it.metaId) }
         mutableState.value = buildState()
         followAgo()
     }
@@ -176,14 +177,12 @@ class KeepSyncedStore internal constructor(
         // A rule gone meanwhile (stopped on another screen) is no longer asked about.
         val asked = stopping?.let { metaId -> rules.firstOrNull { it.metaId == metaId } }
         if (asked == null) stopping = null
-        // On a kids profile, rules waiting for their titles' verdicts.
-        val judging = kids != null && all.any { kids.verdictNow(it.type, it.metaId, preview = null) == null }
         val time = now()
         return KeepSyncedUiState(
             title = text.title,
             note = text.note.takeIf { rules.isNotEmpty() },
             body = when {
-                !rulesKnown || rules.isEmpty() && judging -> KeepSyncedBody.Loading
+                !rulesKnown || rules.isEmpty() && all.any { titles.judging(it.type, it.metaId) } -> KeepSyncedBody.Loading
                 rules.isEmpty() -> KeepSyncedBody.Empty(text.empty)
                 else -> KeepSyncedBody.Rules(rules.map { row(it, bySeries[it.metaId].orEmpty(), time) })
             },

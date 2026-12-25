@@ -12,6 +12,9 @@ import com.edde746.tortuga.downloads.TransferResult
 import com.edde746.tortuga.downloads.cdnChoice
 import com.edde746.tortuga.downloads.complete
 import com.edde746.tortuga.downloads.downloadsTest
+import com.edde746.tortuga.kids.AgeRatings
+import com.edde746.tortuga.kids.BLUEY
+import com.edde746.tortuga.kids.FakeAges
 import com.edde746.tortuga.kids.KidsTitle
 import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.playback.resolve.lcgBytes
@@ -19,6 +22,7 @@ import com.edde746.tortuga.playback.session.PlayRequest
 import com.edde746.tortuga.playback.session.urlStream
 import com.edde746.tortuga.strings.T
 import com.edde746.tortuga.strings.isolate
+import com.edde746.tortuga.trackers.ids.FixtureMappings
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
 import kotlin.test.Test
@@ -138,6 +142,28 @@ class DownloadsStoreTest {
         assertEquals(FILM.name, store.state.value.groups().single().title)
         assertEquals(2, manager.all.value.size, "the rule of the blocked series queued nothing")
         store.release()
+    }
+
+    /** A series an addon lists by its own id, which the age database knows by the IMDb id the addon sent. */
+    @Test
+    fun aKidsProfilesDownloadsAreJudgedByTheIdsTheirMetaNames() = downloadsTest(fake = true) { h ->
+        h.serveCdn(bytes)
+        h.serveStreams { videoId -> listOf(urlStream("https://cdn.example/${videoId.replace(':', '-')}.mkv")) }
+        h.graph.ageRatings = AgeRatings(FakeAges(), FixtureMappings())
+        h.data.profiles.setKids(h.profileId, kids = true, homeCatalogs = emptyList())
+        val bluey = SHOW.copy(preview = SHOW.preview.copy(id = "own:bluey", name = BLUEY.name, imdbId = BLUEY.id))
+        val manager = h.install()
+        manager.keepSynced(h.profileId, bluey, KeepSynced(2))
+        h.settle()
+        assertEquals(2, manager.all.value.size)
+
+        val store = assertNotNull(h.graph.downloadsStore(h.profileId, Host()))
+        val rules = assertNotNull(h.graph.keepSyncedStore(h.profileId, Host()))
+        h.settle()
+        assertEquals(bluey.name, store.state.value.groups().single().title)
+        assertEquals(bluey.id, assertIs<KeepSyncedBody.Rules>(rules.state.value.body).rules.single().metaId)
+        store.release()
+        rules.release()
     }
 
     @Test

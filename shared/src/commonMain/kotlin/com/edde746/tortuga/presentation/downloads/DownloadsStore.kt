@@ -75,12 +75,14 @@ class DownloadsStore internal constructor(
     /** This device's player apps as they're found, where they can open the downloads' files; null otherwise. */
     private val playerApps: Flow<List<PlayerApp>>? = null,
     /** The profile's kids rules; without them every download is listed. */
-    private val kids: KidsGate?,
+    kids: KidsGate?,
     settings: Flow<ProfileSettings>,
     /** The profile's library item of a title, by its id. */
     private val libraryItem: (metaId: String) -> Flow<LibraryItem?>,
 ) {
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
+
+    private val titles = DownloadedTitles(profileId, downloads, kids)
 
     /** The downloads listed: [all] but those of titles a kids profile doesn't allow. */
     private var list: List<Download> = emptyList()
@@ -112,7 +114,7 @@ class DownloadsStore internal constructor(
 
     init {
         scope.launch {
-            downloads.downloads(profileId).collect {
+            titles.downloads().collect {
                 all = it
                 listKnown = true
                 publish()
@@ -162,7 +164,6 @@ class DownloadsStore internal constructor(
                 publish()
             }
         }
-        kids?.let { gate -> scope.launch { gate.changes.collect { publish() } } }
         downloads.refreshStorage()
     }
 
@@ -307,7 +308,8 @@ class DownloadsStore internal constructor(
     }
 
     private fun publish() {
-        list = if (kids == null) all else all.filter { kids.shows(it.type, it.metaId, preview = null) }
+        val shown = HashMap<String, Boolean>()
+        list = all.filter { shown.getOrPut(it.metaId) { titles.shows(it.type, it.metaId) } }
         mutableState.value = buildState()
     }
 
@@ -321,13 +323,11 @@ class DownloadsStore internal constructor(
         val waiting = stopped && list.any { it.status == DownloadStatus.QUEUED }
         val seen = revealed
         val blurs = { download: Download -> hidesSpoilers(blurUnwatched = seen != null, watched = seen != null && download.id in seen, started = false) }
-        // On a kids profile, downloads waiting for their verdicts.
-        val judging = kids != null && all.any { kids.verdictNow(it.type, it.metaId, preview = null) == null }
-        val rules = if (kids == null) rules.size else rules.count { kids.shows(it.type, it.metaId, preview = null) }
+        val rules = rules.count { titles.shows(it.type, it.metaId) }
         return DownloadsUiState(
             title = text.title,
             body = when {
-                !listKnown || list.isEmpty() && judging -> DownloadsBody.Loading
+                !listKnown || list.isEmpty() && all.any { titles.judging(it.type, it.metaId) } -> DownloadsBody.Loading
                 list.isEmpty() -> DownloadsBody.Empty(text.empty)
                 else -> DownloadsBody.Groups(DownloadRows.groups(list, online, cacheWording, playsWith = playWith != null, blurs))
             },

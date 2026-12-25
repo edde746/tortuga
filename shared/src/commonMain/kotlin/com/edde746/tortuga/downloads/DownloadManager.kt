@@ -1279,9 +1279,9 @@ class DownloadManager internal constructor(
 
     /**
      * Tops [profileId]'s rule for [metaId] up to its count of unwatched episodes downloaded ([topUp]). A paused rule
-     * doesn't run, nor one of a title the kids profile doesn't allow; unless [force]d, a rule run less than
-     * [ruleSpacing] ago waits. A run that throws is saved on the rule as failed ([KeepSyncedFailureKind.OTHER]) before
-     * the exception goes on. Returns what it queued; null when it didn't run.
+     * doesn't run; unless [force]d, a rule run less than [ruleSpacing] ago waits. A run that throws is saved on the rule
+     * as failed ([KeepSyncedFailureKind.OTHER]) before the exception goes on. Returns what it queued; null when it
+     * didn't run.
      */
     private suspend fun runRule(profileId: String, metaId: String, force: Boolean, known: MetaItem? = null): RuleRun? = syncLock.withLock {
         val rule = repo.rule(profileId, metaId)?.takeIf { !it.paused } ?: return@withLock null
@@ -1290,7 +1290,6 @@ class DownloadManager internal constructor(
         val now = env.clock.now().toEpochMilliseconds()
         val last = rule.lastRun
         if (!force && last != null && now - last < ruleSpacing(network).inWholeMilliseconds) return@withLock null
-        if (!env.allows(profileId, rule.type, metaId)) return@withLock null
         repo.setRuleRun(profileId, metaId, now)
         try {
             topUp(rule, known, now)
@@ -1310,8 +1309,8 @@ class DownloadManager internal constructor(
      * another title queues under its own id and leaves what is saved of the rule's title as it is. How it went is saved
      * on the rule ([KeepSyncedRule.failure]): failed when the addons gave no meta (the run goes on with the meta it has;
      * the episodes they added since wait for its next run), or when it wants episodes while a full disk stopped the
-     * queue; else not failed. Returns what it queued; null when it had no meta at all, or the rule was paused or stopped
-     * meanwhile.
+     * queue; else not failed. Returns what it queued; null when it had no meta at all, the kids profile doesn't allow the
+     * title (judged by that meta, as its page is), or the rule was paused or stopped meanwhile.
      */
     private suspend fun topUp(rule: SyncRule, known: MetaItem?, now: Long): RuleRun? {
         val profileId = rule.profileId
@@ -1332,6 +1331,7 @@ class DownloadManager internal constructor(
         val answered = fetched ?: known ?: repo.savedMeta(metaId)?.meta ?: return ran(null, failed)
         val rulesOwn = fetched == null || metaId in fetched.ids && (metaId != fetched.unprovenId || rule.title?.let(fetched::isNamed) == true)
         val meta = if (!rulesOwn || answered.id == metaId) answered else answered.copy(preview = answered.preview.copy(id = metaId), askedId = null)
+        if (!env.allows(profileId, meta, if (rulesOwn) answered.ids + metaId else answered.ids)) return null
         // Paused or stopped while the meta was fetched.
         if (repo.rule(profileId, metaId)?.paused != false) return null
         if (rulesOwn) {
@@ -1555,7 +1555,7 @@ internal fun AppGraph.installDownloads(
         library = data.library,
         streamHistory = data.streamHistory,
         addons = { profileId -> addonRegistry(profileId).load() },
-        allows = { profileId, type, metaId -> kidsGate(profileId).verdict(type, metaId, preview = null) == KidsVerdict.Allowed },
+        allows = { profileId, title, ids -> kidsGate(profileId).verdict(title.type, title.id, title.preview, ids) == KidsVerdict.Allowed },
         network = network,
         foreground = foreground,
         userAgent = TortugaHttpClient.userAgent(appVersion),

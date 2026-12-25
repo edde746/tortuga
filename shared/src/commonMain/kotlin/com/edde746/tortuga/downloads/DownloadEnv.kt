@@ -8,6 +8,7 @@ import com.edde746.tortuga.data.settings.DeviceSettingsRepository
 import com.edde746.tortuga.data.settings.SettingsRepository
 import com.edde746.tortuga.data.streams.StreamHistoryRepository
 import com.edde746.tortuga.model.Descriptor
+import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.net.NetworkState
 import com.edde746.tortuga.playback.resolve.StreamResolver
 import com.edde746.tortuga.playback.subtitles.SubtitleResolver
@@ -34,8 +35,8 @@ internal class DownloadEnv(
     val streamHistory: StreamHistoryRepository,
     /** A profile's installed addons, in order. */
     val addons: suspend (profileId: String) -> List<Descriptor>,
-    /** Whether a profile may have the title: false for one a kids profile's rules block, or can't judge now. */
-    val allows: suspend (profileId: String, type: String, metaId: String) -> Boolean,
+    /** Whether a profile may have the title, known by the ids too: false for one a kids profile's rules block, or can't judge now. */
+    val allows: suspend (profileId: String, title: MetaItem, ids: Set<String>) -> Boolean,
     val network: StateFlow<NetworkState>,
     /** Whether the app is in the foreground ([com.edde746.tortuga.app.AppGraph.foreground]). */
     val foreground: StateFlow<Boolean>,
