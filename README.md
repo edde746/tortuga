@@ -130,7 +130,7 @@ Or [build it from source](#building-from-source).
     display itself on Android TV, Windows and the Mac (in full screen). Not on Linux, iPhone or iPad.
 [^dl]: Not on Apple TV.
 [^wifi]: Android, Android TV, iPhone and iPad.
-[^invite]: An invite link opens Tortuga where it is installed; with the portable Windows zip, paste it into the app.
+[^invite]: An invite link opens Tortuga on Apple devices and Android; on Windows and Linux, paste it into the app.
 [^home]: Not on Fire TV.
 [^discord]: Windows, Linux and the Mac.
 
@@ -147,8 +147,9 @@ Tortuga opens these links from outside the app: from a web page, another app, a 
 | `tortuga://watch?code=<code>` | Joins a watch-together room; an invite on another relay adds `&relay=<url>` |
 | `tortuga://link?server=<url>&code=<code>` | A new device's sign-in QR code, scanned with a phone: opens Settings → Account to approve the device |
 
-Android, Apple devices and the installed apps on Windows and Linux (MSIX and Flatpak) handle all of them. The portable
-Windows zip and the Android debug build (Tortuga Dev) register none of them.
+Android and Apple devices handle all of them. On Windows and Linux the installed app (MSIX and Flatpak) handles
+`stremio:` links; paste a watch-together invite into the app. The Android debug build (Tortuga Dev) registers none of
+them.
 
 ```sh
 # Android and Android TV, over adb
