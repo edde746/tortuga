@@ -37,22 +37,26 @@ extension PlayerUiState {
     }
 }
 
-/// A hardware keyboard's keys over the video (iOS), to the store as they go down, repeat while held and come up: a
-/// UIKit view that takes first responder once it is in a window and takes it back when a native menu, the player's
+/// A hardware keyboard's keys over the video and on the PIN pad (iOS), as they go down, repeat while held and come up:
+/// a UIKit view that takes first responder once it is in a window and takes it back when a native menu, the player's
 /// popover or its sheet goes. A native menu opening takes it away (`NativeMenuButton`): with any first responder under
 /// it (this view, or SwiftUI's hosting view for SwiftUI's key presses), UIKit brings the software keyboard up with the
 /// menu when no hardware keyboard is attached.
 struct HardwareKeys: UIViewRepresentable {
-    let store: PlayerStore
-    /// No menu, popover or sheet of the player is up.
+    /// Nothing over the view has the keyboard: no menu, popover or sheet of the player.
     let active: Bool
+    /// A key going down, or repeating while held (the last argument). Whether it was used.
+    let down: @MainActor (InputKey, KeyModifiers, Bool) -> Bool
+    /// A key `down` used coming up.
+    let up: @MainActor (InputKey) -> Void
 
     func makeUIView(context: Context) -> KeyView {
         KeyView()
     }
 
     func updateUIView(_ view: KeyView, context: Context) {
-        view.store = store
+        view.down = down
+        view.up = up
         view.active = active
     }
 
@@ -61,14 +65,15 @@ struct HardwareKeys: UIViewRepresentable {
     }
 
     final class KeyView: UIView {
-        var store: PlayerStore?
+        var down: (@MainActor (InputKey, KeyModifiers, Bool) -> Bool)?
+        var up: (@MainActor (InputKey) -> Void)?
         var active = true {
             didSet { if active, !oldValue { claim() } }
         }
-        /// The keys whose press the store took, by key code: their release goes to it too.
+        /// The keys whose press was used, by key code: their release goes the same way.
         private var taken: [UIKeyboardHIDUsage: InputKey] = [:]
-        /// The last key the store took while it is held, repeating as the keyboard's own repeat does.
-        private var held: (code: UIKeyboardHIDUsage, key: InputKey, modifiers: KeyModifiers)?
+        /// The last key used while it is held, repeating as the keyboard's own repeat does.
+        private var held: (code: UIKeyboardHIDUsage, pressed: PressedKey)?
         private var repeater: Timer?
 
         override var canBecomeFirstResponder: Bool { true }
@@ -98,22 +103,12 @@ struct HardwareKeys: UIViewRepresentable {
         override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
             var others = Set<UIPress>()
             for press in presses {
-                guard let store, let uiKey = press.key, let key = InputKey(uiKey) else {
+                guard let uiKey = press.key, let pressed = PressedKey(uiKey), down?(pressed.key, pressed.modifiers, false) == true else {
                     others.insert(press)
                     continue
                 }
-                let modifiers = KeyModifiers(
-                    shift: uiKey.modifierFlags.contains(.shift),
-                    ctrl: uiKey.modifierFlags.contains(.control),
-                    alt: uiKey.modifierFlags.contains(.alternate),
-                    meta: uiKey.modifierFlags.contains(.command)
-                )
-                if PlayerKeys.down(key, modifiers: modifiers, repeat: false, to: store) {
-                    taken[uiKey.keyCode] = key
-                    startRepeating(uiKey.keyCode, key, modifiers)
-                } else {
-                    others.insert(press)
-                }
+                taken[uiKey.keyCode] = pressed.key
+                startRepeating(uiKey.keyCode, pressed)
             }
             if !others.isEmpty { super.pressesBegan(others, with: event) }
         }
@@ -128,7 +123,7 @@ struct HardwareKeys: UIViewRepresentable {
             if !others.isEmpty { super.pressesCancelled(others, with: event) }
         }
 
-        /// Sends the release of the keys the store took; returns the other presses.
+        /// Sends the release of the keys used; returns the other presses.
         private func release(_ presses: Set<UIPress>) -> Set<UIPress> {
             var others = Set<UIPress>()
             for press in presses {
@@ -137,16 +132,16 @@ struct HardwareKeys: UIViewRepresentable {
                     continue
                 }
                 if held?.code == code { stopRepeating() }
-                if let store { _ = PlayerKeys.up(key, to: store) }
+                up?(key)
             }
             return others
         }
 
         /// Repeats a held key after half a second, ten times a second, until it comes up (UIKit reports a key's
         /// press and release only); the store drops the repeats of commands that don't repeat.
-        private func startRepeating(_ code: UIKeyboardHIDUsage, _ key: InputKey, _ modifiers: KeyModifiers) {
+        private func startRepeating(_ code: UIKeyboardHIDUsage, _ pressed: PressedKey) {
             stopRepeating()
-            held = (code, key, modifiers)
+            held = (code, pressed)
             let timer = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated { self?.repeatHeld() }
             }
@@ -156,8 +151,8 @@ struct HardwareKeys: UIViewRepresentable {
         }
 
         private func repeatHeld() {
-            guard let held, let store else { return }
-            _ = PlayerKeys.down(held.key, modifiers: held.modifiers, repeat: true, to: store)
+            guard let held else { return }
+            _ = down?(held.pressed.key, held.pressed.modifiers, true)
         }
 
         func stopRepeating() {
@@ -170,34 +165,105 @@ struct HardwareKeys: UIViewRepresentable {
 #endif
 
 #if !os(tvOS)
+/// A keyboard's key press as the keymaps take it: the shared key, and the modifiers held with it.
+///
+/// - Arrows and editing keys go by their key, the rest by the character they type without modifiers, so shortcuts
+///   follow the keyboard layout, or by their place where that character is of another script
+///   (`InputKey(typed:usCharacter:)`).
+/// - The number row types its digits by place, whatever the layout has there: the French, Belgian, Czech and Slovak
+///   ones have signs and accented letters. With Option, Control or Command the character counts, so - and + stay the
+///   zoom's and the audio delay's where a layout has them in that row.
+/// - [ and ] typed with Option, alone or with Shift (German, French, Spanish, Nordic layouts), are those keys, the
+///   modifiers that typed them left out.
+struct PressedKey {
+    let key: InputKey
+    let modifiers: KeyModifiers
+
+    /// The arrow or editing key `editing`, else the key typing `typed` with its modifiers and `plain` (lower case)
+    /// without, in the place that types `usCharacter` on a US keyboard. Nil for keys the keymaps don't use.
+    private init?(editing: InputKey?, typed: String?, plain: Character?, usCharacter: Character?, modifiers: KeyModifiers) {
+        if let editing {
+            key = editing
+            self.modifiers = modifiers
+            return
+        }
+        if modifiers.alt, !modifiers.command, typed == "[" || typed == "]" {
+            key = typed == "[" ? .bracketLeft : .bracketRight
+            self.modifiers = KeyModifiers.companion.NONE
+            return
+        }
+        if !modifiers.alt, !modifiers.command, let usCharacter, ("0"..."9").contains(usCharacter), let digit = InputKey(typing: usCharacter) {
+            key = digit
+        } else if let plain, let key = InputKey(typed: plain, usCharacter: usCharacter) {
+            self.key = key
+        } else {
+            return nil
+        }
+        self.modifiers = modifiers
+    }
+
+    #if os(macOS)
+    init?(_ press: KeyPress) {
+        let modifiers = KeyModifiers(
+            shift: press.modifiers.contains(.shift),
+            ctrl: press.modifiers.contains(.control),
+            alt: press.modifiers.contains(.option),
+            meta: press.modifiers.contains(.command)
+        )
+        // The event being handled tells the key's place and what it types with the modifiers.
+        let event = NSApp.currentEvent.flatMap { $0.type == .keyDown || $0.type == .keyUp ? $0 : nil }
+        self.init(
+            editing: InputKey(press.key),
+            typed: event?.characters,
+            plain: press.characters.lowercased().first ?? press.key.character.lowercased().first,
+            usCharacter: event.flatMap { InputKey.usCharacters[Int($0.keyCode)] },
+            modifiers: modifiers
+        )
+    }
+    #else
+    init?(_ key: UIKey) {
+        let modifiers = KeyModifiers(
+            shift: key.modifierFlags.contains(.shift),
+            ctrl: key.modifierFlags.contains(.control),
+            alt: key.modifierFlags.contains(.alternate),
+            meta: key.modifierFlags.contains(.command)
+        )
+        self.init(
+            editing: InputKey(key.keyCode),
+            typed: key.characters,
+            plain: key.charactersIgnoringModifiers.lowercased().first,
+            usCharacter: InputKey.usCharacters[key.keyCode],
+            modifiers: modifiers
+        )
+    }
+    #endif
+}
+
 extension InputKey {
     #if os(macOS)
-    /// The shared key for a key press: arrows and editing keys by their key, the rest by the character they type
-    /// without modifiers, so shortcuts follow the keyboard layout, or by their place (`keyCode`) where that character is
-    /// of another script (`init(typed:usCharacter:)`). Nil for keys the keymaps don't use.
-    init?(_ key: KeyEquivalent, characters: String, keyCode: UInt16?) {
+    /// The shared key for an arrow or an editing key; nil for the others. A keyboard's Backspace types U+007F, where
+    /// SwiftUI's `.delete` is U+0008, and the numeric keypad's Enter U+0003.
+    fileprivate init?(_ key: KeyEquivalent) {
         switch key {
         case .upArrow: self = .up
         case .downArrow: self = .down
         case .leftArrow: self = .left
         case .rightArrow: self = .right
-        case .return: self = .select
+        case .return, KeyEquivalent("\u{3}"): self = .select
         case .escape: self = .escape
         case .space: self = .space
-        case .delete: self = .backspace
+        case .delete, KeyEquivalent("\u{7F}"): self = .backspace
         case .tab: self = .tab
         case .home: self = .home
         case .end: self = .end
         case .pageUp: self = .pageUp
         case .pageDown: self = .pageDown
-        default:
-            guard let character = characters.lowercased().first ?? key.character.lowercased().first else { return nil }
-            self.init(typed: character, usCharacter: keyCode.flatMap { Self.usCharacters[Int($0)] })
+        default: return nil
         }
     }
 
     /// What the keys the keymaps use type on a US keyboard, by the Mac's key code for their place.
-    private static let usCharacters: [Int: Character] = [
+    fileprivate static let usCharacters: [Int: Character] = [
         kVK_ANSI_A: "a", kVK_ANSI_B: "b", kVK_ANSI_C: "c", kVK_ANSI_D: "d", kVK_ANSI_E: "e", kVK_ANSI_F: "f",
         kVK_ANSI_G: "g", kVK_ANSI_H: "h", kVK_ANSI_I: "i", kVK_ANSI_J: "j", kVK_ANSI_K: "k", kVK_ANSI_L: "l",
         kVK_ANSI_M: "m", kVK_ANSI_N: "n", kVK_ANSI_O: "o", kVK_ANSI_P: "p", kVK_ANSI_Q: "q", kVK_ANSI_R: "r",
@@ -209,11 +275,9 @@ extension InputKey {
         kVK_ANSI_Comma: ",", kVK_ANSI_Period: ".",
     ]
     #else
-    /// The shared key for a hardware keyboard's key: arrows and editing keys by their key, the rest by the character
-    /// they type without modifiers, so shortcuts follow the keyboard layout, or by their place where that character is
-    /// of another script (`init(typed:usCharacter:)`). Nil for keys the keymaps don't use.
-    init?(_ key: UIKey) {
-        switch key.keyCode {
+    /// The shared key for an arrow or an editing key; nil for the others.
+    fileprivate init?(_ code: UIKeyboardHIDUsage) {
+        switch code {
         case .keyboardUpArrow: self = .up
         case .keyboardDownArrow: self = .down
         case .keyboardLeftArrow: self = .left
@@ -227,15 +291,13 @@ extension InputKey {
         case .keyboardEnd: self = .end
         case .keyboardPageUp: self = .pageUp
         case .keyboardPageDown: self = .pageDown
-        default:
-            guard let character = key.charactersIgnoringModifiers.lowercased().first else { return nil }
-            self.init(typed: character, usCharacter: Self.usCharacters[key.keyCode])
+        default: return nil
         }
     }
 
     /// What the keys the keymaps use type on a US keyboard, by their place (the HID usage, which numbers the letters A
     /// to Z and the digits 1 to 9 in order).
-    private static let usCharacters: [UIKeyboardHIDUsage: Character] = {
+    fileprivate static let usCharacters: [UIKeyboardHIDUsage: Character] = {
         var characters: [UIKeyboardHIDUsage: Character] = [
             .keyboard0: "0", .keyboardHyphen: "-", .keyboardEqualSign: "=", .keyboardOpenBracket: "[",
             .keyboardCloseBracket: "]", .keyboardComma: ",", .keyboardPeriod: ".",

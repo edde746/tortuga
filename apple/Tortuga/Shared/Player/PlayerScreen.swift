@@ -459,7 +459,12 @@ private struct PlayerInputLayer: View {
                 // A hardware keyboard's keys, without the software keyboard (`HardwareKeys`). The Playback menu's
                 // player is the scene's (`playbackCommands(_:)`).
                 .background {
-                    HardwareKeys(store: store, active: state.takesKeys).frame(width: 0, height: 0)
+                    HardwareKeys(active: state.takesKeys) { [store] key, modifiers, repeats in
+                        PlayerKeys.down(key, modifiers: modifiers, repeat: repeats, to: store)
+                    } up: { [store] key in
+                        _ = PlayerKeys.up(key, to: store)
+                    }
+                    .frame(width: 0, height: 0)
                 }
                 #endif
                 .accessibilityElement()
@@ -552,23 +557,9 @@ private struct PlayerInputLayer: View {
 
     #if os(macOS)
     private func handle(_ press: KeyPress) -> Bool {
-        // The key's place, for a layout of another script (`InputKey(typed:usCharacter:)`): the event being handled.
-        let keyCode = NSApp.currentEvent.flatMap { $0.type == .keyDown || $0.type == .keyUp ? $0.keyCode : nil }
-        guard let key = InputKey(press.key, characters: press.characters, keyCode: keyCode) else { return false }
-        switch press.phase {
-        case .down, .repeat:
-            let modifiers = KeyModifiers(
-                shift: press.modifiers.contains(.shift),
-                ctrl: press.modifiers.contains(.control),
-                alt: press.modifiers.contains(.option),
-                meta: press.modifiers.contains(.command)
-            )
-            return PlayerKeys.down(key, modifiers: modifiers, repeat: press.phase == .repeat, to: store)
-        case .up:
-            return PlayerKeys.up(key, to: store)
-        default:
-            return false
-        }
+        guard let pressed = PressedKey(press) else { return false }
+        if press.phase == .up { return PlayerKeys.up(pressed.key, to: store) }
+        return PlayerKeys.down(pressed.key, modifiers: pressed.modifiers, repeat: press.phase == .repeat, to: store)
     }
     #endif
 }

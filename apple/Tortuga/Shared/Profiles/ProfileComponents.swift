@@ -72,7 +72,11 @@ struct PinPad<Header: View>: View {
     #if os(tvOS)
     @Environment(\.isInSheet) private var inSheet
     #endif
+    #if os(macOS)
+    @FocusState private var focused: Bool
+    #elseif os(tvOS)
     @FocusState private var focusedKey: Int?
+    #endif
 
     var body: some View {
         ScrollView {
@@ -133,22 +137,53 @@ struct PinPad<Header: View>: View {
         }
         .background(inPanel ? Color.clear : Palette.background)
         .backAction(onCancel)
-        #if !os(tvOS)
-        .onKeyPress(characters: .decimalDigits) { press in
-            guard let digit = Int(press.characters) else { return .ignored }
+        #if os(macOS)
+        // The keyboard is on the pad itself: the Mac gives a button focus only with Keyboard navigation on. A key's
+        // press there reaches the pad too, Tab moving on to the buttons.
+        .background {
+            Color.clear
+                .focusable()
+                .focusEffectDisabled()
+                .focused($focused)
+                .onAppear { focused = true }
+        }
+        .onKeyPress(phases: [.down, .repeat]) { event in
+            guard let pressed = PressedKey(event) else { return .ignored }
+            return press(pressed.key, pressed.modifiers, repeats: event.phase == .repeat) ? .handled : .ignored
+        }
+        #elseif os(iOS)
+        .background {
+            HardwareKeys(active: true, down: press, up: { _ in }).frame(width: 0, height: 0)
+        }
+        // With Full Keyboard Access one of the buttons can have the keyboard instead.
+        .onKeyPress(characters: .decimalDigits) { event in
+            guard let digit = Int(event.characters) else { return .ignored }
             onDigit(digit)
             return .handled
         }
-        .onKeyPress(.delete) {
+        .onKeyPress(keys: [.delete, KeyEquivalent("\u{7F}")]) { _ in
             onBackspace()
             return .handled
         }
-        #endif
+        #else
         .onAppear { focusedKey = 1 }
-        #if os(tvOS)
         .task { await FocusRestore.restore($focusedKey, to: 1) }
         #endif
     }
+
+    #if !os(tvOS)
+    /// A keyboard's key: a digit once however long it is held, or Backspace. Whether it was used.
+    private func press(_ key: InputKey, _ modifiers: KeyModifiers, repeats: Bool) -> Bool {
+        if modifiers.command || modifiers.alt { return false }
+        if key == .backspace {
+            onBackspace()
+            return true
+        }
+        guard let digit = key.digitValue?.intValue else { return false }
+        if !repeats { onDigit(digit) }
+        return true
+    }
+    #endif
 
     /// In a tvOS `TrailingPanel`, on its surface.
     private var inPanel: Bool {
@@ -169,7 +204,9 @@ struct PinPad<Header: View>: View {
                 .focusRing(radius: dimens.pinKey / 2)
         }
         .buttonStyle(TileButtonStyle())
+        #if os(tvOS)
         .focused($focusedKey, equals: digit)
+        #endif
         .accessibilityIdentifier("pin.digit.\(digit)")
     }
 }

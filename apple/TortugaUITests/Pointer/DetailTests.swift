@@ -75,8 +75,8 @@ final class DetailTests: TortugaUITestCase {
     /// serves, The Shawshank Redemption (suggested 12+) is above the cap: the movie's page is the blocked page, its lock,
     /// why ("Suggested 12+") and Ask a parent, nothing of the title and no spinner. Ask a parent asks for the parent's
     /// PIN, which allows the title: its page loads. Its ⋯ (always there with Block on this profile, which never has a
-    /// round button of its own) lists Block on this profile, which asks for the PIN again and then shows the blocked
-    /// page again.
+    /// round button of its own) lists Block on this profile, which asks for the PIN again, typed on a keyboard this time,
+    /// and then shows the blocked page again.
     func testKidsProfileAsksAParentThenBlocksTheTitle() throws {
         try launchDev(addon: true, trackers: kidsAgesFromFake, open: Self.opened("detail:movie:tt0111161"), arguments: ["--dev-kids", "2468"])
         require("detail.kidsBlock", timeout: 60, "a title suggested above the kids profile's cap shows the blocked page")
@@ -97,7 +97,13 @@ final class DetailTests: TortugaUITestCase {
         shot("block on this profile in more")
         pickMenuEntry(block)
         require("pin.digit.1", "Block on this profile asks for the parent's PIN")
-        enterPin([2, 4, 6, 8])
+        ready("pin.digit.1")
+        for key in ["2", "4"] { app.typeKey(key, modifierFlags: []) }
+        #if os(macOS)
+        // A wrong digit taken back; XCTest's Backspace reaches an iOS app as no key press.
+        for key in ["7", XCUIKeyboardKey.delete.rawValue] { app.typeKey(key, modifierFlags: []) }
+        #endif
+        for key in ["6", "8"] { app.typeKey(key, modifierFlags: []) }
         requireGone("pin.digit.1", timeout: 30, "the parent's PIN closes the pad")
         require("detail.kidsBlock.action", timeout: 30, "blocked by the parent, the title shows the blocked page again")
         requireGone("detail.play", "blocked by the parent, the title's page goes")

@@ -33,7 +33,7 @@ import XCTest
 /// turned off there stay off back in the first under the English audio picked there, and the French subtitles and
 /// German audio picked then carry past the player's close to the second episode started from the details. Over the
 /// intro of its chapters series' first episode the skip button skips it by a click and, back in the intro by the
-/// timeline, by Return; the credits bring up next (`SkipTestSupport`).
+/// timeline, by Return and by the keypad's Enter; the credits bring up next (`SkipTestSupport`).
 /// With Force frame rate switching on, the H.264 file switches a simulated MacBook Pro display to 47.95 Hz in full
 /// screen only, and the display goes back on leaving full screen and on the player's close
 /// (`testFullScreenSwitchesTheDisplayToTheVideosRateAndBack`).
@@ -495,6 +495,14 @@ extension PlayerTests {
         before = playerPosition() ?? 0
         app.typeKey(.return, modifierFlags: [])
         requireIntroSkipped(from: before, since: start, "Return over Skip intro")
+
+        showControls(video)
+        ready("player.scrub").coordinate(withNormalizedOffset: CGVector(dx: 6 / 60, dy: 0.5)).click()
+        requireSkipButton(Self.skipIntroLabel, timeout: 10, "back in the intro once more the skip button shows")
+        start = Date()
+        before = playerPosition() ?? 0
+        app.typeKey(.enter, modifierFlags: [])
+        requireIntroSkipped(from: before, since: start, "the numeric keypad's Enter over Skip intro")
         requireUpNextAtTheCredits()
     }
 
@@ -515,6 +523,12 @@ extension PlayerTests {
             fail("paused by Space, the position still moved from \(paused) s to \(now) s")
         }
         shot("paused by space")
+        let speed = { self.element("player.speed").value as? String }
+        let normal = speed()
+        app.typeKey("]", modifierFlags: [])
+        if !waitUntil(5, { speed() != normal }) { fail("] leaves the speed at \(normal ?? "nothing")") }
+        app.typeKey(.delete, modifierFlags: [])
+        if !waitUntil(5, { speed() == normal }) { fail("Backspace leaves the speed at \(speed() ?? "nothing"), not \(normal ?? "nothing")") }
         app.typeKey(" ", modifierFlags: [])
         if !waitUntil(5, { (playerPosition() ?? 0) > paused + 0.5 }) { fail("Space again doesn't resume from \(paused) s") }
 
