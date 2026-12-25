@@ -1479,12 +1479,13 @@ class DetailStore internal constructor(
      * profile's settings, and [DetailVideoAction.PLAY] for the library item too (whether the video resumes). A card's
      * menu entry ([DetailVideoAction.PLAY_FROM_START] and the rest) waits for both, runs on [videoId] or else the video
      * Play plays, and for a movie's Trailer plays its first trailer. On a kids profile a [videoId] that isn't one of the
-     * title's counts as none.
+     * title's counts as none, once every addon has answered: the page may yet show the answer of one that lists it.
      */
     private fun openVideo(meta: MetaItem) {
         val profile = profile
         // A link names the title and the video apart, and a kids profile's rules judge the title only.
         val videoId = videoId?.takeIf { kids?.active?.value != true || it in meta.ids || meta.plays(it) }
+        if (videoId == null && this.videoId != null && metaStates.any { it.state == Loadable.Loading }) return
         when (videoAction) {
             DetailVideoAction.STREAMS -> {
                 videoActionDone = true

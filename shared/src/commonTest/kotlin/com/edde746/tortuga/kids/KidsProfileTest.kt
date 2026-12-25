@@ -37,6 +37,7 @@ import com.edde746.tortuga.strings.isolate
 import com.edde746.tortuga.trackers.ids.FixtureMappings
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -457,6 +458,35 @@ class KidsProfileTest {
         assertEquals(TOY_STORY.name, (detail.state.value.body as? DetailBody.Page)?.header?.title)
         assertTrue(w.addonPaths.none { DEADPOOL.id in it }, "nothing asked for the other title: ${w.addonPaths}")
         assertTrue(app.navigator.backStack.value.none { it is Route.Streams && it.videoId == DEADPOOL.id })
+        app.close()
+    }
+
+    /** The first addon, whose answer the page ends up with, is slower than one that doesn't list the video. */
+    @Test
+    fun aVideoOnlyASlowerAddonListsStillOpens() = runTest {
+        val w = kidsWorld()
+        val video = "${BLUEY.id}:1:1"
+        val slow = "https://slow.example.com/manifest.json"
+        val held = CompletableDeferred<Unit>()
+        w.others["slow.example.com"] = {
+            held.await()
+            """{"meta":{"id":"${BLUEY.id}","type":"series","name":"${BLUEY.name}","videos":[{"id":"$video","title":"Magic Xylophone","season":1,"episode":1}]}}"""
+        }
+        w.graph.data.addons.install(
+            w.kids.id, slow, """{"id":"org.example.slow","version":"1.0.0","name":"Slow","types":["series"],"resources":["meta"],"catalogs":[]}""",
+        )
+        w.graph.data.addons.reorder(w.kids.id, listOf(slow, KIDS_ADDON_URL))
+        val app = w.open()
+        app.openLink(DeepLink.Detail("series", BLUEY.id, videoId = video))
+        val detail = app.detailStore(app.navigator.current as Route.Detail)
+        runCurrent()
+        assertEquals(BLUEY.name, (detail.state.value.body as? DetailBody.Page)?.header?.title, "the faster addon's answer")
+        fun opened() = app.navigator.backStack.value.any { it is Route.Streams && it.videoId == video }
+        assertFalse(opened())
+
+        held.complete(Unit)
+        runCurrent()
+        assertTrue(opened())
         app.close()
     }
 

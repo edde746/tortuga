@@ -115,7 +115,10 @@ internal class KidsWorld(private val scope: TestScope, val platform: FakeAppPlat
     /** The release dates of each series' episodes, by id, as the addon's calendar catalog dates them. */
     val episodes = mutableMapOf<String, List<String>>()
 
-    val addon = FakeHttp(scope) { request -> serve(request) }
+    /** Another addon's answer to every request, JSON, by its host. */
+    val others = mutableMapOf<String, suspend () -> String>()
+
+    val addon = FakeHttp(scope) { request -> others[request.url.host]?.let { json(it()) } ?: serve(request) }
 
     /** The addon's requests' paths, in order (`/catalog/movie/family/skip=10.json`). */
     val addonPaths: List<String> get() = addon.requests.map { it.url.encodedPath }
