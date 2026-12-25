@@ -725,6 +725,7 @@ class PlayerStore(
             commitScrub()
             return execute(PlayerCommand.Play)
         }
+        if (pauses(command) && !system) mutableUserPauses.tryEmit(Unit)
         // Paused already, and no room is about to play this player again: the system's pause, or the viewer's while the
         // connection to the room is down, takes no one out of the room and asks the room nothing. Outside its playback
         // the engine still hears it: one that paused only for its lost video surface (Android) would play on with the next.
@@ -733,7 +734,6 @@ class PlayerStore(
             if (watch?.routesControls != true) setPaused(true)
             return
         }
-        if (pauses(command) && !system) mutableUserPauses.tryEmit(Unit)
         // A stop on this device alone ([stopsHereAlone]) is ended by a Play that is this device's alone too.
         val stopped = watch?.takeIf { it.stoppedHere }
         if (stopped != null && command.resumes()) return resumeHere(stopped)

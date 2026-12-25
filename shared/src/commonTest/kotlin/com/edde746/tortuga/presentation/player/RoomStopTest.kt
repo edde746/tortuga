@@ -296,14 +296,22 @@ class RoomStopTest {
         assertEquals(listOf("stop", "resume"), watch.here)
     }
 
-    /** The room is paused already as the connection drops: a Pause then leaves the player in it, which follows its next Play. */
+    /**
+     * The room is paused already as the connection drops: a Pause then leaves the player in it, which follows its next
+     * Play. The OS media controls still hear the viewer's pause, so the end of the call that paused the room plays nothing.
+     */
     @Test
     fun aPauseOfAPausedPlayerWhileTheRoomReconnectsLeavesTheRoomAsItIs() = runTest {
         val watch = FakeWatch(canControl = false, canChangeEpisode = false)
         watch.state.update { it?.copy(pausesHere = true, controlsLocked = "Reconnecting…") }
         Fixture(this, watch).run {
+            var userPauses = 0
+            backgroundScope.launch { player.store.userPauses.collect { userPauses++ } }
             player.engineState { it.copy(paused = true) }
+            runCurrent()
             player.dispatch(PlayerCommand.Pause)
+            runCurrent()
+            assertEquals(1, userPauses)
         }
         assertEquals(emptyList(), watch.here)
         assertEquals(emptyList(), watch.presses)
