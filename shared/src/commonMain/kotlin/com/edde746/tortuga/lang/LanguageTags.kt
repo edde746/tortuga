@@ -7,8 +7,8 @@ package com.edde746.tortuga.lang
  * - mpv reports what the container says: ISO 639-2 codes, terminologic (`deu`) or bibliographic (`ger`, which
  *   Matroska uses), ISO 639-1 codes, or BCP 47 tags (`pt-BR`, Matroska's `LanguageIETF`).
  * - Subtitle addons send ISO 639-2 codes, bibliographic or terminologic (`cze`, `ell`), and OpenSubtitles' own codes
- *   for variants: `pob` (Portuguese, Brazil), `zht` (Chinese, traditional), `ea` (Spanish, Latin America) and a few
- *   legacy ones ([ADDON_CODES]).
+ *   for variants: `pob` (Portuguese, Brazil), `zht` (Chinese, traditional), `spl` or `ea` (Spanish, Latin America) and a
+ *   few more ([ADDON_CODES]).
  * - The profile's language preferences are ISO 639-2 codes (Stremio's).
  */
 internal object LanguageTags {
@@ -37,16 +37,20 @@ internal object LanguageTags {
             "zu:zul"
 
     /**
-     * OpenSubtitles' codes for language variants, and legacy codes still in use: Brazilian Portuguese, traditional
-     * and bilingual Chinese, Latin American Spanish, Montenegrin, and the withdrawn ISO 639-2 codes for Serbian,
-     * Croatian and Moldavian.
+     * OpenSubtitles' codes for language variants, and legacy codes still in use: Brazilian and Mozambican Portuguese,
+     * traditional, Cantonese and bilingual Chinese, Latin American and European Spanish, Montenegrin, and the withdrawn
+     * ISO 639-2 codes for Serbian, Croatian and Moldavian.
      */
     private val ADDON_CODES = mapOf(
         "pob" to "pt-BR",
         "pb" to "pt-BR",
+        "pom" to "pt-MZ",
         "zht" to "zh-Hant",
+        "zhc" to "zh-HK",
         "zhe" to "zh",
         "ea" to "es-419",
+        "spl" to "es-419",
+        "spn" to "es",
         "mne" to "cnr",
         "scc" to "sr",
         "scr" to "hr",
@@ -96,17 +100,44 @@ internal object LanguageTags {
         return primary.length in 2..3 && primary.all { it in 'a'..'z' || it in 'A'..'Z' }
     }
 
-    /** The language subtag of a canonical [tag] (`pt` for `pt-BR`). */
-    fun primary(tag: String): String = tag.substringBefore('-')
+    /** Codes for a language another code names too: the Norwegians, Mandarin (Chinese) and Tagalog (Filipino). */
+    private val SAME_LANGUAGE = mapOf("nb" to "no", "nn" to "no", "cmn" to "zh", "tl" to "fil")
+
+    private val TRADITIONAL_CHINESE = setOf("Hant", "TW", "HK", "MO")
 
     /**
-     * How well [candidate] serves a wish for [wanted] (both canonical tags): 2 for the same tag, 1 for the same
-     * language with another or no region or script (`pt` for `pt-BR`), 0 for another language.
+     * How well [candidate] serves a wish for [wanted] (both canonical tags), from best to none: 4 for the same tag, 3 for
+     * the same variety under another tag (`es-ES` for `es`, `zh-TW` for `zh-Hant`, `nb` for `no`), 2 for the language with
+     * no variety named (`pt` for `pt-BR`), 1 for another variety of it (`es-419` for `es`), 0 for another language.
      */
-    fun match(wanted: String, candidate: String): Int = when {
-        wanted == candidate -> 2
-        primary(wanted) == primary(candidate) -> 1
-        else -> 0
+    fun match(wanted: String, candidate: String): Int {
+        val language = language(candidate)
+        return when {
+            wanted == candidate -> 4
+            language(wanted) != language -> 0
+            variety(wanted) == variety(candidate) -> 3
+            candidate == language -> 2
+            else -> 1
+        }
+    }
+
+    /** The language of a canonical [tag], one code for each ([SAME_LANGUAGE]). */
+    private fun language(tag: String): String = tag.substringBefore('-').let { SAME_LANGUAGE[it] ?: it }
+
+    /**
+     * The variety of its language a canonical [tag] names; the bare language is its home country's (`es` and `es-ES`,
+     * `pt` and `pt-PT`), simplified Chinese and Bokmål. Spanish of any other country is Latin American.
+     */
+    private fun variety(tag: String): String {
+        val language = language(tag)
+        val subtags = tag.split('-').drop(1)
+        return when {
+            language == "no" -> if (tag.startsWith("nn")) "nn" else language
+            language == "zh" -> if (subtags.any { it in TRADITIONAL_CHINESE }) "zh-Hant" else language
+            subtags.isEmpty() || language.uppercase() in subtags -> language
+            language == "es" -> "es-419"
+            else -> tag
+        }
     }
 
     /** Scripts in title case (`Hant`), regions in capitals (`BR`, `419`), anything else lowercase. */
