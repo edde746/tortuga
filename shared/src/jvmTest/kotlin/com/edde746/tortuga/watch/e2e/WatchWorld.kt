@@ -280,13 +280,18 @@ internal class WatchWorld private constructor(
     }
 }
 
-/** A way to the relay at [relayUrl] through a port of its own ([url]), whose connections can be [cut] until it is [mend]ed. */
+/**
+ * A way to the relay at [relayUrl] through a port of its own ([url]), whose connections can go dead unnoticed ([stall]) or
+ * be [cut], until it is [mend]ed.
+ */
 internal class RelayLink(relayUrl: String) : AutoCloseable {
     private val relay = URI(relayUrl)
     private val listening = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
     private val open = CopyOnWriteArrayList<Socket>()
 
     @Volatile private var up = true
+
+    @Volatile private var stalled = false
 
     val url: String = "http://127.0.0.1:${listening.localPort}"
 
@@ -315,13 +320,25 @@ internal class RelayLink(relayUrl: String) : AutoCloseable {
 
     private fun pump(from: Socket, to: Socket) = thread(isDaemon = true, name = "relay-link-pump") {
         try {
-            from.getInputStream().copyTo(to.getOutputStream(), 1024)
+            val input = from.getInputStream()
+            val output = to.getOutputStream()
+            val buffer = ByteArray(1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                if (!stalled) output.write(buffer, 0, count)
+            }
         } catch (e: IOException) {
             // Cut, or closed by the other side.
         } finally {
             from.close()
             to.close()
         }
+    }
+
+    /** Loses all that is sent from now on, either way, with the connections still open. */
+    fun stall() {
+        stalled = true
     }
 
     /** Ends every connection and refuses new ones. */
@@ -333,6 +350,7 @@ internal class RelayLink(relayUrl: String) : AutoCloseable {
 
     /** Takes connections again. */
     fun mend() {
+        stalled = false
         up = true
     }
 

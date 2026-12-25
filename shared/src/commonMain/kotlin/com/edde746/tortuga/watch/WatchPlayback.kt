@@ -151,7 +151,10 @@ internal class WatchPlayback(
      */
     private var hostOutside = false
 
-    /** The file last in the room's playback here, as [sharedSerial] counts it ([holdsOwn]). */
+    /**
+     * The file last in the room's playback here, as [sharedSerial] counts it ([holdsOwn]); one shared from here only once the
+     * room has it, as it may be lost on the way.
+     */
     private var roomsSerial: Int? = null
     private var picks = 0
 
@@ -390,9 +393,13 @@ internal class WatchPlayback(
     /** The party's state changed. */
     fun onState(state: PartyState<RoomFile>) {
         val room = state.room ?: return
+        if (state.media == sentMedia) sharedSerial?.let { roomsSerial = it }
         var keepsOwn = false
+        var lost: OpenedFile? = null
         if (wasHost && !state.isHost) {
             keepsOwn = roomPlayback?.let(::holdsOwn) == true
+            // Shared into a connection that was already down, so the room never had it.
+            if (keepsOwn) lost = roomPlayback?.session?.openedFile?.value?.takeIf { it.serial == sharedSerial }
             sharedSerial = null
             // A trailer or a live stream was never the room's: the room's file doesn't take its place.
             if (keepsOwn && roomPlayback?.session?.info?.value?.let { it.trailer || it.live } == true) unfollow()
@@ -408,6 +415,7 @@ internal class WatchPlayback(
         val epoch = room.epoch
         if (media == null) {
             if (hadMedia && !state.isHost && (attachedTo != null || roomPlayback != null)) {
+                roomPlayback?.let(::detach)
                 unfollow()
                 if (!keepsOwn) host.closePlayer()
             } else if (!state.isHost) {
@@ -429,8 +437,18 @@ internal class WatchPlayback(
             mutableAway.value -= Away.FAILED
             guestTitle = null
             if (media != sentMedia) pullIn(roomMedia(media))
+        } else if (lost != null) {
+            roomPlayback?.let { openedAgain(it, lost) }
         }
         syncChoice()
+    }
+
+    /** [file], open in [active], counts as if it had opened just now: this device no longer hosts, and the room never had it. */
+    private fun openedAgain(active: RoomPlayback, file: OpenedFile) {
+        scope.launch {
+            if (roomPlayback !== active || active.session.openedFile.value != file) return@launch
+            onOpened(active, file, (active.session.engineState.value.durationSeconds * 1000).roundToLong())
+        }
     }
 
     /**
@@ -583,7 +601,8 @@ internal class WatchPlayback(
     private fun followRoom(active: RoomPlayback) {
         if (roomPlayback === active && follow?.isActive == true) return
         unfollow()
-        clearOnReturn = false
+        // A trailer never takes the place of the media the host left.
+        if (!active.session.info.value.trailer) clearOnReturn = false
         roomPlayback = active
         active.player.onChanged = { room.party?.playerChanged() }
         val session = active.session
@@ -768,7 +787,8 @@ internal class WatchPlayback(
     }
 
     private fun attach(active: RoomPlayback, ref: RoomFile) {
-        roomsSerial = active.session.openedFile.value?.serial
+        val serial = active.session.openedFile.value?.serial
+        if (serial != sharedSerial || room.state.value.party.media == sentMedia) roomsSerial = serial
         if (mutableAway.value.isNotEmpty()) return
         val party = room.party ?: return
         // The file this device plays now: recorded from here on (stream history, library, trackers).
