@@ -30,8 +30,10 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * Queries every applicable addon in parallel: at most [concurrency] requests at once, each limited to
- * [perAddonTimeout] once it starts. Every flow emits the full list of per-addon states in plan (installed) order:
+ * Queries every applicable addon in parallel: at most [concurrency] requests at once, half of them to any one addon, so
+ * one that hangs doesn't keep the addons after it from being asked. Each is limited to [perAddonTimeout] once it starts
+ * ([listTimeout] for the Streams list, which shows the other addons' streams meanwhile). One that takes longer gives the
+ * earlier answer its addon lets a failed request fall back to, if there is one. Every flow emits the full list of per-addon states in plan (installed) order:
  * first every addon's, [Loadable.Loading] but where the transport's cache holds the answer, then again after each
  * other addon settles, and completes when all have. One addon's failure only affects its own entry. Collecting again
  * queries again (through the transport's cache).
@@ -46,6 +48,7 @@ class AddonAggregator(
     private val transport: AddonTransport,
     private val concurrency: Int = DEFAULT_CONCURRENCY,
     private val perAddonTimeout: Duration = DEFAULT_TIMEOUT,
+    private val listTimeout: Duration = AddonTransport.REQUEST_TIMEOUT,
 ) {
     init {
         require(concurrency > 0) { "concurrency must be positive" }
@@ -69,7 +72,8 @@ class AddonAggregator(
         load(AggrRequest.streams(type, id).plan(addons), ContentKind.STREAMS)
 
     /**
-     * [streams] with each answer turned into [prepare]'s value (rows, badges) as it arrives, always off the main thread.
+     * [streams] with each answer turned into [prepare]'s value (rows, badges) as it arrives, always off the main thread:
+     * the Streams list's, each addon given [listTimeout].
      * [fresh] (the user's refresh) asks every addon past the transport's cache ([AddonTransport.resource]).
      */
     fun <R> streams(
@@ -79,7 +83,7 @@ class AddonAggregator(
         fresh: Boolean = false,
         prepare: (Descriptor, List<Stream>) -> R,
     ): Flow<List<AddonLoadable<R>>> =
-        load(AggrRequest.streams(type, id).plan(addons), ContentKind.STREAMS, cachedHere = false, prepare, fresh)
+        load(AggrRequest.streams(type, id).plan(addons), ContentKind.STREAMS, cachedHere = false, prepare, fresh, listTimeout)
 
     /**
      * The streams of [videoId] of [meta], as [streams] gives them, after the ones [meta] carries for it
@@ -146,7 +150,7 @@ class AddonAggregator(
             return@flow
         }
         emit(Loadable.Loading)
-        emit(withContext(transport.parseDispatcher) { fetch(addonName, request, kind, fresh = false, prepare) })
+        emit(withContext(transport.parseDispatcher) { fetch(addonName, request, kind, fresh = false, perAddonTimeout, prepare) })
     }
 
     /** [cachedHere]: a cached answer is prepared in the collector's context, in the first emission. [fresh]: past the cache. */
@@ -156,6 +160,7 @@ class AddonAggregator(
         cachedHere: Boolean,
         prepare: (Descriptor, T) -> R,
         fresh: Boolean = false,
+        timeout: Duration = perAddonTimeout,
     ): Flow<List<AddonLoadable<R>>> = channelFlow {
         val states = plan.map { planned ->
             val cached = if (cachedHere && !fresh) transport.cached(planned.request) else null
@@ -166,10 +171,13 @@ class AddonAggregator(
         val lock = Mutex()
         send(states.toList())
         val permits = Semaphore(concurrency)
+        val addonPermits = pending.map { plan[it].addon.transportUrl }.distinct().associateWith { Semaphore(maxOf(1, concurrency / 2)) }
         for (index in pending) {
             launch(transport.parseDispatcher) {
                 val planned = plan[index]
-                val state = permits.withPermit { fetch(planned.addon.manifest.name, planned.request, kind, fresh) { prepare(planned.addon, it) } }
+                val state = addonPermits.getValue(planned.addon.transportUrl).withPermit {
+                    permits.withPermit { fetch(planned.addon.manifest.name, planned.request, kind, fresh, timeout) { prepare(planned.addon, it) } }
+                }
                 update(lock, states, index, state)
             }
         }
@@ -185,9 +193,17 @@ class AddonAggregator(
         send(states.toList())
     }
 
-    private suspend fun <T, R> fetch(addonName: String, request: ResourceRequest, kind: ContentKind<T>, fresh: Boolean, prepare: (T) -> R): Loadable<R> {
+    private suspend fun <T, R> fetch(
+        addonName: String,
+        request: ResourceRequest,
+        kind: ContentKind<T>,
+        fresh: Boolean,
+        timeout: Duration,
+        prepare: (T) -> R,
+    ): Loadable<R> {
         val response = try {
-            withTimeoutOrNull(perAddonTimeout) { transport.resource(request, fresh) }
+            withTimeoutOrNull(timeout) { transport.resource(request, fresh) }
+                ?: transport.staleIfError(request)
                 ?: return Loadable.Error(AddonError.Timeout)
         } catch (e: AddonException) {
             Log.w(TAG, e.cause) { "$addonName: ${describe(request)} failed: ${e.error}" }

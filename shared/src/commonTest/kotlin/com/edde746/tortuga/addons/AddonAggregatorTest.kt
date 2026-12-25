@@ -9,6 +9,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -114,6 +115,56 @@ class AddonAggregatorTest {
         assertEquals(2, maxRunning)
         assertEquals(3_000, currentTime)
         assertTrue(last.all { it.state is Loadable.Ready })
+    }
+
+    /** An addon whose every search list hangs leaves room for the addons after it. */
+    @Test
+    fun oneAddonsRequestsLeaveRoomForTheOthers() = runTest {
+        val client = mockClient { request ->
+            if (request.url.host == "many.example.com") delay(60_000)
+            json("""{"metas":[{"id":"tt1","type":"movie","name":"One"}]}""")
+        }
+        fun catalogs(name: String, count: Int) = Descriptor(
+            Manifest.decode(
+                """{"id":"org.example.$name","version":"1.0.0","name":"$name","types":["movie"],"resources":["catalog"],"catalogs":[""" +
+                    (1..count).joinToString(",") { """{"type":"movie","id":"c$it"}""" } + "]}",
+            ),
+            "https://$name.example.com/manifest.json".transportUrl(),
+        )
+        val plan = AggrRequest.board().plan(listOf(catalogs("many", 9), catalogs("one", 1)))
+        val aggregator = AddonAggregator(AddonTransport(client, parseDispatcher = StandardTestDispatcher(testScheduler)))
+        aggregator.load(plan, ContentKind.METAS).first { states -> states.last().state is Loadable.Ready }
+        assertEquals(0, currentTime)
+    }
+
+    /** The Streams list waits a minute for a slow addon; everything else, automatic play included, half that. */
+    @Test
+    fun onlyTheStreamsListWaitsAMinuteForAnAddon() = runTest {
+        val client = mockClient {
+            delay(45_000)
+            json(streamsBody("https://cdn.example.com/a.mkv"))
+        }
+        val aggregator = AddonAggregator(AddonTransport(client, parseDispatcher = StandardTestDispatcher(testScheduler)))
+        val addons = listOf(streamAddon("a"))
+        assertEquals(Loadable.Error(AddonError.Timeout), aggregator.streams(addons, "movie", movie).last().single().state)
+        assertEquals(30_000, currentTime)
+        assertEquals(Loadable.Ready(1, sent = 1), aggregator.streams(addons, "movie", movie) { _, streams -> streams.size }.last().single().state)
+    }
+
+    /** `staleError` covers an addon that hangs as it does one that fails. */
+    @Test
+    fun anAddonThatHangsGivesTheEarlierAnswerItAllows() = runTest {
+        var hanging = false
+        val client = mockClient {
+            if (hanging) delay(120_000)
+            json(streamsBody("https://cdn.example.com/a.mkv", extra = ""","cacheMaxAge":0,"staleError":3600"""))
+        }
+        val aggregator = AddonAggregator(AddonTransport(client, AddonResponseCache(), backgroundScope, StandardTestDispatcher(testScheduler)))
+        val addons = listOf(streamAddon("a"))
+        val answer = aggregator.streams(addons, "movie", movie).last()
+        hanging = true
+        assertEquals(answer, aggregator.streams(addons, "movie", movie).last())
+        assertEquals(30_000, currentTime)
     }
 
     @Test

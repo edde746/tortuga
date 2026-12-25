@@ -15,6 +15,8 @@ import io.ktor.client.HttpClient
 import io.ktor.client.network.sockets.ConnectTimeoutException
 import io.ktor.client.network.sockets.SocketTimeoutException
 import io.ktor.client.plugins.HttpRequestTimeoutException
+import io.ktor.client.plugins.HttpTimeoutConfig
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.HttpResponse
 import io.ktor.http.isSuccess
@@ -91,14 +93,16 @@ class AddonTransport(
      */
     suspend fun resource(request: ResourceRequest, fresh: Boolean = false): AddonResponse {
         if (!fresh) cached(request)?.let { return it }
-        val url = TransportUrl.resourceUrl(request.base, request.path)
-        val cache = cache ?: return answer(url, request)
         return try {
-            answer(url, request)
+            answer(TransportUrl.resourceUrl(request.base, request.path), request)
         } catch (e: AddonException) {
-            cache.staleIfError(url) ?: throw e
+            staleIfError(request) ?: throw e
         }
     }
+
+    /** The earlier answer to [request] its addon lets a failed request fall back to, a request given up on included. */
+    internal suspend fun staleIfError(request: ResourceRequest): AddonResponse? =
+        cache?.staleIfError(TransportUrl.resourceUrl(request.base, request.path))
 
     /**
      * [request]'s response if [cache] holds a usable one, decoded already: a fresh one, or a stale one while it is
@@ -193,7 +197,8 @@ class AddonTransport(
     }
 
     private suspend fun fetch(url: String, request: ResourceRequest): AddonResponse = withContext(parseDispatcher) {
-        val body = get(url)
+        // An addon may look through many sources before it answers with streams.
+        val body = get(url, slow = request.path.resource == Resources.STREAM)
         val response = try {
             AddonResponse.decode(body, metaAsked = request.path.resource == Resources.META)
         } catch (e: SerializationException) {
@@ -208,17 +213,22 @@ class AddonTransport(
         response
     }
 
-    private suspend fun get(url: String): String = exchange(url) { response ->
+    private suspend fun get(url: String, slow: Boolean = false): String = exchange(url, slow) { response ->
         val body = response.readBody { it.readBuffer(MAX_BODY_BYTES + 1) }
         if (body.size > MAX_BODY_BYTES) throw AddonException(AddonError.InvalidResponse("longer than $MAX_BODY_BYTES bytes"))
         body.readString()
     }
 
-    /** A GET of [url] whose successful response [read] takes; any failure is an [AddonException]. */
-    private suspend fun <T : Any> exchange(url: String, read: suspend (HttpResponse) -> T): T {
+    /**
+     * A GET of [url] whose successful response [read] takes; any failure is an [AddonException]. With [slow] only
+     * [REQUEST_TIMEOUT] limits the wait for the first byte, not the client's socket timeout.
+     */
+    private suspend fun <T : Any> exchange(url: String, slow: Boolean = false, read: suspend (HttpResponse) -> T): T {
         try {
             return withTimeoutOrNull(REQUEST_TIMEOUT) {
-                client.prepareGet(url).execute { response ->
+                client.prepareGet(url) {
+                    if (slow) timeout { socketTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS }
+                }.execute { response ->
                     if (!response.status.isSuccess()) throw AddonException(AddonError.Http(response.status.value))
                     read(response)
                 }
@@ -240,8 +250,8 @@ class AddonTransport(
 
     companion object {
         /**
-         * How long one request may take, its body included: twice the wait of [AddonAggregator]'s callers, so an answer
-         * still reaches a caller that joined the request late.
+         * How long one request may take, its body included: as long as the Streams list waits, and twice the wait of
+         * [AddonAggregator]'s other callers, so an answer still reaches a caller that joined the request late.
          */
         val REQUEST_TIMEOUT: Duration = 60.seconds
 
