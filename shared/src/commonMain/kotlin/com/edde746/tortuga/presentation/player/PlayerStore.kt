@@ -91,11 +91,11 @@ import kotlin.time.TimeSource
  * - On a touch screen Lock screen in the options menu ([PlayerCommand.LockScreen]) locks the screen against stray
  *   touches ([PlayerUiState.screenLock]): the menu and the controls hide and stay hidden, and no tap,
  *   double tap, swipe, pinch or hold on the video acts. A tap shows the unlock button for [UNLOCK_PROMPT], or hides
- *   it; a finger held on it for [UNLOCK_HOLD] unlocks and shows the controls ([PlayerCommand.UnlockHold]), and one
- *   lifted sooner, moved or joined by a second finger leaves the button up for [UNLOCK_PROMPT] again (a second finger
- *   hides it); a screen reader's press unlocks at once ([PlayerCommand.UnlockPress]). Keys, the system's media
- *   controls and picture in picture work as ever, Back leaves the
- *   player, and the lock lasts through the next episodes until the player closes.
+ *   it (while an assistive technology runs it stays); a finger held on it for [UNLOCK_HOLD] unlocks and shows the
+ *   controls ([PlayerCommand.UnlockHold]), and one lifted sooner, moved or joined by a second finger leaves the button
+ *   up for [UNLOCK_PROMPT] again (a second finger hides it); a screen reader's press unlocks at once
+ *   ([PlayerCommand.UnlockPress]). Keys, the system's media controls and picture in picture work as ever, Back leaves
+ *   the player, and the lock lasts through the next episodes until the player closes.
  * - Up next ([UpNextPrompt]) comes up where the video's credits start (from its chapters, [SkipSegments]) and otherwise
  *   the profile's countdown ([NextEpisode.countdownSeconds]) before the end, as one button with the next episode's code
  *   and name; with the session's [NextEpisode.autoplay] on it counts down played time and then plays the next episode,
@@ -458,11 +458,13 @@ class PlayerStore(
             unlockHold?.cancel()
             unlockHold = null
         }
-        lockJob = if (stage == UnlockStage.HIDDEN) {
+        // The button is all an assistive technology finds on a locked screen: it stays while one runs.
+        if (assistiveTechnology) lock = UnlockStage.SHOWN
+        lockJob = if (stage == UnlockStage.HIDDEN || assistiveTechnology) {
             null
         } else {
             scope.launch {
-                delay(UNLOCK_PROMPT)
+                delay(UNLOCK_PROMPT.coerceAtLeast(controlsTimeout))
                 update { if (lock != null) lock = UnlockStage.HIDDEN }
             }
         }
@@ -573,16 +575,19 @@ class PlayerStore(
     /**
      * An assistive technology that moves through the controls one at a time started or stopped: VoiceOver or Switch
      * Control on Apple's platforms, TalkBack, Switch Access or Voice Access on Android. While one runs the controls stay
-     * up, and the prompt button with them past its first seconds: no timer takes away the control the viewer is
-     * reaching.
+     * up, and the prompt button with them past its first seconds, or on a locked screen the unlock button: no timer
+     * takes away the control the viewer is reaching.
      */
     fun onAssistiveTechnologyChanged(running: Boolean) {
-        if (running != assistiveTechnology) update { assistiveTechnology = running }
+        if (running == assistiveTechnology) return
+        update { assistiveTechnology = running }
+        // Shown for it, or its timer started once it stopped.
+        if (lock != null) setUnlock(UnlockStage.SHOWN)
     }
 
     /**
      * The time the viewer asked to have for acting on controls that go away by themselves (Android's Time to take
-     * action), zero when they asked for none: the controls hide by themselves no sooner than that.
+     * action), zero when they asked for none: the controls and the unlock button hide by themselves no sooner than that.
      */
     fun onControlsTimeoutChanged(timeout: Duration) {
         if (timeout == controlsTimeout) return

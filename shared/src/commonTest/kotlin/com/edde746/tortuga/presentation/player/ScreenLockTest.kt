@@ -166,6 +166,21 @@ class ScreenLockTest {
     }
 
     @Test
+    fun theUnlockButtonStaysForAnAssistiveTechnologyAndTheTimeTheViewerAskedFor() = locked {
+        advance(3.seconds)
+        assertNull(state.screenLock?.unlock)
+        store.onAssistiveTechnologyChanged(true)
+        advance(60.seconds)
+        assertNotNull(state.screenLock?.unlock, "shown as one starts, and there to be reached")
+        store.onControlsTimeoutChanged(10.seconds)
+        store.onAssistiveTechnologyChanged(false)
+        advance(9.seconds)
+        assertNotNull(state.screenLock?.unlock)
+        advance(1.seconds)
+        assertNull(state.screenLock?.unlock)
+    }
+
+    @Test
     fun aScreenReadersPressOnTheShownButtonUnlocksAtOnce() = locked {
         advance(3.seconds)
         dispatch(PlayerCommand.UnlockPress)
