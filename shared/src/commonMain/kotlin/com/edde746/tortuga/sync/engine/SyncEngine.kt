@@ -96,7 +96,8 @@ data class SyncEngineConfig(
  *    last one ended. Held records are pulled again (from the stored cursor; applying a record twice changes nothing)
  *    by the first pull after a restart, an update included, and once this device's clock reaches the time a record
  *    refused for drift is accepted from; while one is refused for drift the status says a clock is wrong
- *    ([SyncStatus.Failure.CLOCK_WRONG]).
+ *    ([SyncStatus.Failure.CLOCK_WRONG]). After the last page, unless a record is held back, what a deleted profile
+ *    still owns becomes tombstones ([com.edde746.tortuga.data.sync.SyncStore.deleteOrphans]).
  * 2. Push: dirty records oldest first (by HLC, then record id), in batches of at most
  *    [SyncProtocol.MAX_WRITES_PER_PUSH] writes and under [SyncProtocol.MAX_REQUEST_BYTES]. Accepted writes are
  *    acknowledged; a stale write's current record is merged (furthest progress wins, else last writer by HLC), which
@@ -557,6 +558,8 @@ class SyncEngine internal constructor(
                             held = minOf(held ?: before, before)
                         }
                     }
+                    // Not while a record is held back: it may be the edit that brings its profile back.
+                    if (!page.hasMore && held == null) data.sync.deleteOrphans()
                     data.syncState.setPullCursor(target.accountId, held ?: page.cursor, pageHistory)
                 }
                 history = pageHistory

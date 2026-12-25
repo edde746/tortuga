@@ -147,7 +147,8 @@ class ProfileRepository internal constructor(private val db: Db) {
             val row = q.profileQueries.selectLive(profileId).executeAsOneOrNull() ?: return@write
             val hlc = tick().toString()
             q.profileQueries.upsert(row.copy(hlc = hlc, dirty = true, deleted = true))
-            dropProfileLocalData(profileId, hlc)
+            tombstoneProfileRecords(profileId, hlc)
+            dropProfileLocalData(profileId)
         }
     }
 
@@ -162,12 +163,11 @@ class ProfileRepository internal constructor(private val db: Db) {
 }
 
 /**
- * Removes what this device keeps for a deleted profile, its synced records included ([tombstoneProfileRecords]). Runs
- * for a local delete and for a profile tombstone pulled from another device. Downloads it owned alone go with their
- * files once the download manager sees them without owners.
+ * Removes what only this device keeps for a deleted profile. Runs for a local delete and for a profile tombstone
+ * pulled from another device; its synced records go through [tombstoneProfileRecords]. Downloads it owned alone go with
+ * their files once the download manager sees them without owners.
  */
-internal fun Tx.dropProfileLocalData(profileId: String, hlc: String = tick().toString()) {
-    tombstoneProfileRecords(profileId, hlc)
+internal fun Tx.dropProfileLocalData(profileId: String) {
     q.trackerQueries.deleteAccountsForProfile(profileId)
     q.trackerQueries.deleteQueuedForProfile(profileId)
     dropProfileDownloads(profileId)
@@ -180,10 +180,10 @@ internal fun Tx.dropProfileLocalData(profileId: String, hlc: String = tick().toS
 }
 
 /**
- * Tombstones every live record a deleted profile still owns here: all of them for a local delete; for one from another
- * device, those it didn't have (made here meanwhile), so that none outlives the profile on the server.
+ * Tombstones at [hlc] every live record a deleted profile still owns here: all of them for a local delete; for one from
+ * another device, those that device didn't have (`SyncStore.deleteOrphans`).
  */
-internal fun Tx.tombstoneProfileRecords(profileId: String, hlc: String = tick().toString()) {
+internal fun Tx.tombstoneProfileRecords(profileId: String, hlc: String) {
     q.addonQueries.selectList(profileId).executeAsOneOrNull()?.takeIf { !it.deleted }?.let {
         q.addonQueries.upsertList(it.copy(hlc = hlc, dirty = true, deleted = true))
     }

@@ -188,6 +188,58 @@ class SyncEngineTest {
     }
 
     @Test
+    fun aDeletedProfilesTombstonesArentPushedAgainByTheDeviceThatPullsThem() = runTest {
+        val (phone, tv) = pair(SyncEngineConfig(pullLimit = 2))
+        phone.use {
+            tv.use {
+                val profile = phone.data.profiles.create("Wednesday", null)
+                phone.data.addons.replaceAll(profile.id, listOf(AddonDescriptor("https://addon.example/manifest.json", "{}")))
+                phone.data.library.addToLibrary(profile.id, movie())
+                phone.data.streamHistory.record(profile.id, "tt1", "tt1", "{}", "https://addon.example/manifest.json")
+                phone.data.settings.set(profile.id, ProfileSetting.BingeWatching, false)
+                phone.sync()
+                tv.sync()
+
+                testScheduler.advanceTimeBy(1_000)
+                phone.data.profiles.delete(profile.id)
+                phone.sync()
+                server.pushes.clear()
+                tv.sync()
+                assertEquals(emptyList(), server.pushes.flatMap { it.writes }.map { it.recordId })
+                assertNull(tv.data.library.item(profile.id, "tt0111161"))
+                assertNull(tv.data.streamHistory.lastStream(profile.id, "tt1", "tt1"))
+            }
+        }
+    }
+
+    @Test
+    fun aProfileALaterEditBringsBackKeepsTheRecordsThatArriveBeforeIt() = runTest {
+        val (phone, tv) = pair(SyncEngineConfig(pullLimit = 2))
+        phone.use {
+            tv.use {
+                val profile = phone.data.profiles.create("Wednesday", null)
+                phone.sync()
+                tv.sync()
+                phone.data.profiles.delete(profile.id)
+                phone.sync()
+
+                // The TV, which hasn't heard of it, adds more than a page of titles and then renames the profile.
+                testScheduler.advanceTimeBy(1_000)
+                val titles = listOf("tt1", "tt2", "tt3")
+                titles.forEach { tv.data.library.addToLibrary(profile.id, movie(it)) }
+                tv.data.profiles.rename(profile.id, "Thursday")
+                tv.sync()
+                phone.sync()
+                tv.sync()
+                for (device in listOf(phone, tv)) {
+                    assertEquals(listOf("Thursday"), device.data.profiles.profiles().map { it.name }, device.name)
+                    for (title in titles) assertNotNull(device.data.library.item(profile.id, title), "${device.name}: $title")
+                }
+            }
+        }
+    }
+
+    @Test
     fun aTrackerSwitchTurnedOffOnOneDeviceIsOffOnTheOtherAndEachSwitchKeepsItsOwnChange() = runTest {
         val (phone, tv) = pair()
         phone.use {

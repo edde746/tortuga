@@ -36,6 +36,16 @@ SELECT * FROM profile WHERE profile_id = ? AND deleted = 0;
 select:
 SELECT * FROM profile WHERE profile_id = ?;
 
+-- The deleted profiles that still own a live synced record here.
+selectDeletedWithRecords:
+SELECT profile_id FROM profile WHERE deleted = 1 AND (
+    EXISTS (SELECT 1 FROM addon_list WHERE addon_list.profile_id = profile.profile_id AND addon_list.deleted = 0)
+    OR EXISTS (SELECT 1 FROM library_item WHERE library_item.profile_id = profile.profile_id AND library_item.deleted = 0)
+    OR EXISTS (SELECT 1 FROM stream_history WHERE stream_history.profile_id = profile.profile_id AND stream_history.deleted = 0)
+    OR EXISTS (SELECT 1 FROM setting WHERE setting.profile_id = profile.profile_id AND setting.deleted = 0)
+    OR EXISTS (SELECT 1 FROM stream_pick WHERE stream_pick.profile_id = profile.profile_id AND stream_pick.deleted = 0)
+);
+
 upsert:
 INSERT OR REPLACE INTO profile VALUES ?;
 

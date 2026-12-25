@@ -101,6 +101,7 @@ class SyncStoreTest {
             assertEquals(emptyList(), sync.applyRemote(current))
         }
         assertEquals(emptyList(), sync.applyRemote(server.pull(cursors[this] ?: 0)))
+        sync.deleteOrphans()
         cursors[this] = server.version
     }
 
