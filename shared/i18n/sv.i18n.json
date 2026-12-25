@@ -1452,7 +1452,7 @@
       "trending": "Trendar",
       "planToWatch": "Planerar att se",
       "planning": "Planerat",
-      "airing": "Sänds nu",
+      "airing": "Pågående serier",
       "list": "Lista",
       "unreachable": "Kunde inte nå ${service}.",
       "signedOut": "${service} loggade ut dig. Anslut igen i Inställningar.",
