@@ -1885,6 +1885,10 @@ class TortugaUITestCase: XCTestCase {
     @discardableResult
     func scrolledInside(_ target: XCUIElement, over container: XCUIElement? = nil, up: Bool = false, steps: Int = 15) -> Bool {
         let window = windowFrame
+        #if os(iOS)
+        // Where the last scroll left the target under the top bars: still there after another, its page ends there.
+        var underBars: CGRect?
+        #endif
 
         for step in 0...steps {
             // Read at each step: a sheet's list moves as it is pulled up.
@@ -1895,7 +1899,16 @@ class TortugaUITestCase: XCTestCase {
             // row out of sight, whose empty frame (at the screen's top or bottom) says nothing of where it lies.
             var outside: CGFloat?
             if let shown, !shown.frame.isEmpty {
+                #if os(iOS)
+                // Hittable holds under the status bar too, where a tap at the target's middle scrolls the list to its
+                // top instead (Settings' Playback, scrolled up from below the list's end).
+                if lies(target, shown, inside: inside) {
+                    guard underBars != shown.frame, middleUnderTopBars(shown, in: window) else { return true }
+                    underBars = shown.frame
+                }
+                #else
                 if lies(target, shown, inside: inside) { return true }
+                #endif
                 if shown.frame.minY < inside.lowerBound {
                     towardTop = true
                     outside = inside.lowerBound - shown.frame.minY
@@ -2011,6 +2024,13 @@ class TortugaUITestCase: XCTestCase {
               bar.frame.minY > window.midY
         else { return nil }
         return bar.frame.minY
+    }
+
+    /// Whether `shown`'s middle, where a tap lands, lies under the bars over the top of its screen (`topBarsBottom`,
+    /// read for the window's top quarter alone).
+    private func middleUnderTopBars(_ shown: any XCUIElementSnapshot, in window: CGRect) -> Bool {
+        guard shown.frame.midY < window.minY + window.height / 4, let bar = topBarsBottom(over: shown, in: window) else { return false }
+        return shown.frame.midY < bar
     }
 
     /// The bottom of the bars over the top of `shown`'s screen, else nil: its navigation bar and iPad's floating tab
