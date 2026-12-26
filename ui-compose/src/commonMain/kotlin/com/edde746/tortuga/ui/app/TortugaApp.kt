@@ -225,14 +225,15 @@ internal fun AppContent(app: AppSession) {
                                 popTransitionSpec = { if (tv) EnterTransition.None togetherWith fadeOut(tween(180)) else fadeIn(tween(SCREEN_FADE_IN_MILLIS)) togetherWith fadeOut(tween(180)) },
                                 predictivePopTransitionSpec = { fadeIn(tween(SCREEN_FADE_IN_MILLIS)) togetherWith fadeOut(tween(180)) },
                                 entryProvider = { route ->
-                                    val focusGate = Modifier.focusGate { focusScreen == route }
                                     if (route == Route.Player) {
-                                        NavEntry(route, contentKey = screenKey(route), metadata = PlayerOpensAtOnce) { Box(focusGate) { RouteContent(app, route) } }
+                                        NavEntry(route, contentKey = screenKey(route), metadata = PlayerOpensAtOnce) {
+                                            Box(Modifier.focusGate { focusScreen == route }) { RouteContent(app, route) }
+                                        }
                                     } else {
                                         NavEntry(route, contentKey = screenKey(route)) {
                                             // Focus that drops on the screen goes back into it (the player has a home of its own).
                                             val screenFocus = remember { ScreenFocus { focusScreen == route } }
-                                            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).then(screenFocus.modifier).then(focusGate)) {
+                                            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).screenFocus(screenFocus)) {
                                                 CompositionLocalProvider(LocalScreenFocus provides screenFocus) { RouteContent(app, route) }
                                             }
                                         }
@@ -269,6 +270,14 @@ internal fun AppContent(app: AppSession) {
         }
     }
 }
+
+/**
+ * A screen of the back stack, focus dropping in which goes back into it ([focus]), and which takes focus only while it
+ * is the one on view. The gate is around [ScreenFocus]'s own hold on focus too: a screen on its way out whose focused
+ * element went (a lobby's code field, as its room opens the player) would else take focus from the screen over it, and
+ * lose it for both as it left.
+ */
+internal fun Modifier.screenFocus(focus: ScreenFocus): Modifier = focusGate(focus.onView).then(focus.modifier).focusGroup()
 
 /**
  * A link nothing on this device opens ([AppOverlay.OpenOnPhone]): its QR code for a phone's camera, what to do with it,
