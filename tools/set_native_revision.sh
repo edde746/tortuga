@@ -13,9 +13,9 @@
 # Android has no pin here: mpv-build's mpv-engine-android library, at the engine's version in gradle/libs.versions.toml,
 # brings its runtime as dev.edde746:mpv-android from mpv-build's Maven repository.
 #
-# Every platform is on d64e07d, the binaries of mpv-build's 0.2.2 release (Windows' libmpv-2.dll beside the Vulkan
-# loader it imports). Linux's libmpv links libstdc++, which libplacebo's std::from_chars calls on the user shader path
-# need (mpv-build #34; before it, SteamOS 3.8 failed the first shader with an undefined symbol).
+# Windows' libmpv-2.dll comes beside the Vulkan loader it imports. Linux's libmpv links libstdc++, which libplacebo's
+# std::from_chars calls on the user shader path need (mpv-build #34; before it, SteamOS 3.8 failed the first shader
+# with an undefined symbol).
 #
 # mpv-build.lock.json schema (JSON has no comments):
 #   {
