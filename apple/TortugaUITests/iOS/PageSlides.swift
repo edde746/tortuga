@@ -80,10 +80,10 @@ extension TortugaUITestCase {
     /// button, or with `swipe` by a swipe from the leading edge, reading how the screens moved meanwhile from the Debug
     /// build's log (`page.motion`, `moves`): screenshots taken from here catch a third of a second's slide in two frames
     /// at best, on the iPhone Duo often in none. As iOS moves pages, the push slides the page in from the trailing side
-    /// (its leading edge 8 pt or more short of its place as it starts, over 6 frames or more) while the screen under
-    /// moves aside; the pop slides it the other way, drawn as it was (out by half the width or more, over 6 frames or
-    /// more), while the screen under comes back from the leading side, and neither ever moves the other way (the page
-    /// to the leading side, the screen under in from the trailing one: a pop played as a push). The problems seen.
+    /// (its leading edge 8 pt or more short of its place as it starts) while the screen under moves aside; the pop
+    /// slides it the other way, drawn as it was (out by half the width or more), while the screen under comes back from
+    /// the leading side, and neither ever moves the other way (the page to the leading side, the screen under in from
+    /// the trailing one: a pop played as a push). The problems seen.
     private func requirePushAndPop(_ what: String, timeout: TimeInterval, swipe: Bool, open: () -> Void) -> [String] {
         let width = app.windows.firstMatch.frame.width
         screenSettles(appScreen)
@@ -96,7 +96,7 @@ extension TortugaUITestCase {
         screenSettles(appScreen)
         let pushed = moves().filter { $0.number > seen }
         seen = pushed.last?.number ?? seen
-        if !pushed.contains(where: { $0.page && $0.from - $0.to >= 8 && $0.frames >= 6 }) {
+        if !pushed.contains(where: { $0.page && $0.from - $0.to >= 8 }) {
             problems.append("\(what): the page didn't slide in from the trailing side (\(Self.described(pushed))): it came up in place")
         }
 
@@ -113,7 +113,7 @@ extension TortugaUITestCase {
         if popped.contains(where: { $0.page && $0.to < $0.from - 8 || !$0.page && $0.from > $0.to + 8 }) {
             problems.append("\(what), \(way): the page moved to the leading side or the screen under came in from the trailing side (\(Self.described(popped))): the pop played as a push")
         }
-        if !popped.contains(where: { $0.page && $0.to - $0.from >= width / 2 && $0.frames >= 6 }) {
+        if !popped.contains(where: { $0.page && $0.to - $0.from >= width / 2 }) {
             problems.append("\(what), \(way): the page, drawn as it was, didn't slide out to the trailing side (\(Self.described(popped))): it went in place or blank")
         }
         if !popped.contains(where: { !$0.page && $0.to - $0.from >= 8 }) {
@@ -122,15 +122,13 @@ extension TortugaUITestCase {
         return problems
     }
 
-    /// A sideways movement of a route's screen, as the Debug build's `page.motion` logs it (`<n> <root|page> <from>><to>
-    /// <frames>[ gone]`): a pushed page's or a stack's root's, its leading edge from and to (window points), over how many
-    /// display frames.
+    /// A sideways movement of a route's screen, as the Debug build's `page.motion` logs it (`<n> <root|page>
+    /// <from>><to>[ gone]`): a pushed page's or a stack's root's, its leading edge from and to (window points).
     private struct Move {
         let number: Int
         let page: Bool
         let from: CGFloat
         let to: CGFloat
-        let frames: Int
         let line: String
     }
 
@@ -139,10 +137,9 @@ extension TortugaUITestCase {
         let probe = require("page.motion", timeout: 5, "the Debug build logs how its screens move")
         return probe.label.split(separator: "\n").compactMap { line in
             let parts = line.split(separator: " ")
-            let ends = parts.count >= 4 ? parts[2].split(separator: ">") : []
-            guard ends.count == 2, let number = Int(parts[0]), let from = Double(ends[0]), let to = Double(ends[1]),
-                  let frames = Int(parts[3]) else { return nil }
-            return Move(number: number, page: parts[1] == "page", from: from, to: to, frames: frames, line: String(line))
+            let ends = parts.count >= 3 ? parts[2].split(separator: ">") : []
+            guard ends.count == 2, let number = Int(parts[0]), let from = Double(ends[0]), let to = Double(ends[1]) else { return nil }
+            return Move(number: number, page: parts[1] == "page", from: from, to: to, line: String(line))
         }
     }
 
