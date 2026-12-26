@@ -11,10 +11,12 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -109,6 +111,22 @@ class SettingsScreenTest {
         state = state.copy(section = null)
         waitForIdle()
         assertEquals(left, placed[row], "$row back from its section")
+    }
+
+    /** Back from a section pushed over the list gives focus to the row that opened it, not to the first section's. */
+    @Test
+    fun backFromASectionFocusesItsRow() = runComposeUiTest {
+        var state by mutableStateOf(reading.copy(profile = developer, section = null))
+        settings(400.dp, probe = null) { state }
+        val opened = state.sections[2]
+        onNodeWithText(opened.title).requestFocus()
+        onNodeWithText(opened.title).assertIsFocused()
+
+        state = state.copy(section = opened.section)
+        waitForIdle()
+        state = state.copy(section = null)
+        waitForIdle()
+        onNodeWithText(opened.title).assertIsFocused()
     }
 
     /** Settings on a [width] × 480 dp desktop window showing [state], its harness names' bounds going to [probe]. */

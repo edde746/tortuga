@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -126,6 +127,8 @@ fun SettingsScreen(
     // Outside the pages: back from a section pushed over the list finds the list scrolled where it was left, not at
     // its top.
     val listState = rememberLazyListState()
+    // Keeps what the list saves while a section is pushed over it: back gives focus to the row that opened it.
+    val pages = rememberSaveableStateHolder()
     BoxWithConstraints(modifier.fillMaxSize()) {
         val wide = !tv && maxWidth >= 840.dp
         // About a third of the width, so a section's summary takes two lines at most where there is room.
@@ -153,7 +156,9 @@ fun SettingsScreen(
                     }
                 }
             }
-            shown == null -> SectionList(state, selected = null, canManageProfiles, onOpen, onEditProfile, onManageProfiles, listState, Modifier.fillMaxSize())
+            shown == null -> pages.SaveableStateProvider("sections") {
+                SectionList(state, selected = null, canManageProfiles, onOpen, onEditProfile, onManageProfiles, listState, Modifier.fillMaxSize())
+            }
             else -> {
                 SystemBackHandler(onBack = onClose)
                 // Composed after the section's, so the system's back closes the page first.
