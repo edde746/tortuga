@@ -25,23 +25,33 @@ import UIKit
 ///   smallest text size to the largest) finds none of their text cut short;
 /// - at the largest text size a card whose title is one word wider than the card (the test addon's
 ///   TortugaLongWordTest, in the Library) shows the word whole on its caption's one line, not split across its two;
-/// - the header row's 32 pt controls take a press 5 pt past their glass, inside Apple's 44 pt touch target: under
-///   Library's view menu its options open, and on iPhone under the Calendar button (in the row there) the calendar;
+/// - the header row's 32 pt controls take a press 5 pt past their glass, inside Apple's 44 pt touch target, over an
+///   empty page and over a title's card: under Library's view menu, type and sort their options open, and on iPhone
+///   under the Calendar button (in the row there) the calendar;
 /// - with the type and the sort beside Library's view menu, a tap on its first entry, which opens over them, takes it.
 extension BrowseTests {
     func testHeaderControlsTakePressesPastTheirGlass() throws {
-        try launchDev(open: ["library"])
-        pressPastGlass("library.view")
-        let option = element("library.view.option.0")
-        if !option.exists(within: 5) { fail("a press 5 pt under the view menu's glass doesn't open its options") }
-        shot("view menu pressed under its glass")
-        if option.exists { pickMenuEntry(option) }
-        requireGone("library.view.option.0", "picking the shown view closes the menu")
-        if isPad { return }
-        pressPastGlass("library.calendar")
-        let calendar = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN {'calendar.month', 'calendar.loading', 'calendar.empty'}"))
-        if !calendar.firstMatch.exists(within: 10) { fail("a press 5 pt under the Calendar button's glass doesn't open the calendar") }
-        shot("calendar button pressed under its glass")
+        let pages = [
+            ("an empty library", ["library.view"], []),
+            ("a title's card", ["library.view", "library.type", "library.sort"], ["--dev-library", "movie:tortuga-remux"]),
+        ]
+        for (page, filters, arguments) in pages {
+            try launchDev(addon: !arguments.isEmpty, open: ["library"], arguments: arguments)
+            require(filters.last!, timeout: 30, "the header row over \(page) shows its filters")
+            for id in filters {
+                pressPastGlass(id)
+                let option = element("\(id).option.0")
+                if !option.exists(within: 5) { return fail("over \(page) a press 5 pt under \(id)'s glass doesn't open its options") }
+                shot("\(id) pressed under its glass over \(page)")
+                pickMenuEntry(option)
+                requireGone("\(id).option.0", "picking the shown option closes the menu")
+            }
+            if isPad { continue }
+            pressPastGlass("library.calendar")
+            let calendar = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN {'calendar.month', 'calendar.loading', 'calendar.empty'}"))
+            if !calendar.firstMatch.exists(within: 10) { fail("over \(page) a press 5 pt under the Calendar button's glass doesn't open the calendar") }
+            shot("calendar button pressed under its glass over \(page)")
+        }
     }
 
     func testAFilterMenusEntryOverTheFiltersBesideItTakesATap() throws {

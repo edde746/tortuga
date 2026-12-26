@@ -121,7 +121,8 @@ extension View {
     /// A header row control's label padded `HeaderMetrics.hitSlop` all round, the whole of it taking presses: a `Menu`
     /// takes presses in its own frame alone, which a label's content shape reaching past it doesn't widen (iOS 27.0), so
     /// the frame grows instead. Its glass is drawn inset by as much (`glassCapsule(inset:)`, `glassCircle(inset:)`), at
-    /// the size it was, and the control is laid out at the glass's size (`headerHitTargetPlaced`).
+    /// the size it was, with a content shape of its own (what glass is drawn around takes no press past the glass: one
+    /// there opened the card under the row), and the control is laid out at the glass's size (`headerHitTargetPlaced`).
     func headerHitTarget() -> some View {
         padding(HeaderMetrics.hitSlop).contentShape(Rectangle())
     }
@@ -548,6 +549,7 @@ private struct ActionLabelStyle: LabelStyle {
                 .padding(.vertical, HeaderMetrics.controlInset)
                 .headerHitTarget()
                 .glassCapsule(inset: HeaderMetrics.hitSlop)
+                .contentShape(Rectangle())
         } else {
             Square {
                 ZStack {
@@ -558,6 +560,7 @@ private struct ActionLabelStyle: LabelStyle {
             }
             .headerHitTarget()
             .glassCircle(inset: HeaderMetrics.hitSlop)
+            .contentShape(Rectangle())
         }
     }
 }

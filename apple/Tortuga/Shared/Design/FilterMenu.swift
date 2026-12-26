@@ -83,6 +83,7 @@ struct FilterMenu: View {
         #if os(iOS)
         // The glass drawn at the capsule's size inside the touch target, the menu laid out at the glass's size.
         .glassCapsule(menu: true, inset: HeaderMetrics.hitSlop)
+        .contentShape(Rectangle())
         .headerHitTargetPlaced()
         #else
         .roundGlassControl(.capsule, menu: true)
