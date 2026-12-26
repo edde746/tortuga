@@ -312,8 +312,9 @@ struct ColumnNotice: View {
 }
 
 /// A short code to read out or type elsewhere (`ABCD-EFGH`), large and monospaced, on one line (smaller where the
-/// width beside a QR code is short, as on the Mac); VoiceOver spells it out one character at a time rather than read
-/// it as words. `id` is its accessibility identifier, the Compose UI's probe name for the same code (`link.code`).
+/// width beside a QR code is short, as on the Mac, never for a page too tall for the screen, which scrolls); VoiceOver
+/// spells it out one character at a time rather than read it as words. `id` is its accessibility identifier, the
+/// Compose UI's probe name for the same code (`link.code`).
 struct CodeText: View {
     let code: String
     let id: String
@@ -325,6 +326,7 @@ struct CodeText: View {
             .tracking(4)
             .lineLimit(1)
             .minimumScaleFactor(0.5)
+            .fixedSize(horizontal: false, vertical: true)
             #if !os(tvOS)
             .textSelection(.enabled)
             #endif

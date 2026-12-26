@@ -152,8 +152,9 @@ struct SignInScreen: View {
     }
 }
 
-/// "Use your own server" and, on a server of one's own, "Use the Tortuga server": text buttons side by side (glass
-/// ones on tvOS, one above the other so Down reaches each).
+/// "Use your own server" and, on a server of one's own, "Use the Tortuga server": text buttons side by side, one under
+/// the other where they don't fit whole (German on iPhone); glass ones on tvOS, always one above the other so Down
+/// reaches each.
 private struct ServerLinks: View {
     let custom: Bool
     let onEdit: () -> Void
@@ -164,7 +165,7 @@ private struct ServerLinks: View {
         #if os(tvOS)
         let layout = AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
         #else
-        let layout = AnyLayout(HStackLayout(spacing: 20))
+        let layout = FittingRow(spacing: 20, wraps: true)
         #endif
         layout {
             ActionButton(title: signIn.useOwnServer, id: "signIn.server.edit", prominence: .plain, fullWidth: false, action: onEdit)

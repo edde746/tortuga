@@ -232,12 +232,13 @@ private struct AddProfileButton: View {
                     .frame(width: dimens.avatar, height: dimens.avatar)
                     .overlay { Image(systemName: "plus").font(.largeTitle).accessibilityHidden(true) }
                     .focusRing(radius: dimens.avatar / 2)
+                // On two lines where the avatar's column is too narrow for it ("Profil hinzufügen").
                 let large = dynamicTypeSize.isAccessibilitySize
                 Text(T.shared.profiles.add)
                     .font(.headline)
-                    .lineLimit(large ? nil : 1)
+                    .lineLimit(large ? nil : 2)
                     .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: large)
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: (dimens.avatar + 24) * (large ? 2 : 1))
             }
             .padding(12)
