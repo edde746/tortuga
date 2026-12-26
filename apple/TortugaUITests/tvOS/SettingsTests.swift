@@ -413,6 +413,21 @@ final class SettingsTests: TortugaUITestCase {
         shot("after relaunch")
     }
 
+    /// In German a switch's row ends in An or Aus, not in the On or Off of the system's own style.
+    func testASwitchSaysItsStateInTheAppsLanguage() throws {
+        try launchDev(languages: ["de"])
+        requireFocus("board.row.0.item.0", timeout: 90, "the first card has focus once the Board's shelves load")
+        openSection("device")
+        let row = require("settings.device.hardwareDecoding", "This device lists hardware decoding")
+        var read: [String] = []
+        if !waitUntil(5, {
+            let end = CGRect(x: row.frame.midX, y: row.frame.minY, width: row.frame.width / 2, height: row.frame.height)
+            read = XCUIScreen.main.screenshot().textLines(in: end)
+            return read.contains { ["An", "Aus"].contains($0.components(separatedBy: " ").last) }
+        }) { fail("in German the hardware decoding switch ends in \(read), not in An or Aus") }
+        shot("switches in german")
+    }
+
     /// While loudness normalization is on (the player's choice, kept for the next video; here set at the launch), This
     /// device's Passthrough switch is disabled and says passthrough is off meanwhile, in place of its hint: the remote
     /// passes over it between the rows around it. Once normalization is off (the dev-setting link) the switch is enabled

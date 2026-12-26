@@ -234,6 +234,7 @@ struct SettingsToggleRow: View {
         Toggle(isOn: isOn) {
             SettingsRowText(title: title, subtitle: subtitle)
         }
+        .toggleStyle(TVSwitchStyle())
         .accessibilityIdentifier(id)
         .disabled(!enabled)
         #else
@@ -248,6 +249,25 @@ struct SettingsToggleRow: View {
         #endif
     }
 }
+
+#if os(tvOS)
+/// A switch's row on tvOS: its label, then On or Off, the whole row switching it. As the system's own style draws it,
+/// which says On and Off in English in every language.
+struct TVSwitchStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button { configuration.isOn.toggle() } label: {
+            HStack(spacing: 24) {
+                configuration.label.frame(maxWidth: .infinity, alignment: .leading)
+                Text(configuration.isOn ? T.shared.player.options.on : T.shared.player.options.off)
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
+        }
+        .accessibilityValue(configuration.isOn ? "1" : "0")
+        .accessibilityAddTraits(.isToggle)
+    }
+}
+#endif
 
 extension SettingsToggleRow {
     /// The switch of a store's `SettingToggleRow`.

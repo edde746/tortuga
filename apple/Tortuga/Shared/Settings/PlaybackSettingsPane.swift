@@ -170,7 +170,9 @@ private struct StreamChoicesSheet: View {
                 Section {
                     ForEach(row.options, id: \.id) { option in
                         Toggle(option.label, isOn: Binding(get: { option.selected }, set: { onShown(option.id, $0) }))
-                            #if !os(tvOS)
+                            #if os(tvOS)
+                            .toggleStyle(TVSwitchStyle())
+                            #else
                             .tint(Palette.switchOn)
                             #endif
                             .accessibilityIdentifier("settings.streams.\(item).\(option.id)")
