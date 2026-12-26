@@ -336,7 +336,7 @@ final class StreamsTests: TortugaUITestCase {
         try launchDev(addon: true, open: ["streams:movie:tortuga-real-streams:tortuga-real-streams"], arguments: picks)
         require("streams.row.0", timeout: 60, "the real texts' Streams screen lists its streams")
         let suggested = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", reason)).firstMatch
-        // A Mac's row out of sight reads as a zero-size frame at the screen's bottom: the wheel's short steps there.
+        // Some 45 rows down the list.
         scrollTo(suggested, steps: 40, "a row of the real texts' list is marked Suggested")
         shot("suggested stream among real addons' rows")
 

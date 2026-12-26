@@ -1864,9 +1864,10 @@ class TortugaUITestCase: XCTestCase {
             let shown = try? target.snapshot()
             let inside = clearBand(over: shown, within: container, in: window)
             var towardTop = up
-            // How far the target lies outside `inside`, toward the scroll; nil while it isn't there.
+            // How far the target lies outside `inside`, toward the scroll; nil while it isn't there, or is a Mac list's
+            // row out of sight, whose empty frame (at the screen's top or bottom) says nothing of where it lies.
             var outside: CGFloat?
-            if let shown {
+            if let shown, !shown.frame.isEmpty {
                 if lies(target, shown, inside: inside) { return true }
                 if shown.frame.minY < inside.lowerBound {
                     towardTop = true
