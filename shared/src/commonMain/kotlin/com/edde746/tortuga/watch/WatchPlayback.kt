@@ -436,7 +436,11 @@ internal class WatchPlayback(
             mutableSearchFailed.value = false
             mutableAway.value -= Away.FAILED
             guestTitle = null
-            if (media != sentMedia) pullIn(roomMedia(media))
+            when {
+                media != sentMedia -> pullIn(roomMedia(media))
+                // The film this device once hosted, opened again by another host: its own file is known.
+                !state.isHost -> openRoomsFile()
+            }
         } else if (lost != null) {
             roomPlayback?.let { openedAgain(it, lost) }
         }

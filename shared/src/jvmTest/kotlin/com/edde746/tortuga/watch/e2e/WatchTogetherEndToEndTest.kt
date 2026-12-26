@@ -1431,6 +1431,21 @@ class WatchTogetherEndToEndTest {
         assertEquals("$SHOW:1:2", anna.state.media?.videoId)
     }
 
+    /** A former host whose film the new host opens again, with the very same file, plays it with the room. */
+    @Test
+    fun aFilmTheFormerHostHadPlaysForItOnceTheNewHostOpensItAgain() = world {
+        val host = host()
+        val sue = app("Sue", listOf("host"))
+        openRoom(host, WatchControlMode.HOST_ONLY, sue)
+        playMovieTogether(host, sue)
+        host.leavePlayer()
+        until("the film over for both") { sue.party.media == null && sue.active == null && host.active == null }
+
+        handOver(host, sue)
+        playMovieTogether(sue, host)
+        assertTrue(host.plays(movieHost))
+    }
+
     /** A film the host left while its connection was down ends for everyone once it is back, also under a trailer. */
     @Test
     fun aTrailerDoesntKeepTheFilmItsHostLeftWhileTheConnectionWasDown() = world {
