@@ -82,14 +82,14 @@ internal class ProcessNetwork(context: Context, private val boots: () -> List<Ap
         @Suppress("DEPRECATION")
         for (network in connectivity.allNetworks) {
             val capabilities = connectivity.getNetworkCapabilities(network) ?: continue
-            if (!capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) others[network] = capabilities.link()
+            if (FOLLOWED.all(capabilities::hasCapability)) others[network] = capabilities.link()
         }
         mutableVpn.value = capabilities?.meteredVpn() == true
         state = capabilities?.state() ?: NetworkState.OFFLINE
         val handler = Handler(Looper.getMainLooper())
         connectivity.registerDefaultNetworkCallback(callback, handler)
-        // Networks that aren't VPNs, by the request's defaults.
-        connectivity.registerNetworkCallback(NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build(), othersCallback, handler)
+        val followed = NetworkRequest.Builder().apply { FOLLOWED.forEach(::addCapability) }.build()
+        connectivity.registerNetworkCallback(followed, othersCallback, handler)
     }
 
     /** [boot] was just built: it learns the network as it is. */
@@ -120,6 +120,13 @@ internal class ProcessNetwork(context: Context, private val boots: () -> List<Ap
     )
 
     private companion object {
+        /** What [others] have: the internet, for every app, over no VPN (all but the first a request's defaults). */
+        val FOLLOWED = listOf(
+            NetworkCapabilities.NET_CAPABILITY_INTERNET,
+            NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED,
+            NetworkCapabilities.NET_CAPABILITY_TRUSTED,
+            NetworkCapabilities.NET_CAPABILITY_NOT_VPN,
+        )
         val TRANSPORTS = listOf(
             NetworkCapabilities.TRANSPORT_CELLULAR,
             NetworkCapabilities.TRANSPORT_WIFI,
