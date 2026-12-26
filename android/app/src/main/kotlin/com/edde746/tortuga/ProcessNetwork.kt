@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.os.Handler
 import android.os.Looper
 import com.edde746.tortuga.app.AppBootstrap
@@ -13,7 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * The device's default network, for the whole process: one callback, registered as the process starts ([start]), so
+ * The device's default network, for the whole process: followed from the process's start ([start]), so
  * the shared cores hear it with or without an activity (the download worker runs without one). Every core the
  * process has ([boots]: the product's, a debug launch's dev session) gets each change ([AppBootstrap.onNetworkChanged]:
  * offline states, Wi-Fi only downloads, the trackers' replay when it comes back); one built later is told the current
@@ -28,36 +29,67 @@ internal class ProcessNetwork(context: Context, private val boots: () -> List<Ap
 
     private val mutableVpn = MutableStateFlow(false)
 
-    /** The default network is a VPN's: the system judges what the app asks of its network on the VPN, not what it runs over. */
+    /**
+     * The default network is a VPN's that counts as metered: the system judges what the app asks of its network on the
+     * VPN, not what it runs over. A VPN whose app declares it unmetered is asked for as any network is.
+     */
     val vpn: StateFlow<Boolean> = mutableVpn.asStateFlow()
 
     /** The default network the state is about; a lost network that isn't it (one replaced already) changes nothing. */
     private var current: Network? = null
+    private var capabilities: NetworkCapabilities? = null
+
+    /** The networks that aren't VPNs, which one may run over. */
+    private val others = HashMap<Network, NetworkLink>()
+
+    /**
+     * Follows [others]: the Wi-Fi under a VPN can turn metered while the VPN's own capabilities, metered all along, stay
+     * as they are.
+     */
+    private val othersCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+            others[network] = capabilities.link()
+            read()
+        }
+
+        override fun onLost(network: Network) {
+            others -= network
+            read()
+        }
+    }
 
     private val callback = object : ConnectivityManager.NetworkCallback() {
         override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
             current = network
-            mutableVpn.value = capabilities.vpn()
-            report(capabilities.state())
+            this@ProcessNetwork.capabilities = capabilities
+            read()
         }
 
         override fun onLost(network: Network) {
             if (network != current) return
             current = null
-            mutableVpn.value = false
-            report(NetworkState.OFFLINE)
+            capabilities = null
+            read()
         }
     }
 
     /** Reads the default network and follows it from now on; its callbacks come on the main thread. */
     fun start() {
         val connectivity = connectivity ?: return
-        val active = connectivity.activeNetwork
-        current = active
-        val capabilities = active?.let(connectivity::getNetworkCapabilities)
-        mutableVpn.value = capabilities?.vpn() == true
+        current = connectivity.activeNetwork
+        capabilities = current?.let(connectivity::getNetworkCapabilities)
+        // allNetworks is deprecated for callbacks, which follow it from here on.
+        @Suppress("DEPRECATION")
+        for (network in connectivity.allNetworks) {
+            val capabilities = connectivity.getNetworkCapabilities(network) ?: continue
+            if (!capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) others[network] = capabilities.link()
+        }
+        mutableVpn.value = capabilities?.meteredVpn() == true
         state = capabilities?.state() ?: NetworkState.OFFLINE
-        connectivity.registerDefaultNetworkCallback(callback, Handler(Looper.getMainLooper()))
+        val handler = Handler(Looper.getMainLooper())
+        connectivity.registerDefaultNetworkCallback(callback, handler)
+        // Networks that aren't VPNs, by the request's defaults.
+        connectivity.registerNetworkCallback(NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build(), othersCallback, handler)
     }
 
     /** [boot] was just built: it learns the network as it is. */
@@ -65,7 +97,10 @@ internal class ProcessNetwork(context: Context, private val boots: () -> List<Ap
         boot.onNetworkChanged(state.online, state.metered)
     }
 
-    private fun report(state: NetworkState) {
+    /** The default network's state, read again as it or one under it changed. */
+    private fun read() {
+        mutableVpn.value = capabilities?.meteredVpn() == true
+        val state = capabilities?.state() ?: NetworkState.OFFLINE
         if (state == this.state) return
         this.state = state
         boots().forEach { it.onNetworkChanged(state.online, state.metered) }
@@ -73,14 +108,11 @@ internal class ProcessNetwork(context: Context, private val boots: () -> List<Ap
 
     private fun NetworkCapabilities.state() = NetworkState(
         online = hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
-        metered = metered(link(), if (vpn()) others() else emptyList()),
+        metered = metered(link(), others.values),
     )
 
-    private fun NetworkCapabilities.vpn() = hasTransport(NetworkCapabilities.TRANSPORT_VPN)
-
-    // The device's networks besides the default; allNetworks is deprecated for callbacks, which a one-off read doesn't need.
-    @Suppress("DEPRECATION")
-    private fun others(): List<NetworkLink> = connectivity?.allNetworks.orEmpty().mapNotNull { connectivity?.getNetworkCapabilities(it)?.link() }
+    private fun NetworkCapabilities.meteredVpn() =
+        hasTransport(NetworkCapabilities.TRANSPORT_VPN) && !hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
 
     private fun NetworkCapabilities.link() = NetworkLink(
         transports = TRANSPORTS.filterTo(mutableSetOf(), ::hasTransport),
@@ -107,7 +139,7 @@ internal class NetworkLink(val transports: Set<Int>, val unmetered: Boolean)
  * networks) that aren't VPNs and have a transport the VPN lists beside its own (a VPN over Wi-Fi lists Wi-Fi). A VPN with
  * none of them under it, or one metered, is metered.
  */
-internal fun metered(default: NetworkLink, others: List<NetworkLink>): Boolean {
+internal fun metered(default: NetworkLink, others: Collection<NetworkLink>): Boolean {
     if (default.unmetered) return false
     val vpn = NetworkCapabilities.TRANSPORT_VPN
     if (vpn !in default.transports) return true
