@@ -49,13 +49,10 @@ struct AccountSettingsPane: View {
         let enabled = !state.working
         Form {
             Section {
-                LabeledContent(state.statusLabel) {
-                    VStack(alignment: .trailing, spacing: 2) {
-                        Text(state.status)
-                        if let lastSynced = state.lastSynced {
-                            Text(lastSynced).font(.footnote).foregroundStyle(.secondary)
-                        }
-                    }
+                LabeledContent {
+                    Text(state.status)
+                } label: {
+                    SettingsRowText(title: state.statusLabel, subtitle: state.lastSynced)
                 }
                 if let server = state.server {
                     LabeledContent(state.serverLabel, value: server)
