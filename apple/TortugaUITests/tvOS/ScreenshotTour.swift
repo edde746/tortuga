@@ -55,7 +55,7 @@ final class ScreenshotTour: TourTestCase {
         // Signed in, the profile's card has both of its buttons (a dev session's has Edit alone), and the remote reaches
         // each: Up from the first section onto the card, then along it. The shot shows Edit profile focused.
         focusTabBar()
-        moveFocus(to: "nav.settings", with: .right, "Right reaches the Settings tab")
+        moveFocus(to: "nav.settings", with: Self.onward, "Right reaches the Settings tab")
         require("settings.section.playback", timeout: 10, "Settings shows")
         press(.down)
         moveFocus(to: "settings.section.playback", with: .down, limit: 6, "Down reaches Playback")
@@ -99,7 +99,7 @@ final class ScreenshotTour: TourTestCase {
         try launchTour(open: ["board", "detail:movie:tt0111161"])
         requireFocus("detail.play", timeout: 60, "Play has focus once the movie's details show")
         tourShot("detail-movie", "The Shawshank Redemption from Cinemeta, Play focused, before it is added to the library")
-        moveFocus(to: "detail.library", with: .right, "Right from Play reaches the library button")
+        moveFocus(to: "detail.library", with: Self.onward, "Right from Play reaches the library button")
         let add = element("detail.library").label
         press(.select)
         if !waitUntil(10, { element("detail.library").exists && element("detail.library").label != add }) { fail("Add to library doesn't turn into its undo") }
@@ -140,7 +140,7 @@ final class ScreenshotTour: TourTestCase {
         requireFocus("player.scrub", "the timeline has focus once the controls are up")
         openPlayerMenu("player.subtitles")
         tourShot("player-subtitles", "the panel's subtitle tab")
-        pickMenuItem { $0 == "French" }
+        pickMenuItem { $0 == Self.word("French") }
 
         // Playing again until a bottom line of the French track is on screen (lines at 1–4, 5–8, 11–14, 21–24 and
         // 25–28 s; the one at 15–18 s is a sign at the top, `{\an8}`), then paused there with the controls up: Select
@@ -154,10 +154,10 @@ final class ScreenshotTour: TourTestCase {
             fail("the player never reached a subtitle line (at \(playerPosition() ?? 0) s)")
         }
         press(.select)
-        if !waitUntil(5, { element("player.scrub").exists && element("player.scrub").label == "Play" }) {
-            if element("player.scrub").exists, element("player.scrub").label != "Play" { press(.select) }
+        if !waitUntil(5, { element("player.scrub").exists && element("player.scrub").label == Self.word("Play") }) {
+            if element("player.scrub").exists, element("player.scrub").label != Self.word("Play") { press(.select) }
         }
-        if !waitUntil(5, { element("player.scrub").exists && element("player.scrub").label == "Play" }) {
+        if !waitUntil(5, { element("player.scrub").exists && element("player.scrub").label == Self.word("Play") }) {
             fail("Select doesn't pause")
         }
         tourShot("player", "the remux paused with the controls up and a French subtitle line above them")
@@ -174,7 +174,7 @@ final class ScreenshotTour: TourTestCase {
         moveFocus(to: "player.menu.delay", with: .down, limit: 12, "Down reaches the subtitle delay entry")
         press(.select)
         requireFocus("player.delay.decrease", "the subtitle delay opens with focus on −")
-        moveFocus(to: "player.delay.increase", with: .right, "Right reaches +")
+        moveFocus(to: "player.delay.increase", with: Self.onward, "Right reaches +")
         press(.select)
         let reset = element("player.delay.reset")
         if !waitUntil(5, { reset.exists && reset.isEnabled }) { fail("+ doesn't change the delay") }
@@ -270,7 +270,7 @@ final class ScreenshotTour: TourTestCase {
 
         press(.menu)
         focusTabBar()
-        moveFocus(to: "nav.board", with: .left, "Left reaches the Board tab")
+        moveFocus(to: "nav.board", with: Self.backward, "Left reaches the Board tab")
         requireShelfContent("board.cw", timeout: 60, "the Board shows Continue Watching")
         requireShelf(from: "Trakt", listing: Self.fakeTraktWatchlistTitle, "the Board shows Trakt's watchlist")
         press(.down)
@@ -293,12 +293,12 @@ final class ScreenshotTour: TourTestCase {
         try launchTour()
         requireBoardFocus()
         focusTabBar()
-        moveFocus(to: "nav.discover", with: .right, "Right reaches the Discover tab")
+        moveFocus(to: "nav.discover", with: Self.onward, "Right reaches the Discover tab")
         require("discover.item.0", timeout: 30, "Discover shows its grid")
         for _ in 0..<4 where focusedId?.hasPrefix("discover.item.") != true { press(.down) }
         tourShot("discover", "Discover on its first catalog, the first poster focused")
         press(.up)
-        for _ in 0..<4 where !holdsFocus("discover.filter.0") { press(.right) }
+        for _ in 0..<4 where !holdsFocus("discover.filter.0") { press(Self.onward) }
         if !holdsFocus("discover.filter.0") { fail("Up and Right don't reach the Genre chip: focus is on \(focusedId ?? "nothing")") }
         press(.select)
         require("discover.filter.0.option.0", timeout: 5, "the Genre chip opens its choices")
@@ -307,7 +307,7 @@ final class ScreenshotTour: TourTestCase {
         press(.select)
 
         focusTabBar()
-        moveFocus(to: "nav.search", with: .right, "Right reaches the Search tab")
+        moveFocus(to: "nav.search", with: Self.onward, "Right reaches the Search tab")
         let field = app.searchFields.firstMatch
         if !field.exists(within: 10) { fail("Search shows no search field") }
         press(.down)
@@ -324,7 +324,7 @@ final class ScreenshotTour: TourTestCase {
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: "matrix".count))
         require("search.recent.0", "the emptied field lists the recent searches")
         for _ in 0..<8 where focusedId != "search.recent.0" {
-            press(focusedId?.hasSuffix(".remove") == true ? .left : .down)
+            press(focusedId?.hasSuffix(".remove") == true ? Self.backward : .down)
         }
         tourShot("search-recent", "the empty query: recent searches, the first focused")
     }
@@ -335,12 +335,12 @@ final class ScreenshotTour: TourTestCase {
         try launchTour()
         requireBoardFocus()
         focusTabBar()
-        moveFocus(to: "nav.library", with: .right, "Right reaches the Library tab")
+        moveFocus(to: "nav.library", with: Self.onward, "Right reaches the Library tab")
         require("library.item.0", timeout: 30, "the Library lists the movie added from Detail")
         // Down from the tab bar lands on the row above the grid; along it to its first control, the view menu, so the
         // shot shows the row and the posters at rest under it.
         press(.down)
-        for _ in 0..<4 where !holdsFocus("library.view") { press(.left) }
+        for _ in 0..<4 where !holdsFocus("library.view") { press(Self.backward) }
         if !holdsFocus("library.view") { fail("Down and Left don't reach the view menu: focus is on \(focusedId ?? "nothing")") }
         tourShot("library", "the library: the view, type and sort menus above the movie added from its Detail screen, the view menu focused")
         let libraryView = menuText("library.view")
@@ -383,7 +383,7 @@ final class ScreenshotTour: TourTestCase {
         try launchTour()
         requireBoardFocus()
         focusTabBar()
-        moveFocus(to: "nav.settings", with: .right, "Right reaches the Settings tab")
+        moveFocus(to: "nav.settings", with: Self.onward, "Right reaches the Settings tab")
         press(.down)
         moveFocus(to: "settings.section.addons", with: .down, limit: 10, "Down reaches Addons in Settings")
         press(.select)
@@ -422,7 +422,7 @@ final class ScreenshotTour: TourTestCase {
         try launchTour()
         requireBoardFocus()
         focusTabBar()
-        moveFocus(to: "nav.settings", with: .right, "Right reaches the Settings tab")
+        moveFocus(to: "nav.settings", with: Self.onward, "Right reaches the Settings tab")
         press(.down)
         moveFocus(to: "settings.section.playback", with: .down, limit: 10, "Down reaches Playback")
         tourShot("settings", "Settings: the profile and the sections, Playback focused")
@@ -534,13 +534,17 @@ final class ScreenshotTour: TourTestCase {
         if require("player.scrub", timeout: 5, "the controls are up").hasFocus { press(.up) }
         let from = focusedId.map { order.firstIndex(of: $0) ?? 0 } ?? 0
         let to = order.firstIndex(of: button) ?? 0
-        moveFocus(to: button, with: to >= from ? .right : .left, "the remote reaches \(button)")
+        moveFocus(to: button, with: to >= from ? Self.onward : Self.backward, "the remote reaches \(button)")
         press(.select)
         require(panel, timeout: 5, "Select on \(button) opens the panel")
         _ = waitUntil(5) { focusedId?.hasPrefix("player.menu.") == true || focusedId?.hasPrefix("player.panel.") == true }
     }
 
-    /// The transport bar's buttons from left to right.
+    /// Along a row from its start, and back towards it: a right-to-left language's rows start at the right.
+    private static let onward: XCUIRemote.Button = rightToLeft ? .left : .right
+    private static let backward: XCUIRemote.Button = rightToLeft ? .right : .left
+
+    /// The transport bar's buttons in their row's order.
     private let order = ["player.previous", "player.next", "player.speed", "player.more", "player.subtitles", "player.audio"]
 
     /// Moves focus to the open menu's first entry whose label `matches` (else its last unselected one) and selects it.

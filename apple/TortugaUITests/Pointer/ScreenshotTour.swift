@@ -182,7 +182,7 @@ final class ScreenshotTour: TourTestCase {
         // A landscape iPhone's native subtitle menu is shorter than its entries and XCUITest can't scroll it to its
         // last one, the delay (the player stays landscape when the phone turns): that screen is left out there.
         let delayShown = isRegular || app.buttons
-            .matching(NSPredicate(format: "label == 'Subtitle delay' OR label BEGINSWITH 'Subtitle delay,'")).firstMatch
+            .matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", Self.word("Subtitle delay"), Self.word("Subtitle delay") + ",")).firstMatch
             .exists(within: 5)
         #else
         let delayShown = true
@@ -201,7 +201,7 @@ final class ScreenshotTour: TourTestCase {
             activate(reset)
             closeMenu(video, entry: element("player.delay"))
         } else {
-            closeMenu(video, entry: app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Off'")).firstMatch)
+            closeMenu(video, entry: app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", Self.word("Off"))).firstMatch)
             tourSkip("player-delay", "a landscape iPhone's native subtitle menu is shorter than its entries, and XCUITest can't scroll it to its last one, the delay; the iPad's tour shows it")
         }
         showControls(video)
@@ -485,8 +485,7 @@ final class ScreenshotTour: TourTestCase {
     private func hideKeyboard() {
         #if os(iOS)
         guard app.keyboards.firstMatch.exists else { return }
-        let scroll = app.scrollViews.firstMatch
-        ready(scroll.exists ? scroll : app.windows.firstMatch).swipeDown()
+        app.windows.firstMatch.swipeDown()
         _ = waitUntil(3) { !app.keyboards.firstMatch.exists }
         #endif
     }
@@ -622,8 +621,8 @@ final class ScreenshotTour: TourTestCase {
     /// the picture, `{\an8}`, which stays there.)
     private func pauseOnSubtitleLine(_ video: XCUIElement) {
         showControls(video)
-        if element("player.playPause").label != "Play" { activate(element("player.playPause")) }
-        if !waitUntil(5, { element("player.playPause").exists && element("player.playPause").label == "Play" }) { fail("play/pause doesn't pause the remux") }
+        if element("player.playPause").label != Self.word("Play") { activate(element("player.playPause")) }
+        if !waitUntil(5, { element("player.playPause").exists && element("player.playPause").label == Self.word("Play") }) { fail("play/pause doesn't pause the remux") }
         let point = ready("player.scrub").coordinate(withNormalizedOffset: CGVector(dx: 6.5 / 30, dy: 0.5))
         #if os(macOS)
         point.click()

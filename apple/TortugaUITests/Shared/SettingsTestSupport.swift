@@ -45,7 +45,7 @@ extension TortugaUITestCase {
     func openSection(_ section: String) {
         ready(require("nav.settings", timeout: 30, "the sidebar lists Settings")).click()
         let row = element("settings.section.\(section)")
-        let back = app.toolbars.buttons.matching(NSPredicate(format: "label == 'Back' OR identifier == 'Back'")).firstMatch
+        let back = app.toolbars.buttons.matching(NSPredicate(format: "label == 'Back' OR identifier IN {'Back', 'chevron.backward'}")).firstMatch
         for _ in 0..<3 where !row.exists(within: 3) && back.exists { ready(back).click() }
         ready(require("settings.section.\(section)", "Settings lists \(section)")).click()
     }

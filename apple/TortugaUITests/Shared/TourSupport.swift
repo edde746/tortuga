@@ -10,13 +10,17 @@ class TourTestCase: TortugaUITestCase {
     static let tourData = "tour-" + UUID().uuidString.prefix(8)
 
     /// A tour launch of the dev session: the tour's database (`tourData`), the test addon, the fake Trakt, and the
-    /// `open` screens.
+    /// `open` screens. In Arabic on the Mac, as on a Mac in Arabic: the app's language alone leaves the toolbar laid out
+    /// from the left, Back in its overflow menu.
     func launchTour(open: [String] = [], trackers: Bool = true) throws {
         // A tour test waits on many screens: more than the run's 300 s default.
         executionTimeAllowance = 900
         var arguments = ["--dev", "--dev-data", Self.tourData, "--dev-addon", try addonURL]
         if trackers { arguments += ["--dev-trackers", try trackersURL] }
         for screen in open { arguments += ["--dev-open", screen] }
+        #if os(macOS)
+        if Self.rightToLeft { arguments += Self.rightToLeftSystem }
+        #endif
         launch(arguments)
     }
 

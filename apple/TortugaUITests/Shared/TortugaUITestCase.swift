@@ -158,6 +158,18 @@ class TortugaUITestCase: XCTestCase {
         Locale.Language(identifier: languages[0]).characterDirection == .rightToLeft
     }
 
+    /// The app's word for `english` in the run's language, for the words the screenshot tour reads or picks by in
+    /// German and Arabic; `english` for any other.
+    static func word(_ english: String) -> String {
+        let words = [
+            "de": ["Play": "Abspielen", "Watched": "Gesehen", "Off": "Aus", "French": "Französisch", "German": "Deutsch",
+                   "Subtitle delay": "Untertitelversatz", "Playback info": "Wiedergabeinfos", "1.5×": "1,5×"],
+            "ar": ["Play": "تشغيل", "Watched": "مُشاهَد", "Off": "إيقاف", "French": "الفرنسية", "German": "الألمانية",
+                   "Subtitle delay": "تأخير الترجمة", "Playback info": "معلومات التشغيل"],
+        ]
+        return words[languages[0]]?[english] ?? english
+    }
+
     #if os(macOS)
     /// Launch arguments that have AppKit lay out as on a Mac in a right-to-left language: the window's buttons at the
     /// right. The app's own language alone doesn't.
@@ -462,6 +474,7 @@ class TortugaUITestCase: XCTestCase {
     /// covers it.
     @discardableResult
     func menuEntry(_ label: String, _ what: String) -> XCUIElement {
+        let label = Self.word(label)
         #if os(macOS)
         let entry = app.menuItems.matching(NSPredicate(format: "title == %@ OR label == %@ OR title BEGINSWITH %@", label, label, "\(label)\n")).firstMatch
         if !entry.exists(within: 5) { fail("\(what): no menu entry '\(label)'") }
@@ -1075,7 +1088,7 @@ class TortugaUITestCase: XCTestCase {
     /// Whether a card or an episode reads as watched: "Watched" in its value (`itemState`). Watched is never the
     /// selected trait, which is a chosen season's or tab's.
     func isWatched(_ element: XCUIElement) -> Bool {
-        itemState(element).contains("Watched")
+        itemState(element).contains(Self.word("Watched").withoutDirectionMarks)
     }
 
     /// A card's or an episode's progress as its value reads it ("45%"), or "" with none.
@@ -1584,7 +1597,7 @@ class TortugaUITestCase: XCTestCase {
     /// it has opened: the wait for them to go starts once `player.loading` (resolving, opening or buffering) has gone.
     func showPlayerControls(_ video: XCUIElement, _ what: String) {
         let upWhilePlaying = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "identifier == 'player.playPause' AND label != 'Play'")).firstMatch
+            .matching(NSPredicate(format: "identifier == 'player.playPause' AND label != %@", Self.word("Play"))).firstMatch
         if upWhilePlaying.exists {
             requirePlayerLoaded(what)
             if !waitUntil(8, { !upWhilePlaying.exists }) { fail("\(what): the controls stay up while the video plays") }
@@ -1696,7 +1709,7 @@ class TortugaUITestCase: XCTestCase {
     #if os(macOS)
     /// Back from a pushed screen: the window toolbar's back button, else Command-[.
     func goBack() {
-        let toolbar = app.toolbars.buttons.matching(NSPredicate(format: "label == 'Back' OR identifier == 'Back'")).firstMatch
+        let toolbar = app.toolbars.buttons.matching(NSPredicate(format: "label == 'Back' OR identifier IN {'Back', 'chevron.backward'}")).firstMatch
         if toolbar.exists {
             ready(toolbar).click()
         } else {
