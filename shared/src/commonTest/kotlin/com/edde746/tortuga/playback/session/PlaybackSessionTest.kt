@@ -393,6 +393,21 @@ class PlaybackSessionTest {
         assertFalse(h.session.info.value.held, "it plays as it opens")
     }
 
+    /** A room's file opens paused and plays on: its link asked for again mid-play is a wait, no pause. */
+    @Test
+    fun aHeldFileWhoseLinkExpiresWhileItPlaysIsNoLongerHeld() = runTest {
+        val h = SessionHarness(this)
+        h.redirectLinks()
+        h.open(PlayRequest(MOVIE, MOVIE.id, choice(urlStream("https://addon.example/movie")), startPaused = true), duration = 3000.0)
+        h.engine.setPaused(false)
+        h.playTo(60.0)
+        h.engine.fail("HTTP error 403 Forbidden", httpStatus = 403)
+        h.session.info.first { it.resolving }
+        assertFalse(h.session.info.value.held)
+        h.settle()
+        assertFalse(h.session.info.value.held)
+    }
+
     /** Starts [request] and opens its file, [duration] seconds long, where it starts. */
     private fun SessionHarness.open(request: PlayRequest, duration: Double = 100.0) {
         start(request)

@@ -77,9 +77,10 @@ data class NowPlaying(
             positionSeconds = timeline.positionSeconds.coerceAtLeast(0.0),
             rate = engine.speed,
             status = when (ui.status) {
-                // Paused while it opens, it stays paused once open.
+                // Paused while it opens, it stays paused once open. The session lets go of [SessionInfo.held] as the engine
+                // reports the file loaded, which can be here before the store's state of that report.
                 PlaybackStatus.RESOLVING, PlaybackStatus.OPENING ->
-                    if (ui.paused || info.held) NowPlayingStatus.PAUSED else NowPlayingStatus.BUFFERING
+                    if (ui.paused || info.held || engine.loaded && engine.paused) NowPlayingStatus.PAUSED else NowPlayingStatus.BUFFERING
                 PlaybackStatus.BUFFERING ->
                     if (ui.paused) NowPlayingStatus.PAUSED else NowPlayingStatus.BUFFERING
                 PlaybackStatus.PLAYING -> NowPlayingStatus.PLAYING

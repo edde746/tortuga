@@ -1045,7 +1045,7 @@ class PlaybackSession internal constructor(
 
     private fun onLoaded(file: EngineFile) {
         file.loaded = true
-        updateInfo { it.copy(resolving = false, failure = null) }
+        updateInfo { it.copy(resolving = false, failure = null, held = false) }
         addSubtitles(file)
     }
 
@@ -1128,7 +1128,6 @@ class PlaybackSession internal constructor(
     private fun reopenLive(file: EngineFile, behindSeconds: Double) {
         val request = request ?: return
         val join = file.live.reopen(behindSeconds) ?: return
-        updateInfo { it.copy(held = false) }
         file.loaded = false
         file.subtitlesAdded = false
         file.cancelSubtitleFetches()
