@@ -878,7 +878,8 @@ enum PlayerMenuTracking {
 /// SwiftUI `Menu` doesn't: the store hears the menu open and close, and an entry that opens a popover or a sheet (the
 /// delay, the playback info) does so once the menu is gone. The menu (`content`) is built again only when what it shows
 /// changes (`NativeMenu.signature`), and not while it shows: UIKit would draw the whole menu in place of an open
-/// submenu, which a running sleep timer's time left did every second. It takes the state then on once it has closed.
+/// submenu, which a running sleep timer's time left did every second. It takes the state then on as it starts to close:
+/// opened again before it has gone, it would otherwise show what was so before the entry just picked.
 private struct NativeMenuButton: UIViewRepresentable {
     let menu: PlayerMenu
     let systemImage: String
@@ -990,11 +991,11 @@ private struct NativeMenuButton: UIViewRepresentable {
         /// What runs once the menu has gone (an entry that opens a popover).
         private var afterClose: (() -> Void)?
 
-        /// Takes the menu `build` makes, which shows `signature`: now where that changed, or once the menu that shows
-        /// has gone.
+        /// Takes the menu `build` makes, which shows `signature`: now where that changed, or as the menu that shows
+        /// starts to go.
         func setMenu(_ signature: [AnyHashable], build: @escaping (MenuButton) -> UIMenu) {
             latest = (signature, build)
-            if !menuShown, !closing { takeMenu() }
+            if !menuShown { takeMenu() }
         }
 
         private func takeMenu() {
@@ -1035,6 +1036,7 @@ private struct NativeMenuButton: UIViewRepresentable {
             super.contextMenuInteraction(interaction, willEndFor: configuration, animator: animator)
             menuShown = false
             closing = true
+            takeMenu()
             onClose?()
             if let animator {
                 animator.addCompletion { [weak self] in self?.closed() }
@@ -1045,7 +1047,6 @@ private struct NativeMenuButton: UIViewRepresentable {
 
         private func closed() {
             closing = false
-            if !menuShown { takeMenu() }
             flushAfterClose()
         }
 
