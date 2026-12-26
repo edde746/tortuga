@@ -4,12 +4,15 @@ import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.edde746.tortuga.data.db.TortugaDatabase
 import com.edde746.tortuga.data.settings.DeviceSettingsRepository
 import com.edde746.tortuga.data.sync.HybridClock
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeoutOrNull
 import java.nio.file.Files
 import java.sql.DriverManager
 import java.util.Properties
@@ -17,9 +20,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 
-/** A read and a query flow's readers when a read fails: another connection holds the database's lock, or a table is gone. */
+/** A read, a write and a query flow's readers when another connection holds the database's lock, or a table is gone. */
 class LockedDatabaseTest {
     @Test
     fun aReaderSeesTheNextChangeAfterAReadThatFoundTheDatabaseLocked() = runTest {
@@ -48,6 +52,27 @@ class LockedDatabaseTest {
         } finally {
             driver.close()
             Files.deleteIfExists(file)
+        }
+    }
+
+    @Test
+    fun aWriteWaitsForAnotherConnectionsLock() = runBlocking {
+        val file = Files.createTempDirectory("tortuga-locked").resolve(DATABASE_FILE_NAME)
+        val data = testData(TestClock(), DatabaseFactory(file))
+        try {
+            val write = DriverManager.getConnection("jdbc:sqlite:$file").use { other ->
+                other.createStatement().use { statement ->
+                    statement.execute("BEGIN IMMEDIATE")
+                    val write = async(Dispatchers.IO) { runCatching { data.profiles.create("Alex", null) } }
+                    // Time for a write that doesn't wait to have failed.
+                    withTimeoutOrNull(500.milliseconds) { write.join() }
+                    statement.execute("COMMIT")
+                    write
+                }
+            }
+            assertEquals(listOf(write.await().getOrThrow()), data.profiles.profiles())
+        } finally {
+            data.close()
         }
     }
 

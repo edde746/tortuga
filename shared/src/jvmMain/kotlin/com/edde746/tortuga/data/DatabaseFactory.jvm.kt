@@ -1,5 +1,6 @@
 package com.edde746.tortuga.data
 
+import app.cash.sqldelight.Transacter
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.db.SqlSchema
@@ -35,7 +36,7 @@ actual class DatabaseFactory private constructor(private val file: Path?, @Suppr
             driver.close()
             throw DatabaseFaultException(DataFault.NEWER, "The database is at version $version, this version of the app reads up to ${schema.version}")
         }
-        return driver
+        return ImmediateTransactions(driver)
     }
 
     internal actual fun file(): String? = file?.toAbsolutePath()?.toString()
@@ -64,5 +65,28 @@ actual class DatabaseFactory private constructor(private val file: Path?, @Suppr
                 }
             }
         }
+    }
+}
+
+/**
+ * [driver], its transactions taking the write lock as they begin. It begins them deferred itself, and the app's read
+ * before they write: SQLite never waits for the lock on behalf of a transaction that has read, so one that met another
+ * connection's lock failed at once, whatever the busy timeout. Every read opens a connection of its own, and closes it.
+ */
+private class ImmediateTransactions(private val driver: JdbcSqliteDriver) : SqlDriver by driver {
+    override fun newTransaction(): QueryResult<Transacter.Transaction> {
+        val nested = driver.currentTransaction() != null
+        val transaction = driver.newTransaction()
+        if (nested) return transaction
+        try {
+            // Nothing is read or locked yet: begun again the other way.
+            driver.execute(null, "COMMIT", 0)
+            driver.execute(null, "BEGIN IMMEDIATE", 0)
+        } catch (e: Throwable) {
+            // The thread's next statement is in no transaction.
+            driver.transaction = null
+            throw e
+        }
+        return transaction
     }
 }
