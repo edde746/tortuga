@@ -314,10 +314,12 @@ extension TabsTests {
     @discardableResult
     private func requireWindowButtonsInFullScreen(at: CGRect, _ what: String, pushed: Bool) -> XCUIElement {
         let window = app.windows.firstMatch
-        // One hover leaves macOS 27.0's menu bar down after a push of the top edge: a second move sends it up.
-        pointerOn(window, at: CGVector(dx: 0.5, dy: 0.4))
-        pointerOn(window, at: CGVector(dx: 0.5, dy: 0.5))
-        _ = waitUntil(5) { !closeButtonsShown().contains { $0.y > Self.menuBarBottom } }
+        // One hover or two can leave macOS 27.0's menu bar down after a push of the top edge, where a hand's mouse
+        // moves on: moves go on until it is up.
+        _ = (0..<8).contains { move in
+            pointerOn(window, at: CGVector(dx: 0.5, dy: move.isMultiple(of: 2) ? 0.4 : 0.5))
+            return waitUntil(1) { !closeButtonsShown().contains { $0.y > Self.menuBarBottom } }
+        }
         screenSettles(XCUIScreen.main)
         let close = app.buttons.matching(identifier: XCUIIdentifierCloseWindow).firstMatch
         let zoom = app.buttons.matching(NSPredicate(format: "identifier IN %@", [XCUIIdentifierZoomWindow, XCUIIdentifierFullScreenWindow])).firstMatch
