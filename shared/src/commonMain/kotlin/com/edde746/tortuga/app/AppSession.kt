@@ -2,7 +2,10 @@ package com.edde746.tortuga.app
 
 import com.edde746.tortuga.data.profile.Profile
 import com.edde746.tortuga.data.settings.DeviceSetting
+import com.edde746.tortuga.data.settings.DeviceSettings
 import com.edde746.tortuga.data.settings.ProfileSetting
+import com.edde746.tortuga.data.settings.ProfileSettings
+import com.edde746.tortuga.data.tracker.TrackerAccount
 import com.edde746.tortuga.kids.isKidsProfile
 import com.edde746.tortuga.log.Log
 import com.edde746.tortuga.model.DeepLink
@@ -99,6 +102,9 @@ import com.edde746.tortuga.watch.watchTogether
 import dev.edde746.trackers.TrackerService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -334,6 +340,16 @@ class AppSession internal constructor(
     /** The hand-offs to [playerApps] that [playback] makes instead of opening the player. */
     internal val playerAppHandoff: PlayerAppHandoff? = playerApps?.let { graph.playerAppHandoff(profileId, it, PlayerAppHost()) }
 
+    /** The profile's settings as stored; null until read, which is long before Settings opens on them. */
+    internal val profileSettings: StateFlow<ProfileSettings?> = graph.data.settings.observe(profileId).stateIn(scope, SharingStarted.Eagerly, null)
+
+    /** This device's settings, held as [profileSettings] is. */
+    internal val deviceSettings: StateFlow<DeviceSettings?> = graph.data.deviceSettings.observe().stateIn(scope, SharingStarted.Eagerly, null)
+
+    /** The profile's tracker connections, held as [profileSettings] is. */
+    internal val trackerAccounts: StateFlow<List<TrackerAccount>?> =
+        graph.data.trackerAccounts.observeAccounts(profileId).stateIn(scope, SharingStarted.Eagerly, null)
+
     init {
         scope.launch {
             // The system's own setting of the app's language: the user's change there becomes the profile's language, one
@@ -383,7 +399,7 @@ class AppSession internal constructor(
         }
         scope.launch { graph.menuNotices.map { it[profileId] }.distinctUntilChanged().collect { notice -> mutableState.update { it.copy(menuNotice = notice) } } }
         scope.launch {
-            combine(graph.data.settings.observe(profileId).map { it.posterTemplate }, profile.map(::isKidsProfile)) { template, kids -> PosterTemplate.of(template, kids) }
+            combine(profileSettings.filterNotNull().map { it.posterTemplate }, profile.map(::isKidsProfile)) { template, kids -> PosterTemplate.of(template, kids) }
                 .distinctUntilChanged()
                 .collect { template -> mutableState.update { it.copy(posterTemplate = template) } }
         }

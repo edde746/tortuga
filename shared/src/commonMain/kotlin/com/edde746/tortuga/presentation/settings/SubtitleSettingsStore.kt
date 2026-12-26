@@ -37,12 +37,14 @@ class SubtitleSettingsStore internal constructor(
     /** Subtitles over HDR video can be dimmed here ([DeviceFeatures.hdrSubtitleBrightness]). */
     private val dimsOverHdr: Boolean,
     parentScope: CoroutineScope,
+    /** The stored values as already read, which the rows show from the start; null shows the defaults until they are. */
+    initial: DeviceSettings? = null,
     /** The app's notice: a change wasn't saved. */
     private val notice: (String) -> Unit,
 ) {
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
 
-    private var stored: DeviceSettings? = null
+    private var stored: DeviceSettings? = initial
 
     /** The system's caption style, while its captions are on. */
     private var system: SystemCaptionStyle? = null

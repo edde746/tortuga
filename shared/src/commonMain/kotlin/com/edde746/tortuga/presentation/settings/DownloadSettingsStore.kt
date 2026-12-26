@@ -38,16 +38,19 @@ class DownloadSettingsStore internal constructor(
     /** The profile's settings: its subtitle languages, the default of the ones saved. */
     private val profileSettings: Flow<ProfileSettings>,
     parentScope: CoroutineScope,
+    /** This device's and the profile's stored values as already read, which the rows show from the start; null until read. */
+    initial: DeviceSettings? = null,
+    initialProfile: ProfileSettings? = null,
     /** The app's notice: a change wasn't saved, the folder picker didn't open. */
     private val notice: (String) -> Unit,
 ) {
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
 
-    private var stored: DeviceSettings? = null
-    private var profile: ProfileSettings? = null
-    private var locations: DownloadLocations? = null
-    private var storage: DownloadStorage? = null
-    private var anyDownload = false
+    private var stored: DeviceSettings? = initial
+    private var profile: ProfileSettings? = initialProfile
+    private var locations: DownloadLocations? = downloads.locations.value
+    private var storage: DownloadStorage? = downloads.storage.value
+    private var anyDownload = downloads.all.value.isNotEmpty()
     private var picking = false
     private var query = ""
     private var askingDeleteAll = false

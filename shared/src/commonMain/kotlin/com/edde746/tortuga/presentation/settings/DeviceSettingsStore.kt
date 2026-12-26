@@ -34,12 +34,14 @@ class DeviceSettingsStore internal constructor(
     private val formFactor: FormFactor,
     private val clock: Clock,
     parentScope: CoroutineScope,
+    /** The stored values as already read, which the rows show from the start; null shows the defaults until they are. */
+    initial: DeviceSettings? = null,
     /** The app's notice: a change wasn't saved. */
     private val notice: (String) -> Unit,
 ) {
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
 
-    private var stored: DeviceSettings? = null
+    private var stored: DeviceSettings? = initial
     private var features = readFeatures()
 
     private val mutableState = MutableStateFlow(buildState())

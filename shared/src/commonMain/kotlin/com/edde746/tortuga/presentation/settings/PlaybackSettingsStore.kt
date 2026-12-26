@@ -41,12 +41,14 @@ class PlaybackSettingsStore internal constructor(
     private val inputProfile: InputProfile,
     private val playerChoice: Boolean,
     parentScope: CoroutineScope,
+    /** The stored values as already read, which the rows show from the start; null shows the defaults until they are. */
+    initial: ProfileSettings? = null,
     /** The app's notice: a change wasn't saved. */
     private val notice: (String) -> Unit,
 ) {
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
 
-    private var stored: ProfileSettings? = null
+    private var stored: ProfileSettings? = initial
     private var picker: LanguageListKind? = null
     private var query = ""
     private var languages: Pair<String, List<SettingLanguageOption>>? = null

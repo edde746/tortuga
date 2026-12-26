@@ -106,7 +106,7 @@ class SettingsSession internal constructor(private val app: AppSession, private 
         get() = playbackStore ?: if (released) {
             null
         } else {
-            app.graph.playbackSettingsStore(app.profileId, platform.playerConfig.profile, playerCatalog != null)
+            app.graph.playbackSettingsStore(app.profileId, platform.playerConfig.profile, playerCatalog != null, app.profileSettings.value)
                 .also { playbackStore = it }
         }
 
@@ -115,16 +115,16 @@ class SettingsSession internal constructor(private val app: AppSession, private 
         get() = appearanceStore ?: if (released) {
             null
         } else {
-            app.graph.appearanceSettingsStore(app.profileId, app.kidsActive, hosts).also { appearanceStore = it }
+            app.graph.appearanceSettingsStore(app.profileId, app.kidsActive, hosts, app.profileSettings.value).also { appearanceStore = it }
         }
 
     /** The device section's store, created on first use with what this device supports; null once released. */
     val device: DeviceSettingsStore?
-        get() = deviceStore ?: if (released) null else app.graph.deviceSettingsStore(app.profileId, ::deviceFeatures, platform.formFactor).also { deviceStore = it }
+        get() = deviceStore ?: if (released) null else app.graph.deviceSettingsStore(app.profileId, ::deviceFeatures, platform.formFactor, app.deviceSettings.value).also { deviceStore = it }
 
     /** The subtitles section's store, created on first use with what this device supports; null once released. */
     val subtitles: SubtitleSettingsStore?
-        get() = subtitlesStore ?: if (released) null else app.graph.subtitleSettingsStore(app.profileId, deviceFeatures()).also { subtitlesStore = it }
+        get() = subtitlesStore ?: if (released) null else app.graph.subtitleSettingsStore(app.profileId, deviceFeatures(), app.deviceSettings.value).also { subtitlesStore = it }
 
     /**
      * The account section's store, created on first use; null without an account (a development session), on a kids
@@ -142,7 +142,15 @@ class SettingsSession internal constructor(private val app: AppSession, private 
 
     /** The trackers section's store, created on first use; null without trackers on the graph, on a kids profile, or once released. */
     val trackers: TrackersSettingsStore?
-        get() = trackersStore ?: if (released || app.kidsActive) null else app.graph.trackersSettingsStore(app.profileId, hosts, app.signIn, tv = platform.formFactor == FormFactor.TV)?.also { trackersStore = it }
+        get() {
+            trackersStore?.let { return it }
+            if (released || app.kidsActive) return null
+            val accounts = app.trackerAccounts.value
+            val switches = app.profileSettings.value?.trackers
+            val stored = if (accounts != null && switches != null) accounts to switches else null
+            return app.graph.trackersSettingsStore(app.profileId, hosts, app.signIn, tv = platform.formFactor == FormFactor.TV, initial = stored)
+                ?.also { trackersStore = it }
+        }
 
     /** The home section's store, created on first use; null on a kids profile or once released. */
     val home: HomeSettingsStore?
@@ -153,7 +161,7 @@ class SettingsSession internal constructor(private val app: AppSession, private 
      * or once released.
      */
     val downloads: DownloadSettingsStore?
-        get() = downloadsStore ?: if (released || app.kidsActive) null else app.graph.downloadSettingsStore(app.profileId)?.also { downloadsStore = it }
+        get() = downloadsStore ?: if (released || app.kidsActive) null else app.graph.downloadSettingsStore(app.profileId, app.deviceSettings.value, app.profileSettings.value)?.also { downloadsStore = it }
 
     /** The export and import section's store, created on first use; null on a kids profile or once released. */
     val data: DataSettingsStore?

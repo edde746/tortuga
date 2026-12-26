@@ -3,6 +3,10 @@ package com.edde746.tortuga.presentation.settings
 import com.edde746.tortuga.app.AppGraph
 import com.edde746.tortuga.app.addonRegistry
 import com.edde746.tortuga.data.profile.Profile
+import com.edde746.tortuga.data.settings.DeviceSettings
+import com.edde746.tortuga.data.settings.ProfileSettings
+import com.edde746.tortuga.data.settings.TrackerSwitches
+import com.edde746.tortuga.data.tracker.TrackerAccount
 import com.edde746.tortuga.input.InputProfile
 import com.edde746.tortuga.model.FormFactor
 import com.edde746.tortuga.playback.players.PlayerAppCatalog
@@ -15,6 +19,7 @@ import com.edde746.tortuga.presentation.collections.collectionImportStore
 import com.edde746.tortuga.sync.account.SyncAccount
 import com.edde746.tortuga.sync.account.signin.SignInPlatform
 import com.edde746.tortuga.sync.engine.SyncEngine
+import dev.edde746.trackers.TrackerService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.map
@@ -64,7 +69,8 @@ fun AppGraph.playbackSettingsStore(
     profileId: String,
     inputProfile: InputProfile,
     playerChoice: Boolean,
-): PlaybackSettingsStore = PlaybackSettingsStore(profileId, data.settings, inputProfile, playerChoice, scope) { notice(profileId, it) }
+    initial: ProfileSettings? = null,
+): PlaybackSettingsStore = PlaybackSettingsStore(profileId, data.settings, inputProfile, playerChoice, scope, initial) { notice(profileId, it) }
 
 /** This device's player (Settings → Playback → Player) among [catalog]'s player apps, set in [profileId]'s session. */
 internal fun AppGraph.playerSettingsStore(profileId: String, catalog: PlayerAppCatalog): PlayerSettingsStore =
@@ -74,23 +80,23 @@ internal fun AppGraph.playerSettingsStore(profileId: String, catalog: PlayerAppC
  * This device's settings, set in [profileId]'s session; [features] reads which apply here, [formFactor] what
  * passthrough defaults to.
  */
-fun AppGraph.deviceSettingsStore(profileId: String, features: () -> DeviceFeatures, formFactor: FormFactor): DeviceSettingsStore =
-    DeviceSettingsStore(data.deviceSettings, features, formFactor, clock, scope) { notice(profileId, it) }
+fun AppGraph.deviceSettingsStore(profileId: String, features: () -> DeviceFeatures, formFactor: FormFactor, initial: DeviceSettings? = null): DeviceSettingsStore =
+    DeviceSettingsStore(data.deviceSettings, features, formFactor, clock, scope, initial) { notice(profileId, it) }
 
 /**
  * This device's subtitle style, set in [profileId]'s session; [features] says whether subtitles can be dimmed over HDR
  * video.
  */
-fun AppGraph.subtitleSettingsStore(profileId: String, features: DeviceFeatures): SubtitleSettingsStore =
-    SubtitleSettingsStore(data.deviceSettings, features.hdrSubtitleBrightness, scope) { notice(profileId, it) }
+fun AppGraph.subtitleSettingsStore(profileId: String, features: DeviceFeatures, initial: DeviceSettings? = null): SubtitleSettingsStore =
+    SubtitleSettingsStore(data.deviceSettings, features.hdrSubtitleBrightness, scope, initial) { notice(profileId, it) }
 
 /**
  * This device's download settings, with [profileId]'s subtitle languages as the default of the ones saved; null where
  * this device has no downloads (Apple TV).
  */
-fun AppGraph.downloadSettingsStore(profileId: String): DownloadSettingsStore? {
+fun AppGraph.downloadSettingsStore(profileId: String, initial: DeviceSettings? = null, initialProfile: ProfileSettings? = null): DownloadSettingsStore? {
     val manager = downloads ?: return null
-    return DownloadSettingsStore(manager, data.deviceSettings, data.settings.observe(profileId), scope) { notice(profileId, it) }
+    return DownloadSettingsStore(manager, data.deviceSettings, data.settings.observe(profileId), scope, initial, initialProfile) { notice(profileId, it) }
 }
 
 /**
@@ -105,17 +111,23 @@ fun AppGraph.accountSettingsStore(account: SyncAccount, engine: SyncEngine, sign
  * this device can do to sign in (its own browser for a relay link); null in a development session without a relay.
  * [tv]: the device is a TV, whose user signs in on a phone.
  */
-fun AppGraph.trackersSettingsStore(profileId: String, host: TrackersSettingsHost, signIn: SignInPlatform?, tv: Boolean): TrackersSettingsStore? {
+fun AppGraph.trackersSettingsStore(
+    profileId: String,
+    host: TrackersSettingsHost,
+    signIn: SignInPlatform?,
+    tv: Boolean,
+    initial: Pair<List<TrackerAccount>, Map<TrackerService, TrackerSwitches>>? = null,
+): TrackersSettingsStore? {
     val hub = trackers ?: return null
-    return TrackersSettingsStore(profileId, hub.accounts, data.trackerWriteQueue, host, signIn, tv, { clock.now().toEpochMilliseconds() }, scope)
+    return TrackersSettingsStore(profileId, hub.accounts, data.trackerWriteQueue, host, signIn, tv, { clock.now().toEpochMilliseconds() }, scope, initial)
 }
 
 /**
  * Settings → Appearance of [profileId] (per profile, synced); a [kids] profile's has no poster URL template. [host]
  * takes a change of the interface language.
  */
-fun AppGraph.appearanceSettingsStore(profileId: String, kids: Boolean, host: AppearanceSettingsHost): AppearanceSettingsStore =
-    AppearanceSettingsStore(profileId, kids, data.settings, host, scope) { notice(profileId, it) }
+fun AppGraph.appearanceSettingsStore(profileId: String, kids: Boolean, host: AppearanceSettingsHost, initial: ProfileSettings? = null): AppearanceSettingsStore =
+    AppearanceSettingsStore(profileId, kids, data.settings, host, scope, initial) { notice(profileId, it) }
 
 /**
  * Home's rows of [profileId] (per profile, synced): its collections, the installed addons' catalogs and this device's

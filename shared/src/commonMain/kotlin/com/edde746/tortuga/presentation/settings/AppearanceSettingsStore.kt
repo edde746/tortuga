@@ -32,16 +32,18 @@ class AppearanceSettingsStore internal constructor(
     private val settings: SettingsRepository,
     private val host: AppearanceSettingsHost,
     parentScope: CoroutineScope,
+    /** The stored values as already read, which the rows show from the start; null shows the defaults until they are. */
+    initial: ProfileSettings? = null,
     /** The app's notice: a change wasn't saved. */
     private val notice: (String) -> Unit,
 ) {
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
 
     /** The stored values; null until read. */
-    private var stored: ProfileSettings? = null
+    private var stored: ProfileSettings? = initial
 
     /** The poster URL template as last stored here or read; empty until read. */
-    private var posterTemplate = ""
+    private var posterTemplate = initial?.posterTemplate.orEmpty()
 
     private val mutableState = MutableStateFlow(buildState())
     val state: StateFlow<AppearanceSettingsUiState> = mutableState.asStateFlow()

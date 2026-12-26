@@ -65,14 +65,16 @@ class TrackersSettingsStore internal constructor(
     tv: Boolean,
     private val now: () -> Long,
     parentScope: CoroutineScope,
+    /** The connections and switches as already read, shown from the start; null shows none until they are. */
+    initial: Pair<List<TrackerAccount>, Map<TrackerService, TrackerSwitches>>? = null,
 ) {
     /** "Open in browser" works here: not a TV, and a browser to sign in in (a development session without [signIn] has one). */
     private val opensBrowser: Boolean = !tv && signIn?.canOpenBrowser != false
     private val browser: SignInPlatform? = signIn?.takeIf { opensBrowser }
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
 
-    private var connections: List<TrackerAccount> = emptyList()
-    private var switches: Map<TrackerService, TrackerSwitches> = emptyMap()
+    private var connections: List<TrackerAccount> = initial?.first.orEmpty()
+    private var switches: Map<TrackerService, TrackerSwitches> = initial?.second.orEmpty()
     private var counts: Map<TrackerService, TrackerQueueCounts> = emptyMap()
 
     private var connect: Connect? = null

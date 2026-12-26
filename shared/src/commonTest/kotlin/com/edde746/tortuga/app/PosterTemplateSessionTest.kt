@@ -1,6 +1,7 @@
 package com.edde746.tortuga.app
 
 import com.edde746.tortuga.data.library.MetaSnapshot
+import com.edde746.tortuga.data.settings.DeviceSetting
 import com.edde746.tortuga.data.settings.ProfileSetting
 import com.edde746.tortuga.data.settings.ProfileSettings
 import com.edde746.tortuga.presentation.navigation.Route
@@ -83,6 +84,25 @@ class PosterTemplateSessionTest {
         assertFalse("k3y-of-the-service" in row.valueLabel, row.valueLabel)
         assertNull(row.error)
         assertNotNull(store.posterTemplateError("posters.example/{imdb_id}"))
+        app.close()
+    }
+
+    /** A section's first frame shows the stored values, not the defaults turning into them. */
+    @Test
+    fun aSettingsSectionOpensOnTheStoredValues() = runTest {
+        val app = app(kids = false)
+        app.graph.data.settings.set(app.profileId, ProfileSetting.PosterTemplate, template)
+        app.graph.data.settings.set(app.profileId, ProfileSetting.BlurUnwatched, true)
+        app.graph.data.deviceSettings.set(DeviceSetting.HardwareDecoding, false)
+        app.navigator.navigate(Route.Settings)
+        runCurrent()
+        val settings = assertNotNull(app.settingsSession())
+        val appearance = assertNotNull(settings.appearance).state.value
+        assertTrue(appearance.blurUnwatched.checked)
+        assertEquals(template, assertNotNull(appearance.posterTemplate).value)
+        assertFalse(assertNotNull(settings.playback).state.value.loading)
+        assertFalse(assertNotNull(settings.device).state.value.loading)
+        assertFalse(assertNotNull(settings.subtitles).state.value.loading)
         app.close()
     }
 
