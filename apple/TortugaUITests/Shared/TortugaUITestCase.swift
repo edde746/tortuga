@@ -163,9 +163,11 @@ class TortugaUITestCase: XCTestCase {
     static func word(_ english: String) -> String {
         let words = [
             "de": ["Play": "Abspielen", "Watched": "Gesehen", "Off": "Aus", "French": "Französisch", "German": "Deutsch",
-                   "Subtitle delay": "Untertitelversatz", "Playback info": "Wiedergabeinfos", "1.5×": "1,5×"],
+                   "Subtitle delay": "Untertitelversatz", "Playback info": "Wiedergabeinfos", "1.5×": "1,5×",
+                   "No device is waiting with this code": "Kein Gerät wartet mit diesem Code"],
             "ar": ["Play": "تشغيل", "Watched": "مُشاهَد", "Off": "إيقاف", "French": "الفرنسية", "German": "الألمانية",
-                   "Subtitle delay": "تأخير الترجمة", "Playback info": "معلومات التشغيل"],
+                   "Subtitle delay": "تأخير الترجمة", "Playback info": "معلومات التشغيل",
+                   "No device is waiting with this code": "لا يوجد جهاز ينتظر بهذا الرمز"],
         ]
         return words[languages[0]]?[english] ?? english
     }

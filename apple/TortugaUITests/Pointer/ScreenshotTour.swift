@@ -92,7 +92,7 @@ final class ScreenshotTour: TourTestCase {
         let linkSubmit = require("settings.account.link.submit", "the link sheet has Continue")
         if !waitUntil(5, { linkSubmit.isEnabled }) { fail("Continue stays disabled with a whole code typed") }
         activate(linkSubmit)
-        let refusedText = "No device is waiting with this code"
+        let refusedText = Self.word("No device is waiting with this code")
         let refused = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@ OR value BEGINSWITH %@", refusedText, refusedText)).firstMatch
         if !refused.exists(within: 30) { fail("a code no device waits with isn't refused under the field") }
         let refusedCode = require("settings.account.link.code", timeout: 5, "the refused code brings the sheet back to the code")
