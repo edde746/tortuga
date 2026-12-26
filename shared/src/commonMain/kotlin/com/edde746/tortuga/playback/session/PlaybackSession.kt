@@ -401,7 +401,7 @@ class PlaybackSession internal constructor(
             subtitle = subtitle,
             artworkUrl = artworkUrl,
             resolving = resolving,
-            searching = true,
+            held = true,
             skipping = mutableInfo.value.skipping,
             videoClick = mutableInfo.value.videoClick,
         )
@@ -708,6 +708,7 @@ class PlaybackSession internal constructor(
             posterUrl = meta.preview.poster?.takeIf { it.isNotBlank() },
             imdbId = meta.imdbTitle?.value,
             resolving = request.local == null,
+            held = request.startPaused,
             episode = request.purpose != PlayPurpose.TRAILER && meta.isEpisode(request.videoId),
             trailer = request.purpose == PlayPurpose.TRAILER,
             nextEpisode = null,
@@ -799,6 +800,7 @@ class PlaybackSession internal constructor(
         closeFile()
         engine.stop()
         if (!startPaused) engine.setPaused(false)
+        updateInfo { it.copy(held = startPaused) }
     }
 
     /** Forgets the file in the engine: its reports no longer count. */
@@ -1126,6 +1128,7 @@ class PlaybackSession internal constructor(
     private fun reopenLive(file: EngineFile, behindSeconds: Double) {
         val request = request ?: return
         val join = file.live.reopen(behindSeconds) ?: return
+        updateInfo { it.copy(held = false) }
         file.loaded = false
         file.subtitlesAdded = false
         file.cancelSubtitleFetches()

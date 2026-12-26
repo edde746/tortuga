@@ -117,8 +117,8 @@ interface PlayerSession {
  * @param imdbId the title's IMDb id; null when it has none.
  * @param resolving the session is still turning the picked stream into a playable URL (the addon's service may be
  *   fetching it); shown apart from buffering.
- * @param searching nothing is picked yet: a watch-together guest's file is still looked for. The player stays paused, and
- *   the engine, new to it, may not have reported that yet.
+ * @param held the file opens paused ([PlayRequest.startPaused]), or none is picked yet (a watch-together guest's is still
+ *   looked for): the player is paused until it is loaded, which a new engine may not have reported yet.
  * @param episode the video is one of a series' episodes: the controls show the previous and next episode buttons,
  *   enabled by [hasPreviousEpisode] and [nextEpisode].
  * @param trailer the video is a trailer of the title ([PlayPurpose.TRAILER]).
@@ -155,7 +155,7 @@ data class SessionInfo(
     val posterUrl: String? = null,
     val imdbId: String? = null,
     val resolving: Boolean = false,
-    val searching: Boolean = false,
+    val held: Boolean = false,
     val episode: Boolean = false,
     val trailer: Boolean = false,
     val nextEpisode: NextEpisode? = null,

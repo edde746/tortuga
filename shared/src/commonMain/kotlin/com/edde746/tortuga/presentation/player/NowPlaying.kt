@@ -78,8 +78,10 @@ data class NowPlaying(
             rate = engine.speed,
             status = when (ui.status) {
                 // Paused while it opens, it stays paused once open.
-                PlaybackStatus.RESOLVING, PlaybackStatus.OPENING, PlaybackStatus.BUFFERING ->
-                    if (ui.paused || info.searching) NowPlayingStatus.PAUSED else NowPlayingStatus.BUFFERING
+                PlaybackStatus.RESOLVING, PlaybackStatus.OPENING ->
+                    if (ui.paused || info.held) NowPlayingStatus.PAUSED else NowPlayingStatus.BUFFERING
+                PlaybackStatus.BUFFERING ->
+                    if (ui.paused) NowPlayingStatus.PAUSED else NowPlayingStatus.BUFFERING
                 PlaybackStatus.PLAYING -> NowPlayingStatus.PLAYING
                 PlaybackStatus.PAUSED -> NowPlayingStatus.PAUSED
                 PlaybackStatus.ENDED, PlaybackStatus.FAILED -> NowPlayingStatus.STOPPED

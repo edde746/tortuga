@@ -379,6 +379,20 @@ class PlaybackSessionTest {
         assertEquals("Chernobyl", h.session.info.value.title)
     }
 
+    /** A file opened paused in the same turn as the search for it stays held, a file tried again after it doesn't. */
+    @Test
+    fun aFileStartedPausedIsHeldUntilAnotherAttempt() = runTest {
+        val h = SessionHarness(this)
+        h.redirectLinks()
+        h.session.prepare("Chernobyl", "S1 E1", artworkUrl = null, resolving = true)
+        assertTrue(h.session.info.value.held)
+        h.session.start(PlayRequest(MOVIE, MOVIE.id, choice(urlStream("https://addon.example/movie")), startPaused = true))
+        assertTrue(h.session.info.value.held)
+        h.settle()
+        h.session.retry()
+        assertFalse(h.session.info.value.held, "it plays as it opens")
+    }
+
     /** Starts [request] and opens its file, [duration] seconds long, where it starts. */
     private fun SessionHarness.open(request: PlayRequest, duration: Double = 100.0) {
         start(request)

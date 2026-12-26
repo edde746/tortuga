@@ -98,14 +98,16 @@ class MediaControlsTest {
 
     /**
      * Android asks for audio focus for a player that is about to play, which it refuses an app in the background: the
-     * refusal would pause a guest there for good, whose file is only looked for.
+     * refusal would pause a room's device there for good, whose file is only looked for or opens held.
      */
     @Test
-    fun aPlayerLookingForItsFileIsntAboutToPlayBeforeItsEngineReportsThePause() = controlsTest {
-        player.sessionInfo { it.copy(resolving = true, searching = true) }
-        assertEquals(NowPlayingStatus.PAUSED, last.status)
-        player.sessionInfo { it.copy(searching = false) }
-        assertEquals(NowPlayingStatus.BUFFERING, last.status, "the file picked opens to play")
+    fun aFileThatOpensHeldIsntAboutToPlayBeforeTheEngineReportsThePause() = controlsTest {
+        player.sessionInfo { it.copy(resolving = true, held = true) }
+        assertEquals(NowPlayingStatus.PAUSED, last.status, "looked for")
+        player.sessionInfo { it.copy(resolving = false) }
+        assertEquals(NowPlayingStatus.PAUSED, last.status, "opening")
+        player.playing(position = 0.0, duration = 600.0)
+        assertEquals(NowPlayingStatus.PLAYING, last.status, "once loaded, the engine's own reports count")
     }
 
     /** A place in a live window stays while the channel plays on: the window moves with it. */
