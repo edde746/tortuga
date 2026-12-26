@@ -46,6 +46,7 @@ struct AppShell: View {
     #if os(macOS)
     /// A sheet or an alert is up over the window.
     @State private var sheetAttached = false
+    @Environment(\.layoutDirection) private var layoutDirection
     #else
     /// The player's cover is up: while the player is the top screen, from the moment no sheet over the screens is up.
     @State private var coverShown = false
@@ -269,14 +270,25 @@ struct AppShell: View {
         }
     }
 
-    /// The sidebar (`Sidebar`) beside the selected destination's stack: the Mac, and iPad before iOS 18.
+    /// The sidebar (`Sidebar`) beside the selected destination's stack: the Mac, and iPad before iOS 18. On the Mac the
+    /// sidebar is on the side the system's language starts from, as the window's buttons and the toolbar are, which
+    /// AppKit lays out by that language alone: with the app in Arabic on a Mac in another language, a sidebar on the
+    /// right squeezed the toolbar's Back, title and actions into the sidebar's width, most into its overflow menu.
+    /// What the sidebar and the screens hold reads in the app's direction.
     private func splitChrome(stack: [any Route], destinations: [TopLevelDestination], selected: TopLevelDestination) -> some View {
         NavigationSplitView {
             Sidebar(app: app, selected: selected)
+                #if os(macOS)
+                .environment(\.layoutDirection, layoutDirection)
+                #endif
         } detail: {
             RouteStack(app: app, stack: stack)
+                #if os(macOS)
+                .environment(\.layoutDirection, layoutDirection)
+                #endif
         }
         #if os(macOS)
+        .environment(\.layoutDirection, NSApp.userInterfaceLayoutDirection == .rightToLeft ? .rightToLeft : .leftToRight)
         // In full screen the screens come down with the title bar the pointer brings down at the screen's top edge.
         .fullScreenTitleBarDrop()
         #endif

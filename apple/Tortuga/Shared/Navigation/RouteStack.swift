@@ -27,6 +27,8 @@ struct RouteStack: View {
     #if os(iOS)
     /// The stack's top safe area, its navigation bar's not in it (`stackTop`).
     @State private var stackTop: CGFloat?
+    #elseif os(macOS)
+    @Environment(\.layoutDirection) private var layoutDirection
     #endif
 
     var body: some View {
@@ -50,29 +52,25 @@ struct RouteStack: View {
                 .appNotices(app)
                 #endif
                 .navigationDestination(for: StackPage.self) { page in
-                    switch page {
-                    case .route(let key):
-                        RouteView(app: app, route: key.route, isRoot: false)
-                            #if os(iOS)
-                            .ignoresSafeArea(.keyboard, edges: Self.keyboardOver(key.route) ? .bottom : [])
-                            #endif
-                            .windowToolbarBand()
-                            #if os(macOS)
-                            .appNotices(app)
-                            #endif
-                    case .settingsSection(let section):
-                        SettingsSectionPage(app: app, section: section)
-                            .windowToolbarBand()
-                            #if os(macOS)
-                            .appNotices(app)
-                            #endif
-                    case .settingsNotice:
-                        SettingsNoticePage(app: app)
-                            .windowToolbarBand()
-                            #if os(macOS)
-                            .appNotices(app)
-                            #endif
+                    Group {
+                        switch page {
+                        case .route(let key):
+                            RouteView(app: app, route: key.route, isRoot: false)
+                                #if os(iOS)
+                                .ignoresSafeArea(.keyboard, edges: Self.keyboardOver(key.route) ? .bottom : [])
+                                #endif
+                                .windowToolbarBand()
+                        case .settingsSection(let section):
+                            SettingsSectionPage(app: app, section: section).windowToolbarBand()
+                        case .settingsNotice:
+                            SettingsNoticePage(app: app).windowToolbarBand()
+                        }
                     }
+                    #if os(macOS)
+                    .appNotices(app)
+                    // A pushed page takes the split view's direction, the system's (`AppShell`), not the stack's.
+                    .environment(\.layoutDirection, layoutDirection)
+                    #endif
                 }
         }
         #if os(iOS)

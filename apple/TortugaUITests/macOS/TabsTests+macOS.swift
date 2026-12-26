@@ -196,10 +196,9 @@ extension TabsTests {
         shot("sidebar shown")
     }
 
-    /// In Arabic, the sidebar shown at the right, Discover's header row starts at the page's side on a Mac in Arabic,
-    /// as its titles do. On a Mac in another language, whose window's buttons stay at the left, the sidebar's toggle is
-    /// at the row's start, which comes right after it. With the sidebar shown and hidden, no filter lies under the
-    /// window's buttons or the toggle.
+    /// In Arabic Discover's header row starts at the page's right side, as its titles do, on a Mac in Arabic, whose
+    /// window has its buttons and the sidebar at the right, and on one in another language, which has them at the left.
+    /// With the sidebar shown and hidden, no filter lies under the window's buttons or the toggle.
     func testHeaderRowStartsAtThePagesSideInArabic() throws {
         for (system, arguments) in [("another language", []), ("Arabic", Self.rightToLeftSystem)] {
             try launchDev(languages: ["ar"], arguments: arguments)
@@ -221,9 +220,12 @@ extension TabsTests {
             }
             let start = requireClear("the sidebar shown")
             shot("discover in arabic, a mac in \(system)")
-            let expected = arguments.isEmpty ? toggle.frame.minX : card.frame.maxX
-            if expected - start > 30 || start - expected > 12 {
-                fail("on a Mac in \(system), Discover's header row starts at x \(Int(start)), not at \(Int(expected))")
+            if abs(card.frame.maxX - start) > 12 {
+                fail("on a Mac in \(system), Discover's header row starts at x \(Int(start)), not at \(Int(card.frame.maxX))")
+            }
+            let onRight = !arguments.isEmpty
+            if (element("nav.discover").frame.midX > app.windows.firstMatch.frame.midX) != onRight {
+                fail("on a Mac in \(system) the sidebar isn't on the side of the window's buttons")
             }
             app.typeKey("s", modifierFlags: [.command, .control])
             // The window keeps the sidebar's state for the next launch.
@@ -236,6 +238,23 @@ extension TabsTests {
             shot("discover in arabic without the sidebar, a mac in \(system)")
             app.typeKey("s", modifierFlags: [.command, .control])
             if !waitUntil(5, { element("nav.board").isHittable }) { fail("⌃⌘S leaves the sidebar hidden") }
+        }
+    }
+
+    /// In Arabic a pushed page (Settings' Addons) reads from the right (an addon's switch left of its row's middle) and
+    /// has Back, which goes back, and its action in the toolbar, on a Mac in Arabic and on one in another language.
+    func testAPushedPageKeepsItsToolbarInArabic() throws {
+        for (system, arguments) in [("another language", []), ("Arabic", Self.rightToLeftSystem)] {
+            try launchDev(languages: ["ar"], arguments: arguments)
+            openSection("addons")
+            let install = require("addons.install", timeout: 30, "on a Mac in \(system), Addons shows Install")
+            if !waitUntil(5, { install.isHittable }) { fail("on a Mac in \(system), Install isn't in reach") }
+            let row = require("addons.row.0", timeout: 10, "Addons lists its first addon").frame
+            let toggle = require("addons.row.0.enabled", "the addon has its switch").frame
+            if toggle.midX > row.midX { fail("on a Mac in \(system) the page reads from the left: the switch at \(toggle), the row at \(row)") }
+            shot("addons in arabic, a mac in \(system)")
+            goBack()
+            require("settings.section.addons", timeout: 10, "on a Mac in \(system), Back returns to Settings' sections")
         }
     }
 

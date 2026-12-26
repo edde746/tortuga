@@ -107,10 +107,6 @@ enum HeaderMetrics {
     /// at, with a gap after them: a row on the band keeps clear of them where it reaches there (left to right, while
     /// the sidebar is hidden).
     static let bandButtonsEnd: CGFloat = 140
-    /// Where the sidebar's toggle ends, with a gap after it, from the row's leading edge: in a right-to-left interface
-    /// on a Mac in a left-to-right language (or the other way round) the toolbar has it there, away from the window's
-    /// buttons, the sidebar shown or hidden.
-    static let bandToggleEnd: CGFloat = 60
     /// The Mac's row on the toolbar's band is as tall as the band: the widest control is cut short instead.
     static let wraps = false
     #endif
@@ -333,8 +329,8 @@ private struct HeaderRow<Row: View, Actions: View>: View {
     }
 
     /// The page's sides (`sides`), and on the Mac's band, at the side the window's buttons are on, whatever they and the
-    /// sidebar's toggle need where the row reaches under them: left to right, its start while the sidebar is hidden.
-    /// Where the interface's direction isn't the system's, the toggle is at the row's start instead.
+    /// sidebar's toggle need where the row reaches under them: its start while the sidebar is hidden, its end where the
+    /// interface's direction isn't the system's.
     private func insets(_ sides: ScreenSides) -> EdgeInsets {
         var insets = sides.insets
         #if os(macOS)
@@ -344,7 +340,6 @@ private struct HeaderRow<Row: View, Actions: View>: View {
         if onRight == (layoutDirection == .rightToLeft) {
             insets.leading = max(insets.leading, room)
         } else {
-            insets.leading = max(insets.leading, HeaderMetrics.bandToggleEnd)
             insets.trailing = max(insets.trailing, room)
         }
         #endif
