@@ -44,7 +44,7 @@ final class GitHubTests: TortugaUITestCase {
         shot("GitHub linked", of: shotSource)
 
         activateShown("settings.account.signOut", "the account offers Sign out")
-        activate(require("settings.account.dialog.confirm", timeout: 10, "Sign out asks first"))
+        confirmDialog("settings.account.dialog.confirm", "Sign out asks first")
         showStackOptions(server, "signing out returns to the sign-in screen")
         withAnotherAppInFront {
             activate(require("signIn.option.github", "the sign-in options list GitHub"))

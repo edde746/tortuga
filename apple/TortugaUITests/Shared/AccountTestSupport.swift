@@ -579,6 +579,14 @@ extension TortugaUITestCase {
         #endif
     }
 
+    /// Answers the question up, the system's alert, with its button `id` once the alert stands: a tap 0.2 s after it
+    /// came did nothing (iPad, iOS 27.0).
+    func confirmDialog(_ id: String, _ what: String) {
+        let confirm = require(id, timeout: 10, what)
+        screenSettles(shotSource)
+        activate(confirm)
+    }
+
     /// Lets the web authentication session the app just opened (`AppleSignInPlatform.openBrowser`) reach its page: the
     /// session first asks whether Tortuga may use the site to sign in ("“Tortuga” Wants to Use “127.0.0.1” to Sign
     /// In"), in an alert of another process, answered with Continue: SpringBoard's on iOS, UserNotificationCenter's on

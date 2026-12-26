@@ -317,7 +317,7 @@ final class SyncTroubleTests: TortugaUITestCase {
     /// Settings → Account's Sign out, confirmed, back to the sign-in screen (Account open).
     func signOut(_ what: String) {
         activateShown("settings.account.signOut", "\(what): the account offers Sign out")
-        activate(require("settings.account.dialog.confirm", timeout: 10, "\(what): Sign out asks first"))
+        confirmDialog("settings.account.dialog.confirm", "\(what): Sign out asks first")
         if !waitUntil(60, { element("signIn.option.oidc").exists || element("signIn.server.edit").exists }) {
             fail("\(what): signing out doesn't return to the sign-in screen")
         }

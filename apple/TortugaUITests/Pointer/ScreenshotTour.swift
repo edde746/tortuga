@@ -106,7 +106,7 @@ final class ScreenshotTour: TourTestCase {
 
         // Signed out and in again, as another device would: the account's profiles come back from the server.
         activateShown("settings.account.signOut", "the account section offers Sign out")
-        activate(require("settings.account.dialog.confirm", timeout: 10, "Sign out asks first"))
+        confirmDialog("settings.account.dialog.confirm", "Sign out asks first")
         requireServerOptions(server, "signing out returns to the sign-in screen")
         try signIn()
         if !waitUntil(180, { profileTile("Alex").exists && profileTile("Kids").exists }) {
@@ -513,7 +513,7 @@ final class ScreenshotTour: TourTestCase {
         if element("profiles.tile.0").exists { openFirstProfile() }
         settingsPage("account")
         activateShown("settings.account.signOut", "the account an earlier tour left offers Sign out")
-        activate(require("settings.account.dialog.confirm", timeout: 10, "Sign out asks first"))
+        confirmDialog("settings.account.dialog.confirm", "Sign out asks first")
         require("signIn.server.edit", timeout: 60, "signing out the account an earlier tour left returns to the sign-in screen")
     }
     #endif
@@ -552,7 +552,7 @@ final class ScreenshotTour: TourTestCase {
     private func deleteAccount() {
         settingsPage("account")
         activateShown("settings.account.delete", "the account section offers Delete account")
-        activate(require("settings.account.dialog.confirm", timeout: 10, "Delete account asks first"))
+        confirmDialog("settings.account.dialog.confirm", "Delete account asks first")
         require("signIn.server.edit", timeout: 60, "deleting the account returns to the sign-in screen")
     }
 
