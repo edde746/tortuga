@@ -154,6 +154,14 @@ private struct TrackerConnectSheet: View {
     let connect: TrackerConnectUiState
     let store: TrackersSettingsStore
 
+    #if os(tvOS)
+    /// The line offering the QR code to a phone goes under the code, beside the QR code: on a row of its own the form was
+    /// taller than the screen where the instructions take two lines, and Cancel's focus scrolled their address away.
+    private static let hintUnderCode = true
+    #else
+    private static let hintUnderCode = false
+    #endif
+
     var body: some View {
         let cancel = SheetAction(title: connect.cancelLabel, id: "settings.trackers.connect.cancel", action: store.cancelConnect)
         let retry = SheetAction(title: connect.retryLabel, id: "settings.trackers.connect.retry", action: store.retryConnect)
@@ -173,13 +181,16 @@ private struct TrackerConnectSheet: View {
                             codeId: "settings.trackers.connect.code",
                             qrPayload: step.code.qrPayload,
                             qrDescription: T.shared.account.signIn.deviceCode.qrDescription,
-                            qrId: "settings.trackers.connect.qr"
+                            qrId: "settings.trackers.connect.qr",
+                            hint: Self.hintUnderCode ? step.code.scanHint : nil
                         )
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 8)
-                        Text(step.code.scanHint)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
+                        if !Self.hintUnderCode {
+                            Text(step.code.scanHint)
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
                     } header: {
                         Text(step.code.instructions).textCase(nil)
                     } footer: {

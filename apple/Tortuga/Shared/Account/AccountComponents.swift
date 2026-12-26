@@ -340,6 +340,8 @@ struct CodeAndQR: View {
     let qrPayload: String?
     let qrDescription: String
     var qrId = ""
+    /// A line under the code.
+    var hint: String?
 
     @Environment(\.formFactor) private var formFactor
     @Environment(\.tortugaDimens) private var dimens
@@ -354,7 +356,12 @@ struct CodeAndQR: View {
                     .accessibilityIdentifier(qrId)
                     .clipShape(RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
             }
-            if let code { CodeText(code: code, id: codeId) }
+            if let code {
+                VStack(alignment: .leading, spacing: 12) {
+                    CodeText(code: code, id: codeId)
+                    if let hint { Text(hint).font(.footnote).foregroundStyle(.secondary) }
+                }
+            }
         }
     }
 }

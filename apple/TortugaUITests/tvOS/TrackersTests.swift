@@ -51,4 +51,21 @@ final class TrackersTests: TortugaUITestCase {
         requireNoShelf(from: "Trakt", "the Board drops Trakt's shelves")
         shot("board without Trakt")
     }
+
+    /// In German the instructions over the code take two lines: with Cancel focused at the page's end, both show, the
+    /// address to open in the first.
+    func testConnectShowsItsAddressAboveTheCodeInGerman() throws {
+        try launchDev(trackers: true, languages: ["de"])
+        requireFocus("board.row.0.item.0", timeout: 90, "the first card has focus once the Board's shelves load")
+        openSection("trackers")
+        moveFocus(to: "settings.trackers.trakt.connect", with: .down, limit: 4, "Down reaches Connect on Trakt's card")
+        press(.select)
+        let code = require("settings.trackers.connect.qr", timeout: 30, "Connect shows a device code's QR code")
+        var read: [String] = []
+        if !waitUntil(5, {
+            read = XCUIScreen.main.screenshot().textLines(in: CGRect(x: 0, y: 0, width: app.frame.width, height: code.frame.minY))
+            return read.contains { $0.contains("/activate") }
+        }) { fail("over the code the page reads \(read), without the address") }
+        shot("code in german")
+    }
 }
