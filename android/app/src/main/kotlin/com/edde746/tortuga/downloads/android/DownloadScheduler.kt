@@ -30,15 +30,22 @@ import java.util.concurrent.TimeUnit
  * worker's network on the app's default one, a VPN's while one is up, and counts a VPN metered unless its app declares
  * it unmetered, so [WIFI_UNDER_VPN] asks for a VPN over Wi-Fi or Ethernet, metered or not; the queue itself knows what
  * the network under the VPN costs (`ProcessNetwork`) and holds the downloads back on a metered one.
+ *
+ * @property tag what a worker for this network is tagged with. "downloads:wifi" was 1.0.0's for Wi-Fi only: never again.
  */
-internal enum class DownloadNetwork {
-    ANY, UNMETERED_WIFI, WIFI_UNDER_VPN;
+internal enum class DownloadNetwork(val tag: String) {
+    ANY("downloads:connected"),
+    UNMETERED_WIFI("downloads:unmetered-wifi"),
+    WIFI_UNDER_VPN("downloads:vpn-over-wifi");
 
     /**
      * Whether what runs on this network does where [wanted] is asked for: once the VPN is gone, what was scheduled for it
      * goes on on the Wi-Fi, as another may not be scheduled with the app in the background.
      */
     fun serves(wanted: DownloadNetwork): Boolean = this == wanted || this == WIFI_UNDER_VPN && wanted == UNMETERED_WIFI
+
+    /** Whether a worker with [tags] runs on a network that serves this one. */
+    fun servedBy(tags: Set<String>): Boolean = entries.any { it.tag in tags && it.serves(this) }
 
     /**
      * The network asked for; null for any. With NOT_METERED in it, a metered Wi-Fi (a hotspot) stops the worker or the
@@ -112,7 +119,8 @@ internal class DownloadScheduler(context: Context, private val downloads: Androi
         val replace = when {
             // A worker that failed (it threw) isn't started over and over: only when the queue asks again.
             work == null -> asked || infos.none { it.state == WorkInfo.State.FAILED }
-            DownloadNetwork.entries.none { tag(it) in work.tags && it.serves(network) } -> true
+            // One 1.0.0 left, for Wi-Fi only, is no network's: it is replaced, so it can't wait behind a VPN for good.
+            !network.servedBy(work.tags) -> true
             // A retry waiting for its backoff (DownloadWorker ended while the network was away), and the network is back.
             work.state == WorkInfo.State.ENQUEUED && work.runAttemptCount > 0 -> true
             else -> false
@@ -143,7 +151,7 @@ internal class DownloadScheduler(context: Context, private val downloads: Androi
     private fun request(network: DownloadNetwork) = OneTimeWorkRequestBuilder<DownloadWorker>()
         .setConstraints(constraints(network))
         .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, RETRY_SECONDS, TimeUnit.SECONDS)
-        .addTag(tag(network))
+        .addTag(network.tag)
         .build()
 
     // The unmetered network type below Android 9, which takes no request: judged on the VPN, it waits behind most VPNs.
@@ -156,18 +164,9 @@ internal class DownloadScheduler(context: Context, private val downloads: Androi
         }
     }.build()
 
-    private fun tag(network: DownloadNetwork): String = when (network) {
-        DownloadNetwork.ANY -> TAG_CONNECTED
-        DownloadNetwork.UNMETERED_WIFI -> TAG_UNMETERED
-        DownloadNetwork.WIFI_UNDER_VPN -> TAG_VPN
-    }
-
     private companion object {
         const val TAG = "Downloads"
         const val WORK = "downloads"
-        const val TAG_CONNECTED = "downloads:connected"
-        const val TAG_UNMETERED = "downloads:unmetered-wifi"
-        const val TAG_VPN = "downloads:wifi"
         const val RETRY_SECONDS = 30L
     }
 }
