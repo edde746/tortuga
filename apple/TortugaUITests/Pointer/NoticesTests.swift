@@ -160,15 +160,7 @@ final class NoticesTests: TortugaUITestCase {
     private func leaveFront() -> Date {
         let left = Date()
         #if os(macOS)
-        // As TabsTests' inactive window: Finder's first activation doesn't always take the front.
-        let finder = XCUIApplication(bundleIdentifier: "com.apple.finder")
-        withAnotherAppInFront {
-            for _ in 0..<3 where app.state == .runningForeground {
-                finder.activate()
-                _ = waitUntil(5) { app.state != .runningForeground }
-            }
-        }
-        if app.state == .runningForeground { fail("Finder didn't come to the front") }
+        bringFinderToTheFront("leaving the app")
         #else
         XCUIDevice.shared.press(.home)
         #endif

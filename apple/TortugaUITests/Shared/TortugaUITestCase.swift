@@ -422,6 +422,16 @@ class TortugaUITestCase: XCTestCase {
         try step()
     }
 
+    #if os(macOS)
+    /// Finder in front of the app, which stays as it is behind it; fails with `what` when the app keeps the front.
+    func bringFinderToTheFront(_ what: String) {
+        withAnotherAppInFront {
+            XCUIApplication(bundleIdentifier: "com.apple.finder").activate()
+            if !waitUntil(10, { app.state == .runningBackground }) { fail("\(what): Finder doesn't come in front of the app") }
+        }
+    }
+    #endif
+
     /// The playback info panel's row labelled `label` (`Decoder`): one element (`player.info.row`) whose label holds the
     /// row's label and its value; never a section's heading ("Stream"). The first such row where sections share a
     /// label (`Bitrate`).
@@ -907,7 +917,9 @@ class TortugaUITestCase: XCTestCase {
         while true {
             if condition() { return true }
             if Date() >= deadline { return false }
-            Thread.sleep(forTimeInterval: 0.25)
+            // The run loop turns meanwhile, which brings XCUITest `app.state`'s changes: with the thread asleep the app
+            // read as in front for as long as a condition asked for its state alone.
+            RunLoop.current.run(until: Date().addingTimeInterval(0.25))
         }
     }
 

@@ -42,9 +42,9 @@ extension DetailTests {
         }
         shot("round buttons")
         requireOneLook(ids, "in the active window")
-        withAnotherAppInFront { XCUIApplication(bundleIdentifier: "com.apple.finder").activate() }
+        bringFinderToTheFront("the details")
         // Finder in front, the window redraws inactive.
-        if waitUntil(10, { app.state == .runningBackground }) { screenSettles(app.windows.firstMatch) }
+        screenSettles(app.windows.firstMatch)
         shot("round buttons, window inactive", of: app.windows.firstMatch)
         requireOneLook(ids, "in an inactive window")
         app.activate()

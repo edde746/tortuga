@@ -366,10 +366,7 @@ final class WatchTests: TortugaUITestCase {
         let shown = ready(require("player.position", timeout: 5, "the controls show the position"))
         shown.hover()
         let position = { shown.exists ? Self.seconds(self.text(of: shown)) : nil }
-        withAnotherAppInFront {
-            XCUIApplication(bundleIdentifier: "com.apple.finder").activate()
-            if !waitUntil(10, { app.state == .runningBackground }) { fail("Finder doesn't come in front of the app") }
-        }
+        bringFinderToTheFront("the guest playing")
         guard let start = position() else {
             return fail("with Finder in front the controls show no position: \(shown.exists ? text(of: shown) : "no controls")")
         }

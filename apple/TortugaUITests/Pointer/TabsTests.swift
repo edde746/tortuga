@@ -275,14 +275,7 @@ final class TabsTests: TortugaUITestCase {
     /// its window drawn active, once it returns.
     @discardableResult
     func inactiveScreen(_ what: String) -> XCUIScreenshot {
-        let finder = XCUIApplication(bundleIdentifier: "com.apple.finder")
-        withAnotherAppInFront {
-            for _ in 0..<3 where app.state == .runningForeground {
-                finder.activate()
-                _ = waitUntil(5) { app.state != .runningForeground }
-            }
-        }
-        if app.state == .runningForeground { fail("\(what): another app didn't come to the front") }
+        bringFinderToTheFront(what)
         // The window drawn inactive.
         screenSettles(XCUIScreen.main)
         let frame = XCUIScreen.main.screenshot()
