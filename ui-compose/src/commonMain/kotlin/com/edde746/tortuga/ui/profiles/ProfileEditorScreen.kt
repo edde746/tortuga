@@ -29,7 +29,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -280,18 +279,10 @@ fun ProfileEditorScreen(state: ProfileEditorUiState, intents: ProfileEditorInten
     val asking = state.deleteConfirmation != null
     var asked by remember { mutableStateOf(false) }
     LaunchedEffect(asking) {
-        val answered = asked && !asking
+        if (asked && !asking) deleteFocus.requestFocus()
         asked = asking
-        if (answered) {
-            withFrameNanos { }
-            deleteFocus.requestFocus()
-        }
     }
-    LaunchedEffect(Unit) {
-        // The page's content composes with its first layout.
-        withFrameNanos { }
-        if (backFromPinPad) pinFocus.requestFocus() else nameFocus.requestFocus()
-    }
+    LaunchedEffect(Unit) { if (backFromPinPad) pinFocus.requestFocus() else nameFocus.requestFocus() }
 }
 
 /** "No PIN" / "Locked with a PIN", set or change it, remove it, and what a PIN is. */

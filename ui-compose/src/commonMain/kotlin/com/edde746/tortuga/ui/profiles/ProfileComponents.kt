@@ -21,7 +21,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -207,11 +206,7 @@ fun PinPad(
             }
         }
     }
-    LaunchedEffect(Unit) {
-        // The keys compose with the first layout.
-        withFrameNanos { }
-        first.requestFocus()
-    }
+    LaunchedEffect(Unit) { first.requestFocus() }
 }
 
 /** The window height under which the pad goes beside its title rather than under it (the stacked pad needs about this). */
