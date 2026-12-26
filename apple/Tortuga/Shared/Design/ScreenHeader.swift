@@ -282,9 +282,7 @@ private struct HeaderRow<Row: View, Actions: View>: View {
         // The sides where the line is: in its column, the column's.
         let line = ScreenSidesReader { sides in
             HeaderLine(spacing: HeaderMetrics.spacing, padding: verticalPadding, actions: actions != nil) {
-                // The filters (Search's field): one row of glass. The actions stay out of it: on iOS a menu's entries
-                // over a group that holds a glass menu went to the group's glass (`glassGroup`).
-                row.glassGroup(spacing: HeaderMetrics.spacing)
+                row
                 if let actions { ActionGroup(titled: titledActions) { actions } }
             }
             .environment(\.compactFilters, formFactor == .compact)

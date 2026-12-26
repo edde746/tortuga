@@ -97,17 +97,17 @@ extension View {
         #endif
     }
 
-    /// Neighbouring glass (a row or column of glass buttons, capsules or cards: the header row's filters, Home's
-    /// shortcuts, Streams' chips, Detail's actions on Apple TV, the player's buttons, a page's buttons) rendered
-    /// together, on iOS and tvOS 26 and later, in a `GlassEffectContainer`: each shape samples the glass beside it rather
-    /// than drawing over it alone. `spacing` is the closest two of its shapes sit at rest, so they blend only where a
-    /// press swells one towards its neighbour, never at rest. On tvOS, where focus lifts a button towards its
-    /// neighbours, they never blend. Glass drawn on glass (a card's buttons) takes a group of its own inside the card,
-    /// never the card's: overlapping shapes in one group merge. On iOS a group never holds a glass menu beside glass
-    /// that stops taking touches under an open menu (`OpenItemMenu`): there a tap on the menu's entry drawn over that
-    /// glass did nothing, the menu staying open (iOS 27: ⋯'s Mark as watched over Detail's round buttons,
-    /// `DetailTests.testActionRowFitsTheWidth` failed 4 of 4 with the row grouped), so Detail's row isn't grouped
-    /// there and the header row's actions stay out of its filters' group. On the Mac each shape draws alone: macOS 27.2
+    /// Neighbouring glass (a row or column of glass buttons, capsules or cards: Apple TV's filters, Home's shortcuts,
+    /// Streams' chips, Detail's actions on Apple TV, the player's buttons, a page's buttons) rendered together, on iOS
+    /// and tvOS 26 and later, in a `GlassEffectContainer`: each shape samples the glass beside it rather than drawing
+    /// over it alone. `spacing` is the closest two of its shapes sit at rest, so they blend only where a press swells
+    /// one towards its neighbour, never at rest. On tvOS, where focus lifts a button towards its neighbours, they never
+    /// blend. Glass drawn on glass (a card's buttons) takes a group of its own inside the card, never the card's:
+    /// overlapping shapes in one group merge. The group's glass draws over all in it that is no glass itself. On iOS a
+    /// group never holds a glass menu beside glass its entries open over: a tap on such an entry did nothing, the menu
+    /// staying open (iOS 27: ⋯'s Mark as watched over Detail's round buttons, `DetailTests.testActionRowFitsTheWidth`
+    /// failed 4 of 4 with the row grouped; the first entry of Library's view menu, over the type and the sort beside
+    /// it), so neither Detail's row nor the header row is grouped there. On the Mac each shape draws alone: macOS 27.2
     /// reports one control of a group with the whole group's accessibility frame (Library's view menu spanned the type
     /// and sort beside it, the rating sheet's Close spanned Remove rating), so what aims at that control's
     /// centre reaches its neighbour. Before 26 the view as it is.

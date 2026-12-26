@@ -126,7 +126,13 @@ final class BrowseTests: TortugaUITestCase {
         if !waitUntil(30, { announced.label.components(separatedBy: "\n").contains { $0.hasSuffix(" results") } }) {
             fail("the search's results weren't announced; the app announced \(announced.label.debugDescription)")
         }
-        requireHitTarget(require("search.clear", "the field with text has its clear button"), "the field's clear button")
+        let clear = require("search.clear", "the field with text has its clear button")
+        requireHitTarget(clear, "the field's clear button")
+        #if os(iOS)
+        // What the field holds is drawn over its glass, not dimmed under it.
+        let contrast = ScreenPixels()?.contrast(in: clear.frame) ?? 0
+        if contrast < 3 { fail("the field's clear button stands out from the field by \(contrast):1 alone") }
+        #endif
         #if os(macOS)
         if (field.value as? String) != "matrix" { fail("typed matrix, the field shows \(String(describing: field.value))") }
         #endif

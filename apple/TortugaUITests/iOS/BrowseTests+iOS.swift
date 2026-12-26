@@ -26,7 +26,8 @@ import UIKit
 /// - at the largest text size a card whose title is one word wider than the card (the test addon's
 ///   TortugaLongWordTest, in the Library) shows the word whole on its caption's one line, not split across its two;
 /// - the header row's 32 pt controls take a press 5 pt past their glass, inside Apple's 44 pt touch target: under
-///   Library's view menu its options open, and on iPhone under the Calendar button (in the row there) the calendar.
+///   Library's view menu its options open, and on iPhone under the Calendar button (in the row there) the calendar;
+/// - with the type and the sort beside Library's view menu, a tap on its first entry, which opens over them, takes it.
 extension BrowseTests {
     func testHeaderControlsTakePressesPastTheirGlass() throws {
         try launchDev(open: ["library"])
@@ -41,6 +42,14 @@ extension BrowseTests {
         let calendar = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN {'calendar.month', 'calendar.loading', 'calendar.empty'}"))
         if !calendar.firstMatch.exists(within: 10) { fail("a press 5 pt under the Calendar button's glass doesn't open the calendar") }
         shot("calendar button pressed under its glass")
+    }
+
+    func testAFilterMenusEntryOverTheFiltersBesideItTakesATap() throws {
+        try launchDev(addon: true, open: ["library"], arguments: ["--dev-library", "movie:tortuga-remux"])
+        require("library.sort", timeout: 30, "a library with a title has its sort beside the view menu")
+        ready("library.view").tap()
+        pickMenuEntry(require("library.view.option.0", timeout: 5, "the view menu opens its options"))
+        requireGone("library.view.option.0", "a tap on the view menu's first entry closes the menu")
     }
 
     /// Presses 5 pt under the glass of the header row control `id`: a 32 pt control's glass, centred on its frame
