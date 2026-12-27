@@ -1820,17 +1820,18 @@ extension PlayerTests {
             return label.contains(code) && (try? playPause.snapshot().label).map { $0 != "Play" } == true
         }
         if !playing { fail("\(what): the player's title reads '\(title.exists ? title.label : "nothing")', not \(code) playing") }
-        guard let frame = try? playPause.snapshot().frame else {
+        guard var frame = try? playPause.snapshot().frame else {
             pauseWithTheControls(video, "\(what): play/pause doesn't pause \(code)")
             return
         }
         // Taps at play/pause's place until it reads Play: with the controls up a tap pauses; with them gone (they hide
         // 5 s after the last input, which slow queries outlast) it brings them up, and the next tap pauses. Quick
         // tries: the episode is 20 s long, and `pauseWithTheControls`' waits for a full 5 s of controls can outlast it,
-        // after which the next episode plays.
-        let point = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: frame.midX, dy: frame.midY))
+        // after which the next episode plays. The place is read again for each tap: an iPhone may still be turning to
+        // landscape at the first.
         for _ in 0..<4 {
-            point.tap()
+            frame = (try? playPause.snapshot().frame) ?? frame
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: frame.midX, dy: frame.midY)).tap()
             if waitUntil(3, { (try? playPause.snapshot().label) == "Play" }) { return }
         }
         fail("\(what): play/pause doesn't pause \(code)")
