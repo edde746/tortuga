@@ -273,6 +273,9 @@ struct PlayerScreen: View {
             } onPointerOffControls: {
                 _ = store.onInput(event: InputEventPointerMove(overControls: false))
             }
+            // Under the title row too, whose place is the top safe area: short of it, the pointer going up onto the row was
+            // the exit, and none came as it left the window from there, which left the controls up for good.
+            .ignoresSafeArea()
         }
         // A menu of the controls is open while AppKit tracks it: the store keeps the controls up meanwhile, and the
         // menu buttons keep their menus as they opened (`PlayerMenuTracking.tracking`).

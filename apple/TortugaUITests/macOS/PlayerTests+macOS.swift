@@ -548,6 +548,32 @@ extension PlayerTests {
         require("streams.row.1", "Escape returns to the Streams screen")
     }
 
+    /// The pointer moved out of the window as a hand moves it, up across the title row and by its side, down across the
+    /// control bar and out at the side of the video, hides the playing remux's controls at once: before the 3 s they hide
+    /// after at rest.
+    func testThePointerLeavingByAnyEdgeHidesTheControls() throws {
+        try launchDev(addon: true, open: ["board", "streams:movie:tt0111161:tt0111161"])
+        ready(require("streams.row.0", timeout: 60, "the Streams screen lists the remux")).click()
+        require("player.video", "a click on the remux stream opens the player")
+        requirePlayback(2, timeout: 90)
+        let window = app.windows.firstMatch.frame
+        let ways = [
+            ("up across the title row", CGPoint(x: window.midX, y: window.minY - 3)),
+            ("at the title row's side", CGPoint(x: window.minX - 3, y: window.minY + 16)),
+            ("down across the control bar", CGPoint(x: window.midX, y: window.maxY + 3)),
+            ("at the video's side", CGPoint(x: window.maxX + 3, y: window.midY)),
+        ]
+        for (way, out) in ways {
+            // The remux lasts 30 s: from its start again each time.
+            app.typeKey("0", modifierFlags: [])
+            try movePointer(to: CGPoint(x: window.midX, y: window.minY + 300))
+            require("player.playPause", timeout: 3, "the pointer moving over the video shows the controls")
+            shot("the pointer over the video")
+            try movePointer(to: out)
+            if !waitUntil(2, { !element("player.playPause").exists }) { fail("the pointer gone \(way), the controls stay up") }
+        }
+    }
+
     /// The remux playing with the controls hidden (the pointer out of the window): Tab, which has no control to go to,
     /// leaves the keyboard to the player, not to a list of the screens under it: 0 still jumps to the start.
     func testTabLeavesTheKeyboardToThePlayer() throws {
