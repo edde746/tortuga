@@ -93,6 +93,9 @@ internal class ScriptedEngine : PlayerEngine {
     /** The tracks the next [open] file has. */
     var fileTracks: List<Track> = emptyList()
 
+    /** The engine is still busy with the file it has, as mpv can be with leaving one: a load is only reported once it [take]s it. */
+    var busy = false
+
     /**
      * How far a seek reaches in a file it can't seek in: the end of the last keyframe range its read-ahead holds whole
      * (`demuxer-cache-state`'s `seekable-ranges`, which the session isn't told). As mpv 0.41, a seek past it is refused
@@ -130,15 +133,19 @@ internal class ScriptedEngine : PlayerEngine {
     override fun load(request: LoadRequest): Long {
         loads += request
         holdsFile = true
-        val id = loads.size.toLong()
+        if (!busy) take()
+        return loads.size.toLong()
+    }
+
+    /** The engine starts on the last load. */
+    fun take() {
         report {
             it.copy(
-                loadId = id, loaded = false, eof = false, error = null, buffering = true, positionSeconds = 0.0, tracks = emptyList(),
+                loadId = loads.size.toLong(), loaded = false, eof = false, error = null, buffering = true, positionSeconds = 0.0, tracks = emptyList(),
                 playbackRestarts = 0, cacheStartSeconds = null, cacheEndSeconds = null, inputBytes = null, httpErrorStatus = null,
                 fileFormat = null,
             )
         }
-        return id
     }
 
     override fun setPaused(paused: Boolean) {

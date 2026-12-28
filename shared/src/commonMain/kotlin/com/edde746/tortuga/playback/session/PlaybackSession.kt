@@ -207,6 +207,7 @@ class PlaybackSession internal constructor(
 
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
 
+    /** What the engine reports, the file's part of it only from the file played now ([reportsFrom]). */
     private val mutableEngineState = MutableStateFlow(EngineState())
     override val engineState: StateFlow<EngineState> = mutableEngineState.asStateFlow()
 
@@ -319,6 +320,12 @@ class PlaybackSession internal constructor(
 
     /** The load whose end was its stream cut short ([judgeEnd]); null before one. */
     private var cutShortLoad: Long? = null
+
+    /**
+     * The first load whose reports tell of the file played now; null from leaving a file until the next one is loaded.
+     * The engine takes a load only once it is done with the file before, and reports that one until then.
+     */
+    private var reportsFrom: Long? = 0L
     private var expiry: ExpiryState = ExpiryState.FirstResolution
     private var attempt: Job? = null
     private var ticker: Job? = null
@@ -355,7 +362,8 @@ class PlaybackSession internal constructor(
         scope.launch {
             for (reported in states) {
                 val state = judgeEnd(reported)
-                mutableEngineState.value = state
+                val from = reportsFrom
+                mutableEngineState.value = if (from != null && state.loadId >= from) state else state.withFileOf(mutableEngineState.value)
                 onEngineState(state)
             }
         }
@@ -495,7 +503,7 @@ class PlaybackSession internal constructor(
             if (nextRequest != null) {
                 begin(nextRequest.copy(startPaused = onEpisodeChange != null))
             } else {
-                updateInfo { it.copy(resolving = false) }
+                updateInfo { it.copy(resolving = false, choosing = true) }
                 engine.setPaused(true)
                 val notice = if (picked.autoPlay) T.streams.autoPlay.noMatch else null
                 mutableEvents.tryEmit(SessionEvent.ChooseStream(request.meta, video.id, notice))
@@ -777,6 +785,7 @@ class PlaybackSession internal constructor(
             recording.leave(pastCredits = !live(file) && pastCredits(position, duration, file.creditsStart), next = nextVideo)
         }
         closeFile()
+        if (!closed) forgetReports()
     }
 
     /** The profile's settings changed (or were first read): what the player follows from them applies at once. */
@@ -798,9 +807,16 @@ class PlaybackSession internal constructor(
      */
     private fun leaveFile(startPaused: Boolean = false) {
         closeFile()
+        forgetReports()
         engine.stop()
         if (!startPaused) engine.setPaused(false)
-        updateInfo { it.copy(held = startPaused) }
+        updateInfo { it.copy(held = startPaused, choosing = false) }
+    }
+
+    /** Nothing of the file left is the player's any more: neither its picture, place, tracks and chapters nor its later reports. */
+    private fun forgetReports() {
+        reportsFrom = null
+        mutableEngineState.value = mutableEngineState.value.withFileOf(EngineState())
     }
 
     /** Forgets the file in the engine: its reports no longer count. */
@@ -894,10 +910,11 @@ class PlaybackSession internal constructor(
         position = startAt
         duration = 0.0
         if (startAt > 0) expectPosition(startAt)
-        updateInfo { it.copy(resolving = false, failure = null, live = live(file), judging = true) }
         val hold = holdNextLoad || engine.pauseAsked
         holdNextLoad = false
-        file.loadId = engine.load(loadRequest(request, file, startAt))
+        loadFile(file, loadRequest(request, file, startAt))
+        // Told after the load, so no file but this one is ever taken for the one resolved.
+        updateInfo { it.copy(resolving = false, failure = null, live = live(file), judging = true) }
         // mpv keeps `pause` across files. Written after the load: at the end of a file mpv (keep-open) pauses again on
         // its own until a load replaces it, so a play written before the load could be undone and carried into the next
         // file paused. Written every time: that pause may not have been reported yet when the next file loads (an up
@@ -909,6 +926,14 @@ class PlaybackSession internal constructor(
             pendingHash != null -> hash(file, pendingHash)
             local == null -> lookUpSubtitles(request, choice, stream)
         }
+    }
+
+    /** The engine loads [file] as [request] says: it opens from now on, whatever the engine still reports of the one before. */
+    private fun loadFile(file: EngineFile, request: LoadRequest) {
+        val id = engine.load(request)
+        file.loadId = id
+        reportsFrom = id
+        mutableEngineState.value = mutableEngineState.value.withFileOf(EngineState(loadId = id, buffering = true))
     }
 
     /**
@@ -1136,7 +1161,7 @@ class PlaybackSession internal constructor(
         file.userSubtitle = false
         file.audioChosenFrom = null
         file.subtitlesChosenFrom = null
-        file.loadId = engine.load(loadRequest(request, file, startAt = 0.0, liveStartIndex = -join.segmentsFromEnd))
+        loadFile(file, loadRequest(request, file, startAt = 0.0, liveStartIndex = -join.segmentsFromEnd))
     }
 
     /**
@@ -1409,6 +1434,7 @@ class PlaybackSession internal constructor(
             is ExpiryDecision.ReResolve -> {
                 saveProgress()
                 closeFile()
+                forgetReports()
                 // mpv paused by itself where the stream was cut short: only a pause asked for shows and holds.
                 engine.stop()
                 engine.setPaused(engine.pauseAsked)
@@ -1716,6 +1742,34 @@ class PlaybackSession internal constructor(
         }
     }
 }
+
+/**
+ * This state with [other]'s file: everything [other] says of one, its picture and sound among them. What the player is
+ * set to (pause, speed, delays, volume) and plays to (the outputs) stays this state's.
+ */
+private fun EngineState.withFileOf(other: EngineState) = copy(
+    loadId = other.loadId,
+    positionSeconds = other.positionSeconds,
+    durationSeconds = other.durationSeconds,
+    buffering = other.buffering,
+    cacheEndSeconds = other.cacheEndSeconds,
+    cacheStartSeconds = other.cacheStartSeconds,
+    inputBytes = other.inputBytes,
+    tracks = other.tracks,
+    loaded = other.loaded,
+    eof = other.eof,
+    error = other.error,
+    video = other.video,
+    audio = other.audio,
+    chapters = other.chapters,
+    seekable = other.seekable,
+    playbackRestarts = other.playbackRestarts,
+    stats = other.stats,
+    httpErrorStatus = other.httpErrorStatus,
+    transportFault = other.transportFault,
+    fileSizeBytes = other.fileSizeBytes,
+    fileFormat = other.fileFormat,
+)
 
 /**
  * The user's track and speed picks in a title ([PlaybackSession.trackCarries]) carry across episodes: each later

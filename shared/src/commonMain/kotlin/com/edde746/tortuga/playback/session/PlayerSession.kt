@@ -27,8 +27,11 @@ import kotlin.time.TimeMark
  */
 interface PlayerSession {
     /**
-     * The engine's latest state, as the session takes it: an end of the file it takes for the stream failing (cut
-     * short) comes as the engine's failure instead ([dev.edde746.mpv.engine.EngineErrorKind.CUT_SHORT]).
+     * The engine's latest state, as the session takes it: the player's settings as they come, and everything about the
+     * file (its position, length, tracks, picture, [EngineState.loaded]) only of the file played now, whose load is
+     * [EngineState.loadId]. From leaving a file until the engine takes the next one it tells of none, though the engine
+     * goes on reporting the old one. An end of the file the session takes for the stream failing (cut short) comes as
+     * the engine's failure instead ([dev.edde746.mpv.engine.EngineErrorKind.CUT_SHORT]).
      */
     val engineState: StateFlow<EngineState>
 
@@ -119,6 +122,8 @@ interface PlayerSession {
  *   fetching it); shown apart from buffering.
  * @param held the file opens paused ([PlayRequest.startPaused]), or none is picked yet (a watch-together guest's is still
  *   looked for): the player is paused until it is loaded, which a new engine may not have reported yet.
+ * @param choosing the viewer is asked for a stream ([SessionEvent.ChooseStream]) as the session found none for the episode
+ *   gone on to: no file opens until they pick one, and the player waits paused.
  * @param episode the video is one of a series' episodes: the controls show the previous and next episode buttons,
  *   enabled by [hasPreviousEpisode] and [nextEpisode].
  * @param trailer the video is a trailer of the title ([PlayPurpose.TRAILER]).
@@ -156,6 +161,7 @@ data class SessionInfo(
     val imdbId: String? = null,
     val resolving: Boolean = false,
     val held: Boolean = false,
+    val choosing: Boolean = false,
     val episode: Boolean = false,
     val trailer: Boolean = false,
     val nextEpisode: NextEpisode? = null,

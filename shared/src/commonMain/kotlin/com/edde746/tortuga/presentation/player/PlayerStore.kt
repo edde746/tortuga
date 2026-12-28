@@ -158,6 +158,8 @@ class PlayerStore(
 
     private var engineState: EngineState = session.engineState.value
     private var info: SessionInfo = session.info.value
+    /** The file's picture is up ([PlayerUiState.hasFirstFrame]), until another file loads. */
+    private var pictureUp = engineState.hasPicture()
 
     private var controlsShown = true
     private var pointerOverControls = false
@@ -1422,7 +1424,7 @@ class PlayerStore(
     private fun status(): PlaybackStatus = when {
         info.failure != null -> PlaybackStatus.FAILED
         info.resolving -> PlaybackStatus.RESOLVING
-        !engineState.loaded -> PlaybackStatus.OPENING
+        !engineState.loaded -> if (info.choosing) PlaybackStatus.PAUSED else PlaybackStatus.OPENING
         engineState.eof && !upNext.counting -> PlaybackStatus.ENDED
         paused.resolve(engineState.paused) -> PlaybackStatus.PAUSED
         engineState.buffering && bufferingTold -> PlaybackStatus.BUFFERING
@@ -1713,6 +1715,8 @@ class PlayerStore(
 
     private fun applyEngineState(old: EngineState, new: EngineState) = update {
         engineState = new
+        // Once up it stays, though mpv has no picture size while it sets up its video output again.
+        pictureUp = new.hasPicture() || pictureUp && new.loadId == old.loadId && new.playbackRestarts > 0
         if (new.buffering != old.buffering) followBuffering(new.buffering)
         paused.onReport(old.paused, new.paused)
         muted.onReport(old.muted, new.muted)
@@ -1844,6 +1848,12 @@ class PlayerStore(
         pendingSeekJob = null
     }
 
+    /**
+     * The file's first frame is up in its own shape: mpv can report the frame before the picture's size, which the views
+     * lay it out by. A file that plays no video never has one, and the engine still holds the last file's.
+     */
+    private fun EngineState.hasPicture(): Boolean = playbackRestarts > 0 && video != null
+
     private fun EngineState.selection(kind: TrackKind) = TrackChoice(tracks.firstOrNull { it.kind == kind && it.selected }?.id)
 
     private fun EngineState.secondSelection() = TrackChoice(tracks.firstOrNull { it.kind == TrackKind.SUBTITLE && it.secondary }?.id)
@@ -1946,7 +1956,7 @@ class PlayerStore(
                 PlaybackStatus.BUFFERING -> T.player.buffering
                 else -> null
             },
-            hasFirstFrame = status != PlaybackStatus.RESOLVING && status != PlaybackStatus.OPENING && engineState.playbackRestarts > 0,
+            hasFirstFrame = status != PlaybackStatus.RESOLVING && status != PlaybackStatus.OPENING && pictureUp,
             paused = isPaused,
             playPauseLabel = if (isPaused) T.player.play else T.player.pause,
             controlsVisible = controlsVisible(),
@@ -2066,8 +2076,7 @@ class PlayerStore(
      * trackers hear it) without the controls or the OSD, each returning once the engine reports it done; the speed shows
      * as the room's ([roomSpeed]) while the room nudges it. A seek waits for the file to load first; one the viewer
      * just made here (the room repeating it) isn't made twice. While the session has no file it took as the video
-     * ([hasVideo]), the engine's state can be the one left's: the player loads, and takes no seek, which the room asks
-     * again of the file that opens.
+     * ([hasVideo]), the player loads and takes no seek, which the room asks again of the file that opens.
      */
     private inner class StoreAdapter : RoomPlayer {
         override var onChanged: (() -> Unit)? = null
