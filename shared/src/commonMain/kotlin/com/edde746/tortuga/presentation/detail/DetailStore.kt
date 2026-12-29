@@ -146,7 +146,7 @@ import kotlin.time.Instant
  *   busy meanwhile, and otherwise its stream list opens.
  *   [chooseStream] opens the list instead.
  * - An episode ([openEpisode]) plays the same way; while its stream is being found, the episode's info line says so.
- *   Its menu's Choose a stream opens its list instead.
+ *   Its menu's Choose a stream, offered where the press would play it, opens its list instead.
  * - [videoAction] is done once, at once, on the title shown as soon as it is known (the addons', once those before the
  *   one shown have answered where it doesn't list the video, or, offline, the one saved with the downloads:
  *   [openVideo]), as its press here would do it: with a [videoId], its stream list opens, as
@@ -595,7 +595,8 @@ class DetailStore internal constructor(
         val marks: WatchedBitField,
         val released: Int,
         val offersDownloads: Boolean,
-        val chooseStream: Boolean,
+        val live: Boolean,
+        val autoPlay: Boolean,
         val seasonWatched: Boolean?,
         val blurUnwatched: Boolean,
     )
@@ -1821,7 +1822,8 @@ class DetailStore internal constructor(
                     marks,
                     released,
                     offersDownloads = download != null,
-                    chooseStream = autoPlay && primary != null,
+                    live = meta.preview.isLive,
+                    autoPlay = autoPlay,
                     seasonWatched = selectedWatched,
                     blurUnwatched = profile?.blurUnwatched == true,
                 ),
@@ -1916,8 +1918,8 @@ class DetailStore internal constructor(
             ?: HashMap<String, Download>().also { map -> titleDownloads.forEach { map.getOrPut(it.videoId) { it } } }
         val pointed = setOfNotNull(item?.state?.videoId, pickVideoId?.takeIf { picking }, nextUp)
         fun inputsOf(video: Video) = episodeInputs(
-            video, shared.locale, shared.runtime, item, shared.marks, now, nextUp, downloadOf[video.id], shared.offersDownloads, shared.chooseStream,
-            shared.seasonWatched, shared.blurUnwatched,
+            video, shared.locale, shared.runtime, item, shared.marks, now, nextUp, downloadOf[video.id], shared.offersDownloads, shared.live,
+            shared.autoPlay, shared.seasonWatched, shared.blurUnwatched,
         )
 
         // A row built again that comes out as before stays that instance: the UIs skip it by identity.

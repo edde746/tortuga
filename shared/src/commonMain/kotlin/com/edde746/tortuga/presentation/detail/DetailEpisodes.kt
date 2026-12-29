@@ -4,6 +4,7 @@ import com.edde746.tortuga.data.library.LibraryItem
 import com.edde746.tortuga.data.library.WatchedBitField
 import com.edde746.tortuga.data.settings.ProfileSetting
 import com.edde746.tortuga.downloads.Download
+import com.edde746.tortuga.downloads.DownloadStatus
 import com.edde746.tortuga.format.formatTimecode
 import com.edde746.tortuga.model.MetaItem
 import com.edde746.tortuga.model.Video
@@ -84,8 +85,8 @@ internal fun DetailStore.playAction(video: Video): DetailPrimaryAction {
  * @property item the library item where it points at this video (its progress, where Play resumes it), else null.
  * @property download its download, where the title can be downloaded here and the episode is out.
  * @property offersDownloads the title can be downloaded here, so the episode's download is part of its row and its menu.
- * @property chooseStream its menu offers Choose a stream (auto-play is on; with it off the episode's press opens the
- *   list, unless the episode resumes: then it replays the stream it last played from).
+ * @property live the title is live: it never resumes, whatever position the library has in the video.
+ * @property autoPlay auto-play is on: the episode's press plays its pick.
  * @property seasonWatched its season's mark, null without seasons.
  * @property blurUnwatched the profile hides unwatched episodes' stills and descriptions ([ProfileSetting.BlurUnwatched]).
  */
@@ -100,7 +101,8 @@ internal data class EpisodeInputs(
     val nextUp: Boolean,
     val download: Download?,
     val offersDownloads: Boolean,
-    val chooseStream: Boolean,
+    val live: Boolean,
+    val autoPlay: Boolean,
     val seasonWatched: Boolean?,
     val blurUnwatched: Boolean,
 )
@@ -116,7 +118,8 @@ internal fun DetailStore.episodeInputs(
     nextUp: String?,
     download: Download?,
     offersDownloads: Boolean,
-    chooseStream: Boolean,
+    live: Boolean,
+    autoPlay: Boolean,
     seasonWatched: Boolean?,
     blurUnwatched: Boolean,
 ): EpisodeInputs {
@@ -132,7 +135,8 @@ internal fun DetailStore.episodeInputs(
         nextUp = video.id == nextUp,
         download = if (offersDownloads && !upcoming) download else null,
         offersDownloads = offersDownloads,
-        chooseStream = chooseStream,
+        live = live,
+        autoPlay = autoPlay,
         seasonWatched = seasonWatched,
         blurUnwatched = blurUnwatched,
     )
@@ -153,7 +157,7 @@ internal fun DetailStore.episode(inputs: EpisodeInputs): DetailEpisode {
     val download = inputs.download
     // Where Play starts it (the library's position, PlaybackSession.resumePoint): how much is left from there, and
     // whether its menu offers Play from the beginning.
-    val resumeAt = PlaybackSession.resumePoint(item, video.id)
+    val resumeAt = if (inputs.live) 0.0 else PlaybackSession.resumePoint(item, video.id)
     val state = item?.state
     val left = if (resumeAt > 0 && state != null && state.duration > 0) state.duration - state.timeOffset else 0L
     val numberedTitle = if (number != null && ownTitle.isNotEmpty()) T.detail.numberedTitle(number, isolate(ownTitle)) else title
@@ -185,7 +189,8 @@ internal fun DetailStore.episode(inputs: EpisodeInputs): DetailEpisode {
             watched = watched,
             inProgress = resumeAt > 0,
             seasonWatched = inputs.seasonWatched,
-            chooseStream = inputs.chooseStream,
+            // Where a press plays the episode (DetailStore.openEpisode); any other opens the list itself.
+            chooseStream = inputs.autoPlay || resumeAt > 0 || download?.status == DownloadStatus.COMPLETED,
             download = if (offersDownload) menuDownload(download) else null,
             trailer = trailers(video.trailerStreams).isNotEmpty(),
         ),

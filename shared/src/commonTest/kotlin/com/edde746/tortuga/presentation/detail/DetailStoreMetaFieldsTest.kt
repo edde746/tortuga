@@ -6,6 +6,7 @@ import com.edde746.tortuga.addons.json
 import com.edde746.tortuga.app.BuildFlavor
 import com.edde746.tortuga.data.LocalData
 import com.edde746.tortuga.data.inMemoryDatabase
+import com.edde746.tortuga.data.library.MetaSnapshot
 import com.edde746.tortuga.data.settings.AutoPlayMode
 import com.edde746.tortuga.data.settings.ProfileSetting
 import com.edde746.tortuga.data.sync.HybridClock
@@ -147,6 +148,30 @@ class DetailStoreMetaFieldsTest {
         runCurrent()
         // The fixture's one addon serves no streams: nothing can be found.
         assertEquals(DetailPrimaryAction("Play", "tv1", resume = false, episodeTitle = null, progress = null, noStreams = "No streams found"), store.state.value.primaryAction)
+    }
+
+    @Test
+    fun aLiveTitlesVideoNeverResumesSoItsPressOpensItsListAndItsMenuOffersNoOther() = runTest {
+        val f = Fixture(this, listOf(meta))
+        f.data.settings.set("p", ProfileSetting.StreamAutoPlay, AutoPlayMode.OFF)
+        f.data.library.upsertFromMeta("p", MetaSnapshot("tv1", "tv", "A station", null, "poster"))
+        f.data.library.recordProgress("p", "tv1", "tv1:news", 754_000, 3_900_000)
+        val store = f.store("tv", "tv1")
+        runCurrent()
+        assertEquals(listOf(MediaAction.MARK_WATCHED), store.state.value.episodes.single { it.videoId == "tv1:news" }.menu.map { it.action })
+        store.openEpisode("tv1:news")
+        runCurrent()
+        assertEquals(listOf("tv1/tv1:news"), f.host.streams)
+    }
+
+    @Test
+    fun aChannelsVideosOfferTheirStreamsWithAutoPlayOnThoughTheTitleHasNothingToPlay() = runTest {
+        val f = Fixture(this, listOf(meta))
+        f.data.settings.set("p", ProfileSetting.StreamAutoPlay, AutoPlayMode.FIRST_MATCH)
+        val store = f.store("channel", "ch2")
+        runCurrent()
+        assertNull(store.state.value.primaryAction)
+        assertEquals(listOf(MediaAction.MARK_WATCHED, MediaAction.CHOOSE_STREAM), store.state.value.episodes.single().menu.map { it.action })
     }
 
     @Test
@@ -337,6 +362,7 @@ class DetailStoreMetaFieldsTest {
                     {"id":"ch1:v2","title":"Second","released":"2026-02-01T00:00:00.000Z",
                      "streams":[{"name":"Direct","url":"https://cdn.example/v2.mp4"}],
                      "trailers":[{"url":"https://cdn.example/v2-trailer.mp4"},{"ytId":"abc"}]}]}}""",
+            "ch2" to """{"meta":{"id":"ch2","type":"channel","name":"Another channel","videos":[{"id":"ch2:v1","title":"First","released":"2026-01-01T00:00:00.000Z"}]}}""",
             "tv1" to """{"meta":{"id":"tv1","type":"tv","name":"A station","videos":[{"id":"tv1:news","title":"News"},{"id":"tv1:weather","title":"Weather"}]}}""",
             "tt5" to """{"meta":{"id":"tt5","type":"movie","name":"Old","cast":["Ann Actor"," Bo Actor "],"director":["Di Rector"]}}""",
             "tt6" to """{"meta":{}}""",

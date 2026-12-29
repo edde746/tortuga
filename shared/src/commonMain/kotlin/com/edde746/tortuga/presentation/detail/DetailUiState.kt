@@ -49,10 +49,9 @@ import dev.edde746.trackers.ratings.RatingSource
  *   the current episode moves on by a mark made on the page; another season, and the list brought to an episode
  *   ([shownEpisode]: the season chosen again, back from the player having finished one), give way to the range holding
  *   the current episode again. 0 without ranges.
- * @param chooseStreamText with auto-play on, the label of the actions that open the stream list instead: for the
- *   primary action's video ([DetailStore.chooseStream]) and in each episode's menu (its Choose a stream entry):
- *   "Choose a stream"; null with auto-play off (Play and the episodes open the list then, but for a video that resumes,
- *   which replays the stream it last played from) or without a primary action.
+ * @param chooseStreamText with auto-play on, the label of the action that opens the stream list of the primary action's
+ *   video instead ([DetailStore.chooseStream]): "Choose a stream"; null with auto-play off or without a primary action.
+ *   An episode's menu has an entry of its own, by its own rule ([DetailEpisode.menu]).
  * @param download the action row's download button and its menu; null where this device has no downloads (Apple TV)
  *   or the title can't be downloaded (a channel, a title without episodes or a video of its own).
  * @param downloadNotice what came of a "Download…" choice ("4 episodes added to Downloads", "Every episode is already
@@ -495,8 +494,9 @@ data class DetailSeason(
  * @param download its download; null where downloads aren't offered (as [DetailUiState.download]) and for an episode
  *   not out yet.
  * @param menu the episode's menu (long press, right click, its ⋮), which [DetailStore.episodeMenuAction] carries out:
- *   Play from the beginning while in progress, its marks and its season's, Choose a stream with auto-play on, its
- *   download's entries, its first trailer ([mediaMenu][com.edde746.tortuga.presentation.menu.mediaMenu]).
+ *   Play from the beginning while in progress, its marks and its season's, Choose a stream where a press would play it
+ *   (auto-play is on, it is in progress, or it is downloaded), its download's entries, its first trailer
+ *   ([mediaMenu][com.edde746.tortuga.presentation.menu.mediaMenu]).
  * @param hiddenOverviewLabel while [blurred], its [overview] is shown blurred past reading, in its place and as many
  *   lines tall (nothing moves when the setting changes), and screen readers say this instead of the text:
  *   "Description hidden"; null while it shows, and for an episode without one.

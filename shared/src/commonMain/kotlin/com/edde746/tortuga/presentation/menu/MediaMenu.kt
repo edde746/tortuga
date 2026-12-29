@@ -131,8 +131,8 @@ enum class MenuDownload {
  *   details.
  * - Choose a stream where [chooseStream]: on a title's card the stream list of the video the card would play (a movie's
  *   default video, a series' video as Detail's Play picks it, a Continue Watching card's own video); on an episode
- *   while auto-play is on (with it off, the episode's press opens the list, but for an episode that resumes, which
- *   replays the stream it last played from).
+ *   where its press would play it: auto-play is on, it resumes, or it is downloaded. Any other episode's press opens
+ *   the list itself.
  * - The download entries where Detail offers Download for the video and the build has downloads ([download], null
  *   for none): Download; Pause or Resume, and Cancel, on the way; Retry (or Pick a stream) and Delete once failed;
  *   Delete once downloaded.

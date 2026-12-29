@@ -9,9 +9,9 @@ import XCTest
 ///   8": the fake holding none, the row's score gone, no star lit, ⋯'s entry "Rate this title" again (the Mac's
 ///   XCUITest reads no value of the lines or the stars, so their words aren't checked here);
 /// - the test addon's series left at 12 s of its first episode: the episode's right-click menu offers Play from the
-///   beginning above Mark as watched and, auto-play off, no Choose a stream; Play from the beginning, no stream played
-///   before, opens the episode's streams, whose pick plays from 0; with auto-play on (First match, set in Settings, the
-///   session launched again on the series), the menu offers Choose a stream, which opens the episode's streams;
+///   beginning above Mark as watched and, auto-play off, Choose a stream, which opens the episode's streams; Play from
+///   the beginning, no stream played before, opens them too, and their pick plays from 0; with auto-play on (First
+///   match, set in Settings, the session launched again on the series), Choose a stream opens them as well;
 /// - the series' round buttons (+, watched, the download's menu, the trailer, Share, those the window has room for;
 ///   Share behind ⋯ otherwise): one size, one fill and one symbol colour, the buttons and the menus alike, in an active
 ///   window and an inactive one;
@@ -244,9 +244,16 @@ extension DetailTests {
         let fromStart = require("detail.menu.item.playFromStart", timeout: 5, "a right click on the episode in progress offers Play from the beginning")
         let watched = require("detail.menu.item.markWatched", timeout: 5, "the episode's menu offers Mark as watched")
         if fromStart.frame.minY >= watched.frame.minY { fail("Play from the beginning isn't above Mark as watched in the episode's menu") }
-        if element("detail.menu.item.chooseStream").exists { fail("with auto-play off, the episode's menu offers Choose a stream") }
+        let list = require("detail.menu.item.chooseStream", timeout: 5, "with auto-play off, the menu of the episode in progress offers Choose a stream")
         shot("episode in progress menu")
-        pickMenuEntry(fromStart)
+        pickMenuEntry(list)
+        require("streams.row.0", timeout: 60, "with auto-play off, Choose a stream in the episode's menu opens its streams")
+        if element("player.video").exists { fail("with auto-play off, Choose a stream in the episode's menu opened the player") }
+        shot("choose a stream from the episode in progress")
+        ready(require("streams.close", "the Streams sheet has Close")).click()
+        requireGone("streams.row.0", "Close closes the Streams sheet")
+        ready(scrollTo("detail.episode.0", "the series lists its first episode")).rightClick()
+        pickMenuEntry(require("detail.menu.item.playFromStart", timeout: 5, "the episode's menu offers Play from the beginning again"))
         ready(require("streams.row.0", timeout: 60, "Play from the beginning (auto-play off, no stream played before) opens the episode's streams")).click()
         let video = require("player.video", timeout: 20, "a click on the stream opens the player")
         requirePlayingFromTheStart("Play from the beginning in the episode's menu")

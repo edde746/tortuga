@@ -164,9 +164,10 @@ Routes (the addon protocol; ids are URL-decoded):
                                            frame: a season row that runs far past a wide Detail page's episodes
                                            column (the Apple DetailTests)
   /meta/series/tortuga-spoilers.json       a series of eight episodes whose stills show their numbers in large digits
-                                           (the "still" artwork), the last two not out until 2099: the blur of
+  /stream/series/tortuga-spoilers:1:<n>.json  (the "still" artwork), the last two not out until 2099: the blur of
                                            unwatched episodes' stills, with --dev-watched and --dev-progress marking
-                                           some watched or started
+                                           some watched or started; each episode's stream is h264-sdr.mkv without a
+                                           binge group
   /meta/movie/tortuga-long-word.json       a movie named one word, TortugaLongWordTest, wider than a card's caption at
                                            the largest text size: a caption that keeps it whole (the Apple BrowseTests)
   /catalog/<type>/tortuga-similar/similar=<id>.json
@@ -2544,6 +2545,8 @@ def main():
         routes[f"/stream/series/{UNNUMBERED_ID}:{episode}.json"] = lambda base: {"streams": []}
     for episode in range(1, SERIES_EPISODES + 1):
         routes[f"/stream/series/{SERIES_ID}:1:{episode}.json"] = lambda base: {"streams": [unbound(media), bound(media)]}
+    for episode in range(1, SPOILERS_EPISODES + 1):
+        routes[f"/stream/series/{SPOILERS_ID}:1:{episode}.json"] = lambda base: {"streams": [unbound(media)]}
     for episode in range(1, len(BIDI_EPISODES) + 1):
         routes[f"/stream/series/{BIDI_SERIES_ID}:1:{episode}.json"] = lambda base: {"streams": [unbound(media)]}
     for episode in range(1, ERRVID_EPISODES + 1):

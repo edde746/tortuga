@@ -496,16 +496,24 @@ class DetailStoreDownloadsTest {
         assertEquals(listOf("download tt0111161/tt0111161"), film.streams)
         assertEquals(listOf("download tt0903747/tt0903747:1:2"), episode.streams)
 
-        // An episode's menu holds its download's entries, which act on it.
+        // An episode's menu holds its download's entries, which act on it, and Choose a stream once its press plays the
+        // download (auto-play is off).
         fun menu(videoId: String) = store.state.value.episodes.single { it.videoId == videoId }.menu.map { it.action }
-        assertEquals(listOf(MediaAction.MARK_WATCHED, MediaAction.MARK_SEASON_WATCHED, MediaAction.DELETE_DOWNLOAD), menu("tt0903747:1:1"))
+        assertEquals(
+            listOf(MediaAction.MARK_WATCHED, MediaAction.MARK_SEASON_WATCHED, MediaAction.CHOOSE_STREAM, MediaAction.DELETE_DOWNLOAD),
+            menu("tt0903747:1:1"),
+        )
+        store.episodeMenuAction("tt0903747:1:1", MediaAction.CHOOSE_STREAM)
+        h.settle()
+        assertEquals("tt0903747/tt0903747:1:1", episode.streams.last())
+        assertEquals(emptyList(), episode.played)
         assertEquals(listOf(MediaAction.MARK_WATCHED, MediaAction.MARK_SEASON_WATCHED, MediaAction.DOWNLOAD), menu("tt0903747:1:3"))
         store.episodeMenuAction("tt0903747:1:3", MediaAction.DOWNLOAD)
         assertEquals("download tt0903747/tt0903747:1:3", episode.streams.last())
         store.episodeMenuAction("tt0903747:1:1", MediaAction.DELETE_DOWNLOAD)
         h.settle()
         assertNull(manager.localVideo(h.profileId, SHOW.id, "tt0903747:1:1"))
-        assertEquals(MediaAction.DOWNLOAD, menu("tt0903747:1:1").last())
+        assertEquals(listOf(MediaAction.MARK_WATCHED, MediaAction.MARK_SEASON_WATCHED, MediaAction.DOWNLOAD), menu("tt0903747:1:1"))
     }
 
     @Test

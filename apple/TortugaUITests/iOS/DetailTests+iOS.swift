@@ -17,9 +17,9 @@ import XCTest
 /// - in Arabic the rating's stars run from the right, and a tap or a drag counts them from there
 ///   (`testRatingStarsFollowTouchRightToLeft`);
 /// - the test addon's series left at 12 s of its first episode: the episode's long-press menu offers Play from the
-///   beginning and Mark as watched and, auto-play off, no Choose a stream; with auto-play on (First match, set in
-///   Settings, the session launched again on the series), it offers Choose a stream too, which opens the episode's
-///   streams, and Play from the beginning plays auto-play's pick from 0;
+///   beginning, Mark as watched and, auto-play off, Choose a stream, which opens the episode's streams; with auto-play
+///   on (First match, set in Settings, the session launched again on the series), Choose a stream opens them as well,
+///   and Play from the beginning plays auto-play's pick from 0;
 /// - a resumed episode (the test addon's series, played a few seconds) at a large text size: its action row, Play
 ///   reading "S1E1 · 0:05" (spoken "Resume S1E1 · 0:05"), stays inside the screen's margins;
 /// - the test addon's series at the largest text size: the system's audit finds no text clipped or cut short and none
@@ -229,19 +229,23 @@ extension DetailTests {
         let open = ["board", StreamFilterTexts.series]
         launchDev(keepingData: data, addon: addon, open: open, progress: [Self.seriesEpisodeInProgress])
         require("detail.play", timeout: 60, "the series' details show Play")
+        let title = require("detail.title", timeout: 5, "the series' details show its title").label
         ready(scrollTo("detail.episode.0", "the series lists its first episode")).press(forDuration: 1.2)
         require("detail.menu.item.playFromStart", timeout: 5, "a long press on the episode in progress offers Play from the beginning")
-        let watched = require("detail.menu.item.markWatched", timeout: 5, "the episode's menu offers Mark as watched")
+        require("detail.menu.item.markWatched", timeout: 5, "the episode's menu offers Mark as watched")
         // No check of the entries' order: iOS lists them from the item outwards, reversed when the menu opens above it.
-        if element("detail.menu.item.chooseStream").exists { fail("with auto-play off, the episode's menu offers Choose a stream") }
+        let list = require("detail.menu.item.chooseStream", timeout: 5, "with auto-play off, the menu of the episode in progress offers Choose a stream")
         shot("episode in progress menu")
-        dismissMenu(watched)
+        pickMenuEntry(list)
+        require("streams.row.0", timeout: 60, "with auto-play off, Choose a stream in the episode's menu opens its streams")
+        if element("player.video").exists { fail("with auto-play off, Choose a stream in the episode's menu opened the player") }
+        shot("choose a stream from the episode in progress")
+        closeStreamsSheet(title, "the streams of the episode in progress")
 
         openStreamsSettings()
         pickAutoPlay(StreamFilterTexts.firstMatch)
         launchDev(keepingData: data, addon: addon, open: open, progress: [Self.seriesEpisodeInProgress])
         require("detail.play", timeout: 60, "the series' details show Play")
-        let title = require("detail.title", timeout: 5, "the series' details show its title").label
         let episode = scrollTo("detail.episode.0", "the series lists its first episode")
         ready(episode).press(forDuration: 1.2)
         require("detail.menu.item.playFromStart", timeout: 5, "with auto-play on, the episode's menu offers Play from the beginning")

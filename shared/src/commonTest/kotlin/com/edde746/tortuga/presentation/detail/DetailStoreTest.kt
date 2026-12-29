@@ -1085,7 +1085,7 @@ class DetailStoreTest {
     }
 
     @Test
-    fun anEpisodesMenuPlaysItFromTheBeginningMarksItsSeasonAndChoosesAStreamWithAutoPlayOn() = runTest {
+    fun anEpisodesMenuPlaysItFromTheBeginningMarksItsSeasonAndChoosesAStreamWhereItsPressPlays() = runTest {
         val (f, store) = chernobylStreams(AutoPlayMode.OFF)
         val e2 = "tt7366338:1:2"
         val e3 = "tt7366338:1:3"
@@ -1094,8 +1094,20 @@ class DetailStoreTest {
         f.data.streamHistory.record("p", "tt7366338", e3, """{"url":"https://streams.example.com/play/e3/720"}""", streamAddon.transportUrl)
         runCurrent()
         fun menu(videoId: String) = store.state.value.episodes.single { it.videoId == videoId }.menu.map { it.action }
-        assertEquals(listOf(MediaAction.PLAY_FROM_START, MediaAction.MARK_WATCHED, MediaAction.MARK_SEASON_WATCHED), menu(e3))
+        assertEquals(
+            listOf(MediaAction.PLAY_FROM_START, MediaAction.MARK_WATCHED, MediaAction.MARK_SEASON_WATCHED, MediaAction.CHOOSE_STREAM),
+            menu(e3),
+            "with auto-play off, the press of an episode that resumes replays its last stream",
+        )
         assertEquals(listOf(MediaAction.MARK_WATCHED, MediaAction.MARK_SEASON_WATCHED), menu(e2), "with auto-play off, the episode's press opens its list")
+
+        // Choose a stream opens the list instead, whose pick goes on from the position.
+        store.episodeMenuAction(e3, MediaAction.CHOOSE_STREAM)
+        advanceTimeBy(3.seconds)
+        runCurrent()
+        assertEquals(listOf("tt7366338/$e3"), f.host.streams)
+        assertEquals(listOf(false), f.host.fromStart)
+        assertEquals(emptyList(), f.host.played)
 
         // Auto-play off: the stream it last played from, from 0.
         store.episodeMenuAction(e3, MediaAction.PLAY_FROM_START)
@@ -1104,7 +1116,7 @@ class DetailStoreTest {
         assertEquals(listOf(e3 to 0.0), f.host.played.map { it.videoId to it.startPositionSeconds })
         assertEquals("https://streams.example.com/play/e3/720", f.host.played.last().url)
 
-        // Auto-play on: Choose a stream joins the menu, and Play from the beginning plays auto-play's pick from 0.
+        // Auto-play on: Choose a stream is in every episode's menu, and Play from the beginning plays auto-play's pick from 0.
         f.data.settings.set("p", ProfileSetting.StreamAutoPlay, AutoPlayMode.FIRST_MATCH)
         runCurrent()
         assertEquals(listOf(MediaAction.MARK_WATCHED, MediaAction.MARK_SEASON_WATCHED, MediaAction.CHOOSE_STREAM), menu(e2))
@@ -1122,7 +1134,7 @@ class DetailStoreTest {
         assertTrue(state.seasons.single { it.season == 1 }.watched)
         assertFalse(state.seasons.single { it.season == 0 }.watched, "specials aren't marked")
         assertEquals(listOf(MediaAction.MARK_UNWATCHED, MediaAction.MARK_SEASON_UNWATCHED, MediaAction.CHOOSE_STREAM), menu(e2))
-        assertEquals(emptyList(), f.host.streams)
+        assertEquals(listOf("tt7366338/$e3"), f.host.streams, "only Choose a stream opened a list")
     }
 
     @Test

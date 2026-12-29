@@ -109,9 +109,9 @@ struct DetailEpisodeList: View {
 /// watched), "3. Title", the date and runtime ("Finding a stream…" while auto-play finds the stream it plays), its
 /// download's state where it has one (`detail.episode.<i>.download`), two lines of synopsis. No card: hover, keyboard
 /// focus and a press lay a subtle fill behind the whole row (`EpisodeRowButtonStyle`).
-/// Choosing it plays auto-play's pick or opens its streams; its menu (a long press, a right click, the ⋯ beside it) is
-/// the store's (`DetailEpisode.menu`): Play from the beginning, its marks and its season's, Choose a stream with
-/// auto-play on, its download's entries, its trailer, each `detail.menu.item.<action>`. Episodes not out yet are
+/// Choosing it plays it or opens its streams; its menu (a long press, a right click, the ⋯ beside it) is the store's
+/// (`DetailEpisode.menu`): Play from the beginning, its marks and its season's, Choose a stream where choosing the
+/// episode would play it, its download's entries, its trailer, each `detail.menu.item.<action>`. Episodes not out yet are
 /// dimmed. To accessibility the row is its button, read from its texts, its value the progress on its thumbnail and
 /// "Watched" once watched (`DetailEpisode.stateText`: "90%", "Watched"), its menu's entries its actions. On touch the
 /// menu lifts the thumbnail alone, in its own corners, as a poster card lifts its artwork (the whole row, shrunk beside
