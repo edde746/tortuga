@@ -13,8 +13,9 @@ struct ScreenPixels {
 
     init?(_ screenshot: XCUIScreenshot) {
         #if os(macOS)
-        let size = screenshot.image.size
         guard let image = screenshot.image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+        // The display's own: macOS 27.0's screenshots give their size in pixels, not points.
+        scale = NSScreen.screens.first?.backingScaleFactor ?? 1
         #else
         // Drawn with its orientation, so a landscape screen's pixels lie as its frames do.
         let picture = screenshot.image
@@ -23,11 +24,11 @@ struct ScreenPixels {
         format.scale = picture.scale
         guard let image = UIGraphicsImageRenderer(size: size, format: format).image(actions: { _ in picture.draw(at: .zero) }).cgImage
         else { return nil }
-        #endif
         guard size.width > 0 else { return nil }
+        scale = CGFloat(image.width) / size.width
+        #endif
         width = image.width
         height = image.height
-        scale = CGFloat(image.width) / size.width
         bytes = [UInt8](repeating: 0, count: width * height * 4)
         let (width, height) = (width, height)
         let drawn = bytes.withUnsafeMutableBytes { buffer -> Bool in
