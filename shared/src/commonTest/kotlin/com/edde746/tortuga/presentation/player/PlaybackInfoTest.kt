@@ -360,6 +360,10 @@ class PlaybackInfoTest {
         engineState { it.copy(stats = PlaybackStats(droppedFrames = 0, decoderDroppedFrames = 0, delayedFrames = 0, cacheBytes = 1_048_576)) }
         val first = state.info
         assertEquals("—", first.row(InfoSectionId.VIDEO, "Bitrate"))
+        // A display that doesn't say which frames it showed late: the decoder's own count stays.
+        engineState { it.copy(stats = it.stats!!.copy(droppedFrames = null, decoderDroppedFrames = 3)) }
+        assertEquals("— (decoder 3)", state.info.row(InfoSectionId.VIDEO, "Dropped frames"))
+        engineState { it.copy(stats = it.stats!!.copy(droppedFrames = 0, decoderDroppedFrames = 0)) }
         assertEquals("10 s · 1.0 MB", first.row(InfoSectionId.NETWORK, "Cache"))
         engineState {
             it.copy(
