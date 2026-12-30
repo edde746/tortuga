@@ -18,7 +18,7 @@
 	<meta property="og:site_name" content="Tortuga" />
 	<meta property="og:title" content={title} />
 	<meta property="og:description" content={description} />
-	<meta property="og:image" content="{site}/og.png" />
+	<meta property="og:image" content="{site}/og.png?v=2" />
 	<meta property="og:image:width" content="1200" />
 	<meta property="og:image:height" content="630" />
 	<meta property="og:image:alt" content="Tortuga's turtle, its shell the app's play button, beside the name Tortuga." />

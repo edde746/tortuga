@@ -58,8 +58,10 @@ The files that let the apps open the links themselves, in `static/.well-known/`:
 - Captures: `static/shots/`, AVIF and WebP at a few widths, made by the store screenshot pipeline's website export.
   They show real titles, posters and descriptions from Cinemeta and a real frame in the player; only the stores' own
   screenshots use invented titles over blurred images.
-- `static/og.png` (1200×630) and the apple-touch-icon are drawn from `tools/brand/tortuga-icon-dark.svg`.
-  `static/favicon.svg` is the mark alone, with no background: navy in a light browser theme, cream in a dark one.
+- `static/og.png`, the social card, is `tools/brand/og.html` at 1200×630. It names the platforms Tortuga is out on.
+  Sites that show link previews cache it by address, so a new picture raises the `?v=` in `src/lib/Meta.svelte`.
+- The apple-touch-icon is drawn from `tools/brand/tortuga-icon-dark.svg`. `static/favicon.svg` is the mark alone, with
+  no background: navy in a light browser theme, cream in a dark one.
 - The demo addon: `static/demo/` (`https://usetortuga.app/demo/manifest.json`), a Stremio addon of static JSON that
   every store's review notes name: the manifest, the catalog `catalog/movie/tortuga-demo.json` and one
   `stream/movie/<IMDb id>.json` per film, each a direct HTTPS stream of a public-domain film on the Internet Archive

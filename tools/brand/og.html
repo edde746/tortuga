@@ -1,0 +1,120 @@
+<!doctype html>
+<!--
+	The website's social card, website/static/og.png: this page at 1200x630, in the landing page's look (the turtle of
+	website/src/lib/Turtle.svelte, the tokens of website/src/app.css). It names the platforms Tortuga is out on.
+	Serve the repository's root, so the fonts load.
+-->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<title>Tortuga social card</title>
+		<style>
+			@font-face {
+				font-family: "Fraunces";
+				src: url("/website/src/lib/fonts/fraunces.woff2") format("woff2");
+				font-weight: 500 800;
+			}
+			@font-face {
+				font-family: "Figtree";
+				src: url("/website/src/lib/fonts/figtree.woff2") format("woff2");
+				font-weight: 300 900;
+			}
+			* {
+				box-sizing: border-box;
+				margin: 0;
+			}
+			body {
+				position: relative;
+				width: 1200px;
+				height: 630px;
+				overflow: hidden;
+				color: #fff1d6;
+				background:
+					radial-gradient(55% 70% at 78% 36%, rgb(35 196 176 / 0.14), transparent 70%),
+					#151c21;
+			}
+			.scutes {
+				position: absolute;
+				inset: 0;
+				background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='56'%3E%3Cg fill='%23FFF1D6' stroke='%23FFF1D6' stroke-width='4' stroke-linejoin='round' opacity='.055'%3E%3Cpath d='M8 6v16l14-8z'/%3E%3Cpath d='M32 34v16l14-8z'/%3E%3C/g%3E%3C/svg%3E");
+				-webkit-mask: radial-gradient(70% 95% at 80% 36%, #000 10%, transparent 78%);
+				mask: radial-gradient(70% 95% at 80% 36%, #000 10%, transparent 78%);
+			}
+			.copy {
+				position: absolute;
+				left: 72px;
+				top: 84px;
+			}
+			h1 {
+				font: 700 158px/1 "Fraunces";
+				letter-spacing: -0.02em;
+			}
+			p {
+				margin-top: 34px;
+				font: 600 46px/1.22 "Figtree";
+				letter-spacing: -0.01em;
+			}
+			.turtle {
+				position: absolute;
+				left: 728px;
+				top: 48px;
+				width: 420px;
+			}
+			.swell {
+				position: absolute;
+				left: 0;
+				bottom: 0;
+				width: 1200px;
+				height: 148px;
+			}
+			.platforms {
+				position: absolute;
+				left: 72px;
+				right: 72px;
+				bottom: 43px;
+				display: flex;
+				justify-content: space-between;
+				font: 600 32px/1.2 "Figtree";
+				white-space: nowrap;
+			}
+		</style>
+	</head>
+	<body>
+		<div class="scutes"></div>
+		<div class="copy">
+			<h1>Tortuga</h1>
+			<p>A video player that works<br />with Stremio addons.</p>
+		</div>
+		<svg class="turtle" viewBox="176 176 736 672">
+			<mask id="shell" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+				<path d="M343 282L343 742L741 512Z" fill="#fff" stroke="#fff" stroke-width="76" stroke-linejoin="round" />
+				<path d="M259 596L719 408" stroke="#000" stroke-width="28" />
+				<ellipse cx="544" cy="480" rx="80" ry="63" transform="rotate(-22 544 480)" />
+			</mask>
+			<mask id="body" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+				<rect width="1024" height="1024" fill="#fff" />
+				<path d="M343 282L343 742L741 512Z" stroke="#000" stroke-width="116" stroke-linejoin="round" />
+			</mask>
+			<g fill="#23c4b0" mask="url(#body)">
+				<path d="M600 460C595 370 575 285 530 215C518 196 538 180 560 192C650 245 700 350 708 480Z" />
+				<path d="M600 564C595 654 575 739 530 809C518 828 538 844 560 832C650 779 700 674 708 544Z" />
+				<path d="M372 345C330 305 270 278 205 278C188 280 186 298 200 308C245 345 300 380 345 400Z" />
+				<path d="M372 679C330 719 270 746 205 746C188 744 186 726 200 716C245 679 300 644 345 624Z" />
+				<path d="M320 480L230 512L320 544Z" />
+				<ellipse cx="840" cy="512" rx="60" ry="50" />
+				<g fill="#10202a">
+					<circle cx="866" cy="491" r="8.5" />
+					<circle cx="866" cy="533" r="8.5" />
+				</g>
+			</g>
+			<rect x="300" y="240" width="490" height="550" fill="#fff1d6" mask="url(#shell)" />
+		</svg>
+		<svg class="swell" viewBox="0 0 1200 148" preserveAspectRatio="none">
+			<path d="M0 14Q75 2 150 14T300 14T450 14T600 14T750 14T900 14T1050 14T1200 14V148H0Z" fill="#05090d" />
+		</svg>
+		<div class="platforms">
+			<span>iPhone</span><span>iPad</span><span>Mac</span><span>Android</span><span>Android TV</span
+			><span>Fire TV</span><span>Windows</span><span>Linux</span>
+		</div>
+	</body>
+</html>
