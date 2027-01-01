@@ -435,6 +435,7 @@ private fun Rail(
             .width(RailWidth)
             .fillMaxHeight()
             .padding(vertical = spacing.margin)
+            .then(EnteredSideways)
             .focusRestorer()
             .focusGroup(),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -552,6 +553,7 @@ private fun TvSideNavigation(
                 .padding(horizontal = 12.dp, vertical = TvSafeVertical)
                 .onPreviewKeyEvent { event -> event.type == KeyEventType.KeyDown && event.key == toScreen && screen.back() }
                 .onFocusChanged { open = it.hasFocus }
+                .then(EnteredSideways)
                 .focusEntry(entry.takeIf { selected != null }),
         ) {
             Spacer(Modifier.height(if (footer != null) FooterHeight else 0.dp))
@@ -599,6 +601,15 @@ private fun Modifier.towardTvColumn(entry: FocusRequester): Modifier {
         focusManager.moveFocus(direction) || entry.requestFocus(direction)
     }
 }
+
+/**
+ * The rail and the TV column are never entered with Up or Down from the screen beside them, whose focus then stays. They
+ * are as tall as the window but for their margins, so a control at the window's foot reaches below them and one at its
+ * top above them, and Compose's search for the nearest element up or down finds them there.
+ */
+private val EnteredSideways = Modifier.focusProperties {
+    onEnter = { if (requestedFocusDirection == FocusDirection.Up || requestedFocusDirection == FocusDirection.Down) cancelFocusChange() }
+}.focusGroup()
 
 /**
  * The screen's element focus left from for the TV column ([FocusHost.focusedPlace]), kept as it leaves the screen's place
