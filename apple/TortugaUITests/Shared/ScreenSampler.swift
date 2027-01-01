@@ -236,6 +236,8 @@ extension XCUIScreenshot {
         let picture = image
         #if os(macOS)
         let whole = picture.cgImage(forProposedRect: nil, context: nil, hints: nil)
+        // The display's own: macOS 27.0's screenshots give their size in pixels, not points.
+        let scale = NSScreen.screens.first?.backingScaleFactor ?? 1
         #else
         // Drawn upright where the picture has an orientation: the iPhone Duo's inner screen in landscape comes as
         // portrait pixels turned by it, its size the screen's.
@@ -247,9 +249,10 @@ extension XCUIScreenshot {
             format.scale = picture.scale
             whole = UIGraphicsImageRenderer(size: picture.size, format: format).image { _ in picture.draw(at: .zero) }.cgImage
         }
+        guard picture.size.width > 0 else { return nil }
+        let scale = CGFloat(whole?.width ?? 0) / picture.size.width
         #endif
-        guard let whole, picture.size.width > 0 else { return nil }
-        let scale = CGFloat(whole.width) / picture.size.width
+        guard let whole else { return nil }
         let minX = (rect.minX * scale).rounded(), minY = (rect.minY * scale).rounded()
         let pixels = CGRect(x: minX, y: minY, width: (rect.maxX * scale).rounded() - minX, height: (rect.maxY * scale).rounded() - minY)
             .intersection(CGRect(x: 0, y: 0, width: whole.width, height: whole.height))
