@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,6 +31,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -49,6 +53,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -167,8 +172,8 @@ private const val NAVIGATION_DIM_REACH = 3f
  *
  * On phones a top-level screen is drawn from the window's top edge, under the status bar ([statusBarOverlap] says how
  * far, so the screen starts its content that much lower); while its content is scrolled up under the status bar
- * ([ScrimWhileScrolled]) a black-to-transparent scrim behind the status bar softens the edge. While the on-screen
- * keyboard is up the bottom bar gives its room to the screen (Search's results above the keyboard).
+ * ([ScrimWhileScrolled]) a black-to-transparent scrim behind the status bar softens the edge. The on-screen keyboard
+ * slides over the bottom bar, whose room goes to the screen only as the keyboard takes it ([UnderKeyboard]).
  *
  * @param footer drawn at the bottom of the rail and the TV column (the running profile's avatar and the sync status),
  *   given whether the TV column shows its labels; phones' bottom bar has none (their profile is in Settings' card).
@@ -209,8 +214,6 @@ fun NavigationScaffold(
     val density = LocalDensity.current
     val statusBar = if (show && kind == NavigationKind.BAR) with(density) { WindowInsets.safeDrawing.getTop(this).toDp() } else 0.dp
     val overlap = remember(statusBar) { if (statusBar > 0.dp) StatusBarOverlap(statusBar) else null }
-    val ime = WindowInsets.ime
-    val keyboardUp by remember(ime, density) { derivedStateOf { ime.getBottom(density) > 0 } }
     val tvColumnEntry = remember { FocusRequester() }
     val screenReturn = remember { ScreenReturn() }
     val towardColumn = if (side != null && kind == NavigationKind.TV_SIDE) Modifier.towardTvColumn(tvColumnEntry).returnedTo(screenReturn) else Modifier
@@ -224,7 +227,7 @@ fun NavigationScaffold(
                     LocalSideNavigation provides side,
                 ) { content() }
             }
-            if (show && kind == NavigationKind.BAR && !keyboardUp) BottomBar(destinations, selected, onSelect)
+            if (show && kind == NavigationKind.BAR) UnderKeyboard { BottomBar(destinations, selected, onSelect) }
         }
         overlap?.let { StatusBarScrim(it) }
         // Focus that sat on the navigation as an overlay opened goes to the screen as it closes.
@@ -375,6 +378,28 @@ private fun StatusBarScrim(overlap: StatusBarOverlap) {
                 ),
             ),
     )
+}
+
+/**
+ * The phone's [bar] at the app's foot, which stays where it is as the keyboard slides over it: it gives up the room the
+ * keyboard takes, so the screen above ends at the bar or at the keyboard, whichever is higher, in every frame. Once the
+ * keyboard covers it whole it is gone, and its focus with it.
+ */
+@Composable
+private fun UnderKeyboard(bar: @Composable () -> Unit) {
+    // The keyboard's part over the app, which ends above the system bars and a cutout anyway.
+    val keyboard = WindowInsets.ime.exclude(WindowInsets.systemBars.union(WindowInsets.displayCutout))
+    val density = LocalDensity.current
+    // The bar's height as last measured, kept while it is gone: it has its room back as soon as the keyboard uncovers it.
+    var height by remember { mutableIntStateOf(0) }
+    val covered by remember(keyboard, density) { derivedStateOf { height > 0 && keyboard.getBottom(density) >= height } }
+    Box(
+        Modifier.layout { measurable, constraints ->
+            val placeable = measurable.measure(constraints)
+            if (placeable.height > 0) height = placeable.height
+            layout(placeable.width, (height - keyboard.getBottom(this)).coerceAtLeast(0)) { placeable.place(0, 0) }
+        },
+    ) { if (!covered) bar() }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -586,6 +611,15 @@ private fun TvSideNavigation(
 }
 
 /**
+ * The rail and the TV column are never entered with Up or Down from the screen beside them, whose focus then stays. They
+ * are as tall as the window but for their margins, so a control at the window's foot reaches below them and one at its
+ * top above them, and Compose's search for the nearest element up or down finds them there.
+ */
+private val EnteredSideways = Modifier.focusProperties {
+    onEnter = { if (requestedFocusDirection == FocusDirection.Up || requestedFocusDirection == FocusDirection.Down) cancelFocusChange() }
+}.focusGroup()
+
+/**
  * Left (Right in a right-to-left layout) from the screen beside the TV column where nothing lies further that way goes
  * into the column at [entry]. Focus moves find the column only beside it: while it narrows after focus left it (180 ms,
  * over a second on a busy TV box) its open destinations reach over the screen's first column, and Left from Home's
@@ -601,15 +635,6 @@ private fun Modifier.towardTvColumn(entry: FocusRequester): Modifier {
         focusManager.moveFocus(direction) || entry.requestFocus(direction)
     }
 }
-
-/**
- * The rail and the TV column are never entered with Up or Down from the screen beside them, whose focus then stays. They
- * are as tall as the window but for their margins, so a control at the window's foot reaches below them and one at its
- * top above them, and Compose's search for the nearest element up or down finds them there.
- */
-private val EnteredSideways = Modifier.focusProperties {
-    onEnter = { if (requestedFocusDirection == FocusDirection.Up || requestedFocusDirection == FocusDirection.Down) cancelFocusChange() }
-}.focusGroup()
 
 /**
  * The screen's element focus left from for the TV column ([FocusHost.focusedPlace]), kept as it leaves the screen's place
