@@ -425,22 +425,12 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
         case .subtitle: "sid"
         }
         let value = id.map { String($0.int64Value) } ?? "no"
-        queue.async { [self] in
-            setProperty(property, value)
-            #if os(macOS)
-            if kind == .subtitle { redrawPausedFrame() }
-            #endif
-        }
+        queue.async { [self] in setProperty(property, value) }
     }
 
     func selectSecondSubtitle(id: KotlinLong?) {
         let value = id.map { String($0.int64Value) } ?? "no"
-        queue.async { [self] in
-            setProperty("secondary-sid", value)
-            #if os(macOS)
-            redrawPausedFrame()
-            #endif
-        }
+        queue.async { [self] in setProperty("secondary-sid", value) }
     }
 
     func addSubtitle(url: String, title: String?, lang: String?) {
@@ -689,19 +679,13 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
     private static let statsInterval: DispatchTimeInterval = .milliseconds(Int(MpvOptionsKt.MPV_STATS_INTERVAL_MS))
 
     #if os(macOS)
-    /// Draws the paused frame again: the surface flushed its display layer as the video came back in sight
-    /// (`VideoSurface.recoverDisplayLayer`); a playing video refills it on its own.
+    /// Decodes the paused frame again where it is, which presents it anew: the surface flushed its display layer as the
+    /// video came back in sight (`VideoSurface.recoverDisplayLayer`); a playing video refills it on its own.
     func redrawIfPaused() {
-        queue.async { [self] in redrawPausedFrame() }
-    }
-
-    /// Decodes the paused frame again where it is, which presents it anew (on `queue`): after a flush of the display
-    /// layer, and after subtitles are picked while the video is paused, which stay off the paused picture until it
-    /// plays on (seen on the Mac: vo_avfoundation's redraw of the paused frame leaves its subtitle layer as it was; on
-    /// `queue` after the `sid` write).
-    private func redrawPausedFrame() {
-        guard !released, lifecycle.state.loaded, lifecycle.state.paused else { return }
-        mpv.command(["seek", "0", "relative+exact"])
+        queue.async { [self] in
+            guard !released, lifecycle.state.loaded, lifecycle.state.paused else { return }
+            mpv.command(["seek", "0", "relative+exact"])
+        }
     }
     #endif
 

@@ -484,9 +484,7 @@ final class PlayerTests: TortugaUITestCase {
     /// The remux's French SRT line (line 2 of 6, 5–8 s) and its Spanish ASS line (on iOS at the same moment, on the Mac
     /// line 3, 11–14 s), paused with the controls up (on iOS in landscape): once in this device's default subtitle style,
     /// with the size then doubled while the SRT line is on the paused picture (`changeDevSetting`), and once in a changed
-    /// style (`subtitleStyles`). The style restyles the SRT line and leaves the ASS line its own look. A switch of track
-    /// while paused shows the new track's line only once the player seeks, so the ASS line is shot after a seek
-    /// (`pauseOnSubtitleLine`).
+    /// style (`subtitleStyles`). The style restyles the SRT line and leaves the ASS line its own look.
     func testSubtitleStyleOnATextLineAndAStyledLine() throws {
         // Two launches of the player (on iOS in landscape): longer than the default 5 minutes on a slow simulator.
         executionTimeAllowance = 900
@@ -518,6 +516,40 @@ final class PlayerTests: TortugaUITestCase {
             #else
             app.terminate()
             #endif
+        }
+    }
+
+    /// The remux paused where its second subtitle line goes (5–8 s), no seek after it (on iOS in landscape): its French
+    /// track picked from the subtitle menu shows the line on the paused picture, Off takes it away, and French picked
+    /// again brings it back.
+    func testSubtitlesPickedWhilePausedShowOnThePausedPicture() throws {
+        // The 4K remux decoded in software (on iOS in landscape): longer than the default 5 minutes on a slow simulator.
+        executionTimeAllowance = 600
+        #if os(iOS)
+        addTeardownBlock { self.turn(to: .portrait) }
+        #endif
+        try launchDev(addon: true, open: ["streams:movie:tt0111161:tt0111161"], settings: ["video.hardwareDecoding=false"])
+        #if os(iOS)
+        turn(to: .landscapeLeft)
+        #endif
+        activate(require("streams.row.0", timeout: 60, "the Streams screen lists the test addon's streams"))
+        let video = require("player.video", timeout: 20, "\(Self.tapping) on the remux stream opens the player")
+        requirePlayback(1, timeout: 90)
+        pauseOnSubtitleLine(video, lines: [5.0...8.0])
+        #if os(iOS)
+        let screen = appScreen
+        #else
+        let screen = XCUIScreen.main
+        #endif
+        for (entry, shows) in [("French", true), ("Off", false), ("French", true)] {
+            pick(from: "player.subtitles", entry: entry, video: video, "\(entry) while paused", landscape: true)
+            var read: [String] = []
+            let drawn = waitUntil(10) {
+                read = screen.screenshot().textLines(in: video.frame)
+                return read.contains { $0.contains("Ligne 2") } == shows
+            }
+            shotOfThePicture(video, "picked while paused: \(entry)")
+            if !drawn { fail("\(entry) picked while paused \(shows ? "doesn't show" : "leaves") the French line: the picture reads \(read)") }
         }
     }
 
@@ -570,7 +602,7 @@ final class PlayerTests: TortugaUITestCase {
         if !waitUntil(5, { menuClosed(track) }) { fail("a tap beside the subtitle menu didn't close it") }
         #endif
 
-        // A track picked while paused shows its line once the player seeks.
+        // On into the movie's second line.
         showControls(video)
         let line = ready("player.scrub").coordinate(withNormalizedOffset: CGVector(dx: 6.5 / 20, dy: 0.5))
         #if os(macOS)

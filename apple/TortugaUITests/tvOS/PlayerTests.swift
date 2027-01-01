@@ -978,8 +978,7 @@ final class PlayerTests: TortugaUITestCase {
     /// The remux's French SRT line (line 2 of 6, 5–8 s) and its Spanish ASS line 3 (11–14 s), paused with the controls
     /// up: once in this device's default subtitle style, with the size then doubled while the SRT line is on the paused
     /// picture (`changeDevSetting`), and once in a changed style (`subtitleStyles`). The style restyles the SRT line
-    /// and leaves the ASS line its own look. (A switch of track while paused shows the new track's line only once the
-    /// player moves on, so the ASS line is the next one played into.)
+    /// and leaves the ASS line its own look.
     func testSubtitleStyleOnATextLineAndAStyledLine() throws {
         executionTimeAllowance = 900
         for (index, (style, settings)) in Self.subtitleStyles.enumerated() {

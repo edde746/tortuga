@@ -144,7 +144,7 @@ extension PlayerTests {
         requirePlayback(1, timeout: 90)
         pause(video)
         pick(from: "player.subtitles", entry: "English", video: video, "the English subtitles")
-        // A track picked while paused shows its line once the player seeks (on into the clip's second line).
+        // On into the clip's second line.
         app.typeKey(.rightArrow, modifierFlags: [])
         requireOption("Aspect ratio", reads: "Fill screen", video: video, "with the device setting video.fit=cover")
         shotOfThePicture(video, "fit: Fill screen (device setting)")

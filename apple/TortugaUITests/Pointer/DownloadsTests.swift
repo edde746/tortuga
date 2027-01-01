@@ -356,8 +356,7 @@ final class DownloadsTests: TortugaUITestCase {
         if !waitUntil(5, { subtitles.exists && subtitles.value as? String == "English" }) {
             fail("after picking English, the subtitle menu shows '\(subtitles.value as? String ?? "nothing")'")
         }
-        // A track picked while paused draws its line once the player seeks: a tap on the timeline at 7.25 s of the
-        // 20 s, in line 2 of the SRT (5–9.5 s).
+        // A tap on the timeline at 7.25 s of the 20 s, in line 2 of the SRT (5–9.5 s).
         ready("player.scrub").coordinate(withNormalizedOffset: CGVector(dx: 7.25 / 20, dy: 0.5)).tap()
         if !waitUntil(10, { playerPosition().map { (5...9).contains($0) } ?? false }) {
             fail("a tap on the timeline at 7.25 s left the download at \(playerPosition() ?? 0) s")

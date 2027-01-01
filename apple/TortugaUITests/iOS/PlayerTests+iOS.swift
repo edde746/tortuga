@@ -222,7 +222,7 @@ extension PlayerTests {
         requireTransportInOrder("a movie's controls in landscape")
         shotOfThePicture(video, "movie controls in landscape")
         pick(from: "player.subtitles", entry: "English", video: video, "the English subtitles", landscape: true)
-        // A track picked while paused shows its line once the player seeks.
+        // On into the clip's second line.
         showControls(video)
         ready("player.scrub").coordinate(withNormalizedOffset: CGVector(dx: 7.5 / 20, dy: 0.5)).tap()
         requireOption("Aspect ratio", reads: "Fill screen", video: video, "with the device setting video.fit=cover")
