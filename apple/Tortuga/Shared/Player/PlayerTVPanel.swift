@@ -231,14 +231,24 @@ struct PanelRow: View {
                     .font(.body.weight(.semibold))
                     .opacity(selected || second || symbol != nil ? 1 : 0)
                     .frame(width: 36)
-                // Label and value on one line where both fit whole; else the value under the label.
+                // The value beside the label where both fit whole, the detail taking the width left of it; else the value
+                // under the label.
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 16) {
-                        texts(value: nil)
-                        Spacer(minLength: 16)
-                        if let value { valueText(value) }
+                    HStack(spacing: 48) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            labelText.fixedSize()
+                            // Its own width doesn't count for the fit: it wraps.
+                            detailText.frame(idealWidth: 0, maxWidth: .infinity, alignment: .leading)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        if let value { valueText(value).fixedSize() }
                     }
-                    texts(value: value).frame(maxWidth: .infinity, alignment: .leading)
+                    VStack(alignment: .leading, spacing: 2) {
+                        labelText
+                        if let value { valueText(value) }
+                        detailText
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 if value != nil, chevron {
                     Image(systemName: "chevron.forward").font(.body.weight(.semibold)).opacity(0.7)
@@ -257,14 +267,11 @@ struct PanelRow: View {
         }
     }
 
-    /// The label over `value` (where it doesn't fit beside it) and the detail.
-    private func texts(value: String?) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label).font(.body).lineLimit(1)
-            if let value { valueText(value) }
-            if let detail {
-                Text(detail).font(.caption).opacity(0.7).lineLimit(3).fixedSize(horizontal: false, vertical: true)
-            }
+    private var labelText: some View { Text(label).font(.body).lineLimit(1) }
+
+    @ViewBuilder private var detailText: some View {
+        if let detail {
+            Text(detail).font(.caption).opacity(0.7).lineLimit(3).fixedSize(horizontal: false, vertical: true)
         }
     }
 
