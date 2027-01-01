@@ -159,6 +159,8 @@ final class FirstFocus {
     /// The user's moves (`FocusRestore.userMoves`) as the screen last came on top or the first focus was asked for;
     /// nil while the screen isn't on top.
     private var since: Int?
+    /// The screen takes input (`isEnabled`): none of it can take focus while it doesn't.
+    fileprivate(set) var takesInput = true
 
     init(pending: Bool) {
         self.pending = pending
@@ -199,9 +201,9 @@ final class FirstFocus {
 
 #if os(tvOS)
 extension View {
-    /// The screen's first focus (`FirstFocus`): `target` takes focus once there is one and the screen is on top, held
-    /// for `hold` seconds (`FocusRestore.restore`), and given once focus has landed on it; the screen coming on top and
-    /// leaving it is told to `firstFocus`.
+    /// The screen's first focus (`FirstFocus`): `target` takes focus once there is one and the screen is on top and takes
+    /// input, held for `hold` seconds (`FocusRestore.restore`), and given once focus has landed on it; the screen coming on
+    /// top and leaving it is told to `firstFocus`.
     func firstFocus<Value: Hashable>(
         _ firstFocus: FirstFocus,
         to target: Value?,
@@ -209,7 +211,23 @@ extension View {
         focus: FocusState<Value?>.Binding,
         hold: Double = 0.5
     ) -> some View {
-        onAppear { if isTop { firstFocus.shown() } }
+        modifier(FirstFocusGiving(firstFocus: firstFocus, target: target, isTop: isTop, focus: focus, hold: hold))
+    }
+}
+
+private struct FirstFocusGiving<Value: Hashable>: ViewModifier {
+    let firstFocus: FirstFocus
+    let target: Value?
+    let isTop: Bool
+    let focus: FocusState<Value?>.Binding
+    let hold: Double
+
+    @Environment(\.isEnabled) private var isEnabled
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { if isTop { firstFocus.shown() } }
+            .onChange(of: isEnabled, initial: true) { _, enabled in firstFocus.takesInput = enabled }
             .onChange(of: isTop) { _, top in top ? firstFocus.shown() : firstFocus.hidden() }
             .onFocusMove(focus) { _, now in
                 if now != nil, now == target { firstFocus.given() }
@@ -217,7 +235,7 @@ extension View {
             .onDisappear { firstFocus.hidden() }
             .task(id: FirstFocusTrigger(hasTarget: target != nil, isTop: isTop)) {
                 guard let target, isTop, let since = firstFocus.pendingSince else { return }
-                await FocusRestore.restore(focus, to: target, hold: hold, since: since)
+                await FocusRestore.restore(focus, to: target, hold: hold, since: since) { firstFocus.takesInput }
                 if !Task.isCancelled { firstFocus.given() }
             }
     }
@@ -273,21 +291,26 @@ enum FocusRestore {
     /// Moves focus to `target` unless an element of `focus` has it (with `replacing`, unless `target` has it), until one
     /// has held it for `hold` seconds (for up to 4 s), both measured on the clock however late each look comes: a lazily
     /// built card can take a few frames to attach, and at launch the system gives its first focus to the tab bar a
-    /// moment after the first frames, so the first focus holds longer. A move of the user's ends it, before it has moved
-    /// focus or after: once `userMoves` is past `since` (the moves as the restore was asked for; by default as it
-    /// starts), focus stays where the user put it, the tab bar included. The Compose `RestoreFocus` asks once per frame
-    /// the same way, until the user moves.
+    /// moment after the first frames, so the first focus holds longer. Neither counts while the screen doesn't take input
+    /// (`takesInput`), when nothing of it can take focus: a tab view's pages can be disabled for longer than those 4 s as
+    /// the app starts. A move of the user's ends it, before it has moved focus or after: once `userMoves` is past `since`
+    /// (the moves as the restore was asked for; by default as it starts), focus stays where the user put it, the tab bar
+    /// included. The Compose `RestoreFocus` asks once per frame the same way, until the user moves.
     static func restore<Value: Hashable>(
-        _ focus: FocusState<Value?>.Binding, to target: Value?, hold: Double = 0.5, since: Int? = nil, replacing: Bool = false
+        _ focus: FocusState<Value?>.Binding, to target: Value?, hold: Double = 0.5, since: Int? = nil, replacing: Bool = false,
+        takesInput: () -> Bool = { true }
     ) async {
         guard let target else { return }
         let since = since ?? userMoves
         let clock = ContinuousClock()
-        let giveUp = clock.now + .seconds(4)
+        var giveUp = clock.now + .seconds(4)
         var heldSince = clock.now
         while clock.now < giveUp {
             if Task.isCancelled || userMoves != since { return }
-            if replacing ? focus.wrappedValue != target : focus.wrappedValue == nil {
+            if !takesInput() {
+                giveUp = clock.now + .seconds(4)
+                heldSince = clock.now
+            } else if replacing ? focus.wrappedValue != target : focus.wrappedValue == nil {
                 focus.wrappedValue = target
                 heldSince = clock.now
             } else if heldSince.duration(to: clock.now) >= .seconds(hold) {

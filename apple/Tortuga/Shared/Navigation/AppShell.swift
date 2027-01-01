@@ -360,6 +360,9 @@ struct AppShell: View {
     ) -> some View {
         if settled, let stack = destination == selected ? screens : app.stacks.state.stack(destination: destination) {
             RouteStack(app: app, stack: stack)
+                #if DEBUG && os(tvOS)
+                .modifier(HeldPages())
+                #endif
         } else {
             Palette.background
         }

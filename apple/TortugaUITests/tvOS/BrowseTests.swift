@@ -27,6 +27,8 @@ import XCTest
 /// - focus the user moved to the tab bar while a screen's first item is still to come stays there once it comes
 ///   (test_addon.py's late catalog addon, its answers held until the test lets them come): Discover's first poster,
 ///   opened on the catalog's genre link, and Home's first card, the catalog's row moved to the top in Settings → Home;
+/// - Home's page taking no input for a while from the start, the tab bar alone (`-holdPages`): Home's first card takes
+///   focus once its page takes input, unless the user has moved focus along the tab bar meanwhile, which keeps it;
 /// - a failed shelf and Discover's failed next page (the test addon server's failing catalog addon alone): Down from the
 ///   shelf above's first card reaches the failed shelf's Retry at the row's trailing end, and Down from the first
 ///   poster of Discover's last row reaches the Retry centred under the grid, whichever column the poster is in.
@@ -373,6 +375,29 @@ final class BrowseTests: TortugaUITestCase {
         shot("home first card, tab bar focused")
     }
 
+    func testHomesFirstCardTakesFocusOnceItsPageTakesInput() throws {
+        try launchDev(addon: true, arguments: ["-holdPages", "\(Self.pagesHeld)"])
+        let card = require("board.row.0.item.0", timeout: 90, "Home's first card shows while its page takes no input")
+        if card.isEnabled { return fail("Home's page takes input as its first card shows: nothing held it") }
+        shot("home held")
+        if !waitUntil(Self.pagesHeld + 10, { card.isEnabled }) { return fail("Home's page still takes no input") }
+        if !waitUntil(5, { holdsFocus("board.row.0.item.0") }) || !holds(for: 3, { holdsFocus("board.row.0.item.0") }) {
+            return fail("Home's page takes input again and focus is on \(focusedId ?? "nothing"), not on its first card")
+        }
+        shot("home takes input, focus on its first card")
+    }
+
+    func testHomesPageTakingInputLeavesFocusTheUserMovedOnTheTabBar() throws {
+        try launchDev(addon: true, arguments: ["-holdPages", "\(2 * Self.pagesHeld)"])
+        let card = require("board.row.0.item.0", timeout: 90, "Home's first card shows while its page takes no input")
+        moveFocus(to: "nav.discover", with: Self.rightToLeft ? .left : .right, limit: 2, "the remote reaches Discover's tab")
+        moveFocus(to: "nav.board", with: Self.rightToLeft ? .right : .left, limit: 2, "the remote reaches Home's tab again")
+        if card.isEnabled { return fail("Home's page takes input before the user's moves have ended") }
+        if !waitUntil(2 * Self.pagesHeld + 10, { card.isEnabled }) { return fail("Home's page still takes no input") }
+        requireFocusStaysInTabBar("Home's page, taking input after the user moved focus along the tab bar")
+        shot("home takes input, tab bar focused")
+    }
+
     func testDownFromAShelfReachesTheFailedShelfsRetry() throws {
         launch(["--dev", "--dev-addons-only", "--dev-addon", try failingAddonURL] + Self.harnessSettings.flatMap { ["--dev-setting", $0] })
         requireFocus("board.row.0.item.0", timeout: 90, "the first card has focus once the Board's shelves load")
@@ -462,6 +487,10 @@ final class BrowseTests: TortugaUITestCase {
         }
         _ = try Data(contentsOf: url)
     }
+
+    /// How long the tests of a held page hold the tabs' pages (`-holdPages`), in seconds: past the 4 s a screen's first
+    /// focus tries for, with the first card's load.
+    private static let pagesHeld: TimeInterval = 15
 
     /// Fails with `what` when focus leaves the tab bar within 3 s: a screen's focus restore takes it within a moment.
     private func requireFocusStaysInTabBar(_ what: String) {
