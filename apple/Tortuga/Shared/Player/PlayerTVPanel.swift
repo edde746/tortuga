@@ -158,10 +158,13 @@ struct PlayerTVPanel: View {
 
 /// A card's rows, in from its edges as AVKit's menus have them: the card as tall as its rows, scrolling only past
 /// `maxHeight`. A scroll view takes all the height it is offered: an audio menu of three tracks stood 600 pt tall, mostly
-/// empty. `height` is the card's, so a page opening in it starts from the last one's.
+/// empty. `height` is the card's, so a page opening in it starts from the last one's. Rows scrolled past the top or the
+/// bottom fade out there (`PanelEdges`); at either end of the list nothing fades.
 struct PanelRows<Rows: View>: View {
     @Binding var height: CGFloat?
     @ViewBuilder let rows: () -> Rows
+
+    @State private var edges = PanelEdges()
 
     /// The most a card's rows take before they scroll.
     private let maxHeight: CGFloat = 600
@@ -171,8 +174,45 @@ struct PanelRows<Rows: View>: View {
             VStack(alignment: .leading, spacing: 4) { rows() }
                 .padding(.horizontal, 12)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+                .onGeometryChange(for: PanelEdges.self) { PanelEdges($0) } action: { edges = $0 }
         }
         .frame(height: min(height ?? maxHeight, maxHeight))
+        .mask { edges.mask }
+    }
+}
+
+/// How far the rows of a card's list fade out at its top and its bottom: three times as far as rows lie scrolled past
+/// that edge, up to `above` and `below`, so the fade is there before a row's text, 12 pt in, comes to the edge.
+private struct PanelEdges: Equatable {
+    var top: CGFloat = 0
+    var bottom: CGFloat = 0
+
+    private static let above: CGFloat = 36
+    /// Longer than `above`: the last row in view fades plainly, the sign that more follow.
+    private static let below: CGFloat = 72
+
+    init() {}
+
+    /// Of the list laid out as `rows` in its scroll view.
+    init(_ rows: GeometryProxy) {
+        guard let shown = rows.bounds(of: .scrollView) else { return }
+        top = min(max(3 * shown.minY, 0), Self.above)
+        bottom = min(max(3 * (rows.size.height - shown.maxY), 0), Self.below)
+    }
+
+    /// The outer 12 pt of a whole fade show nothing, so no line cut by the edge shows there.
+    var mask: some View {
+        VStack(spacing: 0) {
+            fade(top, from: .top, to: .bottom)
+            Color.black
+            fade(bottom, from: .bottom, to: .top)
+        }
+    }
+
+    private func fade(_ length: CGFloat, from edge: UnitPoint, to inside: UnitPoint) -> some View {
+        let clear = min(12 / max(length, 1), 1 / 3)
+        return LinearGradient(stops: [.init(color: .clear, location: clear), .init(color: .black, location: 1)], startPoint: edge, endPoint: inside)
+            .frame(height: length)
     }
 }
 
