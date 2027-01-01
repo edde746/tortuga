@@ -405,7 +405,9 @@ private struct DelayControl: View {
                 .frame(maxWidth: .infinity)
                 .focusSection()
         }
-        .padding(.vertical, 12)
+        // A focused button, lifted, as far under the title as a menu's focused first row (`PanelRows`).
+        .padding(.top, 4)
+        .padding(.bottom, 12)
         .frame(maxWidth: .infinity)
     }
 }
