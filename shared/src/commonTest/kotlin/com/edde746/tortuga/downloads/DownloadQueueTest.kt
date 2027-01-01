@@ -696,6 +696,30 @@ class DownloadQueueTest {
         assertEquals(listOf(DownloadLocation.INTERNAL), manager.locations.value.locations.map { it.id }, "the settings read the locations again")
     }
 
+    /** The whole file arrived and is being checked as the cancel comes: the file goes only once the check let go of it. */
+    @Test
+    fun aCancelWhileTheFileIsCheckedWaitsForTheCheckAndDeletesTheFile() = downloadsTest(fake = true) { h ->
+        h.serveCdn(bytes)
+        val manager = h.install()
+        val id = manager.enqueue(h.profileId, FILM, FILM.id, cdnChoice()).id
+        h.settle()
+        val request = h.fakeTransport.started.single()
+
+        h.io.held = true
+        h.complete(request)
+        manager.cancel(id)
+        h.settle()
+        assertEquals(DownloadStatus.DOWNLOADING, h.data.downloads.download(id)?.status, "the check still has the file")
+        h.io.held = false
+        h.settle()
+        h.advance(DownloadWorker.RETRY_DELAY)
+
+        assertEquals(DownloadStatus.CANCELLED, h.download(id)?.status)
+        assertFalse(SystemFileSystem.exists(Path(request.partPath)))
+        assertFalse(SystemFileSystem.exists(Path(request.partPath.removeSuffix(DownloadNames.PART))))
+        assertEquals(1, h.fakeTransport.started.size, "not started again")
+    }
+
     @Test
     fun aCancelOnceTheFileIsInPlaceLeavesTheDownloadComplete() = stopOnceTheFileIsInPlace { manager, id -> manager.cancel(id) }
 
