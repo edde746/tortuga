@@ -9,6 +9,7 @@ import com.edde746.tortuga.playback.session.urlStream
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import kotlinx.io.buffered
 import kotlinx.io.files.Path
@@ -694,6 +695,67 @@ class DownloadQueueTest {
 
         assertEquals(listOf(id.toString()), h.fakeTransport.started.map { it.id })
         assertEquals(listOf(DownloadLocation.INTERNAL), manager.locations.value.locations.map { it.id }, "the settings read the locations again")
+    }
+
+    /**
+     * A stop of a waiting download, given as the queue starts it, wins whichever of the two reads the row first, and the
+     * next one starts in its place.
+     */
+    @Test
+    fun aStopWinsOverTheQueueStartingTheDownloadAtThatMoment() {
+        class Stop(val name: String, val leaves: DownloadStatus?, val give: (DownloadsHarness, Long) -> Unit)
+        val stops = listOf(
+            Stop("pause", DownloadStatus.PAUSED) { h, id -> h.manager.pause(id) },
+            Stop("cancel", DownloadStatus.CANCELLED) { h, id -> h.manager.cancel(id) },
+            Stop("cancel for its profile", DownloadStatus.CANCELLED) { h, id -> h.manager.cancel(h.profileId, id) },
+            Stop("delete", null) { h, id -> h.manager.delete(h.profileId, id) },
+        )
+        for (stopFirst in listOf(true, false)) for (stop in stops) downloadsTest(fake = true) { h ->
+            val (id, next) = h.twoWaiting()
+
+            h.database.held = true
+            if (stopFirst) stop.give(h, id)
+            h.settle()
+            h.network(online = true)
+            if (!stopFirst) stop.give(h, id)
+            h.settle()
+            h.database.held = false
+            h.settle()
+
+            val case = "${stop.name}, ${if (stopFirst) "the stop" else "the queue"} first"
+            assertEquals(stop.leaves, h.data.downloads.download(id)?.status, case)
+            assertEquals(listOf(next.toString()), h.fakeTransport.started.map { it.id }, case)
+        }
+    }
+
+    /** The queue starts a download from what it read before the stop was written. */
+    @Test
+    fun aDownloadStoppedSinceTheQueueReadItDoesntStart() {
+        for (stopped in listOf(DownloadStatus.PAUSED, DownloadStatus.CANCELLED)) downloadsTest(fake = true) { h ->
+            val (id, next) = h.twoWaiting()
+
+            h.database.held = true
+            h.network(online = true)
+            launch { h.data.downloads.setStatus(id, stopped) }
+            h.settle()
+            h.database.held = false
+            h.settle()
+
+            assertEquals(stopped, h.data.downloads.download(id)?.status)
+            assertEquals(listOf(next.toString()), h.fakeTransport.started.map { it.id })
+        }
+    }
+
+    /** Two downloads that wait for the network, in the queue's order. */
+    private suspend fun DownloadsHarness.twoWaiting(): Pair<Long, Long> {
+        serveCdn(bytes)
+        install()
+        network(online = false)
+        val id = manager.enqueue(profileId, FILM, FILM.id, cdnChoice()).id
+        wallClock.now += 1000
+        val next = manager.enqueue(profileId, SHOW, SHOW.videos[0].id, cdnChoice("1.mkv")).id
+        settle()
+        return id to next
     }
 
     /** The whole file arrived and is being checked as the cancel comes: the file goes only once the check let go of it. */

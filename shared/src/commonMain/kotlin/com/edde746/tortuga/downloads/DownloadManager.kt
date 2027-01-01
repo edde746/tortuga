@@ -29,7 +29,9 @@ import com.edde746.tortuga.playback.session.StreamChoice
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
@@ -153,6 +155,9 @@ class DownloadManager internal constructor(
     private val started = CompletableDeferred<Unit>()
     private val wake = Channel<Unit>(Channel.CONFLATED)
     private val purging = mutableSetOf<Long>()
+
+    /** The downloads without a run being paused or cancelled: the queue starts none of them meanwhile ([keepFromStarting]). */
+    private val stopping = mutableSetOf<Long>()
 
     /**
      * Whether [locations] were read, and for which location setting: a read that failed leaves both, so the next
@@ -761,7 +766,7 @@ class DownloadManager internal constructor(
         val queued = repo.queued()
         if (queued.any { it.id in noRoom.value }) return
         queued.asSequence()
-            .filter { it.id !in running && it.id !in purging && it.id !in unreachable.value }
+            .filter { it.id !in running && it.id !in purging && it.id !in stopping && it.id !in unreachable.value }
             .take(slots)
             .forEach { start(it.id, attached = null) }
     }
@@ -775,11 +780,13 @@ class DownloadManager internal constructor(
         return if (env.platform.transport.runsWhileSuspended && !env.foreground.value) atOnce + BACKGROUND_AHEAD else atOnce
     }
 
+    /** Atomic: a run stopped before its coroutine began still ends in [finish], which takes the stop and frees its slot. */
+    @OptIn(DelicateCoroutinesApi::class)
     private fun start(id: Long, attached: CompletableDeferred<TransferResult>?) {
         val entry = Running()
         running[id] = entry
         runningIds.value = running.keys.toSet()
-        entry.job = scope.launch {
+        entry.job = scope.launch(start = CoroutineStart.ATOMIC) {
             val outcome = try {
                 attempt(id, attached, entry)
             } catch (e: CancellationException) {
@@ -965,8 +972,9 @@ class DownloadManager internal constructor(
             it.stop(StopReason.PAUSE)
             return
         }
-        val row = repo.download(id) ?: return
-        if (row.status == DownloadStatus.QUEUED) repo.setStatus(id, DownloadStatus.PAUSED)
+        keepFromStarting(id) {
+            if (repo.download(id)?.status == DownloadStatus.QUEUED) repo.setStatus(id, DownloadStatus.PAUSED)
+        }
     }
 
     private suspend fun cancelNow(id: Long) {
@@ -974,10 +982,27 @@ class DownloadManager internal constructor(
             it.stop(StopReason.CANCEL)
             return
         }
-        val row = repo.download(id) ?: return
-        if (row.status == DownloadStatus.COMPLETED || row.status == DownloadStatus.CANCELLED) return
-        discardPart(row)
-        repo.setStatus(id, DownloadStatus.CANCELLED)
+        keepFromStarting(id) {
+            val row = repo.download(id) ?: return
+            if (row.status == DownloadStatus.COMPLETED || row.status == DownloadStatus.CANCELLED) return
+            discardPart(row)
+            repo.setStatus(id, DownloadStatus.CANCELLED)
+        }
+    }
+
+    /**
+     * Runs [stop], which pauses or cancels [id], while the queue can't start it. Call it as [runOf] found no run, without
+     * suspending between. A queue that read the row before [stop] wrote it may start it after: that run reads the row
+     * again and ends ([DownloadWorker.run]). One [stop] failed to write is the queue's again.
+     */
+    private inline fun keepFromStarting(id: Long, stop: () -> Unit) {
+        stopping += id
+        try {
+            stop()
+        } finally {
+            stopping -= id
+            wake()
+        }
     }
 
     /** Queues a paused [id] again, or one whose pause is still being written; its failed attempts start over. */

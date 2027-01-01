@@ -47,7 +47,7 @@ internal sealed interface Outcome {
     /** Back to the queue, held until another download ends: it fits the volume, but not beside what the running transfers still write. */
     data object NoRoom : Outcome
 
-    /** The download no longer exists. */
+    /** The download no longer exists, or was paused or cancelled as the queue started it: its row stays as it is. */
     data object Gone : Outcome
 }
 
@@ -89,6 +89,7 @@ internal class DownloadWorker(private val env: DownloadEnv, private val transfer
      */
     suspend fun run(id: Long, attached: CompletableDeferred<TransferResult>?, stopping: () -> Boolean): Outcome {
         var row = env.repo.download(id) ?: return Outcome.Gone
+        if (row.status == DownloadStatus.PAUSED || row.status == DownloadStatus.CANCELLED) return Outcome.Gone
         var retries = row.attempts
         // The `.part`'s size when an expired link was last recovered: another expiry recovers again only past it.
         var recoveredAt: Long? = null
