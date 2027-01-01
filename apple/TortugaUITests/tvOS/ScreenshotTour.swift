@@ -180,7 +180,9 @@ final class ScreenshotTour: TourTestCase {
         if !waitUntil(5, { reset.exists && reset.isEnabled }) { fail("+ doesn't change the delay") }
         tourShot("player-delay", "the subtitle delay, moved once")
         press(.menu)
-        requireGone("player.menu", timeout: 5, "Menu closes the subtitle delay")
+        requireFocus("player.menu.delay", "Menu leaves the subtitle delay for the subtitle tab")
+        press(.menu)
+        requireGone("player.menu", timeout: 5, "Menu closes the subtitle tab")
         openPlayerMenu("player.more")
         requireFocus("player.more.info", "the options open with focus on Playback info")
         press(.select)

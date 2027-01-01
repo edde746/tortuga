@@ -7,9 +7,9 @@ import XCTest
 /// the timeline (hardware decoding switched off: the decoder row reads software; no episode buttons, for a movie), the
 /// subtitle delay in its menu, and
 /// a click-pad scrub on the focused timeline, then Menu closing the open menu before it leaves the player; Menu closes
-/// each menu with focus back on its button, as AVKit's do (a pick too), and the playback info with focus back on what
-/// opened it; a keyboard's Escape steps back as Menu does, a menu first, then the player; the H.264 file's Now Playing
-/// info and a click-pad seek with the controls down. The live test
+/// each menu with focus back on its button, as AVKit's do (a pick too), a delay first going back to its track menu, and
+/// the playback info with focus back on what opened it; a keyboard's Escape steps back as Menu does, a menu first, then
+/// the player; the H.264 file's Now Playing info and a click-pad seek with the controls down. The live test
 /// addon's 24/7 channel plays live (`LiveTestSupport`): Now Playing a live stream, play/pause focused in the timeline's
 /// place with the live label right after it, the click-pad seeking nothing, and nothing kept once it closed. The 4:3 clip
 /// through the panel's Options tab: each fit (the first from this device's setting) and a zoom, shot with its
@@ -63,7 +63,8 @@ final class PlayerTests: TortugaUITestCase {
         pauseOnSubtitleLine()
         shot("paused, controls up over a subtitle")
 
-        // The subtitle tab ends with its delay; Reset shows disabled until + moves the delay; Menu closes the panel.
+        // The subtitle tab ends with its delay; Reset shows disabled until + moves the delay; Menu goes back to the
+        // tab, then closes the panel.
         walkControls(to: "player.subtitles", "the remote reaches the subtitle button")
         press(.select)
         require("player.menu", timeout: 5, "Select on player.subtitles opens the panel")
@@ -78,8 +79,10 @@ final class PlayerTests: TortugaUITestCase {
         if !waitUntil(5, { reset.isEnabled }) { fail("+ didn't move the subtitle delay: Reset stays off") }
         shot("subtitle delay")
         press(.menu)
-        requireGone("player.menu", timeout: 5, "Menu closes the subtitle delay")
-        if !element("player.video").exists { fail("Menu on the delay control left the player") }
+        requireFocus("player.menu.delay", "Menu leaves the subtitle delay for the subtitle menu, focus on the row that opened it")
+        press(.menu)
+        requireGone("player.menu", timeout: 5, "Menu closes the subtitle menu")
+        if !element("player.video").exists { fail("Menu on the subtitle menu left the player") }
 
         let audio = pick(from: "player.audio", label: "German", "the German audio")
         shot("audio: \(audio)")
@@ -757,6 +760,35 @@ final class PlayerTests: TortugaUITestCase {
         if extra > 140 {
             fail("the audio menu's card is \(Int(menu.frame.height)) pt tall around \(Int(rows)) pt of rows: \(Int(extra)) pt past them")
         }
+    }
+
+    /// Menu on the audio delay goes back to the audio menu, focus on the row that opened it, whose value is the delay just
+    /// set; Menu there closes the menu with focus on its button.
+    func testMenuLeavesTheAudioDelayForTheAudioMenu() throws {
+        try launchDev(addon: true, open: ["streams:movie:tt0111161:tt0111161"])
+        requireFocus("streams.row.0", timeout: 60, "the remux stream has focus once the Streams screen lists them")
+        press(.select)
+        require("player.video", "Select on the remux stream opens the player")
+        requirePlayback(1, timeout: 90)
+        putAwaySkipButton()
+        pauseWithSelect()
+        walkControls(to: "player.audio", "the remote reaches the audio button")
+        press(.select)
+        require("player.menu", timeout: 5, "Select on the audio button opens its menu")
+        moveFocus(to: "player.menu.delay", with: .down, limit: 6, "Down reaches the audio delay")
+        press(.select)
+        requireFocus("player.delay.decrease", "the audio delay opens with focus on −")
+        press(.select)
+        if !waitUntil(5, { element("player.delay.reset").isEnabled }) { fail("Select on − doesn't step the delay") }
+        press(.menu)
+        requireFocus("player.menu.delay", "Menu leaves the audio delay for the audio menu, focus on the row that opened it")
+        let value = element("player.menu.delay").value as? String
+        if value != "0.1 s earlier" { fail("back in the audio menu its delay reads '\(value ?? "nothing")', not 0.1 s earlier") }
+        screenSettles()
+        shot("audio menu, back from its delay")
+        press(.menu)
+        requireGone("player.menu", timeout: 5, "Menu closes the audio menu")
+        requireFocus("player.audio", "Menu closes the audio menu with focus on its button")
     }
 
     /// The subtitle delay's Reset, picked, disables itself (the delay back at zero): focus moves on to a control of the

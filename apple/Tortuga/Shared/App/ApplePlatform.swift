@@ -82,12 +82,12 @@ final class AppleAppPlatform: @preconcurrency AppPlatform {
     /// The player's keymap profile and timings, with the platform's double-click interval.
     var playerConfig: PlayerConfig {
         #if os(tvOS)
-        PlayerConfig.companion.defaults(profile: .tv, doubleClickIntervalMillis: 300)
+        PlayerConfig.companion.defaults(profile: .tv, doubleClickIntervalMillis: 300, systemMenus: false)
         #elseif os(macOS)
-        PlayerConfig.companion.defaults(profile: .desktop, doubleClickIntervalMillis: Int64(NSEvent.doubleClickInterval * 1000))
+        PlayerConfig.companion.defaults(profile: .desktop, doubleClickIntervalMillis: Int64(NSEvent.doubleClickInterval * 1000), systemMenus: true)
         #else
         // UIKit's double-tap recognizer waits about this long for the second tap.
-        PlayerConfig.companion.defaults(profile: .touch, doubleClickIntervalMillis: 300)
+        PlayerConfig.companion.defaults(profile: .touch, doubleClickIntervalMillis: 300, systemMenus: true)
         #endif
     }
 

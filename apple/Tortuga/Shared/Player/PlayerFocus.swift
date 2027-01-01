@@ -32,6 +32,8 @@ enum PlayerFocus: Hashable {
     /// A button of the watch-together room panel, by its line (`PlayerTVWatchPanel.Entry`).
     case watchItem(String)
     case delayDecrease
+    /// The track menus' row that opens their delay.
+    case delayEntry
     /// The subtitle tab's More subtitles row.
     case moreSubtitles
     /// The Options tab's Playback info row, and its row of an option.
@@ -49,12 +51,12 @@ enum PlayerFocus: Hashable {
 
     /// The focus a change of the player's layers calls for, or nil to leave it where it is: the error's primary
     /// action; when the panel opens, the open menu's selected entry (its tabs for the playback info, the first row for
-    /// the options), the delay's decrease button when a delay opens in it, a page's selected entry when it opens (an
-    /// option's choices, More subtitles' languages, a language's subtitles) and the row that opened it when Back leaves
-    /// it, the watch-together panel's first button when it opens or what it shows changes (the room once started); a
-    /// guest's prompt's first action when it comes up or becomes another (Don't play's declined file); still watching's
-    /// Continue and the prompt button when they come up (the prompt button by itself, not as it comes back with the
-    /// controls past its own seconds, and not in the middle of a scrub, whose left and right the timeline takes); the
+    /// the options), a page's selected entry when it opens (an option's choices, a delay's decrease button, More
+    /// subtitles' languages, a language's subtitles) and the row that opened it when Back leaves it, the watch-together
+    /// panel's first button when it opens or what it shows changes (the room once started); a guest's prompt's first
+    /// action when it comes up or becomes another (Don't play's declined file); still watching's Continue and the
+    /// prompt button when they come up (the prompt button by itself, not as it comes back with the controls past its
+    /// own seconds, and not in the middle of a scrub, whose left and right the timeline takes); the
     /// timeline when a scrub starts; when the panel closes (Menu, a pick, its own close) what opened it (`opener`, from
     /// `panelOpener`; a menu button only while it is among `menuButtons`), as AVKit's menus give focus back to their
     /// button; and the timeline (live: play/pause in its place) when the controls come up, the prompt button with them
@@ -81,7 +83,7 @@ enum PlayerFocus: Hashable {
                 }
                 if new.page != nil { return entry(state: state) }
             }
-            return new.delay && !old.delay ? .delayDecrease : nil
+            return nil
         }
         // The guest's prompt holds the remote while it shows (the controls and the video step aside).
         if new.watchPrompt != nil { return old.watchPrompt == new.watchPrompt && old.panel == nil ? nil : .watchPrompt }
@@ -130,8 +132,8 @@ enum PlayerFocus: Hashable {
         case .watchIndicator: state.watch?.indicator != nil
         case .menuButton(let tab): menuButtons.contains(tab)
         case .video, .scrub, .playPause, .goToLive, .previousEpisode, .nextEpisode, .infoPanelTab, .menuItem,
-             .watchItem, .delayDecrease, .moreSubtitles, .optionInfo, .option, .stillWatching, .stillWatchingPause, .prompt,
-             .error, .watchPrompt:
+             .watchItem, .delayDecrease, .delayEntry, .moreSubtitles, .optionInfo, .option, .stillWatching,
+             .stillWatchingPause, .prompt, .error, .watchPrompt:
             true
         }
     }
@@ -156,9 +158,10 @@ enum PlayerFocus: Hashable {
         }
     }
 
-    /// The row that opened `page`, which takes focus when Back leaves it: the option's, More subtitles', or the row of
-    /// `language` (the language page's key) among More subtitles' languages.
+    /// The row that opened `page`, which takes focus when Back leaves it: the option's, a delay's, More subtitles', or the
+    /// row of `language` (the language page's key) among More subtitles' languages.
     private static func opener(of page: PlayerMenu, language: String?, state: PlayerUiState) -> PlayerFocus? {
+        if page == .subtitleDelay || page == .audioDelay { return .delayEntry }
         if page == .moreSubtitles { return .moreSubtitles }
         if page == .subtitleLanguage { return state.moreSubtitles.firstIndex { $0.key == language }.map(PlayerFocus.menuItem) }
         return state.options.first { $0.page == page }.map { PlayerFocus.option($0.id) }
@@ -170,9 +173,7 @@ struct PlayerFocusContext: Equatable {
     var controls: Bool
     /// The panel's tab (tvOS), nil while it is closed.
     var panel: PlayerPanelTab?
-    /// A delay shows in the panel.
-    var delay: Bool
-    /// The page that shows in the panel: an option's, More subtitles or one of its languages.
+    /// The page that shows in the panel: an option's, a delay, More subtitles or one of its languages.
     var page: PlayerMenu?
     /// The language whose page shows (`PlayerUiState.subtitleLanguage`).
     var language: String?
@@ -197,7 +198,6 @@ struct PlayerFocusContext: Equatable {
     init(_ state: PlayerUiState) {
         controls = state.controlsVisible
         panel = PlayerPanelTab(state)
-        delay = state.menu == .subtitleDelay || state.menu == .audioDelay
         page = state.menu?.back != nil ? state.menu : nil
         language = state.subtitleLanguage?.key
         scrubbing = state.scrubbing
@@ -218,7 +218,6 @@ struct PlayerFocusContext: Equatable {
     private init() {
         controls = false
         panel = nil
-        delay = false
         page = nil
         language = nil
         scrubbing = false

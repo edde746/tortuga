@@ -9,12 +9,12 @@ import TortugaKit
 /// a pick from a menu does; a held Select on a subtitle row shows that track as the second subtitle, or removes it, and
 /// the menu stays open, the second's row carrying the "2" badge (`PlayerMenuContent.Entry.hold`). More subtitles opens
 /// its languages in place, a language its subtitles (a pick adds the subtitle, selects it and closes the menu; Menu goes
-/// back a page); a delay opens in place. The Options menu lists the playback info and the player's options: an option
-/// with a page opens its choices in place (a pick closes the menu, Menu goes back to the options), a switch flips where
-/// it is; watch together's row opens the room panel in place (`PlayerTVWatchPanel`; Menu closes the menu from there).
-/// The playback info opens as AVKit's info panel: its Info tab over a glass card across the bottom, the playback info's
-/// sections in three columns in it, the transport bar out of the way (`TVControls` hides); Up from the tab or Menu
-/// closes it. Menu closes a menu (the store's Back). Focus
+/// back a page); a delay opens in place, and Menu goes back to the tracks. The Options menu lists the playback info and
+/// the player's options: an option with a page opens its choices in place (a pick closes the menu, Menu goes back to
+/// the options), a switch flips where it is; watch together's row opens the room panel in place (`PlayerTVWatchPanel`;
+/// Menu closes the menu from there). The playback info opens as AVKit's info panel: its Info tab over a glass card
+/// across the bottom, the playback info's sections in three columns in it, the transport bar out of the way
+/// (`TVControls` hides); Up from the tab or Menu closes it. Menu closes a menu (the store's Back). Focus
 /// stays inside while either is open (`TVControls` steps aside), and goes back to what opened it as it closes, as AVKit's
 /// does: the menu's button, the options button for the playback info opened from the options, the timeline for the
 /// playback info opened from it (`PlayerFocus.panelOpener`).
@@ -142,6 +142,7 @@ struct PlayerTVPanel: View {
                     PanelRow(label: delay.title, detail: nil, value: delay.label, symbol: "timer", selected: false) {
                         store.dispatch(command: PlayerCommandOpenMenu(menu: delay.menu))
                     }
+                    .focused(focus, equals: .delayEntry)
                     .accessibilityIdentifier("player.menu.delay")
                 }
             }

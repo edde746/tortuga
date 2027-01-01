@@ -1000,8 +1000,7 @@ class PlayerStore(
     private fun back() {
         when {
             lock != null -> host.close()
-            menu?.back != null -> update { menu = menu?.back }
-            menu != null -> update { menu = null }
+            menu != null -> update { menu = if (config.systemMenus) null else menu?.back }
             // A scrub under a menu or the info waits: on Apple TV a swipe's stays until the viewer commits it.
             scrubber.active -> update { if (infoVisible) infoVisible = false else scrubber.end() }
             sleep.asking != null -> update { sleep.keepWatching() }

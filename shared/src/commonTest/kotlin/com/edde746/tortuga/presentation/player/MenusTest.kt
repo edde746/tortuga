@@ -8,6 +8,7 @@ import dev.edde746.mpv.engine.TrackKind
 import dev.edde746.mpv.engine.VideoInfo
 import com.edde746.tortuga.input.InputEvent
 import com.edde746.tortuga.input.InputKey
+import com.edde746.tortuga.input.InputProfile
 import com.edde746.tortuga.input.KeyModifiers
 import com.edde746.tortuga.input.PlayerCommand
 import com.edde746.tortuga.input.PlayerMenu
@@ -327,6 +328,31 @@ class MenusTest {
             assertEquals(page, state.menu, "the page stays open")
             dispatch(PlayerCommand.CloseMenu)
         }
+    }
+
+    @Test
+    fun backFromADelayReturnsToItsTrackMenuAndThenClosesIt() = playerTest {
+        playing()
+        for ((delay, tracks) in listOf(PlayerMenu.SUBTITLE_DELAY to PlayerMenu.SUBTITLES, PlayerMenu.AUDIO_DELAY to PlayerMenu.AUDIO)) {
+            dispatch(PlayerCommand.OpenMenu(tracks))
+            dispatch(PlayerCommand.OpenMenu(delay))
+            dispatch(PlayerCommand.Back)
+            assertEquals(tracks, state.menu)
+            dispatch(PlayerCommand.Back)
+            assertNull(state.menu)
+        }
+        assertEquals(0, host.closed)
+    }
+
+    @Test
+    fun backFromADelayClosesItWhereTheSystemDrawsTheMenus() = playerTest(
+        config = PlayerConfig.defaults(InputProfile.TOUCH, doubleClickIntervalMillis = 300, systemMenus = true),
+    ) {
+        playing()
+        dispatch(PlayerCommand.OpenMenu(PlayerMenu.SUBTITLE_DELAY))
+        dispatch(PlayerCommand.Back)
+        assertNull(state.menu)
+        assertEquals(0, host.closed)
     }
 
     @Test

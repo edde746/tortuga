@@ -84,11 +84,11 @@ internal val PanelShape = RoundedCornerShape(20.dp)
 /**
  * [menu] in a [TortugaSheet]: a bottom sheet on phones and tablets, a side panel on TV. The selected entry takes focus
  * as it opens, so a remote continues from there; a tap outside or a drag down close it, and so does Back, except on a
- * page, which Back leaves for the menu it opened from (an option's page for the options, a subtitle language for More
- * subtitles, More subtitles for the subtitles: the store's Back; phones and tablets also show a back button beside the
- * page's title). A menu that follows in the same sheet (a delay control opened from a track menu, a page, the menu it
- * came from) takes focus on its first button, its selected entry (else its first), or the entry it came back from, as
- * it replaces the one before ([FocusOnChange]).
+ * page, which Back leaves for the menu it opened from (an option's page for the options, a delay for its track menu, a
+ * subtitle language for More subtitles, More subtitles for the subtitles: the store's Back; phones and tablets also
+ * show a back button beside the page's title). A menu that follows in the same sheet (a delay control opened from a
+ * track menu, a page, the menu it came from) takes focus on its first button, its selected entry (else its first), or
+ * the entry it came back from, as it replaces the one before ([FocusOnChange]).
  * Once the store has closed the menu ([visible] false) the sheet slides away showing it as it was left (the pick
  * checked). [room] is what the room panel's controls do ([PlayerMenu.WATCH_TOGETHER]).
  */
@@ -186,8 +186,8 @@ internal fun PlayerMenuPanel(
 
 /**
  * What the menu showed before, while it stays open: back on the menu a page opened from, focus returns to the entry
- * that opened it (an option, More subtitles, a language). It keeps the title and the subtitle language of the menu that
- * showed last, which a sheet sliding away goes on showing.
+ * that opened it (an option, a delay, More subtitles, a language). It keeps the title and the subtitle language of the
+ * menu that showed last, which a sheet sliding away goes on showing.
  */
 private class PageMemory {
     private var shown: PlayerMenu? = null
@@ -245,13 +245,17 @@ private fun PlayerMenuContent(
     modifier: Modifier,
 ) {
     when (menu) {
-        PlayerMenu.AUDIO -> TrackList(state.audioTracks, TrackKind.AUDIO, initial, focusSelected = true, onCommand, modifier) {
-            DelayEntry(state.audioDelay, onCommand)
+        // Back from a page the menu's footer opens (the delay, More subtitles), focus returns to its entry.
+        PlayerMenu.AUDIO -> {
+            val fromDelay = pages.from == PlayerMenu.AUDIO_DELAY
+            TrackList(state.audioTracks, TrackKind.AUDIO, initial, focusSelected = !fromDelay, onCommand, modifier) {
+                DelayEntry(state.audioDelay, fromDelay, initial, onCommand)
+            }
         }
         PlayerMenu.SUBTITLES -> {
-            // Back from More subtitles, focus returns to its entry.
             val fromMore = pages.from == PlayerMenu.MORE_SUBTITLES
-            TrackList(state.subtitleTracks, TrackKind.SUBTITLE, initial, focusSelected = !fromMore, onCommand, modifier) {
+            val fromDelay = pages.from == PlayerMenu.SUBTITLE_DELAY
+            TrackList(state.subtitleTracks, TrackKind.SUBTITLE, initial, focusSelected = !fromMore && !fromDelay, onCommand, modifier) {
                 if (state.moreSubtitles.isNotEmpty()) {
                     PageEntry(
                         TortugaIcons.Subtitles,
@@ -260,7 +264,7 @@ private fun PlayerMenuContent(
                         Modifier.layoutProbe("player.menu.more").then(if (fromMore) Modifier.focusRequester(initial) else Modifier),
                     ) { onCommand(PlayerCommand.OpenMenu(PlayerMenu.MORE_SUBTITLES)) }
                 }
-                DelayEntry(state.subtitleDelay, onCommand)
+                DelayEntry(state.subtitleDelay, fromDelay, initial, onCommand)
             }
         }
         PlayerMenu.SPEED -> MenuList(modifier) {
@@ -646,10 +650,18 @@ private fun PageEntry(icon: ImageVector?, label: String, value: String, modifier
     }
 }
 
-/** A track menu's last entry: its delay, with the delay's value, opening the delay's page. */
+/**
+ * A track menu's last entry: its delay, with the delay's value, opening the delay's page; a [focused] one takes focus as
+ * the menu shows.
+ */
 @Composable
-private fun DelayEntry(delay: DelayState, onCommand: (PlayerCommand) -> Unit) {
-    PageEntry(TortugaIcons.Timer, delay.title, delay.label, Modifier.layoutProbe("player.menu.delay")) {
+private fun DelayEntry(delay: DelayState, focused: Boolean, initial: FocusRequester, onCommand: (PlayerCommand) -> Unit) {
+    PageEntry(
+        TortugaIcons.Timer,
+        delay.title,
+        delay.label,
+        Modifier.layoutProbe("player.menu.delay").then(if (focused) Modifier.focusRequester(initial) else Modifier),
+    ) {
         onCommand(PlayerCommand.OpenMenu(delay.menu))
     }
 }

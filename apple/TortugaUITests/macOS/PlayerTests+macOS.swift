@@ -48,6 +48,26 @@ import XCTest
 /// On the paused remux the scrub's preview, held at the timeline's middle, reads whole above the control bar.
 /// (The Mac's accessibility tree doesn't carry the debug Now Playing probe's value, so Now Playing isn't read here.)
 extension PlayerTests {
+    /// Escape on the subtitle delay's popover closes it and leaves no menu open, which would keep the controls up: with
+    /// the remux playing again they go.
+    func testEscapeOnTheDelayLeavesNoMenuOpen() throws {
+        try launchDev(addon: true, open: ["streams:movie:tt0111161:tt0111161"])
+        ready(require("streams.row.0", timeout: 60, "the Streams screen lists the test addon's streams")).click()
+        let video = require("player.video", "a click on the remux stream opens the player")
+        requirePlayback(1, timeout: 90)
+        showControls(video)
+        ready("player.playPause").click()
+        ready("player.subtitles").click()
+        pickMenuEntry(menuEntry("Subtitle delay", "the subtitle menu ends with the delay entry"))
+        require("player.delay", timeout: 5, "the delay entry opens the subtitle delay")
+        app.typeKey(.escape, modifierFlags: [])
+        requireGone("player.delay", timeout: 5, "Escape closes the subtitle delay")
+        if !element("player.video").exists { return fail("Escape on the subtitle delay left the player") }
+        pointerOn(video, at: CGVector(dx: 0.5, dy: 0.5))
+        app.typeKey(" ", modifierFlags: [])
+        requireGone("player.playPause", timeout: 10, "the controls go once the remux plays again")
+    }
+
     func testRemuxMenusInfoSeekAndEscapeClosesTheMenuFirst() throws {
         try launchDev(addon: true, open: ["streams:movie:tt0111161:tt0111161"], settings: ["video.hardwareDecoding=false"])
         ready(require("streams.row.0", timeout: 60, "the Streams screen lists the test addon's streams")).click()

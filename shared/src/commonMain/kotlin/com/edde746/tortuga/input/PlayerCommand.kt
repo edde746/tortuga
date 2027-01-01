@@ -7,10 +7,10 @@ import dev.edde746.mpv.engine.VideoFit
 /**
  * The player's menus. At most one is open; while it is, the controls stay up. [OPTIONS] lists the player's options
  * (`PlayerUiState.options`); the pages after it hold one option's choices each, and Back from one returns to
- * [OPTIONS]. [MORE_SUBTITLES] lists the languages of the subtitles found but not added (`PlayerUiState.moreSubtitles`)
- * and [SUBTITLE_LANGUAGE] one language's (`PlayerUiState.subtitleLanguage`); Back goes from one to the other and on to
- * [SUBTITLES]. [WATCH_TOGETHER] is the room panel (`PlayerUiState.watch`), opened from the options or the session
- * indicator; Back closes it.
+ * [OPTIONS]. Back from a delay returns to the track menu it opens from. [MORE_SUBTITLES] lists the languages of the
+ * subtitles found but not added (`PlayerUiState.moreSubtitles`) and [SUBTITLE_LANGUAGE] one language's
+ * (`PlayerUiState.subtitleLanguage`); Back goes from one to the other and on to [SUBTITLES]. [WATCH_TOGETHER] is the
+ * room panel (`PlayerUiState.watch`), opened from the options or the session indicator; Back closes it.
  */
 enum class PlayerMenu {
     AUDIO,
@@ -47,12 +47,7 @@ enum class PlayerMenu {
 
     /** The menu Back returns to: the one a page was opened from; null where Back closes the menu. */
     val back: PlayerMenu?
-        get() = when {
-            this == SUBTITLE_LANGUAGE -> MORE_SUBTITLES
-            this == MORE_SUBTITLES -> SUBTITLES
-            isOptionPage -> OPTIONS
-            else -> null
-        }
+        get() = if (this == SUBTITLE_LANGUAGE) MORE_SUBTITLES else parent.takeIf { it != this }
 
     private companion object {
         val OPTION_PAGES = setOf(VIDEO_FIT, ZOOM, SHADERS, SLEEP_TIMER, AUDIO_CHANNELS, AUDIO_OUTPUT)
@@ -288,9 +283,9 @@ sealed interface PlayerCommand {
     data object CloseMenu : PlayerCommand
 
     /**
-     * Back out of the innermost layer: a scrub, an option's page (back to the options), a menu, the sleep timer's
-     * question (as keep watching), the up-next card, the skip button, the info panel, the controls; with none of those,
-     * leave the player.
+     * Back out of the innermost layer: a scrub, a menu's page (back to the menu it opened from), a menu, the sleep
+     * timer's question (as keep watching), the up-next card, the skip button, the info panel, the controls; with none
+     * of those, leave the player.
      */
     data object Back : PlayerCommand
 

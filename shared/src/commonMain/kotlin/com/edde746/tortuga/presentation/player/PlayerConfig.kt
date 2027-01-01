@@ -19,6 +19,8 @@ import kotlin.time.Duration.Companion.milliseconds
  * @param sleepTimerMinuteSeconds how many seconds each of the sleep timer's minutes lasts ([SleepTimer]): 60, but a
  *   tenth of that in a development session's fast timers (`player.fastTimers`), so a UI test sees its 5 minutes run out
  *   into "Still watching?" after 30 s.
+ * @param systemMenus the track and options menus are the system's own (iOS, the Mac), which the store can't open again:
+ *   Back on a delay, a popover there, closes it.
  */
 data class PlayerConfig(
     val profile: InputProfile,
@@ -30,6 +32,7 @@ data class PlayerConfig(
     val scrub: ScrubConfig = ScrubConfig(),
     val osdMillis: Long = 1500,
     val sleepTimerMinuteSeconds: Int = 60,
+    val systemMenus: Boolean = false,
 ) {
     init {
         require(speeds.isNotEmpty() && speeds.zipWithNext().all { (a, b) -> a < b }) { "speeds must ascend: $speeds" }
@@ -46,12 +49,13 @@ data class PlayerConfig(
 
         /**
          * The defaults for [profile]: controls hide after 3 s with a mouse, 5 s on touch and TV (a remote user needs
-         * longer to reach a button). [doubleClickIntervalMillis] is the platform's.
+         * longer to reach a button). [doubleClickIntervalMillis] and [systemMenus] are the platform's.
          */
-        fun defaults(profile: InputProfile, doubleClickIntervalMillis: Long): PlayerConfig = PlayerConfig(
+        fun defaults(profile: InputProfile, doubleClickIntervalMillis: Long, systemMenus: Boolean = false): PlayerConfig = PlayerConfig(
             profile = profile,
             autoHideDelayMillis = if (profile == InputProfile.DESKTOP) 3000 else 5000,
             doubleClickIntervalMillis = doubleClickIntervalMillis,
+            systemMenus = systemMenus,
         )
     }
 }
