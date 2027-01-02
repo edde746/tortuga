@@ -87,6 +87,7 @@ struct FilterMenu: View {
         .headerHitTargetPlaced()
         #else
         .roundGlassControl(.capsule, menu: true)
+        .arrowFocusable(ring: 100)
         #endif
         #endif
     }
@@ -94,7 +95,8 @@ struct FilterMenu: View {
     private var capsule: some View {
         HStack(spacing: 6) {
             if let symbol {
-                Image(systemName: symbol)
+                // Beside the text it says nothing more.
+                Image(systemName: symbol).accessibilityHidden(!compact)
             }
             if !compact || symbol == nil {
                 Text(chip.text).lineLimit(1)

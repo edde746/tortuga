@@ -30,6 +30,12 @@ struct Sidebar: View {
                 }
             }
         }
+        #if os(macOS)
+        // Toward the page (the sidebar is on the side the system's language starts from) and Return go into it.
+        .onKeyPress(keys: [NSApp.userInterfaceLayoutDirection == .rightToLeft ? .leftArrow : .rightArrow, .return]) { _ in
+            ArrowFocus.shared.enterPage() ? .handled : .ignored
+        }
+        #endif
         .safeAreaInset(edge: .bottom, spacing: 0) {
             ProfileHeader(app: app)
                 .frame(maxWidth: .infinity, alignment: .leading)

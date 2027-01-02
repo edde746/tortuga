@@ -95,6 +95,7 @@ private struct DetailLinkLine: View {
 
     private func linkButton(_ link: DetailLink, index: Int, text: String) -> some View {
         Button { onOpenLink(link.id) } label: { Text(text).multilineTextAlignment(.leading) }
+            .arrowFocusButton()
             .buttonStyle(TextLinkButtonStyle())
             .accessibilityLabel(link.label)
             .accessibilityAddTraits(.isLink)
@@ -117,6 +118,7 @@ struct TextLinkButtonStyle: ButtonStyle {
 
         @Environment(\.isFocused) private var focused
         #if !os(tvOS)
+        @Environment(\.arrowFocused) private var arrowFocused
         @Environment(\.accessibilityShowBorders) private var showBorders
         @State private var hovered = false
         #endif
@@ -136,7 +138,7 @@ struct TextLinkButtonStyle: ButtonStyle {
             #else
             configuration.label
                 .foregroundStyle(Palette.onBackground)
-                .underline(showBorders || hovered || focused || configuration.isPressed)
+                .underline(showBorders || hovered || focused || arrowFocused || configuration.isPressed)
                 .contentShape(Rectangle())
                 .onHover { hovered = $0 }
             #endif

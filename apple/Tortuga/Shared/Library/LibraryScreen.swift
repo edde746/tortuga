@@ -256,6 +256,7 @@ struct LibraryScreen: View {
         Button(action: intents.openCalendar) {
             Label(T.shared.calendar.title, systemImage: "calendar")
         }
+        .arrowFocusButton(ring: 100)
         .accessibilityIdentifier("library.calendar")
         #endif
     }

@@ -101,6 +101,7 @@ struct PosterCard: View {
                 .background { FocusReporter(focused: $focused) }
                 #endif
         }
+        .arrowFocusButton()
         .cardButtonStyle()
         .accessibilityLabel(title)
         .accessibilityValue(

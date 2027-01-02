@@ -118,6 +118,7 @@ struct AppShell: View {
             // with Tab (their lists do: `PlayerWindowChrome`). Not under a sheet, which has the keyboard to itself: one of
             // the screens' own, still up as a room's host starts a film, would be disabled with them.
             .disabled(playerShown && !sheetAttached)
+            .onChange(of: playerShown, initial: true) { _, shown in ArrowFocus.shared.covered = shown }
             .onReceive(NotificationCenter.default.publisher(for: NSWindow.willBeginSheetNotification)) { sheetChanged($0, attached: true) }
             .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEndSheetNotification)) { sheetChanged($0, attached: false) }
             .overlay {
@@ -181,6 +182,7 @@ struct AppShell: View {
     private func sheetChanged(_ notification: Notification, attached: Bool) {
         guard let window = notification.object as? NSWindow, window.sheetParent == nil else { return }
         sheetAttached = attached
+        if attached { ArrowFocus.shared.sheetBegins(over: window) }
     }
     #endif
 

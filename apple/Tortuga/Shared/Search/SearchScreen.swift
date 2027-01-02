@@ -303,6 +303,10 @@ private struct SearchField: View {
                 #endif
                 .focused(focused)
                 .onSubmit(onSubmitQuery)
+                #if os(macOS)
+                // Down leaves the field for what it found.
+                .onKeyPress(.downArrow) { ArrowFocus.shared.enterPage() ? .handled : .ignored }
+                #endif
                 .accessibilityIdentifier("search.field")
             if loading {
                 ProgressView()
@@ -391,6 +395,7 @@ private struct RecentSearches: View {
                         #if os(tvOS)
                         .pillButtonStyle()
                         #else
+                        .arrowFocusButton(ring: Radius.small)
                         .buttonStyle(.borderless)
                         #endif
                         .accessibilityIdentifier("search.recent.clear")
@@ -419,6 +424,7 @@ private struct RecentSearches: View {
                         #if os(tvOS)
                         .buttonStyle(SurfaceButtonStyle(fill: .clear, radius: Radius.medium))
                         #else
+                        .arrowFocusButton(ring: Radius.small)
                         .buttonStyle(PressDimButtonStyle())
                         #endif
                         .accessibilityIdentifier("search.recent.\(index)")
@@ -436,6 +442,7 @@ private struct RecentSearches: View {
                                 .padding(8)
                                 .hitTargetLabel()
                         }
+                        .arrowFocusButton(ring: Radius.small)
                         .buttonStyle(.borderless)
                         #if os(macOS)
                         .tooltip(item.removeLabel)

@@ -117,6 +117,7 @@ struct FailedShelf: View {
                     .foregroundStyle(Palette.onSurfaceVariant)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 ActionButton(title: T.shared.browse.retry, id: retryId, systemImage: "arrow.clockwise", fullWidth: false, action: onRetry)
+                    .arrowFocusable(ring: 100)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)

@@ -31,6 +31,7 @@ struct FolderTileCard: View {
                     .contentShape(RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
                     .focusRing(radius: Radius.medium)
             }
+            .arrowFocusButton()
             .cardButtonStyle()
             .accessibilityLabel(tile.title)
             .accessibilityValue(tile.note ?? "")

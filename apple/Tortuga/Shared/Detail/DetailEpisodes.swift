@@ -192,6 +192,7 @@ struct DetailEpisodeRow: View {
             }
             #endif
         }
+        .arrowFocusButton()
         .buttonStyle(EpisodeRowButtonStyle())
         .focused(focus, equals: .episode(episode.videoId))
         .accessibilityValue(episode.stateText ?? "")
@@ -393,6 +394,7 @@ struct EpisodeRowButtonStyle: ButtonStyle {
         let configuration: Configuration
 
         @Environment(\.isFocused) private var focused
+        @Environment(\.arrowFocused) private var arrowFocused
         @State private var hovered = false
 
         var body: some View {
@@ -407,7 +409,7 @@ struct EpisodeRowButtonStyle: ButtonStyle {
 
         private var fill: Color {
             if configuration.isPressed { return Palette.surfaceContainerHighest }
-            return hovered || focused ? Palette.surfaceContainerHigh : .clear
+            return hovered || focused || arrowFocused ? Palette.surfaceContainerHigh : .clear
         }
     }
 }

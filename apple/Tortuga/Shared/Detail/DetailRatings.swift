@@ -72,6 +72,7 @@ struct DetailRatingItem: View {
             #else
             if let link = rating.linkId {
                 Button { onOpenLink(link) } label: { content }
+                    .arrowFocusButton()
                     .buttonStyle(TextLinkButtonStyle())
             } else {
                 plain

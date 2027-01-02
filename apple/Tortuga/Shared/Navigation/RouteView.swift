@@ -26,6 +26,7 @@ struct RouteView: View {
             // would otherwise keep the page at that depth, its `.task` still observing the replaced route's store.
             .id(RouteKey(route: route))
             .environment(\.isPushedScreen, !isRoot)
+            .environment(\.arrowKeys, hasArrowKeys)
             .background(Palette.background)
             #if os(tvOS)
             // The tab bar names a destination's screen: no second title under it. The guide needs the screen's height
@@ -43,6 +44,15 @@ struct RouteView: View {
                 }
             }
             #endif
+    }
+
+    /// The Mac's arrows move focus between the screen's controls (`arrowKeys`): the destinations' screens but Settings,
+    /// and Detail.
+    private var hasArrowKeys: Bool {
+        switch onEnum(of: route) {
+        case .board, .discover, .search, .library, .detail: true
+        default: false
+        }
     }
 
     @ViewBuilder
@@ -156,6 +166,11 @@ private struct ScrollMemoryModifier: ViewModifier {
     @State private var position: ScrollPosition
     /// The point asked of `position`, until the view is scrolled.
     @State private var asked: CGFloat?
+    #if os(macOS)
+    /// `KeyFocus.reveals` as the view opened: the arrows' scrolls since then, which come with no scroll phase, are the
+    /// user's as well.
+    @State private var opened = KeyFocus.shared.reveals
+    #endif
 
     init(memory: ScrollMemory) {
         self.memory = memory
@@ -168,6 +183,13 @@ private struct ScrollMemoryModifier: ViewModifier {
         content
             .scrollPosition($position)
             .onScrollGeometryChange(for: CGFloat.self, of: Self.offset) { _, y in
+                #if os(macOS)
+                if KeyFocus.shared.reveals != opened {
+                    asked = nil
+                    memory.y = y
+                    return
+                }
+                #endif
                 guard let asked, abs(y - memory.y) > 0.5 else { return }
                 self.asked = asked + memory.y - y
                 position.scrollTo(y: asked + memory.y - y)

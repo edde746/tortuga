@@ -69,6 +69,7 @@ struct DetailActionRow: View {
                 // Control takes the words shown as well as those.
                 .accessibilityLabel(Self.spokenLabel(of: action))
                 .accessibilityInputLabels([Self.label(of: action), Self.spokenLabel(of: action)])
+                .arrowFocusButton()
                 .buttonStyle(ProgressButtonStyle(progress: action.progress?.doubleValue))
                 .focused(focus, equals: .play)
                 .accessibilityIdentifier("detail.play")
@@ -188,6 +189,7 @@ struct DetailActionRow: View {
                     .roundGlassLabel()
             }
             .roundGlassControl()
+            .arrowFocusable(ring: 100)
             #if os(macOS)
             .tooltip(share.label)
             #endif
@@ -331,6 +333,7 @@ private struct DetailTrailerButton: View {
             .menuStyle(.button)
             .menuIndicator(.hidden)
             .detailGlassCircle(menu: true)
+            .arrowFocusable(ring: 100)
             #if os(macOS)
             .tooltip(state.trailerActionText)
             #endif
@@ -368,9 +371,10 @@ private struct DetailOverflowButton: View {
         }
         .menuStyle(.button)
         .menuIndicator(.hidden)
+        .detailGlassCircle(menu: true)
+        .arrowFocusable(ring: 100)
         // Its place kept while the trackers' actions are still to come (`DetailActionFit.menu`): nothing to open yet.
         .disabled(actions.isEmpty)
-        .detailGlassCircle(menu: true)
         #if os(macOS)
         .tooltip(T.shared.detail.moreActions)
         #endif

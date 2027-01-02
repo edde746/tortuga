@@ -429,6 +429,7 @@ struct IconButton: View {
                 .frame(width: symbolBox, height: symbolBox)
                 .roundGlassLabel()
         }
+        .arrowFocusButton(ring: 100)
         .roundGlassControl()
         .disabled(!enabled)
         .accessibilityLabel(label)
@@ -464,6 +465,7 @@ struct HeadingButton: View {
             }
             .hitTargetLabel()
         }
+        .arrowFocusButton(ring: Radius.small)
         .buttonStyle(.borderless)
         .accessibilityIdentifier(id)
         .hitTarget()

@@ -2,7 +2,8 @@ import SwiftUI
 
 /// Focus and press styles. tvOS moves focus with the remote, so a focused control must stand out from across a room:
 /// it lifts and turns white, as the system's own rows do. On iOS and macOS focus comes from a keyboard (iPad keyboards,
-/// macOS keyboard navigation) and shows as a white ring hugging the control; touch and clicks dim a pressed control.
+/// the Mac's arrows and its keyboard navigation) and shows as a white ring hugging the control; touch and clicks dim a
+/// pressed control.
 
 /// A button drawn as a filled rounded surface: stream rows, choice rows, panels that act as one button, chips.
 ///
@@ -49,6 +50,12 @@ extension EnvironmentValues {
     /// The content sits on a focused tvOS surface, which is white (`SurfaceButtonStyle`): colours chosen for the black
     /// background (badges) turn around.
     @Entry var onFocusedSurface = false
+    /// The Mac's arrows move focus between the screen's controls (`arrowFocusButton`, `arrowFocusable`), whatever the
+    /// system's Keyboard navigation (`ArrowFocus`).
+    @Entry var arrowKeys = false
+    /// The control has the focus the Mac's arrows gave it with the system's Keyboard navigation off, which `isFocused`
+    /// doesn't tell a button's label (`ArrowFocusable`): what shows focus reads both.
+    @Entry var arrowFocused = false
 }
 
 /// A poster or tile that is a button: the tvOS card style (lift, parallax highlight) on tvOS; elsewhere the artwork
@@ -74,6 +81,27 @@ extension View {
     /// Poster and tile buttons: see `CardButtonStyleModifier`.
     func cardButtonStyle() -> some View {
         modifier(CardButtonStyleModifier())
+    }
+
+    /// The Mac's arrows reach the button where the screen has them (`arrowKeys`): set on the button itself, before its
+    /// style, which keeps its look; not on a menu (`arrowFocusable`). `ring`: the corner radius of the ring around it
+    /// where its style draws none (100 for a capsule or a circle).
+    func arrowFocusButton(ring: CGFloat? = nil) -> some View {
+        #if os(macOS)
+        buttonStyle(ArrowFocusButtonStyle(ring: ring))
+        #else
+        self
+        #endif
+    }
+
+    /// The Mac's arrows reach the menu, or another control whose action isn't at hand, as `arrowFocusButton` has them
+    /// reach a button.
+    func arrowFocusable(ring: CGFloat? = nil) -> some View {
+        #if os(macOS)
+        modifier(ArrowFocusable(ring: ring))
+        #else
+        self
+        #endif
     }
 
     /// A white ring around this view while it (or the button it is the label of) has keyboard focus (iOS, macOS).
@@ -120,6 +148,7 @@ private struct TvPressed: ViewModifier {
 private struct FocusRing: ViewModifier {
     let radius: CGFloat
     @Environment(\.isFocused) private var focused
+    @Environment(\.arrowFocused) private var arrowFocused
 
     func body(content: Content) -> some View {
         #if os(tvOS)
@@ -127,12 +156,21 @@ private struct FocusRing: ViewModifier {
         #else
         // Only while focused: an invisible ring still widened the control's accessibility frame by its outset.
         content.overlay {
-            if focused {
-                RoundedRectangle(cornerRadius: radius + 3, style: .continuous)
-                    .strokeBorder(Palette.focusRing, lineWidth: 2)
-                    .padding(-3)
-            }
+            if focused || arrowFocused { FocusRingShape(radius: radius) }
         }
         #endif
     }
 }
+
+#if !os(tvOS)
+/// The focus ring around a control with corners of `radius`, laid over it: white, 1 pt clear of its edge.
+struct FocusRingShape: View {
+    let radius: CGFloat
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: radius + 3, style: .continuous)
+            .strokeBorder(Palette.focusRing, lineWidth: 2)
+            .padding(-3)
+    }
+}
+#endif

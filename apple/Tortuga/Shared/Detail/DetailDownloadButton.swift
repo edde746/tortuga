@@ -27,6 +27,7 @@ struct DetailDownloadButton: View {
                 }
             }
             .detailGlassCircle(menu: download.opensMenu)
+            .arrowFocusable(ring: 100)
             .accessibilityLabel(download.label)
             .accessibilityIdentifier("detail.download")
             #if os(macOS)

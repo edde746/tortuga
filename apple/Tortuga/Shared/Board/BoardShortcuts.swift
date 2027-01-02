@@ -96,6 +96,7 @@ private struct ShortcutChip: View {
             .frame(minHeight: height)
             .contentShape(Capsule())
         }
+        .arrowFocusButton()
         Group {
             #if os(iOS)
             if #available(iOS 26, *) {

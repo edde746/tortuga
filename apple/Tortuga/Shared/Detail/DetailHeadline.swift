@@ -174,12 +174,14 @@ struct DetailPlayerAppLine: View {
                         Button { onAnswer(true) } label: {
                             Label(markWatched, systemImage: watchedSymbol(false))
                         }
+                        .arrowFocusButton(ring: 100)
                         .buttonProminence(.secondary)
                         .focused(focus, equals: .playerApp(finished: true))
                         .accessibilityIdentifier("detail.playerApp.markWatched")
                     }
                     if let notYet = playerApp.notYetText {
                         Button { onAnswer(false) } label: { Text(notYet).hitTargetLabel() }
+                            .arrowFocusButton(ring: Radius.small)
                             .buttonProminence(.plain)
                             .focused(focus, equals: .playerApp(finished: false))
                             .accessibilityIdentifier("detail.playerApp.notYet")
@@ -244,6 +246,7 @@ private struct DetailOverview: View {
                         .font(font.weight(.semibold))
                         .hitTargetLabel()
                 }
+                .arrowFocusButton(ring: Radius.small)
                 .buttonStyle(.borderless)
                 .accessibilityIdentifier("detail.more")
                 .hitTarget()

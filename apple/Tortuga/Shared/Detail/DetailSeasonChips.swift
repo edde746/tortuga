@@ -142,6 +142,7 @@ private struct DetailChip: View {
                 .frame(minHeight: height)
                 .contentShape(Capsule())
         }
+        .arrowFocusButton()
         .buttonStyle(SurfaceButtonStyle(fill: .clear, radius: height / 2))
         .accessibilityLabel(label)
         .accessibilityValue(stateText ?? "")
@@ -156,6 +157,7 @@ private struct DetailChip: View {
         let maxWidth: CGFloat
 
         @Environment(\.isFocused) private var focused
+        @Environment(\.arrowFocused) private var arrowFocused
         @Environment(\.formFactor) private var formFactor
 
         var body: some View {
@@ -177,7 +179,7 @@ private struct DetailChip: View {
                             .lineLimit(1)
                     }
             }
-            .opacity(selected || focused ? 1 : unselectedChipOpacity)
+            .opacity(selected || focused || arrowFocused ? 1 : unselectedChipOpacity)
         }
     }
 

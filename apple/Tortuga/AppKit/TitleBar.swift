@@ -344,7 +344,7 @@ private struct TitleBarDropOffset: ViewModifier {
 /// The full-screen title bar as the window's under a screen of `RouteStack`, whose toolbar draws no background
 /// (`windowToolbarBand`): see-through (`FullScreenTitleBar`) while the window shows that toolbar (the player hides it
 /// and keeps its own title bar opaque in full screen, `PlayerWindowChrome`), and with the window's buttons shown
-/// (`FullScreenWindowButtons`).
+/// (`FullScreenWindowButtons`). The window's arrow keys too (`ArrowFocus`).
 struct WindowLikeFullScreenTitleBar: NSViewRepresentable {
     func makeNSView(context: Context) -> WindowView {
         WindowView()
@@ -363,6 +363,7 @@ struct WindowLikeFullScreenTitleBar: NSViewRepresentable {
                     guard let window else { return }
                     FullScreenWindowButtons.keep(in: window)
                     FullScreenTitleBar.follow(window)
+                    ArrowFocus.follow(window)
                 }
             }
         }

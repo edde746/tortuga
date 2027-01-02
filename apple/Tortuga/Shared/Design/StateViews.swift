@@ -67,6 +67,7 @@ struct ErrorStateView<Action: View>: View {
                 Button(action: onRetry) {
                     Label(retryLabel, systemImage: "arrow.clockwise")
                 }
+                .arrowFocusButton(ring: 100)
                 .glassButtonStyle()
                 .focused($retryFocused)
                 .onAppear {
@@ -118,6 +119,7 @@ struct OfflineStateView: View {
                 Button(action: onOpenDownloads) {
                     Label(action, systemImage: "arrow.down.circle")
                 }
+                .arrowFocusButton(ring: 100)
                 .glassButtonStyle()
                 .accessibilityIdentifier("offline.openDownloads")
             }
