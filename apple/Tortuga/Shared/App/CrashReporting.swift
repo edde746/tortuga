@@ -44,25 +44,28 @@ enum CrashReporting {
     }
 
     #if os(macOS)
-    /// A tracker's block that waited behind a modal loop is still to run: hang reports resume after it.
+    /// A modal loop ran, and hang reports are still to resume after it.
     @MainActor private static var resumePending = false
 
     /// No hang is reported while the main thread waits for the user in a modal run loop (an alert's or a file panel's
     /// `runModal`; Sparkle's alerts, "You're up to date!" among them). The hang tracker times a block it posts to the
     /// main queue, and a modal loop started from a block of that queue, as Sparkle starts its alerts, leaves the queue
     /// undrained however idle it is: every such modal left open past 2 s was reported as a hang. Every modal loop runs
-    /// the main run loop in the modal panel mode, so reports pause each time it enters that mode, and resume once the
-    /// main queue drains after the loop, the tracker's waiting blocks first. A hang inside a modal loop goes unreported;
-    /// every other still is.
+    /// the main run loop in the modal panel mode, so reports pause each time it enters that mode. They resume once the
+    /// loop is over, which the main run loop's next pass in its default mode tells, and the main queue has drained, the
+    /// tracker's waiting blocks first. A hang inside a modal loop goes unreported; every other still is.
+    ///
+    /// Nothing is posted to the main queue before that. A modal loop enters and leaves its mode once for each event or
+    /// block it handles, so a block posted as it leaves would start the next pass, which posts the next: the loop would
+    /// never rest, at 100 % of a core for as long as an alert is open or a quit waits for the app's teardown.
     @MainActor
     private static func pauseHangReportsInModalLoops() {
-        let activities = CFRunLoopActivity.entry.rawValue | CFRunLoopActivity.exit.rawValue
-        let observer = CFRunLoopObserverCreateWithHandler(nil, activities, true, 0) { _, activity in
+        let observer = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.entry.rawValue, true, 0) { _, _ in
             MainActor.assumeIsolated {
-                if activity == .entry {
-                    SentrySDK.pauseAppHangTracking()
-                } else if !resumePending {
-                    resumePending = true
+                SentrySDK.pauseAppHangTracking()
+                guard !resumePending else { return }
+                resumePending = true
+                CFRunLoopPerformBlock(CFRunLoopGetMain(), CFRunLoopMode.defaultMode.rawValue) {
                     DispatchQueue.main.async {
                         MainActor.assumeIsolated {
                             resumePending = false
