@@ -323,7 +323,7 @@ final class FullScreenTitleBarDrop {
 
     func set(_ height: CGFloat) {
         guard height != self.height else { return }
-        withAnimation(.easeOut(duration: 0.2)) { self.height = height }
+        self.height = height
     }
 }
 
@@ -334,10 +334,14 @@ extension View {
     }
 }
 
-/// Reads the drop in its own body, so a change moves the view without building its parent's body again.
+/// Reads the drop in its own body, so a change moves the view without building its parent's body again. Only the offset
+/// animates: the drop goes as the window leaves full screen with the title bar down, and an animation of that whole
+/// update (`withAnimation`) is the window's too. SwiftUI then sizes the window to the animation's step after each of its
+/// layouts, each making the next one's step larger (macOS 27): the window grew until AppKit ended the app, 20 s on.
 private struct TitleBarDropOffset: ViewModifier {
     func body(content: Content) -> some View {
-        content.offset(y: FullScreenTitleBarDrop.shared.height)
+        let height = FullScreenTitleBarDrop.shared.height
+        content.animation(.easeOut(duration: 0.2)) { $0.offset(y: height) }
     }
 }
 

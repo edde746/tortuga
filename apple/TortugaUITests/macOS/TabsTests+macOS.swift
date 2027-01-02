@@ -25,8 +25,9 @@ import XCTest
 /// title bar's band and the View menu. The App menu lists Settings…, whose ⌘, shows Settings but leaves the player up
 /// while a video plays; the Playback menu acts on the player and on nothing else. Full screen keeps the window's
 /// buttons where the window has them, over Home and a pushed Detail, one set even with the menu bar down, Home coming
-/// down with the title bar the top edge brings, and its zoom leaves full screen. In Arabic Discover's header row starts
-/// at the page's side, on a Mac in Arabic and on one in another language, clear of the window's buttons.
+/// down with the title bar the top edge brings, and its zoom leaves full screen, with the title bar down too. In Arabic
+/// Discover's header row starts at the page's side, on a Mac in Arabic and on one in another language, clear of the
+/// window's buttons.
 extension TabsTests {
     func testSidebarListsEveryDestinationAndAClickShowsItsScreen() throws {
         // Continue Watching's titles, for posters on Library's grid.
@@ -305,6 +306,34 @@ extension TabsTests {
         }
         ready(zoom).click()
         requireFullScreen(false, "the zoom button in full screen")
+    }
+
+    /// The zoom button of the title bar the top edge brings down leaves full screen, from Detail pushed on Home and from
+    /// Home, the screens still down with the title bar as the window goes: the window is back at the frame it had.
+    func testTheTitleBarBroughtDownLeavesFullScreen() throws {
+        addTeardownBlock { [weak self] in
+            guard let self, self.app.state == .runningForeground, self.isFullScreen else { return }
+            self.app.typeKey("f", modifierFlags: .function)
+        }
+        try launchDev(addon: true, open: ["board", "detail:movie:tortuga-hero-plain"])
+        require("detail.title", timeout: 60, "the movie's details show")
+        let window = app.windows.firstMatch
+        let windowed = window.frame
+        let zoom = app.buttons.matching(NSPredicate(format: "identifier IN %@", [XCUIIdentifierZoomWindow, XCUIIdentifierFullScreenWindow])).firstMatch
+        for screen in ["Detail", "Home"] {
+            if screen == "Home" {
+                goBack()
+                require("board.shortcuts", timeout: 10, "Back returns to Home")
+            }
+            ready(app.menuBars.menuBarItems["View"]).click()
+            pickMenuEntry(app.menuBars.menuItems["Enter Full Screen"])
+            requireFullScreen(true, "the View menu's Enter Full Screen on \(screen)")
+            try pushTopEdge()
+            requireCloseButtonsShown(below: Self.menuBarBottom, "\(screen) in full screen, the top edge pushed")
+            ready(zoom).click()
+            requireFullScreen(false, "\(screen): the zoom button of the title bar brought down")
+            if window.frame != windowed { fail("\(screen): out of full screen the window is at \(window.frame), not back at \(windowed)") }
+        }
     }
 
     /// With the window full screen and the pointer moved to its middle, away from the top edge (the title bar back up):
