@@ -42,7 +42,8 @@ data class AddonResponse(
          * `metas`, `metasDetailed`, `meta`, `streams`, `subtitles`, `addons`. A `null` list is empty; a `null` meta, or
          * one without an `id` (the SDK's `{ meta: {} }`, its way of saying "not mine"), is [ResourceContent.NoMeta]. List
          * elements are decoded one at a time; malformed ones are dropped and counted. Throws [SerializationException]
-         * when the body isn't such an object or `meta` is malformed.
+         * when the body isn't such an object or `meta` is malformed. The metas' display texts are read as HTML
+         * ([decodeHtmlReferences]): Cinemeta sends `Judith O&apos;Dea`.
          *
          * [metaAsked]: the body answers a `meta` request, where `{}` is [ResourceContent.NoMeta] too: Cinemeta sends it
          * for a title it hasn't. Everywhere else, and in stremio-core for a `meta` as well, `{}` is unreadable.
@@ -60,13 +61,13 @@ data class AddonResponse(
             val value = o.getValue(present.single())
             val content = when (present.single()) {
                 "metas" -> ResourceContent.Metas(
-                    decodeEach(value, drops) { MetaItemPreviewSerializer.read(it.asObject("meta item"), drops) },
+                    decodeEach(value, drops) { MetaItemPreviewSerializer.read(it.asObject("meta item"), drops, ::decodeHtmlReferences) },
                 )
-                "metasDetailed" -> ResourceContent.MetasDetailed(decodeEach(value, drops) { MetaItemSerializer.read(it, drops) })
+                "metasDetailed" -> ResourceContent.MetasDetailed(decodeEach(value, drops) { MetaItemSerializer.read(it, drops, ::decodeHtmlReferences) })
                 "meta" -> if (value is JsonNull || (value is JsonObject && "id" !in value)) {
                     ResourceContent.NoMeta
                 } else {
-                    ResourceContent.Meta(MetaItemSerializer.read(value, drops))
+                    ResourceContent.Meta(MetaItemSerializer.read(value, drops, ::decodeHtmlReferences))
                 }
                 "streams" -> ResourceContent.Streams(decodeEach(value, drops) { StreamSerializer.read(it, drops) })
                 "subtitles" -> ResourceContent.Subtitles(decodeEach(value, drops, SubtitlesSerializer::read))

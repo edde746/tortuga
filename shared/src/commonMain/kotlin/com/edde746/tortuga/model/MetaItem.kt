@@ -386,20 +386,27 @@ private const val CINEMETA_MANIFEST = "https://v3-cinemeta.strem.io/manifest.jso
 /** The types of Cinemeta's catalogs. */
 private val CINEMETA_TYPES = setOf("movie", "series")
 
+/**
+ * How the readers below take a display text (names, descriptions, overviews, link names): as it is, which is right for
+ * an item this app wrote. An addon's answer is read with [decodeHtmlReferences] instead ([AddonResponse.decode]), once:
+ * over the app's own copy a second pass would take `&lt;`, meant as it reads, for a reference.
+ */
+private val AS_WRITTEN: (String) -> String = { it }
+
 internal object MetaItemPreviewSerializer : JsonTreeSerializer<MetaItemPreview>("MetaItemPreview") {
     override fun read(element: JsonElement): MetaItemPreview = read(element.asObject("meta item"), DropCounter())
 
-    fun read(o: JsonObject, drops: DropCounter): MetaItemPreview {
+    fun read(o: JsonObject, drops: DropCounter, text: (String) -> String = AS_WRITTEN): MetaItemPreview {
         val id = o.reqString("id")
         val type = o.reqString("type")
         return MetaItemPreview(
             id = id,
             type = type,
-            name = o.optString("name").orEmpty(),
+            name = text(o.optString("name").orEmpty()),
             poster = o.optUrlLenient("poster"),
             background = o.optUrlLenient("background"),
             logo = o.optUrlLenient("logo")?.let(::drawableLogo),
-            description = o.optString("description"),
+            description = o.optString("description")?.let(text),
             releaseInfo = o.optNumberAsString("releaseInfo"),
             runtime = o.optNumberAsString("runtime"),
             released = o.releasedLenient(allowMillis = true),
@@ -409,8 +416,8 @@ internal object MetaItemPreviewSerializer : JsonTreeSerializer<MetaItemPreview>(
                 else -> PosterShape.POSTER
             },
             links = when (val links = o["links"]) {
-                null, JsonNull -> legacyLinks(o, id, type)
-                else -> decodeEach(links, drops, ::readLink)
+                null, JsonNull -> legacyLinks(o, id, type, text)
+                else -> decodeEach(links, drops) { readLink(it, text) }
             },
             trailerStreams = when (val trailerStreams = o["trailerStreams"]) {
                 null, JsonNull -> legacyTrailers(o["trailers"])
@@ -438,30 +445,44 @@ internal object MetaItemPreviewSerializer : JsonTreeSerializer<MetaItemPreview>(
             .distinct()
     }
 
-    internal fun readLink(element: JsonElement): Link {
+    internal fun readLink(element: JsonElement, text: (String) -> String): Link {
         val o = element.asObject("link")
         val category = o.reqString("category").trim()
         val known = listOf(Link.IMDB, Link.SHARE).firstOrNull { it.equals(category, ignoreCase = true) }
-        return Link(name = o.reqString("name"), category = known ?: category, url = o.reqUrl("url"))
+        return Link(name = text(o.reqString("name")), category = known ?: category, url = searchedAs(o.reqUrl("url"), text))
+    }
+
+    /**
+     * [url], a search link's with its query as the display text it is: Cinemeta's link of a person holds the name with
+     * its references (`Judith O&apos;Dea`), by which no addon finds anything. Any other link stays as the addon sent it.
+     */
+    private fun searchedAs(url: String, text: (String) -> String): String {
+        if ("%26" !in url) return url
+        val query = (DeepLink.parse(url) as? DeepLink.Search)?.query ?: return url
+        val read = text(query)
+        return if (read == query) url else DeepLink.Search(read).toUrl()
     }
 
     /**
      * `imdbRating` → an `imdb` link, `genres` → `Genres` links into Cinemeta's `top` catalog, `cast` and `director`
      * (the SDK's deprecated name lists, which stremio-core drops) → `Cast` and `Directors` links that search for the
-     * name, as Cinemeta's own links do.
+     * name, as Cinemeta's own links do. A genre's link sends the genre back as the addon wrote it.
      */
-    private fun legacyLinks(o: JsonObject, id: String, type: String): List<Link> {
+    private fun legacyLinks(o: JsonObject, id: String, type: String, text: (String) -> String): List<Link> {
         val imdb = runCatching { o.optNumberAsString("imdbRating") }.getOrNull()?.let {
             Link(name = it, category = Link.IMDB, url = "https://imdb.com/title/" + UriComponent.encode(id))
         }
         val genres = o.names("genres").map { genre ->
             Link(
-                name = genre,
+                name = text(genre),
                 category = "Genres",
                 url = DeepLink.Discover(CINEMETA_MANIFEST, type, "top", listOf(ExtraValue(Extras.GENRE, genre))).toUrl(),
             )
         }
-        fun people(key: String, category: String) = o.names(key).map { Link(name = it, category = category, url = DeepLink.Search(it).toUrl()) }
+        fun people(key: String, category: String) = o.names(key).map { sent ->
+            val name = text(sent)
+            Link(name = name, category = category, url = DeepLink.Search(name).toUrl())
+        }
         return listOfNotNull(imdb) + genres + people("cast", "Cast") + people("director", "Directors")
     }
 
@@ -539,10 +560,10 @@ internal object MetaItemPreviewSerializer : JsonTreeSerializer<MetaItemPreview>(
 internal object MetaItemSerializer : JsonTreeSerializer<MetaItem>("MetaItem") {
     override fun read(element: JsonElement): MetaItem = read(element, DropCounter())
 
-    fun read(element: JsonElement, drops: DropCounter): MetaItem {
+    fun read(element: JsonElement, drops: DropCounter, text: (String) -> String = AS_WRITTEN): MetaItem {
         val o = element.asObject("meta item")
-        val preview = MetaItemPreviewSerializer.read(o, drops)
-        val videos = decodeEach(o["videos"], drops) { VideoSerializer.read(it, drops) }.distinctBy { it.id }
+        val preview = MetaItemPreviewSerializer.read(o, drops, text)
+        val videos = decodeEach(o["videos"], drops) { VideoSerializer.read(it, drops, text) }.distinctBy { it.id }
         return MetaItem(preview, sortVideos(videos))
     }
 
@@ -578,11 +599,11 @@ internal object MetaItemSerializer : JsonTreeSerializer<MetaItem>("MetaItem") {
 internal object VideoSerializer : JsonTreeSerializer<Video>("Video") {
     override fun read(element: JsonElement): Video = read(element, DropCounter())
 
-    fun read(element: JsonElement, drops: DropCounter): Video {
+    fun read(element: JsonElement, drops: DropCounter, text: (String) -> String = AS_WRITTEN): Video {
         val o = element.asObject("video")
         val season = o.uint("season")
         val episode = o.uint("episode")
-        val programme = readProgramme(o)
+        val programme = readProgramme(o, text)
         val streams = when (val s = o["streams"] ?: o["stream"]) {
             null, JsonNull -> emptyList()
             is JsonArray -> decodeEach(s, drops) { StreamSerializer.read(it, drops) }
@@ -590,9 +611,9 @@ internal object VideoSerializer : JsonTreeSerializer<Video>("Video") {
         }
         return Video(
             id = o.reqString("id"),
-            title = o.optString("title") ?: o.optString("name").orEmpty(),
+            title = text(o.optString("title") ?: o.optString("name").orEmpty()),
             released = o.releasedLenient(allowMillis = false),
-            overview = o.optString("overview"),
+            overview = o.optString("overview")?.let(text),
             thumbnail = o.optString("thumbnail"),
             streams = streams,
             seriesInfo = if (season != null && episode != null) SeriesInfo(season, episode) else null,
@@ -608,7 +629,7 @@ internal object VideoSerializer : JsonTreeSerializer<Video>("Video") {
     }
 
     /** The video's [Programme]: both times valid and the end after the start; null otherwise. */
-    private fun readProgramme(o: JsonObject): Programme? {
+    private fun readProgramme(o: JsonObject, text: (String) -> String): Programme? {
         val start = o.instantLenient("startTime") ?: return null
         val end = o.instantLenient("endTime")?.takeIf { it > start } ?: return null
         val ignored = DropCounter()
@@ -617,10 +638,12 @@ internal object VideoSerializer : JsonTreeSerializer<Video>("Video") {
             end = end,
             runtime = o.textLenient("runtime"),
             releaseInfo = o.textLenient("releaseInfo"),
-            genres = o.namesLenient("genres"),
-            cast = o.namesLenient("cast"),
-            directors = o.namesLenient("directors"),
-            links = (o["links"] as? JsonArray)?.let { links -> decodeEach(links, ignored, MetaItemPreviewSerializer::readLink) }.orEmpty(),
+            genres = o.namesLenient("genres", text),
+            cast = o.namesLenient("cast", text),
+            directors = o.namesLenient("directors", text),
+            links = (o["links"] as? JsonArray)?.let { links ->
+                decodeEach(links, ignored) { MetaItemPreviewSerializer.readLink(it, text) }
+            }.orEmpty(),
             ratings = (o["ratings"] as? JsonArray)?.let { ratings -> decodeEach(ratings, ignored, ::readRating) }.orEmpty(),
         )
     }
@@ -644,9 +667,9 @@ internal object VideoSerializer : JsonTreeSerializer<Video>("Video") {
         (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim()?.takeIf { it.isNotEmpty() }
 
     /** The non-blank strings of a list; anything else in it, or a value that isn't a list, is left out. */
-    private fun JsonObject.namesLenient(key: String): List<String> =
+    private fun JsonObject.namesLenient(key: String, text: (String) -> String): List<String> =
         (this[key] as? JsonArray).orEmpty().mapNotNull { item ->
-            (item as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim()?.takeIf { it.isNotEmpty() }
+            (item as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim()?.takeIf { it.isNotEmpty() }?.let(text)
         }
 
     private fun JsonObject.uint(key: String): Int? =
