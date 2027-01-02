@@ -359,6 +359,8 @@ targets:
       # The full-screen title bar's placement, a pure function the tests check with screens (a camera housing's) other
       # than the one they run on.
       - Tortuga/AppKit/FullScreenTitleBarPlacement.swift
+      # The app's answer to a quit, which the tests ask for twice, as AppKit now and then does.
+      - Tortuga/AppKit/QuitTeardown.swift
       # The value the views read a store's state from, which the tests read as a view told of a change does.
       - Tortuga/Shared/ObservedValue.swift
     dependencies:

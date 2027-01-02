@@ -42,7 +42,7 @@ struct TortugaApp: App {
             LaunchView(launch: launch)
                 .frame(minWidth: 680)
                 // A quit waits for the app's teardown (`AppDelegate.applicationShouldTerminate`).
-                .onAppear { appDelegate.shutdown = { [launch] in await launch.shutdown() } }
+                .onAppear { appDelegate.teardown.shutdown = { [launch] in await launch.shutdown() } }
         }
         .defaultSize(width: 1280, height: 720)
         // The toolbar no taller than the row of the window's buttons, and navigation only: on the top-level screens,
@@ -177,9 +177,7 @@ struct LaunchView: View {
 
 #if os(macOS)
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    /// The app's teardown for a quit (`AppLaunch.shutdown`), set once the window is up.
-    var shutdown: (() async -> Void)?
-    private var shuttingDown = false
+    let teardown = QuitTeardown()
 
     /// The window is the app; closing it quits instead of leaving audio playing with no window.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
@@ -188,15 +186,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// progress and the trackers' stop go out before the process ends. The windows go at once, so the quit reads as
     /// instant.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard let shutdown else { return .terminateNow }
-        if shuttingDown { return .terminateLater }
-        shuttingDown = true
-        for window in sender.windows { window.orderOut(nil) }
-        Task { @MainActor in
-            await shutdown()
-            sender.reply(toApplicationShouldTerminate: true)
+        let answer = teardown.answer { sender.reply(toApplicationShouldTerminate: true) }
+        if answer == .terminateLater {
+            for window in sender.windows { window.orderOut(nil) }
         }
-        return .terminateLater
+        return answer
     }
 
     /// The system's chrome in the app's one theme, dark, whatever the Mac's appearance: the window's title bar and
