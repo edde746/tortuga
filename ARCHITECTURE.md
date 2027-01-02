@@ -103,7 +103,7 @@ profile, which creates the screens' stores.
    stack per destination (Home, Discover, Search, Library, Settings) and keeps a store alive while its route is on any
    of them.
 6. The UIs render that state and send intents. Compose collects the flow (`collectAsState`); SwiftUI observes it
-   through `StoreObserver`, one `@Observable` wrapper for every store.
+   through `StoreObserver`, one observable wrapper for every store.
 
 The client plays HTTP(S) streams. Streams that aren't direct links are counted under their addon as streams the app
 can't play. Configured addon URLs often carry an account key, so every transport and stream URL is treated as a

@@ -1,8 +1,7 @@
-import Observation
 import TortugaKit
 
 /// A shared store's `StateFlow` as SwiftUI state. SKIE exports the flow as an `AsyncSequence` (`SkieSwiftStateFlow`);
-/// this one generic wrapper mirrors it into an `@Observable` property, so no screen needs glue of its own. A view reads
+/// this one generic wrapper mirrors it into an `ObservedValue`, so no screen needs glue of its own. A view reads
 /// `state` and runs `observe()` from `.task`:
 ///
 /// ```swift
@@ -19,30 +18,29 @@ import TortugaKit
 /// too: a link followed into the app may show another tab under it, whose hidden view observes no more, and the sheet
 /// would no longer follow its own Cancel.
 @MainActor
-@Observable
 final class StoreObserver<State> {
     /// The flow's latest value.
     var state: State {
         // Read either way: a view that read the flow's own value still updates once `observe()` mirrors it.
-        let mirrored = mirrored
+        let mirrored = mirrored.value
         return observers == 0 ? flow.value : mirrored
     }
 
     /// The flow's value itself, which may be ahead of `state`'s mirror while `observe()` hasn't reached a change yet. It
     /// still updates as `observe()` mirrors the flow.
     var now: State {
-        _ = mirrored
+        _ = mirrored.value
         return flow.value
     }
 
     /// The flow's value as `observe()` last mirrored it.
-    private var mirrored: State
-    @ObservationIgnored private var observers = 0
-    @ObservationIgnored private let flow: SkieSwiftStateFlow<State>
+    private let mirrored: ObservedValue<State>
+    private var observers = 0
+    private let flow: SkieSwiftStateFlow<State>
 
     init(_ flow: SkieSwiftStateFlow<State>) {
         self.flow = flow
-        mirrored = flow.value
+        mirrored = ObservedValue(flow.value)
     }
 
     /// Mirrors the flow into `state` until the calling task is cancelled. A StateFlow's collector starts with the
@@ -57,9 +55,9 @@ final class StoreObserver<State> {
     }
 
     /// Sets `mirrored` unless `value` is the object it holds already (the flow's value as `observe()` starts, which its
-    /// collector hands over again first): `@Observable` updates every view that reads `state` on each set, equal or
+    /// collector hands over again first): `ObservedValue` updates every view that reads `state` on each set, equal or
     /// not, and a shared store's state has no equality to skip on, but the same object is the same state.
     private func mirror(_ value: State) {
-        if value as AnyObject !== mirrored as AnyObject { mirrored = value }
+        if value as AnyObject !== mirrored.value as AnyObject { mirrored.value = value }
     }
 }
