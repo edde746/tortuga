@@ -1,0 +1,10 @@
+• Home and Discover refresh when you come back after a while.
+• Play a title again and it keeps the speed you picked for it, until you quit Tortuga.
+• Cinemeta can be switched off, like any other addon.
+• If pressing an episode plays it right away, its menu now always offers Choose a stream.
+• To unlock the player’s locked screen, hold its button: taps no longer unlock it.
+• Subtitles can follow the caption style set in the device’s accessibility settings.
+• Tracker settings sync to all of a profile’s devices.
+• Streams and downloads from http addresses now work.
+• Downloads wait for a server that doesn’t answer instead of failing.
+• Fixes for Watch Together, subtitles, calls during playback, kids profiles, large text and Arabic.

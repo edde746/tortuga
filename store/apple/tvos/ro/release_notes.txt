@@ -1,0 +1,10 @@
+• Acasă și Descoperă se actualizează când revii după o vreme.
+• Un titlu redat din nou păstrează viteza aleasă, până închizi Tortuga.
+• Cinemeta poate fi dezactivată, ca orice altă extensie.
+• Dacă apăsarea redă imediat un episod, meniul lui oferă mereu „Alege un stream”.
+• Ca să deblochezi ecranul playerului, ține apăsat butonul: atingerile scurte nu îl mai deblochează.
+• Subtitrările pot urma stilul setat în opțiunile de accesibilitate ale dispozitivului.
+• Setările pentru trackere se sincronizează pe toate dispozitivele profilului.
+• Stream-urile și descărcările de la adrese http funcționează acum.
+• Descărcările așteaptă un server care nu răspunde, în loc să eșueze.
+• Remedieri la Vizionare împreună, subtitrări, apeluri în timpul redării, profiluri pentru copii, text mare și arabă.

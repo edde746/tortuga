@@ -1,0 +1,10 @@
+• Início e Descobrir são atualizados quando você volta depois de um tempo.
+• Ao reproduzir um título de novo, ele mantém a velocidade escolhida até você fechar o Tortuga.
+• O Cinemeta pode ser desativado como qualquer addon.
+• Se pressionar um episódio já o reproduz, o menu dele sempre oferece Escolher stream.
+• Para desbloquear a tela do player, toque no botão e segure: toques rápidos não desbloqueiam mais.
+• As legendas podem seguir o estilo definido nos ajustes de acessibilidade do dispositivo.
+• As configurações de Rastreadores sincronizam em todos os dispositivos do perfil.
+• Streams e downloads de endereços http agora funcionam.
+• Os downloads esperam um servidor que não responde em vez de falhar.
+• Correções em Assistir juntos, legendas, ligações durante a reprodução, perfis infantis, texto grande e árabe.

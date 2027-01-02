@@ -1,0 +1,10 @@
+• Home en Ontdekken worden vernieuwd als je na een tijdje terugkomt.
+• Speel je een titel opnieuw af, dan houdt die de gekozen snelheid tot je Tortuga afsluit.
+• Cinemeta kan uit, net als elke andere add-on.
+• Speelt een aflevering meteen af als je erop drukt, dan staat Kies een stream altijd in het menu.
+• Houd de knop vast om het vergrendelde scherm van de speler te ontgrendelen: tikken werkt niet meer.
+• Ondertiteling kan de stijl volgen die in de toegankelijkheidsinstellingen van het apparaat staat.
+• Trackers-instellingen worden gesynchroniseerd op alle apparaten van het profiel.
+• Streams en downloads van http-adressen werken nu.
+• Downloads wachten op een server die niet antwoordt in plaats van te mislukken.
+• Verbeteringen aan Samen kijken, ondertiteling, telefoontjes tijdens het afspelen, kinderprofielen, grote tekst en Arabisch.

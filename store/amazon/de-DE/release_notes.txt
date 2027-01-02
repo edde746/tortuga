@@ -1,0 +1,7 @@
+• Startseite und Entdecken werden aktualisiert, wenn Sie nach einer Weile zurückkehren.
+• Ein erneut abgespielter Titel behält die gewählte Geschwindigkeit, bis Sie Tortuga beenden.
+• Cinemeta lässt sich wie jedes andere Add-on ausschalten.
+• Spielt ein Druck eine Folge direkt ab, bietet ihr Menü immer „Stream auswählen“.
+• Tracker-Einstellungen gelten auf allen Geräten eines Profils.
+• Neue Untertiteleinstellung auf HDR-Bildschirmen: „Untertitelhelligkeit bei HDR“ dunkelt Untertitel über HDR-Videos ab.
+• Korrekturen: Downloads, Gemeinsam schauen, Untertitel, Tracker, Kinderprofile, Synchronisierung.

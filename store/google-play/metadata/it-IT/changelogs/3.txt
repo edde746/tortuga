@@ -1,0 +1,6 @@
+• Home e Scopri si aggiornano quando torni dopo un po’.
+• Un titolo riprodotto di nuovo mantiene la velocità scelta, finché non chiudi Tortuga.
+• Cinemeta si può disattivare, come qualsiasi altro add-on.
+• Se premendo un episodio parte subito, il suo menu offre sempre Scegli uno stream.
+• Le impostazioni dei Tracker si sincronizzano su tutti i dispositivi del profilo.
+• Molte correzioni: download, Guarda insieme, sottotitoli, tracker, profili bambini e sincronizzazione.

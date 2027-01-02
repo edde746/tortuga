@@ -1,0 +1,10 @@
+• Hem och Upptäck uppdateras när du kommer tillbaka efter ett tag.
+• En titel som spelas igen behåller hastigheten du valde, tills du avslutar Tortuga.
+• Cinemeta kan stängas av, precis som alla andra tillägg.
+• Om ett tryck spelar upp ett avsnitt direkt har dess meny alltid Välj en ström.
+• Håll in knappen för att låsa upp spelarens låsta skärm: det räcker inte längre att trycka.
+• Undertexter kan följa stilen som är vald i enhetens hjälpmedelsinställningar.
+• Inställningarna för spårningstjänster synkas till alla enheter i en profil.
+• Strömmar och nedladdningar från http-adresser fungerar nu.
+• Nedladdningar väntar på en server som inte svarar i stället för att misslyckas.
+• Rättningar för Titta tillsammans, undertexter, samtal under uppspelning, barnprofiler, stor text och arabiska.

@@ -1,0 +1,10 @@
+• Accueil et Découvrir s’actualisent quand vous revenez après un moment.
+• Un titre relancé garde la vitesse choisie, jusqu’à ce que vous quittiez Tortuga.
+• Cinemeta peut être désactivé comme tout add-on.
+• Si un appui lit aussitôt un épisode, son menu propose toujours « Choisir une source ».
+• Pour déverrouiller l’écran du lecteur, maintenez le bouton : les appuis brefs ne suffisent plus.
+• Les sous-titres peuvent suivre le style défini dans les réglages d’accessibilité de l’appareil.
+• Les réglages des services de suivi se synchronisent sur les appareils du profil.
+• Les sources et téléchargements depuis des adresses http fonctionnent désormais.
+• Les téléchargements attendent un serveur qui ne répond pas au lieu d’échouer.
+• Corrections : Regarder ensemble, sous-titres, appels pendant la lecture, profils enfant, grands caractères et arabe.

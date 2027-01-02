@@ -34,6 +34,11 @@
     <content_attribute id="social-info">mild</content_attribute>
   </content_rating>
   <releases>
+    <release version="1.1.0" date="2027-01-02">
+      <description>
+        <ul><li>Home and Discover refresh when you come back after a while.</li><li>Play a title again and it keeps the speed you picked for it, until you quit Tortuga.</li><li>Cinemeta can be switched off, like any other addon.</li><li>If pressing an episode plays it right away, its menu now always offers Choose a stream.</li><li>Tracker settings sync to all of a profile’s devices.</li><li>Many fixes for downloads, Watch Together, subtitles, trackers, kids profiles and sync.</li></ul>
+      </description>
+    </release>
     <release version="1.0.0" date="2026-10-24">
       <description>
         <p>The first release of Tortuga: browse your addons' catalogs, play their streams, download for offline,

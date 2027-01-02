@@ -1,0 +1,7 @@
+• Hem och Upptäck uppdateras när du kommer tillbaka efter ett tag.
+• En titel som spelas igen behåller hastigheten du valde, tills du avslutar Tortuga.
+• Cinemeta kan stängas av, precis som alla andra tillägg.
+• Om ett tryck spelar upp ett avsnitt direkt har dess meny alltid Välj en ström.
+• Inställningarna för spårningstjänster synkas till alla enheter i en profil.
+• Ny inställning för undertexter på HDR-skärmar: Undertexternas ljusstyrka i HDR dämpar undertexter över HDR-video.
+• Många rättningar: nedladdningar, Titta tillsammans, undertexter, spårningstjänster, barnprofiler och synkning.

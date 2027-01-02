@@ -1,0 +1,10 @@
+• Bir süre sonra döndüğünüzde Ana Sayfa ve Keşfet yenilenir.
+• Bir yapımı yeniden oynattığınızda, Tortuga’yı kapatana kadar seçtiğiniz hız korunur.
+• Cinemeta, diğer eklentiler gibi kapatılabilir.
+• Basınca hemen oynatılan her bölümün menüsünde “Akış seçin” bulunur.
+• Oynatıcının kilitli ekranını açmak için düğmeyi basılı tutun: dokunmak artık kilidi açmaz.
+• Altyazılar, cihazın erişilebilirlik ayarlarında seçilen altyazı stilini kullanabilir.
+• Takip hizmetleri ayarları profilin tüm cihazlarında eşitlenir.
+• http adreslerindeki akışlar ve indirmeler artık çalışıyor.
+• Sunucu yanıt vermediğinde indirmeler başarısız olmak yerine bekler.
+• Birlikte izleme, altyazılar, oynatma sırasındaki aramalar, çocuk profilleri, büyük metin ve Arapça için düzeltmeler.

@@ -1,0 +1,10 @@
+• Strona główna i Odkrywaj odświeżają się, gdy wracasz po dłuższej chwili.
+• Tytuł odtworzony ponownie zachowuje wybraną szybkość, dopóki nie zamkniesz Tortugi.
+• Cinemetę można wyłączyć jak każdy inny dodatek.
+• Jeśli naciśnięcie od razu odtwarza odcinek, jego menu zawsze zawiera „Wybierz źródło”.
+• Aby odblokować ekran odtwarzacza, przytrzymaj przycisk: stuknięcia już go nie odblokowują.
+• Napisy mogą mieć styl ustawiony w ustawieniach dostępności urządzenia.
+• Ustawienia śledzenia synchronizują się na wszystkich urządzeniach profilu.
+• Źródła i pobieranie z adresów http teraz działają.
+• Gdy serwer nie odpowiada, pobieranie czeka, zamiast kończyć się błędem.
+• Poprawki: wspólne oglądanie, napisy, połączenia podczas odtwarzania, profile dziecięce, duży tekst i język arabski.

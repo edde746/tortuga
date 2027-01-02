@@ -1,0 +1,10 @@
+• Domů a Objevit se obnoví, když se po delší době vrátíte.
+• Když titul pustíte znovu, zachová si zvolenou rychlost, dokud Tortugu neukončíte.
+• Cinemetu lze vypnout jako kterýkoli jiný doplněk.
+• Pokud se díl po stisknutí rovnou přehraje, jeho nabídka vždy obsahuje Vybrat stream.
+• Zamčenou obrazovku přehrávače odemknete podržením tlačítka, klepnutí už nestačí.
+• Titulky se mohou řídit stylem titulků nastaveným v zpřístupnění zařízení.
+• Nastavení sledovacích služeb se synchronizuje na všechna zařízení profilu.
+• Streamy a stahování z adres http nyní fungují.
+• Když server neodpovídá, stahování počká a neskončí chybou.
+• Opravy: společné sledování, titulky, hovory během přehrávání, dětské profily, velké písmo a arabština.

@@ -1,0 +1,6 @@
+• Accueil et Découvrir s’actualisent quand vous revenez après un moment.
+• Un titre relancé garde la vitesse choisie, jusqu’à ce que vous quittiez Tortuga.
+• Cinemeta peut être désactivé comme tout add-on.
+• Si un appui lit aussitôt un épisode, son menu propose toujours « Choisir une source ».
+• Les réglages des services de suivi se synchronisent sur les appareils du profil.
+• Corrections : téléchargements, Regarder ensemble, sous-titres, services de suivi, profils enfant, synchronisation.

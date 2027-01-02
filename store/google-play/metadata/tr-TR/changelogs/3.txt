@@ -1,0 +1,6 @@
+• Bir süre sonra döndüğünüzde Ana Sayfa ve Keşfet yenilenir.
+• Bir yapımı yeniden oynattığınızda, Tortuga’yı kapatana kadar seçtiğiniz hız korunur.
+• Cinemeta, diğer eklentiler gibi kapatılabilir.
+• Basınca hemen oynatılan her bölümün menüsünde “Akış seçin” bulunur.
+• Takip hizmetleri ayarları profilin tüm cihazlarında eşitlenir.
+• İndirmeler, Birlikte izleme, altyazılar, takip hizmetleri, çocuk profilleri ve eşitleme için birçok düzeltme.

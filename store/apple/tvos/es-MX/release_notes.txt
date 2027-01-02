@@ -1,0 +1,10 @@
+• Inicio y Descubrir se actualizan cuando vuelves después de un rato.
+• Un título que vuelves a reproducir conserva la velocidad elegida hasta que cierres Tortuga.
+• Cinemeta se puede desactivar como cualquier complemento.
+• Si presionar un episodio lo reproduce al instante, su menú siempre ofrece Elegir una transmisión.
+• Para desbloquear la pantalla del reproductor, mantén presionado el botón: los toques ya no la desbloquean.
+• Los subtítulos pueden seguir el estilo definido en los ajustes de accesibilidad del dispositivo.
+• Los ajustes de Seguimiento se sincronizan en los dispositivos del perfil.
+• Ahora funcionan las transmisiones y descargas desde direcciones http.
+• Las descargas esperan al servidor que no responde en lugar de fallar.
+• Correcciones en Ver juntos, subtítulos, llamadas durante la reproducción, perfiles infantiles, texto grande y árabe.

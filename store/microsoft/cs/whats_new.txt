@@ -1,0 +1,6 @@
+• Domů a Objevit se obnoví, když se po delší době vrátíte.
+• Když titul pustíte znovu, zachová si zvolenou rychlost, dokud Tortugu neukončíte.
+• Cinemetu lze vypnout jako kterýkoli jiný doplněk.
+• Pokud se díl po stisknutí rovnou přehraje, jeho nabídka vždy obsahuje Vybrat stream.
+• Nastavení sledovacích služeb se synchronizuje na všechna zařízení profilu.
+• Mnoho oprav: stahování, společné sledování, titulky, sledovací služby, dětské profily a synchronizace.

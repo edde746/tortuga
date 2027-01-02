@@ -1,0 +1,10 @@
+• Startseite und Entdecken werden aktualisiert, wenn Sie nach einer Weile zurückkehren.
+• Ein erneut abgespielter Titel behält die gewählte Geschwindigkeit, bis Sie Tortuga beenden.
+• Cinemeta lässt sich wie jedes andere Add-on ausschalten.
+• Spielt ein Druck eine Folge direkt ab, bietet ihr Menü immer „Stream auswählen“.
+• Den gesperrten Bildschirm des Players entsperren Sie, indem Sie die Taste gedrückt halten; Tippen reicht nicht mehr.
+• Untertitel können dem Stil folgen, der in den Bedienungshilfen des Geräts eingestellt ist.
+• Tracker-Einstellungen gelten auf allen Geräten eines Profils.
+• Streams und Downloads von http-Adressen funktionieren jetzt.
+• Downloads warten auf einen Server, der nicht antwortet, statt fehlzuschlagen.
+• Korrekturen bei Gemeinsam schauen, Untertiteln, Anrufen während der Wiedergabe, Kinderprofilen, großer Schrift und Arabisch.

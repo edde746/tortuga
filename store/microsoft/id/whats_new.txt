@@ -1,0 +1,6 @@
+• Beranda dan Jelajahi dimuat ulang saat Anda kembali setelah beberapa lama.
+• Saat diputar lagi, judul tetap memakai kecepatan pilihan Anda sampai Tortuga ditutup.
+• Cinemeta dapat dinonaktifkan seperti add-on lainnya.
+• Jika menekan episode langsung memutarnya, menunya selalu menampilkan Pilih stream.
+• Pengaturan Pelacak disinkronkan ke semua perangkat profil.
+• Banyak perbaikan pada unduhan, Tonton Bersama, subtitel, pelacak, profil anak, dan sinkronisasi.

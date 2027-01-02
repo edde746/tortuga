@@ -1,0 +1,7 @@
+• Home en Ontdekken worden vernieuwd als je na een tijdje terugkomt.
+• Speel je een titel opnieuw af, dan houdt die de gekozen snelheid tot je Tortuga afsluit.
+• Cinemeta kan uit, net als elke andere add-on.
+• Speelt een aflevering meteen af als je erop drukt, dan staat Kies een stream altijd in het menu.
+• Trackers-instellingen worden gesynchroniseerd op alle apparaten van het profiel.
+• Nieuwe instelling voor ondertiteling op HDR-schermen: Helderheid van ondertiteling bij HDR dimt de ondertiteling bij HDR-video.
+• Verbeteringen: downloads, Samen kijken, ondertiteling, trackers, kinderprofielen en synchronisatie.

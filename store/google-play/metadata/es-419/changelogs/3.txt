@@ -1,0 +1,6 @@
+• Inicio y Descubrir se actualizan cuando vuelves después de un rato.
+• Un título que vuelves a reproducir conserva la velocidad elegida hasta que cierres Tortuga.
+• Cinemeta se puede desactivar como cualquier complemento.
+• Si presionar un episodio lo reproduce al instante, su menú siempre ofrece Elegir una transmisión.
+• Los ajustes de Seguimiento se sincronizan en los dispositivos del perfil.
+• Correcciones: descargas, Ver juntos, subtítulos, seguimiento, perfiles infantiles, sincronización.

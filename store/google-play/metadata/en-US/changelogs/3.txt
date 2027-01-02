@@ -1,0 +1,6 @@
+• Home and Discover refresh when you come back after a while.
+• Play a title again and it keeps the speed you picked for it, until you quit Tortuga.
+• Cinemeta can be switched off, like any other addon.
+• If pressing an episode plays it right away, its menu now always offers Choose a stream.
+• Tracker settings sync to all of a profile’s devices.
+• Many fixes for downloads, Watch Together, subtitles, trackers, kids profiles and sync.

@@ -1,0 +1,6 @@
+• Strona główna i Odkrywaj odświeżają się, gdy wracasz po dłuższej chwili.
+• Tytuł odtworzony ponownie zachowuje wybraną szybkość, dopóki nie zamkniesz Tortugi.
+• Cinemetę można wyłączyć jak każdy inny dodatek.
+• Jeśli naciśnięcie od razu odtwarza odcinek, jego menu zawsze zawiera „Wybierz źródło”.
+• Ustawienia śledzenia synchronizują się na wszystkich urządzeniach profilu.
+• Wiele poprawek: pobieranie, wspólne oglądanie, napisy, śledzenie, profile dziecięce i synchronizacja.
